@@ -21,6 +21,8 @@
 
 PR #136의 격리 MySQL·WebKit 검증 범위는 기본 접힘, 주소별 조회와 오류 후 재시도였습니다. [변경 기록](../../CHANGELOG.md#프론트엔드)
 
+PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습니다. 배출표는 같은 화면에 별도의 접이식 영역으로 남아 있으며, 펼칠 때 `TrashScheduleDisclosure`가 내 주소의 배출표를 조회합니다. [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx) · [일정 초안 복구](application.md#저장하지-못한-메모일정-복구)
+
 ## 문서 간 차이
 
 초기 수집 당시 루트 README의 고정표 설명과 서버 조회 코드가 서로 달랐습니다. PR #144에서 README를 일정 화면의 배출표 조회와 배출일 알림에 맞게 갱신했습니다. 2026-11-28 알림을 없애면서 README 알림 목록에서도 쓰레기 배출을 뺐습니다. README에서 신규 DB에 전국 배출표 자료를 적용하는 순서도 확인할 수 있습니다. 배포 환경의 데이터 적용 상태는 [검증해야 될 부분](project-status.md#검증해야-될-부분)에서 추적합니다. [루트 README](../../README.md#지금-상태) · [전국 데이터](database.md#전국-데이터) · [배출표 조회 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-)
