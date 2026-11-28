@@ -647,3 +647,10 @@
 ## [2026-11-29] record | AI 대화 응답 DTO 적용
 
 - [AI 대화 응답 DTO](topics/service-integrations.md#ai-대화-응답-dto)에 대화 목록·메시지·질문과 답변의 타입, 고지서 `reply` 재사용과 기존 OpenAPI 대화 목록의 차이를 기록했습니다. 적용 전후 H2 통합 테스트 31개, 프론트 AI 테스트 30개, AI DTO 변경 범위의 Second Brain 검사가 통과했습니다.
+
+## [2026-11-29] record | PR #160의 문서 동기화와 프론트 빌드 수정
+
+- 실제 PR 기준 `dev`의 `e2e706f`와 대조해 일정 화면을 참조하는 배출표 문서와 Flyway·Gradle을 참조하는 DB 문서를 갱신했습니다. 같은 PR의 MySQL 컨테이너 작업이 통과했습니다. [배출표](topics/trash-schedules.md) · [DB 검증](topics/database.md#db-검증-결과)
+
+- PR의 프론트 빌드에서 `MemoPage`가 아직 PR에 들어오지 않은 `ReportDocumentImport`를 참조해 `TS2307`이 발생했습니다. 신고서 가져오기 연결은 컴포넌트와 함께 반영할 수 있도록 이 PR에서 제거했습니다. [메모 화면](../frontend/src/pages/my/MemoPage.tsx) · [실패한 Actions 작업](https://github.com/teammzip/project-ZIP/actions/runs/46187431934/job/141110374100)
+- 수정본을 `e2e706f`와 합친 격리 사본에서 Second Brain과 민감정보 검사, 프론트 테스트 238개, 린트·운영 빌드, Playwright 초안 복구 시나리오 3개가 통과했습니다.

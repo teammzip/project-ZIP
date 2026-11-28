@@ -91,6 +91,8 @@
 
 `b20bc2c` 기준 작업 트리에 [Testcontainers MySQL 검사](../../db/tests/README.md#testcontainers-통합-검사)를 추가했습니다. PR의 `mysql` 작업은 배포용과 동일한 Flyway 실행 코드로 신규 설치·재실행, `V4` 기준 등록과 데이터 보존, 불완전한 DB의 거절을 검사합니다. 동일한 컨테이너의 신규 DB에 Spring API를 연결해 메모 폴더 JPA와 JDBC 연결 해제까지 확인합니다. [Gradle 작업](../../backend/build.gradle) · [PR 검사](../../.github/workflows/test.yml) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
+2026-11-29 PR #160에서 `mysql:8.0.46` Testcontainers 작업이 통과했습니다. Flyway 실행 진입점과 Gradle의 `mysqlTest` 구성을 포함한 PR 기준 결과입니다. [GitHub Actions MySQL 검사](https://github.com/teammzip/project-ZIP/actions/runs/46187431934/job/141110373968)
+
 2026-11-24에 개발용 실제 DB를 새 `schema.sql` DB와 `information_schema`로 비교해 남은 차이 두 개를 맞췄습니다. `bill_photo_drafts`의 대화 외래 키 인덱스 이름을 `bill_photo_drafts_ibfk_2`로 바꾸고, `loan_interest_charges.paid_at` 설명을 `schema.sql` 문구로 통일했습니다. 앞으로 업그레이드하는 DB도 같은 설명이 되도록 [이자 납부 시각 마이그레이션](../../db/migrations/20261118_07_contract_payment_changes.sql)의 문구도 맞췄습니다. 마이그레이션으로 추가된 칸은 표 끝에 붙어 칸 순서만 다를 수 있습니다. [마이그레이션 안내](../../db/migrations/README.md)의 끝에 붙어 있던 옛 안내문 중복도 정리했습니다.
 
 `250b8d9`에서 DB 정적 검사 7개와 격리 MySQL 9.6의 72단계·265개 검사를 통과했습니다. 신규 설치, 전체·증분 업그레이드, 기존 데이터와 구조 비교를 확인했습니다. 기념일은 구형 값 보존, 잘못된 값·상충 값 차단, 값이 일치할 때 구형 컬럼 제거와 재실행을 확인했습니다. 팀 배포 DB의 데이터와 적용 상태는 [검증해야 될 부분](project-status.md#검증해야-될-부분)에 기록했습니다. [검증 근거](../raw/index.md#2026-11-24--작업과-검증-이력-보완)
