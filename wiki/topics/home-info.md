@@ -18,6 +18,8 @@
 
 내 집 정보 응답의 `managementBill`은 고정 지출과 같은 `BillResponse` 형식을 사용합니다. 입주월과 계약 만료월이 있는 월세 계약의 월별 금액, 납부 상태와 월세 알림은 관련 문서에서 확인할 수 있습니다. [계약 고정 지출과 월세 알림](fixed-expenses.md) · [내 집 정보 응답](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [청구 응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillResponse.java)
 
+2026-11-29 PR #162 문서 대조에서 계약과 대출 조건은 `/api/me/home-info`와 `/api/me/home-info/loan`, 사진으로 읽은 관리비의 월별 등록은 `/api/documents/bills/{draftId}/register`에 해당함을 확인했습니다. 등록 월에 기존 계약 관리비가 있으면 고지서 등록은 `409`로 응답합니다. [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [고지서 등록 API](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
+
 ### 내 집 정보와 첫 주거 설문의 DTO
 
 - 2026-11-25 적용. 조회와 두 저장 API가 `HomeInfoResponse`를 반환합니다. `settings`는 생활 설정 API와 `SettingsResponse`를 공유합니다. 계약·대출·초안·관리비가 없을 때 명시적 `null`, 이자 기록이 없을 때 빈 배열, 대출 초안에서 생략한 필드를 보존합니다. 첫 주거 설문 서비스는 기존 계약·대출을 DTO에서 읽어 생략된 답변에 적용합니다. [내 집 정보 응답 DTO](../../backend/src/main/java/com/zip/backend/settings/HomeInfoResponse.java) · [공통 생활 설정 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsResponse.java) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)

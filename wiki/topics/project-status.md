@@ -11,7 +11,7 @@
 | 일정·메모·알림 | [일정·알림](calendar-notifications.md) · [배출표](trash-schedules.md) · [폴더와 메모 동기화](ledger-memos.md#폴더와-메모-동기화). 2026-11-28 결정으로 쓰레기 배출일 알림을 없앴고(배출표 보기로 대신, [배출일 알림](trash-schedules.md#배출일-알림)), 홈 알림 칸은 안 읽은 알림만 보여 줍니다 |
 | 동네·지도 | [동네 글과 조회 집계](community-operations.md#동네-글과-조회-집계) · [지도](map-place-ids.md) · [홈 날씨 위치](service-integrations.md#홈-날씨-위치) |
 | 지원·운영 | [문의·공지·회원 제재](community-operations.md#문의공지회원-제재) |
-| AI·화면 | 모바일 레이아웃을 반영했습니다. [외부 서비스와 AI](service-integrations.md) · [화면 접근과 공통 모달](application.md#화면-접근과-공통-모달) |
+| AI·화면 | 모바일 레이아웃을 반영했습니다. [외부 서비스와 AI](service-integrations.md) · [AI 사진 대화](service-integrations.md#ai-사진-대화) · [화면 접근과 공통 모달](application.md#화면-접근과-공통-모달) |
 | DB | [Flyway 변경 이력](database.md#마이그레이션-정합성-점검) · [메모 폴더 JPA](ledger-memos.md#폴더와-메모-동기화) · [리뷰 사진과 약관 마이그레이션 근거](../raw/index.md#2026-11-24--작업과-검증-이력-보완) |
 
 PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 반영됐습니다. [프로젝트 변경 기록](../../CHANGELOG.md) · [수집 당시 기록](../raw/index.md#2026-11-24--변경-기록-수집)
@@ -32,7 +32,7 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
   - **커뮤니티 쓰기 횟수**: 글·댓글에는 글자 수 제한만 있고 회원당 쓰기 횟수 제한은 없습니다. [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
   - **메모리 기반 제한**: 인증 메일 IP 제한과 카카오 호출 제한은 서버 메모리에서 셉니다. 2026-11-28에 확인해 보니 동네 인증 시도 제한(`RegionVerifyService.attempts`)도 같은 방식입니다. 그래서 재시작하면 초기화되고, 서버가 여러 대면 대마다 따로 셉니다. 사진·AI 하루 제한은 DB에서 셉니다. [IP 제한](../../backend/src/main/java/com/zip/backend/common/IpWindowLimit.java)
 - 2026-11-28 코드베이스 전체 분석에서 코드 근거로 확인한 항목입니다(구현 변경 없음).
-  - **AI 질문 대기 시간 불일치**: [API 클라이언트](../../frontend/src/lib/apiClient.ts)의 기본 제한은 10초입니다. AI 질문 요청(`POST /api/ai/conversations/{id}/messages`)도 이 기본값을 씁니다. 반면 [Gemini 클라이언트](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java)는 응답을 30초까지 기다립니다. 답이 10~30초 걸리면 화면은 연결 오류를 보여 주지만, 서버는 답을 저장하고 하루 사용량도 차감합니다. 고지서 사진 요청은 이미 45초로 늘려 두었습니다. 실제 화면 동작은 아직 확인하지 않았습니다. **2026-11-28 같은 날 해결**: AI 질문 요청만 45초(`AI_REPLY_TIMEOUT`, 고지서 사진과 같음)를 기다리게 했습니다. [AI API](../../frontend/src/features/ai/api.ts)
+  - **AI 질문 대기 시간**: 2026-11-28에 화면 기본 제한 10초와 Gemini 서버 제한 30초 사이의 차이를 찾아 일반 질문의 대기 시간을 45초로 늘렸습니다. 2026-11-29 병합본은 텍스트 질문, 사진을 붙인 일반 질문, AI 고지서 질문에 모두 `AI_REPLY_TIMEOUT`(45초)을 사용합니다. 실제 제공자 응답이 지연되는 환경의 화면 동작은 별도 확인이 필요합니다. [AI 요청과 고지서 사진](service-integrations.md#외부-서비스와-ai)
   - **조회수 중복 증가**: `POST /api/posts/{id}/views`는 누가 보는지 받지 않고 공개 글의 조회수를 매번 1 올립니다([커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) `recordView`). 화면은 같은 화면 안에서만 한 번으로 막습니다. 조회수는 홈 인기 글과 조회순 정렬에 쓰입니다.
   - 2026-11-28 확인: [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)에 글 목록 `regionId`(다른 동네 둘러보기)가 추가됐습니다. 읽기 전용 조회라 위의 쓰기 횟수 제한·조회수 중복 증가 항목은 그대로 남아 있습니다. 같은 날 홈 꿀팁 조회·지정과 신고 ID 처리 메서드를 지운 것도 두 항목에 영향이 없습니다.
   - **예약 작업 실패 기록**: 월세 알림, 계약 자동 등록, 데이터 정리 작업은(쓰레기 알림 작업은 2026-11-28 제거) 실패할 때 예외 클래스 이름만 로그에 남깁니다(`getSimpleName()`). 메시지와 스택이 없어 원인을 찾기 어렵습니다. [월세 알림 예약 작업](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java) **2026-11-28 같은 날 해결**: 월세 알림·계약 자동 등록은 회원별로 1분마다 다시 시도해서, 경고에는 원인 문장(예외 종류와 메시지)을 남기고 스택은 debug로 남깁니다. 6시간마다 도는 데이터 정리는 스택까지 남깁니다.
@@ -62,6 +62,8 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 | 기준과 환경 | 결과 |
 | --- | --- |
+| 2026-11-29 PR #162 `3ef5266` GitHub Actions | 백엔드 H2·격리 MySQL·DB 정적 검사와 프론트 단위 테스트·린트·빌드가 통과했습니다. Playwright는 메모 화면의 수기 신고서 진입점이 빠져 6개 중 1개가 실패했습니다. [Tests 실행](https://github.com/teammzip/project-ZIP/actions/runs/46211336988) |
+| 2026-11-29 PR #162 후속 수정, 로컬 헤드리스 Chromium과 테스트용 HTTP 응답 | Playwright 6개가 통과했습니다. 수기 신고서 사진 선택·인식 응답 표시·내용 편집·회원 메모 저장·다시 열기, 가계부 고지서 등록, AI 사진 대화, 메모·일정 복구를 확인했습니다. 프론트 테스트 259개와 린트·운영 빌드도 통과했습니다. [수기 신고서 시나리오](../../frontend/e2e/document-import.spec.ts) |
 | 2026-11-29 로컬 브라우저와 테스트용 HTTP 응답 | Playwright 3개에서 메모·일정의 재진입 복구, 회원 간 분리·재저장, 서버에서 사라진 일정의 신규 저장을 확인했습니다. 프론트 테스트 238개와 린트·운영 빌드도 통과했습니다. [초안 복구](application.md#저장하지-못한-메모일정-복구) · [Playwright 시나리오](../../frontend/e2e/save-recovery.spec.ts) |
 | 2026-11-28 `b20bc2c`와 로컬 MySQL 통합 테스트 | 임시 MySQL 8.0.46에서 Flyway와 메모 폴더 API 시나리오 4개, DB 정적 검사 8개, 워크플로 YAML·실행 명령 검사가 통과했습니다. 로컬에는 Docker가 없어 테스트 로직을 임시 MySQL에 연결해 실행했습니다. GitHub Actions의 컨테이너 실행 결과는 확인 대기 중입니다. [통합 검사 기록](../log.md#2026-11-28-record--testcontainers-mysql-통합-검사-추가) |
 | 2026-11-28 `32963af`와 로컬 Flyway·메모·가계부 변경 | 백엔드 전체 H2 363개, 프론트 전체 236개, 린트·운영 빌드, DB 정적 검사 8개가 통과했습니다. Gradle 빌드 리소스에서 Flyway `V1`~`V4`를 확인했습니다. [업로드 전 통합 검증](../log.md#2026-11-28-record--backend-업로드-전-통합-검증) |
@@ -83,6 +85,8 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 | 2026-11-20 실제 서버·격리 MySQL | 분리된 화면·API·DB에서 두 계정의 조회·수정 격리와 금액 일치 확인. 당시 작업 트리 기준의 역사적 검증입니다. [기존 검증 기록 출처](../raw/index.md#2026-11-24--작업과-검증-이력-보완) |
 
 ## 검증해야 될 부분
+
+- **고지서 공급사별 양식과 수기 신고서 실물**은 실제 외부 연동 환경에서 검증합니다. ZIP 서버에 Document AI 프로세서와 ADC 설정을 연결하고 수기 견본의 한글·숫자를 원본과 대조합니다. 고지서는 전기·가스·수도·관리비의 개별 공급사 견본에서 청구 연월과 최종 납부액을 확인합니다. [서버 설정과 검증 범위](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 - **PR #153~#155의 새 화면 흐름**은 서버를 연결한 브라우저에서 확인합니다. 알림 설정의 재접속 복원·저장 실패 복구, 지도 저장 리스트 편집, 소셜 첫 동의, 다른 동네 글 탐색·복귀, AI 대화 목록의 다시 열기·삭제, 홈 공지 팝업의 표시 조건을 포함합니다. [변경 기록](../../CHANGELOG.md)
 - **최신 서버 모드의 두 브라우저·두 계정**에서 폴더 변경·삭제 반영, 연결 오류 후 초안 확정 재시도, 재로그인 후 홈 정보 격리를 확인합니다. 모바일과 키보드 검증은 이번에 바뀐 메모 이어쓰기 화면을 포함합니다. [가계부와 메모](ledger-memos.md) · [내 집 정보](home-info.md)

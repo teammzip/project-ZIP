@@ -21,6 +21,8 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 2026-11-25 확인. 지도 화면에서 실행한 검색은 검색을 시작한 동네 위치에 연결됩니다. 위치가 바뀌면 이전 결과와 대기 표시를 지우고 진행 중인 요청을 취소합니다. [지도 화면](../../frontend/src/features/map/components/MapView.tsx) · [다른 기기에서 인증한 동네의 선택 순서](service-integrations.md#홈-날씨-위치)
 
+2026-11-29 PR #162 문서 대조에서 내 장소 리뷰 조회는 `/api/places/reviews/mine`, 저장 리스트의 이름·색 변경은 `/api/me/place-lists/{listId}`를 사용하는 것을 확인했습니다. 장소 리뷰에서 사진을 첨부하는 흐름은 지도 API의 리뷰·파일 업로드 계약을 따릅니다. [지도와 리뷰 API](../../frontend/API.md#9-지도-)
+
 장소를 여러 저장 리스트에 넣을 수 있습니다. 해당 장소를 유일하게 담은 리스트를 삭제하거나 소속 리스트를 모두 해제하면 즐겨찾기에서 빠집니다. 카카오 리뷰는 ZIP에 저장되며, 회원당 같은 장소에 하나만 작성할 수 있습니다. [지도 저장 처리](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java)
 
 ## 지도 응답 DTO

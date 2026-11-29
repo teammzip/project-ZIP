@@ -18,6 +18,7 @@ Java 17 · Spring Boot 4 · JdbcTemplate · Spring Data JPA · MySQL · Spring S
    | `MAIL_HOST` · `MAIL_PORT` · `MAIL_USERNAME` · `MAIL_PASSWORD` | 이메일 인증(가입 · 계정 찾기). 개발 중 실제로 안 보내려면 `MAIL_LOG_ONLY=true` |
    | `KAKAO_REST_KEY` | 지도 장소 검색 · 동네 인증 |
    | `GEMINI_API_KEY` | AI 대화 · 고지서 사진 인식 |
+   | `DOCUMENT_AI_PROJECT_ID` · `DOCUMENT_AI_LOCATION` · `DOCUMENT_AI_PROCESSOR_ID` | 수기 신고서 OCR. Enterprise Document OCR 프로세서와 Google ADC 필요 |
    | `GOOGLE_*` · `NAVER_*` · `KAKAO_LOGIN_*` | 소셜 로그인 (키가 있는 공급자만 켜짐, 루트 [README](../README.md#백엔드-실행-선택) 참고) |
 
    IntelliJ 실행 구성의 환경변수로 넣어도 되고, 환경변수가 이 파일보다 우선해요. `.env` 파일은 읽지 않아요.
@@ -49,6 +50,12 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 배포 방식(서버 · 클라우드)과 상관없이 똑같이 필요한 설정이에요. 운영 DB 만들기와 첫 관리자 계정은 [운영 DB 새로 만들기](../db/README.md#운영-db-새로-만들기-첫-배포--qa용-새-db)를 따라요.
 
 릴리스 전에 별도 마이그레이션 계정으로 `./gradlew flywayMigrate`를 실행하고, 성공한 뒤 앱을 시작해요. [Flyway 작업과 기존 DB 등록](../db/migrations/README.md#flyway로-적용하기)
+
+### 수기 신고서 OCR 연결
+
+Google Cloud 프로젝트에서 Document AI API를 활성화하고 Enterprise Document OCR 프로세서를 만듭니다. 프로젝트 ID, 프로세서 리전(`us`, `eu` 등), 프로세서 ID를 각각 `DOCUMENT_AI_PROJECT_ID`, `DOCUMENT_AI_LOCATION`, `DOCUMENT_AI_PROCESSOR_ID`에 넣습니다. 서버의 Application Default Credentials(ADC) 주체에는 `documentai.processors.processOnline` 권한이 필요합니다. `roles/documentai.apiUser`에 이 권한이 포함됩니다. 로컬에서는 `gcloud auth application-default login`으로 ADC를 구성할 수 있습니다. 운영 서버에서는 배포 환경에 연결한 서비스 계정이나 Workload Identity Federation을 사용합니다. [Google Cloud 설정](https://docs.cloud.google.com/document-ai/docs/setup) · [IAM 역할](https://docs.cloud.google.com/document-ai/docs/access-control/iam-roles) · [ADC](https://docs.cloud.google.com/docs/authentication/application-default-credentials)
+
+세 식별자가 비어 있으면 수기 신고서 분석 요청은 `503 OCR_DISABLED`를 반환합니다. 가계부 고지서는 별도의 `GEMINI_API_KEY` 설정을 사용합니다. 문서 분석은 기존 회원별 AI 일일 한도(`AI_DAILY_LIMIT`)를 공유합니다.
 
 **빌드와 실행**: `backend` 폴더에서 `./gradlew bootJar` 를 실행하면 `build/libs/backend-0.0.1-SNAPSHOT.jar` 하나가 만들어져요. 서버에서는 JDK 17 로 `java -jar backend-0.0.1-SNAPSHOT.jar` 를 실행해요. 설정은 **서버의 환경변수**로 넣는 걸 권장해요. 파일로 넣으려면 실행하는 폴더에 `application-local.properties` 를 두면 읽어요(Git · 배포 묶음에 넣지 말고 읽기 권한을 서버 계정만으로 제한).
 

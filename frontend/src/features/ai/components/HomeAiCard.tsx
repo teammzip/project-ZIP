@@ -14,9 +14,11 @@ export function HomeAiCard({ ctx }: { ctx: Omit<AiContext, 'hasPhoto'> }) {
     setOpening(o)
     setOpen(true)
   }
+  const question = q.trim()
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    start(q.trim() ? { text: q.trim() } : null)
+    if (!question) return
+    start({ text: question })
     setQ('')
   }
 
@@ -50,7 +52,7 @@ export function HomeAiCard({ ctx }: { ctx: Omit<AiContext, 'hasPhoto'> }) {
         </div>
         <form className={styles.ask} onSubmit={submit}>
           <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} placeholder="무엇이든 물어보세요" aria-label="AI에게 질문하기" />
-          <Button type="submit">물어보기</Button>
+          <Button type="submit" disabled={!question}>물어보기</Button>
         </form>
       </Card>
       <ChatModal open={open} onClose={() => setOpen(false)} opening={opening} ctx={ctx} />

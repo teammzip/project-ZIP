@@ -177,6 +177,12 @@
 }
 
 /* 입력줄: 왼쪽 ＋ · 가운데 입력 · 오른쪽 보내기 */
+.photoNotice {
+  margin: 0.25rem 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
 .barWrap {
   position: relative;
 }

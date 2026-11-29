@@ -6,7 +6,7 @@ import vm from 'node:vm'
 import ts from 'typescript'
 
 const require = createRequire(import.meta.url)
-function setup(fail = false) {
+function setup(fail = false, shrinkPhoto = async (file) => file) {
   const exports = {}, values = [], calls = [], exchanges = []
   let index = 0, invalidations = 0
   const auth = { user: { id: 'owner' }, sessionKey: 'session' }
@@ -21,11 +21,11 @@ function setup(fail = false) {
     if (name === '@/features/life/useBillingTimeZone') return { useBillingTimeZone: () => ({ choice: { source: 'address', timeZone: 'Asia/Seoul' }, resolving: false }) }
     if (name === '@/features/life/useLocalMonth') return { useLocalMonth: () => ({ timeZone: 'Asia/Seoul', currentMonth: '2026-11' }) }
     if (name === '@/components/ui') return { Button: 'button' }
-    if (name === '../api') return { createConversation: async () => '9' }
+    if (name === '../api') return { AI_REPLY_TIMEOUT: 45_000, createConversation: async () => '9' }
     if (name === '@/lib/apiClient') return { getErrorMessage: (e) => e.message, apiClient: { post: async (...args) => {
       calls.push(args); if (fail) throw new Error('사진 인식 실패'); return args[0].endsWith('/decision') ? { data: { registered: args[1].register, reply: { text: args[1].register ? '등록했어요.' : '등록하지 않았어요.' } } } : { data: { draftId: 'draft-1', reply: { text: '전기 42000원, 납부 기한 2026-12-05를 가계부에 등록할까요?' } } }
     } } }
-    if (name === '@/lib/shrinkPhoto') return { shrinkPhoto: async (file) => file } // 브라우저 캔버스가 없어 그대로 돌려줌
+    if (name === '@/lib/shrinkPhoto') return { shrinkPhoto }
     if (name.endsWith('.css')) return { default: {} }
     return require(name)
   } })
@@ -41,12 +41,21 @@ function setup(fail = false) {
   const submit = async () => { nodes().find((n) => n.type === 'form').props.onSubmit({ preventDefault() {} }); await new Promise(setImmediate) }
   return { nodes, open, pick, submit, calls, exchanges, invalidations: () => invalidations }
 }
-test('고지서 인식 후 동의한 경우에만 가계부를 갱신한다', async () => {
-  const ui = setup(); ui.open()
-  ui.pick(new File(['bill'], 'bill.png', { type: 'image/png' }))
+test('압축한 고지서와 질문을 전송하고 동의한 경우에만 가계부를 갱신한다', async () => {
+  const ui = setup(false, async (file, options) => {
+    assert.ok(file.size > 2 * 1024 * 1024)
+    assert.equal(options.maxSide, 2400)
+    return new File(['compressed bill'], 'bill.jpg', { type: 'image/jpeg' })
+  })
+  ui.open()
+  ui.pick(new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'bill.png', { type: 'image/png' }))
+  ui.nodes().find((n) => n.type === 'input' && n.props.maxLength === 2000)
+    .props.onChange({ target: { value: '  고지서를 확인해 주세요.  ' } })
   await ui.submit()
   assert.equal(ui.calls[0][0], '/ai/conversations/9/bill-photo')
-  assert.equal(ui.calls[0][1].get('photo').name, 'bill.png')
+  assert.equal(ui.calls[0][1].get('photo').name, 'bill.jpg')
+  assert.equal(ui.calls[0][1].get('question'), '고지서를 확인해 주세요.')
+  assert.equal(ui.calls[0][2].timeout, 45_000)
   assert.equal(ui.calls[0][2].params.month, '2026-11')
   assert.equal(ui.calls[0][2].params.timeZone, 'Asia/Seoul')
   assert.ok(ui.exchanges[0][1].includes('42000원'))
@@ -69,6 +78,17 @@ test('인식 실패 시 등록 성공 답변을 만들지 않고 다시 시도�
 test('고지서가 아닌 파일은 AI 서버로 보내지 않는다', async () => {
   const ui = setup(); ui.open(); ui.pick(new File(['file'], 'file.txt', { type: 'text/plain' })); await ui.submit()
   assert.equal(ui.calls.length, 0)
+})
+
+test('사진을 골라도 질문을 지우면 고지서 읽기를 실행할 수 없다', async () => {
+  const ui = setup(); ui.open()
+  ui.pick(new File(['bill'], 'bill.png', { type: 'image/png' }))
+  ui.nodes().find((n) => n.type === 'input' && n.props.maxLength === 2000)
+    .props.onChange({ target: { value: '   ' } })
+  assert.equal(ui.nodes().find((n) => n.props?.type === 'submit').props.disabled, true)
+  await ui.submit()
+  assert.equal(ui.calls.length, 0)
+  assert.equal(ui.exchanges.length, 0)
 })
 
 test('등록 안 함은 취소 API를 호출하고 가계부를 갱신하지 않는다', async () => {

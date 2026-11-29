@@ -225,6 +225,9 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ### 공지 응답 DTO
 
+2026-11-29 PR #162 문서 대조에서 본인 공개 글 수의 `{ count }`, 공지 팝업의 본문 포함 응답, 회원별 문의 조회를 확인했습니다. 이 기능의 저장 근거는 `posts`, `notices`, `support_inquiries`이며 이번 스키마 추가분인 `document_import_drafts`는 가계부 고지서와 회원 개인 메모의 OCR 확인에 쓰입니다. [게시글 API](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [공지 계약](../../frontend/API.md#14-공지사항-) · [고객센터 계약](../../frontend/API.md#13-고객센터-) · [DB 스키마](../../db/schema.sql) · [OCR 처리](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+
+
 2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 요청은 기존 `NoticeInput`을 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L1726)
 
 DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과했습니다. 목록·상세·팝업의 JSON 전체를 비교했고 관리자 등록·수정의 본문, 권한과 알림도 확인했습니다. [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)

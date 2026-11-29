@@ -21,6 +21,7 @@ test('선택 주제와 별개로 입력한 키워드만 메시지에 사용한�
 })
 
 test('빈 키워드는 보내지 않고 쉼표로 입력한 재료와 조건은 그대로 보낸다', () => {
+  assert.equal(chatMessageText(null, null), '')
   assert.equal(chatMessageText(topicById('trash'), '   '), '')
   assert.equal(chatMessageText(topicById('cook'), '두부, 달걀, 15분'), '두부, 달걀, 15분')
 })

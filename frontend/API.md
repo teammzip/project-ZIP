@@ -376,6 +376,12 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{paid: true|false}`를 보내 등록된 월별 납부 상태만 변경합니다(204). id는 숫자 항목 ID 또는 monthly 응답의 `rent:YYYY-MM`, `interest:{loanId}:YYYY-MM`입니다. 반복 납부는 paid_at을 유지하고 취소는 NULL로 복원합니다. 미등록·삭제 건은 404, 미래 월과 잘못된 body는 400입니다. 일반 지출 해지는 POST `/api/bills/monthly/{id}/termination?timeZone=...`에 `{effectiveDate: 'YYYY-MM-DD'}`를 보냅니다(204). 적용일 이후 미납·예정 건을 취소 표시하고 납부 완료와 적용일 이전 기록은 보존합니다. 현재·미래 해지일을 사용자가 입력합니다. 월세·이자·계약 관리비 조건 종료는 내 집 정보에서 관리합니다. monthly 응답의 terminationDate는 해지 적용일입니다. 기존 DB에 20261119_01_bill_termination.sql 적용 필요.
 
+#### 가계부에서 고지서 가져오기 (2026-11-29)
+
+`POST /api/documents/bills/preview?month=YYYY-MM&timeZone=Asia/Seoul`에 `photo`(JPG·PNG, 최대 2MB)를 multipart로 보냅니다. `draftId`, `kind`, `amount`, `dueDate`, `issuer`, `billingMonth`를 반환합니다. 판독할 수 없는 값은 빈 분류 또는 `null`로 반환합니다. `kind`는 `ELECTRICITY`, `GAS`, `WATER`, `MANAGEMENT` 중 하나를 확인 화면에서 선택합니다.
+
+`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 기존 납부 기한과 계약 기간 제약이 적용됩니다. 중복 사진·고지서나 같은 달의 기존 계약 관리비는 `409`입니다. 초안은 해당 회원만 30분 동안 확정할 수 있으며 성공한 초안을 재요청하면 같은 결과를 반환합니다. [OpenAPI](../backend/openapi.yaml)
+
 ---
 
 ## 5. 가계부 (수입 · 기타 지출) ✅
@@ -519,7 +525,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 | GET | `/api/ai/conversations?entryPoint=HOME_MODAL` | — | `[{ id, title, topic, updatedAt }]` |
 | POST | `/api/ai/conversations` | `{ entryPoint, topic }` | `{ id }` ("새 대화") |
 | GET | `/api/ai/conversations/{id}/messages` | — | `[message]` |
-| POST | `/api/ai/conversations/{id}/messages` | `{ text }` 또는 `multipart` (`text` + `photo`) | `{ user: message, reply: message }` |
+| POST | `/api/ai/conversations/{id}/messages` | JSON `{ text, topic? }` 또는 multipart `{ photo, text?, topic? }` | `{ user: message, reply: message }` |
 | DELETE | `/api/ai/conversations/{id}` | — | — |
 > ✅ **AI 대화는 서버에 구현돼 있어요** (Gemini, DB `ai_conversations` · `ai_messages` · `ai_usage_daily`). 아래 주소가 동작해요.
 >
@@ -528,11 +534,12 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 > | `GET /api/ai/conversations?entryPoint=` | 내 대화방 목록(최근 20개, 새것 먼저) |
 > | `POST /api/ai/conversations` `{ entryPoint, topic? }` | 새 대화방 → `{ id }` (201) |
 > | `GET /api/ai/conversations/{id}/messages` | 대화방의 말풍선 `[{ id, role, text, createdAt, card? }]` |
-> | `POST /api/ai/conversations/{id}/messages` `{ text, topic? }` | **AI 에게 질문** → `{ user, reply }`. 지난 대화는 서버가 DB에서 읽어 함께 보냄 |
+> | `POST /api/ai/conversations/{id}/messages` | **AI에게 질문** → `{ user, reply }`. 서버가 같은 대화방의 최근 메시지를 DB에서 읽어 함께 보냄 |
 > | `POST /api/ai/conversations/{id}/exchanges` `{ text, reply, card? }` | 앱이 직접 답한 질문·답(정해진 분야·지출 요약 카드·데모 답변)을 저장. AI 호출·하루 한도 없음 |
 > | `DELETE /api/ai/conversations/{id}` · `DELETE /api/ai/conversations` | 대화방 하나 / 내 대화 전부(데이터 초기화) 삭제 → 204 |
 >
 > - 다른 사람의 대화방은 모두 404예요. 회원 탈퇴 시 대화도 함께 지워져요(FK CASCADE).
+> - AI 화면에서는 2MB 이하 JPG·PNG 한 장을 `photo`로 보내요. 사진과 함께 보내는 `text`는 선택이고, 생략하면 질문 텍스트를 `사진을 첨부했어요.`로 기록해요. 텍스트만 보내는 JSON 요청에는 공백이 아닌 `text`가 필요해요. [AI 사진 대화](../wiki/topics/service-integrations.md#ai-사진-대화)
 > - 질문 1번마다 `ai_usage_daily`가 +1 (하루 기본 30번, 넘으면 429 `AI_LIMIT`). AI 호출이 실패하면(502 `AI_FAILED`) 아무것도 저장하지 않고 횟수도 되돌려요. 키가 없으면 503 `AI_DISABLED`.
 > - Gemini의 사용량 제한 응답(429)은 503 `AI_QUOTA`로 안내하고 질문 횟수를 되돌려요. `/ai`의 ‘사용 방법’에서 전체 기능 안내를 분류별로 볼 수 있어요. 고객센터 문의 방법도 바로 확인할 수 있어요. 각 안내는 브라우저에서 표시하고, ‘질문 다시 보내기’를 누르면 같은 대화방에 원래 질문을 다시 보내요.
 > - 제목(`title`)은 첫 질문 30자. 대화방 하나에 말풍선 400개까지. 사진은 저장하지 않아요(`attachment_id`는 비워 둠).
@@ -669,6 +676,10 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 ---
 
 ## 12. 메모 ✅
+
+#### 수기 신고서 초안 (2026-11-29)
+
+`POST /api/documents/reports/preview`는 multipart `photo`(JPG·PNG, 최대 2MB)를 Google Cloud Document AI에 보내 `{draftId, text}`를 반환합니다. 확인 화면에서 수정한 `{title, body}`를 `POST /api/documents/reports/{draftId}/save`에 보내면 회원 메모가 생성되고 `{id, month: null}`을 반환합니다. 제목은 60자, 본문은 5,000자까지 저장할 수 있습니다. 초안은 30분 동안 확정하며 같은 초안으로 재요청하면 기존 메모 ID를 돌려줍니다. OCR 설정이 없으면 `503 OCR_DISABLED`입니다. [OpenAPI](../backend/openapi.yaml)
 
 > **2026-11-19 백엔드 구현 · 프론트 연결**: 아래 API와 홈 메모 순서 API가 모두 있어요. 서버 모드에서는 `features/memo/sync.ts`가 들어올 때 서버 메모를 받고, 고친 것을 0.5초 모았다가 저장해요(화면은 그대로 `useMemoStore`). 자세한 서버 규칙은 [backend/IMPLEMENTATION.md](../backend/IMPLEMENTATION.md#메모).
 

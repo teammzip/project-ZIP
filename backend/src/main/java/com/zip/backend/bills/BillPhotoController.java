@@ -4,6 +4,7 @@ import com.zip.backend.ai.AiService;
 import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.common.ApiException;
+import com.zip.backend.documents.DocumentPhoto;
 import java.io.IOException;
 import java.time.*;
 import java.util.*;
@@ -42,12 +43,10 @@ public class BillPhotoController {
         ZoneId zone;
         try { zone=ZoneId.of(timeZone); } catch (RuntimeException error) { throw BillInput.bad("올바른 지역 시간대를 보내 주세요."); }
         if (ym.isAfter(YearMonth.from(clock.instant().atZone(zone)))) throw BillInput.bad("미래 월에는 등록할 수 없어요.");
-        byte[] bytes=photo.getBytes();
-        String mime=photo.getContentType();
-        if (bytes.length==0 || bytes.length>2*1024*1024 || !validImage(bytes,mime)) throw BillInput.bad("2MB 이하의 JPG 또는 PNG 사진을 올려 주세요.");
-        String hash;
-        try { hash=HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)); }
-        catch (java.security.NoSuchAlgorithmException error) { throw new IllegalStateException(error); }
+        var image=DocumentPhoto.read(photo);
+        byte[] bytes=image.bytes();
+        String mime=image.mime();
+        String hash=image.sha256();
         if (repository.photoImport(user,hash)!=null) throw new ApiException(409,"이미 등록한 사진이에요. 등록된 내역을 확인해 주세요.");
         if (!gemini.enabled()) throw new ApiException(503,"AI 사진 인식 설정이 필요해요. 직접 등록을 이용해 주세요.","AI_DISABLED");
         var date=LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul")));
@@ -78,7 +77,7 @@ public class BillPhotoController {
                 String answer="고지서에서 읽은 "+result.get("name")+" "+result.get("amount")+"원, 납부 기한 "+result.get("dueDate")+"을 "+month+" 가계부에 등록할까요? 아직 등록하지 않았어요.";
                 if (documentHash==null) answer+=" 고지서 식별 정보가 불명확해 다른 사진과의 중복 여부는 확인하지 못했어요.";
                 var exchange=ai.record(user,conversationId,question,answer,null);
-                return Map.of("draftId",draftId,"preview",result,"reply",exchange.get("reply"));
+                return Map.of("draftId",draftId,"preview",result,"reply",exchange.reply());
             });
         } catch (RuntimeException error) { ai.giveBack(user,date); throw error; }
     }
@@ -114,12 +113,8 @@ public class BillPhotoController {
             String answer=decision.register()?"확인하신 고지서를 가계부 고정 지출에 등록했어요.":"가계부에 등록하지 않았어요.";
             var exchange=ai.record(user,conversationId,decision.register()?"가계부에 등록해 주세요.":"등록하지 않을게요.",answer,
                 bill==null?null:new AiService.CardInput("LINK",Map.of("to","/my/budget/expense","bill",bill)));
-            return Map.of("registered",decision.register(),"reply",exchange.get("reply"));
+            return Map.of("registered",decision.register(),"reply",exchange.reply());
         });
     }
 
-    private static boolean validImage(byte[] b,String mime) {
-        return ("image/jpeg".equals(mime) && b.length>=3 && (b[0]&255)==255 && (b[1]&255)==216 && (b[2]&255)==255)
-            || ("image/png".equals(mime) && b.length>=8 && Arrays.equals(Arrays.copyOf(b,8),new byte[]{(byte)137,80,78,71,13,10,26,10}));
-    }
 }

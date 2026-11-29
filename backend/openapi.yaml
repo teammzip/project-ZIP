@@ -544,6 +544,125 @@ paths:
 
 
 
+  /api/documents/bills/preview:
+    post:
+      tags: [월세 · 고정 지출]
+      summary: 전기·가스·수도·관리비 고지서 사진 읽기
+      description: Gemini로 인식한 미리보기를 반환합니다. 빈 분류나 null인 항목은 확인 화면에서 보완합니다.
+      parameters:
+        - $ref: '#/components/parameters/QueryMonth'
+        - $ref: '#/components/parameters/TimeZone'
+      requestBody: { $ref: '#/components/requestBodies/DocumentPhoto' }
+      responses:
+        '200':
+          description: 등록 전 미리보기
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [draftId, kind]
+                properties:
+                  draftId: { type: string, format: uuid }
+                  kind: { type: string, enum: [ELECTRICITY, GAS, WATER, MANAGEMENT, ''] }
+                  amount: { type: integer, format: int64, nullable: true }
+                  dueDate: { type: string, format: date, nullable: true }
+                  issuer: { type: string, nullable: true }
+                  billingMonth: { type: string, example: '2026-11', nullable: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 지원하는 고지서 한 장이 아님 }
+        '429': { description: 회원의 일일 인식 한도에 도달 }
+        '502': { description: Gemini 처리 실패 }
+        '503': { description: Gemini 설정 없음 }
+
+  /api/documents/bills/{id}/register:
+    post:
+      tags: [월세 · 고정 지출]
+      summary: 확인한 고지서를 월별 미납 항목으로 등록
+      parameters:
+        - $ref: '#/components/parameters/DocumentDraftId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [month, kind, name, amount, dueDate]
+              properties:
+                month: { $ref: '#/components/schemas/Month' }
+                kind: { type: string, enum: [ELECTRICITY, GAS, WATER, MANAGEMENT] }
+                name: { type: string, maxLength: 30 }
+                amount: { type: integer, format: int64, minimum: 0, maximum: 9007199254740991 }
+                dueDate: { type: string, format: date }
+      responses:
+        '200':
+          description: 저장한 항목의 ID와 등록 월. 같은 초안을 유효 시간에 다시 보내면 같은 결과를 반환합니다.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, month]
+                properties:
+                  id: { type: string }
+                  month: { $ref: '#/components/schemas/Month' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { description: 인식 초안의 30분 유효 시간이 지남 }
+
+  /api/documents/reports/preview:
+    post:
+      tags: [메모]
+      summary: 수기 신고서 사진을 Document AI로 판독
+      requestBody: { $ref: '#/components/requestBodies/DocumentPhoto' }
+      responses:
+        '200':
+          description: 편집할 OCR 본문
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [draftId, text]
+                properties:
+                  draftId: { type: string, format: uuid }
+                  text: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { description: 읽을 수 있는 글자가 없음 }
+        '429': { description: 회원의 일일 인식 한도에 도달 }
+        '502': { description: Document AI 처리 실패 }
+        '503': { description: Document AI 설정 없음 }
+
+  /api/documents/reports/{id}/save:
+    post:
+      tags: [메모]
+      summary: 수정한 수기 신고서 초안을 회원의 메모에 저장
+      parameters:
+        - $ref: '#/components/parameters/DocumentDraftId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 60 }
+                body: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '200':
+          description: 저장한 메모 ID. 같은 초안을 유효 시간에 다시 보내면 같은 결과를 반환합니다.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+                  month: { type: string, nullable: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 인식 초안의 30분 유효 시간이 지남 }
+
   /api/bills/monthly:
     parameters:
       - $ref: '#/components/parameters/QueryMonth'
@@ -1063,19 +1182,27 @@ paths:
         '200': { description: 메시지, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AiMessage' } } } } }
     post:
       tags: [AI]
-      summary: 질문 보내기 (사진은 답을 만든 뒤 저장하지 않음, 하루 한도 넘으면 429)
+      summary: 텍스트 또는 사진으로 질문 보내기
+      description: 같은 대화의 최근 메시지를 참고합니다. ZIP에는 질문·답변 텍스트만 저장합니다.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [text], properties: { text: { type: string } } }
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 2000, description: 공백만 있는 문자열은 허용하지 않음 }
+                topic: { type: string, maxLength: 20, nullable: true }
           multipart/form-data:
             schema:
               type: object
+              required: [photo]
               properties:
-                text: { type: string }
-                photo: { type: string, format: binary }
+                text: { type: string, maxLength: 2000, description: 생략하거나 공백으로 보내면 사진과 대화 맥락으로 답변 }
+                topic: { type: string, maxLength: 20 }
+                photo: { type: string, format: binary, description: JPG 또는 PNG 한 장과 2MB 제한 }
       responses:
         '200':
           description: 내 질문 + 답
@@ -1086,6 +1213,8 @@ paths:
                 properties:
                   user: { $ref: '#/components/schemas/AiMessage' }
                   reply: { $ref: '#/components/schemas/AiMessage' }
+        '400': { description: 입력값 또는 사진 형식 오류, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '413': { description: 사진 크기 제한 초과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: 하루 질문 한도 초과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/ai/conversations/{id}/exchanges:
     post:
@@ -1938,6 +2067,11 @@ components:
       bearerFormat: JWT
 
   parameters:
+    DocumentDraftId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     Id:
       name: id
       in: path
@@ -1969,6 +2103,16 @@ components:
       schema: { type: string, example: Asia/Seoul }
 
   requestBodies:
+    DocumentPhoto:
+      description: 2MB 이하의 JPG 또는 PNG 사진 한 장
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [photo]
+            properties:
+              photo: { type: string, format: binary }
     LedgerIncome:
       required: true
       content: { application/json: { schema: { $ref: '#/components/schemas/LedgerIncomeInput' } } }

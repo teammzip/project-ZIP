@@ -1,0 +1,38 @@
+package com.zip.backend.documents;
+
+import com.zip.backend.common.ApiException;
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.HexFormat;
+import org.springframework.web.multipart.MultipartFile;
+
+public record DocumentPhoto(byte[] bytes, String mime) {
+    private static final int MAX_BYTES = 2 * 1024 * 1024;
+    private static final byte[] PNG_SIGNATURE = {(byte) 137, 80, 78, 71, 13, 10, 26, 10};
+
+    public static DocumentPhoto read(MultipartFile file) throws IOException {
+        if (file.isEmpty() || file.getSize() > MAX_BYTES) throw invalid();
+        byte[] bytes = file.getBytes();
+        String mime = file.getContentType();
+        boolean jpeg = "image/jpeg".equals(mime) && bytes.length >= 3
+            && (bytes[0] & 255) == 255 && (bytes[1] & 255) == 216 && (bytes[2] & 255) == 255;
+        boolean png = "image/png".equals(mime) && bytes.length >= PNG_SIGNATURE.length
+            && Arrays.equals(bytes, 0, PNG_SIGNATURE.length, PNG_SIGNATURE, 0, PNG_SIGNATURE.length);
+        if (!jpeg && !png) throw invalid();
+        return new DocumentPhoto(bytes, mime);
+    }
+
+    public String sha256() {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static ApiException invalid() {
+        return new ApiException(400, "2MB 이하의 JPG 또는 PNG 사진을 올려 주세요.");
+    }
+}
