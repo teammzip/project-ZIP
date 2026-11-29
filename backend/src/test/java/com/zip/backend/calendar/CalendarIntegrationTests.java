@@ -1,5 +1,6 @@
 package com.zip.backend.calendar;
 
+import static org.hamcrest.Matchers.aMapWithSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -57,7 +58,9 @@ class CalendarIntegrationTests {
     @Test void defaultsAreCreatedOnceWithUncategorizedLast() throws Exception {
         call(me, get("/api/event-categories"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(6))
+            .andExpect(jsonPath("$[0]", aMapWithSize(5))).andExpect(jsonPath("$[0].id").isString())
             .andExpect(jsonPath("$[0].name").value("집 관리")).andExpect(jsonPath("$[0].ico").value("🏠"))
+            .andExpect(jsonPath("$[0].system").value(false))
             .andExpect(jsonPath("$[0].items.length()").value(6)).andExpect(jsonPath("$[0].items[0]").value("에어컨 필터 청소"))
             .andExpect(jsonPath("$[5].name").value("미분류")).andExpect(jsonPath("$[5].system").value(true)).andExpect(jsonPath("$[5].items.length()").value(0));
         call(me, get("/api/event-categories"), null).andExpect(jsonPath("$.length()").value(6));
@@ -141,7 +144,10 @@ class CalendarIntegrationTests {
 
     @Test void renamingAndDeletingCategoriesMovesEventsAndPresets() throws Exception {
         String catId = JsonPath.read(call(me, post("/api/event-categories"), "{\"name\":\"반려동물\"}").andExpect(status().isCreated())
-            .andExpect(jsonPath("$.ico").value("🏷️")).andReturn().getResponse().getContentAsString(), "$.id");
+            .andExpect(jsonPath("$", aMapWithSize(5))).andExpect(jsonPath("$.id").isString())
+            .andExpect(jsonPath("$.name").value("반려동물")).andExpect(jsonPath("$.ico").value("🏷️"))
+            .andExpect(jsonPath("$.system").value(false)).andExpect(jsonPath("$.items").isArray())
+            .andExpect(jsonPath("$.items").isEmpty()).andReturn().getResponse().getContentAsString(), "$.id");
         call(me, get("/api/event-categories"), null).andExpect(jsonPath("$[5].name").value("반려동물")).andExpect(jsonPath("$[6].name").value("미분류"));
         call(me, post("/api/event-categories"), "{\"name\":\"반려동물\"}").andExpect(status().isConflict());
         call(me, post("/api/event-categories"), "{\"name\":\"미분류\"}").andExpect(status().isConflict());
@@ -246,9 +252,17 @@ class CalendarIntegrationTests {
 
     @Test void customPresetsUpdateAndDelete() throws Exception {
         call(me, get("/api/event-categories"), null);
-        String id = JsonPath.read(call(me, post("/api/event-presets"), "{\"title\":\"화분 물 주기\",\"category\":\"집 관리\"}").andReturn().getResponse().getContentAsString(), "$.id");
+        String id = JsonPath.read(call(me, post("/api/event-presets"), "{\"title\":\"화분 물 주기\",\"category\":\"집 관리\"}")
+            .andExpect(status().isCreated()).andExpect(jsonPath("$", aMapWithSize(3)))
+            .andExpect(jsonPath("$.id").isString()).andExpect(jsonPath("$.title").value("화분 물 주기"))
+            .andExpect(jsonPath("$.category").value("집 관리")).andReturn().getResponse().getContentAsString(), "$.id");
+        String updated = """
+            {"id":"%s","title":"화분 분갈이","category":"건강·생활"}
+            """.formatted(id);
         call(me, patch("/api/event-presets/{id}", id), "{\"title\":\"화분 분갈이\",\"category\":\"건강·생활\"}").andExpect(status().isOk())
-            .andExpect(jsonPath("$.title").value("화분 분갈이")).andExpect(jsonPath("$.category").value("건강·생활"));
+            .andExpect(content().json(updated, JsonCompareMode.STRICT));
+        call(me, get("/api/event-presets"), null).andExpect(status().isOk())
+            .andExpect(content().json("[" + updated + "]", JsonCompareMode.STRICT));
         // 기본 항목과 같은 이름으로는 못 바꿈
         call(me, patch("/api/event-presets/{id}", id), "{\"title\":\"장보기\",\"category\":\"건강·생활\"}").andExpect(status().isConflict());
         call(other, delete("/api/event-presets/{id}", id), null).andExpect(status().isNotFound());

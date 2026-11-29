@@ -840,3 +840,8 @@
 
 - `7624758` 기준 작업 트리에서 주거 정보, 납부 일정 변경, 계약 자동 등록, 월별 주거 지출, 주거 설문 관련 H2 테스트 5개 클래스의 42개가 통과했습니다. 리팩터링을 적용하기 전의 기준 결과입니다. [내 집 정보 검증](../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [계약 납부 일정 검증](../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java)
 - `HomeInfoService`의 계약 유형 변경 외에 `ContractPaymentChanges`의 예정 관리비 재계산도 고정 지출 테이블을 직접 수정합니다. 두 경로와 월별 자동 등록 순서를 [내 집 정보](topics/home-info.md)에 기록했습니다.
+
+## [2026-11-30] record | 일정 분류·프리셋과 개인 정보 응답 DTO 적용
+
+- `884aa86`에서 일정 분류·프리셋과 개인 정보 조회·수정 응답을 DTO로 정의했습니다. OpenAPI와 프론트 문서에 `system`과 기본 항목 배열, 프리셋의 분류 이름과 응답 상태, 개인 정보의 네 필드와 `null`을 반영했습니다. [일정 응답](topics/calendar-notifications.md#일정-분류프리셋-응답-dto) · [개인 정보 응답](topics/application.md#내-개인-정보-응답-dto)
+- DTO 적용 전후 H2 통합 테스트 20개와 적용 후 프론트 테스트 16개가 통과했습니다. 프론트 린트와 빌드도 확인했습니다. [검증 현황](topics/project-status.md#검증된-부분)

@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-11-30
+- Codex — 일정 분류·프리셋과 내 개인 정보에 응답 DTO를 적용했습니다. OpenAPI를 기존 등록·수정 상태 코드와 개인 정보 `null` 규칙에 맞췄습니다. [일정 분류·프리셋](wiki/topics/calendar-notifications.md#일정-분류프리셋-응답-dto) · [개인 정보 DTO](wiki/topics/application.md#내-개인-정보-응답-dto)
 - Codex — AI 대화의 고지서 인식·등록 결정 응답을 DTO로 정의하고 응답 필드와 등록·취소별 링크 카드 조건을 OpenAPI에 맞췄습니다. [고지서 응답 DTO](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
 
 ### 2026-11-29
@@ -238,6 +239,7 @@
 `frontend/` — React 앱
 
 ### 2026-11-30
+- Codex — 일정 프리셋의 수정 응답과 내 개인 정보의 타입을 기존 API 계약에 맞췄습니다. [일정 API](frontend/API.md#3-일정--쓰레기-배출-) · [내 개인 정보](frontend/API.md#내-개인-정보)
 - Codex — AI 대화의 고지서 사진 요청에 인식·등록 결정 응답 타입을 적용하고 API 문서를 현행 확인 등록 흐름과 맞췄습니다. [고지서 응답 계약](frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
 ### 2026-11-29

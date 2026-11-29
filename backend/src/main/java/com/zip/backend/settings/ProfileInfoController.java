@@ -1,6 +1,5 @@
 package com.zip.backend.settings;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,7 +26,7 @@ public class ProfileInfoController {
     }
 
     @GetMapping("/api/me/profile-info")
-    public Map<String, Object> get(@AuthenticationPrincipal Jwt jwt) {
+    public ProfileInfoResponse get(@AuthenticationPrincipal Jwt jwt) {
         long userId = Long.parseLong(jwt.getSubject());
         return jdbc.query("""
             SELECT u.login_id, u.nickname, u.email,
@@ -36,19 +35,15 @@ public class ProfileInfoController {
             LEFT JOIN user_personal_info p ON p.user_id = u.id
             WHERE u.id = ?
             """, (rs, row) -> {
-                var result = new LinkedHashMap<String, Object>();
-                result.put("username", rs.getString("login_id"));
-                result.put("email", rs.getString("email"));
-                result.put("nickname", rs.getString("nickname"));
                 var birth = rs.getDate("birth_date");
-                result.put("birth", birth == null ? null : birth.toLocalDate().toString());
-                return (Map<String, Object>) result;
-            }, userId).stream().findFirst().orElseThrow(() -> new com.zip.backend.common.ApiException(401, "로그인 정보가 없어요."));
+                return new ProfileInfoResponse(rs.getString("login_id"), rs.getString("email"),
+                    rs.getString("nickname"), birth == null ? null : birth.toLocalDate().toString());
+            }, userId).stream().findFirst().orElseThrow(() -> new ApiException(401, "로그인 정보가 없어요."));
     }
 
     @PatchMapping("/api/me/profile-info")
     @Transactional
-    public Map<String, Object> update(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> input) {
+    public ProfileInfoResponse update(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> input) {
         if (!input.keySet().equals(Set.of("nickname", "birth"))) throw new ApiException(400, "이름과 생년월일만 수정할 수 있어요.");
         if (!(input.get("nickname") instanceof String rawName) || !(input.get("birth") instanceof String birth)) throw new ApiException(400, "이름과 생년월일을 확인해 주세요.");
         String nickname = rawName.strip();

@@ -1,7 +1,6 @@
 package com.zip.backend.calendar;
 
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -40,11 +39,11 @@ public class CalendarController {
     }
 
     @GetMapping("/api/event-categories")
-    public List<Map<String, Object>> categories(@AuthenticationPrincipal Jwt jwt) { return calendar.categories(userId(jwt)); }
+    public List<CalendarCategoryResponse> categories(@AuthenticationPrincipal Jwt jwt) { return calendar.categories(userId(jwt)); }
 
     @PostMapping("/api/event-categories")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> createCategory(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) CalendarService.NameInput input) {
+    public CalendarCategoryResponse createCategory(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) CalendarService.NameInput input) {
         return calendar.createCategory(userId(jwt), input);
     }
 
@@ -61,16 +60,16 @@ public class CalendarController {
     }
 
     @GetMapping("/api/event-presets")
-    public List<Map<String, Object>> presets(@AuthenticationPrincipal Jwt jwt) { return calendar.presets(userId(jwt)); }
+    public List<CalendarPresetResponse> presets(@AuthenticationPrincipal Jwt jwt) { return calendar.presets(userId(jwt)); }
 
     @PostMapping("/api/event-presets")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> createPreset(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) CalendarService.PresetInput input) {
+    public CalendarPresetResponse createPreset(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) CalendarService.PresetInput input) {
         return calendar.createPreset(userId(jwt), input);
     }
 
     @PatchMapping("/api/event-presets/{id}")
-    public Map<String, Object> updatePreset(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) CalendarService.PresetInput input) {
+    public CalendarPresetResponse updatePreset(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) CalendarService.PresetInput input) {
         return calendar.updatePreset(userId(jwt), id, input);
     }
 

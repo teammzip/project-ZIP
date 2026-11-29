@@ -129,28 +129,25 @@ public class CalendarService {
     // ---------- 카테고리 ----------
 
     @Transactional
-    public List<Map<String, Object>> categories(long userId) {
+    public List<CalendarCategoryResponse> categories(long userId) {
         repository.ensureDefaults(userId);
         var presets = repository.presets(userId);
         return repository.categories(userId).stream().map(c -> {
-            var result = new LinkedHashMap<String, Object>();
-            result.put("id", Long.toString(c.id()));
-            result.put("name", c.name());
-            result.put("ico", c.ico());
-            result.put("system", c.system());
             // 기본 항목 버튼 (직접 만든 항목은 /api/event-presets)
-            result.put("items", presets.stream().filter(p -> !p.custom() && p.categoryId() == c.id()).map(CalendarRepository.PresetRow::title).toList());
-            return (Map<String, Object>) result;
+            var items = presets.stream().filter(p -> !p.custom() && p.categoryId() == c.id())
+                .map(CalendarRepository.PresetRow::title).toList();
+            return new CalendarCategoryResponse(Long.toString(c.id()), c.name(), c.ico(), c.system(), items);
         }).toList();
     }
 
     @Transactional
-    public Map<String, Object> createCategory(long userId, NameInput input) {
+    public CalendarCategoryResponse createCategory(long userId, NameInput input) {
         repository.ensureDefaults(userId);
         var name = categoryName(input);
         long id = repository.insertCategory(userId, name, CalendarDefaults.CUSTOM_ICO, null, repository.nextCategoryOrder(userId));
         if (id == 0) throw new ApiException(409, "같은 이름의 카테고리가 이미 있어요.");
-        return categories(userId).stream().filter(c -> c.get("id").equals(Long.toString(id))).findFirst().orElseThrow();
+        String responseId = Long.toString(id);
+        return categories(userId).stream().filter(c -> c.id().equals(responseId)).findFirst().orElseThrow();
     }
 
     @Transactional
@@ -183,14 +180,14 @@ public class CalendarService {
     // ---------- 항목 버튼 (직접 만든 것) ----------
 
     @Transactional
-    public List<Map<String, Object>> presets(long userId) {
+    public List<CalendarPresetResponse> presets(long userId) {
         repository.ensureDefaults(userId);
         return repository.presets(userId).stream().filter(CalendarRepository.PresetRow::custom).map(CalendarService::preset).toList();
     }
 
     /** 같은 카테고리에 같은 이름이 이미 있으면 새로 만들지 않고 그것을 돌려줘요 */
     @Transactional
-    public Map<String, Object> createPreset(long userId, PresetInput input) {
+    public CalendarPresetResponse createPreset(long userId, PresetInput input) {
         repository.ensureDefaults(userId);
         var title = presetTitle(input);
         long categoryId = presetCategory(userId, input);
@@ -201,7 +198,7 @@ public class CalendarService {
     }
 
     @Transactional
-    public Map<String, Object> updatePreset(long userId, String presetId, PresetInput input) {
+    public CalendarPresetResponse updatePreset(long userId, String presetId, PresetInput input) {
         var before = repository.preset(userId, id(presetId, "항목")).filter(CalendarRepository.PresetRow::custom).orElseThrow(() -> notFound("항목"));
         var title = presetTitle(input);
         long categoryId = presetCategory(userId, input);
@@ -299,7 +296,7 @@ public class CalendarService {
         );
     }
 
-    private static Map<String, Object> preset(CalendarRepository.PresetRow p) {
-        return Map.of("id", Long.toString(p.id()), "title", p.title(), "category", p.category());
+    private static CalendarPresetResponse preset(CalendarRepository.PresetRow p) {
+        return new CalendarPresetResponse(Long.toString(p.id()), p.title(), p.category());
     }
 }

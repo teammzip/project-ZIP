@@ -149,6 +149,12 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 { "agreeTerms": true, "agreePrivacy": true, "agreePolicy": true, "ageOver14": true, "termsVersion": "2026-10-18" }
 ```
 
+### 내 개인 정보
+
+`GET /api/me/profile-info`와 `PATCH /api/me/profile-info`는 로그인한 본인의 `200` 응답으로 `{ username, email, nickname, birth }`를 반환합니다. 로그인 아이디, 이메일, 생년월일이 각각 없으면 해당 키에 `null`을 보내며, `nickname`은 문자열입니다.
+
+수정 본문에는 `nickname`과 `birth`를 보냅니다. 생년월일은 `YYYY-MM-DD`이며 빈 문자열로 보내면 미등록 상태로 저장합니다. 처음 읽을 때 개인 정보 행이 없으면 기존 주거 설문의 생년월일을 사용하고, 개인 정보에서 생년월일을 명시적으로 지우면 그 결과가 우선합니다.
+
 ### 프로필 꾸미기 (사진 · 한 줄 소개)
 - 내 정보의 "프로필 편집"에서 **프로필 사진**(또는 캐릭터 · 배경 색)과 **한 줄 소개**를 바꿔요. 실제 API 모드는 DB에 저장하고 `zip-profile`은 표시용 캐시예요. mock 모드는 기존 브라우저 저장을 사용해요.
 - 사진은 프론트가 가운데를 정사각형으로 잘라 **240px JPEG**로 줄여서 보내요 (약 15~30KB).
@@ -261,13 +267,17 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 | PATCH | `/api/events/{id}` | `{ date, time, title, category, anniv, yearly, done }` 중 바꿀 것 (완료 표시도 여기로. 예전 `/done` 경로는 2026-11-28에 지움) | `event` |
 | DELETE | `/api/events/{id}` | — | — |
 | GET | `/api/trash-schedules/me` | — | `{ regionName, items }`. 내 집 주소가 비어 있으면 회원 주소를 사용해 시·군·구를 찾아요. 지역을 찾지 못하면 `regionName: null`, 배출표가 없으면 `items: []`예요. `items`는 위 배출표와 같은 형식이에요. |
-| GET | `/api/event-categories` | — | `[{ id, name, ico, items: ["에어컨 필터 청소", …] }]` (기본 5개 + 내가 만든 것 + 미분류) |
-| POST | `/api/event-categories` | `{ name }` | `category` |
-| PATCH | `/api/event-categories/{id}` | `{ name }` | — (그 카테고리의 일정 · 항목 이름도 같이 바뀜) |
-| DELETE | `/api/event-categories/{id}` | — | — (그 카테고리의 일정 · 항목은 미분류로) |
-| GET | `/api/event-presets` | — | `[{ id, title, category }]` (내가 만든 항목 버튼) |
-| POST | `/api/event-presets` | `{ title, category }` | `preset` |
-| PATCH · DELETE | `/api/event-presets/{id}` | `{ title, category }` | — |
+| GET | `/api/event-categories` | — | `200`과 `[EventCategory, …]` |
+| POST | `/api/event-categories` | `{ name }` | `201`과 생성한 `EventCategory` |
+| PATCH | `/api/event-categories/{id}` | `{ name }` | `204` (연결된 일정·항목에서도 바뀐 분류명을 사용) |
+| DELETE | `/api/event-categories/{id}` | — | `204` (일정·직접 만든 항목을 미분류로 이동) |
+| GET | `/api/event-presets` | — | `200`과 직접 만든 `[EventPreset, …]` |
+| POST | `/api/event-presets` | `{ title, category }` | `201`과 생성했거나 이미 있는 `EventPreset` |
+| PATCH | `/api/event-presets/{id}` | `{ title, category }` | `200`과 수정한 `EventPreset` |
+| DELETE | `/api/event-presets/{id}` | — | `204` |
+
+- `EventCategory`는 `{ id, name, ico, system, items }`입니다. `system`은 변경·삭제가 제한되는 미분류에서 `true`이고, `items`는 기본 항목 제목 배열입니다. 기본 항목이 없으면 `[]`를 보냅니다.
+- `EventPreset`은 `{ id, title, category }`입니다. `category`는 분류 이름이고 두 응답 모두 `id`는 문자열입니다.
 
 ```json
 { "id": "31", "date": "2026-10-24", "time": "18:00", "title": "택배 반품", "category": "연락·행정", "done": false, "source": "USER", "anniv": false, "yearly": false }
@@ -277,10 +287,10 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 - **할 일은 일정에 합쳤어요** (백엔드 담당 시안 PR #12와 같은 방식). 체크한 일정은 `done: true`.
   - DB는 `events.is_done` · `done_at`으로 저장해요 (`todos`는 `todos_legacy_20261031`로 보관만).
 - **일정 카테고리** (백엔드 담당 시안 PR #24 · #26): 일정마다 `category`가 붙고, 목록에 작은 이름표로 보여요. 고칠 때 카테고리를 바꾸거나 지울 수 있어요(→ `미분류`).
-  - 기본 카테고리 5개(집 관리 · 청소·빨래 · 돈·계약 · 건강·생활 · 연락·행정)와 항목 30개는 프론트 목록이에요(`features/life/data/presets.ts`). 사용자는 **추가 · 이름 변경 · 삭제**할 수 있어요. `미분류`는 바꾸거나 지울 수 없어요.
+  - 기본 카테고리 5개(집 관리 · 청소·빨래 · 돈·계약 · 건강·생활 · 연락·행정)와 항목 30개는 첫 사용 시 서버가 등록해요. 모의 API는 프론트의 기본 목록(`features/life/data/presets.ts`)을 사용해요. 사용자는 **추가 · 이름 변경 · 삭제**할 수 있어요. `미분류`는 바꾸거나 지울 수 없어요.
   - 일정을 **직접 입력**하면 고른 카테고리 아래에 **항목 버튼**으로도 저장돼요(같은 이름이 이미 있으면 안 만듦). 직접 만든 항목은 수정 · 삭제할 수 있어요.
   - DB는 `event_categories` · `event_presets` 표와 `events.category_id`(NULL = 미분류)를 써요. 삭제 시 프리셋을 미분류로 이동한 뒤 카테고리를 삭제해야 해요. 미분류의 같은 제목과 충돌하면 기존 버튼을 재사용하고 중복 원본을 정리하는 등 병합 정책을 트랜잭션으로 처리하세요. FK CASCADE만으로는 프리셋이 이동하지 않고 삭제돼요.
-  - 지금은 브라우저(`zip-life`의 `categories` · `customPresets`)에 저장해요.
+  - 서버 모드에서는 계정별 DB 기록을 동기화하고, 모의 API 모드에서는 브라우저의 `zip-life`에 보관해요.
 - **달력에서 날짜를 누르면 그날 일정 창**이 떠요 (그날 일정 전부, 완료 체크 · 수정 · 삭제 · 이 날에 바로 추가). 새 API는 필요 없고 위 `GET /api/events?from=…&to=…`(그날 하루) · `POST` · `PATCH` · `DELETE`를 그대로 써요.
 - 달력 막대 색은 프론트가 카테고리 순서로 정해요 (미분류 · 직접 입력은 파랑). 같은 제목이 며칠 이어지면 막대를 이어 그려요.
 - 같은 날 · 같은 제목 · 같은 카테고리 일정은 프론트가 한 번 더 추가하지 않게 막아요.

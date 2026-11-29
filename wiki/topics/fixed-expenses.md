@@ -59,6 +59,8 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 월급 `GET`·`PUT`은 `SalarySettingsResponse`를 반환합니다. 수령일까지 설문에 입력했으면 수입 정보에서 확정 설정을 바로 조회합니다. 수령일이 없으면 조회 응답의 `draft`에 금액과 월·연 기준이 포함되며, 수입 정보에서 저장한 뒤에는 확정 설정만 돌아옵니다. 미설정 `startMonth: ""`, 초안이 없을 때의 `draft` 생략, 0원 자동 등록 중단을 유지합니다. 설문 완료는 계속 `UserResponse`를 반환합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/SalarySettingsResponse.java) · [응답 스키마](../../backend/openapi.yaml) · [프론트 응답 타입](../../frontend/src/features/life/salaryApi.ts) · [설문·수입 정보 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
 
+월세를 달력에 추가하면 일정 API는 출처를 `RENT`로 표시합니다. 일정에 표시할 분류와 프리셋은 일정 API에서 관리합니다. [일정 응답과 분류](calendar-notifications.md#일정-분류프리셋-응답-dto)
+
 ## 검증 결과
 
 PR #132의 격리 MySQL·WebKit 검증에서 계약월 월세·별도 관리비 합계, 납부 기록 보존, 월세 알림 중복 방지와 링크 이동을 확인했습니다. 서버 재기동과 시간대 경계를 한 번에 확인하는 배포 환경 시나리오는 [구현·검증 현황](project-status.md#검증해야-될-부분)에 남겨 두었습니다. [변경 기록](../../CHANGELOG.md#백엔드) · [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java) · [월세 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/RentReminderTests.java)

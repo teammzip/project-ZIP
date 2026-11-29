@@ -260,6 +260,8 @@ DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35
 
 2026-11-30 공용 API 대조에서 커뮤니티 사진 첨부는 파일 ID를 사용하고, AI 고지서 인식은 소유한 대화에 사진을 전송해 등록 확인용 `draftId`를 받는 것을 확인했습니다. [커뮤니티 첨부](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [AI 고지서 인식](service-integrations.md#ai-대화-고지서-응답-dto)
 
+커뮤니티 게시글의 작성자 표시에는 공개 닉네임을 사용합니다. 이메일·생년월일이 포함된 개인 정보 응답은 로그인한 본인의 설정 경로에서 조회합니다. [게시글 응답](#게시글-응답-dto) · [내 개인 정보 응답](application.md#내-개인-정보-응답-dto)
+
 2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 요청은 기존 `NoticeInput`을 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L1726)
 
 DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과했습니다. 목록·상세·팝업의 JSON 전체를 비교했고 관리자 등록·수정의 본문, 권한과 알림도 확인했습니다. [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
