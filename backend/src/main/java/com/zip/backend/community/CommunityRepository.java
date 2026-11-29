@@ -120,6 +120,12 @@ public class CommunityRepository {
         return jdbc.queryForObject("SELECT COUNT(*) FROM posts WHERE user_id = ? AND status = 'VISIBLE'", Long.class, userId);
     }
 
+    /** 내가 쓴 공개 글 (동네와 상관없이 최신순). countVisiblePostsByUser 와 같은 범위 */
+    List<PostRow> postsByUser(long userId, int limit, int offset) {
+        return jdbc.query(POST_SQL + " WHERE p.user_id = ? AND p.status = 'VISIBLE' ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?",
+            CommunityRepository::post, userId, userId, userId, limit, offset);
+    }
+
     enum PostSort { LATEST, VIEWS, POPULAR, RELEVANCE }
 
     private record SearchTerm(String pattern, boolean ignoreSpaces) {}

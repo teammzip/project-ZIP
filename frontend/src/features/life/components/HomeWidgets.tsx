@@ -13,11 +13,11 @@ import { useLoanInterest } from '@/features/loan'
 import { useHousingContract } from '@/features/onboarding/useHousingContract'
 import { cssVar } from '@/lib/cssVar'
 import { cx } from '@/lib/cx'
-import { man, monthKeyOf, todayStr, won } from '@/lib/date'
+import { man, monthDay, monthKeyOf, todayStr, won } from '@/lib/date'
 import { useToday } from '@/lib/useToday'
 import common from '@/styles/common.module.css'
 import { DONUT_COLORS } from '../data/catalog'
-import { spendBreakdown } from '../derive'
+import { spendBreakdown, splitPending } from '../derive'
 import { useLifeStore } from '../store'
 import { HomeAnnivCard } from './HomeAnnivCard'
 import styles from './home.module.css'
@@ -37,6 +37,11 @@ export function LifeStatGrid() {
   const today = todayStr()
   const doneCount = events.filter((e) => e.done).length
   const allPct = events.length ? Math.round((doneCount / events.length) * 100) : 0
+  // 남은 일정: 끝내지 않은 일정 (일정 화면 '남은 일정' 목록과 같은 기준). 다음 일정과 지난 미완료 수를 같이 보여 줌
+  const { pending, overdue, upcoming } = splitPending(events, today)
+  const nextUp = upcoming[0]
+  let allSub = !events.length ? '일정을 추가해 보세요.' : !pending.length ? '모든 일정을 끝냈어요!' : nextUp ? `다음: ${nextUp.title} · ${monthDay(nextUp.date)}` : '다가오는 일정이 없어요.'
+  if (overdue.length) allSub += ` · 지난 미완료 ${overdue.length}개`
   const todays = events.filter((e) => e.date === today)
   const todayLeft = todays.filter((e) => !e.done)
   const todayPct = todays.length ? Math.round(((todays.length - todayLeft.length) / todays.length) * 100) : 0
@@ -45,9 +50,9 @@ export function LifeStatGrid() {
 
   const cards = [
     {
-      key: 'all', tone: styles.teal, to: '/my/calendar?mode=all', label: '전체 일정',
-      value: <>{events.length - doneCount}<small>개 남음</small></>, pct: allPct,
-      sub: events.length ? `전체 ${events.length}개 중 ${doneCount}개 완료` : '일정을 추가해 보세요.',
+      key: 'all', tone: styles.teal, to: '/my/calendar?mode=pending', label: '전체 일정',
+      value: <>{pending.length}<small>개 남음</small></>, pct: allPct,
+      sub: allSub,
     },
     {
       key: 'today', tone: styles.sky, to: '', label: '오늘 할 일',

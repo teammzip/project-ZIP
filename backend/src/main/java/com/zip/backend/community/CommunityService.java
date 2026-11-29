@@ -57,6 +57,14 @@ public class CommunityService {
         return repository.countVisiblePostsByUser(userId);
     }
 
+    /** 내가 쓴 글 (공개 글만, 동네와 상관없이 최신순, 20개씩). 개수(myPostCount)와 같은 범위 */
+    public PostResponse.Page myPosts(long userId, int page) {
+        if (page < 0 || page > 10_000) throw new ApiException(400, "page 를 확인해 주세요.");
+        var rows = repository.postsByUser(userId, PAGE_SIZE + 1, page * PAGE_SIZE);
+        var items = rows.stream().limit(PAGE_SIZE).map(p -> postSummary(p, userId)).toList();
+        return new PostResponse.Page(items, rows.size() > PAGE_SIZE, null);
+    }
+
     /**
      * 글 목록. regionId 를 주면 내 동네 대신 그 동네를 기준으로 걸러요 ("주변 동네" 탭의 다른 동네 둘러보기).
      * regionId 와 함께 쓰는 scope 는 here(그 동네만, 기본) · near(그 동네 + 주변). 내 동네 · 글 쓰기 동네는 바뀌지 않아요.

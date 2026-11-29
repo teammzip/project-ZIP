@@ -459,6 +459,9 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 | GET | `/api/posts?scope=here\|near\|all&category=TIP&q=&sort=&page=0` | — | `{ items: [post], hasNext, suggestedQuery? }` |
 | GET | `/api/posts?regionId=21&scope=here\|near&…` | — | 같은 모양. 다른 동네 둘러보기(2026-11-28): 내 동네 대신 `regionId` 동네 기준(scope 생략 시 here). `scope=all` 과 함께면 400, 없는 동네면 404. 내 동네 · 글 쓰는 동네는 그대로 |
 | GET | `/api/posts/my-count` | — | `{ count }` (로그인한 회원의 전체 공개 게시글 수) |
+| GET | `/api/posts/mine?page=` | — | `{ items: [post], hasNext }` 내가 쓴 공개 글 (동네와 상관없이 최신순, 20개씩 — my-count 와 같은 범위). 내 정보 › 내가 쓴 글 (2026-11-29) |
+| GET | `/api/posts/search-terms` | — | `{ terms: [string] }` 인기 검색어: 최근 7일 많이 검색한 순 최대 8개. 지금 공개 글로 검색되는 말만, 서버가 5분 기억. 화면은 8개가 안 되면 기본 단어로 채움 (2026-11-29) |
+| POST | `/api/posts/search-terms` | `{ term }` | `204` 확정한 검색어 한 번 세기 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기 — 타이핑 중간 글자는 안 보냄). 1~40자, 정리(공백 · 소문자) 뒤 셈. 누가 검색했는지는 저장 안 함, 같은 회원 같은 말은 하루 한 번 · 회원당 하루 30개까지 |
 | GET | `/api/posts/popular` | — | `[post]` (내 동네 공개 글, 조회 수순 최대 3개) |
 | GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. 내 동네(`users.region_id`, 주거 설문 · 내 정보 주소로 정해짐)와 이웃 동네(`region_neighbors`, 같은 시 · 도 먼저 · 이름 순). `scope=near` 글 목록과 같은 기준. 동네가 없으면 `region: null` |
 | POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |

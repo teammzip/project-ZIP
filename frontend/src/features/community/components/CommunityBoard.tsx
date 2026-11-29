@@ -10,6 +10,7 @@ import { CATEGORIES, NEARBY } from '../data/seed'
 import type { BrowseRegion } from '../neighborExplorer'
 import { serverNearNote } from '../neighborNote'
 import { plainBody } from '../postBody'
+import { recordSearchTerm, usePopularTerms } from '../searchTerms'
 import { popularityOf, searchLocalPosts, suggestLocalPostQuery, type PostSort } from '../postSearch'
 import { useCommunityStore } from '../store'
 import { commentCountOf, type Post } from '../types'
@@ -29,9 +30,6 @@ type Props = {
   /** 내 아이디 (이용 정지 확인용) */
   uid?: string
 }
-
-/** 인기 검색어 (누르면 그 말로 찾아 줌) */
-const HOT_WORDS = ['세탁방', '배수구', '냉장고', '이사', '약국', '분리배출', '월세', '곰팡이']
 
 const SCOPES: Array<{ value: Scope; label: string }> = [
   { value: 'here', label: '우리 동네' },
@@ -127,6 +125,8 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
     ? (isMockApi ? suggestLocalPostQuery(scopedLocalPosts, q) : server.data?.pages[0]?.suggestedQuery)
     : undefined
   // 지금 뜨는 이야기: 공감 + 댓글×2 가 많은 순 (지금 보는 동네 범위 안에서)
+  // 인기 검색어: 최근 7일 많이 검색한 순 (기록이 적으면 기본 단어로 채움)
+  const hotTerms = usePopularTerms(localPosts)
   const hot = (isMockApi ? localPosts.filter(inScope) : serverItems)
     .map((p) => ({ p, score: popularityOf(p) }))
     .sort((a, b) => b.score - a.score)
@@ -142,6 +142,7 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
   }, [viewedId, recordView])
 
   const open = (id: number | null) => {
+    if (id && q) recordSearchTerm(q) // 검색 결과에서 글을 열면 그 검색어를 셈
     setParams(id ? { post: String(id) } : {})
     window.scrollTo(0, 0)
   }
@@ -231,6 +232,7 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
                   value={query}
                   maxLength={40}
                   onChange={(e) => changeQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && recordSearchTerm(query)}
                   placeholder={`${browsing ? browsing.name : scope === 'all' ? '전체' : scope === 'near' ? '주변 동네' : place} 이야기 검색`}
                   aria-label="동네 이야기 검색"
                 />
@@ -329,11 +331,12 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
         <section className={styles.sideCard}>
           <h2>인기 검색어</h2>
           <div className={styles.words}>
-            {HOT_WORDS.map((w) => (
+            {hotTerms.map((w) => (
               <button
                 key={w}
                 type="button"
                 onClick={() => {
+                  recordSearchTerm(w)
                   changeQuery(w)
                   open(null)
                 }}
@@ -375,8 +378,8 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
   )
 }
 
-/** 글 목록 한 줄: 왼쪽 제목 · 본문 두 줄 · 동네 · 주제 · 시간 · 공감 · 댓글 / 오른쪽 사진 썸네일 */
-function FeedItem({ post, showViews, onOpen }: { post: Post; showViews: boolean; onOpen: () => void }) {
+/** 글 목록 한 줄: 왼쪽 제목 · 본문 두 줄 · 동네 · 주제 · 시간 · 공감 · 댓글 / 오른쪽 사진 썸네일 (내 정보 › 내가 쓴 글도 같은 모양) */
+export function FeedItem({ post, showViews, onOpen }: { post: Post; showViews: boolean; onOpen: () => void }) {
   const thumb = post.attachments?.find((a) => a.type.startsWith('image/') && a.data.startsWith('data:'))
   return (
     <li>

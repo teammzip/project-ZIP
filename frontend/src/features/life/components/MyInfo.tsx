@@ -11,7 +11,7 @@ import { useHousingSurveyStore } from '@/features/onboarding/store'
 import { monthKeyOf, todayStr, won } from '@/lib/date'
 import { useToday } from '@/lib/useToday'
 import common from '@/styles/common.module.css'
-import { spendBreakdown, sumAmount } from '../derive'
+import { pendingEvents, spendBreakdown, sumAmount } from '../derive'
 import { useLifeStore } from '../store'
 import styles from './myinfo.module.css'
 import { billPaidInMonth, billPaidRate } from '../payments'
@@ -85,9 +85,10 @@ export function LifeStats({ postCount }: { postCount: { count: number | undefine
   const month = monthKeyOf(useToday())
   const postCountLabel = postCount.isError ? '조회 실패' : postCount.count === undefined ? '—' : `${postCount.count}개`
   const items = [
-    { to: '/my/calendar', label: '이번 달 일정', value: `${events.filter((e) => e.date.startsWith(month)).length}개` },
-    { to: '/my/budget/expense', label: '공과금 납부', value: isMockApi ? <LocalBillPaidRate month={month} /> : <ServerBillPaidRate /> },
-    { to: '/community', label: '내가 쓴 글', value: postCountLabel },
+    // 끝내지 않은 이번 달 일정만 (완료 · 기념일 제외). 누르면 일정 화면의 '남은 일정' 목록
+    { to: '/my/calendar?mode=pending', label: '이번 달 남은 일정', value: `${pendingEvents(events).filter((e) => e.date.startsWith(month)).length}개` },
+    { to: '/my/budget/expense', label: '고정 지출 납부', value: isMockApi ? <LocalBillPaidRate month={month} /> : <ServerBillPaidRate /> },
+    { to: '/my/settings/posts', label: '내가 쓴 글', value: postCountLabel },
   ]
   return (
     <section className={styles.stats} aria-label="이번 달 요약">
@@ -202,6 +203,10 @@ export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: L
           ...(showHomeAddress ? { homeAddress: form.homeAddress.trim() } : {}), loan: terms ?? null })
         await queryClient.invalidateQueries({ queryKey: ['monthly-bills'] })
         void queryClient.invalidateQueries({ queryKey: ['ledger'] })
+        // 월세 금액 · 계약이 바뀌면 월세 알림이, 주소가 바뀌면 배출표 · 월급 시간대가 달라질 수 있어서 같이 다시 받음
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+        void queryClient.invalidateQueries({ queryKey: ['trash-schedules'] })
+        void queryClient.invalidateQueries({ queryKey: ['salary-settings'] })
         onSaved?.()
         return
       }
@@ -296,6 +301,7 @@ export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: L
 export function NotiSwitch({ onChange, onError }: { onChange?: (on: boolean) => void; onError?: (message: string) => void }) {
   const notiOn = useLifeStore((s) => s.settings.notiOn)
   const [saving, setSaving] = useState(false)
+  const queryClient = useQueryClient()
   const setNotiOn = (on: boolean) => useLifeStore.getState().saveSettings({ ...useLifeStore.getState().settings, notiOn: on })
 
   const change = async (next: boolean) => {
@@ -308,6 +314,8 @@ export function NotiSwitch({ onChange, onError }: { onChange?: (on: boolean) => 
       const saved = await saveNotiOn(next)
       if (useAuthStore.getState().sessionKey !== sessionKey) return // 그사이 로그아웃 · 계정 전환
       if (saved !== next) setNotiOn(saved)
+      // 켜고 끈 즉시 알림 목록 · 숫자를 다시 받음 (서버가 끈 동안 쌓인 일정 알림을 정리 · 다시 만듦)
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       onChange?.(saved)
     } catch (err) {
       if (useAuthStore.getState().sessionKey !== sessionKey) return

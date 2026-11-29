@@ -3,8 +3,8 @@
 import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useState } from 'react'
 import { useAuthStore } from '@/features/auth/store/authStore'
-import { dayDiff, fmt, monthDay, monthKeyOf, todayStr } from '@/lib/date'
-import { TRASH, trashIco } from './data/catalog'
+import { dayDiff, fmt, monthDay, monthKeyOf } from '@/lib/date'
+import { TRASH } from './data/catalog'
 import { useLifeStore } from './store'
 import type { Bill, CalEvent, LifeSettings, MoneyRecord, TrashEvent } from './types'
 import { regionVerification, serverRegionName, serverRegionVerification } from './regionVerification'
@@ -52,17 +52,31 @@ export function expandAnniversaries(events: CalEvent[], fromYear: number, toYear
   return extra.length ? [...events, ...extra] : events
 }
 
-/** 오늘 이후 가장 가까운 기념일들 (오늘 포함, 가까운 순). 매년 반복은 올해 · 내년 중 다가오는 날 */
+/** 오늘 이후 가장 가까운 기념일들 (오늘 포함, 가까운 순 · 같은 날은 제목 순). 매년 반복은 올해 · 내년 중 다가오는 날.
+ * 매년 반복이라도 처음 날짜(시작한 해)보다 앞선 해는 건너뜀 (2028년에 시작하는 기념일을 2027년에 보여 주지 않게 — 달력과 같은 기준) */
 export function upcomingAnniversaries(events: CalEvent[]) {
   const year = new Date().getFullYear()
   const out: Array<{ ev: CalEvent; date: string; diff: number }> = []
   for (const ev of events) {
     if (!ev.anniv) continue
-    const dates = ev.yearly ? [annivDateIn(ev.date, year), annivDateIn(ev.date, year + 1)] : [ev.date]
+    const dates = ev.yearly ? [annivDateIn(ev.date, year), annivDateIn(ev.date, year + 1)].filter((d) => d >= ev.date) : [ev.date]
+    if (ev.yearly && !dates.length) dates.push(ev.date) // 시작이 내후년 이후면 처음 날짜
     const date = dates.find((d) => dayDiff(d) >= 0)
     if (date) out.push({ ev, date, diff: dayDiff(date) })
   }
-  return out.sort((a, b) => a.diff - b.diff)
+  return out.sort((a, b) => a.diff - b.diff || a.ev.title.localeCompare(b.ev.title))
+}
+
+/** 끝내지 않은 일정 (기념일 제외 — 끝낼 일이 아니라서). 날짜 · 시각 순이라 지난 미완료가 앞에 옴.
+ * 홈 '전체 일정' 카드 · 내 정보 '이번 달 남은 일정' · 일정 화면 '남은 일정' 목록이 같은 기준을 씀 */
+export function pendingEvents<T extends CalEvent>(events: T[]): T[] {
+  return sortEvents(events.filter((ev) => !ev.anniv && !ev.done))
+}
+
+/** 남은 일정을 오늘 기준으로 나눔: 지난 미완료(overdue) · 오늘 이후(upcoming) */
+export function splitPending<T extends CalEvent>(events: T[], today: string) {
+  const pending = pendingEvents(events)
+  return { pending, overdue: pending.filter((ev) => ev.date < today), upcoming: pending.filter((ev) => ev.date >= today) }
 }
 
 /** 그 날이 속한 주 (월요일 ~ 일요일) */
@@ -72,12 +86,6 @@ export function weekRange(d: Date) {
   const end = new Date(start)
   end.setDate(end.getDate() + 6)
   return { start: fmt(start), end: fmt(end) }
-}
-
-const addDays = (n: number) => {
-  const d = new Date()
-  d.setDate(d.getDate() + n)
-  return fmt(d)
 }
 
 /** 다음 월세 납부일 (이번 달 납부일이 지났으면 다음 달. 31일이 없는 달은 마지막 날) */
@@ -98,20 +106,21 @@ export const monthKeyRentPaid = (rentPaid: Record<string, boolean>, d: Date) => 
 /** to: 누르면 열 화면 */
 export type Noti = { id: string; ico: string; t: string; s: string; time: string; to?: string }
 
-/** 알림 목록: 3일 안의 미완료 일정 · 쓰레기 배출(배출표가 있을 때). */
+/** 가짜 API 모드 알림 목록: 3일 안의 미완료 일정 · 기념일 (서버 LifeNotificationService 와 같은 범위).
+ * 쓰레기 배출 알림은 2026-11-28 에 서버에서 없앤 것에 맞춰 뺌. 누르면 그날 일정으로 */
 export function buildNotis(events: CalEvent[]): Noti[] {
   const list: Noti[] = []
   const year = new Date().getFullYear()
-  const all = [...expandAnniversaries(events, year, year + 1), ...trashEventsBetween(todayStr(), addDays(3))]
-  for (const ev of sortEvents(all)) {
+  for (const ev of sortEvents(expandAnniversaries(events, year, year + 1))) {
     const diff = dayDiff(ev.date)
-    if (diff < 0 || diff > 3 || (!isTrash(ev) && !ev.anniv && ev.done)) continue
+    if (diff < 0 || diff > 3 || (!ev.anniv && ev.done)) continue
     list.push({
-      id: isTrash(ev) ? ev.id : `ev-${ev.id}`,
-      ico: isTrash(ev) ? trashIco(ev.title) : ev.anniv ? '🎉' : '📌',
+      id: `ev-${ev.id}`,
+      ico: ev.anniv ? '🎉' : '📌',
       t: ev.title,
-      s: `${monthDay(ev.date)} ${ev.time || '종일'}${isTrash(ev) ? ` · ${ev.detail}` : ''}`,
+      s: `${monthDay(ev.date)} ${ev.time || '종일'}`,
       time: diff === 0 ? '오늘' : `D-${diff}`,
+      to: `/my/calendar?date=${ev.date}`,
     })
   }
   return list

@@ -85,12 +85,18 @@ public class NotificationRepository {
             """ + RENT_PERIOD_MATCH + " LIMIT 1", Long.class, month.toString(), userId).isEmpty();
     }
 
+    /**
+     * 더 볼 필요가 없는 안 읽은 월세 알림을 지운 것으로 표시: 그 달 월세를 냈거나,
+     * 그 달 월세 기록 자체가 없어진 경우 (내 집 정보에서 전세로 바꾸면 미납 월세 기록이 지워짐 — 2026-11-29 추가).
+     */
     public void dismissSettledRent(long userId, Instant now) {
         jdbc.update("""
             UPDATE notifications n SET deleted_at = ?
             WHERE n.user_id = ? AND n.noti_type = 'RENT' AND n.read_at IS NULL AND n.deleted_at IS NULL
-              AND EXISTS (SELECT 1 FROM rent_payments r WHERE r.user_id = n.user_id AND r.paid_at IS NOT NULL AND
-            """ + RENT_PERIOD_MATCH + ")", Timestamp.from(now), userId);
+              AND (EXISTS (SELECT 1 FROM rent_payments r WHERE r.user_id = n.user_id AND r.paid_at IS NOT NULL AND
+            """ + RENT_PERIOD_MATCH + ")"
+            + " OR NOT EXISTS (SELECT 1 FROM rent_payments r WHERE r.user_id = n.user_id AND " + RENT_PERIOD_MATCH + "))",
+            Timestamp.from(now), userId);
     }
 
     public void insert(long userId, String type, String title, String body, String link, Long refId, Instant at) {

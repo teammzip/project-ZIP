@@ -48,6 +48,8 @@
 
 2026-11-29부터 [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)는 설정 시작월부터 이번 달까지의 `salary_records`와 직접 입력한 월급(고정 수입 · `월급` 분류)을 조회 두 번으로 모은 뒤 빠진 달만 등록합니다. 그전에는 달마다 조회를 1~2번 했고, 수입 화면이 1분마다 다시 불러 기간이 길수록 쿼리가 늘었습니다. 회원 잠금 · 생성 키 연결 · 중복 방지 규칙은 그대로입니다. [월급 조회 비용](database.md)
 
+2026-11-29 확인(인기 검색어 PR): [OpenAPI](../../backend/openapi.yaml) · [공용 API 문서](../../frontend/API.md) · [스키마](../../db/schema.sql)의 이번 변경(커뮤니티 `GET /api/posts/mine` · `GET · POST /api/posts/search-terms`, 인기 검색어 표 `post_search_terms`)을 대조했습니다. 가계부 · 메모 · 월급 API와 표에는 영향이 없습니다. 같은 날 수입 정보 창에 내 집 정보 링크 · 주소 안내를 더했지만 월급 저장 요청과 동기화 규칙은 그대로입니다([수입 정보 연결](fixed-expenses.md#월급-자동-등록)).
+
 ## 폴더와 메모 동기화
 
 서버 모드에서 폴더 목록은 회원·세션별로 조회합니다. 폴더를 삭제하면 메모는 유지되고 미분류로 이동합니다. 가계부 초안은 수입·기타 지출·고정 지출에 맞는 폴더에 연결합니다. 메모 본문은 포커스 복귀 때 다시 읽으며, 확정 저장은 진행 중인 자동 저장이 끝나기를 기다립니다. [폴더 조회](../../frontend/src/features/memo/folders.ts) · [폴더 마이그레이션](../../db/migrations/20261122_07_memo_folders.sql) · [메모 동기화](../../frontend/src/features/memo/sync.ts)

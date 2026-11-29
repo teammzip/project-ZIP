@@ -124,6 +124,9 @@
       "table": "post_attachments"
     },
     {
+      "table": "post_search_terms"
+    },
+    {
       "table": "ai_conversations"
     },
     {
@@ -3600,6 +3603,36 @@
       "collation": ""
     },
     {
+      "table": "post_search_terms",
+      "column": "term",
+      "type": "varchar(40)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "post_search_terms",
+      "column": "searched_on",
+      "type": "date",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "post_search_terms",
+      "column": "search_count",
+      "type": "int unsigned",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
       "table": "ai_conversations",
       "column": "id",
       "type": "bigint unsigned",
@@ -5190,6 +5223,11 @@
       "table": "post_attachments",
       "name": "uk_post_attachments_post_sort",
       "columns": "post_id,sort_order"
+    },
+    {
+      "table": "post_search_terms",
+      "name": "PRIMARY",
+      "columns": "term,searched_on"
     },
     {
       "table": "ai_conversations",

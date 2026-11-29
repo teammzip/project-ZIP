@@ -51,6 +51,17 @@ class RentReminderTests {
         assertTrue(service.candidates(now).isEmpty());
     }
 
+    /** 전세로 바꿔 그 달 미납 월세 기록이 지워지면, 안 읽은 월세 알림도 다음 알림 조회 때 정리 (납부한 달과 같게) */
+    @Test void dismissesUnreadReminderWhenTheMonthsRentRecordIsGone() {
+        var now = Instant.parse("2027-02-25T08:00:00Z");
+        assertTrue(service.sendDue(1, MONTH, now));
+        notifications.dismissSettledRent(1, now);
+        assertEquals(1, notifications.list(1, null, now, 10).size()); // 아직 미납 기록이 있으니 그대로
+        jdbc.update("DELETE FROM rent_payments WHERE user_id = 1 AND period_ym = '2027-02'");
+        notifications.dismissSettledRent(1, now);
+        assertTrue(notifications.list(1, null, now, 10).isEmpty());
+    }
+
     @Test void skipsPaidDisabledAndOutOfTermRows() {
         var now = SEOUL_THREE_DAYS_BEFORE;
         jdbc.update("UPDATE rent_payments SET paid_at='2027-02-24 06:00:00'");

@@ -11,18 +11,36 @@ import { useBillingTimeZone } from '../useBillingTimeZone'
 import common from '@/styles/common.module.css'
 import styles from './SalaryInfo.module.css'
 
-export function SalaryInfo({ startEditing = false }: { startEditing?: boolean }) {
+/** 내 정보의 '수입 정보' 줄에 보일 한 줄 요약 (월급 금액 · 받는 날). 수입 정보 창과 같은 조회를 씀 */
+export function useSalarySummary() {
+  const owner = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
+  const storedSurvey = useHousingSurveyStore((s) => s.survey)
+  const query = useQuery({ queryKey: ['salary-settings', owner, sessionKey], queryFn: ({ signal }) => getSalary(signal), enabled: !isMockApi && !!owner && !!sessionKey, staleTime: 0, retry: false })
+  if (isMockApi) {
+    const survey = owner && storedSurvey?.userId === owner ? storedSurvey : null
+    return survey?.income ? `${survey.incomePeriod === 'annual' ? '연' : '월'} 수입 ${won(survey.income)}` : '월 수입 · 연 수입 · 매월 받는 날짜'
+  }
+  const s = query.data
+  if (!s) return query.isError ? '수입 정보를 불러오지 못했어요' : '월 수입 · 연 수입 · 매월 받는 날짜'
+  if (s.draft) return `${s.draft.incomePeriod === 'annual' ? '연' : '월'} 수입 ${won(s.draft.amount)} · 받는 날짜를 정하면 자동 등록돼요`
+  if (!s.startMonth || !s.amount) return '아직 등록하지 않았어요 · 눌러서 입력'
+  return `${s.incomePeriod === 'annual' ? '연' : '월'} 수입 ${won(s.amount)} · 매월 ${s.paymentDay}일`
+}
+
+/** onOpenHome: 내 집 정보 창 열기 (월급 날짜 계산에 내 집 주소의 시간대가 필요해서 서로 오갈 수 있게) */
+export function SalaryInfo({ startEditing = false, onOpenHome }: { startEditing?: boolean; onOpenHome?: () => void }) {
   const owner = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
   const storedSurvey = useHousingSurveyStore((s) => s.survey)
   const survey = owner && storedSurvey?.userId === owner ? storedSurvey : null
   const { choice, resolving } = useBillingTimeZone()
   const query = useQuery({ queryKey: ['salary-settings', owner, sessionKey], queryFn: ({ signal }) => getSalary(signal), enabled: !isMockApi && !!owner && !!sessionKey, staleTime: 0, retry: false })
   return <section aria-label="수입 정보"><h4>수입 정보</h4>
-    {isMockApi ? <><p>{survey ? `${survey.incomePeriod === 'annual' ? '연 수입' : '월 수입'} ${won(survey.income)}` : '등록된 수입 정보가 없어요.'}</p><p className={common.note}>수입 정보 수정과 월급 자동 등록은 서버 연결 모드에서 사용할 수 있어요.</p></> : query.isError ? <div role="alert"><p>{getErrorMessage(query.error, '수입 정보를 불러오지 못했어요.')}</p><Button onClick={() => void query.refetch()}>다시 조회</Button></div> : query.data ? <SalaryForm key={`${owner}:${sessionKey}`} settings={query.data} timeZone={choice?.timeZone} resolving={resolving} startEditing={startEditing} /> : <p role="status">불러오는 중이에요.</p>}
+    {isMockApi ? <><p>{survey ? `${survey.incomePeriod === 'annual' ? '연 수입' : '월 수입'} ${won(survey.income)}` : '등록된 수입 정보가 없어요.'}</p><p className={common.note}>수입 정보 수정과 월급 자동 등록은 서버 연결 모드에서 사용할 수 있어요.</p></> : query.isError ? <div role="alert"><p>{getErrorMessage(query.error, '수입 정보를 불러오지 못했어요.')}</p><Button onClick={() => void query.refetch()}>다시 조회</Button></div> : query.data ? <SalaryForm key={`${owner}:${sessionKey}`} settings={query.data} timeZone={choice?.timeZone} resolving={resolving} startEditing={startEditing} onOpenHome={onOpenHome} /> : <p role="status">불러오는 중이에요.</p>}
+    {onOpenHome && <p className={common.note}>월세 · 관리비 · 대출 같은 고정 지출은 <button type="button" className={common.link} onClick={onOpenHome}>내 집 정보 ›</button>에서 바꿔요.</p>}
   </section>
 }
 
-function SalaryForm({ settings, timeZone, resolving, startEditing }: { settings: SalarySettings; timeZone?: string; resolving: boolean; startEditing: boolean }) {
+function SalaryForm({ settings, timeZone, resolving, startEditing, onOpenHome }: { settings: SalarySettings; timeZone?: string; resolving: boolean; startEditing: boolean; onOpenHome?: () => void }) {
   const draft = settings.draft
   const [editing, setEditing] = useState(startEditing)
   const [amount, setAmount] = useState(String(draft?.amount ?? settings.amount))
@@ -56,6 +74,7 @@ function SalaryForm({ settings, timeZone, resolving, startEditing }: { settings:
         <label>받는 날짜 (매월)<input type="number" min="1" max="31" step="1" required value={day} disabled={busy} onChange={(e) => setDay(e.target.value)} /></label>
         {period === 'annual' && <label>월 환산 금액 (원)<input value={won(Math.floor(Number(amount || 0) / 12))} readOnly /></label>}
       </div>
+      {!resolving && !timeZone && <p className={common.note} role="note">월급 받는 날을 계산하려면 내 집 주소(시간대)가 필요해요. {onOpenHome ? <button type="button" className={common.link} onClick={onOpenHome}>내 집 정보에서 주소 입력하기 ›</button> : '내 정보 › 내 집 정보에서 주소를 먼저 입력해 주세요.'}</p>}
       <div className={common.actions}><Button type="submit" disabled={busy || resolving || !timeZone || !amount}>{busy ? '저장 중' : '저장'}</Button><Button variant="line" disabled={busy} onClick={() => setEditing(false)}>취소</Button></div>
     </form>}
     <p className={common.note}>설정한 달부터 수령일이 지난 월급을 고정 수입에 자동 등록해요. 31일이 없는 달은 말일로 처리해요. 연 수입은 12로 나누고 남는 원 단위 금액은 12월에 더해요. 이미 등록된 월급은 유지하며, 변경한 설정은 아직 등록되지 않은 월급부터 적용해요. 0원으로 저장하면 자동 등록을 중단해요.</p>

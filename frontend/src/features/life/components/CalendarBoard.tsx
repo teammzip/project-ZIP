@@ -10,7 +10,7 @@ import common from '@/styles/common.module.css'
 import { eventRecovery, retryEventDraft } from '../calendarSync'
 import { trashIco } from '../data/catalog'
 import { UNCATEGORIZED, evColor } from '../data/presets'
-import { expandAnniversaries, isTrash, sortEvents, trashEventsBetween, weekRange } from '../derive'
+import { expandAnniversaries, isTrash, pendingEvents, sortEvents, trashEventsBetween, weekRange } from '../derive'
 import { useLifeStore } from '../store'
 import type { CalEvent, TrashEvent } from '../types'
 import cal from './calendar.module.css'
@@ -19,13 +19,13 @@ import { TrashScheduleDisclosure } from './TrashScheduleDisclosure'
 import styles from './life.module.css'
 
 /** 목록 보기: 오늘 할 일 · 이번 주 할 일 · 선택한 날 · 전체 (백엔드 담당 시안 PR #12) */
-export type CalMode = 'today' | 'week' | 'day' | 'all'
-const MODES: CalMode[] = ['today', 'week', 'day', 'all']
+export type CalMode = 'today' | 'week' | 'day' | 'pending' | 'all'
+const MODES: CalMode[] = ['today', 'week', 'day', 'pending', 'all']
 
 /** 일정 = 할 일
  * - 왼쪽: 큰 달력(월간 · 주간, 칸 안에 일정 막대)
  * - 오른쪽: 일정 기록하기(카테고리 항목 버튼 → 달력에서 날짜 누르기 / 직접 입력) + 할 일 목록
- * ?mode=today|week|day|all 로 열면 그 목록 보기로 시작 (홈 카드에서 씀) */
+ * ?mode=today|week|day|pending|all 로 열면 그 목록 보기로 시작 (홈 · 내 정보 카드에서 씀. pending = 끝내지 않은 일정) */
 export function CalendarBoard() {
   const { events, addEvent, categories } = useLifeStore(useShallow((s) => ({ events: s.events, addEvent: s.addEvent, categories: s.categories })))
   const now = useToday()
@@ -314,7 +314,7 @@ type ListProps = {
   viewMonth: { y: number; m: number }
 }
 
-const LIST_TITLE: Record<CalMode, string> = { today: '오늘 할 일', week: '이번 주 할 일', day: '', all: '전체 일정' }
+const LIST_TITLE: Record<CalMode, string> = { today: '오늘 할 일', week: '이번 주 할 일', day: '', pending: '남은 일정', all: '전체 일정' }
 
 function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, viewMonth }: ListProps) {
   const { removeEvent, toggleEvent } = useLifeStore(useShallow((s) => ({ removeEvent: s.removeEvent, toggleEvent: s.toggleEvent })))
@@ -330,12 +330,13 @@ function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, 
   const monthEnd = `${viewMonth.y}-${pad(viewMonth.m + 1)}-${pad(lastDay)}`
   const [from, to] =
     effective === 'today' ? [today, today] : effective === 'week' ? [week.start, week.end] : effective === 'day' ? [selected, selected] : [monthStart, monthEnd]
-  const mine = effective === 'all' ? events : events.filter((ev) => ev.date >= from && ev.date <= to)
-  let items: Array<CalEvent | TrashEvent> = [...mine, ...trashEventsBetween(from, to)]
+  // 남은 일정: 날짜와 상관없이 끝내지 않은 일정 (기념일 · 쓰레기 배출 제외). 지난 것부터 위에, "지남" 표시 — 홈 '전체 일정' · 내 정보 카드와 같은 기준(pendingEvents)
+  const mine = effective === 'pending' ? pendingEvents(events) : effective === 'all' ? events : events.filter((ev) => ev.date >= from && ev.date <= to)
+  let items: Array<CalEvent | TrashEvent> = effective === 'pending' ? mine : [...mine, ...trashEventsBetween(from, to)]
   if (query) items = items.filter((ev) => ev.title.toLowerCase().includes(query.toLowerCase()))
   items = sortEvents(items)
   const title = (effective === 'day' ? `${monthDay(selected)} 일정` : LIST_TITLE[effective]) + (query ? ` · 검색: ${query}` : '')
-  const showDate = effective === 'all' || effective === 'week'
+  const showDate = effective === 'all' || effective === 'week' || effective === 'pending'
 
   return (
     <Card title={title}>
@@ -351,6 +352,7 @@ function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, 
           { value: 'today', label: '오늘 할 일' },
           { value: 'week', label: '이번 주 할 일' },
           { value: 'day', label: '선택한 날' },
+          { value: 'pending', label: '남은 일정' },
           { value: 'all', label: '전체' },
         ]}
       />
@@ -393,6 +395,7 @@ function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, 
               <span className={styles.evWhen}>
                 {showDate && `${ev.date.slice(5).replace('-', '/')} `}
                 {ev.time || '종일'}
+                {effective === 'pending' && ev.date < today && <small className={cal.evOverdue}>지남</small>}
               </span>
               <span className={styles.evName}>
                 {ev.category && <small className={cal.evCategory}>{ev.category}</small>}

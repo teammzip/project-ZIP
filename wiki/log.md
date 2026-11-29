@@ -765,3 +765,8 @@
 
 ## [2026-11-29] lint | front PR Second Brain 문서 동기화 검사 대응
 - PR(front → dev)의 Second Brain 검사가 바뀐 코드를 근거로 링크한 주제 문서 5개를 갱신 후보로 표시해 실패했습니다(민감정보 아님). 공용 [OpenAPI](../backend/openapi.yaml) · [API 문서](../frontend/API.md) 변경(커뮤니티 첨부 20장, 본문 표시 줄)을 대조해 [일정·알림](topics/calendar-notifications.md) · [외부 서비스](topics/service-integrations.md) · [내 집 정보](topics/home-info.md) · [배출표](topics/trash-schedules.md)에 영향 없음을 기록하고, [가계부·메모](topics/ledger-memos.md)에 월급 동기화 조회 변경을 적었습니다. 로컬 `second-brain.mjs --check` 후보 0.
+
+## [2026-11-29] record | 인기 검색어 · 내가 쓴 글 · 리뷰 페이지 · 닉네임 · 일정 · 내 집↔수입 · 알림 정리
+- 사용자 요청 7가지를 조사(하위 에이전트 3개, 읽기 전용) 뒤 반영했습니다. 사용자 결정: 휴대폰 푸시는 배포 뒤로 미루고 앱 안 알림만 정리, 알림 받기를 끄면 지금처럼 모든 알림을 막음. 갱신: [커뮤니티](topics/community-operations.md#동네-글과-조회-집계)(인기 검색어 · 내가 쓴 글) · [일정·알림](topics/calendar-notifications.md)(남은 일정 · 기념일 카드 · 알림 정리) · [지도](topics/map-place-ids.md)(내가 쓴 리뷰) · [내 집 정보](topics/home-info.md)(수입 정보 연결) · [앱 구조](topics/application.md#프로필-편집과-닉네임)(닉네임) · [구현·검증 현황](topics/project-status.md#구현해야-될-부분)(푸시 보류).
+- DB: 인기 검색어 집계 표 `post_search_terms`(Flyway `V7`, `schema.sql` · 감사 기대값 갱신). 검증: 백엔드 374 · MySQL 통합(Docker, Flyway 전체) 4 · 프론트 272 · 타입 검사 · 린트 · 빌드 · 기존 브라우저 시나리오 6 · DB 정적 검사 8. 새 화면의 브라우저 확인은 아직입니다.
+- 받은 최신 dev: `e95277b`(PR #165, 고객센터 문의 DTO). 이 작업 전 PR #163(front)이 dev에 합쳐짐.

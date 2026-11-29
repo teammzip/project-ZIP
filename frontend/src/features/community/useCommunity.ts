@@ -66,6 +66,35 @@ export function useServerPosts(scope: Scope, cat: string, q: string, sort: PostS
   })
 }
 
+/** 내가 쓴 글 (공개 글, 최신순). 서버 모드는 20개씩 더 보기, 가짜 API 모드는 이 브라우저에 쓴 내 글.
+ * 글을 쓰거나 고치거나 지우면 KEY 전체를 다시 받아서 이 목록도 같이 바뀜 */
+export function useMyPosts() {
+  const userId = useAuthStore((state) => state.user?.id)
+  const sessionKey = useAuthStore((state) => state.sessionKey)
+  const localPosts = useCommunityStore((state) => state.posts)
+  const server = useInfiniteQuery({
+    queryKey: [...KEY, 'my-posts', userId, sessionKey],
+    queryFn: ({ pageParam, signal }) => communityApi.myPosts(pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.hasNext ? pages.length : undefined),
+    enabled: !isMockApi && !!userId && !!sessionKey,
+    staleTime: 0,
+  })
+  if (isMockApi) {
+    const mine = localPosts.filter((post) => isMine(post, userId)).sort((a, b) => b.ts - a.ts)
+    return { posts: mine, isLoading: false, isError: false, hasMore: false, loadMore: () => {}, loadingMore: false }
+  }
+  const posts = [...new Map(server.data?.pages.flatMap((page) => page.items.map((post) => [post.id, post] as const))).values()]
+  return {
+    posts,
+    isLoading: server.isLoading,
+    isError: server.isError,
+    hasMore: !!server.hasNextPage,
+    loadMore: () => void server.fetchNextPage(),
+    loadingMore: server.isFetchingNextPage,
+  }
+}
+
 /** 서버 모드 글 하나 (댓글 · 첨부 포함) */
 export function useServerPost(id: number | null) {
   return useQuery({

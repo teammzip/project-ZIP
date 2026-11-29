@@ -7,15 +7,17 @@ import home from './home.module.css'
 import styles from './HomeAnnivCard.module.css'
 
 /** 요약 카드 4번째 칸: 오늘이거나 앞으로 올 가장 가까운 기념일 (D-day).
- * 카드를 누르면 마이페이지 일정의 기념일 탭을 열고 해당 카드로 이동. */
+ * 카드를 누르면 일정 화면에서 그 기념일 날짜를 열고, 기념일이 없으면 기념일 추가 칸을 엶.
+ * "더"는 앞으로 30일 안의 기념일만 셈 (1년 치를 다 세면 숫자가 커서 뜻이 흐려짐) */
 export function HomeAnnivCard() {
   const events = useLifeStore((s) => s.events)
   const list = upcomingAnniversaries(events)
   const next = list[0]
+  const soon = list.filter((a) => a.diff <= 30).length
   const name = next?.ev.title.replace(/^🎉\s*/, '')
 
   return (
-    <Link to="/my/calendar?tab=anniv#calendar-record" className={cx(home.stat, home.pink, styles.card)} aria-label={next ? `기념일 ${name} ${ddayText(next.diff)}, 기념일 탭 보기` : '기념일 추가하러 가기'}>
+    <Link to={next ? `/my/calendar?date=${next.date}` : '/my/calendar?tab=anniv#calendar-record'} className={cx(home.stat, home.pink, styles.card)} aria-label={next ? `기념일 ${name} ${ddayText(next.diff)}, 그날 일정 보기` : '기념일 추가하러 가기'}>
       <span className={home.statLabel}>🎉 다가오는 기념일</span>
       {next ? (
         <>
@@ -24,7 +26,7 @@ export function HomeAnnivCard() {
           <span className={home.statSub}>
             {monthDay(next.date)}
             {next.ev.yearly && ' · 매년'}
-            {list.length > 1 && ` · 외 ${list.length - 1}개`}
+            {soon > 1 && ` · 30일 안에 ${soon - 1}개 더`}
           </span>
         </>
       ) : (

@@ -122,7 +122,7 @@ function Sidebar(props: ProfileProps) {
 
 function Header({ menuOpen, onToggleMenu, ...profile }: { menuOpen: boolean; onToggleMenu: () => void } & ProfileProps) {
   const user = useAuthStore((s) => s.user)
-  const { unread } = useNotis()
+  const { badge: unread } = useNotis() // 알림 받기를 끄면 0 (빨간 점과 같은 기준)
   const now = useToday()
   const name = user?.nickname ?? '자취생'
 
@@ -187,7 +187,7 @@ function BottomNav() {
 function MenuPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { pathname } = useLocation()
   const user = useAuthStore((s) => s.user)
-  const { unread } = useNotis()
+  const { badge: unread } = useNotis() // 알림 받기를 끄면 0 (빨간 점과 같은 기준)
   const logout = useLogout()
   const name = user?.nickname ?? '자취생'
 

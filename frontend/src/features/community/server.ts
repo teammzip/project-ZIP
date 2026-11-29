@@ -95,6 +95,15 @@ export const communityApi = {
     return { ...pageInfo, items: items.map(toPost) }
   },
   myPostCount: async (signal: AbortSignal) => (await apiClient.get<{ count: number }>('/posts/my-count', { signal })).data.count,
+  /** 내가 쓴 글 (공개 글, 최신순, 20개씩) */
+  myPosts: async (page: number, signal: AbortSignal): Promise<PostPage> => {
+    const { items, ...pageInfo } = (await apiClient.get<PostList<ServerPost>>('/posts/mine', { params: { page }, signal })).data
+    return { ...pageInfo, items: items.map(toPost) }
+  },
+  /** 인기 검색어 (최근 7일 많이 검색한 순, 최대 8개) */
+  searchTerms: async (signal: AbortSignal) => (await apiClient.get<{ terms: string[] }>('/posts/search-terms', { signal })).data.terms,
+  /** 확정한 검색어 한 번 세기 */
+  recordSearchTerm: (term: string) => apiClient.post('/posts/search-terms', { term }),
   post: async (id: number) => toPost((await apiClient.get<ServerPost>(`/posts/${id}`)).data),
   recordView: (id: number) => apiClient.post(`/posts/${id}/views`),
   popularPosts: async () => (await apiClient.get<ServerPost[]>('/posts/popular')).data.map(toPost),

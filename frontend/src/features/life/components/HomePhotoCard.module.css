@@ -185,3 +185,14 @@
 
 }
 
+
+/* 누르면 그 화면으로 가는 알림 (닫기와 별도) */
+.textBtn {
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.textBtn:hover b {
+  text-decoration: underline;
+}

@@ -89,6 +89,11 @@
 
 통합 SQL은 구형 컬럼(`is_anniv`, `is_yearly`)만 있으면 값을 보존하며 `is_anniversary`, `repeat_yearly`로 이름을 바꿉니다. 두 쌍이 모두 있으면 모든 행의 값이 일치할 때만 구형 컬럼을 제거합니다. 값이 다르거나 컬럼 쌍이 불완전하면 사전 검사에서 중단됩니다. 신규 설치·구형 DB 전환·재실행 검증 결과는 변경 기록에 남아 있습니다. [통합 SQL](../../db/migrations/20261031_02_event_anniversaries.sql) · [격리 검증 코드](../../db/tests/run-isolated-mysql.cjs)
 
+## 커뮤니티 인기 검색어 집계
+
+2026-11-29 `post_search_terms`를 추가했습니다(Flyway `V7__post_search_terms.sql`, `schema.sql` · 감사 기대값 `schema_expected.json` · 15/20번 감사 SQL 갱신). 검색어(정리한 40자 이내) · 날짜 · 횟수만 두고 회원 ID는 없습니다. 기본 키 `(term, searched_on)`에 `INSERT … ON DUPLICATE KEY UPDATE`로 더하고, 최근 7일 합계 순으로 읽으며, 30일 지난 행은 서버가 인기 검색어를 새로 만들 때 지웁니다(`searched_on` 인덱스). 같은 날 내가 쓴 글 목록(`postsByUser`)은 기존 `posts` 표를 회원 · 공개 상태로 읽어 표 변경이 없습니다. 검증: DB 정적 검사 8, Docker MySQL 8.0 컨테이너에서 Flyway 새 설치 · 업그레이드(`mysqlTest`) 4. 이 PC에는 MySQL 9.6이 없어 `run-isolated-mysql.cjs`는 돌리지 않았습니다. [인기 검색어 표](../../db/flyway/V7__post_search_terms.sql) · [서버 집계](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java) · [내 글 목록](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [인기 검색어](community-operations.md#동네-글과-조회-집계)
+
+
 ## DB 검증 결과
 
 `b20bc2c` 기준 작업 트리에 [Testcontainers MySQL 검사](../../db/tests/README.md#testcontainers-통합-검사)를 추가했습니다. PR의 `mysql` 작업은 배포용과 동일한 Flyway 실행 코드로 신규 설치·재실행, `V4` 기준 등록과 데이터 보존, 불완전한 DB의 거절을 검사합니다. 동일한 컨테이너의 신규 DB에 Spring API를 연결해 메모 폴더 JPA와 JDBC 연결 해제까지 확인합니다. [Gradle 작업](../../backend/build.gradle) · [PR 검사](../../.github/workflows/test.yml) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)

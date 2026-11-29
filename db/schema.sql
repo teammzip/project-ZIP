@@ -677,7 +677,7 @@ CREATE TABLE IF NOT EXISTS `user_profiles` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='프로필 꾸미기 — 인증 응답에 users와 함께 조회';
 
 -- 게시글 첨부: 시안의 attachments 배열에 대응. 파일 원문은 저장소에 두고 연결과 표시 순서만 저장합니다.
--- 최대 5개·합계 2MB, 파일 소유자 일치, MIME 검증은 서버 트랜잭션에서 검사합니다.
+-- 최대 20장·합계 20MB(2026-11-29에 5개·2MB에서 늘림), 파일 소유자 일치, MIME 검증은 서버 트랜잭션에서 검사합니다.
 CREATE TABLE IF NOT EXISTS `post_attachments` (
   `post_id` BIGINT UNSIGNED NOT NULL COMMENT '첨부한 게시글 아이디',
   `file_id` BIGINT UNSIGNED NOT NULL COMMENT '업로드 파일 아이디',
@@ -688,6 +688,16 @@ CREATE TABLE IF NOT EXISTS `post_attachments` (
   CONSTRAINT `fk_post_attachments_post_id` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_post_attachments_file_id` FOREIGN KEY (`file_id`) REFERENCES `uploaded_files` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='게시글과 첨부파일 연결';
+
+-- 커뮤니티 인기 검색어: 확정한 검색어(Enter · 검색 결과 글 열기 · 인기 검색어 누르기)를 날짜별로 셉니다.
+-- 누가 검색했는지는 저장하지 않습니다. 최근 7일 합계 순으로 보여 주고, 30일 지난 행은 서버가 지웁니다. (Flyway V7)
+CREATE TABLE IF NOT EXISTS `post_search_terms` (
+  `term` VARCHAR(40) NOT NULL COMMENT '정리한 검색어 — 앞뒤 공백 제거 · 연속 공백 하나 · 영문 소문자',
+  `searched_on` DATE NOT NULL COMMENT '검색한 날 (한국 시간)',
+  `search_count` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '그날 센 횟수 — 같은 회원의 같은 검색어는 하루 한 번',
+  PRIMARY KEY (`term`, `searched_on`),
+  KEY `ix_post_search_terms_searched_on` (`searched_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='커뮤니티 인기 검색어 집계';
 
 -- AI 대화: AI와의 대화 한 건(대화방). 홈의 "AI와 대화" 모달에서 시작한 대화와 AI 메뉴 화면에서 시작한 대화를 구분하고, "새 대화"를 누르면 새 줄이 생깁니다.
 CREATE TABLE IF NOT EXISTS `ai_conversations` (

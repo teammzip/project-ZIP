@@ -50,16 +50,20 @@ function useServerNotis() {
     enabled: !isMockApi && !!userId,
     staleTime: 30_000,
     refetchInterval: 60_000, // 새 댓글 알림이 화면을 새로고침하지 않아도 들어오게
+    refetchOnWindowFocus: true, // 휴대폰에서 다른 앱을 보다 돌아오면 바로 새로 받음
   })
 }
 
-/** 알림 목록 + 안 읽은 개수 (알림을 끄면 빨간 점은 안 보이게 showDot=false) */
+/** 알림 목록 + 안 읽은 개수.
+ * badge: 화면 곳곳(종 · 메뉴 · 마이페이지 탭 · 알림함 머리)에 보일 숫자. "알림 받기"를 끄면 어디서나 0 (예전에는 빨간 점만 숨고 숫자는 보였음).
+ * notiOn: 꺼져 있으면 홈 알림 칸은 비우고 알림함은 "꺼져 있어요" 안내와 함께 지난 알림만 보여 줌 */
 export function useNotis() {
   const { kind } = useHousingContract()
   const { events, settings, notiRead, notiDeleted, rentPaid } = useLifeStore(useShallow((s) => ({ events: s.events, settings: s.settings, notiRead: s.notiRead, notiDeleted: s.notiDeleted, rentPaid: s.rentPaid })))
   const server = useServerNotis()
-  const calculated = isMockApi ? buildNotis(events) : []
-  if (isMockApi) {
+  // 가짜 API 모드: 알림을 끄면 일정 · 월세 알림도 만들지 않음 (서버와 같게)
+  const calculated = isMockApi && settings.notiOn ? buildNotis(events) : []
+  if (isMockApi && settings.notiOn) {
     const mockRent = buildMockRentNoti(settings, rentPaid, kind)
     if (mockRent) calculated.push(mockRent)
   }
@@ -76,7 +80,8 @@ export function useNotis() {
   for (const n of server.data?.items ?? []) if (n.read) read[SERVER + n.id] = true
   const notis = [...remote, ...local]
   const unread = isMockApi ? notis.filter((n) => !read[n.id]).length : (server.data?.unreadCount ?? 0)
-  return { notis, notiRead: read, unread, showDot: settings.notiOn && unread > 0 }
+  const badge = settings.notiOn ? unread : 0
+  return { notis, notiRead: read, unread, badge, notiOn: settings.notiOn, showDot: badge > 0 }
 }
 
 /** 읽음 · 지우기: 서버 알림은 서버에, 나머지는 이 브라우저에 */
@@ -95,6 +100,15 @@ export function useNotiActions() {
       if (local.length) markLocal(local)
       if (remote.length) {
         await apiClient.patch('/notifications/read', { ids: remote })
+        await refresh()
+      }
+    },
+    /** 모두 읽음: 서버는 받은 100개가 아니라 내 알림 전부 (ids 를 비워 보내면 전부), 이 브라우저 알림은 보이는 것 전부 */
+    markAllRead: async (localIds: string[]) => {
+      const local = localIds.filter((id) => !serverId(id))
+      if (local.length) markLocal(local)
+      if (!isMockApi) {
+        await apiClient.patch('/notifications/read', { ids: [] })
         await refresh()
       }
     },
