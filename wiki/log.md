@@ -750,6 +750,7 @@
 ## [2026-11-29] record | Document AI 결제 요건과 무료 수기 OCR 확인
 
 - Google Cloud Document AI의 결제 계정 연결 요건을 재확인했습니다. OCR.space Engine 3 무료 데모 API가 한글 수기 합성 견본을 읽었습니다. 후속 숫자 견본은 공유 키 한도에 걸렸습니다. [공식 요금과 실제 API 결과](topics/service-integrations.md#결제-계정-없이-쓸-수-있는-수기-ocr-후보)
+
 ## [2026-11-29] record | 커뮤니티 글쓰기 블로그형으로 변경
 - 사용자 요청: 글쓰기를 블로그처럼 글과 사진을 자유롭게 섞어 쓰게. 본문에 `[사진 N]` 줄을 남기는 방식이라 서버 API·DB 변경은 없습니다. [커뮤니티](topics/community-operations.md#동네-글과-조회-집계) · [API 계약](../frontend/API.md#7-커뮤니티--첨부--신고-) · 검증: 커뮤니티 본문·검색 테스트 9 · 린트 · 빌드. 브라우저 실제 화면 확인은 아직입니다.
 
@@ -770,3 +771,24 @@
 - 사용자 요청 7가지를 조사(하위 에이전트 3개, 읽기 전용) 뒤 반영했습니다. 사용자 결정: 휴대폰 푸시는 배포 뒤로 미루고 앱 안 알림만 정리, 알림 받기를 끄면 지금처럼 모든 알림을 막음. 갱신: [커뮤니티](topics/community-operations.md#동네-글과-조회-집계)(인기 검색어 · 내가 쓴 글) · [일정·알림](topics/calendar-notifications.md)(남은 일정 · 기념일 카드 · 알림 정리) · [지도](topics/map-place-ids.md)(내가 쓴 리뷰) · [내 집 정보](topics/home-info.md)(수입 정보 연결) · [앱 구조](topics/application.md#프로필-편집과-닉네임)(닉네임) · [구현·검증 현황](topics/project-status.md#구현해야-될-부분)(푸시 보류).
 - DB: 인기 검색어 집계 표 `post_search_terms`(Flyway `V7`, `schema.sql` · 감사 기대값 갱신). 검증: 백엔드 374 · MySQL 통합(Docker, Flyway 전체) 4 · 프론트 272 · 타입 검사 · 린트 · 빌드 · 기존 브라우저 시나리오 6 · DB 정적 검사 8. 새 화면의 브라우저 확인은 아직입니다.
 - 받은 최신 dev: `e95277b`(PR #165, 고객센터 문의 DTO). 이 작업 전 PR #163(front)이 dev에 합쳐짐.
+
+## [2026-11-29] record | AI 수기 신고서에 OCR.space 연동
+
+- 수기 신고서 사진을 OCR.space Engine 3으로 읽도록 전환했습니다. 브라우저는 1MB를 넘는 사진을 줄여서 전송합니다. ZIP은 인식값을 편집한 뒤 선택한 고지서의 메모에 저장합니다. 전용 무료 키를 설정할 경로를 추가했습니다. [OCR 서버 동작과 설정](topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+- 실제 Java 클라이언트에서 공개 데모 키와 로컬에 설정한 전용 키로 각각 개인정보가 없는 합성 견본의 `가스`를 확인했습니다. 백엔드 로컬 테스트 36개, Chromium 시나리오 2개, 프론트 린트·빌드, DB 정적 검사 8개가 통과했습니다. 격리 MySQL의 전체·증분 경로에서 당시 로컬 버전으로 적용에 성공했고 화면·초기 스키마·마이그레이션의 개인정보 처리방침 문구가 일치합니다. [OCR 테스트](../backend/src/test/java/com/zip/backend/documents/OcrSpaceClientTests.java) · [브라우저 검사](../frontend/e2e/document-import.spec.ts) · [처리방침 마이그레이션](../db/flyway/V8__ocr_space_privacy.sql)
+
+## [2026-11-29] record | OCR.space 변경의 dev 병합 가이드 확인
+
+- `origin/dev`의 `e95277b`에 `origin/backend`의 `332f594`가 포함되어 있습니다. 임시 복사본에서 로컬 OCR 변경 35개 파일을 `e95277b`에 적용했을 때 [작업 로그](log.md)에서만 충돌했고, 원격 작업 기록과 로컬 OCR 기록을 모두 보존해 해소했습니다.
+- 임시 병합본의 민감정보 검사, 백엔드 관련 테스트 61개, 프런트엔드 관련 테스트 18개, DB 정적 검사 8개가 통과했습니다. 외부 OCR API를 호출하는 테스트 1개는 임시 병합본에서 건너뛰었습니다. Second Brain 검사에 앱 구조, 일정·알림, 커뮤니티, 고정 지출, 가계부·메모, 내 집 정보, 지도, 배출표 문서가 대조 대상으로 표시됐습니다. 실제 PR을 올리기 전에 API와 스키마의 변경 범위를 대조하고 [문서 동기화 검사](AGENTS.md#pr-문서-동기화)를 다시 실행합니다.
+
+## [2026-11-29] record | backend 리베이스 충돌 해결과 OCR 마이그레이션 V8
+
+- `backend` 변경을 `origin/dev`의 `57a8c21` 위에 적용하면서 [변경 기록](../CHANGELOG.md)과 이 로그의 충돌에서 양쪽 기록을 보존했습니다. PR #166에서 인기 검색어가 `V7`을 사용하므로 OCR 처리방침 SQL을 `V8`로 옮겼습니다. [인기 검색어 V7](../db/flyway/V7__post_search_terms.sql) · [OCR 처리방침 V8](../db/flyway/V8__ocr_space_privacy.sql) · [데이터베이스 주제](topics/database.md)
+- DB 정적 검사 8개와 격리 MySQL 9.6 검증이 통과했습니다. 전체·증분 업그레이드에서 인기 검색어 `V7` 다음에 OCR `V8`이 적용됐습니다. 리베이스는 사용자 요청에 따라 충돌 해결을 스테이징한 시점에서 이어갈 수 있게 남겼습니다.
+
+## [2026-11-29] record | OCR.space 변경의 Second Brain 문서 동기화
+
+- `origin/dev`의 `57a8c21`과 `backend`의 `ccb47a5`를 대조했습니다. [앱 구조](topics/application.md#dto-적용-검토), [고정 지출](topics/fixed-expenses.md#가계부에서-고지서-등록), [가계부·메모](topics/ledger-memos.md#수기-신고서-초안)에 사진 검증, 고지서 메모 연결, 동시 편집 처리를 반영했습니다.
+- 공용 OpenAPI의 수기 신고서 경로 3개와 응답 스키마, 프런트 API의 수기 신고서 절, DB의 개인정보 처리방침 본문 변경을 대조했습니다. [일정·알림](topics/calendar-notifications.md), [커뮤니티](topics/community-operations.md), [내 집 정보](topics/home-info.md), [지도](topics/map-place-ids.md), [배출표](topics/trash-schedules.md)에 각 기능이 사용하는 API와 이번 변경이 적용되는 범위를 연결했습니다.
+- 위키 수정본을 포함한 임시 커밋을 `origin/dev` 기준으로 검사했습니다. Second Brain 문서 누락 후보는 0개이며 커밋 범위 민감정보 검사도 통과했습니다.

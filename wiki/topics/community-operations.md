@@ -244,6 +244,7 @@ DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35
 
 2026-11-29 PR #162 문서 대조에서 본인 공개 글 수의 `{ count }`, 공지 팝업의 본문 포함 응답, 회원별 문의 조회를 확인했습니다. 이 기능의 저장 근거는 `posts`, `notices`, `support_inquiries`이며 이번 스키마 추가분인 `document_import_drafts`는 가계부 고지서와 회원 개인 메모의 OCR 확인에 쓰입니다. [게시글 API](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [공지 계약](../../frontend/API.md#14-공지사항-) · [고객센터 계약](../../frontend/API.md#13-고객센터-) · [DB 스키마](../../db/schema.sql) · [OCR 처리](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
+2026-11-29 OCR 변경 대조에서 공용 API 변경은 수기 신고서의 인식·저장 경로에, 스키마 변경은 `terms_documents`의 개인정보 처리방침 본문에 해당합니다. 커뮤니티 글과 인기 검색어는 각각 `posts`와 `post_search_terms`에 저장하고, 글에 붙이는 사진은 파일 업로드에서 받은 ID를 `attachmentIds`에 넣어 연결합니다. [커뮤니티 API](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [인기 검색어 테이블](database.md#커뮤니티-인기-검색어-집계) · [OCR 처리방침 V8](../../db/flyway/V8__ocr_space_privacy.sql)
 
 2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 요청은 기존 `NoticeInput`을 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L1726)
 

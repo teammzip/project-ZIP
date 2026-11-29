@@ -102,6 +102,11 @@ public class MemoRepository {
         return jdbc.update("DELETE FROM memos WHERE id = ? AND user_id = ?", id, userId);
     }
 
+    void linkBill(long userId, long id, String ledgerKey, String label) {
+        jdbc.update("UPDATE memos SET ledger_source='bill', ledger_key=?, ledger_label=? WHERE id=? AND user_id=?",
+            ledgerKey, label, id, userId);
+    }
+
     public void completeDraft(long userId, long id) {
         jdbc.update("UPDATE memos SET ledger_key = CONCAT('saved:', SUBSTRING(ledger_key, 7)) WHERE id = ? AND user_id = ? AND ledger_key LIKE 'draft:%'", id, userId);
     }

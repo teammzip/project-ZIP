@@ -2,7 +2,8 @@ package com.zip.backend;
 
 import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthService;
-import com.zip.backend.documents.DocumentAiClient;
+import com.zip.backend.common.ApiException;
+import com.zip.backend.documents.OcrSpaceClient;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
@@ -18,7 +19,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -37,7 +40,7 @@ class DocumentImportTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @MockitoBean GeminiClient gemini;
-    @MockitoBean DocumentAiClient ocr;
+    @MockitoBean OcrSpaceClient ocr;
     String token;
     String other;
     String month = YearMonth.now(ZoneOffset.UTC).toString();
@@ -116,11 +119,102 @@ class DocumentImportTests {
     @Test void reportRejectsInvalidImageWithoutAnOcrCall() throws Exception {
         var invalid = new MockMultipartFile("photo", "wrong.png", "image/png", new byte[]{1, 2, 3});
         mvc.perform(multipart(REPORT + "/preview").file(invalid).header("Authorization", token)).andExpect(status().isBadRequest());
+        byte[] oversized = new byte[1_000_001];
+        System.arraycopy(photo(0).getBytes(), 0, oversized, 0, 9);
+        var large = new MockMultipartFile("photo", "large.png", "image/png", oversized);
+        mvc.perform(multipart(REPORT + "/preview").file(large).header("Authorization", token))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("1MB 이하의 JPG 또는 PNG 사진을 올려 주세요."));
         verifyNoInteractions(ocr);
         when(ocr.enabled()).thenReturn(false);
         mvc.perform(multipart(REPORT + "/preview").file(photo(0)).header("Authorization", token))
             .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("OCR_DISABLED"));
         verify(ocr, never()).read(any());
+    }
+
+    @Test void reportKeepsUsageAllowanceWhenProviderLimitsRequestsOrFindsNoText() throws Exception {
+        when(ocr.read(any())).thenThrow(new ApiException(429, "OCR 사용량 한도", "OCR_LIMIT")).thenReturn(" ");
+        mvc.perform(multipart(REPORT + "/preview").file(photo(0)).header("Authorization", token))
+            .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("OCR_LIMIT"));
+        mvc.perform(multipart(REPORT + "/preview").file(photo(0)).header("Authorization", token))
+            .andExpect(status().isUnprocessableContent());
+        assertEquals(0, jdbc.queryForObject("SELECT COALESCE(SUM(question_count), 0) FROM ai_usage_daily", Integer.class));
+        assertEquals(0, count("document_import_drafts"));
+    }
+
+    @Test void reportRegistrationAndEditingShareTheRegisteredBillMemo() throws Exception {
+        when(gemini.utilityBill(any(), anyString())).thenReturn("{\"kind\":\"WATER\"}");
+        String billDraft = draftId(billPreview(photo(0)).andExpect(status().isOk()));
+        var registered = response(confirm(BILL, billDraft, "register", token, bill(month, 42400)).andExpect(status().isOk()));
+        String billId = registered.path("id").asText();
+        String oldMonth = YearMonth.parse(month).minusMonths(1).toString();
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (?,?,9000)", Long.parseLong(billId), oldMonth);
+        var before = response(billReport(billId, month, token).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").isEmpty()));
+        billReport(billId, month, other).andExpect(status().isNotFound());
+        billReport(billId, YearMonth.parse(month).minusMonths(2).toString(), token).andExpect(status().isNotFound());
+        when(ocr.read(any())).thenReturn("신고인 가상\n확인 내용");
+        String draft = draftId(mvc.perform(multipart(REPORT + "/preview").file(photo(1)).header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.text").value("신고인 가상\n확인 내용")));
+        assertEquals(0, count("memos"));
+
+        String original = "확인한 전체 신고서\n" + "보존".repeat(130);
+        var registration = reportWrite(before, "수도요금 신고서", original).put("draftId", draft);
+        writeBillReport(billId, month, other, registration).andExpect(status().isNotFound());
+        var created = response(writeBillReport(billId, month, token, registration).andExpect(status().isOk()));
+        String memoId = created.path("memoId").asText();
+        writeBillReport(billId, month, token, registration).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").value(memoId));
+        writeBillReport(billId, oldMonth, token, registration).andExpect(status().isConflict());
+
+        var correction = reportWrite(created, "수정한 신고서", original + "\n두 번째 확인");
+        writeBillReport(billId, month, token, correction).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").value(memoId));
+        writeBillReport(billId, month, token, correction).andExpect(status().isOk());
+        writeBillReport(billId, month, token, reportWrite(created, "오래된 편집", "다른 내용"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REPORT_MEMO_CHANGED"));
+        billReport(billId, month, token).andExpect(status().isOk()).andExpect(jsonPath("$.body").value(correction.get("body").asText()));
+        billReport(billId, oldMonth, token).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").isEmpty());
+        mvc.perform(get("/api/bills/monthly").param("month", month).param("timeZone", "UTC").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].memoId").value(memoId))
+            .andExpect(jsonPath("$.items[0].memoTitle").value("수정한 신고서"))
+            .andExpect(jsonPath("$.items[0].memo").value(original.substring(0, 200)))
+            .andExpect(jsonPath("$.items[0].amount").value(42400));
+        mvc.perform(get("/api/memos").header("Authorization", token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(memoId)).andExpect(jsonPath("$[0].body").value(correction.get("body").asText()));
+        assertEquals(1, count("memos"));
+        assertEquals(0, count("ai_messages"));
+        verify(ocr, times(1)).read(any());
+    }
+
+    @Test void existingBillMemoIsUpdatedWithTheSameIdAndPaymentRemainsPaid() throws Exception {
+        var bill = bill(month, 10000);
+        var manuallyRegistered = response(mvc.perform(post("/api/bills/monthly").param("month", month).param("timeZone", "UTC")
+            .contentType("application/json").content(json.createObjectNode().put("tag", "공과금").put("amount", 10000)
+                .put("dueDate", json.readTree(bill).get("dueDate").asText()).put("memo", "기존 메모").toString())
+            .header("Authorization", token)).andExpect(status().isOk()));
+        String billId = manuallyRegistered.path("id").asText();
+        jdbc.update("UPDATE bill_payments SET paid_at=CURRENT_TIMESTAMP WHERE bill_item_id=?", Long.parseLong(billId));
+        var before = response(billReport(billId, month, token).andExpect(status().isOk()).andExpect(jsonPath("$.body").value("기존 메모")));
+        when(ocr.read(any())).thenReturn("새 신고 사항");
+        String draft = draftId(mvc.perform(multipart(REPORT + "/preview").file(photo(1)).header("Authorization", token)).andExpect(status().isOk()));
+        var edited = reportWrite(before, "확인된 신고서", "기존 메모\n\n새 신고 사항").put("draftId", draft);
+        writeBillReport(billId, month, token, edited).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").value(before.get("memoId").asText()));
+        assertEquals(1, count("memos"));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments WHERE paid_at IS NOT NULL", Integer.class));
+    }
+
+    private ResultActions billReport(String id, String targetMonth, String authorization) throws Exception {
+        return mvc.perform(get(REPORT + "/bills/{id}", id).param("month", targetMonth).header("Authorization", authorization));
+    }
+
+    private ResultActions writeBillReport(String id, String targetMonth, String authorization, JsonNode fields) throws Exception {
+        return mvc.perform(put(REPORT + "/bills/{id}", id).param("month", targetMonth).header("Authorization", authorization)
+            .contentType("application/json").content(fields.toString()));
+    }
+
+    private ObjectNode reportWrite(JsonNode before, String title, String body) {
+        return json.createObjectNode().put("title", title).put("body", body).put("revision", before.get("revision").asText());
+    }
+
+    private JsonNode response(ResultActions result) throws Exception {
+        return json.readTree(result.andReturn().getResponse().getContentAsString());
     }
 
     private MockMultipartFile photo(int marker) {

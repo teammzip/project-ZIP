@@ -97,6 +97,7 @@ export function MonthlyFixedExpense() {
               <span className={`${common.dotChip} ${common.dotChipSmall}`} style={{ '--c': categories.find((category) => category.name === bill.tag)?.color } as CSSProperties}>{bill.tag}</span>
               <small>{bill.paid ? '납부 완료' : isMonthlyContractCost || bill.snapshot ? '미납' : '미납·예정'}{!bill.active ? ' · 해지' : ''} · 납부 기한: {bill.dueDate ?? '미등록'}</small>
               {!isMonthlyContractCost && bill.paidAt && <small>납부: {formatLocalTime(bill.paidAt, data.timeZone)}</small>}
+              {bill.memoId && <a href={`/my/memo?id=${encodeURIComponent(bill.memoId)}`} className={common.link}>메모 열기{bill.memoTitle?.trim() ? ` · ${bill.memoTitle}` : ''}</a>}
             </div>
             <div className={styles.moneyAmt}>{won(bill.amount)}</div>
             <details className={styles.fixedExpenseActions} key={`menu:${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`}>
@@ -108,6 +109,7 @@ export function MonthlyFixedExpense() {
                 </svg>
               </summary>
               <div className={styles.fixedExpenseActionList}>
+            {bill.snapshot && !housingIds.has(bill.id) && <a href={`/ai?report=1&month=${month}&bill=${encodeURIComponent(bill.id)}`} className={common.link}>AI에서 수기 신고서 {bill.memoId ? '열기' : '등록'}</a>}
             <MonthlyBillActions key={`actions:${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} bill={bill} month={month} timeZone={timeZone} housing={housingIds.has(bill.id)} />
             {housingIds.has(bill.id) || bill.homeManaged ? <a href="/my/settings" className={common.link}>내 집 정보에서 확인</a> : contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid ? <span>납부 완료 · 수정 불가</span> : <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} month={month} timeZone={timeZone} bill={bill} />}
               </div>

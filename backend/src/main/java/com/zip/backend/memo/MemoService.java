@@ -4,6 +4,7 @@ import com.zip.backend.common.ApiException;
 import com.zip.backend.common.Sql;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -89,6 +90,17 @@ public class MemoService {
         return repository.list(userId, keyword == null ? null : Sql.likeContains(keyword)).stream().map(this::memo).toList();
     }
 
+    public MemoResponse read(long userId, String memoId) {
+        return memo(repository.find(userId, id(memoId)).orElseThrow(MemoService::notFound));
+    }
+
+    @Transactional
+    public MemoResponse createBillMemo(long userId, long billId, YearMonth month, String billName, MemoInput input) {
+        var created = create(userId, input);
+        repository.linkBill(userId, id(created.id()), billId + ":" + month, "고정 지출 · " + month + " · " + billName);
+        return read(userId, created.id());
+    }
+
     @Transactional
     public MemoResponse create(long userId, MemoInput input) {
         repository.lockUser(userId);
@@ -115,6 +127,7 @@ public class MemoService {
 
     @Transactional
     public void delete(long userId, String memoId) {
+        repository.lockUser(userId);
         if (repository.delete(userId, id(memoId)) == 0) throw notFound();
     }
 

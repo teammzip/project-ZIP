@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import styles from './DocumentPhotoInput.module.css'
 
-type Props = { photo: File | null; onChange: (photo: File | null) => void; disabled: boolean }
+type Props = { photo: File | null; onChange: (photo: File | null) => void; disabled: boolean; sizeHint?: string }
 
-export function DocumentPhotoInput({ photo, onChange, disabled }: Props) {
+export function DocumentPhotoInput({ photo, onChange, disabled, sizeHint = '최대 2MB' }: Props) {
   const original = useRef<HTMLAnchorElement>(null)
   const preview = useRef<HTMLImageElement>(null)
   useEffect(() => {
@@ -15,7 +15,7 @@ export function DocumentPhotoInput({ photo, onChange, disabled }: Props) {
   }, [photo])
 
   return <div className={styles.picker}>
-    <label>문서 사진 (JPG·PNG, 최대 2MB)
+    <label>문서 사진 (JPG·PNG, {sizeHint})
       <input type="file" accept="image/jpeg,image/png" disabled={disabled} onChange={(event) => onChange(event.target.files?.[0] ?? null)} />
     </label>
     {photo && <a ref={original} target="_blank" rel="noreferrer" aria-label="원본 사진 크게 보기">

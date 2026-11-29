@@ -38,7 +38,9 @@
 
 확정 등록은 기존 월별 등록의 금액·납부 기한·계약 기간 검사와 사진·고지서 해시를 사용합니다. 대상 월에 계약 관리비가 있으면 관리비를 별도 지출로 중복 등록하지 않습니다. 청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않으며 같은 초안으로 재시도하면 저장한 결과를 돌려줍니다. [월별 등록 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
-등록된 고지서 행의 설정에서 **AI에서 수기 신고서 등록**을 열면 해당 항목과 월을 선택한 상태로 시작합니다. 저장 후 고지서 행의 **메모 열기**와 **AI에서 수기 신고서 열기**에서 같은 메모를 볼 수 있습니다. [수기 신고서 저장과 수정](ledger-memos.md#수기-신고서-초안) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
+등록된 일반 고정 지출 행의 설정에서 **AI에서 수기 신고서 등록**을 열면 해당 항목과 월을 선택한 상태로 시작합니다. 저장 후 월별 목록의 `memoId`와 `memoTitle`을 사용해 **메모 열기**를 표시합니다. **AI에서 수기 신고서 열기**도 같은 메모를 불러옵니다. [수기 신고서 저장과 수정](ledger-memos.md#수기-신고서-초안) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
+
+신고서를 저장하면 고지서의 `bill_payments.memo`에 메모 본문의 앞부분을 최대 200자로 반영합니다. 잘리는 위치가 이모지처럼 UTF-16 코드 단위 두 개를 쓰는 문자에 걸리면 그 문자 앞까지만 저장합니다. 연결한 메모의 ID와 제목은 월별 목록의 메모 일괄 조회에서 가져옵니다. [고지서 메모 연결과 조회](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [월별 고지서 API](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
 ## 월급 자동 등록
 

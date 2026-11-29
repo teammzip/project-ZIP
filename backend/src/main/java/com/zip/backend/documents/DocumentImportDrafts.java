@@ -59,7 +59,7 @@ class DocumentImportDrafts {
         jdbc.update("UPDATE document_import_drafts SET result_id=?,result_month=? WHERE id=?", saved.id(), saved.month(), id.toString());
     }
 
-    private void lockUser(long user, long session) {
+    void lockUser(long user, long session) {
         auth.lockUser(user);
         if (!auth.sessionActive(session, user, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
     }

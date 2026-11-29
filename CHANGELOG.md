@@ -31,6 +31,7 @@
 
 ### 2026-11-29
 - 곽성미 — 인기 검색어 API `GET · POST /api/posts/search-terms`(최근 7일 많이 검색한 순 · 공개 글로 검색되는 말만 · 누가 검색했는지 저장 안 함)와 내가 쓴 글 `GET /api/posts/mine`. 프로필 편집 닉네임 길이를 이모지 한 글자 기준으로(`ProfilePatch`). 전세로 바꿔 미납 월세 기록이 지워지면 월세 알림도 정리. [커뮤니티](wiki/topics/community-operations.md#동네-글과-조회-집계) · [일정·알림](wiki/topics/calendar-notifications.md#알림-생성과-읽음-상태) · 검증: 백엔드 374 · MySQL 통합 4
+- Codex — AI 수기 신고서 사진을 OCR.space Engine 3으로 읽고 기존 고지서 메모에 연결합니다. [OCR.space 서버 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 - Codex — 고객센터 문의 목록·등록·답변에 공통 `InquiryResponse`를 적용하고 기존 문자열 ID와 미답변의 `answer: null`을 보존했습니다. [고객센터 문의 응답 DTO](wiki/topics/community-operations.md#고객센터-문의-응답-dto)
 - Codex — AI 수기 신고서의 등록과 수정을 월별 고정 지출의 기존 메모 연결에 적용했습니다. 고지서 소유권과 동시 편집을 확인하고 실제 Document AI 점검 절차를 추가했습니다. [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - 곽성미 — 성능: 월급 동기화의 달마다 조회를 두 번으로, 고정 지출 월 목록의 항목별 메모 조회를 한 번으로, 1분마다 도는 계약 자동 등록이 같은 시간대를 다시 쓰지 않게. 커뮤니티 사진 20장 · 합계 20MB(`CommunityService`, OpenAPI `maxItems` 20), 미연결 사진 업로드 한도 20 → 40장. 인덱스 5개 등 DB · 동작 변경은 남은 일로 기록. [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분) · 검증: 백엔드 366
@@ -144,6 +145,7 @@
 
 ### 2026-11-29
 - 곽성미 — 인기 검색어 집계 표 `post_search_terms`(검색어 · 날짜 · 횟수, 30일 뒤 서버가 지움). DB: `db/flyway/V7__post_search_terms.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 · MySQL 통합(Docker, Flyway 새 설치 · 업그레이드) 4
+- Codex — `V8__ocr_space_privacy.sql`로 수기 신고서 사진을 처리하는 OCR.space를 개인정보 처리방침에 반영했습니다. [OCR 외부 전송 안내](wiki/topics/service-integrations.md#외부-서비스와-ai)
 - Codex — `V5__document_import_drafts.sql`로 고지서·신고서 인식 확인용 테이블을 추가하고, `V6__document_ocr_terms.sql`로 개인정보 처리방침에 문서 OCR 안내를 반영했습니다. [문서 연동과 마이그레이션](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 ### 2026-11-28
@@ -231,6 +233,7 @@
 
 ### 2026-11-29
 - 곽성미 — 인기 검색어(많이 검색한 순) · 내 정보 › 내가 쓴 글 페이지 · 내가 쓴 리뷰 페이지(카드 · 수정 · 삭제 · 장소 리뷰 보기) · 프로필 편집 닉네임 칸 · 일정 화면 "남은 일정"(홈 전체 일정 · 내 정보 이번 달 남은 일정과 같은 기준) · 다가오는 기념일 카드가 그 날짜로 이동 · 내 집 정보 ↔ 수입 정보 연결 · 앱 안 알림 정리(숫자 통일 · 알림 끄면 0 · 모두 읽음 · 홈 알림 누르면 이동). 휴대폰 푸시는 배포 뒤로 보류. [커뮤니티](wiki/topics/community-operations.md#동네-글과-조회-집계) · [일정·알림](wiki/topics/calendar-notifications.md) · [내 집 정보](wiki/topics/home-info.md) · [지도](wiki/topics/map-place-ids.md) · [닉네임](wiki/topics/application.md#프로필-편집과-닉네임) · 검증: 프론트 272 · 린트 · 타입 검사 · 빌드 · 브라우저 시나리오 6
+- Codex — AI 수기 신고서에서 1MB를 넘는 사진을 줄여 OCR.space에 보내고 원본 미리보기를 유지합니다. [신고서 편집 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - Codex — 수기 신고서 인식·등록·수정을 AI에 배치하고 고정 지출의 고지서에서 같은 메모를 열도록 연결했습니다. [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - 곽성미 — 커뮤니티 글쓰기를 블로그형으로: 커서 자리에 사진을 넣고(↑↓ 순서 · ✕ 빼기), 줄마다 정렬 · 글자 크기(작게 · 보통 · 크게 · 제목) · 굵게 · 글자색 · 인용 · 목록(`• `, Enter로 이어짐). 글 상세는 쓴 차례대로 글과 사진을 보여 주고 목록 미리보기 · 관리자 화면은 글만. 서식 · 사진 위치는 본문 표시 줄(`[사진 N]`, `[가운데 · 크게]` …)로 저장해 API · DB 변경 없음. 사진 한도 5장 · 합계 2MB → 20장 · 합계 20MB. 글꼴 종류 선택과 글자 일부 서식은 하지 않기로 결정. [커뮤니티 운영](wiki/topics/community-operations.md#동네-글과-조회-집계) · 검증: `community-post-body.test.mjs` 8개 · 프론트 268 · 린트 · 타입 검사 · 빌드 · Chromium 390px 시나리오(임시)
 - 곽성미 — 화면 용량 줄이기: 집 그림 490KB → 74KB(JPEG), 로고 79 → 33KB, 앱 아이콘 62 → 18KB, 탭 아이콘 62 → 6KB, 시작 화면 JS 182 → 136KB(`LazyMotion` · `m`). [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분)

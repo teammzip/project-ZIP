@@ -64,9 +64,9 @@
 
 ### 수기 신고서 초안
 
-서버 모드의 **AI → 수기 신고서**에서 월과 등록된 고지서를 선택합니다. 사진의 인식 결과는 기존 메모 본문 뒤에 추가되며 원본을 보면서 제목과 본문을 확인합니다. 처음 저장하면 `bill`과 `고지서 항목 ID:월`로 연결된 메모가 만들어집니다. 이후 AI에서 같은 고지서를 열어 수정하거나 고정 지출 행의 **메모 열기**에서 같은 메모를 확인할 수 있습니다. 제목 최대 60자와 본문 최대 5,000자의 기존 메모 제약을 사용합니다. 기존 체크리스트는 메모 화면에서 열어 편집합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
+서버 모드의 **AI → 수기 신고서**에서 월과 등록된 고지서를 선택합니다. 사진에서 읽은 텍스트는 기존 본문 뒤에 추가되며, 사용자는 원본을 보면서 제목과 본문을 수정하거나 인식 전 내용으로 되돌릴 수 있습니다. 처음 연결할 때는 인식 초안 ID를 보내고, 저장된 텍스트 메모는 AI에서 바로 편집할 수 있습니다. 고정 지출 행의 **메모 열기**는 동일한 메모 ID로 이동합니다. 제목은 최대 60자, 본문은 최대 5,000자이며 기존 체크리스트는 메모 화면에서 편집합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [메모 화면](../../frontend/src/pages/my/MemoPage.tsx) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
 
-서버는 선택한 회원의 해당 월 고지서가 존재하는지 확인합니다. 메모 본문은 `memos`에 저장하고 가계부에는 앞부분 최대 200자를 반영합니다. 동시 편집은 읽어 둔 기준 값과 최신 내용을 대조해 충돌을 안내합니다. 납부 완료 후에도 메모를 수정할 수 있으며 금액·기한·납부 상태는 보존합니다. PR #162까지 일반 메모 화면에서 만든 신고서 초안은 일반 메모로 열립니다. 대상 고지서 정보는 당시 저장하지 않았습니다. [고지서 메모 저장](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java) · [메모 연결](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)
+서버는 고지서가 해당 회원 소유이고 선택한 월에 등록되어 있는지 확인합니다. 신규 저장은 기존 `memos`에 메모를 만들고 `ledger_source='bill'`과 `ledger_key='고지서 항목 ID:월'`로 연결합니다. 기존 메모를 편집할 때는 같은 ID를 사용합니다. 저장·수정·삭제는 회원 잠금을 공유하고, 신고서 저장은 조회한 `revision`을 대조해 충돌 시 최신 메모를 다시 열도록 안내합니다. 같은 고지서에 이미 적용한 인식 초안을 다시 보내면 기존 메모를 반환합니다. 납부를 완료한 고지서에도 신고서 메모를 편집할 수 있으며, 고지서 행에는 [본문 앞부분](fixed-expenses.md#가계부에서-고지서-등록)을 반영합니다. PR #162의 독립 저장 API로 만든 초안은 일반 메모로 열립니다. [고지서 메모 저장](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java) · [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [연결 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [메모 스키마](../../db/schema.sql#L322) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)
 
 ### 메모 응답 DTO
 

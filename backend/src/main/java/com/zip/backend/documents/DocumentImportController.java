@@ -1,5 +1,6 @@
 package com.zip.backend.documents;
 
+import com.zip.backend.bills.BillInput;
 import java.io.IOException;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -11,8 +12,12 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/documents")
 public class DocumentImportController {
     private final DocumentImportService imports;
+    private final BillReportService reports;
 
-    public DocumentImportController(DocumentImportService imports) { this.imports = imports; }
+    public DocumentImportController(DocumentImportService imports, BillReportService reports) {
+        this.imports = imports;
+        this.reports = reports;
+    }
 
     @PostMapping(path = "/bills/preview", consumes = "multipart/form-data")
     public DocumentImportService.BillPreview bill(@AuthenticationPrincipal Jwt jwt, @RequestParam String month,
@@ -28,13 +33,25 @@ public class DocumentImportController {
 
     @PostMapping(path = "/reports/preview", consumes = "multipart/form-data")
     public DocumentImportService.ReportPreview report(@AuthenticationPrincipal Jwt jwt, @RequestParam MultipartFile photo) throws IOException {
-        return imports.readReport(user(jwt), session(jwt), DocumentPhoto.read(photo));
+        return imports.readReport(user(jwt), session(jwt), DocumentPhoto.readReport(photo));
     }
 
     @PostMapping("/reports/{id}/save")
     public DocumentImportDrafts.Saved save(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                            @RequestBody DocumentImportService.ReportConfirmation input) {
         return imports.saveReport(user(jwt), session(jwt), id, input);
+    }
+
+    @GetMapping("/reports/bills/{billId}")
+    public BillReportService.ReportMemo billReport(@AuthenticationPrincipal Jwt jwt, @PathVariable String billId,
+                                                 @RequestParam String month) {
+        return reports.read(user(jwt), BillInput.id(billId), month);
+    }
+
+    @PutMapping("/reports/bills/{billId}")
+    public BillReportService.ReportMemo saveBillReport(@AuthenticationPrincipal Jwt jwt, @PathVariable String billId,
+                                                     @RequestParam String month, @RequestBody BillReportService.ReportWrite input) {
+        return reports.save(user(jwt), session(jwt), BillInput.id(billId), month, input);
     }
 
     private static long user(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }

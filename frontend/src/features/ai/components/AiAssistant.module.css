@@ -33,15 +33,30 @@
   margin: 0 !important;
 }
 
-.toolbar {
-  align-self: stretch;
+.chat.hiddenChat {
+  display: none;
 }
 
 .toolbar {
   display: flex;
+  align-self: stretch;
+  justify-content: space-between;
   flex-shrink: 0;
   gap: 4px;
   padding-bottom: 6px;
+}
+
+.chatTools {
+  display: flex;
+  gap: 4px;
+}
+
+.report {
+  width: 100%;
+  max-width: 920px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 2px 16px;
 }
 
 .toolBtn {
@@ -114,8 +129,8 @@
     min-height: 0;
   }
 
-  /* 목록을 펼친 PC 에서는 위 도구 줄이 필요 없음 (목록 안에 접기 · 새 채팅이 있음) */
-  .workspace:not(.collapsed) .toolbar {
+  /* 목록을 펼친 PC에서는 접기와 새 대화를 사이드바에 표시한다. */
+  .workspace:not(.collapsed) .chatTools {
     display: none;
   }
 
