@@ -43,4 +43,6 @@
 
 2026-11-28 확인: [OpenAPI](../../backend/openapi.yaml)와 [공용 API 문서](../../frontend/API.md)의 이번 변경(글 목록 `GET /api/posts`의 `regionId`, AI 대화 목록을 AI 화면으로 옮김, "다른 동네 둘러보기" 이름 변경)은 알림 목록·읽음·삭제 API와 응답 모양에 영향이 없습니다. 같은 날 미호출 API 7개 삭제(홈 꿀팁 3·관리자 일괄 정지·신고 ID 처리·일정 검색·지역 번호 배출표)도 알림 API에 영향이 없습니다.
 
+2026-11-29 확인: [OpenAPI](../../backend/openapi.yaml)와 [공용 API 문서](../../frontend/API.md)의 이번 변경(커뮤니티 글 첨부 `attachmentIds` 최대 5 → 20장 · 합계 20MB, 글 본문의 사진 위치 · 문단 모양 표시 줄 설명)을 대조했습니다. 일정 · 알림 API의 요청 · 응답과 알림 생성 규칙에는 영향이 없습니다. [커뮤니티 블로그형 글쓰기](community-operations.md#동네-글과-조회-집계)
+
 2026-11-29 PR #162 문서 대조에서 알림 목록의 `status` 필터와 `{ items, unreadCount }`, 읽음 처리의 `{ ids }` 요청, 삭제의 `ids` 쿼리를 확인했습니다. OCR 고지서의 등록 월과 납부일은 월별 고정 지출 API에서 다룹니다. [알림 API](../../frontend/API.md#6-알림-) · [고지서 등록](fixed-expenses.md#가계부에서-고지서-등록)

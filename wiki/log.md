@@ -731,3 +731,6 @@
 ## [2026-11-29] record | 글쓰기 줄 서식(크기 · 굵게 · 색 · 인용 · 목록) · 최신 dev 반영
 - `origin/dev` `a2e6bcc`(PR #162)를 받아 작업 중 변경과 합쳤습니다(충돌은 이 로그 파일 하나, 양쪽 항목 유지). 합친 상태 검증: 백엔드 366 · 프론트 266.
 - 사용자 결정: 블로그형 글쓰기는 줄 단위 서식만(서식 편집기 · 글꼴 종류 선택은 하지 않음). 글자 크기 · 굵게 · 글자색 · 인용 · 목록을 추가했고, Chromium에서 서식이 다른 칸에 적용되는 버그를 찾아 고쳤습니다. [커뮤니티](topics/community-operations.md#동네-글과-조회-집계) · [API 계약](../frontend/API.md#7-커뮤니티--첨부--신고-) · 검증: 프론트 268 · 타입 검사 · 린트 · 빌드 · Chromium 시나리오 1개(임시, 저장소에 남기지 않음).
+
+## [2026-11-29] lint | front PR Second Brain 문서 동기화 검사 대응
+- PR(front → dev)의 Second Brain 검사가 바뀐 코드를 근거로 링크한 주제 문서 5개를 갱신 후보로 표시해 실패했습니다(민감정보 아님). 공용 [OpenAPI](../backend/openapi.yaml) · [API 문서](../frontend/API.md) 변경(커뮤니티 첨부 20장, 본문 표시 줄)을 대조해 [일정·알림](topics/calendar-notifications.md) · [외부 서비스](topics/service-integrations.md) · [내 집 정보](topics/home-info.md) · [배출표](topics/trash-schedules.md)에 영향 없음을 기록하고, [가계부·메모](topics/ledger-memos.md)에 월급 동기화 조회 변경을 적었습니다. 로컬 `second-brain.mjs --check` 후보 0.
