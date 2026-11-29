@@ -233,6 +233,47 @@ class HomeInfoTests {
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM rent_payments WHERE period_ym=?",Integer.class,now.toString()));
     }
 
+    @Test void savingJeonseDoesNotCreateAnInterestChargeOverLegacyManualInterest() throws Exception {
+        String t = token("legacy-interest");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, "legacy-interest@example.com");
+        var month = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Seoul"));
+        jdbc.update("INSERT INTO bill_items(id,user_id,name,tag,default_amount) VALUES (91,?,'전세 대출 이자','기타',300000)", user);
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,paid_at) VALUES (91,?,300000,CURRENT_TIMESTAMP)", month.toString());
+        var home = monthly();
+        home.put("kind", "jeonse");
+        home.put("moveIn", month.toString());
+        home.put("contractEnd", month.plusMonths(12).toString());
+        home.put("loan", Map.of("principal", 100000000, "annualRate", 3.6, "paymentDay", 1, "startDate", month.atDay(1).toString()));
+        save(t, home).andExpect(status().isOk()).andExpect(jsonPath("$.charges").isEmpty());
+        mvc.perform(post("/api/bills/monthly/auto-register").param("month", month.toString()).param("timeZone", "Asia/Seoul")
+            .header("Authorization", "Bearer " + t)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/bills/monthly").param("month", month.toString()).param("timeZone", "Asia/Seoul")
+            .header("Authorization", "Bearer " + t)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.housingItems").isEmpty());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM loan_interest_charges", Integer.class));
+        assertNotNull(jdbc.queryForObject("SELECT paid_at FROM bill_payments WHERE bill_item_id=91", java.sql.Timestamp.class));
+    }
+
+    @Test void anExistingSameNameManagementRecordDoesNotPreventSavingTheContract() throws Exception {
+        String t = token("legacy-management");
+        var home = monthly();
+        save(t, home).andExpect(status().isOk());
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, "legacy-management@example.com");
+        long managed = jdbc.queryForObject("SELECT management_bill_id FROM home_contracts WHERE user_id=?", Long.class, user);
+        var month = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Seoul"));
+        jdbc.update("INSERT INTO bill_items(id,user_id,name,tag,default_amount) VALUES (91,?,'관리비','관리비',45000)", user);
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,paid_at) VALUES (91,?,45000,CURRENT_TIMESTAMP)", month.toString());
+
+        home.put("mgmtFee", 60000);
+        save(t, home).andExpect(status().isOk()).andExpect(jsonPath("$.contract.managementBillId").value(Long.toString(managed)))
+            .andExpect(jsonPath("$.contract.mgmtFee").value(60000));
+        mvc.perform(post("/api/bills/monthly/auto-register").param("month", month.toString()).param("timeZone", "Asia/Seoul")
+            .header("Authorization", "Bearer " + t)).andExpect(status().isNoContent());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments WHERE period_ym=?", Integer.class, month.toString()));
+        assertEquals(45000L, jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=91", Long.class));
+        assertNotNull(jdbc.queryForObject("SELECT paid_at FROM bill_payments WHERE bill_item_id=91", java.sql.Timestamp.class));
+    }
+
     @Test void switchingToMonthlyRefreshesStoredRentAndSeparatesManagementOwnership() throws Exception {
         var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
         org.junit.jupiter.api.Assumptions.assumeTrue(today.getDayOfMonth()>1);

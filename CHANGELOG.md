@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-11-30
+- Codex — 월세·전세 계약 비용의 고정 지출 직접 등록을 제한하고, 같은 달에 수동 등록과 계약 자동 등록으로 관리비 등 주거비가 중복되는 경로를 막았습니다. [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
 - Codex — 가계부 수입·기타 지출 수정의 존재 확인과 기존 메모 조회를 한 쿼리로 합쳤습니다. H2 통합 테스트 29개 통과. [가계부 저장 트랜잭션](wiki/topics/ledger-memos.md#가계부-저장-트랜잭션)
 - Codex — 내 집 정보 저장의 관리비 항목 변경과 미납분 재계산을 고정 지출 모듈로 옮겼습니다. 검증: 백엔드 383 · 격리 MySQL 5. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
 - Codex — 일정 분류·프리셋과 내 개인 정보에 응답 DTO를 적용했습니다. OpenAPI를 기존 등록·수정 상태 코드와 개인 정보 `null` 규칙에 맞췄습니다. [일정 분류·프리셋](wiki/topics/calendar-notifications.md#일정-분류프리셋-응답-dto) · [개인 정보 DTO](wiki/topics/application.md#내-개인-정보-응답-dto)

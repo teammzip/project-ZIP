@@ -89,12 +89,15 @@ class DocumentImportTests {
 
     @Test void managementBillDoesNotDuplicateTheContractsMonthlyCharge() throws Exception {
         long user = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, "doc-owner@example.com");
-        jdbc.update("INSERT INTO bill_items(id,user_id,name,tag,home_contract_kind) VALUES (102,?,'관리비','관리비','monthly')", user);
+        jdbc.update("INSERT INTO bill_items(id,user_id,name,tag,default_amount,home_contract_kind) VALUES (102,?,'관리비','관리비',45000,'monthly')", user);
         jdbc.update("INSERT INTO home_contracts(user_id,contract_kind,management_bill_id) VALUES (?,'monthly',102)", user);
-        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (102,?,45000)", month);
         when(gemini.utilityBill(any(), anyString())).thenReturn("{\"kind\":\"MANAGEMENT\"}");
         String draft = draftId(billPreview(photo(0)).andExpect(status().isOk()));
         var confirmation = bill(month, 20000).replace("WATER", "MANAGEMENT");
+        confirm(BILL, draft, "register", token, confirmation).andExpect(status().isConflict());
+        assertEquals(0, count("bill_payments"));
+
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (102,?,45000)", month);
         confirm(BILL, draft, "register", token, confirmation).andExpect(status().isConflict());
         assertEquals(1, count("bill_payments"));
     }

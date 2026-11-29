@@ -163,6 +163,7 @@ public class HomeInfoService {
         if(term.from()!=null && first.isBefore(YearMonth.parse(term.from()))) first=YearMonth.parse(term.from());
         if(term.through()!=null && last.isAfter(YearMonth.parse(term.through()))) last=YearMonth.parse(term.through());
         var seen=new HashSet<>(jdbc.query("SELECT charge_date FROM loan_interest_charges WHERE loan_id=?",(rs,row)->YearMonth.from(rs.getDate(1).toLocalDate()),id));
+        seen.addAll(bills.manualInterestMonths(user, first, last));
         long amount=BigDecimal.valueOf(plan.principal()).multiply(plan.annualRate()).divide(BigDecimal.valueOf(1200),0,RoundingMode.HALF_UP).longValueExact();
         var pending=new ArrayList<Object[]>();
         for (YearMonth month=first;!month.isAfter(last);month=month.plusMonths(1)) {

@@ -66,6 +66,8 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 ## 검증된 부분
 
+2026-11-30 월별 고정 지출 등록과 고지서 확정에 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 적용했습니다. 관련 H2 101개, 격리 MySQL 8.0.46 통합 테스트 6개, 관련 프론트 테스트 34개가 통과했습니다. MySQL에서 이름이 다른 관리비 두 건을 동시에 등록해 한 요청이 `200`, 다른 요청이 `409`이고 월별 기록은 한 건인 것을 확인했습니다. [월별 등록 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
 2026-11-30 계약 관리비의 등록·해지·미납분 갱신을 고정 지출 모듈로 옮겼습니다. 백엔드 H2 및 단위 테스트 383개가 통과했고, 외부 OCR 호출이 필요한 테스트 1개는 건너뛰었습니다. `origin/dev`의 `cb416ae`에 이번 코드 변경을 적용한 격리 복사본에서는 계약 관련 H2 테스트 42개와 MySQL 8.0.46 통합 테스트 5개가 통과했습니다. MySQL에 납부일이 없는 미납 기록과 납부 완료 기록을 넣어 내 집 정보 API의 저장 결과를 비교했습니다. [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 2026-11-30 `884aa86` 기준 일정 분류·프리셋 및 개인 정보 DTO는 적용 전후 H2 통합 테스트 20개가 통과했습니다. 분류의 문자열 ID·미분류 표시·기본 항목 배열, 프리셋의 등록·수정 응답, 개인 정보의 네 필드와 명시적 `null`을 확인했습니다. 프론트 동기화·개인 정보 테스트 16개와 린트·운영 빌드도 통과했습니다. [일정 응답 계약](calendar-notifications.md#일정-분류프리셋-응답-dto) · [개인 정보 응답 계약](application.md#내-개인-정보-응답-dto)
