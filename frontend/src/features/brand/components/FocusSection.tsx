@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react'
+import { AnimatePresence, m, useMotionValueEvent, useScroll } from 'motion/react'
 import { useRef, useState } from 'react'
 import { cx } from '@/lib/cx'
 import { FOCUS_ITEMS } from '../content'
@@ -29,7 +29,7 @@ export function FocusSection() {
           <div className={cx(styles.back, styles.back1)} style={{ background: FOCUS_ITEMS[(active + 1) % FOCUS_ITEMS.length].tint }} />
           <div className={cx(styles.back, styles.back2)} style={{ background: FOCUS_ITEMS[(active + 2) % FOCUS_ITEMS.length].tint }} />
           <AnimatePresence mode="popLayout">
-            <motion.div
+            <m.div
               key={item.screen + active}
               className={styles.front}
               style={{ background: item.tint }}
@@ -42,7 +42,7 @@ export function FocusSection() {
               <p className={styles.caption}>
                 <Lines text={item.caption} />
               </p>
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
       </div>

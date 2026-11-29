@@ -161,12 +161,18 @@ public class SalaryService {
             jdbc.update("INSERT INTO ledger_categories(kind,name,color,sort_order) VALUES ('INCOME','월급','#6485df',0) ON DUPLICATE KEY UPDATE id=id");
             categories=jdbc.queryForList("SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='월급'",Long.class);
         }
+        if(start.isAfter(end)) return;
+        // 수입 화면이 1분마다 다시 불러서, 달마다 조회하지 않고 이미 있는 달을 두 번의 조회로 모아 둠
+        var recorded=new java.util.HashSet<>(jdbc.queryForList("SELECT period_ym FROM salary_records WHERE user_id=? AND period_ym BETWEEN ? AND ?",String.class,user,start.toString(),end.toString()));
+        // 기존에 직접 입력한 월급이 있는 달은 자동 생성하지 않아 이중 합산을 막는다.
+        var manual=new java.util.HashSet<String>();
+        jdbc.query("SELECT i.income_date FROM incomes i JOIN ledger_categories c ON c.id=i.category_id WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급' AND i.income_date>=? AND i.income_date<?",
+            rs -> { manual.add(YearMonth.from(rs.getDate(1).toLocalDate()).toString()); },
+            user,java.sql.Date.valueOf(start.atDay(1)),java.sql.Date.valueOf(end.plusMonths(1).atDay(1)));
         for(var month=start; !month.isAfter(end); month=month.plusMonths(1)) {
             var date=month.atDay(Math.min(day,month.lengthOfMonth()));
             if(date.isAfter(now)) continue;
-            if(jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND period_ym=?",Integer.class,user,month.toString())>0) continue;
-            // 기존에 직접 입력한 월급이 있는 달은 자동 생성하지 않아 이중 합산을 막는다.
-            if(jdbc.queryForObject("SELECT COUNT(*) FROM incomes i JOIN ledger_categories c ON c.id=i.category_id WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급' AND i.income_date>=? AND i.income_date<?",Integer.class,user,java.sql.Date.valueOf(month.atDay(1)),java.sql.Date.valueOf(month.plusMonths(1).atDay(1)))>0) continue;
+            if(recorded.contains(month.toString()) || manual.contains(month.toString())) continue;
             long amount=annual?original/12+(month.getMonthValue()==12?original%12:0):original;
             long id = LedgerInsert.withGeneratedId(jdbc,
                 "INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type) VALUES (?,?,?,?,'','FIXED')",

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import house from '@/assets/images/house-mobile.png'
+import house from '@/assets/images/house-mobile.jpg'
 import robot from '@/assets/images/robot-cut.png'
 import { HERO, HERO_WIDGETS } from '../content'
 import { Bubble } from './Bubble'

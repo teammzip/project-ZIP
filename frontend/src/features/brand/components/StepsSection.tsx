@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import robot from '@/assets/images/robot-cut.png'
 import { STEPS, STEPS_HEAD } from '../content'
 import { Bubble } from './Bubble'
@@ -18,7 +18,7 @@ export function StepsSection() {
           <SectionHead {...STEPS_HEAD} />
           <ol className={styles.steps}>
             {STEPS.map((s, i) => (
-              <motion.li
+              <m.li
                 key={s.title}
                 className={styles.step}
                 initial={{ opacity: 0, y: 24 }}
@@ -31,7 +31,7 @@ export function StepsSection() {
                   <h3>{s.title}</h3>
                   <p>{s.body}</p>
                 </div>
-              </motion.li>
+              </m.li>
             ))}
           </ol>
         </div>

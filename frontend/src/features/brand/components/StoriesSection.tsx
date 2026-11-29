@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import { STORIES, STORIES_HEAD, type BrandStory } from '../content'
 import { Phone } from './Phone'
 import { SectionHead } from './SectionHead'
@@ -22,7 +22,7 @@ export function StoriesSection() {
 
 function Card({ story, index }: { story: BrandStory; index: number }) {
   return (
-    <motion.article
+    <m.article
       className={styles.card}
       initial={{ opacity: 0, y: 40 }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -36,6 +36,6 @@ function Card({ story, index }: { story: BrandStory; index: number }) {
       <p className={styles.meta}>{story.meta}</p>
       <h3 className={styles.title}>{story.title}</h3>
       <p className={styles.body}>{story.body}</p>
-    </motion.article>
+    </m.article>
   )
 }

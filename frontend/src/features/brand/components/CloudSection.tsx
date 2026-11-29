@@ -1,4 +1,4 @@
-import { motion, useScroll, useTransform } from 'motion/react'
+import { m, useScroll, useTransform } from 'motion/react'
 import { useRef } from 'react'
 import logo from '@/assets/images/logo-zip.png'
 import { CLOUD, CLOUD_COLORS, CLOUD_ICONS } from '../content'
@@ -28,22 +28,22 @@ export function CloudSection() {
   return (
     <section ref={ref} className={styles.section}>
       <div className={styles.sticky}>
-        <motion.div className={styles.cloud} style={{ scale: cloudScale, rotate: cloudRotate, opacity: cloudOpacity }} aria-hidden="true">
+        <m.div className={styles.cloud} style={{ scale: cloudScale, rotate: cloudRotate, opacity: cloudOpacity }} aria-hidden="true">
           {SEEDS.map((s, i) => (
             <span key={i} className={styles.seed} style={{ left: `${s.x}%`, top: `${s.y}%`, background: s.bg, rotate: `${s.tilt}deg` }}>
               {s.icon}
             </span>
           ))}
-        </motion.div>
-        <motion.p className={styles.caption} style={{ opacity: captionOpacity }}>
+        </m.div>
+        <m.p className={styles.caption} style={{ opacity: captionOpacity }}>
           {CLOUD.caption}
-        </motion.p>
-        <motion.div className={styles.logoWrap} style={{ scale: logoScale, opacity: logoOpacity }}>
+        </m.p>
+        <m.div className={styles.logoWrap} style={{ scale: logoScale, opacity: logoOpacity }}>
           <img src={logo} alt="ZIP" className={styles.logo} />
-          <motion.p className={styles.after} style={{ opacity: afterOpacity, y: afterY }}>
+          <m.p className={styles.after} style={{ opacity: afterOpacity, y: afterY }}>
             {CLOUD.after}
-          </motion.p>
-        </motion.div>
+          </m.p>
+        </m.div>
       </div>
     </section>
   )

@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-11-29
+- 곽성미 — 성능: 월급 동기화의 달마다 조회를 두 번으로, 고정 지출 월 목록의 항목별 메모 조회를 한 번으로, 1분마다 도는 계약 자동 등록이 같은 시간대를 다시 쓰지 않게. 커뮤니티 사진 20장 · 합계 20MB(`CommunityService`, OpenAPI `maxItems` 20), 미연결 사진 업로드 한도 20 → 40장. 인덱스 5개 등 DB · 동작 변경은 남은 일로 기록. [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분) · 검증: 백엔드 366
 - Codex — AI 메시지 요청에서 사진과 같은 대화방의 최근 메시지를 Gemini에 보내 분석하고, 질문과 답변 텍스트를 저장합니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — 전기·가스·수도·관리비의 Gemini 인식 결과를 수정해 월별 고정 지출에 등록하는 API와 Document AI 수기 신고서 OCR을 추가했습니다. 확인 요청의 중복 처리를 막고 개인 메모 저장을 연결했습니다. [문서 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 - Codex — AI 대화 목록·메시지와 질문·답변 저장에 응답 DTO를 적용했습니다. 대화 목록의 `null`, 선택 카드와 고지서 답변의 JSON 계약을 보존했고, 적용 전후 백엔드 통합 테스트 31개가 통과했습니다. [AI 대화 응답 DTO](wiki/topics/service-integrations.md#ai-대화-응답-dto)
@@ -224,6 +225,8 @@
 `frontend/` — React 앱
 
 ### 2026-11-29
+- 곽성미 — 커뮤니티 글쓰기를 블로그형으로: 커서 자리에 사진을 넣고(↑↓ 순서 · ✕ 빼기), 줄마다 정렬 · 글자 크기(작게 · 보통 · 크게 · 제목) · 굵게 · 글자색 · 인용 · 목록(`• `, Enter로 이어짐). 글 상세는 쓴 차례대로 글과 사진을 보여 주고 목록 미리보기 · 관리자 화면은 글만. 서식 · 사진 위치는 본문 표시 줄(`[사진 N]`, `[가운데 · 크게]` …)로 저장해 API · DB 변경 없음. 사진 한도 5장 · 합계 2MB → 20장 · 합계 20MB. 글꼴 종류 선택과 글자 일부 서식은 하지 않기로 결정. [커뮤니티 운영](wiki/topics/community-operations.md#동네-글과-조회-집계) · 검증: `community-post-body.test.mjs` 8개 · 프론트 268 · 린트 · 타입 검사 · 빌드 · Chromium 390px 시나리오(임시)
+- 곽성미 — 화면 용량 줄이기: 집 그림 490KB → 74KB(JPEG), 로고 79 → 33KB, 앱 아이콘 62 → 18KB, 탭 아이콘 62 → 6KB, 시작 화면 JS 182 → 136KB(`LazyMotion` · `m`). [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분)
 - Codex — AI 화면은 질문 없이 사진만 보내도 답변을 받을 수 있습니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — AI 질문의 `null`·빈 문자열·공백 입력에 대해 전송을 막았습니다. [일반 사진 첨부의 후속 변경](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — 가계부에 고지서 가져오기, 메모에 수기 신고서 초안 만들기를 추가했습니다. 사진 원본을 보면서 자동 입력값을 확인하고 수정할 수 있습니다. [가계부 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록) · [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)

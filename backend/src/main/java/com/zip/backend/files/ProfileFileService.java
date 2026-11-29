@@ -21,6 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class ProfileFileService {
     private static final long MAX_BYTES = 2 * 1024 * 1024;
+    /** 저장 파일 이름 (UUID.jpg|png). 사진을 보여 줄 때마다 쓰여서 한 번만 컴파일 */
+    private static final java.util.regex.Pattern CONTENT_KEY = java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)");
     private final Path root;
     private final JdbcTemplate jdbc;
     private final AuthRepository auth;
@@ -32,7 +34,7 @@ public class ProfileFileService {
     private final int pendingLimit;
 
     public ProfileFileService(@Value("${zip.files.directory:./var/uploads}") String directory, JdbcTemplate jdbc, AuthRepository auth, java.time.Clock clock,
-        @Value("${zip.files.daily-limit:50}") int dailyLimit, @Value("${zip.files.pending-limit:20}") int pendingLimit) {
+        @Value("${zip.files.daily-limit:50}") int dailyLimit, @Value("${zip.files.pending-limit:40}") int pendingLimit) {
         if (dailyLimit <= 0 || pendingLimit <= 0) throw new IllegalArgumentException("zip.files.daily-limit · pending-limit 는 1 이상이어야 해요");
         this.dailyLimit = dailyLimit;
         this.pendingLimit = pendingLimit;
@@ -173,7 +175,7 @@ public class ProfileFileService {
     }
 
     public Content content(String key, Long viewerId) {
-        if (!key.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)")) {
+        if (!CONTENT_KEY.matcher(key).matches()) {
             throw new ApiException(404, "사진이 없어요.");
         }
         String url = "/api/files/content/" + key;

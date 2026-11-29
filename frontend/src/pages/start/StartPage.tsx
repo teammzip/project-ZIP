@@ -1,4 +1,4 @@
-import { MotionConfig } from 'motion/react'
+import { domAnimation, LazyMotion, MotionConfig } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useRedirectAfterAuth } from '@/app/useRedirectAfterAuth'
@@ -45,36 +45,40 @@ export function StartPage() {
 
   return (
     // reducedMotion="user": 기기에서 '동작 줄이기'를 켠 사람에게는 움직임을 끔
+    // LazyMotion + domAnimation: 이 화면에서 쓰는 기능(나타나기 · 스크롤 연출 · 사라지기)만 받아 번들을 줄임.
+    // 섹션들은 motion.* 대신 m.* 를 써요 (strict: motion.* 를 쓰면 바로 오류로 알려 줌). layout · drag 가 필요해지면 domMax 로 바꾸세요
     <MotionConfig reducedMotion="user">
-      <div className={styles.page}>
-        <BrandHeader onLogin={openLogin} onSignup={goSignup} actionsOnScroll={isMobile} />
-        {isMobile ? (
-          <main>
-            <MobileIntro onEnter={openLogin} onSignup={goSignup} paused={loginOpen} autoDoor={autoDoor} />
-            <QuestionSection />
-            <FeatureListSection />
-            <StoriesSection />
-            <StepsSection />
-            <CtaSection onLogin={openLogin} onSignup={goSignup} />
-          </main>
-        ) : (
-          <main>
-            {/* 첫 화면 → 카드 구름이 돌며 로고로 → 작은 불편(로봇 · 말풍선) → 어두운 장면 → 한 줄씩 강조 → 앱 화면 → 기능 목록 → 이야기 → 시작 3단계 → 마지막 */}
-            <HeroSection />
-            <CloudSection />
-            <QuestionSection />
-            <CinemaSection />
-            <FocusSection />
-            <ShowcaseSection />
-            <FeatureListSection />
-            <StoriesSection />
-            <StepsSection />
-            <CtaSection onLogin={openLogin} onSignup={goSignup} />
-          </main>
-        )}
-        <BrandFooter />
-      </div>
-      {modal}
+      <LazyMotion features={domAnimation} strict>
+        <div className={styles.page}>
+          <BrandHeader onLogin={openLogin} onSignup={goSignup} actionsOnScroll={isMobile} />
+          {isMobile ? (
+            <main>
+              <MobileIntro onEnter={openLogin} onSignup={goSignup} paused={loginOpen} autoDoor={autoDoor} />
+              <QuestionSection />
+              <FeatureListSection />
+              <StoriesSection />
+              <StepsSection />
+              <CtaSection onLogin={openLogin} onSignup={goSignup} />
+            </main>
+          ) : (
+            <main>
+              {/* 첫 화면 → 카드 구름이 돌며 로고로 → 작은 불편(로봇 · 말풍선) → 어두운 장면 → 한 줄씩 강조 → 앱 화면 → 기능 목록 → 이야기 → 시작 3단계 → 마지막 */}
+              <HeroSection />
+              <CloudSection />
+              <QuestionSection />
+              <CinemaSection />
+              <FocusSection />
+              <ShowcaseSection />
+              <FeatureListSection />
+              <StoriesSection />
+              <StepsSection />
+              <CtaSection onLogin={openLogin} onSignup={goSignup} />
+            </main>
+          )}
+          <BrandFooter />
+        </div>
+        {modal}
+      </LazyMotion>
     </MotionConfig>
   )
 }

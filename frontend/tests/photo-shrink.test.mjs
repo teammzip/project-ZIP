@@ -48,27 +48,28 @@ test('브라우저가 아니거나 사진이 아니면 원본을 그대로 돌�
 const attachments = load('../src/features/community/attachments.ts')
 const file = (name, size, type = 'image/jpeg') => ({ name, size, type })
 
-test('커뮤니티 첨부는 서버(CommunityService)와 같게 최대 5장 · 합계 2MB 를 본다', () => {
+test('커뮤니티 첨부는 서버(CommunityService)와 같게 최대 20장 · 한 장 2MB · 합계 20MB 를 본다', () => {
   const { checkAttachments } = attachments
-  assert.equal(checkAttachments([], [file('a.jpg', 0.9 * MB), file('b.jpg', 0.9 * MB)]), null)
-  assert.match(checkAttachments([], [file('a.jpg', 1.5 * MB), file('b.jpg', 1.5 * MB)]), /합계 2MB/)
+  assert.equal(checkAttachments([], [file('a.jpg', 1.9 * MB), file('b.jpg', 1.9 * MB)]), null)
+  assert.match(checkAttachments([], [file('a.jpg', 2.5 * MB)]), /한 장에 2MB/)
+  assert.match(checkAttachments(Array.from({ length: 10 }, (_, n) => file(n + '.jpg', 1.9 * MB)), [file('x.jpg', 1.9 * MB)]), /합계 20MB/)
   assert.match(checkAttachments([], [file('a.gif', 100, 'image/gif')]), /JPEG · PNG/)
-  assert.match(checkAttachments([1, 2, 3, 4, 5].map((n) => file(n + '.jpg', 10)), [file('6.jpg', 10)]), /최대 5개/)
+  assert.match(checkAttachments(Array.from({ length: 20 }, (_, n) => file(n + '.jpg', 10)), [file('21.jpg', 10)]), /최대 20장/)
 })
 
-test('새 사진 한 장에 쓸 용량은 남은 합계를 장수로 나눈 만큼이라, 줄인 사진들이 합계 2MB 안에 들어간다', () => {
+test('새 사진 한 장에 쓸 용량은 남은 합계를 장수로 나눈 만큼이라, 줄인 사진들이 합계 20MB 안에 들어간다', () => {
   const { attachmentBudget } = attachments
-  const five = attachmentBudget([], 5)
-  assert.ok(five > 0.35 * MB && five * 5 <= 2 * MB, String(five))
+  const twenty = attachmentBudget([], 20)
+  assert.ok(twenty > 0.9 * MB && twenty * 20 <= 20 * MB, String(twenty))
   const one = attachmentBudget([], 1)
   assert.ok(one < 2 * MB && one > 1.8 * MB, String(one)) // 한 장이면 서버 업로드 한도보다 조금 작게
-  const half = attachmentBudget([file('a.jpg', 1 * MB)], 2)
-  assert.ok(half * 2 + 1 * MB <= 2 * MB, String(half))
-  assert.equal(attachmentBudget([file('a.jpg', 2 * MB)], 1), 0) // 이미 꽉 참
+  const half = attachmentBudget([file('a.jpg', 19 * MB)], 2)
+  assert.ok(half * 2 + 19 * MB <= 20 * MB, String(half))
+  assert.equal(attachmentBudget([file('a.jpg', 20 * MB)], 1), 0) // 이미 꽉 참
 })
 
 test('글쓰기 · 리뷰 · 고지서 사진은 크기 검사 전에 줄인다', () => {
-  assert.match(source('../src/features/community/components/PostEditor.tsx'), /attachmentBudget\(files, picked\.length\)[\s\S]*shrinkPhoto\(file, \{ maxBytes: budget \}\)[\s\S]*checkAttachments\(files, ready\)/)
+  assert.match(source('../src/features/community/components/PostEditor.tsx'), /attachmentBudget\(files, picked\.length\)[\s\S]*shrinkPhoto\(file, \{ maxBytes: budget \}\)[\s\S]*checkAttachments\(files, shrunk\)/)
   assert.match(source('../src/features/map/components/PlaceReviews.tsx'), /shrinkPhoto\(file\)[\s\S]*PHOTO_BYTES/)
   const bill = source('../src/features/ai/components/BillPhotoQuestion.tsx')
   assert.match(bill, /shrinkPhoto\(photo, \{ maxSide: 2400/)

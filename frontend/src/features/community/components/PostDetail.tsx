@@ -8,7 +8,7 @@ import { useCommunityActions } from '../useCommunity'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { commentCountOf, isMine, type Comment, type Post } from '../types'
 import styles from './Community.module.css'
-import { Attachments, PostComposer } from './PostEditor'
+import { PostComposer, PostContent } from './PostEditor'
 import { ReportDialog } from './ReportDialog'
 
 /** 이름 첫 글자 동그라미 (이름마다 색이 정해짐) */
@@ -216,8 +216,7 @@ export function PostDetail({ post, author, locked, verified, onVerify, onBack, o
         {CAT_ICON[post.cat]} {post.cat}
       </span>
       <h1 className={styles.detailTitle}>{post.title}</h1>
-      <p className={styles.detailBody}>{post.body}</p>
-      {!!post.attachments?.length && <Attachments files={post.attachments} />}
+      <PostContent body={post.body} files={post.attachments} />
 
       <div className={styles.reactions}>
         <button type="button" className={cx(styles.likeBtn, post.liked && styles.on)} onClick={() => (verified ? void act(actions.toggleLike(post)) : onVerify())} disabled={locked} aria-pressed={post.liked}>

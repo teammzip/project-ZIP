@@ -219,7 +219,7 @@ class CommunityIntegrationTests {
         jdbc.update("""
             INSERT INTO uploaded_files (id, user_id, original_name, storage_url, mime_type, size_bytes) VALUES
             (40, 1, 'a.png', '/api/files/content/a', 'image/png', 1000), (41, 1, 'b.jpg', '/api/files/content/b', 'image/jpeg', 2000),
-            (42, 2, 'other.png', '/api/files/content/c', 'image/png', 1000), (43, 1, 'big.png', '/api/files/content/d', 'image/png', 3000000)
+            (42, 2, 'other.png', '/api/files/content/c', 'image/png', 1000), (43, 1, 'big.png', '/api/files/content/d', 'image/png', 21000000)
             """);
         String id = JsonPath.read(call(mapo, post("/api/posts"), "{\"category\":\"TIP\",\"title\":\"사진\",\"body\":\"전후\",\"attachmentIds\":[\"41\",\"40\"]}")
             .andExpect(status().isCreated()).andExpect(jsonPath("$.attachments[0].id").value("41")).andExpect(jsonPath("$.attachments[1].name").value("a.png"))

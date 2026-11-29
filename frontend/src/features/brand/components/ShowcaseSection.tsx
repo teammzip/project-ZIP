@@ -1,4 +1,4 @@
-import { motion, useScroll, useTransform } from 'motion/react'
+import { m, useScroll, useTransform } from 'motion/react'
 import { useRef } from 'react'
 import { Reveal } from './Reveal'
 import { cx } from '@/lib/cx'
@@ -28,12 +28,12 @@ function Row({ row, flip }: { row: ShowcaseRow; flip: boolean }) {
   return (
     <div ref={ref} className={cx(styles.row, flip && styles.flip)}>
       <Reveal className={styles.panel} y={48}>
-        <motion.div className={cx(styles.phoneWrap, styles.p1)} style={{ y: y1 }}>
+        <m.div className={cx(styles.phoneWrap, styles.p1)} style={{ y: y1 }}>
           <Phone screen={row.screens[0]} />
-        </motion.div>
-        <motion.div className={cx(styles.phoneWrap, styles.p2)} style={{ y: y2 }}>
+        </m.div>
+        <m.div className={cx(styles.phoneWrap, styles.p2)} style={{ y: y2 }}>
           <Phone screen={row.screens[1]} />
-        </motion.div>
+        </m.div>
       </Reveal>
       <div className={styles.copy}>
         <Reveal>
