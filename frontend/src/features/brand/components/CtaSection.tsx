@@ -1,4 +1,4 @@
-import house from '@/assets/images/house-mobile.png'
+import house from '@/assets/images/house-mobile.jpg'
 import robot from '@/assets/images/robot-cut.png'
 import { CTA } from '../content'
 import { Bubble } from './Bubble'

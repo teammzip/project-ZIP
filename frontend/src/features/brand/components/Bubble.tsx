@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import type { CSSProperties } from 'react'
 import { cx } from '@/lib/cx'
 import styles from './Bubble.module.css'
@@ -16,7 +16,7 @@ type Props = {
 /** 로봇 옆에 떠 있는 작은 말풍선 (그림의 일부라 읽기 프로그램은 본문 글로 읽음) */
 export function Bubble({ text, tone = 'white', delay = 0, className, style }: Props) {
   return (
-    <motion.span
+    <m.span
       className={cx(styles.bubble, tone === 'blue' && styles.blue, className)}
       style={style}
       initial={{ opacity: 0, y: 12, scale: 0.92 }}
@@ -28,6 +28,6 @@ export function Bubble({ text, tone = 'white', delay = 0, className, style }: Pr
         {tone === 'blue' ? '✓' : '···'}
       </span>
       {text}
-    </motion.span>
+    </m.span>
   )
 }

@@ -1,6 +1,6 @@
-import { motion, useScroll, useTransform } from 'motion/react'
+import { m, useScroll, useTransform } from 'motion/react'
 import { useRef } from 'react'
-import house from '@/assets/images/house-mobile.png'
+import house from '@/assets/images/house-mobile.jpg'
 import robot from '@/assets/images/robot-cut.png'
 import { HERO, HERO_WIDGETS } from '../content'
 import { Bubble } from './Bubble'
@@ -24,37 +24,37 @@ export function HeroSection() {
   return (
     <section ref={ref} id="top" className={styles.hero}>
       <div className={styles.inner}>
-        <motion.div className={styles.copy} style={{ opacity: copyOpacity, y: copyY }}>
-          <motion.p className={styles.kicker} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
+        <m.div className={styles.copy} style={{ opacity: copyOpacity, y: copyY }}>
+          <m.p className={styles.kicker} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
             {HERO.kicker}
-          </motion.p>
+          </m.p>
           <h1 className={styles.title}>
             {HERO.lines.map((line, i) => (
               <span key={line} className={styles.lineMask}>
-                <motion.span
+                <m.span
                   className={i === HERO.lines.length - 1 ? styles.accent : undefined}
                   initial={{ y: '110%' }}
                   animate={{ y: 0 }}
                   transition={{ duration: 0.9, ease, delay: 0.15 + i * 0.12 }}
                 >
                   {line}
-                </motion.span>
+                </m.span>
               </span>
             ))}
           </h1>
-          <motion.p className={styles.description} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease, delay: 0.5 }}>
+          <m.p className={styles.description} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease, delay: 0.5 }}>
             <Lines text={HERO.description} />
-          </motion.p>
+          </m.p>
           {/* 아래 질문 섹션으로 */}
-          <motion.a href="#question" className={styles.cue} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}>
+          <m.a href="#question" className={styles.cue} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}>
             {HERO.scrollCue}
             <span aria-hidden="true">↓</span>
-          </motion.a>
-        </motion.div>
+          </m.a>
+        </m.div>
 
         {/* 집 그림은 바탕과 섞이도록(multiply) 묶음 밖에서 따로 움직임 — 감싼 상자에 transform 을 걸면 흰 사각형이 보임 */}
         <div className={styles.visual} aria-hidden="true">
-          <motion.img
+          <m.img
             src={house}
             alt=""
             className={styles.house}
@@ -63,8 +63,8 @@ export function HeroSection() {
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 1, ease, delay: 0.2 }}
           />
-          <motion.div className={styles.layer} style={{ y: visualY }}>
-            <motion.img
+          <m.div className={styles.layer} style={{ y: visualY }}>
+            <m.img
               src={robot}
               alt=""
               className={styles.robot}
@@ -74,7 +74,7 @@ export function HeroSection() {
             />
             <Bubble text={HERO.greeting} className={styles.greeting} delay={0.9} />
             {HERO_WIDGETS.map((w, i) => (
-              <motion.div
+              <m.div
                 key={w.label}
                 className={`${styles.widget} ${styles[`w${i}`]}`}
                 initial={{ opacity: 0, y: 16 }}
@@ -88,9 +88,9 @@ export function HeroSection() {
                   <small>{w.label}</small>
                   <b>{w.value}</b>
                 </span>
-              </motion.div>
+              </m.div>
             ))}
-          </motion.div>
+          </m.div>
         </div>
       </div>
       <span className={styles.scrollHint} aria-hidden="true">

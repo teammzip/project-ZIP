@@ -742,10 +742,15 @@
   word-break: break-word;
 }
 
-.attachments {
+/* 글 상세: 글과 사진이 쓴 차례대로 */
+.detailContent {
   display: grid;
-  gap: 8px;
-  margin-top: 16px;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.detailContent .detailBody {
+  margin-top: 0;
 }
 
 .photo img {
@@ -1035,42 +1040,50 @@
   outline: none;
 }
 
-.composerBody {
+/* 블로그형 본문: 글 칸(내용만큼 늘어남)과 사진이 한 장처럼 이어짐 */
+.composerContent {
   flex: 1;
-  min-height: 220px;
-  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 0 0;
+}
+
+.composerBody {
+  display: block;
+  width: 100%;
+  min-height: 1.8em;
+  padding: 0;
   border: 0;
+  overflow: hidden;
   font-size: 15px;
   line-height: 1.8;
   resize: none;
+}
+
+/* 사진이 없을 때는 예전처럼 넓은 본문 */
+.composerBody.solo {
+  min-height: 220px;
 }
 
 .composerBody::placeholder {
   color: #b8bec9;
 }
 
-.composerFiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 8px;
-}
-
-.composerFile {
+.composerPhoto {
   position: relative;
   display: grid;
   place-items: center;
-  width: 84px;
-  height: 84px;
+  margin: 10px 0;
   overflow: hidden;
   border-radius: 12px;
   background: #f4f5f9;
 }
 
-.composerFile img {
+.composerPhoto img {
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  max-height: 420px;
+  object-fit: contain;
 }
 
 .fileName {
@@ -1081,16 +1094,175 @@
   word-break: break-all;
 }
 
-.composerFile button {
+.photoTools {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 22px;
-  height: 22px;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.photoTools button {
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: rgba(31, 36, 48, 0.7);
-  font-size: 11px;
+  font-size: 13px;
   color: #fff;
+}
+
+.photoTools button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* 문단 정렬 (글쓰기 칸 · 글 상세 공통) */
+.alignCenter {
+  text-align: center;
+}
+
+.alignRight {
+  text-align: right;
+}
+
+/* 문단 글자 크기 (보통은 글쓰기 칸 · 글 상세 기본 15px) */
+.sizeSmall {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.sizeLarge {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.sizeTitle {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+/* 문단 굵게 · 글자색 · 인용 (글쓰기 칸 · 글 상세 공통) */
+.bold {
+  font-weight: 700;
+}
+
+.colorRed {
+  color: #e5484d;
+}
+
+.colorBlue {
+  color: #2f6fe0;
+}
+
+.colorGreen {
+  color: #1a9a5a;
+}
+
+.colorGray {
+  color: #8a90a0;
+}
+
+.quote {
+  padding: 6px 12px;
+  border-left: 3px solid #c9cedb;
+  border-radius: 0 8px 8px 0;
+  background: #f6f7fa;
+  color: #5b6275;
+}
+
+/* 서식 도구 띠: 넘치면 옆으로 밀어서 봄 */
+.toolScroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.toolScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.toolScroll > * {
+  flex-shrink: 0;
+}
+
+.boldBtn {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.sizeSelect {
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.sizeSelect:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 좁은 휴대폰에서는 도구줄이 넘치지 않게 동네 이름을 숨김 (동네는 글 상세에 보임) */
+@media (max-width: 420px) {
+  .toolRegion {
+    display: none;
+  }
+
+  .composerTools {
+    gap: 6px;
+    padding: 0 10px;
+  }
+}
+
+.toolDivider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 20px;
+  background: var(--color-line);
+}
+
+.alignTools {
+  display: flex;
+  gap: 2px;
+}
+
+.alignBtn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--color-muted);
+}
+
+.alignBtn:hover:not(:disabled) {
+  background: #f4f5f9;
+}
+
+.alignBtn.on {
+  background: #eef0f6;
+  color: var(--color-text);
+}
+
+.alignBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 본문 아래 빈 곳: 누르면 마지막 글 칸으로 */
+.composerFill {
+  flex: 1;
+  min-height: 40px;
+  cursor: text;
 }
 
 .composerError {
@@ -1110,6 +1282,7 @@
 }
 
 .toolBtn {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1144,6 +1317,7 @@
 }
 
 .toolCount {
+  flex-shrink: 0;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);

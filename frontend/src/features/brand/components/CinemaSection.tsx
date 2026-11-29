@@ -1,4 +1,4 @@
-import { motion, useScroll, useTransform, type MotionValue } from 'motion/react'
+import { m, useScroll, useTransform, type MotionValue } from 'motion/react'
 import { useRef } from 'react'
 import scene from '@/assets/images/cinema-room.jpg'
 import robot from '@/assets/images/robot-cut.png'
@@ -22,17 +22,17 @@ export function CinemaSection() {
   return (
     <section ref={ref} className={styles.section}>
       <div className={styles.sticky}>
-        <motion.div className={styles.card} style={{ width, height, borderRadius: radius }}>
-          <motion.img src={scene} alt="" className={styles.scene} style={{ scale: sceneScale }} />
-          <motion.div className={styles.dim} style={{ opacity: dim }} />
-          <motion.img src={robot} alt="" className={styles.robot} style={{ y: robotY }} />
+        <m.div className={styles.card} style={{ width, height, borderRadius: radius }}>
+          <m.img src={scene} alt="" className={styles.scene} style={{ scale: sceneScale }} />
+          <m.div className={styles.dim} style={{ opacity: dim }} />
+          <m.img src={robot} alt="" className={styles.robot} style={{ y: robotY }} />
           {CINEMA.lines.map((line, i) => (
             <Line key={i} text={line} progress={p} range={i === 0 ? [0, 0.04, 0.26, 0.32] : [0.3, 0.36, 0.54, 0.62]} first={i === 0} />
           ))}
-          <motion.h2 className={styles.final} style={{ opacity: finalOpacity, scale: finalScale }}>
+          <m.h2 className={styles.final} style={{ opacity: finalOpacity, scale: finalScale }}>
             <Lines text={CINEMA.final} />
-          </motion.h2>
-        </motion.div>
+          </m.h2>
+        </m.div>
       </div>
     </section>
   )
@@ -43,8 +43,8 @@ function Line({ text, progress, range, first }: { text: string; progress: Motion
   const opacity = useTransform(progress, range, [first ? 1 : 0, 1, 1, 0])
   const y = useTransform(progress, range, [first ? 0 : 30, 0, 0, -30])
   return (
-    <motion.p className={styles.line} style={{ opacity, y }}>
+    <m.p className={styles.line} style={{ opacity, y }}>
       <Lines text={text} />
-    </motion.p>
+    </m.p>
   )
 }

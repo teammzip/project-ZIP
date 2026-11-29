@@ -9,6 +9,7 @@ import { CAT_ICON, shortRegion } from '../data/display'
 import { CATEGORIES, NEARBY } from '../data/seed'
 import type { BrowseRegion } from '../neighborExplorer'
 import { serverNearNote } from '../neighborNote'
+import { plainBody } from '../postBody'
 import { popularityOf, searchLocalPosts, suggestLocalPostQuery, type PostSort } from '../postSearch'
 import { useCommunityStore } from '../store'
 import { commentCountOf, type Post } from '../types'
@@ -382,7 +383,7 @@ function FeedItem({ post, showViews, onOpen }: { post: Post; showViews: boolean;
       <button type="button" className={styles.item} onClick={onOpen}>
         <span className={styles.itemMain}>
           <b className={styles.itemTitle}>{post.title}</b>
-          <span className={styles.itemBody}>{post.body}</span>
+          <span className={styles.itemBody}>{plainBody(post.body)}</span>
           <span className={styles.itemMeta}>
             <span>
               {shortRegion(post.region)} · {post.cat} · {relTime(post.ts)}

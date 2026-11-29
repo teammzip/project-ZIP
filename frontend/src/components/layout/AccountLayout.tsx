@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import house from '@/assets/images/house-mobile.png'
+import house from '@/assets/images/house-mobile.jpg'
 import logo from '@/assets/images/logo-zip.png'
 import robot from '@/assets/images/robot-cut.png'
 import { useLogout } from '@/features/auth'

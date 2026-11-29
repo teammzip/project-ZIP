@@ -137,6 +137,21 @@ public class BillRepository {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    /** 한 달 목록의 메모 연결을 한 번에 (항목마다 따로 조회하지 않게). 키: 고정 지출 id */
+    public java.util.Map<Long, MemoReference> memoReferences(long user, java.util.Collection<Long> ids, YearMonth month) {
+        if (ids.isEmpty()) return java.util.Map.of();
+        var keys = ids.stream().map(id -> id + ":" + month).toList();
+        var marks = String.join(",", java.util.Collections.nCopies(keys.size(), "?"));
+        var args = new java.util.ArrayList<Object>(List.of(user));
+        args.addAll(keys);
+        var found = new java.util.HashMap<Long, MemoReference>();
+        jdbc.query("SELECT m.ledger_key,m.id,m.title FROM memos m WHERE m.user_id=? AND m.ledger_source='bill' AND m.ledger_key IN (" + marks + ")", rs -> {
+            var key = rs.getString("ledger_key");
+            found.put(Long.parseLong(key.substring(0, key.indexOf(':'))), new MemoReference(rs.getString("id"), java.util.Objects.toString(rs.getString("title"), "")));
+        }, args.toArray());
+        return found;
+    }
+
     public void propagateMonthly(long user,long id,YearMonth editedMonth,long amount,java.time.LocalDate due,java.time.LocalDate today,boolean changeAmount,boolean changeDue) {
         var home=housing(user);
         long offset=java.time.temporal.ChronoUnit.MONTHS.between(editedMonth,YearMonth.from(due));
@@ -224,7 +239,8 @@ public class BillRepository {
         return jdbc.query("SELECT billing_time_zone FROM home_contracts WHERE user_id=?",(rs,n)->rs.getString(1),user).stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
     public void rememberZone(long user,String zone) {
-        jdbc.update("UPDATE home_contracts SET billing_time_zone=? WHERE user_id=?",zone,user);
+        // 1분마다 도는 자동 등록에서도 불려서, 값이 같으면 쓰지 않음 (불필요한 행 잠금 · 쓰기 방지)
+        jdbc.update("UPDATE home_contracts SET billing_time_zone=? WHERE user_id=? AND (billing_time_zone IS NULL OR billing_time_zone<>?)",zone,user,zone);
     }
     public java.time.LocalDate paymentEffectiveFrom(long user) {
         return jdbc.query("SELECT payment_effective_from FROM home_contracts WHERE user_id=?",(rs,n)->rs.getDate(1)==null?null:rs.getDate(1).toLocalDate(),user).stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);

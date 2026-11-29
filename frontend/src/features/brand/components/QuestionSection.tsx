@@ -1,6 +1,6 @@
-import { motion, useScroll, useTransform } from 'motion/react'
+import { m, useScroll, useTransform } from 'motion/react'
 import { useRef } from 'react'
-import house from '@/assets/images/house-mobile.png'
+import house from '@/assets/images/house-mobile.jpg'
 import robot from '@/assets/images/robot-cut.png'
 import { QUESTION } from '../content'
 import { Bubble } from './Bubble'
@@ -18,7 +18,7 @@ export function QuestionSection() {
       <div className={styles.inner}>
         <div className={styles.visual} aria-hidden="true">
           <img src={house} alt="" className={styles.house} />
-          <motion.img src={robot} alt="" className={styles.robot} style={{ y: robotY }} />
+          <m.img src={robot} alt="" className={styles.robot} style={{ y: robotY }} />
           <Bubble text={QUESTION.asks[0]} className={styles.ask0} />
           <Bubble text={QUESTION.asks[1]} className={styles.ask1} delay={0.25} />
           <Bubble text={QUESTION.reply} tone="blue" className={styles.reply} delay={0.6} />
