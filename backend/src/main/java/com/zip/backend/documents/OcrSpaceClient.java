@@ -64,7 +64,8 @@ public class OcrSpaceClient {
         var page = result.path("ParsedResults").path(0);
         var text = page.path("ParsedText");
         if (page.path("FileParseExitCode").asInt() != 1 || !text.isString()) throw failed();
-        return text.asText().strip();
+        String recognized = text.asText().strip();
+        return "*[No text detected]*".equals(recognized) ? "" : recognized;
     }
 
     private static ApiException failed() {

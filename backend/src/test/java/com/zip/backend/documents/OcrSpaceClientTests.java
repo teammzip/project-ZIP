@@ -40,6 +40,15 @@ class OcrSpaceClientTests {
         server.verify();
     }
 
+    @Test void treatsProviderNoTextMarkerAsEmptyText() {
+        server.expect(requestTo(ENDPOINT)).andRespond(withSuccess("""
+            {"OCRExitCode":1,"IsErroredOnProcessing":false,"ParsedResults":[
+              {"FileParseExitCode":"1","ParsedText":"  *[No text detected]*\\n"}]}
+            """, MediaType.APPLICATION_JSON));
+        assertEquals("", client.read(PHOTO));
+        server.verify();
+    }
+
     @Test void rejectsFailedOrIncompleteProviderResponses() {
         server.expect(requestTo(ENDPOINT)).andRespond(withSuccess("""
             {"OCRExitCode":1,"IsErroredOnProcessing":false,"ParsedResults":[{"FileParseExitCode":-10,"ParsedText":"부분 응답"}]}
