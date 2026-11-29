@@ -807,6 +807,25 @@
 - 로컬 `backend`의 `55e4d47`에서 관리자 신고 목록을 `AdminReportResponse`로 바꾸고 게시글 `title`과 댓글 `text`, 삭제 사유와 원글 ID의 `null`, 신고자 객체를 보존했습니다. OpenAPI와 프론트 API 설명은 현행 응답과 맞췄습니다. [신고 응답 계약](topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto) · [문서 대조 범위](topics/project-status.md#검증된-부분)
 - 적용 전후 H2 커뮤니티 테스트 26개가 통과했습니다. 프론트 모의 검색 테스트 4개도 통과했습니다. [신고 목록 통합 테스트](../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [모의 검색 테스트](../frontend/tests/community-post-search.test.mjs)
 
+## [2026-11-29] record | 공개 고지서 이미지로 Gemini 인식 검증
+
+- `55e4d47`의 AI 대화 고지서와 가계부 고지서 미리보기에 공개 양식 5장을 실제 Gemini로 보냈습니다. 가계부 가져오기는 가스·수도 빈 양식에서 종류와 발행처를 반환하고 금액·기한·청구 연월을 비워 두었습니다. 테스트 환경은 임시 H2를 사용했습니다. [견본 출처와 검증 범위](topics/service-integrations.md#공개-고지서-양식-검증)
+- 전기·가스·관리비 3종의 금액과 전체 납부 기한이 두 경로에서 원본과 일치했습니다. 전기는 재시도에서, 관리비는 납부 영역을 잘라낸 이미지에서 인식했습니다. 인식된 세 견본의 이름과 납부일을 수정해 가계부 미납으로 등록했고, AI 대화 미리보기는 취소 후 새 지출이 생성되지 않았습니다. 전체 관리비 스캔의 422와 Gemini 503이 ZIP의 502로 응답된 경우도 기록했습니다. [실제 인식 결과](topics/service-integrations.md#공개-고지서-양식-검증) · [검증 현황](topics/project-status.md#검증된-부분)
+- Chromium의 가계부 고지서 시나리오가 테스트용 API 응답으로 자동 입력, 금액·이름·등록 월 수정, 확정 후 미납 표시를 통과했습니다. [브라우저 검사](../frontend/e2e/document-import.spec.ts)
+
+## [2026-11-29] record | 금액이 적힌 수도 고지서와 수기 신고서 OCR 검증
+
+- 군포시 공개 견본에서 납부 식별정보를 가린 뒤 실제 Gemini로 판독했습니다. 가계부와 AI 대화에서 `25,700원`·`2023-07-31`이 일치했고, 가계부에서 발행처와 청구 연월도 확인했습니다. [수도 고지서 판독 결과](topics/service-integrations.md#공개-고지서-양식-검증)
+- 실제 OCR.space 호출에서 합성 수기 신고서의 한글·금액·날짜와 수정한 고지서 메모의 연결을 확인했습니다. 빈 이미지 안내 문구를 빈 인식 결과로 처리하고 `422`, 초안 미생성, 일일 사용량 복구를 재검증했습니다. 실제 호출과 관련 백엔드 테스트, 테스트용 HTTP 응답을 사용한 Chromium 시나리오 2개가 통과했습니다. [OCR 검증](topics/service-integrations.md#수기-신고서-ocrspace-검증) · [브라우저 시나리오](../frontend/e2e/document-import.spec.ts)
+
+## [2026-11-29] record | 고지서 세부 요금의 OCR 원문 비교
+
+- 군포시 공개 고지서의 같은 이미지로 OCR.space를 직접 호출해 상수도·정액요금·물이용부담금의 이름과 금액이 원문에 나오는 것을 확인했습니다. 표의 열 분리와 발행처 오인식 사례를 기록하고, 현재 가계부는 최종 납부액을 한 건 저장한다는 코드와 대조했습니다. [고지서 양식 검증](topics/service-integrations.md#공개-고지서-양식-검증)
+
+## [2026-11-29] record | AI 고지서 확정과 수기 OCR 호출 시점 확인
+
+- AI 대화의 확정은 고정 지출 생성까지 처리합니다. OCR은 별도 수기 신고서 화면의 **글자 읽기**에서 실행하며, 연결된 메모의 제목과 본문을 편집할 수 있습니다. [OCR 호출과 메모 편집 경로](topics/service-integrations.md#수기-신고서-ocrspace-검증)
+
 ## [2026-11-29] record | 관리자 회원 목록 서버 페이지네이션 적용
 
 - `b6c0a31`에서 관리자 회원 탭의 20페이지 선조회를 현재 페이지의 50명 조회로 바꿨습니다. 서버 필터·정렬, 현재 페이지 선택 범위, 게시글·신고 작성자 일괄 조회를 [관리자 회원 페이지네이션](topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)에 기록했습니다.

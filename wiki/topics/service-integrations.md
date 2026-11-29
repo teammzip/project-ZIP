@@ -70,6 +70,26 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 2026-11-29 기존 Google Cloud 환경을 점검했을 때 로컬 기본 인증은 완료됐고 조회한 프로젝트는 Document AI API가 비활성이고 Cloud Billing에 연결되어 있지 않았습니다. 후속 요청으로 수기 신고서 제공자를 OCR.space로 변경했습니다. [Google Cloud 설정 점검 기록](../log.md#2026-11-29-record--document-ai-로컬-인증과-프로젝트-확인) · [서버 설정과 실제 API 점검 방법](../../backend/README.md#수기-신고서-ocr-연결) · [OCR 요청 및 실제 API 테스트](../../backend/src/test/java/com/zip/backend/documents/OcrSpaceClientTests.java)
 
+### 공개 고지서 양식 검증
+
+2026-11-29 `55e4d47` 기준으로 공개 견본과 신원이 가려진 공개 자료 5장을 Spring의 AI 대화 고지서와 가계부 고지서 미리보기로 보내 실제 Gemini 응답을 확인했습니다. 테스트 회원과 DB는 격리 H2에 두었습니다. 전기·관리비·가스의 정답은 인쇄된 최종 금액과 전체 납부 날짜를 사용했습니다. 빈 양식은 참빛영동도시가스와 부산시 상수도 고지서에서 금액과 날짜가 비어 있는지 검사했습니다. [한전 견본 수록 자료 15쪽](https://wonsolar.co.kr/wp-content/uploads/2023/01/20230111_093134.pdf#page=15) · [국무조정실 공개 관리비 고지서 4쪽](https://www.opm.go.kr/opm/news/press-release.do?articleNo=144847&attachNo=126131&mode=download#page=4) · [예스코 고지서 특허 공개 도면 10](https://patentimages.storage.googleapis.com/93/b9/6f/30764b741869e0/KR101979158B1.pdf#page=17) · [참빛영동도시가스 고지서 안내](https://www.cydgas.co.kr/charge/charge04.do) · [부산시 상수도 납부 안내서](https://www.busan.go.kr/water/wtrateguide)
+
+가계부 가져오기와 AI 대화에서 전기 `91,230원`·`2021-02-18`, 가스 `131,660원`·`2016-12-26`, 관리비 `182,450원`·`2016-02-01`이 원본과 일치했습니다. 전기와 가계부의 가스 응답은 각각 한국전력공사·`2021-01`, `yesco`·`2016-11`의 발행처와 청구 연월도 반환했습니다. 신원이 가려진 관리비의 납부 영역은 발행처와 청구 연월이 비어 있었습니다. 가계부에서 세 견본의 이름과 납부일을 테스트용으로 수정해 미납 등록했고, AI 대화 미리보기의 취소는 새 지출을 만들지 않았습니다. 가스·수도 빈 양식에서 가계부 응답은 종류와 발행처를 채우고 금액과 날짜를 비웠습니다. [가계부 인식·확정](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [AI 대화 인식·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
+
+관리비 전체 스캔은 AI 대화에서 `422`였고, 가계부 재시도 중 Gemini의 `503`은 ZIP의 `502 AI_FAILED`로 응답했습니다. 같은 고지서의 납부 영역을 잘라 보내자 두 경로 모두 금액과 기한을 읽었습니다. 전기 견본도 일부 시도에서 `502`가 발생한 뒤 재시도에서 읽혔습니다. [검증 기록](../log.md#2026-11-29-record--공개-고지서-이미지로-gemini-인식-검증)
+
+2026-11-29 `b6c0a31`에서 군포시가 공개한 상·하수도 요금 견본의 납부 영역을 잘라 수용가·납부 식별정보를 가린 뒤 같은 두 API로 보냈습니다. 실제 Gemini 응답에서 총납부액 `25,700원`과 납부기한 `2023-07-31`이 모두 일치했습니다. 가계부는 수도(`WATER`), 발행처 `군포시`, 청구 연월 `2023-07`도 반환했습니다. 인쇄된 과거 기한은 판독값과 대조하고, 등록 시에는 테스트용 미래 기한으로 수정해 H2의 미납 지출을 확인했습니다. AI 대화 미리보기는 취소했습니다. [군포시 제공 견본을 실은 보도](https://news.nate.com/view/20230802n26401) · [가계부 등록](fixed-expenses.md#가계부에서-고지서-등록)
+
+고지서 가져오기의 Gemini 요청 스키마와 가계부 등록은 최종 납부액을 한 금액으로 처리합니다. 같은 군포시 이미지로 OCR.space Engine 3을 직접 호출한 결과, 상수도 `18,200원`, 정액요금 `2,400원`, 하수도 `0원`, 지하수 `0원`, 물이용부담금 `5,100원`에 해당하는 이름과 숫자를 읽었습니다. 표의 이름 열과 금액 열은 텍스트에서 서로 다른 구간에 나왔고, 상단의 군포시를 `공주시`로 잘못 읽은 곳도 있었습니다. ZIP의 수기 신고서 경로는 OCR 결과를 편집 가능한 본문으로 반환합니다. 요금 명세를 가계부에 구조화하려면 요금명과 금액을 연결하는 해석과 확인 단계가 필요합니다. [Gemini 고지서 스키마](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [문서 미리보기와 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+
+### 수기 신고서 OCR.space 검증
+
+AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 생성하는 단계입니다. OCR.space에 사진을 보내는 동작은 AI의 별도 수기 신고서 화면에서 등록된 고지서를 선택하고 사진을 올린 뒤 **글자 읽기**를 눌러 실행합니다. 편집 단위는 메모 제목과 본문입니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+
+2026-11-29 `b6c0a31` 기준 로컬 작업 트리에서 실제 OCR.space Engine 3을 ZIP의 신고서 미리보기 API로 호출했습니다. 손글씨 획으로 만든 합성 양식과 이를 작게 줄이고 기울인 JPEG 모두 `가스`, `48,570`, `2026-11-29`를 반환했습니다. 인식 본문을 확인하고 저장한 뒤 다시 수정했을 때, 임시 H2의 월별 고정 지출과 메모 목록에서 같은 메모 ID와 수정 내용을 확인했습니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안)
+
+빈 이미지에서 OCR.space가 인식 성공과 함께 `*[No text detected]*`를 반환하는 경우를 확인했습니다. 클라이언트에서 이 문구 전체를 빈 결과로 바꿉니다. 실제 호출을 다시 실행해 빈 이미지는 `422`를 반환하고 초안과 일일 사용량을 늘리지 않으며, 두 정상 이미지의 인식값과 메모 등록·수정은 통과했음을 확인했습니다. 일반 인식 결과의 줄바꿈은 보존합니다. [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [공급자 응답 회귀 테스트](../../backend/src/test/java/com/zip/backend/documents/OcrSpaceClientTests.java) · [신고서 API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)
+
 ### 결제 계정 없이 쓸 수 있는 수기 OCR 후보
 
 2026-11-29 재확인. Google Cloud Document AI는 사용량과 관계없이 프로젝트에 Cloud Billing 연결이 필요합니다. Enterprise Document OCR 가격표는 처음 1,000페이지를 무료로 표시합니다. [Document AI 설정 요건](https://docs.cloud.google.com/document-ai/docs/setup) · [Enterprise Document OCR 가격표](https://cloud.google.com/products/document-ai/pricing)
