@@ -60,37 +60,101 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
   expect(saved).toEqual({ month: '2026-10', kind: 'ELECTRICITY', name: '전기요금 수정', amount: 43000, dueDate: '2026-12-15' })
 })
 
-test('인식한 수기 신고서 본문을 편집해 개인 메모에 저장하고 연다', async ({ page, baseURL }) => {
-  let saved: { title: string; body: string } | null = null
+test('AI에서 읽고 수정한 수기 신고서를 등록된 고지서의 같은 메모에서 연다', async ({ page, baseURL }) => {
+  let memo = { memoId: null as string | null, title: '수기 신고서', body: '', checklist: false, revision: '1' }
+  let ocrCount = 0
+  const writes: unknown[] = []
   await page.route('**/*', async (route) => {
     const req = route.request()
     const url = new URL(req.url())
     if (url.origin !== baseURL) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
+    if (url.pathname === '/api/ai/conversations') {
+      expect(req.method()).toBe('GET')
+      return route.fulfill({ json: [] })
+    }
     if (url.pathname === '/api/me/home-memos') return route.fulfill({ json: { ids: null } })
     if (url.pathname === '/api/memo-folders') return route.fulfill({ json: [] })
-    if (url.pathname === '/api/memos') return route.fulfill({ json: saved ? [{ ...saved, id: '7', color: '노랑', pinned: false,
-      checklist: false, items: [], createdAt: '2026-11-29T00:00:00Z', updatedAt: '2026-11-29T00:00:00Z' }] : [] })
+    if (url.pathname === '/api/memos') return route.fulfill({ json: memo.memoId ? [{ id: memo.memoId, title: memo.title, body: memo.body,
+      color: '노랑', pinned: false, checklist: false, items: [], createdAt: '2026-11-29T00:00:00Z', updatedAt: '2026-11-29T00:00:00Z' }] : [] })
+    if (url.pathname === '/api/bills/monthly/auto-register') return route.fulfill({ status: 204 })
+    if (url.pathname === '/api/bills/monthly') {
+      const month = url.searchParams.get('month')
+      return route.fulfill({ json: { month, currentMonth: '2026-11', timeZone: 'Asia/Seoul',
+        periodFrom: '2026-11-01T00:00:00Z', periodThrough: '2026-11-29T00:00:00Z', queriedAt: '2026-11-29T00:00:00Z',
+        contractKind: null, contractPeriod: { outside: false, currentOutside: false }, housingItems: [],
+        items: month === '2026-11' ? [{ id: '42', name: '수도요금', amount: 43000, dueDate: '2026-11-30', tag: '공과금', active: true,
+          snapshot: true, paid: true, month, memo: memo.body.slice(0, 200), ...(memo.memoId ? { memoId: memo.memoId, memoTitle: memo.title } : {}) },
+        { id: '43', name: '등록 전 예정 항목', amount: 3000, tag: '공과금', active: true, snapshot: false, paid: false, month }] : [],
+      } })
+    }
     if (url.pathname === '/api/documents/reports/preview') {
+      expect(req.headers()['content-type']).toContain('multipart/form-data')
+      expect(req.postDataBuffer()?.includes(Buffer.from('filename="large-report.jpg"'))).toBe(true)
+      expect(req.postDataBuffer()?.length).toBeLessThan(1_001_000)
+      ocrCount++
       return route.fulfill({ json: { draftId: reportDraft, text: '신고인 홍길동\n신고 사항 견본' } })
     }
-    if (url.pathname === `/api/documents/reports/${reportDraft}/save`) {
-      saved = req.postDataJSON()
-      return route.fulfill({ json: { id: '7' } })
+    if (url.pathname === '/api/documents/reports/bills/42') {
+      expect(url.searchParams.get('month')).toBe('2026-11')
+      if (req.method() === 'PUT') {
+        const fields = req.postDataJSON()
+        writes.push(fields)
+        memo = { ...memo, memoId: '7', title: fields.title, body: fields.body, revision: String(writes.length + 1) }
+      }
+      return route.fulfill({ json: memo })
     }
     return route.fulfill({ status: 404, json: {} })
   })
-  await page.goto('/my/memo')
-  await page.getByRole('button', { name: '수기 신고서 초안 만들기' }).click()
-  await page.getByLabel('문서 사진', { exact: false }).setInputFiles(photo)
+  await page.goto('/ai')
+  await page.getByRole('button', { name: '수기 신고서', exact: true }).click()
+  await expect(page.getByRole('option', { name: /수도요금/ })).toHaveCount(1)
+  await expect(page.getByRole('option', { name: /등록 전 예정 항목/ })).toHaveCount(0)
+  await page.getByLabel('등록된 고지서').selectOption('42')
+  await expect(page.getByText(/사진을 OCR\.space/)).toBeVisible()
+  const largePng = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 800
+    const ctx = canvas.getContext('2d')!
+    const pixels = ctx.createImageData(canvas.width, canvas.height)
+    let seed = 1
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      seed ^= seed << 13
+      seed ^= seed >>> 17
+      seed ^= seed << 5
+      pixels.data[i] = seed & 255
+      pixels.data[i + 1] = (seed >>> 8) & 255
+      pixels.data[i + 2] = (seed >>> 16) & 255
+      pixels.data[i + 3] = 255
+    }
+    ctx.putImageData(pixels, 0, 0)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  const largeReport = Buffer.from(largePng, 'base64')
+  expect(largeReport.length).toBeGreaterThan(1_000_000)
+  await page.getByLabel('문서 사진', { exact: false }).setInputFiles({ name: 'large-report.png', mimeType: 'image/png', buffer: largeReport })
   await page.getByRole('button', { name: '글자 읽기', exact: true }).click()
   await expect(page.getByLabel('신고서 내용')).toHaveValue('신고인 홍길동\n신고 사항 견본')
-  expect(saved).toBeNull()
+  expect(writes).toHaveLength(0)
   await page.getByLabel('신고서 제목').fill('편집한 신고서')
   await page.getByLabel('신고서 내용').fill('확인하고 수정한 신고 내용')
-  await page.getByRole('button', { name: '초안을 내 메모에 저장' }).click()
-  await page.getByRole('link', { name: '저장한 초안 열기' }).click()
-  await expect(page.getByLabel('메모 제목')).toHaveValue('편집한 신고서')
-  await expect(page.getByLabel('메모 내용')).toHaveValue('확인하고 수정한 신고 내용')
+  await page.getByRole('button', { name: '고지서 메모로 등록' }).click()
+  await page.getByRole('link', { name: '고정 지출 확인' }).click()
+  await expect(page.getByRole('link', { name: '메모 열기 · 편집한 신고서' })).toHaveAttribute('href', '/my/memo?id=7')
+  await page.getByLabel('수도요금 고정 지출 설정').click()
+  await page.getByRole('link', { name: 'AI에서 수기 신고서 열기' }).click()
+  await expect(page.getByLabel('신고서 내용')).toHaveValue('확인하고 수정한 신고 내용')
+  await page.getByLabel('신고서 제목').fill('다시 수정한 신고서')
+  await page.getByLabel('신고서 내용').fill('등록 후 수정한 전체 내용')
+  await page.getByRole('button', { name: '고지서 메모 수정' }).click()
+  await page.getByRole('link', { name: '고정 지출 확인' }).click()
+  await page.getByRole('link', { name: '메모 열기 · 다시 수정한 신고서' }).click()
+  await expect(page.getByLabel('메모 제목')).toHaveValue('다시 수정한 신고서')
+  await expect(page.getByLabel('메모 내용')).toHaveValue('등록 후 수정한 전체 내용')
+  expect(ocrCount).toBe(1)
+  expect(writes).toEqual([
+    { title: '편집한 신고서', body: '확인하고 수정한 신고 내용', revision: '1', draftId: reportDraft },
+    { title: '다시 수정한 신고서', body: '등록 후 수정한 전체 내용', revision: '2' },
+  ])
 })

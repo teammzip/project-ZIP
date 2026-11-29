@@ -18,7 +18,7 @@ Java 17 · Spring Boot 4 · JdbcTemplate · Spring Data JPA · MySQL · Spring S
    | `MAIL_HOST` · `MAIL_PORT` · `MAIL_USERNAME` · `MAIL_PASSWORD` | 이메일 인증(가입 · 계정 찾기). 개발 중 실제로 안 보내려면 `MAIL_LOG_ONLY=true` |
    | `KAKAO_REST_KEY` | 지도 장소 검색 · 동네 인증 |
    | `GEMINI_API_KEY` | AI 대화 · 고지서 사진 인식 |
-   | `DOCUMENT_AI_PROJECT_ID` · `DOCUMENT_AI_LOCATION` · `DOCUMENT_AI_PROCESSOR_ID` | 수기 신고서 OCR. Enterprise Document OCR 프로세서와 Google ADC 필요 |
+   | `OCR_SPACE_API_KEY` | AI 화면의 수기 신고서 문자 인식 |
    | `GOOGLE_*` · `NAVER_*` · `KAKAO_LOGIN_*` | 소셜 로그인 (키가 있는 공급자만 켜짐, 루트 [README](../README.md#백엔드-실행-선택) 참고) |
 
    IntelliJ 실행 구성의 환경변수로 넣어도 되고, 환경변수가 이 파일보다 우선해요. `.env` 파일은 읽지 않아요.
@@ -53,9 +53,11 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 
 ### 수기 신고서 OCR 연결
 
-Google Cloud 프로젝트에서 Document AI API를 활성화하고 Enterprise Document OCR 프로세서를 만듭니다. 프로젝트 ID, 프로세서 리전(`us`, `eu` 등), 프로세서 ID를 각각 `DOCUMENT_AI_PROJECT_ID`, `DOCUMENT_AI_LOCATION`, `DOCUMENT_AI_PROCESSOR_ID`에 넣습니다. 서버의 Application Default Credentials(ADC) 주체에는 `documentai.processors.processOnline` 권한이 필요합니다. `roles/documentai.apiUser`에 이 권한이 포함됩니다. 로컬에서는 `gcloud auth application-default login`으로 ADC를 구성할 수 있습니다. 운영 서버에서는 배포 환경에 연결한 서비스 계정이나 Workload Identity Federation을 사용합니다. [Google Cloud 설정](https://docs.cloud.google.com/document-ai/docs/setup) · [IAM 역할](https://docs.cloud.google.com/document-ai/docs/access-control/iam-roles) · [ADC](https://docs.cloud.google.com/docs/authentication/application-default-credentials)
+[OCR.space 무료 키 발급](https://ocr.space/ocrapi/freekey)에서 받은 키를 백엔드 환경변수 `OCR_SPACE_API_KEY`로 설정합니다. 로컬에서는 Git으로 추적하지 않는 `backend/application-local.properties`에 `zip.ocr-space.api-key`로 넣을 수도 있습니다. 키는 Spring 서버에서 사용하며, 신고서 JPG·PNG 한 장을 OCR.space Engine 3에 보냅니다. 무료 플랜은 사진당 1MB, Engine 3은 월 1,000회입니다. [OCR.space API](https://ocr.space/ocrapi)
 
-세 식별자가 비어 있으면 수기 신고서 분석 요청은 `503 OCR_DISABLED`를 반환합니다. 가계부 고지서는 별도의 `GEMINI_API_KEY` 설정을 사용합니다. 문서 분석은 기존 회원별 AI 일일 한도(`AI_DAILY_LIMIT`)를 공유합니다.
+키가 비어 있으면 `503 OCR_DISABLED`, OCR.space에서 요청을 제한하면 `429 OCR_LIMIT`를 반환합니다. 가계부 고지서는 별도의 `GEMINI_API_KEY` 설정을 사용합니다. 문서 분석은 기존 회원별 AI 일일 한도(`AI_DAILY_LIMIT`)를 공유합니다.
+
+실제 API를 점검하려면 환경변수 `OCR_SPACE_API_KEY`와 함께 `ZIP_LIVE_OCR_IMAGE`에 개인정보가 없는 수기 JPG·PNG 파일 경로, `ZIP_LIVE_OCR_EXPECTED`에 사진 속 한국어 문구를 설정합니다. `./gradlew test --tests '*OcrSpaceClientTests.readsHandwritingFromOcrSpace' --rerun-tasks`는 실제 API의 응답에서 해당 문구를 확인합니다. 브라우저에서는 **AI → 수기 신고서**에서 등록된 고지서를 선택해 인식 결과를 편집하고 고지서 메모에 저장합니다. [신고서 API](../frontend/API.md#수기-신고서-초안-2026-11-29)
 
 **빌드와 실행**: `backend` 폴더에서 `./gradlew bootJar` 를 실행하면 `build/libs/backend-0.0.1-SNAPSHOT.jar` 하나가 만들어져요. 서버에서는 JDK 17 로 `java -jar backend-0.0.1-SNAPSHOT.jar` 를 실행해요. 설정은 **서버의 환경변수**로 넣는 걸 권장해요. 파일로 넣으려면 실행하는 폴더에 `application-local.properties` 를 두면 읽어요(Git · 배포 묶음에 넣지 말고 읽기 권한을 서버 계정만으로 제한).
 
@@ -77,6 +79,7 @@ Google Cloud 프로젝트에서 Document AI API를 활성화하고 Enterprise Do
 | `MAIL_LOG_ONLY` | `false` (기본값 그대로) | ⚠️ `true` 면 메일을 보내지 않고 인증번호를 서버 로그에 남김 (개발 전용) |
 | `KAKAO_REST_KEY` | 카카오 로컬 REST 키 | 지도 검색은 DB 장소만 보이고, 동네 인증은 503 |
 | `GEMINI_API_KEY` | Gemini API 키 | AI 대화 · 고지서 인식은 503 ("AI 를 쓸 수 없어요" 안내) |
+| `OCR_SPACE_API_KEY` | OCR.space API 키 | 수기 신고서 인식은 503 (`OCR_DISABLED`) |
 | `GOOGLE_*` · `NAVER_*` · `KAKAO_LOGIN_*` | 공급자별 클라이언트 id · secret. 각 개발자 콘솔에 `https://도메인/login/oauth2/code/google`(`naver` · `kakao`)를 돌아올 주소로 등록 | 키가 없는 공급자의 소셜 로그인은 꺼짐 |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | `native` (기본값 그대로) | 프록시 뒤에서 실제 IP · https 를 못 읽음 (위 표 참고) |
 

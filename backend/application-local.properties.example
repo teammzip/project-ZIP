@@ -41,3 +41,6 @@ MAIL_PASSWORD=
 
 # AI chat (Google AI Studio / Gemini API key). Or put it in secrets/gemini.properties
 GEMINI_API_KEY=
+
+# Free OCR.space API key (optional; handwritten report photos on the AI screen).
+OCR_SPACE_API_KEY=

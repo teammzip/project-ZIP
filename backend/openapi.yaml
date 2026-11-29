@@ -602,9 +602,18 @@ paths:
 
   /api/documents/reports/preview:
     post:
-      tags: [메모]
-      summary: 수기 신고서 사진을 Document AI로 판독
-      requestBody: { $ref: '#/components/requestBodies/DocumentPhoto' }
+      tags: [AI]
+      summary: 수기 신고서 사진을 OCR.space Engine 3으로 판독
+      requestBody:
+        description: 1MB(1,000,000바이트) 이하의 JPG 또는 PNG 사진 한 장
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
       responses:
         '200':
           description: 편집할 OCR 본문
@@ -618,14 +627,14 @@ paths:
                   text: { type: string }
         '400': { $ref: '#/components/responses/BadRequest' }
         '422': { description: 읽을 수 있는 글자가 없음 }
-        '429': { description: 회원의 일일 인식 한도에 도달 }
-        '502': { description: Document AI 처리 실패 }
-        '503': { description: Document AI 설정 없음 }
+        '429': { description: 회원의 일일 인식 한도(AI_LIMIT) 또는 OCR.space 제공자 한도(OCR_LIMIT)에 도달 }
+        '502': { description: OCR.space 처리 실패(OCR_FAILED) }
+        '503': { description: OCR.space API 키 설정 없음(OCR_DISABLED) }
 
   /api/documents/reports/{id}/save:
     post:
       tags: [메모]
-      summary: 수정한 수기 신고서 초안을 회원의 메모에 저장
+      summary: 수기 신고서 초안을 독립 메모로 저장하는 기존 경로
       parameters:
         - $ref: '#/components/parameters/DocumentDraftId'
       requestBody:
@@ -651,6 +660,43 @@ paths:
                   month: { type: string, nullable: true }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 이미 고지서에 연결한 인식 결과 }
+        '410': { description: 인식 초안의 30분 유효 시간이 지남 }
+
+  /api/documents/reports/bills/{billId}:
+    parameters:
+      - name: billId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/RecordId' }
+      - $ref: '#/components/parameters/QueryMonth'
+    get:
+      tags: [AI, 메모]
+      summary: 등록된 고지서의 메모와 수정 기준 조회
+      responses:
+        '200': { description: 고지서 메모, content: { application/json: { schema: { $ref: '#/components/schemas/BillReportMemo' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [AI, 메모]
+      summary: 인식한 신고서를 고지서 메모에 등록하거나 기존 메모 수정
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body, revision]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 60 }
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                revision: { type: string, format: uuid, description: 조회한 원본 메모의 수정 기준 }
+                draftId: { type: string, format: uuid, description: 신규 연결 시 필요한 인식 초안 ID }
+      responses:
+        '200': { description: 저장된 동일 고지서 메모, content: { application/json: { schema: { $ref: '#/components/schemas/BillReportMemo' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 원본 메모 변경·체크리스트·다른 메모에 사용한 인식 결과 }
         '410': { description: 인식 초안의 30분 유효 시간이 지남 }
 
   /api/bills/monthly:
@@ -2182,6 +2228,15 @@ components:
               likes: { type: integer }
 
   schemas:
+    BillReportMemo:
+      type: object
+      required: [title, body, checklist, revision]
+      properties:
+        memoId: { type: string, nullable: true, description: 고지서에 메모가 연결된 경우 기존 메모 ID }
+        title: { type: string }
+        body: { type: string }
+        checklist: { type: boolean }
+        revision: { type: string, format: uuid }
     RecordId:
       type: string
       pattern: '^[1-9][0-9]*$'

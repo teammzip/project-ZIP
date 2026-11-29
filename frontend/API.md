@@ -688,7 +688,11 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 
 #### 수기 신고서 초안 (2026-11-29)
 
-`POST /api/documents/reports/preview`는 multipart `photo`(JPG·PNG, 최대 2MB)를 Google Cloud Document AI에 보내 `{draftId, text}`를 반환합니다. 확인 화면에서 수정한 `{title, body}`를 `POST /api/documents/reports/{draftId}/save`에 보내면 회원 메모가 생성되고 `{id, month: null}`을 반환합니다. 제목은 60자, 본문은 5,000자까지 저장할 수 있습니다. 초안은 30분 동안 확정하며 같은 초안으로 재요청하면 기존 메모 ID를 돌려줍니다. OCR 설정이 없으면 `503 OCR_DISABLED`입니다. [OpenAPI](../backend/openapi.yaml)
+`POST /api/documents/reports/preview`는 multipart `photo`(JPG·PNG, 최대 1,000,000바이트)를 OCR.space Engine 3에 보내 `{draftId, text}`를 반환합니다. 화면은 1MB를 넘는 사진을 줄여서 전송합니다. 읽을 글이 없으면 `422`, 회원 한도는 `429 AI_LIMIT`, 공급자 한도는 `429 OCR_LIMIT`, 공급자 오류는 `502 OCR_FAILED`, 키 미설정은 `503 OCR_DISABLED`입니다. 인식 결과 확정 시간은 30분입니다.
+
+AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을 사용합니다. `GET /api/documents/reports/bills/{billId}?month=YYYY-MM`은 선택한 고지서의 `{memoId?, title, body, checklist, revision}`을 반환합니다. 같은 주소의 `PUT`에 `{title, body, revision, draftId?}`를 보내면 고지서 메모를 등록하거나 같은 메모를 수정합니다. 처음 메모를 연결할 때 필요한 `draftId`는 인식 API에서 받습니다. 제목은 60자, 본문은 5,000자까지 저장할 수 있습니다. 저장 후 월별 고지서의 `memoId`와 `memoTitle`로 같은 메모를 열 수 있습니다. `memo`에는 본문의 처음 최대 200자가 들어갑니다. 재전송한 초안이 같은 고지서 메모에 이미 반영됐으면 기존 메모를 반환합니다. 다른 화면에서 메모를 수정한 경우 `409 REPORT_MEMO_CHANGED`이며 최신 메모를 다시 조회합니다. [OpenAPI](../backend/openapi.yaml)
+
+독립 메모를 만들던 기존 `POST /api/documents/reports/{draftId}/save`는 `{title, body}`를 받아 `{id, month: null}`을 반환합니다. [OpenAPI](../backend/openapi.yaml)
 
 > **2026-11-19 백엔드 구현 · 프론트 연결**: 아래 API와 홈 메모 순서 API가 모두 있어요. 서버 모드에서는 `features/memo/sync.ts`가 들어올 때 서버 메모를 받고, 고친 것을 0.5초 모았다가 저장해요(화면은 그대로 `useMemoStore`). 자세한 서버 규칙은 [backend/IMPLEMENTATION.md](../backend/IMPLEMENTATION.md#메모).
 

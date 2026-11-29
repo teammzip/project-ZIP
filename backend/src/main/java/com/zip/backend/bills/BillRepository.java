@@ -127,7 +127,10 @@ public class BillRepository {
     }
     public void attachMemo(long user,long id,YearMonth month,String memoId) {
         var linked=memos.attach(user,"bill",id+":"+month,memoId,"고정 지출 · "+month+" · "+find(user,id).name());
-        jdbc.update("UPDATE bill_payments SET memo=? WHERE bill_item_id=? AND period_ym=?",linked.body().substring(0,Math.min(200,linked.body().length())),id,month.toString());
+        String body = linked.body();
+        int end = Math.min(200, body.length());
+        if (end < body.length() && Character.isHighSurrogate(body.charAt(end - 1))) end--;
+        jdbc.update("UPDATE bill_payments SET memo=? WHERE bill_item_id=? AND period_ym=?", body.substring(0, end), id, month.toString());
     }
     public record MemoReference(String id, String title) {}
 

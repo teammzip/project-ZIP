@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
+import { useSearchParams } from 'react-router-dom'
+import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { isMockApi } from '@/features/auth/api'
+import { ReportDocumentImport } from '@/features/documents/ReportDocumentImport'
 import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
 import { deleteConversation, listConversations, loadConversation, type ConversationSummary } from '../api'
@@ -37,6 +40,21 @@ type Session = { key: string; initial?: { id: string; msgs: ChatMsg[] } }
 
 function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
   const queryClient = useQueryClient()
+  const [search, setSearch] = useSearchParams()
+  const canOpenReport = !isMockApi && !!userId
+  const reportOpen = canOpenReport && search.get('report') === '1'
+  const reportMonth = search.get('month')
+  const reportBill = search.get('bill')
+  const showReport = (open: boolean) => {
+    const next = new URLSearchParams(search)
+    if (open) next.set('report', '1')
+    else {
+      next.delete('report')
+      next.delete('month')
+      next.delete('bill')
+    }
+    setSearch(next)
+  }
   const listKey = ['ai', 'conversations', userId]
   const list = useQuery({ queryKey: listKey, queryFn: listConversations, enabled: !isMockApi && !!userId })
   const [session, setSession] = useState<Session>({ key: 'new' })
@@ -66,12 +84,14 @@ function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
   }
 
   const startNew = () => {
+    if (reportOpen) showReport(false)
     setSession({ key: `new-${Date.now()}` })
     setActiveId(null)
     setDrawer(false)
   }
 
   const select = (id: string) => {
+    if (reportOpen) showReport(false)
     setDrawer(false)
     if (id === activeId || loadingId) return
     setNotice('')
@@ -139,23 +159,28 @@ function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
       )}
       <div className={styles.main}>
         <div className={styles.toolbar}>
-          <button type="button" className={styles.toolBtn} onClick={toggleList} aria-label="대화 목록 열기" title="대화 목록">
-            <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
-              <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-              <path d="M9.5 4.5v15" />
-            </svg>
-          </button>
-          <button type="button" className={styles.toolBtn} onClick={startNew} aria-label="새 대화" title="새 대화">
-            <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
-              <path d="M12 20h8" />
-              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-            </svg>
-          </button>
+          <div className={styles.chatTools}>
+            <button type="button" className={styles.toolBtn} onClick={toggleList} aria-label="대화 목록 열기" title="대화 목록">
+              <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
+                <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+                <path d="M9.5 4.5v15" />
+              </svg>
+            </button>
+            <button type="button" className={styles.toolBtn} onClick={startNew} aria-label="새 대화" title="새 대화">
+              <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
+                <path d="M12 20h8" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+              </svg>
+            </button>
+          </div>
+          {canOpenReport && <Button variant="line" aria-expanded={reportOpen} onClick={() => showReport(!reportOpen)}>{reportOpen ? 'AI 대화로 돌아가기' : '수기 신고서'}</Button>}
         </div>
-        {loadingId ? (
-          <p className={styles.loading} role="status">대화를 불러오는 중…</p>
-        ) : (
-          <AiChat key={session.key} {...props} className={styles.chat} initial={session.initial} onActivity={onActivity} />
+        {reportOpen && <div className={styles.report}>
+          <ReportDocumentImport key={`${reportMonth}:${reportBill}`} initialMonth={reportMonth} initialBill={reportBill} />
+        </div>}
+        {loadingId && !reportOpen && <p className={styles.loading} role="status">대화를 불러오는 중…</p>}
+        {!loadingId && (
+          <AiChat key={session.key} {...props} className={cx(styles.chat, reportOpen && styles.hiddenChat)} initial={session.initial} onActivity={onActivity} />
         )}
       </div>
     </div>

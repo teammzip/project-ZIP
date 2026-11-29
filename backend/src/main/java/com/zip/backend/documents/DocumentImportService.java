@@ -8,7 +8,6 @@ import com.zip.backend.bills.BillRepository;
 import com.zip.backend.bills.BillService;
 import com.zip.backend.common.ApiException;
 import com.zip.backend.memo.MemoService;
-import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -32,7 +31,7 @@ public class DocumentImportService {
     public record ReportConfirmation(String title, String body) {}
 
     private final GeminiClient gemini;
-    private final DocumentAiClient ocr;
+    private final OcrSpaceClient ocr;
     private final AiService ai;
     private final BillService bills;
     private final BillRepository billRepository;
@@ -41,7 +40,7 @@ public class DocumentImportService {
     private final Clock clock;
     private final JsonMapper json;
 
-    public DocumentImportService(GeminiClient gemini, DocumentAiClient ocr, AiService ai, BillService bills,
+    public DocumentImportService(GeminiClient gemini, OcrSpaceClient ocr, AiService ai, BillService bills,
                                  BillRepository billRepository, MemoService memos, DocumentImportDrafts drafts,
                                  Clock clock, JsonMapper json) {
         this.gemini = gemini;
@@ -95,12 +94,10 @@ public class DocumentImportService {
     public ReportPreview readReport(long user, long session, DocumentPhoto photo) {
         if (!ocr.enabled()) throw new ApiException(503, "수기 신고서 OCR이 아직 연결되지 않았어요.", "OCR_DISABLED");
         String text = useAnalysis(user, () -> {
-            try { return ocr.read(photo); }
-            catch (IOException | RuntimeException error) {
-                throw new ApiException(502, "수기 신고서를 읽지 못했어요. 잠시 후 다시 시도해 주세요.", "OCR_FAILED");
-            }
+            String recognized = ocr.read(photo);
+            if (recognized.isBlank()) throw new ApiException(422, "읽을 수 있는 글자가 없어요. 초점이 맞고 그림자가 없는 사진으로 다시 시도해 주세요.");
+            return recognized;
         });
-        if (text.isBlank()) throw new ApiException(422, "읽을 수 있는 글자가 없어요. 초점이 맞고 그림자가 없는 사진으로 다시 시도해 주세요.");
         String id = drafts.create(user, session, DocumentImportDrafts.Kind.REPORT, null, null, null);
         return new ReportPreview(id, text);
     }
@@ -148,13 +145,20 @@ public class DocumentImportService {
     @Transactional
     public DocumentImportDrafts.Saved saveReport(long user, long session, UUID id, ReportConfirmation input) {
         var draft = drafts.lock(user, session, id, DocumentImportDrafts.Kind.REPORT);
-        if (draft.saved() != null) return draft.saved();
-        if (input.title() == null || input.title().isBlank() || input.body() == null || input.body().isBlank()) {
-            throw new ApiException(400, "신고서 제목과 내용을 입력해 주세요.");
+        if (draft.saved() != null) {
+            if (draft.saved().month() != null) throw new ApiException(409, "이미 고지서에 저장한 인식 결과예요.");
+            return draft.saved();
         }
-        var memo = memos.create(user, new MemoService.MemoInput(input.title().strip(), input.body(), null, null, null, null));
+        var memo = memos.create(user, reportInput(input.title(), input.body()));
         var saved = new DocumentImportDrafts.Saved(memo.id(), null);
         drafts.complete(id, saved);
         return saved;
+    }
+
+    static MemoService.MemoInput reportInput(String title, String body) {
+        if (title == null || title.isBlank() || body == null || body.isBlank()) {
+            throw new ApiException(400, "신고서 제목과 내용을 입력해 주세요.");
+        }
+        return new MemoService.MemoInput(title.strip(), body, null, null, null, null);
     }
 }

@@ -84,9 +84,11 @@ flowchart LR
 | 적용 완료 | 메모 목록·등록·수정 응답 (2026-11-28) | [공통 메모 응답 DTO와 기존 응답 계약](ledger-memos.md#메모-응답-dto) |
 | 적용 완료 | 공지 목록·상세·팝업·관리자 등록 및 수정 응답 (2026-11-29) | [공지 응답 DTO](community-operations.md#공지-응답-dto) |
 | 적용 완료 | AI 대화 목록·메시지와 질문·답변 저장 응답 (2026-11-29) | [AI 대화 응답 DTO](service-integrations.md#ai-대화-응답-dto) · [텍스트·사진 요청 계약](service-integrations.md#ai-사진-대화) |
-| 적용 완료 | 가계부 고지서·AI 수기 신고서 OCR 미리보기와 확정 | `/api/documents`는 미리보기 응답·확정 요청·저장 결과에 `record`를 사용합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [OCR 데이터 흐름](service-integrations.md#가계부-고지서와-수기-신고서-ocr) |
+| 적용 완료 | 가계부 고지서·AI 수기 신고서 OCR 미리보기와 확정 | `/api/documents`는 미리보기 응답·확정 요청·저장 결과에 `record`를 사용합니다. 수기 신고서의 고지서 메모 조회·저장에는 `ReportMemo`와 `ReportWrite`를 사용합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) |
 | 적용 완료 | 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력 | [회원 목록·제재 이력 응답 DTO](community-operations.md#회원-목록제재-이력-응답-dto) |
 | 적용 완료 | 고객센터 문의 목록·등록·답변 응답 | [고객센터 문의 응답 DTO](community-operations.md#고객센터-문의-응답-dto) |
+
+2026-11-29 OCR 변경에서 공통 사진 입력은 원본을 미리 보여 주고 화면에 맞는 크기 안내를 표시합니다. 브라우저는 큰 신고서 사진을 줄인 뒤 전송합니다. 서버는 사진의 크기, MIME 타입, JPG·PNG 파일 시그니처를 확인한 다음 인식을 요청합니다. 고지서의 메모 조회·저장은 기존 `MemoService`를 사용하며, 고정 지출 화면에서 해당 고지서와 월을 선택한 상태로 AI를 열 수 있습니다. [사진 입력](../../frontend/src/features/documents/DocumentPhotoInput.tsx) · [브라우저 문서 API](../../frontend/src/features/documents/api.ts) · [서버 사진 검사](../../backend/src/main/java/com/zip/backend/documents/DocumentPhoto.java) · [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [공급자별 데이터 흐름과 파일 한도](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 로그인·가입·일정·일반 메모와 가계부 분류 요청은 기존 `record`를 활용할 수 있습니다. 약관 응답도 이미 타입이 있습니다. 회원 게시글 수처럼 작은 고정 응답과 월별 수입 합계처럼 월이 키인 `Map<String, Long>`은 현재 표현으로 충분합니다. 내부 JDBC 행과 서비스 값은 공개 응답에서 의미나 필드가 달라질 때 분리합니다. 프로필 PATCH는 필드 생략과 명시적 `null`을 구별하는 현재 파서를 유지하는 것이 적합합니다. [일반 메모 입력](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [가계부 분류](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoryService.java) · [약관 응답](../../backend/src/main/java/com/zip/backend/legal/TermsController.java) · [프로필 PATCH](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java)
 

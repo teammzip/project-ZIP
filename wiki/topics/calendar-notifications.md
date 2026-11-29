@@ -53,3 +53,5 @@
 2026-11-29 확인: [OpenAPI](../../backend/openapi.yaml)와 [공용 API 문서](../../frontend/API.md)의 이번 변경(커뮤니티 글 첨부 `attachmentIds` 최대 5 → 20장 · 합계 20MB, 글 본문의 사진 위치 · 문단 모양 표시 줄 설명)을 대조했습니다. 일정 · 알림 API의 요청 · 응답과 알림 생성 규칙에는 영향이 없습니다. [커뮤니티 블로그형 글쓰기](community-operations.md#동네-글과-조회-집계)
 
 2026-11-29 PR #162 문서 대조에서 알림 목록의 `status` 필터와 `{ items, unreadCount }`, 읽음 처리의 `{ ids }` 요청, 삭제의 `ids` 쿼리를 확인했습니다. OCR 고지서의 등록 월과 납부일은 월별 고정 지출 API에서 다룹니다. [알림 API](../../frontend/API.md#6-알림-) · [고지서 등록](fixed-expenses.md#가계부에서-고지서-등록)
+
+2026-11-29 OCR 변경 대조에서 수기 신고서의 `month`는 등록된 고지서 메모를 찾는 기준임을 확인했습니다. 일정의 날짜와 알림의 시각·읽음 상태는 각각 `/api/events`와 `/api/notifications`에서 관리합니다. [일정 API](../../frontend/API.md#3-일정--쓰레기-배출-) · [알림 API](../../frontend/API.md#6-알림-) · [고지서 메모 API](../../frontend/API.md#수기-신고서-초안-2026-11-29)
