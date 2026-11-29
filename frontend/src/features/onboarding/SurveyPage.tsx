@@ -55,7 +55,11 @@ export function SurveyPage() {
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }))
 
   if (!user) return null
-  const close = () => updateUser({ ...user, firstLogin: false })
+  // 설문을 끝냄(저장 · 건너뛰기). 가짜 API 모드는 가짜 계정에도 "처음 로그인 아님"을 저장해, 끝내기 전에는 다시 로그인해도 설문이 나오게 (서버 모드와 같게)
+  const close = () => {
+    if (isMockApi) void authApi.finishOnboarding?.()
+    updateUser({ ...user, firstLogin: false })
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()

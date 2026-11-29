@@ -19,7 +19,11 @@ public class ContractExpenseScheduler {
     public void registerCurrentMonths() {
         for(var owner:repository.autoOwners()) {
             try { service.autoRegisterSavedZone(owner.user()); }
-            catch(RuntimeException error) { log.warn("Contract expense registration failed for user {} ({})",owner.user(),error.getClass().getSimpleName()); }
+            catch(RuntimeException error) {
+                // 1분마다 회원별로 다시 시도해서, 경고에는 원인 문장만 남기고 스택은 debug 로 (같은 오류가 반복돼도 로그가 넘치지 않게)
+                log.warn("Contract expense registration failed for user {}: {}",owner.user(),error.toString());
+                log.debug("Contract expense registration failure detail for user {}",owner.user(),error);
+            }
         }
     }
 }

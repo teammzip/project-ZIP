@@ -155,7 +155,7 @@ flowchart LR
 | `PUT /api/bills/{id}/payments/{month}` | 납부 여부와 금액을 처리하며 조건에 맞으면 미등록 월 기록도 만들 수 있습니다. 화면의 월별 납부 API는 등록된 기록의 `paid`만 바꿉니다. 예전 금액 정정·미등록 월 처리 절차를 월별 등록·수정으로 옮길 수 있는지 확인해야 합니다. [이전 납부](https://github.com/teammzip/project-ZIP/blob/0a25818ccdef3162ecfaa77deaaeb1974567124b/backend/src/main/java/com/zip/backend/bills/BillService.java#L327) · [월별 납부](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34) |
 | `DELETE /api/bills/{id}` | 당월 기록을 확정한 뒤 반복 항목을 비활성화합니다. 화면에는 선택 월 기록 삭제와 날짜를 지정하는 항목 해지가 각각 있습니다. 이전 경로의 의도는 해지에 가까우므로 호출을 이전할 때 적용일과 미납 예정분의 처리 차이를 확인해야 합니다. [이전 해지](https://github.com/teammzip/project-ZIP/blob/0a25818ccdef3162ecfaa77deaaeb1974567124b/backend/src/main/java/com/zip/backend/bills/BillService.java#L354) · [적용일 해지](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L79) · [이전 경로의 Postman 예제](https://github.com/teammzip/project-ZIP/blob/0a25818ccdef3162ecfaa77deaaeb1974567124b/backend/postman/fixed-bills.postman_collection.json) |
 | `GET /api/me/settings` | 월세·계약 기간·알림 설정·집 주소·동네를 반환합니다. 내 집 화면은 `GET /api/me/home-info`의 `settings`를 통해 같은 서버 읽기 로직을 사용합니다. HTTP 경로를 통합해도 이 내부 읽기 기능은 내 집 정보에 필요합니다. [생활 설정 읽기](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L24) · [내 집 정보의 공통 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L189) |
-| `PUT /api/me/settings` | 월세·납부일·계약월·`notiOn`을 함께 받고 선택한 주소·동네를 저장할 수 있습니다. 주거 화면은 전용 API를 사용하며 내 집 정보 저장은 기존 DB의 `noti_on`을 유지합니다. 화면의 알림 스위치는 브라우저 설정을 바꾸고 서버 월세 알림은 DB 값을 읽으므로, 이 경로를 통합할 때 서버 알림 설정과 주소·동네 편집의 저장 경로를 확인해야 합니다. [생활 설정 API](../../frontend/API.md#설정) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L87) · [알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx#L249) · [월세 알림](../../backend/src/main/java/com/zip/backend/notification/RentReminderService.java#L45) · [Postman](../../backend/postman/life-settings.postman_collection.json) |
+| `PUT /api/me/settings` | 월세·납부일·계약월·`notiOn`을 함께 받고 선택한 주소·동네를 저장할 수 있습니다. 주거 화면은 전용 API를 사용하며 내 집 정보 저장은 기존 DB의 `noti_on`을 유지합니다. 화면의 알림 스위치는 브라우저 설정을 바꾸고 서버 월세 알림은 DB 값을 읽으므로, 이 경로를 통합할 때 서버 알림 설정과 주소·동네 편집의 저장 경로를 확인해야 합니다. [생활 설정 API](../../frontend/API.md#설정) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L87) · [알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx#L294) · [월세 알림](../../backend/src/main/java/com/zip/backend/notification/RentReminderService.java#L45) · [Postman](../../backend/postman/life-settings.postman_collection.json) |
 
 `GET /api/files/content/{key}`는 응답에 담긴 URL로 브라우저가 사진을 불러올 때 사용합니다. OAuth 로그인 시작과 `/login/oauth2/code/{provider}` 콜백은 Spring Security에서 처리합니다. [파일 URL 생성](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java#L135) · [리뷰 사진 표시](../../frontend/src/features/map/components/PlaceReviews.tsx#L233) · [OAuth 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java#L99) · [소셜 콜백 배포 안내](../../backend/README.md#운영-배포-설정)
 
@@ -163,7 +163,7 @@ flowchart LR
 
 - **일괄 제재**를 한 요청으로 연결하면 일부만 저장되는 일을 막습니다. 한 대상에서 오류가 나면 나머지 대상도 처리되지 않으므로, 화면에서 실패 이유를 안내하고 대상을 수정해 다시 요청할 수 있어야 합니다. [일괄 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java#L87)
 - **미등록 월 지출을 등록하면서 납부하는 호출**을 월별 등록과 납부로 옮기면 두 요청이 됩니다. 등록 후 납부 요청이 실패할 수 있으므로, 사용자는 저장된 미납 기록에서 납부만 다시 시도할 수 있어야 합니다. [월별 등록](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L175) · [월별 납부](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
-- **알림 스위치의 서버 저장**을 도입하면 여러 기기와 서버의 알림 생성이 같은 설정을 따를 수 있습니다. 접속할 때 서버 값을 불러오고, 스위치 변경을 저장하지 못했을 때 마지막으로 저장된 상태를 보여 주는 흐름이 필요합니다. [현재 알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx#L243) · [서버 알림 설정 조회](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java#L75)
+- **알림 스위치의 서버 저장**을 도입하면 여러 기기와 서버의 알림 생성이 같은 설정을 따를 수 있습니다. 접속할 때 서버 값을 불러오고, 스위치 변경을 저장하지 못했을 때 마지막으로 저장된 상태를 보여 주는 흐름이 필요합니다. [현재 알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx#L293) · [서버 알림 설정 조회](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java#L75)
 
 ## 인증과 토큰 재발급
 
@@ -184,9 +184,11 @@ flowchart LR
 
 서버 모드에서 서버가 관리하는 기록은 API 응답을 기준으로 표시합니다. 설정의 ‘내가 쓴 글’은 [본인 게시글 수](community-operations.md#본인-게시글-수)를 참고하세요.
 
-2026-11-28 적용. 홈 지출 위젯과 가계부 기타 지출 화면의 `/api/ledger/spend`는 `['ledger', 회원 ID, 세션, 'spend', 월, 시간대]`와 조회 옵션을 공유합니다. 동시에 조회하면 같은 요청을 공유하며, 화면 이동 후에도 캐시가 남습니다. 앱 기본값인 최신 상태 30초와 미사용 캐시 보관 5분을 사용하며, 화면을 열어 둔 동안 60초마다 재조회합니다. [기타 지출 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts) · [홈 지출](../../frontend/src/features/life/components/HomeWidgets.tsx#L195) · [가계부 조회](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L38) · [앱 조회 기본값](../../frontend/src/lib/queryClient.ts)
+2026-11-28 적용. 홈 지출 위젯과 가계부 기타 지출 화면의 `/api/ledger/spend`는 `['ledger', 회원 ID, 세션, 'spend', 월, 시간대]`와 조회 옵션을 공유합니다. 동시에 조회하면 같은 요청을 공유하며, 화면 이동 후에도 캐시가 남습니다. 앱 기본값인 최신 상태 30초와 미사용 캐시 보관 5분을 사용하며, 화면을 열어 둔 동안 60초마다 재조회합니다. [기타 지출 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts) · [홈 지출](../../frontend/src/features/life/components/HomeWidgets.tsx#L187) · [가계부 조회](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L38) · [앱 조회 기본값](../../frontend/src/lib/queryClient.ts)
 
 기타 지출을 등록·삭제하거나 같은 달에서 수정하면 거래 날짜가 속한 달을, 다른 달로 옮기면 이전 달과 새 달을 무효화합니다. 해당 회원·세션과 영향받은 달의 시간대별 캐시를 모두 갱신 대상으로 삼습니다. 고정 지출 `/api/bills/monthly`는 두 화면이 이미 키를 공유합니다. 금액·납부일 변경이 다른 달의 미납 기록에 전파될 수 있어 기존 갱신 범위를 사용합니다. [기타 지출 저장](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L121) · [공유 요청과 월별 무효화 테스트](../../frontend/tests/ledger.test.mjs) · [월별 고정 지출 조회](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L29) · [고정 지출 변경 전파](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
+
+2026-11-28 수정. 내 정보(설정)의 **이번 달 수입·지출** 카드도 서버 모드에서는 서버 기록을 읽습니다. 총수입은 월별 수입 합계(`/api/ledger/income-summary`, 기타 수입 · 월급 포함, 오늘까지)의 이번 달 값입니다. 총지출은 그달 고정 지출(`/api/bills/monthly`, 미납 · 예정 포함) + 기타 지출(`/api/ledger/spend`)입니다. 홈 "월별 수입" · "이번 달 지출 구성"과 같은 기준과 캐시 키(`incomeSummaryOptions` · `monthlyBillsOptions` · `ledgerSpendOptions`)를 같이 씁니다. 그래서 가계부에서 저장하면 두 화면이 함께 갱신됩니다. 이전에는 서버 모드에서도 브라우저 저장소(`useLifeStore`)만 합산해서, 서버에 기록이 있어도 0원으로 보였습니다. 모의 모드는 그대로 브라우저 저장값을 씁니다. 같은 화면 요약 칸의 **공과금 납부**(%)도 서버 모드에서는 이번 달 고정 지출(`/api/bills/monthly`) 중 납부한 항목 비율을 셉니다(`payments.ts` `billPaidRate`). **이번 달 일정**은 서버 일정이 [일정 동기화](../../frontend/src/features/life/calendarSync.ts)로 브라우저 저장소에 채워져서 원래부터 서버 기록을 셉니다. [내 정보 카드](../../frontend/src/features/life/components/MyInfo.tsx#L48) · [공용 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts) · [검증](../../frontend/tests/budget-summary-server.test.mjs)
 
 서버 모드의 일정·메모 목록은 공통 `listSync`를 통해 회원별 브라우저 캐시와 서버를 동기화합니다. 가계부의 임시 입력은 [가계부와 메모](ledger-memos.md)를 참고하세요. [일정 동기화](../../frontend/src/features/life/calendarSync.ts) · [메모 동기화](../../frontend/src/features/memo/sync.ts)
 
@@ -198,10 +200,22 @@ flowchart LR
 
 생활 관리의 브라우저 저장소는 로그인한 회원별 키를 사용합니다. 계정을 전환하면 화면의 이전 상태를 비우고 해당 회원의 저장본을 불러옵니다. 소유자를 알 수 없는 과거 공용 키는 그대로 둡니다. [계정별 브라우저 저장](../../frontend/src/lib/accountStorage.ts) · [생활 관리 저장소](../../frontend/src/features/life/store.ts)
 
+### 사진 올리기 전 줄이기
+
+2026-11-28부터 커뮤니티 첨부·장소 리뷰·고지서 사진은 브라우저에서 먼저 줄인 뒤 올립니다. 휴대폰 사진은 보통 2MB를 넘어 서버 제한에 걸리기 때문입니다. [사진 줄이기](../../frontend/src/lib/shrinkPhoto.ts)는 JPEG·PNG만 다루고, 이미 작으면 원본을 그대로 씁니다. 줄일 때는 JPEG로 다시 저장해서 투명한 부분은 흰색이 되고 사진 속 정보도 빠집니다. 긴 변은 글·리뷰 1600px, 고지서 2400px입니다. 장소 리뷰는 [리뷰 화면](../../frontend/src/features/map/components/PlaceReviews.tsx)에서 고른 뒤 줄입니다. 브라우저가 사진을 읽지 못하면 원본을 보내고, 서버의 크기 검사가 그대로 막습니다. 프로필 사진은 원래대로 240px 정사각형으로 줄입니다.
+
+같은 날 가짜 API 모드의 첫 주거 설문도 서버 모드와 맞췄습니다. 인증 API에 가짜 모드 전용 `finishOnboarding`을 두어, 설문을 저장하거나 건너뛸 때만 "처음 로그인 아님"을 저장합니다([인증 API 타입](../../frontend/src/features/auth/types.ts)). 오래된 데이터 정리 예약 작업은 실패하면 스택까지 로그에 남깁니다([정리 예약 작업](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)).
+
 ## 화면 접근과 공통 모달
 
 라우터는 홈·지도·관리자 화면 등을 주소에 처음 접근할 때 불러옵니다. 공개 약관과 동네 목록(`GET /api/regions`, `GET /api/regions/{id}/neighbors`, 2026-11-24)은 로그인 전에도 열 수 있고, 서버는 관리자 API에서 관리자 역할을 검사합니다. [동네 목록 API](../../backend/src/main/java/com/zip/backend/region/RegionController.java) 공통 모달은 열릴 때 내부로 포커스를 옮기고, `Tab`과 `Shift+Tab`을 내부에서 순환시킵니다. 닫으면 기존 조작 요소로 포커스를 돌립니다. [라우터](../../frontend/src/app/router.tsx) · [공통 모달](../../frontend/src/components/ui/Modal.tsx) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java)
 
 화면 코드에서 오류가 나면 최상위 경로의 `errorElement`가 앱 전체의 빈 화면 대신 [오류 화면](../../frontend/src/pages/RouteErrorPage.tsx)을 보여 줍니다(2026-11-25). 화면 파일은 주소에 처음 갈 때 받으므로, 새 버전 배포 뒤 옛 화면을 열어 둔 사용자는 사라진 파일을 받지 못할 수 있습니다. 이 오류는 [옛 파일 판별](../../frontend/src/lib/staleChunk.ts)이 브라우저별 문구로 알아보고, 이 탭에서 10초 안에 다시 하지 않았을 때만 한 번 자동 새로고침합니다. 그 밖의 오류는 새로고침 · 홈으로 가기를 안내하고 개발자 도구에 원인을 남깁니다. [라우터](../../frontend/src/app/router.tsx) · [검증](../../frontend/tests/route-error.test.mjs)
+
+모바일(900px 이하)의 ☰ 전체 메뉴는 PC 사이드바 항목(홈 · AI · 동네 · 커뮤니티 · 마이페이지)에 알림 · 공지사항을 더한 칸입니다. 2026-11-28부터 동작이 두 가지 바뀌었습니다.
+- **파란 칸은 하나만:** 지금 있는 화면에 맞는 칸 하나만 파랗게 표시합니다. 주소가 겹치면 더 구체적인 칸을 고릅니다. 예를 들어 `/my/noti`에서는 알림만 켜지고 마이페이지는 꺼집니다. 다른 `/my/*` 화면에서는 마이페이지가 켜집니다.
+- **누르면 항상 닫힘:** 칸을 누르면 메뉴가 닫힙니다. 지금 있는 화면의 칸을 눌러도 닫혀서 그 화면이 바로 보입니다.
+
+이전에는 앞부분 일치(`NavLink`) 때문에 알림 · 공지사항 화면에서 마이페이지 칸도 함께 켜졌습니다. 또 메뉴가 주소가 바뀔 때만 닫혀서, 지금 화면의 칸을 누르면 아무 일도 일어나지 않았습니다. 하단 메뉴와 PC 사이드바의 마이페이지는 지금처럼 `/my/*` 전체에서 켜집니다. [칸 고르기](../../frontend/src/components/layout/navItems.ts) · [전체 메뉴](../../frontend/src/components/layout/AppLayout.tsx) · [검증](../../frontend/tests/mobile-menu-active.test.mjs)
 
 관련 흐름은 [내 집 정보와 대출](home-info.md), [지도 장소 식별자](map-place-ids.md), [배출표 조회](trash-schedules.md)에서 확인할 수 있습니다.

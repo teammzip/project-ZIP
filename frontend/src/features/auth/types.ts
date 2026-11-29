@@ -103,6 +103,8 @@ export type AuthResponse = {
 
 /** 실제 API 와 가짜(mock) API 가 똑같이 지켜야 하는 약속 */
 export interface AuthApi {
+  /** 가짜 API 모드 전용: 첫 주거 설문을 저장하거나 건너뛰면 그 계정을 "처음 로그인 아님"으로 저장. 서버 모드는 PUT /me/housing-onboarding 이 같은 일을 해서 없음 */
+  finishOnboarding?(): Promise<void>
   login(req: LoginRequest): Promise<AuthResponse>
   signup(req: SignupRequest): Promise<AuthResponse>
   /** POST /auth/email/send — 이메일로 인증번호 보내기 */

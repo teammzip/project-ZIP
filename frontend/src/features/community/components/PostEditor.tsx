@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cx } from '@/lib/cx'
-import { checkAttachments, MAX_ATTACHMENTS, PHOTO_TYPES, readAttachments } from '../attachments'
+import { shrinkPhoto } from '@/lib/shrinkPhoto'
+import { attachmentBudget, checkAttachments, MAX_ATTACHMENTS, PHOTO_TYPES, readAttachments } from '../attachments'
 import { CAT_ICON } from '../data/display'
 import { CATEGORIES } from '../data/seed'
 import type { Attachment, Post, PostDraft } from '../types'
@@ -71,10 +72,13 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
     const picked = Array.from(list ?? [])
     if (fileInput.current) fileInput.current.value = ''
     if (!picked.length) return
-    const problem = checkAttachments(files, picked)
+    // 휴대폰 사진은 한 장만으로도 첨부 합계(2MB)를 넘어서, 남은 용량을 장수로 나눈 만큼 먼저 줄임 (JPEG · PNG 가 아니면 그대로 두고 아래에서 거절)
+    const budget = attachmentBudget(files, picked.length)
+    const ready = await Promise.all(picked.map((file) => (PHOTO_TYPES.includes(file.type) && budget > 0 ? shrinkPhoto(file, { maxBytes: budget }) : file)))
+    const problem = checkAttachments(files, ready)
     if (problem) return setError(problem)
     try {
-      setFiles([...files, ...(await readAttachments(picked))])
+      setFiles([...files, ...(await readAttachments(ready))])
       setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : '첨부 파일을 처리하지 못했어요.')

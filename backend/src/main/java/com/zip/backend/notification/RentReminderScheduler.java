@@ -28,7 +28,9 @@ public class RentReminderScheduler {
             try {
                 service.sendDue(candidate.user(), candidate.month(), clock.instant());
             } catch (RuntimeException error) {
-                log.warn("월세 알림 생성 실패 (회원 {}, {})", candidate.user(), error.getClass().getSimpleName());
+                // 1분마다 회원별로 다시 시도해서, 경고에는 원인 문장(예외 종류 + 메시지)만 남기고 스택은 debug 로 (같은 오류가 반복돼도 로그가 넘치지 않게)
+                log.warn("월세 알림 생성 실패 (회원 {}): {}", candidate.user(), error.toString());
+                log.debug("월세 알림 생성 실패 상세 (회원 {})", candidate.user(), error);
             }
         }
     }

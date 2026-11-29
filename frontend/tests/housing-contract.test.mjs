@@ -57,6 +57,10 @@ function setup(kind) {
     if (name === '@/lib/apiClient') return { getErrorMessage: (cause) => cause.message }
     if (name === '@/features/map/components/MyReviews') return { MyReviews: () => null }
     if (name === '@/features/onboarding/AddressSearch') return { AddressSearch: () => null }
+    // 내 정보 수입·지출 카드의 서버 조회 (이 테스트에서는 렌더하지 않음)
+    if (name === '../ledgerQueries') return {}
+    if (name === '../useBillingTimeZone') return { useBillingTimeZone: () => ({ choice: null, resolving: false }) }
+    if (name === '../useLocalMonth') return { useLocalMonth: () => ({ timeZone: 'Asia/Seoul', currentMonth: '2026-11' }) }
     if (name === './interest') return interest
     if (name === './MyInfo') return info
     if (name === './MonthlyFixedExpense') return { MonthlyFixedExpense: () => null }
