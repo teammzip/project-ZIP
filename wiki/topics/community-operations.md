@@ -226,6 +226,12 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 권한 분리, 관리자 처리와 사용자 알림은 커뮤니티·회원 제재·문의·공지 통합 테스트에 다뤄져 있습니다. 실제 환경별 검증은 [구현·검증 현황](project-status.md#검증된-부분)을 참고하세요. [커뮤니티 관리 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [회원 제재 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java) · [문의 테스트](../../backend/src/test/java/com/zip/backend/support/SupportIntegrationTests.java) · [공지 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
 
+### 관리자 게시글·댓글 신고 목록 응답 DTO
+
+2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L2857) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
+
+DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. 게시글과 원글을 찾을 수 없는 댓글 신고의 전체 JSON을 비교했고, 관리자 권한, 상태 필터, 같은 시각의 ID 내림차순, 삭제 전후의 제목·삭제 사유를 확인했습니다. [관리자 커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
+
 ### 고객센터 문의 응답 DTO
 
 2026-11-29에 회원의 내 문의 목록·등록과 관리자의 전체 문의 목록·답변에 `InquiryResponse`를 적용했습니다. 두 목록은 배열을, 문의 등록은 `201`과 등록한 문의, 답변은 `200`과 답변을 붙인 문의를 반환합니다. 문의 번호와 회원 번호는 문자열이고 작성·답변 시각은 UTC ISO 8601 문자열입니다. 답변 전에는 `answer: null`, 답변 후에는 `answer`에 `content`와 `createdAt`을 보냅니다. 기존 OpenAPI `Inquiry` 스키마와 프론트 `Inquiry` 타입이 이 필드를 사용합니다. [문의 DTO](../../backend/src/main/java/com/zip/backend/support/InquiryResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/support/SupportController.java) · [OpenAPI](../../backend/openapi.yaml) · [고객센터 API](../../frontend/API.md#13-고객센터-) · [프론트 응답 타입](../../frontend/src/features/support/store.ts)

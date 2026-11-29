@@ -5,10 +5,10 @@ import com.zip.backend.files.ProfileFileService;
 import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
@@ -308,28 +308,23 @@ public class CommunityService {
     }
 
     /** 관리자 신고 관리: 신고 한 건씩 (화면에서 대상별로 묶어요). status 가 없으면 전부 */
-    public List<Map<String, Object>> adminReports(String status) {
+    public List<AdminReportResponse> adminReports(String status) {
         var filter = status == null || status.isBlank() ? null : status;
         if (filter != null && !Set.of("RECEIVED", "HIDDEN", "DISMISSED").contains(filter)) throw new ApiException(400, "status 는 RECEIVED, HIDDEN, DISMISSED 중 하나예요.");
-        return repository.adminReports(filter).stream().map(r -> {
-            var result = new LinkedHashMap<String, Object>();
-            result.put("id", Long.toString(r.id()));
-            result.put("targetType", r.targetType());
-            result.put("targetId", Long.toString(r.targetId()));
-            result.put("postId", r.postId() == null ? null : Long.toString(r.postId()));
-            var target = new LinkedHashMap<String, Object>();
-            target.put(r.targetType().equals("POST") ? "title" : "text", r.targetText() == null ? "" : r.targetText());
-            target.put("author", r.targetAuthor() == null ? "" : r.targetAuthor());
-            target.put("deleted", r.gone());
-            target.put("deleteReason", r.deleteReason());
-            result.put("target", target);
-            result.put("reason", r.reason());
-            result.put("detail", r.detail() == null ? "" : r.detail());
-            result.put("reporter", Map.of("id", Long.toString(r.reporterId()), "nickname", r.reporterNickname()));
-            result.put("status", r.status());
-            result.put("createdAt", r.createdAt().toString());
-            return (Map<String, Object>) result;
-        }).toList();
+        return repository.adminReports(filter).stream().map(CommunityService::adminReport).toList();
+    }
+
+    private static AdminReportResponse adminReport(CommunityRepository.AdminReportRow row) {
+        String text = Objects.requireNonNullElse(row.targetText(), "");
+        String author = Objects.requireNonNullElse(row.targetAuthor(), "");
+        AdminReportResponse.Target target = row.targetType().equals("POST")
+            ? new AdminReportResponse.PostTarget(text, author, row.gone(), row.deleteReason())
+            : new AdminReportResponse.CommentTarget(text, author, row.gone(), row.deleteReason());
+        return new AdminReportResponse(Long.toString(row.id()), row.targetType(), Long.toString(row.targetId()),
+            row.postId() == null ? null : Long.toString(row.postId()), target, row.reason(),
+            Objects.requireNonNullElse(row.detail(), ""),
+            new AdminReportResponse.Reporter(Long.toString(row.reporterId()), row.reporterNickname()),
+            row.status(), row.createdAt().toString());
     }
 
     /** 대상 하나에 들어온 접수 중 신고를 한꺼번에: HIDDEN 이면 대상도 숨김, DISMISSED 는 문제없음 */

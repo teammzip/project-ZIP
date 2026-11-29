@@ -660,7 +660,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 - 회원 목록은 50명씩 반환합니다. 소셜 회원의 아이디가 없으면 `username: null`, 가입일이 없으면 `joinedAt: null`이며, 정지 종료 시각이 없으면 `until: null`입니다.
 - 관리자 이력의 `sanction`은 `{ id, type, days, reason, startsAt, endsAt, revokedAt, revokeReason, by }`입니다. 경고·영구 정지의 `days`와 값이 없는 종료·해제 시각, 해제 사유, 운영자 닉네임은 `null`입니다. 회원 본인 이력은 조치 시각을 `at`으로, 해제 여부를 `revoked`로 받습니다.
 
-- **신고 관리 탭**: 같은 대상(글 하나 · 댓글 하나)에 들어온 신고를 묶어 보여요 (처리 대기 · 처리 완료). `GET /api/admin/reports`는 `{ id, targetType, targetId, target: { title | text, author, deleted }, reason, detail, reporter, status, createdAt }`로 주세요. [문제없음] = `DISMISSED`, 내용 삭제 = `HIDDEN` (같은 대상의 신고는 한 번에 바꿔 주면 좋아요: `PATCH /api/admin/reports?targetType=&targetId=`). 글 · 댓글을 지우면 관련 신고도 `HIDDEN`으로.
+- **신고 관리 탭**은 같은 대상에 들어온 신고를 처리 상태별로 묶어 보여 줍니다. `GET /api/admin/reports`는 `{ id, targetType, targetId, postId, target, reason, detail, reporter, status, createdAt }`의 배열입니다. `target`에는 게시글이면 `title`, 댓글이면 `text`가 들어가며 두 경우 모두 `author`, `deleted`, `deleteReason`을 보냅니다. 삭제 사유가 없으면 `deleteReason`은 `null`이고, 댓글이 없어 원글을 찾을 수 없으면 `postId`도 `null`입니다. `reporter`는 `{ id, nickname }`입니다. [문제없음]은 `DISMISSED`, 내용 삭제는 `HIDDEN`으로 처리하며, 같은 대상의 신고는 `PATCH /api/admin/reports?targetType=&targetId=`에서 함께 처리합니다. 글·댓글을 지우면 관련 신고도 `HIDDEN`으로 바뀝니다.
 - **조치 → DB** (`user_sanctions`)
 
 | 화면의 조치 | `type` · `days` | `sanction_type` | `ends_at` | `users.status` |

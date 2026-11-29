@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-11-29
+- Codex — 관리자 게시글·댓글 신고 목록에 `AdminReportResponse`를 적용하고 기존 응답에 맞춰 OpenAPI와 프론트 API 문서를 갱신했습니다. [신고 목록 응답 DTO](wiki/topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
 - 곽성미 — 인기 검색어 API `GET · POST /api/posts/search-terms`(최근 7일 많이 검색한 순 · 공개 글로 검색되는 말만 · 누가 검색했는지 저장 안 함)와 내가 쓴 글 `GET /api/posts/mine`. 프로필 편집 닉네임 길이를 이모지 한 글자 기준으로(`ProfilePatch`). 전세로 바꿔 미납 월세 기록이 지워지면 월세 알림도 정리. [커뮤니티](wiki/topics/community-operations.md#동네-글과-조회-집계) · [일정·알림](wiki/topics/calendar-notifications.md#알림-생성과-읽음-상태) · 검증: 백엔드 374 · MySQL 통합 4
 - Codex — AI 수기 신고서 사진을 OCR.space Engine 3으로 읽고 기존 고지서 메모에 연결합니다. [OCR.space 서버 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 - Codex — 고객센터 문의 목록·등록·답변에 공통 `InquiryResponse`를 적용하고 기존 문자열 ID와 미답변의 `answer: null`을 보존했습니다. [고객센터 문의 응답 DTO](wiki/topics/community-operations.md#고객센터-문의-응답-dto)

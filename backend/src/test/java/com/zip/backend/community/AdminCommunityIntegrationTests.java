@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import java.sql.Timestamp;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -72,6 +75,39 @@ class AdminCommunityIntegrationTests {
         call(admin, get("/api/admin/posts"), null).andExpect(status().isOk());
     }
 
+    @Test void reportListPreservesPostAndMissingCommentResponseShapes() throws Exception {
+        String postId = writePost("현재 게시글 제목");
+        Timestamp createdAt = Timestamp.from(Instant.parse("2026-11-29T00:00:00Z"));
+        jdbc.update("""
+            INSERT INTO reports (id, reporter_id, target_type, target_id, reason, detail, created_at,
+                target_author_snapshot, target_text_snapshot) VALUES
+            (101, 2, 'POST', ?, 'AD_ILLEGAL', '상세 사유', ?, '신고 당시 이름', '신고 당시 제목'),
+            (102, 2, 'COMMENT', 404, 'ABUSE', NULL, ?, NULL, NULL)
+            """, Long.parseLong(postId), createdAt, createdAt);
+
+        call(admin, get("/api/admin/reports").param("status", "RECEIVED"), null)
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                [
+                  {
+                    "id": "102", "targetType": "COMMENT", "targetId": "404", "postId": null,
+                    "target": { "text": "", "author": "", "deleted": true, "deleteReason": null },
+                    "reason": "ABUSE", "detail": "", "reporter": { "id": "2", "nickname": "용산주민" },
+                    "status": "RECEIVED", "createdAt": "2026-11-29T00:00:00Z"
+                  },
+                  {
+                    "id": "101", "targetType": "POST", "targetId": "%1$s", "postId": "%1$s",
+                    "target": { "title": "신고 당시 제목", "author": "신고 당시 이름", "deleted": false, "deleteReason": null },
+                    "reason": "AD_ILLEGAL", "detail": "상세 사유", "reporter": { "id": "2", "nickname": "용산주민" },
+                    "status": "RECEIVED", "createdAt": "2026-11-29T00:00:00Z"
+                  }
+                ]
+                """.formatted(postId), JsonCompareMode.STRICT));
+        call(admin, get("/api/admin/reports").param("status", "DISMISSED"), null)
+            .andExpect(status().isOk()).andExpect(content().json("[]", JsonCompareMode.STRICT));
+        call(admin, get("/api/admin/reports").param("status", "INVALID"), null).andExpect(status().isBadRequest());
+    }
+
     @Test void adminSeesPostsWithCommentsAndStaffCommentIsMarked() throws Exception {
         String id = writePost("질문 있어요");
         call(reporter, post("/api/posts/{id}/comments", id), "{\"body\":\"저도 궁금해요\"}").andExpect(status().isCreated());
@@ -108,7 +144,10 @@ class AdminCommunityIntegrationTests {
         call(admin, delete("/api/admin/comments/{id}", otherComment), null).andExpect(status().isNoContent());
         call(member, get("/api/posts/{id}", other), null).andExpect(jsonPath("$.commentCount").value(0));
         call(admin, get("/api/admin/reports").param("status", "RECEIVED"), null).andExpect(jsonPath("$.length()").value(0));
-        call(admin, get("/api/admin/reports"), null).andExpect(jsonPath("$.length()").value(3)).andExpect(jsonPath("$[2].target.deleted").value(true));
+        call(admin, get("/api/admin/reports"), null).andExpect(jsonPath("$.length()").value(3))
+            .andExpect(jsonPath("$[2].target.deleted").value(true))
+            .andExpect(jsonPath("$[2].target.title").value("광고"))
+            .andExpect(jsonPath("$[2].target.deleteReason").value("광고"));
     }
 
     @Test void resolvingReportsDismissesOrHidesTheTarget() throws Exception {

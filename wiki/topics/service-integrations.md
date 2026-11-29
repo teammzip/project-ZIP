@@ -32,11 +32,11 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 DTO 적용 전후에 H2의 AI 대화·월별 고정 지출 통합 테스트 31개를 실행해 통과했습니다. 대화 목록의 `null` 필드, 카드 없는 메시지의 키 생략, 지출 요약과 고지서 등록 링크의 카드 구조를 HTTP 응답으로 확인했습니다. [AI 대화 통합 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
-OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1120) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
+OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1195) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
 ## AI 사진 대화
 
-2026-11-29에 AI 화면의 일반 사진을 글 없이도 보낼 수 있게 바꿨습니다. `POST /api/ai/conversations/{id}/messages`의 multipart는 2MB 이하 JPG·PNG `photo` 한 장과 선택 `text`·`topic`을 받습니다. Gemini에는 같은 대화방의 최근 메시지 최대 12개와 현재 사진을 보냅니다. 사진만 보냈을 때 관련 대화가 있으면 그 맥락을 참고하고, 새 대화라면 사진에서 확인할 수 있는 내용을 설명하도록 요청합니다. JSON 요청에는 기존대로 질문 텍스트가 필요합니다. [화면](../../frontend/src/features/ai/components/AiChat.tsx) · [사용 방법](../../frontend/src/features/ai/usageGuide.ts) · [프론트 요청](../../frontend/src/features/ai/api.ts) · [서버 요청](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [메시지 요청 OpenAPI](../../backend/openapi.yaml#L1166) · [Gemini 이미지 입력](https://aistudio.google.com/docs/image-understanding)
+2026-11-29에 AI 화면의 일반 사진을 글 없이도 보낼 수 있게 바꿨습니다. `POST /api/ai/conversations/{id}/messages`의 multipart는 2MB 이하 JPG·PNG `photo` 한 장과 선택 `text`·`topic`을 받습니다. Gemini에는 같은 대화방의 최근 메시지 최대 12개와 현재 사진을 보냅니다. 사진만 보냈을 때 관련 대화가 있으면 그 맥락을 참고하고, 새 대화라면 사진에서 확인할 수 있는 내용을 설명하도록 요청합니다. JSON 요청에는 기존대로 질문 텍스트가 필요합니다. [화면](../../frontend/src/features/ai/components/AiChat.tsx) · [사용 방법](../../frontend/src/features/ai/usageGuide.ts) · [프론트 요청](../../frontend/src/features/ai/api.ts) · [서버 요청](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [메시지 요청 OpenAPI](../../backend/openapi.yaml#L1241) · [Gemini 이미지 입력](https://aistudio.google.com/docs/image-understanding)
 
 2026-11-29 확인: [OpenAPI](../../backend/openapi.yaml)와 [공용 API 문서](../../frontend/API.md)의 이번 변경(커뮤니티 글 첨부 `attachmentIds` 최대 5 → 20장 · 합계 20MB, 글 본문의 사진 위치 · 문단 모양 표시 줄 설명)을 대조했습니다. AI 사진 대화 · 고지서 · 수기 신고서 OCR의 사진 규칙(요청당 2MB)과 외부 API 계약에는 영향이 없습니다. 커뮤니티 사진은 같은 `POST /api/files` 업로드(장당 2MB)를 쓰며, 아직 글에 붙이지 않은 사진 한도만 20 → 40장으로 늘었습니다. [업로드 한도](map-place-ids.md)
 

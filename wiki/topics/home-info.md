@@ -2,7 +2,7 @@
 
 2026-11-24 코드 및 계약 확인 · [수집 기준](../raw/index.md#2026-11-24--api-계약-변경-반영) · [위키 색인](../index.md)
 
-서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
+서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L320) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
 
 | 입력 화면 | 저장 경로 | 저장 후 조회 |
 | --- | --- | --- |
@@ -23,6 +23,8 @@
 내 집 정보 응답의 `managementBill`은 고정 지출과 같은 `BillResponse` 형식을 사용합니다. 입주월과 계약 만료월이 있는 월세 계약의 월별 금액, 납부 상태와 월세 알림은 관련 문서에서 확인할 수 있습니다. [계약 고정 지출과 월세 알림](fixed-expenses.md) · [내 집 정보 응답](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [청구 응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillResponse.java)
 
 계약은 `GET /api/me/home-info`로 조회하고 `PUT /api/me/home-info`로 저장합니다. 대출 조건만 바꿀 때는 `PUT /api/me/home-info/loan`을 씁니다. 사진으로 읽은 관리비는 고지서 등록 API에서 월별 지출로 등록하며, 그 달에 계약 관리비가 있으면 `409`를 반환합니다(2026-11-29 PR #162 확인). [내 집 정보 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java) · [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [고지서 등록 API](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
+
+2026-11-29 로컬 `backend`의 `55e4d47` 기준으로 내 집 정보 저장은 계약과 계약 관리비를 같은 트랜잭션에서 다룹니다. 계약 유형이 바뀌면 `HomeInfoService`가 `bill_items`에 기존 유형을 기록하고, `bill_payments`에서 납부일이 오늘이거나 이후인 미납분을 취소한 뒤 `BillService`에 기존 관리비 연결 해제를 요청합니다. [내 집 정보 저장 코드](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L43) · [계약 고정 지출](fixed-expenses.md)
 
 2026-11-29 수기 신고서 API는 이미 월별 지출에 등록된 관리비 고지서도 항목 ID와 월로 찾아 판독한 텍스트를 해당 고지서의 메모에 저장합니다. [고지서 메모 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) · [고정 지출에서 메모 열기](fixed-expenses.md#가계부에서-고지서-등록)
 
