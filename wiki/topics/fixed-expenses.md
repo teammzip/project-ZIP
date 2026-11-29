@@ -17,6 +17,9 @@
 
 2026-11-28부터 홈 알림 칸은 안 읽은 알림만 보여 주므로, 읽은 월세 알림은 알림 전체 보기에서만 보입니다. 같은 날 알림 종류에서 쓰레기 배출일(`TRASH`) 알림 생성이 없어졌지만, 월세 알림의 생성 규칙과 링크(`budget` · 납부 대상 연월)는 바뀌지 않았습니다. [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) · [알림 종류](../../frontend/src/features/life/notifications.ts) · [배출일 알림 제거](trash-schedules.md#배출일-알림)
 
+2026-11-29부터 내 집 정보에서 전세로 바꿔 그 달 미납 월세 기록(`rent_payments`)이 지워지면, 안 읽은 월세 알림도 다음 알림 조회 때 지운 것으로 표시합니다(납부한 달과 같은 처리). 월세 금액만 바꾸면 이미 보낸 알림의 금액은 그대로입니다. 홈 알림 칸에서 월세 알림 내용을 누르면 그 달 기타 지출 화면으로 가면서 읽음 처리됩니다. [월세 알림 정리](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) · [알림 정리 전체](calendar-notifications.md#알림-생성과-읽음-상태)
+
+
 ## 일반 고정 지출의 납부와 해지
 
 등록된 월별 항목은 납부 또는 납부 취소 처리가 가능합니다. 납부 완료 항목을 수정하거나 해당 월 기록을 지우려면 먼저 납부 취소가 필요합니다. 월별 삭제는 해당 월 기록을 삭제 표시하며, 해지는 입력한 적용일부터 미납·예정 기록의 집계에 적용합니다. 적용일 전 기록과 이미 납부한 기록은 보존합니다. 계약 항목의 종료 조건은 내 집 정보에서 관리합니다. [PR #111](https://github.com/teammzip/project-ZIP/pull/111) · [고정 지출 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [월별 등록·수정 요청](../../frontend/src/features/life/billsApi.ts) · [납부·해지 계약](../../frontend/API.md#고정-지출-납부--해지-2026-11-19)
@@ -42,6 +45,9 @@
 서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 수령일이 된 월급을 가계부 고정 수입에 등록하고 월별 수입 합계에 포함합니다. 설정 저장과 가계부 수입 조회 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면은 저장 후 가계부 조회를 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 수입 조회와 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
 자동 등록에서 새 수입을 회원·월별 기록에 연결하는 과정은 [가계부·월급 등록의 생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 참고하세요.
+
+2026-11-29부터 수입 정보와 내 집 정보 창이 서로 링크로 오가고, 내 집 주소(시간대)가 없으면 수입 정보가 "내 집 정보에서 주소 입력하기" 안내를 보여 줍니다(그전에는 저장 버튼만 꺼져 있었음). 설정의 '수입 정보' 줄에는 저장한 금액 · 받는 날이 보입니다. 월급 등록 규칙은 그대로입니다. [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) · [내 집 정보 연결](home-info.md)
+
 
 ### 월급 설정 응답 DTO
 

@@ -40,6 +40,8 @@ OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`
 
 2026-11-29 확인: [OpenAPI](../../backend/openapi.yaml)와 [공용 API 문서](../../frontend/API.md)의 이번 변경(커뮤니티 글 첨부 `attachmentIds` 최대 5 → 20장 · 합계 20MB, 글 본문의 사진 위치 · 문단 모양 표시 줄 설명)을 대조했습니다. AI 사진 대화 · 고지서 · 수기 신고서 OCR의 사진 규칙(요청당 2MB)과 외부 API 계약에는 영향이 없습니다. 커뮤니티 사진은 같은 `POST /api/files` 업로드(장당 2MB)를 쓰며, 아직 글에 붙이지 않은 사진 한도만 20 → 40장으로 늘었습니다. [업로드 한도](map-place-ids.md)
 
+2026-11-29 확인(인기 검색어 PR): [OpenAPI](../../backend/openapi.yaml) · [공용 API 문서](../../frontend/API.md) · [스키마](../../db/schema.sql)의 이번 변경(커뮤니티 `GET /api/posts/mine` · `GET · POST /api/posts/search-terms`, 인기 검색어 표 `post_search_terms`)을 대조했습니다. AI · 고지서 · 문서 OCR · 날씨 · 지도 외부 연동의 요청과 응답에는 영향이 없습니다. 인기 검색어는 외부 서비스로 보내지 않고 서버 DB에서만 셉니다.
+
 ZIP 대화 기록에는 질문 문구와 답변만 남깁니다. 질문이 없으면 `사진을 첨부했어요.`를 기록하며, 나중에 대화방을 열면 이 문구와 답변을 볼 수 있습니다. 사진 요청은 기존 일일 AI 한도에 포함되고, Gemini 호출이 실패하면 횟수를 되돌립니다. 사진 업로드를 포함하는 브라우저 요청은 45초 제한을 사용합니다. [대화 기록과 한도](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [Gemini 요청](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [브라우저 검증](../../frontend/e2e/ai-message.spec.ts) · [서버 검증](../../backend/src/test/java/com/zip/backend/AiChatTests.java)
 
 공개 전 [운영 정책의 AI 도우미 이용 안내](../../frontend/src/features/legal/content.ts)와 [서버 약관 원문](../../db/schema.sql)에 남아 있는 일반 사진의 기존 설명을 새 동작과 맞춰야 합니다. 개인정보 처리방침에는 사용자 요청 시 첨부 사진을 Gemini에 전송하는 내용이 있습니다.
