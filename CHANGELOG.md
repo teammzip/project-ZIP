@@ -227,6 +227,7 @@
 - Codex — AI 화면은 질문 없이 사진만 보내도 답변을 받을 수 있습니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — AI 질문의 `null`·빈 문자열·공백 입력에 대해 전송을 막았습니다. [일반 사진 첨부의 후속 변경](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — 가계부에 고지서 가져오기, 메모에 수기 신고서 초안 만들기를 추가했습니다. 사진 원본을 보면서 자동 입력값을 확인하고 수정할 수 있습니다. [가계부 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록) · [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- Codex — PR #162에서 누락된 서버 모드 메모의 수기 신고서 진입점을 복구했습니다. [수기 신고서 초안과 브라우저 시나리오](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - Codex — 일반 메모·일정의 저장 거절 사유와 편집 내용을 회원별 초안으로 남겨 다시 열고 저장할 수 있게 했습니다. 화면 재진입과 계정 전환을 확인하는 Playwright 검사를 PR에 추가했습니다. [초안 복구](wiki/topics/application.md#저장하지-못한-메모일정-복구)
 - jgkim7848-lab — 내 정보 요약 칸 "공과금 납부"(%)가 서버 모드에서도 브라우저 저장값을 읽어 0%로 보이던 문제 수정: 이번 달 고정 지출 서버 조회(`monthlyBillsOptions`) 중 납부한 항목 비율(`life/payments.ts` `billPaidRate`). "이번 달 일정"은 일정 동기화로 이미 서버 기록을 셈(변경 없음). [서버 데이터와 브라우저 저장](wiki/topics/application.md#서버-데이터와-브라우저-저장) · 검증: `budget-summary-server.test.mjs` 2개 추가 · 프론트 254 · 타입 검사 · 린트 · 빌드
 

@@ -68,6 +68,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 ### AI 화면에서 수기 신고서 등록·수정 검토
 
+현재 메모 진입점과 사용 방법은 [수기 신고서 초안](ledger-memos.md#수기-신고서-초안)에서 관리합니다. 아래는 PR #162 후속 수정 전 검토 이력입니다.
+
 2026-11-29 로컬 작업 트리에서 신고서 사진 인식 API와 편집 컴포넌트를 확인했습니다. 메모 화면의 진입점은 PR #160 빌드 수정 과정에서 제거된 상태이며, 저장 API는 편집한 초안을 회원 메모로 생성합니다. `/ai` 화면에서 기존 편집 컴포넌트와 인식 API를 연결하면 사진 업로드와 등록 전 수정을 재사용할 수 있습니다. 저장한 뒤에도 AI에서 신고서를 다시 열어 수정하는 경우에는 별도 신고서 목록·조회·수정과 회원별 저장이 필요합니다. 일반 AI 대화의 최근 메시지는 Gemini 요청에 포함되므로, 신고서 본문은 AI 화면의 별도 신고서 기록으로 다루는 방안을 검토했습니다. 이번 확인은 코드 검토이며 화면이나 저장 API의 변경은 적용하지 않았습니다. [AI 화면](../../frontend/src/features/ai/components/AiAssistant.tsx) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [현재 저장 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [AI 대화 요청](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [PR 작업 기록](../log.md#2026-11-29-record--pr-160의-문서-동기화와-프론트-빌드-수정)
 
 ## 홈 날씨 위치

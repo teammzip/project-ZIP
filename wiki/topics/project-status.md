@@ -62,6 +62,8 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 | 기준과 환경 | 결과 |
 | --- | --- |
+| 2026-11-29 PR #162 `3ef5266` GitHub Actions | 백엔드 H2·격리 MySQL·DB 정적 검사와 프론트 단위 테스트·린트·빌드가 통과했습니다. Playwright는 메모 화면의 수기 신고서 진입점이 빠져 6개 중 1개가 실패했습니다. [Tests 실행](https://github.com/teammzip/project-ZIP/actions/runs/46211336988) |
+| 2026-11-29 PR #162 후속 수정, 로컬 헤드리스 Chromium과 테스트용 HTTP 응답 | Playwright 6개가 통과했습니다. 수기 신고서 사진 선택·인식 응답 표시·내용 편집·회원 메모 저장·다시 열기, 가계부 고지서 등록, AI 사진 대화, 메모·일정 복구를 확인했습니다. 프론트 테스트 259개와 린트·운영 빌드도 통과했습니다. [수기 신고서 시나리오](../../frontend/e2e/document-import.spec.ts) |
 | 2026-11-29 로컬 브라우저와 테스트용 HTTP 응답 | Playwright 3개에서 메모·일정의 재진입 복구, 회원 간 분리·재저장, 서버에서 사라진 일정의 신규 저장을 확인했습니다. 프론트 테스트 238개와 린트·운영 빌드도 통과했습니다. [초안 복구](application.md#저장하지-못한-메모일정-복구) · [Playwright 시나리오](../../frontend/e2e/save-recovery.spec.ts) |
 | 2026-11-28 `b20bc2c`와 로컬 MySQL 통합 테스트 | 임시 MySQL 8.0.46에서 Flyway와 메모 폴더 API 시나리오 4개, DB 정적 검사 8개, 워크플로 YAML·실행 명령 검사가 통과했습니다. 로컬에는 Docker가 없어 테스트 로직을 임시 MySQL에 연결해 실행했습니다. GitHub Actions의 컨테이너 실행 결과는 확인 대기 중입니다. [통합 검사 기록](../log.md#2026-11-28-record--testcontainers-mysql-통합-검사-추가) |
 | 2026-11-28 `32963af`와 로컬 Flyway·메모·가계부 변경 | 백엔드 전체 H2 363개, 프론트 전체 236개, 린트·운영 빌드, DB 정적 검사 8개가 통과했습니다. Gradle 빌드 리소스에서 Flyway `V1`~`V4`를 확인했습니다. [업로드 전 통합 검증](../log.md#2026-11-28-record--backend-업로드-전-통합-검증) |

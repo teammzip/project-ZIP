@@ -713,3 +713,8 @@
 
 - 로컬 `backend`를 `86f6594`로 fast-forward한 뒤 보관했던 AI·OCR 변경을 복원했습니다. [AI 전송](../frontend/src/features/ai/api.ts)은 텍스트와 사진 요청에 같은 45초 제한을 사용하고, [고지서 폼](../frontend/src/features/ai/components/BillPhotoQuestion.tsx)은 질문을 확인하고 고지서 사진을 줄인 뒤 같은 계정·세션에서 전송합니다. 양쪽 작업 기록과 신규 파일 19개를 보존했고, [변경 기록](../CHANGELOG.md#db)에 `V5`·`V6`를 추가했습니다.
 - 병합본에서 백엔드 AI·고지서·문서 OCR 관련 H2 테스트 40개, 프론트 테스트 259개, 린트·운영 빌드, DB 정적 검사 8개가 통과했습니다. Second Brain 사전 확인 대상 5개는 앞선 점검과 같습니다. 수기 신고서 화면 진입점과 Playwright, 사진 분석 운영 정책, 실제 제공자와 MySQL은 별도 확인 항목입니다. [구현·검증 현황](topics/project-status.md#검증해야-될-부분)
+
+## [2026-11-29] record | PR 162 문서 동기화와 신고서 브라우저 검사 수정
+
+- Second Brain 검사에서 `backend/openapi.yaml`, `frontend/API.md`, `db/schema.sql`을 참조하는 일정·알림, 커뮤니티, 내 집 정보, 지도, 배출표 문서가 확인 대상으로 나왔습니다. 각 계약을 대조해 해당 주제 페이지에 근거를 갱신했습니다. [문서 동기화 실행](https://github.com/teammzip/project-ZIP/actions/runs/46211335284)
+- Playwright가 `/my/memo`의 수기 신고서 버튼을 기다리다 실패했습니다. 로그인한 서버 모드의 일반 메모 화면에 진입점을 복구했습니다. 테스트용 HTTP 응답을 사용한 로컬 Playwright 6개, 프론트 테스트 259개, 린트와 운영 빌드가 통과했습니다. [실패한 CI 실행](https://github.com/teammzip/project-ZIP/actions/runs/46211336988) · [수기 신고서 초안](topics/ledger-memos.md#수기-신고서-초안) · [검증 현황](topics/project-status.md#검증된-부분)

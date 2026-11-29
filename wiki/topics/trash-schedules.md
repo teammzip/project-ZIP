@@ -28,3 +28,5 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 초기 수집 당시 루트 README의 고정표 설명과 서버 조회 코드가 서로 달랐습니다. PR #144에서 README를 일정 화면의 배출표 조회와 배출일 알림에 맞게 갱신했습니다. 2026-11-28 알림을 없애면서 README 알림 목록에서도 쓰레기 배출을 뺐습니다. README에서 신규 DB에 전국 배출표 자료를 적용하는 순서도 확인할 수 있습니다. 배포 환경의 데이터 적용 상태는 [검증해야 될 부분](project-status.md#검증해야-될-부분)에서 추적합니다. [루트 README](../../README.md#지금-상태) · [전국 데이터](database.md#전국-데이터) · [배출표 조회 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-)
 
 2026-11-28 확인: [공용 API 문서](../../frontend/API.md)의 이번 변경(글 목록 `GET /api/posts`의 `regionId`, AI 대화 목록을 AI 화면으로 옮김, "다른 동네 둘러보기" 이름 변경)은 배출표 조회에 영향이 없습니다.
+
+2026-11-29 PR #162 문서 대조에서 `GET /api/trash-schedules/me`의 `regionName`이 시·군·구를 찾지 못하면 `null`이고, 배출표가 없으면 `items`가 빈 배열인 것을 확인했습니다. 화면은 사용자가 배출표를 펼칠 때 이 응답을 조회합니다. [배출표 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx)
