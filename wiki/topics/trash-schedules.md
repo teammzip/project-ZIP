@@ -29,4 +29,4 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 
 2026-11-28 확인: [공용 API 문서](../../frontend/API.md)의 이번 변경(글 목록 `GET /api/posts`의 `regionId`, AI 대화 목록을 AI 화면으로 옮김, "다른 동네 둘러보기" 이름 변경)은 배출표 조회에 영향이 없습니다.
 
-2026-11-29 PR #162 문서 대조에서 `GET /api/trash-schedules/me`의 `regionName`이 시·군·구를 찾지 못하면 `null`이고, 배출표가 없으면 `items`가 빈 배열인 것을 확인했습니다. 화면은 사용자가 배출표를 펼칠 때 이 응답을 조회합니다. [배출표 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx)
+2026-11-29 PR #162에서 `GET /api/trash-schedules/me`의 `200` 응답에 `regionName`과 `items`가 모두 포함됨을 확인했습니다. 화면은 사용자가 배출표를 펼칠 때 이 응답을 조회하며, 두 필드의 값으로 주소를 찾지 못한 경우와 표가 없는 경우를 구분합니다. [프론트 배출표 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [OpenAPI 배출표 응답](../../backend/openapi.yaml#L457) · [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx)

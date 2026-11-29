@@ -728,3 +728,12 @@
 
 - 로컬 `backend`의 `1610918`에서 관리자 회원 목록·제재 및 해제 결과와 관리자·회원 본인 이력을 타입화했습니다. 현재 서버가 보내는 문자열 ID, 명시적 `null`, 회원 본인과 관리자의 필드를 보존하고 [회원 목록·제재 이력의 응답 계약](topics/community-operations.md#회원-목록제재-이력-응답-dto)을 갱신했습니다.
 - DTO 적용 전후 H2의 회원 제재·인증·알림 통합 테스트 35개가 통과했습니다. OpenAPI의 5개 API가 참조하는 응답과 DTO 4개의 필드·`null` 규칙을 대조했습니다.
+
+## [2026-11-29] record | 관리자 DTO의 Second Brain 문서 대조
+
+- `dev`의 `a2e6bcc`와 관리자 DTO 커밋 `8c8559a`의 OpenAPI 경로·스키마와 프론트 API 절을 대조했습니다. [변경 범위 확인](topics/project-status.md#검증된-부분)에 검사 대상으로 나온 8개 주제의 대조 범위를 기록하고, 관련 API 계약과 구현 근거 링크를 갱신했습니다.
+
+## [2026-11-29] record | AI 수기 신고서와 고정 지출 고지서 메모 연결
+
+- AI에서 고지서 등록 월과 항목을 골라 신고서를 등록·수정하면 고정 지출과 같은 메모를 사용합니다. 기존 메모에는 판독 본문을 덧붙여 확인하고, 다시 저장할 때 같은 메모 ID와 고지서 금액·납부 상태를 보존합니다. 처리에 기존 `memos`, `bill_payments`, `document_import_drafts`를 사용합니다. [수기 신고서](topics/ledger-memos.md#수기-신고서-초안) · [고지서 화면](topics/fixed-expenses.md#가계부에서-고지서-등록)
+- H2 및 OCR 호출 계약 테스트 33개가 통과했습니다. 모의 HTTP 응답을 쓴 로컬 Chromium에서 AI의 사진 업로드·신고서 수정·등록, 고정 지출에서 같은 메모 열기, AI로 되돌아가 수정한 내용 확인을 검증했습니다. 로컬에는 Google Document AI 프로세서 설정과 ADC가 없어 실제 수기 OCR 검사는 보류했습니다. [문서 통합 테스트](../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [브라우저 시나리오](../frontend/e2e/document-import.spec.ts) · [실제 OCR 점검 방법](../backend/README.md#수기-신고서-ocr-연결)
