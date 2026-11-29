@@ -89,7 +89,7 @@ flowchart LR
 | 적용 완료 | 공지 목록·상세·팝업·관리자 등록 및 수정 응답 (2026-11-29) | [공지 응답 DTO](community-operations.md#공지-응답-dto) |
 | 적용 완료 | AI 대화 목록·메시지와 질문·답변 저장 응답 (2026-11-29) | [AI 대화 응답 DTO](service-integrations.md#ai-대화-응답-dto) · [텍스트·사진 요청 계약](service-integrations.md#ai-사진-대화) |
 | 적용 완료 | AI 대화의 고지서 인식·등록 결정 응답 (2026-11-30) | [고지서 인식·결정 응답 DTO](service-integrations.md#ai-대화-고지서-응답-dto) |
-| 적용 완료 | 가계부 고지서·AI 수기 신고서 OCR 미리보기와 확정 | `/api/documents`는 미리보기 응답·확정 요청·저장 결과에 `record`를 사용합니다. 수기 신고서의 고지서 메모 조회·저장에는 `ReportMemo`와 `ReportWrite`를 사용합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) |
+| 적용 완료 | 가계부 고지서·AI 수기 신고서 OCR 미리보기와 확정 | `/api/documents`는 미리보기 응답·확정 요청·저장 결과에 `record`를 사용합니다. 수기 신고서의 고지서 메모 조회·저장에는 `ReportMemo`와 `ReportWrite`를 사용합니다. 브라우저는 가계부 가져오기의 저장 응답과 AI 등록 성공 카드에서 받은 문자열 `id`와 `month`를 공통 `RegisteredBill` 타입으로 읽어 [신고서 화면의 등록 월과 고지서 선택](ledger-memos.md#수기-신고서-초안)에 사용합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [브라우저 문서 API](../../frontend/src/features/documents/api.ts) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) |
 | 적용 완료 | 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력 | [회원 목록·제재 이력 응답 DTO](community-operations.md#회원-목록제재-이력-응답-dto) |
 | 적용 완료 | 고객센터 문의 목록·등록·답변 응답 | [고객센터 문의 응답 DTO](community-operations.md#고객센터-문의-응답-dto) |
 | 적용 완료 | 관리자 게시글·댓글 신고 목록 | [신고 목록 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto) |
