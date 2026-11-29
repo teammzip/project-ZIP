@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Modal } from '@/components/ui'
 import { isPending, plainBody, reasonLabel, type Post, type Report, useAdminCommunity } from '@/features/community'
 import { AdminNotices } from '@/features/notice'
 import { AdminInquiries } from '@/features/support'
-import { banLabel, fmtAt, isActive, useAdminModeration, type BanRecord } from '@/features/moderation'
+import { banLabel, fmtAt, isActive, useAdminModeration, type AdminMemberFilters, type BanRecord } from '@/features/moderation'
 import { isMockApi } from '@/lib/apiMode'
 import { cx } from '@/lib/cx'
 import { relTime } from '@/lib/date'
@@ -14,7 +14,7 @@ import styles from './Admin.module.css'
 /* 관리자 화면
  * - 회원 관리: 경고 · 기간/영구 정지 · 해제, 정지/경고 횟수 기록 · 검색 · 정렬, 여러 명 한꺼번에 정지, 조치 이력
  * - 게시글 관리: 분류 · 동네 · 검색어로 거르기, 내용·댓글 펼쳐 보기, 글·댓글 삭제 + 작성자 경고/정지
- * 서버가 없어서 회원 목록 대신 커뮤니티 글 · 댓글 작성자와 정지 기록을 모아 보여 줘요. */
+ * 가짜 API 모드에서는 회원 목록 대신 글 · 댓글 작성자와 브라우저에 저장된 제재 기록을 보여 줘요. */
 
 type Tab = 'members' | 'reports' | 'reviews' | 'posts' | 'inquiries' | 'notices'
 /** 고른 조치: null = 조치 안 함, 'warn' = 경고, 0 = 영구 정지, 그 밖 = 정지 일수 */
@@ -35,7 +35,10 @@ type DialogState = {
 /** 아이디가 없는 소셜 가입 회원에게 보여 줄 가입 방식 이름 */
 const PROVIDER_LABEL: Record<string, string> = { KAKAO: '카카오 로그인', GOOGLE: '구글 로그인', NAVER: '네이버 로그인' }
 
-type Member = { nick: string; uid: string; provider?: string; posts: number; cmts: number; count: number; warns: number; rec: BanRecord | null; active: boolean; joined?: string }
+type Member = { id?: string; nick: string; uid: string; provider?: string; posts: number; cmts: number; count: number; warns: number; rec: BanRecord | null; active: boolean; joined?: string }
+const DEFAULT_FILTERS: AdminMemberFilters = { q: '', status: '', minBans: '', minWarns: '', sort: 'activity' }
+const MAX_PAGE = 10_000
+const minimumInput = (value: string) => value === '' ? '' : String(Math.min(1000, Math.max(0, Math.trunc(Number(value)))))
 
 /** 시안이라 가입 기록이 없어서 닉네임으로 정한 예시 가입일 (실제로는 users.created_at) */
 function joinedAt(nick: string) {
@@ -48,21 +51,33 @@ function joinedAt(nick: string) {
 const actionText = (e: { warn?: boolean; days: number | null }) => (e.warn ? '경고' : e.days ? `${e.days}일 정지` : '영구 정지')
 
 export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLogout: () => void; logoutPending?: boolean }) {
-  // 게시글 · 신고: 가짜 API 모드는 이 브라우저, 서버 모드는 /api/admin/** (회원 관리 · 정지는 아직 브라우저 기록)
   const admin = useAdminCommunity(me)
   const { posts, reports } = admin
-  // 경고 · 정지: 가짜 API 모드는 이 브라우저, 서버 모드는 /api/admin/members · sanctions · stats
-  const moderation = useAdminModeration()
-  const { records, ban, warn, unban } = moderation
   const [tab, setTab] = useState<Tab>('members')
+  const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  const [page, setPage] = useState(0)
+  const [search, setSearch] = useState('')
   const [dialog, setDialog] = useState<DialogState | null>(null)
+  const keyword = filters.q.trim()
+  const searchPending = !isMockApi && keyword !== search
+  useEffect(() => {
+    if (isMockApi || !searchPending) return
+    const timer = window.setTimeout(() => setSearch(keyword), 300)
+    return () => window.clearTimeout(timer)
+  }, [keyword, searchPending])
+  const authorNames = tab === 'posts' || tab === 'reports'
+    ? posts.flatMap((post) => [post.author, ...post.comments.map((comment) => comment.author)])
+    : []
+  if (tab === 'reports') authorNames.push(...reports.map((report) => report.targetAuthor))
+  const moderation = useAdminModeration({ ...filters, q: search }, page, tab === 'members' && !searchPending, authorNames)
+  const { records, ban, warn, unban, server } = moderation
   // 처리 대기 신고 = 신고가 들어온 대상(글 · 댓글) 중 아직 처리 안 한 것
   const pendingTargets = new Set(reports.filter(isPending).map((r) => (r.targetType === 'POST' ? `P${r.postId}` : `C${r.postId}|${r.targetAuthor}|${r.targetText}`))).size
   /** 글 · 댓글을 지우면 거기 들어온 신고도 '삭제함'으로 처리 */
-  const deletePost = (id: number, reason?: string) => void admin.removePost(id, reason)
-  const deleteComment = (id: number, index: number, reason?: string) => void admin.removeComment(id, index, reason)
+  const deletePost = (id: number, reason?: string) => void admin.removePost(id, reason).then(moderation.refresh)
+  const deleteComment = (id: number, index: number, reason?: string) => void admin.removeComment(id, index, reason).then(moderation.refresh)
   /** staff = 운영자 댓글 (경고 고르기 없이 삭제만) */
-  const confirmDelete = (title: string, msg: string, author: string, doDelete: (reason?: string) => void, staff?: boolean) =>
+  const confirmDelete = (title: string, msg: string, author: string, doDelete: (reason?: string) => void, staff?: boolean, ownerId?: string) =>
     setDialog({
       title,
       msg,
@@ -71,52 +86,46 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
       initial: 'none',
       onOk: (a, reason, deleteReason) => {
         doDelete(deleteReason || undefined)
-        act(author, a, reason)
+        act(author, a, reason, ownerId)
       },
     })
 
-  // 회원 = 글·댓글 작성자 + 정지 기록이 있는 사람 (나는 빼고)
+  // 가짜 API의 회원 목록 = 글·댓글 작성자 + 브라우저에 제재 기록이 있는 회원
   const map = new Map<string, Member>()
   const get = (nick: string) => {
     if (!map.has(nick)) map.set(nick, { nick, uid: '', posts: 0, cmts: 0, count: 0, warns: 0, rec: null, active: false })
     return map.get(nick)!
   }
-  const server = moderation.server
-  // 서버 모드는 서버 회원 전체와 서버가 센 글 · 댓글 수, 가짜 API 모드는 이 브라우저 글로 셈
   if (!server) {
     for (const p of posts) {
       get(p.author).posts++
       for (const c of p.comments) get(c.author).cmts++
     }
+    Object.keys(records).forEach(get)
+    map.delete(me)
   }
-  Object.keys(records).forEach(get)
-  map.delete(me)
-  const members = [...map.values()].map((m) => {
+  const members = server?.members ?? [...map.values()].map((m) => {
     const rec = records[m.nick] ?? null
-    const counted = server?.counts[m.nick]
-    return {
-      ...m, rec, uid: rec?.uid ?? '', provider: rec?.provider, count: rec?.count ?? 0, warns: rec?.warns ?? 0, active: isActive(rec),
-      ...(counted ? { posts: counted.posts, cmts: counted.cmts, joined: counted.joinedAt } : {}),
-    }
+    return { ...m, rec, uid: rec?.uid ?? '', provider: rec?.provider, count: rec?.count ?? 0, warns: rec?.warns ?? 0, active: isActive(rec) }
   })
 
   /** 조치 적용 */
-  const act = (nick: string, a: Action, reason: string) => {
+  const act = (nick: string, a: Action, reason: string, id?: string) => {
     if (a === null) return
-    if (a === 'warn') warn(nick, reason)
-    else ban(nick, a, reason)
+    if (a === 'warn') warn(nick, reason, id)
+    else ban(nick, a, reason, id)
   }
 
   const comments = posts.reduce((t, p) => t + p.comments.length, 0)
   const s = server?.stats
-  const stats: Array<[number, string]> = [
-    [s?.members ?? members.length, '전체 회원'],
-    [s?.suspended ?? members.filter((m) => m.active).length, '지금 정지 중'],
-    [s?.totalBans ?? members.reduce((t, m) => t + m.count, 0), '누적 정지 횟수'],
-    [s?.totalWarns ?? members.reduce((t, m) => t + m.warns, 0), '누적 경고'],
+  const stats: Array<[number | string, string]> = [
+    [server ? s?.members ?? '—' : members.length, '전체 회원'],
+    [server ? s?.suspended ?? '—' : members.filter((m) => m.active).length, '지금 정지 중'],
+    [server ? s?.totalBans ?? '—' : members.reduce((t, m) => t + m.count, 0), '누적 정지 횟수'],
+    [server ? s?.totalWarns ?? '—' : members.reduce((t, m) => t + m.warns, 0), '누적 경고'],
     [pendingTargets, '처리 대기 신고'],
-    [s?.posts ?? posts.length, '게시글'],
-    [s?.comments ?? comments, '댓글'],
+    [server ? s?.posts ?? '—' : posts.length, '게시글'],
+    [server ? s?.comments ?? '—' : comments, '댓글'],
   ]
 
   return (
@@ -131,7 +140,7 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
             </button>
           ))}
         </nav>
-        <span className={styles.note}>관리자(ADMIN) 계정으로만 들어올 수 있어요. 서버가 생기면 모든 조치는 서버에 기록돼야 해요.</span>
+        <span className={styles.note}>관리자(ADMIN) 계정으로만 들어올 수 있어요.</span>
         <span className={styles.me}>{me} 님</span>
         <Button variant="line" onClick={onLogout} loading={logoutPending}>
           로그아웃
@@ -155,7 +164,12 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
       )}
 
       {tab === 'members' ? (
-        <Members members={members} openDialog={setDialog} act={act} unban={unban} loadHistory={moderation.loadHistory} />
+        <Members
+          members={members} filters={filters}
+          changeFilters={(next) => { setFilters((current) => ({ ...current, ...next })); setPage(0) }}
+          pagination={server ? { page, hasNext: server.hasNext && page < MAX_PAGE, changePage: setPage, loading: searchPending || server.loading, error: !searchPending && server.error, retry: server.retry } : null}
+          openDialog={setDialog} act={act} unban={unban} loadHistory={moderation.loadHistory}
+        />
       ) : tab === 'reports' ? (
         <AdminReports posts={posts} reports={reports} resolve={(match, status) => void admin.resolve(match, status)} records={records} onDelete={confirmDelete} removePost={deletePost} removeComment={deleteComment} />
       ) : tab === 'reviews' ? (
@@ -183,40 +197,56 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
 
 type MembersProps = {
   members: Member[]
+  filters: AdminMemberFilters
+  changeFilters: (filters: Partial<AdminMemberFilters>) => void
+  pagination: { page: number; hasNext: boolean; changePage: (page: number) => void; loading: boolean; error: boolean; retry: () => void } | null
   openDialog: (d: DialogState) => void
-  act: (nick: string, a: Action, reason: string) => void
-  unban: (nick: string) => void
-  /** 서버 모드: 기록 버튼을 누르면 그 회원의 조치 이력을 받아 옴 */
-  loadHistory?: (nick: string) => Promise<void>
+  act: (nick: string, a: Action, reason: string, id?: string) => void
+  unban: (nick: string, id?: string) => void
+  loadHistory: (id: string) => Promise<void>
 }
 
-function Members({ members, openDialog, act, unban, loadHistory }: MembersProps) {
-  const [q, setQ] = useState('')
-  const [status, setStatus] = useState('')
-  const [minBans, setMinBans] = useState('')
-  const [minWarns, setMinWarns] = useState('')
-  const [sort, setSort] = useState('')
-  const [selected, setSelected] = useState<Record<string, boolean>>({})
-  const [openHist, setOpenHist] = useState<string | null>(null)
+const memberKey = (member: Member) => member.id ?? member.nick
 
-  const list = members
+function Members({ members, filters, changeFilters, pagination, openDialog, act, unban, loadHistory }: MembersProps) {
+  const { q, status, minBans, minWarns, sort } = filters
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [openHist, setOpenHist] = useState<string | null>(null)
+  const resetSelection = () => {
+    setSelected(new Set())
+    setOpenHist(null)
+  }
+  const updateFilters = (next: Partial<AdminMemberFilters>) => {
+    if (pagination) resetSelection()
+    changeFilters(next)
+  }
+
+  const keyword = q.trim().toLowerCase()
+  const list = pagination ? (pagination.loading || pagination.error ? [] : members) : members
     .filter((m) => {
-      if (status === 'ok' && m.active) return false
-      if (status === 'ban' && !m.active) return false
-      if (status === 'temp' && !(m.active && !m.rec?.perm)) return false
-      if (status === 'perm' && !(m.active && m.rec?.perm)) return false
+      if (status === 'ACTIVE' && m.active) return false
+      if (status === 'SUSPENDED' && !m.active) return false
+      if (status === 'TEMPORARY' && !(m.active && !m.rec?.perm)) return false
+      if (status === 'PERMANENT' && !(m.active && m.rec?.perm)) return false
       if (m.count < (Number(minBans) || 0) || m.warns < (Number(minWarns) || 0)) return false
-      const s = q.trim().toLowerCase()
-      return !s || m.nick.toLowerCase().includes(s) || m.uid.toLowerCase().includes(s)
+      return !keyword || m.nick.toLowerCase().includes(keyword) || m.uid.toLowerCase().includes(keyword)
     })
     .sort((a, b) =>
       sort === 'bans' ? b.count - a.count || b.warns - a.warns : sort === 'warns' ? b.warns - a.warns || b.count - a.count : b.posts + b.cmts - (a.posts + a.cmts),
     )
-  const picked = Object.keys(selected).filter((k) => selected[k])
-  const allOn = list.length > 0 && list.every((m) => selected[m.nick])
+  const picked = (pagination ? list : members).filter((m) => selected.has(memberKey(m)))
+  const allOn = list.length > 0 && list.every((m) => selected.has(memberKey(m)))
+  const selectMembers = (targets: Member[], checked: boolean) => setSelected((previous) => {
+    const next = new Set(previous)
+    for (const target of targets) {
+      if (checked) next.add(memberKey(target))
+      else next.delete(memberKey(target))
+    }
+    return next
+  })
 
   const bulkBan = () => {
-    const targets = picked.filter((n) => !members.find((m) => m.nick === n)?.rec?.perm || !members.find((m) => m.nick === n)?.active)
+    const targets = picked.filter((m) => !(m.active && m.rec?.perm))
     if (!targets.length) return
     openDialog({
       title: `선택한 ${targets.length}명 정지`,
@@ -224,8 +254,8 @@ function Members({ members, openDialog, act, unban, loadHistory }: MembersProps)
       okText: '일괄 정지',
       initial: 'perm',
       onOk: (a, reason) => {
-        targets.forEach((n) => act(n, a, reason))
-        setSelected({})
+        targets.forEach((m) => act(m.nick, a, reason, m.id))
+        setSelected(new Set())
       },
     })
   }
@@ -233,24 +263,25 @@ function Members({ members, openDialog, act, unban, loadHistory }: MembersProps)
   return (
     <main className={styles.pane}>
       <div className={styles.tools}>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="닉네임 · 아이디 검색" aria-label="회원 검색" />
-        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="상태">
+        <input type="search" value={q} maxLength={pagination ? 30 : undefined} onChange={(e) => updateFilters({ q: e.target.value })} placeholder="닉네임 · 아이디 검색" aria-label="회원 검색" />
+        <select value={status} onChange={(e) => updateFilters({ status: e.target.value })} aria-label="상태">
           <option value="">상태 전체</option>
-          <option value="ok">정상</option>
-          <option value="ban">정지 중 (전체)</option>
-          <option value="temp">정지 중 (기간)</option>
-          <option value="perm">정지 중 (영구)</option>
+          <option value="ACTIVE">정상</option>
+          <option value="SUSPENDED">정지 중 (전체)</option>
+          <option value="TEMPORARY">정지 중 (기간)</option>
+          <option value="PERMANENT">정지 중 (영구)</option>
         </select>
         <label className={styles.num}>
-          정지 <input type="number" min={0} value={minBans} onChange={(e) => setMinBans(e.target.value)} placeholder="0" /> 회 이상
+          정지 <input type="number" min={0} max={pagination ? 1000 : undefined} value={minBans} onChange={(e) => updateFilters({ minBans: pagination ? minimumInput(e.target.value) : e.target.value })} placeholder="0" /> 회 이상
         </label>
         <label className={styles.num}>
-          경고 <input type="number" min={0} value={minWarns} onChange={(e) => setMinWarns(e.target.value)} placeholder="0" /> 회 이상
+          경고 <input type="number" min={0} max={pagination ? 1000 : undefined} value={minWarns} onChange={(e) => updateFilters({ minWarns: pagination ? minimumInput(e.target.value) : e.target.value })} placeholder="0" /> 회 이상
         </label>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="정렬">
-          <option value="">기본 정렬 (활동 많은 순)</option>
+        <select value={sort} onChange={(e) => updateFilters({ sort: e.target.value })} aria-label="정렬">
+          <option value="activity">기본 정렬 (활동 많은 순)</option>
           <option value="bans">정지 횟수 많은 순</option>
           <option value="warns">경고 많은 순</option>
+          {pagination && <option value="joined">최근 가입 순</option>}
         </select>
       </div>
 
@@ -263,13 +294,13 @@ function Members({ members, openDialog, act, unban, loadHistory }: MembersProps)
           <Button
             variant="line"
             onClick={() => {
-              picked.forEach(unban)
-              setSelected({})
+              picked.forEach((m) => unban(m.nick, m.id))
+              setSelected(new Set())
             }}
           >
             선택한 회원 정지 해제
           </Button>
-          <Button variant="ghost" onClick={() => setSelected({})}>
+          <Button variant="ghost" onClick={() => setSelected(new Set())}>
             선택 취소
           </Button>
         </div>
@@ -283,8 +314,9 @@ function Members({ members, openDialog, act, unban, loadHistory }: MembersProps)
                 <input
                   type="checkbox"
                   checked={allOn}
-                  aria-label="검색 결과 전체 선택"
-                  onChange={(e) => setSelected({ ...selected, ...Object.fromEntries(list.map((m) => [m.nick, e.target.checked])) })}
+                  aria-label={pagination ? '현재 페이지 전체 선택' : '검색 결과 전체 선택'}
+                  disabled={!list.length}
+                  onChange={(e) => selectMembers(list, e.target.checked)}
                 />
               </th>
               <th>닉네임</th>
@@ -302,21 +334,23 @@ function Members({ members, openDialog, act, unban, loadHistory }: MembersProps)
             {!list.length && (
               <tr>
                 <td colSpan={10} className={styles.empty}>
-                  해당하는 회원이 없어요.
+                  {pagination?.loading ? <span role="status">회원 목록을 불러오는 중이에요.</span>
+                    : pagination?.error ? <div role="alert">회원 목록을 불러오지 못했어요. <Button variant="line" onClick={pagination.retry}>다시 조회</Button></div>
+                    : '해당하는 회원이 없어요.'}
                 </td>
               </tr>
             )}
             {list.map((m) => (
               <MemberRow
-                key={m.nick}
+                key={memberKey(m)}
                 m={m}
-                checked={!!selected[m.nick]}
-                onCheck={(v) => setSelected({ ...selected, [m.nick]: v })}
-                histOpen={openHist === m.nick}
+                checked={selected.has(memberKey(m))}
+                onCheck={(v) => selectMembers([m], v)}
+                histOpen={openHist === memberKey(m)}
                 onHist={() => {
-                  const opening = openHist !== m.nick
-                  setOpenHist(opening ? m.nick : null)
-                  if (opening) void loadHistory?.(m.nick)
+                  const opening = openHist !== memberKey(m)
+                  setOpenHist(opening ? memberKey(m) : null)
+                  if (opening && m.id) void loadHistory(m.id)
                 }}
                 onWarn={() =>
                   openDialog({
@@ -325,18 +359,18 @@ function Members({ members, openDialog, act, unban, loadHistory }: MembersProps)
                     okText: '경고하기',
                     warnOnly: true,
                     initial: 'warn',
-                    onOk: (_a, reason) => act(m.nick, 'warn', reason),
+                    onOk: (_a, reason) => act(m.nick, 'warn', reason, m.id),
                   })
                 }
                 onBan={() =>
                   m.active
-                    ? unban(m.nick)
+                    ? unban(m.nick, m.id)
                     : openDialog({
                         title: `"${m.nick}" 회원 정지`,
                         msg: '정지 기간과 사유를 정해 주세요. 정지 횟수가 1회 늘어나요. (경고만 고르면 정지 없이 경고 횟수만 늘어나요)',
                         okText: '확인',
                         initial: '1',
-                        onOk: (a, reason) => act(m.nick, a, reason),
+                        onOk: (a, reason) => act(m.nick, a, reason, m.id),
                       })
                 }
               />
@@ -344,9 +378,15 @@ function Members({ members, openDialog, act, unban, loadHistory }: MembersProps)
           </tbody>
         </table>
       </div>
+      {pagination && (
+        <nav className={styles.pagination} aria-label="회원 목록 페이지">
+          <Button variant="line" disabled={pagination.page === 0} onClick={() => { resetSelection(); pagination.changePage(pagination.page - 1) }}>이전 페이지</Button>
+          <span aria-live="polite">{pagination.page + 1}페이지</span>
+          <Button variant="line" disabled={pagination.loading || pagination.error || !pagination.hasNext} onClick={() => { resetSelection(); pagination.changePage(pagination.page + 1) }}>다음 페이지</Button>
+        </nav>
+      )}
       <p className={styles.hint}>
-        {/* 서버 모드에서는 실제 회원 목록·가입일이라 "서버가 없어서 … 예시 값" 안내가 맞지 않아 모드별로 나눔 */}
-        {isMockApi ? '서버가 없어서 회원 목록 대신 커뮤니티 글 · 댓글 작성자를 모아 보여 줘요 (나는 빼고). 가입일은 예시 값이에요. ' : '가입한 회원 전체를 보여 줘요. '}
+        {pagination ? '일괄 조치는 현재 페이지에서 선택한 회원에게 적용돼요. ' : '가짜 API 모드에서는 커뮤니티 글 · 댓글 작성자와 브라우저에 저장된 제재 기록을 보여 줘요. 가입일은 예시 값이에요. '}
         정지 중인 회원은 앱에서 로그인 · 글쓰기 · 댓글 ·
         좋아요 · 재가입이 막혀요. 기간이 끝나 풀리거나 해제해도 정지 횟수는 남아요.
       </p>
@@ -408,7 +448,7 @@ type PostsProps = {
   posts: Post[]
   reports: Report[]
   isBanned: (nick: string) => boolean
-  onDelete: (title: string, msg: string, author: string, doDelete: (reason?: string) => void, staff?: boolean) => void
+  onDelete: (title: string, msg: string, author: string, doDelete: (reason?: string) => void, staff?: boolean, ownerId?: string) => void
   /** 운영자로 댓글 쓰기 */
   onAddComment: (id: number, text: string) => void
   removePost: (id: number, reason?: string) => void
@@ -480,8 +520,11 @@ function Posts({ posts, reports, isBanned, onDelete, removePost, removeComment, 
                 open={openId === p.id}
                 onToggle={() => setOpenId(openId === p.id ? null : p.id)}
                 banned={isBanned(p.author)}
-                onDeletePost={() => onDelete('글 삭제', `"${p.title}" 글을 삭제할까요? 댓글도 함께 사라지고 되돌릴 수 없어요.`, p.author, (reason) => removePost(p.id, reason))}
-                onDeleteComment={(i) => onDelete('댓글 삭제', `"${p.comments[i].text}" 댓글을 삭제할까요? 되돌릴 수 없어요.`, p.comments[i].author, (reason) => removeComment(p.id, i, reason), p.comments[i].staff)}
+                onDeletePost={() => onDelete('글 삭제', `"${p.title}" 글을 삭제할까요? 댓글도 함께 사라지고 되돌릴 수 없어요.`, p.author, (reason) => removePost(p.id, reason), undefined, p.ownerId)}
+                onDeleteComment={(i) => {
+                  const comment = p.comments[i]
+                  onDelete('댓글 삭제', `"${comment.text}" 댓글을 삭제할까요? 되돌릴 수 없어요.`, comment.author, (reason) => removeComment(p.id, i, reason), comment.staff, comment.ownerId)
+                }}
                 onAddComment={(text) => onAddComment(p.id, text)}
               />
             ))}

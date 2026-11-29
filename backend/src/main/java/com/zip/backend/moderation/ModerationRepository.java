@@ -67,7 +67,7 @@ public class ModerationRepository {
             rs.getInt("active_count") > 0, permanent || until == null ? null : until.toInstant(), permanent);
     }
 
-    /** 회원 목록. status: null · ACTIVE · SUSPENDED, sort: activity · bans · warns · joined */
+    /** 페이지를 자르기 전에 회원의 검색·제재 상태·횟수 조건을 적용한다. */
     public List<MemberRow> members(Instant now, String keyword, String status, int minBans, int minWarns, String sort, int limit, int offset) {
         var sql = new StringBuilder(MEMBER_SQL).append(" WHERE m.ban_count >= ? AND m.warn_count >= ?");
         var args = nowArgs(now);
@@ -79,8 +79,15 @@ public class ModerationRepository {
             args.add(like);
             args.add(like);
         }
-        if ("SUSPENDED".equals(status)) sql.append(" AND m.active_count > 0");
-        if ("ACTIVE".equals(status)) sql.append(" AND m.active_count = 0");
+        if (status != null) {
+            sql.append(switch (status) {
+                case "SUSPENDED" -> " AND m.active_count > 0";
+                case "ACTIVE" -> " AND m.active_count = 0";
+                case "TEMPORARY" -> " AND m.active_count > 0 AND m.perm_count = 0";
+                case "PERMANENT" -> " AND m.perm_count > 0";
+                default -> throw new IllegalArgumentException("Unknown member status: " + status);
+            });
+        }
         sql.append(switch (sort) {
             case "bans" -> " ORDER BY m.ban_count DESC, m.warn_count DESC, m.id";
             case "warns" -> " ORDER BY m.warn_count DESC, m.ban_count DESC, m.id";
@@ -90,6 +97,13 @@ public class ModerationRepository {
         args.add(limit);
         args.add(offset);
         return jdbc.query(sql.toString(), ModerationRepository::member, args.toArray());
+    }
+
+    public List<MemberRow> membersByNickname(Instant now, List<String> nicknames) {
+        var args = nowArgs(now);
+        args.addAll(nicknames);
+        return jdbc.query(MEMBER_SQL + " WHERE m.nickname IN (" + Sql.marks(nicknames) + ")",
+            ModerationRepository::member, args.toArray());
     }
 
     public Optional<MemberRow> member(long userId, Instant now) {

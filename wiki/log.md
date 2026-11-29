@@ -806,3 +806,8 @@
 
 - 로컬 `backend`의 `55e4d47`에서 관리자 신고 목록을 `AdminReportResponse`로 바꾸고 게시글 `title`과 댓글 `text`, 삭제 사유와 원글 ID의 `null`, 신고자 객체를 보존했습니다. OpenAPI와 프론트 API 설명은 현행 응답과 맞췄습니다. [신고 응답 계약](topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto) · [문서 대조 범위](topics/project-status.md#검증된-부분)
 - 적용 전후 H2 커뮤니티 테스트 26개가 통과했습니다. 프론트 모의 검색 테스트 4개도 통과했습니다. [신고 목록 통합 테스트](../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [모의 검색 테스트](../frontend/tests/community-post-search.test.mjs)
+
+## [2026-11-29] record | 관리자 회원 목록 서버 페이지네이션 적용
+
+- `b6c0a31`에서 관리자 회원 탭의 20페이지 선조회를 현재 페이지의 50명 조회로 바꿨습니다. 서버 필터·정렬, 현재 페이지 선택 범위, 게시글·신고 작성자 일괄 조회를 [관리자 회원 페이지네이션](topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)에 기록했습니다.
+- H2 회원 제재 통합 테스트 10개와 Chrome 시나리오 2개에서 1,001번째 회원 조회, 첫 목록 요청 1회, 선택 초기화, 조회 페이지 밖 작성자의 경고를 확인했습니다. [관리자 화면 시나리오](../frontend/e2e/admin-members.spec.ts) · [공용 문서 검증](topics/project-status.md#검증된-부분)

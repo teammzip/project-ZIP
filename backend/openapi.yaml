@@ -1766,18 +1766,44 @@ paths:
       tags: [관리자 · 이용 정지]
       summary: 회원 관리 목록
       parameters:
-        - { name: q, in: query, schema: { type: string } }
-        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, SUSPENDED] } }
-        - { name: minBans, in: query, schema: { type: integer } }
-        - { name: minWarns, in: query, schema: { type: integer } }
+        - { name: q, in: query, description: '닉네임 또는 아이디의 일부. 앞뒤 공백을 제거한 뒤 30자 이내.', schema: { type: string } }
+        - { name: status, in: query, description: '정상, 정지 전체, 기간 정지만 활성, 영구 정지 활성 순.', schema: { type: string, enum: [ACTIVE, SUSPENDED, TEMPORARY, PERMANENT] } }
+        - { name: minBans, in: query, schema: { type: integer, minimum: 0, maximum: 1000 } }
+        - { name: minWarns, in: query, schema: { type: integer, minimum: 0, maximum: 1000 } }
         - { name: sort, in: query, schema: { type: string, enum: [activity, bans, warns, joined] } }
-        - $ref: '#/components/parameters/Page'
+        - { name: page, in: query, schema: { type: integer, default: 0, minimum: 0, maximum: 10000 } }
       responses:
         '200':
-          description: 회원
+          description: 현재 페이지의 회원 최대 50명과 다음 페이지 여부
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MemberPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/members/lookup:
+    post:
+      tags: [관리자 · 이용 정지]
+      summary: 게시글·신고 작성자의 제재 표시를 위한 회원 조회
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nicknames]
+              properties:
+                nicknames:
+                  type: array
+                  maxItems: 100
+                  items: { type: string, minLength: 1, maxLength: 24 }
+      responses:
+        '200':
+          description: 닉네임이 일치하는 일반 회원
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Member' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/admin/members/{id}/sanctions:
     get:
       tags: [관리자 · 이용 정지]

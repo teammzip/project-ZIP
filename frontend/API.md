@@ -635,7 +635,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 
 ## 11. 관리자 · 이용 정지 ✅
 
-> **2026-11-15 백엔드 구현 · 프론트 연결**: 아래 API가 모두 있어요(`stats` · `members` · `sanctions` · `bulk` · 정지 해제 · 게시글 · 신고). 서버 모드에서 관리자 화면의 회원 관리 · 신고 관리 · 게시글 관리, 회원 화면의 경고 안내 창 · 받은 경고/정지 내역 · 쓰는 중 정지(403 `SUSPENDED` → 안내 후 로그아웃)가 서버를 써요. 추가: `GET /api/me/sanctions`, `POST /api/me/warnings/seen`. 자세한 규칙은 [backend/IMPLEMENTATION.md](../backend/IMPLEMENTATION.md#회원-관리--경고--정지).
+서버 모드의 회원 관리·신고 관리·게시글 관리와 회원의 경고 안내·제재 이력은 아래 API를 사용합니다. 사용 중 정지되면 `403 SUSPENDED` 안내 후 로그아웃합니다. 자세한 규칙은 [백엔드 구현 문서](../backend/IMPLEMENTATION.md#회원-관리--경고--정지)에서 확인합니다.
 
 `role = ADMIN`만 쓸 수 있어요 (아니면 **403**). 프론트는 관리자 계정을 로그인하자마자 `/admin`으로 보내고, 앱 화면에는 못 들어가게 막아요.
 
@@ -643,6 +643,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 |---|---|---|---|
 | GET | `/api/admin/stats` | — | `{ members, suspended, totalBans, totalWarns, posts, comments }` |
 | GET | `/api/admin/members?q=&status=&minBans=&minWarns=&sort=&page=0` | — | `{ items: [member], hasNext }` |
+| POST | `/api/admin/members/lookup` | `{ nicknames: string[] }` (최대 100개) | `[member]` (닉네임이 일치하는 일반 회원) |
 | GET | `/api/admin/members/{id}/sanctions` | — | `[sanction]` (조치 이력) |
 | POST | `/api/admin/members/{id}/sanctions` | `{ type, days, reason }` | `member` |
 | DELETE | `/api/admin/members/{id}/sanctions/active` | — (정지 해제) | `member` |
@@ -657,7 +658,8 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
   "status": "SUSPENDED", "until": "2026-10-27T09:00:00Z", "permanent": false }
 ```
 
-- 회원 목록은 50명씩 반환합니다. 소셜 회원의 아이디가 없으면 `username: null`, 가입일이 없으면 `joinedAt: null`이며, 정지 종료 시각이 없으면 `until: null`입니다.
+- 회원 목록은 `page=0`부터 50명씩 반환합니다. 검색어 `q`는 닉네임·아이디 일부(앞뒤 공백을 제외하고 30자 이내)이며, `minBans`·`minWarns`는 0~1,000입니다. `sort`는 `activity`, `bans`, `warns`, `joined`를 받습니다. 상태 필터는 `ACTIVE`(정상), `SUSPENDED`(정지 전체), `TEMPORARY`(기간 정지만 활성), `PERMANENT`(영구 정지 활성)입니다. 응답의 회원 상태는 `ACTIVE`와 `SUSPENDED`를 사용하고, 영구 정지는 `permanent`로 표시합니다. 소셜 회원의 아이디·가입일·정지 종료 시각은 값이 없으면 각각 `null`입니다.
+- 회원 관리 화면은 `hasNext`로 다음 페이지를 표시하고, 검색·필터·정렬이 바뀌면 첫 페이지를 조회합니다. 일괄 정지·해제는 현재 페이지에서 선택한 회원 ID별로 요청합니다. 게시글·신고 탭은 `lookup`으로 작성자 제재 횟수와 정지 상태를 조회합니다.
 - 관리자 이력의 `sanction`은 `{ id, type, days, reason, startsAt, endsAt, revokedAt, revokeReason, by }`입니다. 경고·영구 정지의 `days`와 값이 없는 종료·해제 시각, 해제 사유, 운영자 닉네임은 `null`입니다. 회원 본인 이력은 조치 시각을 `at`으로, 해제 여부를 `revoked`로 받습니다.
 
 - **신고 관리 탭**은 같은 대상에 들어온 신고를 처리 상태별로 묶어 보여 줍니다. `GET /api/admin/reports`는 `{ id, targetType, targetId, postId, target, reason, detail, reporter, status, createdAt }`의 배열입니다. `target`에는 게시글이면 `title`, 댓글이면 `text`가 들어가며 두 경우 모두 `author`, `deleted`, `deleteReason`을 보냅니다. 삭제 사유가 없으면 `deleteReason`은 `null`이고, 댓글이 없어 원글을 찾을 수 없으면 `postId`도 `null`입니다. `reporter`는 `{ id, nickname }`입니다. [문제없음]은 `DISMISSED`, 내용 삭제는 `HIDDEN`으로 처리하며, 같은 대상의 신고는 `PATCH /api/admin/reports?targetType=&targetId=`에서 함께 처리합니다. 글·댓글을 지우면 관련 신고도 `HIDDEN`으로 바뀝니다.

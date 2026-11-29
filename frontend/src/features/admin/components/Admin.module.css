@@ -121,6 +121,15 @@
   margin: 0 4px;
 }
 
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .bulk {
   display: flex;
   flex-wrap: wrap;

@@ -181,7 +181,8 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | API | 현재 동작 |
 |---|---|
 | GET `/api/admin/stats` | 회원 · 정지 중 · 정지 누적 · 경고 누적 · 보이는 글 · 댓글 수 (관리자 제외) |
-| GET `/api/admin/members?q=&status=ACTIVE|SUSPENDED&minBans=&minWarns=&sort=activity|bans|warns|joined&page=` | 50명씩. 닉네임 · 아이디 검색, `warns` · `bans` 는 해제 · 만료돼도 남는 누적 횟수 |
+| GET `/api/admin/members` | 0부터 50명씩. 닉네임·아이디 검색, 상태(`ACTIVE`, `SUSPENDED`, `TEMPORARY`, `PERMANENT`), 누적 제재 횟수, 정렬을 페이지에 적용 |
+| POST `/api/admin/members/lookup` | 게시글·신고 작성자 표시용. 닉네임 최대 100개를 받아 일치하는 일반 회원의 응답 배열을 반환 |
 | GET `/api/admin/members/{id}/sanctions` | 조치 이력 (최근 것부터, 처리 운영자 · 해제 사유 포함) |
 | POST `/api/admin/members/{id}/sanctions` | `{ type: WARNING | SUSPEND | BAN, days, reason }` — SUSPEND 는 1 · 3 · 5 · 10일, 사유 200자. 정지면 `users.status = SUSPENDED`. 관리자 · 나에게는 400 |
 | DELETE `/api/admin/members/{id}/sanctions/active` | `{ reason? }` 지금 걸린 정지 해제(revoked_at · revoked_by · revoke_reason), 상태 ACTIVE. 정지 중이 아니면 400 |
@@ -191,7 +192,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 - 정지 중 로그인은 403 `SUSPENDED` + "이용이 정지된 계정이에요. (11월 20일 18:00 해제) 사유: …" 처럼 해제 시각 · 사유를 알려요. 이미 로그인한 토큰도 다음 요청부터 403 이고, 프론트는 안내 후 로그아웃해요.
 - 정지가 끝나거나 해제되면 다음 로그인 · 요청 때 `users.status` 를 ACTIVE 로 되돌려요. 조치 기록 없이 직접 SUSPENDED 로 둔 계정은 그대로 막아요.
 - 정지 시작 시각은 초 단위로 내림해서 저장해요 (MySQL DATETIME 이 초 아래를 반올림해 "아직 시작 전"으로 보이는 것을 막음).
-- **검증**: `ModerationIntegrationTests` 7개 + 격리 MySQL 에서 실제 백엔드로 경고 · 정지 · 즉시 차단 · 해제 · 영구 정지 확인.
+- **검증**: H2의 `ModerationIntegrationTests` 10개에서 1,001번째 회원, 기간·영구 정지 필터, 작성자 조회 권한, 경고·정지·해제를 확인했습니다. 기존 제재 적용은 격리 MySQL에서도 검증했습니다.
 
 ## 일정
 
