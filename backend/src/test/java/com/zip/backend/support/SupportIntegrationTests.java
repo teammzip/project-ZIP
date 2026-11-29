@@ -1,10 +1,13 @@
 package com.zip.backend.support;
 
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -58,16 +62,21 @@ class SupportIntegrationTests {
     }
 
     @Test void memberWritesAndSeesOnlyOwnInquiries() throws Exception {
-        call(member, post("/api/support/inquiries"), "{\"category\":\"오류 신고\",\"title\":\"  일정이 안 보여요  \",\"content\":\"새로고침해도\\n그대로예요\"}")
+        String created = call(member, post("/api/support/inquiries"), "{\"category\":\"오류 신고\",\"title\":\"  일정이 안 보여요  \",\"content\":\"새로고침해도\\n그대로예요\"}")
             .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").isString())
+            .andExpect(jsonPath("$.userId").isString())
+            .andExpect(jsonPath("$.userId").value("1"))
+            .andExpect(jsonPath("$.nickname").value("마포주민"))
+            .andExpect(jsonPath("$.category").value("오류 신고"))
             .andExpect(jsonPath("$.title").value("일정이 안 보여요"))
             .andExpect(jsonPath("$.content").value("새로고침해도\n그대로예요"))
-            .andExpect(jsonPath("$.nickname").value("마포주민"))
-            .andExpect(jsonPath("$.userId").value("1"))
-            .andExpect(jsonPath("$.answer").isEmpty());
+            .andExpect(jsonPath("$.createdAt").value(endsWith("Z")))
+            .andExpect(jsonPath("$.answer").value(nullValue()))
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         ask(other, "다른 사람 문의");
         call(member, get("/api/support/inquiries"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].title").value("일정이 안 보여요"));
+            .andExpect(content().json("[" + created + "]", JsonCompareMode.STRICT));
         call(null, get("/api/support/inquiries"), null).andExpect(status().isUnauthorized());
     }
 
@@ -97,8 +106,13 @@ class SupportIntegrationTests {
         call(member, post("/api/admin/support/inquiries/{id}/answer", first), "{\"content\":\"셀프 답변\"}").andExpect(status().isForbidden());
 
         call(admin, get("/api/admin/support/inquiries"), null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
-        call(admin, post("/api/admin/support/inquiries/{id}/answer", first), "{\"content\":\"  확인해 볼게요  \"}").andExpect(status().isOk())
-            .andExpect(jsonPath("$.answer.content").value("확인해 볼게요")).andExpect(jsonPath("$.answer.createdAt").isString());
+        String answered = call(admin, post("/api/admin/support/inquiries/{id}/answer", first), "{\"content\":\"  확인해 볼게요  \"}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(first))
+            .andExpect(jsonPath("$.title").value("첫 문의"))
+            .andExpect(jsonPath("$.answer.content").value("확인해 볼게요"))
+            .andExpect(jsonPath("$.answer.createdAt").value(endsWith("Z")))
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertEquals(9L, jdbc.queryForObject("SELECT answered_by FROM support_inquiries WHERE id = ?", Long.class, Long.parseLong(first)));
         // 한 번 단 답변은 덮어쓰지 않음
         call(admin, post("/api/admin/support/inquiries/{id}/answer", first), "{\"content\":\"덮어쓰기\"}").andExpect(status().isConflict());
@@ -107,9 +121,11 @@ class SupportIntegrationTests {
         call(admin, post("/api/admin/support/inquiries/{id}/answer", "abc"), "{\"content\":\"이상한 번호\"}").andExpect(status().isNotFound());
 
         // 답변 대기부터
-        call(admin, get("/api/admin/support/inquiries"), null).andExpect(jsonPath("$[0].title").value("둘째 문의"))
-            .andExpect(jsonPath("$[0].answer").isEmpty()).andExpect(jsonPath("$[1].answer.content").value("확인해 볼게요"));
+        call(admin, get("/api/admin/support/inquiries"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(second)).andExpect(jsonPath("$[0].answer").value(nullValue()))
+            .andExpect(jsonPath("$[1].id").value(first)).andExpect(jsonPath("$[1].answer.content").value("확인해 볼게요"));
         // 회원은 내 문의에서 답변을 봄
-        call(member, get("/api/support/inquiries"), null).andExpect(jsonPath("$[0].answer.content").value("확인해 볼게요"));
+        call(member, get("/api/support/inquiries"), null).andExpect(status().isOk())
+            .andExpect(content().json("[" + answered + "]", JsonCompareMode.STRICT));
     }
 }

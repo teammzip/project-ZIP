@@ -5,9 +5,8 @@ import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,16 +39,16 @@ public class SupportService {
     public record InquiryInput(String category, String title, String content) {}
     public record AnswerInput(String content) {}
 
-    public List<Map<String, Object>> mine(long userId) {
-        return repository.mine(userId).stream().map(SupportService::inquiry).toList();
+    public List<InquiryResponse> mine(long userId) {
+        return repository.mine(userId).stream().map(SupportService::toResponse).toList();
     }
 
-    public List<Map<String, Object>> all() {
-        return repository.all(ADMIN_LIST_MAX).stream().map(SupportService::inquiry).toList();
+    public List<InquiryResponse> all() {
+        return repository.all(ADMIN_LIST_MAX).stream().map(SupportService::toResponse).toList();
     }
 
     @Transactional
-    public Map<String, Object> create(long userId, InquiryInput input) {
+    public InquiryResponse create(long userId, InquiryInput input) {
         if (input == null) throw new ApiException(400, "문의 내용을 보내 주세요.");
         if (input.category() == null || !CATEGORIES.contains(input.category())) {
             throw new ApiException(400, "문의 유형은 " + String.join(" · ", CATEGORIES) + " 중 하나예요.");
@@ -64,11 +63,11 @@ public class SupportService {
             throw new ApiException(429, "문의는 하루에 " + DAILY_MAX + "개까지 남길 수 있어요. 내일 다시 시도해 주세요.");
         }
         long id = repository.insert(userId, input.category(), title, content, now);
-        return inquiry(repository.find(id).orElseThrow());
+        return toResponse(repository.find(id).orElseThrow());
     }
 
     @Transactional
-    public Map<String, Object> answer(long adminId, String inquiryId, AnswerInput input) {
+    public InquiryResponse answer(long adminId, String inquiryId, AnswerInput input) {
         if (inquiryId == null || !ID.matcher(inquiryId).matches()) throw notFound();
         long id = Long.parseLong(inquiryId);
         var content = text(input == null ? null : input.content(), "답변");
@@ -79,7 +78,7 @@ public class SupportService {
         var answered = repository.find(id).orElseThrow();
         notifications.send(answered.userId(), adminId, NotificationService.SYSTEM, "문의에 답변이 등록됐어요",
             "「" + NotificationService.preview(answered.title(), 40) + "」", "support", id);
-        return inquiry(answered);
+        return toResponse(answered);
     }
 
     /** 내용 · 답변: 앞뒤 공백을 빼고 1~3,000자, 줄바꿈 · 탭 말고 제어 문자는 안 됨 */
@@ -95,17 +94,10 @@ public class SupportService {
         return new ApiException(404, "문의를 찾을 수 없어요.");
     }
 
-    /** 응답 모양 (frontend/API.md 13장, 화면의 Inquiry) */
-    private static Map<String, Object> inquiry(SupportRepository.InquiryRow q) {
-        var result = new LinkedHashMap<String, Object>();
-        result.put("id", Long.toString(q.id()));
-        result.put("userId", Long.toString(q.userId()));
-        result.put("nickname", q.nickname());
-        result.put("category", q.category());
-        result.put("title", q.title());
-        result.put("content", q.content());
-        result.put("createdAt", q.createdAt().toString());
-        result.put("answer", q.answeredAt() == null ? null : Map.of("content", q.answer(), "createdAt", q.answeredAt().toString()));
-        return result;
+    private static InquiryResponse toResponse(SupportRepository.InquiryRow row) {
+        var answer = row.answeredAt() == null ? null
+            : new InquiryResponse.Answer(Objects.requireNonNull(row.answer()), row.answeredAt().toString());
+        return new InquiryResponse(Long.toString(row.id()), Long.toString(row.userId()), row.nickname(),
+            row.category(), row.title(), row.content(), row.createdAt().toString(), answer);
     }
 }

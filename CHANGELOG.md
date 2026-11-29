@@ -30,6 +30,8 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-11-29
+- Codex — 고객센터 문의 목록·등록·답변에 공통 `InquiryResponse`를 적용하고 기존 문자열 ID와 미답변의 `answer: null`을 보존했습니다. [고객센터 문의 응답 DTO](wiki/topics/community-operations.md#고객센터-문의-응답-dto)
+- Codex — AI 수기 신고서의 등록과 수정을 월별 고정 지출의 기존 메모 연결에 적용했습니다. 고지서 소유권과 동시 편집을 확인하고 실제 Document AI 점검 절차를 추가했습니다. [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - Codex — 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력에 응답 DTO를 적용했습니다. 기존 JSON 필드와 `null` 처리를 보존하고 OpenAPI를 맞췄습니다. [회원 목록·제재 이력 응답 DTO](wiki/topics/community-operations.md#회원-목록제재-이력-응답-dto)
 - Codex — AI 메시지 요청에서 사진과 같은 대화방의 최근 메시지를 Gemini에 보내 분석하고, 질문과 답변 텍스트를 저장합니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — 전기·가스·수도·관리비의 Gemini 인식 결과를 수정해 월별 고정 지출에 등록하는 API와 Document AI 수기 신고서 OCR을 추가했습니다. 확인 요청의 중복 처리를 막고 개인 메모 저장을 연결했습니다. [문서 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
@@ -225,6 +227,7 @@
 `frontend/` — React 앱
 
 ### 2026-11-29
+- Codex — 수기 신고서 인식·등록·수정을 AI에 배치하고 고정 지출의 고지서에서 같은 메모를 열도록 연결했습니다. [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - Codex — AI 화면은 질문 없이 사진만 보내도 답변을 받을 수 있습니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — AI 질문의 `null`·빈 문자열·공백 입력에 대해 전송을 막았습니다. [일반 사진 첨부의 후속 변경](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — 가계부에 고지서 가져오기, 메모에 수기 신고서 초안 만들기를 추가했습니다. 사진 원본을 보면서 자동 입력값을 확인하고 수정할 수 있습니다. [가계부 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록) · [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)

@@ -737,3 +737,16 @@
 
 - AI에서 고지서 등록 월과 항목을 골라 신고서를 등록·수정하면 고정 지출과 같은 메모를 사용합니다. 기존 메모에는 판독 본문을 덧붙여 확인하고, 다시 저장할 때 같은 메모 ID와 고지서 금액·납부 상태를 보존합니다. 처리에 기존 `memos`, `bill_payments`, `document_import_drafts`를 사용합니다. [수기 신고서](topics/ledger-memos.md#수기-신고서-초안) · [고지서 화면](topics/fixed-expenses.md#가계부에서-고지서-등록)
 - H2 및 OCR 호출 계약 테스트 33개가 통과했습니다. 모의 HTTP 응답을 쓴 로컬 Chromium에서 AI의 사진 업로드·신고서 수정·등록, 고정 지출에서 같은 메모 열기, AI로 되돌아가 수정한 내용 확인을 검증했습니다. 로컬에는 Google Document AI 프로세서 설정과 ADC가 없어 실제 수기 OCR 검사는 보류했습니다. [문서 통합 테스트](../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [브라우저 시나리오](../frontend/e2e/document-import.spec.ts) · [실제 OCR 점검 방법](../backend/README.md#수기-신고서-ocr-연결)
+
+## [2026-11-29] record | Document AI 로컬 인증과 프로젝트 확인
+
+- Google Cloud CLI의 공식 체크섬을 확인하고 로컬 ADC 인증을 완료했습니다. 새 인증으로 프로젝트, Document AI API 상태, Cloud Billing 상태를 조회했습니다. 접근 가능한 프로젝트의 결제 연결이 없어 프로세서 설정과 실제 판독 점검은 결제 가능한 프로젝트 선택을 기다립니다. [설정 상태와 재개 조건](topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr) · [검증 현황](topics/project-status.md#검증해야-될-부분)
+
+## [2026-11-29] record | 고객센터 문의 응답 DTO 적용
+
+- `24c1749` 기준으로 회원 문의 목록·등록과 관리자 목록·답변에서 공통 `InquiryResponse`를 사용하도록 바꿨습니다. 문자열 ID·UTC 시각과 `answer: null`을 보존하고 기존 OpenAPI와 화면의 응답 타입을 대조했습니다. [문의 응답 계약과 검증](topics/community-operations.md#고객센터-문의-응답-dto) · [DTO 적용 현황](topics/application.md#dto-적용-검토)
+- DTO 적용 전후에 H2 문의·알림 통합 테스트 10개가 통과했습니다. 프론트 모의 저장 테스트 3개도 통과했습니다. [문의 통합 테스트](../backend/src/test/java/com/zip/backend/support/SupportIntegrationTests.java) · [알림 테스트](../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java)
+
+## [2026-11-29] record | Document AI 결제 요건과 무료 수기 OCR 확인
+
+- Google Cloud Document AI의 결제 계정 연결 요건을 재확인했습니다. OCR.space Engine 3 무료 데모 API가 한글 수기 합성 견본을 읽었습니다. 후속 숫자 견본은 공유 키 한도에 걸렸습니다. [공식 요금과 실제 API 결과](topics/service-integrations.md#결제-계정-없이-쓸-수-있는-수기-ocr-후보)
