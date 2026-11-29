@@ -26,7 +26,9 @@
 
 월별 등록은 `MonthlyCreate`, 수정은 `MonthlyDetails`로 본문을 검증한 뒤 서비스에 전달합니다. 사진 고지서 확정도 같은 등록 검증을 사용합니다. 등록·수정은 `BillResponse`로 저장된 청구를, 조회는 `BillResponse.Monthly`로 일반 항목·주거 항목·계약 기간을 반환합니다. 사진 경로에서 가계부에 등록하면 이 청구가 [AI 답변 DTO](service-integrations.md#ai-대화-응답-dto)의 링크 카드에 담깁니다. 미납 항목의 `paidAt`은 `null`이며 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. [입력 DTO](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillResponse.java) · [사진 고지서](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [월별 등록 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
-2026-11-28에 화면이 쓰지 않던 예전 일반 고정 지출 API 5개를 지웠습니다(`GET · POST /api/bills`, `PATCH · DELETE /api/bills/{id}`, `PUT /api/bills/{id}/payments/{month}`). 그 API만 쓰던 서비스 코드(`list`·`create`·`update`·`pay`·`remove`)도 함께 지웠습니다. 내 집 정보 저장이 쓰는 `createFromHome`·`updateFromHome`·`removeFromHome`은 남아 있습니다. 같은 달 납부를 동시에 눌러도 월별 기록이 한 줄인지는 월별 납부 API로 옮겨 확인합니다. [월별 납부 · 동시 납부 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java)
+2026-11-28에 화면이 쓰지 않던 예전 일반 고정 지출 API 5개를 지웠습니다(`GET · POST /api/bills`, `PATCH · DELETE /api/bills/{id}`, `PUT /api/bills/{id}/payments/{month}`). 그 API만 쓰던 서비스 코드(`list`·`create`·`update`·`pay`·`remove`)도 함께 지웠습니다. 같은 달 납부를 동시에 눌러도 월별 기록이 한 줄인지는 월별 납부 API로 옮겨 확인합니다. [월별 납부 · 동시 납부 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java)
+
+계약에서 생긴 관리비의 등록·해지와 미납 기록 갱신은 고정 지출 모듈에서 처리합니다. 적용 순서와 납부 이력 보존 기준은 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)를 따릅니다.
 
 월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L702) · [Bill 스키마](../../backend/openapi.yaml#L2644) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 

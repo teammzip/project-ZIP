@@ -25,7 +25,7 @@ public class HomeInfoService {
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     public HomeInfoService(JdbcTemplate jdbc, AuthRepository auth, SettingsRepository settings, SettingsService settingsService, BillService bills, Clock clock, JsonMapper json) {
         this.jdbc=jdbc; this.auth=auth; this.settings=settings; this.settingsService=settingsService; this.bills=bills; this.clock=clock;
-        this.paymentChanges=new ContractPaymentChanges(jdbc,clock);
+        this.paymentChanges=new ContractPaymentChanges(jdbc,clock,bills);
         this.json=json;
     }
     private void lock(long user, long session) {
@@ -57,17 +57,12 @@ public class HomeInfoService {
         var oldKinds=jdbc.query("SELECT contract_kind FROM home_contracts WHERE user_id=?",(rs,n)->rs.getString(1),user);
         int oldManagementDay=!oldKinds.isEmpty() && "jeonse".equals(oldKinds.get(0))?(oldLoan==null || !oldLoan.active()?15:oldLoan.paymentDay()):previous.day();
         var contracts=jdbc.query("SELECT management_bill_id FROM home_contracts WHERE user_id=?", (rs,row)->rs.getString(1),user);
-        Long managed=contracts.isEmpty() || contracts.get(0)==null ? null : Long.valueOf(contracts.get(0));
-        if (managed==null) managed=jdbc.query("SELECT id FROM bill_items WHERE user_id=? AND name='관리비' AND tag='관리비' AND is_active=1 ORDER BY id", (rs,row)->rs.getLong(1),user).stream().findFirst().orElse(null);
-        if (managed!=null && jdbc.queryForObject("SELECT COUNT(*) FROM bill_items WHERE id=? AND user_id=? AND is_active=1",Long.class,managed,user)==0) managed=null;
+        Long linkedManagement=contracts.isEmpty() || contracts.get(0)==null ? null : Long.valueOf(contracts.get(0));
+        Long managed=bills.findActiveHomeManagement(user,linkedManagement);
         boolean kindChanged=!oldKinds.isEmpty() && !input.kind().equals(oldKinds.get(0));
         if(managed!=null && !oldKinds.isEmpty()) {
-            jdbc.update("UPDATE bill_items SET home_contract_kind=COALESCE(home_contract_kind,?) WHERE id=? AND user_id=?",oldKinds.get(0),managed,user);
+            bills.prepareHomeManagementChange(user,session,managed,oldKinds.get(0),kindChanged,today);
             if(kindChanged) {
-                // 반대 유형으로 전환한 뒤 되돌아와도 이전 예정분이 중복 합산되지 않게 취소 표시한다.
-                jdbc.update("UPDATE bill_payments SET deleted_at=? WHERE bill_item_id=? AND paid_at IS NULL AND deleted_at IS NULL AND due_date>=?",
-                    java.sql.Timestamp.from(clock.instant()),managed,java.sql.Date.valueOf(today));
-                bills.removeFromHome(user,session,managed);
                 managed=null;
                 oldManagementDay="monthly".equals(input.kind())?input.rentDay():input.loan()==null?15:input.loan().day();
             }
@@ -78,11 +73,7 @@ public class HomeInfoService {
             jdbc.update("DELETE FROM rent_payments WHERE user_id=? AND paid_at IS NULL AND due_date>=?",user,java.sql.Date.valueOf(today));
         else
             jdbc.update("DELETE FROM loan_interest_charges WHERE loan_id IN (SELECT id FROM housing_loans WHERE user_id=?) AND paid_at IS NULL AND charge_date>=?",user,java.sql.Date.valueOf(today));
-        if (input.fee()>0) {
-            if (managed==null) managed=Long.valueOf(bills.createFromHome(user,session,Map.of("name","관리비","tag","관리비","amount",input.fee())).id());
-            else bills.updateFromHome(user,session,managed,Map.of("amount",input.fee()));
-        } else if (managed!=null) bills.removeFromHome(user,session,managed);
-        if(managed!=null) jdbc.update("UPDATE bill_items SET home_contract_kind=? WHERE id=? AND user_id=?",input.kind(),managed,user);
+        managed=bills.saveHomeManagement(user,session,managed,input.kind(),input.fee());
 
         settings.save(user,new SettingsRepository.Settings(BigDecimal.valueOf(input.rent(),4),input.rentDay(),input.moveIn(),input.end(),previous.on(),
             input.address()==null?previous.home():input.address(),previous.regionId(),previous.location()),false);

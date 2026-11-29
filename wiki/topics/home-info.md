@@ -24,13 +24,19 @@
 
 계약은 `GET /api/me/home-info`로 조회하고 `PUT /api/me/home-info`로 저장합니다. 대출 조건만 바꿀 때는 `PUT /api/me/home-info/loan`을 씁니다. 사진으로 읽은 관리비는 고지서 등록 API에서 월별 지출로 등록하며, 그 달에 계약 관리비가 있으면 `409`를 반환합니다(2026-11-29 PR #162 확인). [내 집 정보 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java) · [대출 조건 OpenAPI](../../backend/openapi.yaml#L336) · [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [고지서 등록 API](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
 
-2026-11-29 로컬 `backend`의 `55e4d47` 기준으로 내 집 정보 저장은 계약과 계약 관리비를 같은 트랜잭션에서 다룹니다. 계약 유형이 바뀌면 `HomeInfoService`가 `bill_items`에 기존 유형을 기록하고, `bill_payments`에서 납부일이 오늘이거나 이후인 미납분을 취소한 뒤 `BillService`에 기존 관리비 연결 해제를 요청합니다. [내 집 정보 저장 코드](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L43) · [계약 고정 지출](fixed-expenses.md)
-
 2026-11-30 공용 API 대조에서 내 집 정보의 `managementBill`은 회원의 계약 관리비 조회 결과이며, AI 대화의 링크 카드에 들어가는 청구는 고지서 등록을 확정한 결과임을 확인했습니다. 두 응답은 `Bill` 스키마를 참조합니다. [AI 고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto)
 
-2026-11-30 로컬 `backend`의 `7624758`에서 관리비의 저장 경로를 다시 확인했습니다. 계약과 대출 조건을 저장한 뒤 `ContractPaymentChanges`가 계약 기간 내 관리비 미납분을 다시 계산하며, `bill_payments`의 금액과 납부일을 직접 갱신합니다. 새 납부일이 이미 지났다면 기존 납부일로 금액을 갱신합니다. 이후 `BillService`가 이번 달의 누락 기록을 자동 등록합니다. [관리비 납부일 재계산](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java#L37) · [계약 저장과 자동 등록 순서](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L87) · [납부 기록 보존 테스트](../../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java#L44)
-
 2026-11-29 수기 신고서 API는 이미 월별 지출에 등록된 관리비 고지서도 항목 ID와 월로 찾아 판독한 텍스트를 해당 고지서의 메모에 저장합니다. [고지서 메모 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) · [고정 지출에서 메모 열기](fixed-expenses.md#가계부에서-고지서-등록)
+
+### 계약 관리비 저장 경계
+
+2026-11-30부터 `HomeInfoService`는 회원 잠금과 계약 저장 트랜잭션을 맡고, 관리비 항목 조회·연결·해지와 월별 미납 기록 갱신은 `BillService`에 요청합니다. 계약 유형이 바뀌면 기존 항목에 이전 유형을 기록하고 오늘부터 납부 예정인 미납분을 취소한 뒤 그 항목을 비활성화합니다. 계약과 대출 조건을 저장하면 `ContractPaymentChanges`가 계약 기간과 납부일을 전달하고, 고정 지출 서비스가 대상 관리비를 갱신한 뒤 이번 달 누락분을 등록합니다. 전세 대출 조건만 저장하는 경로도 같은 관리비 갱신을 사용합니다. [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L43) · [계약 납부 일정 변경](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java) · [고정 지출 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java)
+
+관리비 재계산은 납부 완료, 삭제 표시, 과거 납부일, 계약 기간 밖 기록을 보존합니다. 납부일이 없는 미납 기록은 기존 반복 납부일을 기준으로 갱신 여부를 판단합니다. 새 반복 납부일이 이미 지났으면 기존 납부일을 유지하고 금액을 갱신합니다. 저장 중 오류가 나면 계약과 관리비가 함께 롤백됩니다. [납부 기록 보존 테스트](../../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java) · [API 롤백 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java#L138)
+
+서버 모드에서 계약 관리비 금액과 납부일은 내 집 정보에서 저장하고, 가계부 고정 지출은 목록을 다시 읽어 해당 월에 반영합니다. 계약 관리비 행에는 **내 집 정보에서 확인** 링크가 표시됩니다. 가계부에서 등록된 월의 납부 완료·취소를 처리하면 월별 납부 상태만 바뀌고, 내 집 정보 API를 다시 조회하면 `managementBill.paid`에서 확인할 수 있습니다. 가계부에서 계약 관리비에 금액·납부일 수정, 월별 삭제 또는 해지를 요청하면 `409`를 반환합니다. [저장 후 목록 갱신](../../frontend/src/features/life/components/MyInfo.tsx#L200) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L112) · [수정 제한](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L153) · [납부·해지 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
+
+가계부에서 수동 등록한 일반 관리비의 변경은 계약에 반영되지 않습니다. 계약에 연결된 항목이 없을 때 내 집 정보에서 별도 관리비를 저장하면 이름과 분류가 모두 `관리비`인 활성 항목을 찾아 연결할 수 있습니다. 같은 달의 계약 관리비가 이미 등록된 뒤 가계부에서 같은 이름과 분류로 직접 등록하면 별도 일반 지출이 생길 수 있습니다. 모의 모드에서는 이름과 분류가 모두 `관리비`인 항목의 수정 금액을 브라우저 설문에 저장하는 별도 경로를 사용합니다. [수동 등록 및 기존 항목 연결](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L179) · [수동 등록의 기존 항목 선택](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java#L147) · [모의 모드 편집](../../frontend/src/features/life/components/FixedExpense.tsx#L148)
 
 ### 내 집 정보와 첫 주거 설문의 DTO
 

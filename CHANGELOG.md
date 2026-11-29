@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-11-30
+- Codex — 내 집 정보 저장의 관리비 항목 변경과 미납분 재계산을 고정 지출 모듈로 옮겼습니다. 검증: 백엔드 383 · 격리 MySQL 5. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
 - Codex — 일정 분류·프리셋과 내 개인 정보에 응답 DTO를 적용했습니다. OpenAPI를 기존 등록·수정 상태 코드와 개인 정보 `null` 규칙에 맞췄습니다. [일정 분류·프리셋](wiki/topics/calendar-notifications.md#일정-분류프리셋-응답-dto) · [개인 정보 DTO](wiki/topics/application.md#내-개인-정보-응답-dto)
 - Codex — AI 대화의 고지서 인식·등록 결정 응답을 DTO로 정의하고 응답 필드와 등록·취소별 링크 카드 조건을 OpenAPI에 맞췄습니다. [고지서 응답 DTO](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
 
