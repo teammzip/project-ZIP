@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-11-29
+- Codex — 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력에 응답 DTO를 적용했습니다. 기존 JSON 필드와 `null` 처리를 보존하고 OpenAPI를 맞췄습니다. [회원 목록·제재 이력 응답 DTO](wiki/topics/community-operations.md#회원-목록제재-이력-응답-dto)
 - Codex — AI 메시지 요청에서 사진과 같은 대화방의 최근 메시지를 Gemini에 보내 분석하고, 질문과 답변 텍스트를 저장합니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — 전기·가스·수도·관리비의 Gemini 인식 결과를 수정해 월별 고정 지출에 등록하는 API와 Document AI 수기 신고서 OCR을 추가했습니다. 확인 요청의 중복 처리를 막고 개인 메모 저장을 연결했습니다. [문서 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 - Codex — AI 대화 목록·메시지와 질문·답변 저장에 응답 DTO를 적용했습니다. 대화 목록의 `null`, 선택 카드와 고지서 답변의 JSON 계약을 보존했고, 적용 전후 백엔드 통합 테스트 31개가 통과했습니다. [AI 대화 응답 DTO](wiki/topics/service-integrations.md#ai-대화-응답-dto)

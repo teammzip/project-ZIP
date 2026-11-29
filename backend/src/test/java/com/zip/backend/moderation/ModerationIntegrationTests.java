@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -59,7 +60,47 @@ class ModerationIntegrationTests {
         String member = token("member01");
         call(member, get("/api/admin/stats"), null).andExpect(status().isForbidden());
         call(member, get("/api/admin/members"), null).andExpect(status().isForbidden());
+        call(member, get("/api/admin/members/1/sanctions"), null).andExpect(status().isForbidden());
         call(member, post("/api/admin/members/2/sanctions"), "{\"type\":\"WARNING\",\"reason\":\"x\"}").andExpect(status().isForbidden());
+    }
+
+    @Test void memberPageIncludesNullsAndStringIds() throws Exception {
+        jdbc.update("INSERT INTO users (id, nickname, signup_provider, created_at) VALUES (3, '소셜회원', 'KAKAO', NULL)");
+
+        call(admin, get("/api/admin/members").param("q", "소셜회원").param("sort", "joined"), null)
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"items":[{"id":"3","nickname":"소셜회원","username":null,"provider":"KAKAO","joinedAt":null,
+                  "posts":0,"comments":0,"warns":0,"bans":0,"status":"ACTIVE","until":null,"permanent":false}],"hasNext":false}
+                """, JsonCompareMode.STRICT));
+        call(admin, get("/api/admin/members").param("q", "소셜회원").param("page", "1"), null)
+            .andExpect(status().isOk()).andExpect(content().json("{\"items\":[],\"hasNext\":false}", JsonCompareMode.STRICT));
+    }
+
+    @Test void administratorAndPersonalSanctionHistoryHaveTheirOwnFields() throws Exception {
+        var start = Instant.parse("2026-10-01T00:00:00Z");
+        var end = Instant.parse("2026-10-04T00:00:00Z");
+        var revoked = Instant.parse("2026-10-02T00:00:00Z");
+        jdbc.update("""
+            INSERT INTO user_sanctions (id, user_id, sanction_type, reason, starts_at, ends_at, revoked_at, revoke_reason, created_by)
+            VALUES (21, 1, 'SUSPEND', '도배', ?, ?, ?, '오해였어요', 9),
+                   (20, 1, 'WARNING', NULL, ?, NULL, NULL, NULL, NULL)
+            """, Timestamp.from(start), Timestamp.from(end), Timestamp.from(revoked), Timestamp.from(start.minusSeconds(60)));
+
+        call(admin, get("/api/admin/members/1/sanctions"), null).andExpect(status().isOk())
+            .andExpect(content().json("""
+                [{"id":"21","type":"SUSPEND","days":3,"reason":"도배","startsAt":"2026-10-01T00:00:00Z",
+                  "endsAt":"2026-10-04T00:00:00Z","revokedAt":"2026-10-02T00:00:00Z","revokeReason":"오해였어요","by":"운영자"},
+                 {"id":"20","type":"WARNING","days":null,"reason":"","startsAt":"2026-09-30T23:59:00Z",
+                  "endsAt":null,"revokedAt":null,"revokeReason":null,"by":null}]
+                """, JsonCompareMode.STRICT));
+        call(token("member01"), get("/api/me/sanctions"), null).andExpect(status().isOk())
+            .andExpect(content().json("""
+                [{"id":"21","type":"SUSPEND","days":3,"reason":"도배","at":"2026-10-01T00:00:00Z","revoked":true},
+                 {"id":"20","type":"WARNING","days":null,"reason":"","at":"2026-09-30T23:59:00Z","revoked":false}]
+                """, JsonCompareMode.STRICT));
+        call(token("member02"), get("/api/me/sanctions"), null).andExpect(status().isOk())
+            .andExpect(content().json("[]", JsonCompareMode.STRICT));
     }
 
     @Test void warningIsShownOnceThenMarkedSeen() throws Exception {

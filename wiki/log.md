@@ -718,3 +718,13 @@
 
 - Second Brain 검사에서 `backend/openapi.yaml`, `frontend/API.md`, `db/schema.sql`을 참조하는 일정·알림, 커뮤니티, 내 집 정보, 지도, 배출표 문서가 확인 대상으로 나왔습니다. 각 계약을 대조해 해당 주제 페이지에 근거를 갱신했습니다. [문서 동기화 실행](https://github.com/teammzip/project-ZIP/actions/runs/46211335284)
 - Playwright가 `/my/memo`의 수기 신고서 버튼을 기다리다 실패했습니다. 로그인한 서버 모드의 일반 메모 화면에 진입점을 복구했습니다. 테스트용 HTTP 응답을 사용한 로컬 Playwright 6개, 프론트 테스트 259개, 린트와 운영 빌드가 통과했습니다. [실패한 CI 실행](https://github.com/teammzip/project-ZIP/actions/runs/46211336988) · [수기 신고서 초안](topics/ledger-memos.md#수기-신고서-초안) · [검증 현황](topics/project-status.md#검증된-부분)
+
+## [2026-11-29] record | 남은 DTO와 코드 최적화 재점검
+
+- 로컬 `backend`의 `1610918`에서 API 응답과 프론트 호출을 대조했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)에 관리자 게시글·댓글 신고 목록과 AI 고지서 인식·결정 응답을 추가했습니다. 가계부 고지서와 메모 수기 신고서의 별도 문서 API는 기존 타입을 확인했습니다.
+- [조회 최적화와 API 계약 점검](topics/application.md#dto와-별도로-검토할-최적화)에 월급의 기간별 조회에서 보존할 조건, 관리자 회원 화면의 전체 페이지 조회, AI 대화 목록과 댓글의 OpenAPI 차이를 기록했습니다. 코드 검토 기준이며 운영 응답 시간은 미측정입니다.
+
+## [2026-11-29] record | 관리자 회원 목록과 제재 이력에 응답 DTO 적용
+
+- 로컬 `backend`의 `1610918`에서 관리자 회원 목록·제재 및 해제 결과와 관리자·회원 본인 이력을 타입화했습니다. 현재 서버가 보내는 문자열 ID, 명시적 `null`, 회원 본인과 관리자의 필드를 보존하고 [회원 목록·제재 이력의 응답 계약](topics/community-operations.md#회원-목록제재-이력-응답-dto)을 갱신했습니다.
+- DTO 적용 전후 H2의 회원 제재·인증·알림 통합 테스트 35개가 통과했습니다. OpenAPI의 5개 API가 참조하는 응답과 DTO 4개의 필드·`null` 규칙을 대조했습니다.

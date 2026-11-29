@@ -286,17 +286,7 @@ paths:
           description: 경고 · 정지
           content:
             application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id: { type: string }
-                    type: { type: string, enum: [WARNING, SUSPEND, BAN] }
-                    days: { type: integer, format: int64, nullable: true, description: '정지 일수 (경고 · 영구 정지는 null)' }
-                    reason: { type: string }
-                    at: { type: string, format: date-time }
-                    revoked: { type: boolean }
+              schema: { type: array, items: { $ref: '#/components/schemas/PersonalSanction' } }
   /api/me/warnings/seen:
     post:
       tags: [인증 · 내 정보]
@@ -1705,18 +1695,14 @@ paths:
         - { name: status, in: query, schema: { type: string, enum: [ACTIVE, SUSPENDED] } }
         - { name: minBans, in: query, schema: { type: integer } }
         - { name: minWarns, in: query, schema: { type: integer } }
-        - { name: sort, in: query, schema: { type: string, enum: [activity, bans, warns] } }
+        - { name: sort, in: query, schema: { type: string, enum: [activity, bans, warns, joined] } }
         - $ref: '#/components/parameters/Page'
       responses:
         '200':
           description: 회원
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Member' } }
-                  hasNext: { type: boolean }
+              schema: { $ref: '#/components/schemas/MemberPage' }
   /api/admin/members/{id}/sanctions:
     get:
       tags: [관리자 · 이용 정지]
@@ -2876,13 +2862,21 @@ components:
         keywords: { type: array, items: { type: string }, example: [빵집] }
 
     # 관리자
+    MemberPage:
+      type: object
+      required: [items, hasNext]
+      properties:
+        items: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Member' } }
+        hasNext: { type: boolean }
     Member:
       type: object
+      required: [id, nickname, username, provider, joinedAt, posts, comments, warns, bans, status, until, permanent]
       properties:
         id: { type: string }
         nickname: { type: string }
-        username: { type: string, description: 아이디가 없으면 키 생략 }
-        joinedAt: { type: string, format: date }
+        username: { type: string, nullable: true, description: 아이디가 없는 소셜 회원은 null }
+        provider: { type: string, description: 가입 방식 }
+        joinedAt: { type: string, format: date, nullable: true }
         posts: { type: integer }
         comments: { type: integer }
         warns: { type: integer }
@@ -2892,13 +2886,27 @@ components:
         permanent: { type: boolean }
     Sanction:
       type: object
+      required: [id, type, days, reason, startsAt, endsAt, revokedAt, revokeReason, by]
       properties:
         id: { type: string }
         type: { type: string, enum: [WARNING, SUSPEND, BAN] }
-        days: { type: integer, nullable: true }
+        days: { type: integer, format: int64, nullable: true, description: 경고와 영구 정지는 null }
         reason: { type: string }
-        createdAt: { type: string, format: date-time }
+        startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time, nullable: true }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        revokeReason: { type: string, nullable: true }
+        by: { type: string, nullable: true, description: 조치한 운영자의 닉네임 }
+    PersonalSanction:
+      type: object
+      required: [id, type, days, reason, at, revoked]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [WARNING, SUSPEND, BAN] }
+        days: { type: integer, format: int64, nullable: true, description: 경고와 영구 정지는 null }
+        reason: { type: string }
+        at: { type: string, format: date-time }
+        revoked: { type: boolean }
     SanctionInput:
       type: object
       required: [type]

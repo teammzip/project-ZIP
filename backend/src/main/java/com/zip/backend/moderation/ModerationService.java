@@ -1,12 +1,15 @@
 package com.zip.backend.moderation;
 
 import com.zip.backend.common.ApiException;
+import com.zip.backend.moderation.ModerationResponse.AdminSanction;
+import com.zip.backend.moderation.ModerationResponse.Member;
+import com.zip.backend.moderation.ModerationResponse.MemberPage;
+import com.zip.backend.moderation.ModerationResponse.PersonalSanction;
 import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +45,7 @@ public class ModerationService {
         return Map.of("members", s[0], "suspended", s[1], "totalBans", s[2], "totalWarns", s[3], "posts", s[4], "comments", s[5]);
     }
 
-    public Map<String, Object> members(String q, String status, Integer minBans, Integer minWarns, String sort, int page) {
+    public MemberPage members(String q, String status, Integer minBans, Integer minWarns, String sort, int page) {
         var keyword = q == null || q.isBlank() ? null : q.trim();
         if (keyword != null && keyword.length() > 30) throw new ApiException(400, "검색어는 30자 이내로 입력해 주세요.");
         var state = status == null || status.isBlank() ? null : status;
@@ -52,30 +55,22 @@ public class ModerationService {
         int bans = minBans == null ? 0 : minBans, warns = minWarns == null ? 0 : minWarns;
         if (bans < 0 || warns < 0 || bans > 1000 || warns > 1000 || page < 0 || page > 10_000) throw new ApiException(400, "조건을 확인해 주세요.");
         var rows = repository.members(clock.instant(), keyword, state, bans, warns, order, PAGE_SIZE + 1, page * PAGE_SIZE);
-        return Map.of("items", rows.stream().limit(PAGE_SIZE).map(ModerationService::member).toList(), "hasNext", rows.size() > PAGE_SIZE);
+        return new MemberPage(rows.stream().limit(PAGE_SIZE).map(ModerationService::member).toList(), rows.size() > PAGE_SIZE);
     }
 
-    public List<Map<String, Object>> sanctions(String memberId) {
+    public List<AdminSanction> sanctions(String memberId) {
         long id = memberId(memberId);
         repository.role(id).orElseThrow(() -> new ApiException(404, "회원을 찾을 수 없어요."));
-        return repository.sanctions(id).stream().map(s -> {
-            var result = new LinkedHashMap<String, Object>();
-            result.put("id", Long.toString(s.id()));
-            result.put("type", s.type());
-            result.put("days", days(s));
-            result.put("reason", s.reason() == null ? "" : s.reason());
-            result.put("startsAt", s.startsAt().toString());
-            result.put("endsAt", s.endsAt() == null ? null : s.endsAt().toString());
-            result.put("revokedAt", s.revokedAt() == null ? null : s.revokedAt().toString());
-            result.put("revokeReason", s.revokeReason());
-            result.put("by", s.byNickname());
-            return (Map<String, Object>) result;
-        }).toList();
+        return repository.sanctions(id).stream().map(s -> new AdminSanction(
+            Long.toString(s.id()), s.type(), days(s), s.reason() == null ? "" : s.reason(), s.startsAt().toString(),
+            s.endsAt() == null ? null : s.endsAt().toString(), s.revokedAt() == null ? null : s.revokedAt().toString(),
+            s.revokeReason(), s.byNickname()
+        )).toList();
     }
 
     /** 경고 · 정지 걸기 → 바뀐 회원 */
     @Transactional
-    public Map<String, Object> sanction(long adminId, String memberId, SanctionInput input) {
+    public Member sanction(long adminId, String memberId, SanctionInput input) {
         long id = memberId(memberId);
         apply(adminId, id, valid(input));
         return member(repository.member(id, clock.instant()).orElseThrow());
@@ -83,7 +78,7 @@ public class ModerationService {
 
     /** 정지 해제 (기록 · 횟수는 남기고 해제 시각 · 사유만) → 바뀐 회원 */
     @Transactional
-    public Map<String, Object> unban(long adminId, String memberId, String reason) {
+    public Member unban(long adminId, String memberId, String reason) {
         long id = memberId(memberId);
         repository.role(id).orElseThrow(() -> new ApiException(404, "회원을 찾을 수 없어요."));
         repository.lockUser(id);
@@ -96,17 +91,11 @@ public class ModerationService {
     }
 
     /** 내가 받은 경고 · 정지 (내 정보의 내역 창). 처리한 운영자 · 해제 사유는 빼요 */
-    public List<Map<String, Object>> mySanctions(long userId) {
-        return repository.sanctions(userId).stream().map(s -> {
-            var result = new LinkedHashMap<String, Object>();
-            result.put("id", Long.toString(s.id()));
-            result.put("type", s.type());
-            result.put("days", days(s));
-            result.put("reason", s.reason() == null ? "" : s.reason());
-            result.put("at", s.startsAt().toString());
-            result.put("revoked", s.revokedAt() != null);
-            return (Map<String, Object>) result;
-        }).toList();
+    public List<PersonalSanction> mySanctions(long userId) {
+        return repository.sanctions(userId).stream().map(s -> new PersonalSanction(
+            Long.toString(s.id()), s.type(), days(s), s.reason() == null ? "" : s.reason(),
+            s.startsAt().toString(), s.revokedAt() != null
+        )).toList();
     }
 
     /** 내 경고 확인 (경고 안내 창의 "확인했어요") */
@@ -161,20 +150,12 @@ public class ModerationService {
         return Long.parseLong(value);
     }
 
-    private static Map<String, Object> member(ModerationRepository.MemberRow m) {
-        var result = new LinkedHashMap<String, Object>();
-        result.put("id", Long.toString(m.id()));
-        result.put("nickname", m.nickname());
-        result.put("username", m.username());
-        result.put("provider", m.provider()); // 가입 방식. 소셜 가입(아이디 없음)이면 화면이 "카카오 로그인" 등으로 표시한다.
-        result.put("joinedAt", m.joinedAt() == null ? null : m.joinedAt().toString().substring(0, 10));
-        result.put("posts", m.posts());
-        result.put("comments", m.comments());
-        result.put("warns", m.warns());
-        result.put("bans", m.bans());
-        result.put("status", m.suspended() ? "SUSPENDED" : "ACTIVE");
-        result.put("until", m.until() == null ? null : m.until().toString());
-        result.put("permanent", m.permanent());
-        return result;
+    private static Member member(ModerationRepository.MemberRow m) {
+        return new Member(
+            Long.toString(m.id()), m.nickname(), m.username(), m.provider(),
+            m.joinedAt() == null ? null : m.joinedAt().toString().substring(0, 10),
+            m.posts(), m.comments(), m.warns(), m.bans(), m.suspended() ? "SUSPENDED" : "ACTIVE",
+            m.until() == null ? null : m.until().toString(), m.permanent()
+        );
     }
 }
