@@ -204,6 +204,12 @@ flowchart LR
 
 2026-11-28부터 커뮤니티 첨부·장소 리뷰·고지서 사진은 브라우저에서 먼저 줄인 뒤 올립니다. 휴대폰 사진은 보통 2MB를 넘어 서버 제한에 걸리기 때문입니다. [사진 줄이기](../../frontend/src/lib/shrinkPhoto.ts)는 JPEG·PNG만 다루고, 이미 작으면 원본을 그대로 씁니다. 줄일 때는 JPEG로 다시 저장해서 투명한 부분은 흰색이 되고 사진 속 정보도 빠집니다. 긴 변은 글·리뷰 1600px, 고지서 2400px입니다. 장소 리뷰는 [리뷰 화면](../../frontend/src/features/map/components/PlaceReviews.tsx)에서 고른 뒤 줄입니다. 브라우저가 사진을 읽지 못하면 원본을 보내고, 서버의 크기 검사가 그대로 막습니다. 프로필 사진은 원래대로 240px 정사각형으로 줄입니다.
 
+### 화면 이미지와 시작 화면 번들
+
+2026-11-29 성능 점검으로 화면에 들어가는 그림을 보이는 크기에 맞췄습니다. 투명한 부분이 없는 집 그림은 JPEG(`house-mobile.jpg`, 490KB → 74KB)로 바꿨고, 로고(`logo-zip.png`)는 높이 120px, 앱 아이콘은 120px, 탭 아이콘(`public/favicon.png`)은 64px로 줄였습니다. 로봇(`robot-cut.png`)은 투명 배경이고 이미 보이는 크기에 가까워 그대로 둡니다. 새 그림을 넣을 때도 화면에 보이는 크기의 2~3배를 넘기지 않는 편이 좋습니다. [이미지 폴더](../../frontend/src/assets/images)
+
+시작 화면은 `LazyMotion`(`domAnimation`, `strict`)으로 감싸고 섹션들은 `motion.*` 대신 `m.*`를 씁니다. 나타나기·스크롤 연출·사라지기만 받아 시작 화면 JS가 182KB → 136KB로 줄었습니다. `strict`라서 이 화면 안에서 `motion.div`를 쓰면 바로 오류가 납니다. `layout`·`drag`가 필요해지면 `domMax`로 바꿉니다. [시작 화면](../../frontend/src/pages/start/StartPage.tsx) · [섹션](../../frontend/src/features/brand/components)
+
 같은 날 가짜 API 모드의 첫 주거 설문도 서버 모드와 맞췄습니다. 인증 API에 가짜 모드 전용 `finishOnboarding`을 두어, 설문을 저장하거나 건너뛸 때만 "처음 로그인 아님"을 저장합니다([인증 API 타입](../../frontend/src/features/auth/types.ts)). 오래된 데이터 정리 예약 작업은 실패하면 스택까지 로그에 남깁니다([정리 예약 작업](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)).
 
 ## 화면 접근과 공통 모달
