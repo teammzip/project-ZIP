@@ -4,15 +4,14 @@ import { Button, Card, Modal, Segmented } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import common from '@/styles/common.module.css'
 import { useNotiActions, useNotis } from '../notifications'
-import { useLifeStore } from '../store'
 import styles from './life.module.css'
 
 /** 알림 화면: 안 읽음 | 읽음. 누르거나 '읽음' 칸으로 끌어다 놓으면 읽음 처리(보던 탭은 그대로),
  * 안 읽음 탭에는 '모두 읽음', 읽음 탭에는 쌓인 옛 알림을 지우는 '알림 삭제' */
 export function NotiCenter() {
-  const { notis, notiRead, unread } = useNotis()
-  const notiOn = useLifeStore((s) => s.settings.notiOn)
-  const { markRead, deleteNotis } = useNotiActions()
+  // badge: 머리의 "N개 안 읽음" (알림을 끄면 다른 곳처럼 0). unread: 실제로 안 읽은 수 (꺼져 있어도 모두 읽음은 누를 수 있게)
+  const { notis, notiRead, unread, badge, notiOn } = useNotis()
+  const { markRead, markAllRead, deleteNotis } = useNotiActions()
   const navigate = useNavigate()
   const [failed, setFailed] = useState('')
   /** 서버 알림은 저장이 실패할 수 있어서 안내 */
@@ -35,7 +34,7 @@ export function NotiCenter() {
     <Card
       title={
         <>
-          알림 {unread > 0 && <span className={cx(common.tag, common.tagWarn)}>{unread}개 안 읽음</span>}
+          알림 {badge > 0 && <span className={cx(common.tag, common.tagWarn)}>{badge}개 안 읽음</span>}
         </>
       }
       actions={
@@ -52,7 +51,7 @@ export function NotiCenter() {
             />
           </div>
           {mode === 'unread' ? (
-            <Button variant="line" onClick={() => run(markRead(notis.filter((n) => !notiRead[n.id]).map((n) => n.id)))} disabled={unread === 0}>
+            <Button variant="line" onClick={() => run(markAllRead(notis.filter((n) => !notiRead[n.id]).map((n) => n.id)))} disabled={unread === 0}>
               모두 읽음
             </Button>
           ) : (

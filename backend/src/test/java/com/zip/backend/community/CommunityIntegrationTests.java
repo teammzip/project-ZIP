@@ -78,6 +78,26 @@ class CommunityIntegrationTests {
         call(secondMapoLogin, get(path), null).andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
     }
 
+    /** 내가 쓴 글 목록: 내 공개 글만 최신순, 개수와 같은 범위, 20개씩 */
+    @Test void myPostsListOnlyMyVisiblePostsNewestFirstWithPaging() throws Exception {
+        String mapo = login("mapo01"), yongsan = login("yongsan1");
+        String first = write(mapo, "FREE", "마포 첫 글", "내용");
+        String second = write(mapo, "TIP", "마포 둘째 글", "내용");
+        write(yongsan, "FREE", "용산 글", "내용");
+        mvc.perform(get("/api/posts/mine")).andExpect(status().isUnauthorized());
+        call(mapo, get("/api/posts/mine"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(2))
+            .andExpect(jsonPath("$.items[0].id").value(second)).andExpect(jsonPath("$.items[1].id").value(first))
+            .andExpect(jsonPath("$.items[0].mine").value(true)).andExpect(jsonPath("$.hasNext").value(false));
+        call(mapo, delete("/api/posts/{id}", first), null).andExpect(status().isNoContent());
+        call(mapo, get("/api/posts/mine"), null).andExpect(jsonPath("$.items.length()").value(1));
+        call(login("nowhere1"), get("/api/posts/mine"), null).andExpect(jsonPath("$.items.length()").value(0));
+        for (int i = 0; i < 20; i++) write(yongsan, "FREE", "용산 글 " + i, "내용");
+        call(yongsan, get("/api/posts/mine"), null).andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.hasNext").value(true));
+        call(yongsan, get("/api/posts/mine").param("page", "1"), null).andExpect(jsonPath("$.items.length()").value(1));
+        call(yongsan, get("/api/posts/mine").param("page", "-1"), null).andExpect(status().isBadRequest());
+    }
+
     @Test void neighborsShowMyRegionAndNeighborNames() throws Exception {
         // 마포구(2) 이웃: 용산구(3, community-fixture) + 다른 시 · 도의 고양시 → 같은 시 · 도 먼저
         jdbc.update("INSERT INTO regions (id, parent_id, name, level) VALUES (20, NULL, '경기도', 1), (21, 20, '고양시', 2)");

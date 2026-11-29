@@ -17,7 +17,7 @@ const compile = (path) => ts.transpileModule(readFileSync(new URL(path, import.m
 /** notis · notiRead · 알림 켜짐을 넣어 HomeNotiCard 를 그린 HTML (닫은 알림 기록은 없음) */
 function renderCard({ notis, notiRead, notiOn = true }) {
   const mocks = (name) => {
-    if (name === '../notifications') return { useNotis: () => ({ notis, notiRead, unread: 0, showDot: false }) }
+    if (name === '../notifications') return { useNotis: () => ({ notis, notiRead, notiOn, unread: 0, badge: 0, showDot: false }), useNotiActions: () => ({ markRead: async () => {} }) }
     if (name === '../store') return { useLifeStore: (selector) => selector({ settings: { notiOn } }) }
     if (name === '@/components/ui') return { Button: ({ children }) => React.createElement('button', null, children) }
     if (name === '@/lib/cx') return { cx: (...values) => values.filter(Boolean).join(' ') }
@@ -54,4 +54,10 @@ test('알림을 끄면 안 읽은 알림이 있어도 꺼져 있다고 안내한
   const html = renderCard({ notis: [noti('s1', '안 읽은 일정')], notiRead: {}, notiOn: false })
   assert.doesNotMatch(html, /안 읽은 일정/)
   assert.match(html, /알림이 꺼져 있어요/)
+})
+
+test('갈 곳이 있는 알림은 내용을 누를 수 있는 버튼으로, 없으면 글자로 보여 준다', () => {
+  const html = renderCard({ notis: [{ ...noti('s1', '새 댓글'), to: '/community?post=1' }, noti('s2', '갈 곳 없는 알림')], notiRead: {} })
+  assert.match(html, /aria-label="새 댓글 알림 열기"/)
+  assert.doesNotMatch(html, /갈 곳 없는 알림 알림 열기/)
 })

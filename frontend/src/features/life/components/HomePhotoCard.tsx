@@ -4,8 +4,7 @@ import { Button } from '@/components/ui'
 import { cx } from '@/lib/cx'
 import { todayStr } from '@/lib/date'
 import { readJSON, writeJSON } from '@/lib/storage'
-import { useNotis } from '../notifications'
-import { useLifeStore } from '../store'
+import { useNotiActions, useNotis } from '../notifications'
 import styles from './HomePhotoCard.module.css'
 
 /* 홈 알림 카드 (팀장님 시안)
@@ -22,10 +21,11 @@ function readClosed(): string[] {
 }
 
 /** 메모 옆 알림 칸: 알림이 세로로 쌓여 있고, 맨 위부터 "닫기"를 누르면 옆으로 날아가며 아래 알림이 올라옴.
+ * 닫기 = 읽음 (종 · 메뉴 숫자와 알림함에서도 같이 사라짐). 알림 내용을 누르면 그 화면으로 가면서 읽음.
  * 3개까지 보이고(팀장님 시안 #30) 나머지는 "+N개 더 있어요". 다 닫아도 칸은 남아 "새 알림이 없어요" + 닫은 알림 다시 보기 */
 export function HomeNotiCard() {
-  const { notis, notiRead } = useNotis()
-  const notiOn = useLifeStore((s) => s.settings.notiOn)
+  const { notis, notiRead, notiOn } = useNotis()
+  const { markRead } = useNotiActions()
   const navigate = useNavigate()
   const [closed, setClosed] = useState(readClosed)
   const [leaving, setLeaving] = useState<string | null>(null)
@@ -44,7 +44,8 @@ export function HomeNotiCard() {
     setTimeout(
       () => {
         setLeaving(null)
-        save([...readClosed(), id])
+        save([...readClosed(), id]) // 서버에 읽음이 저장되기 전까지 바로 숨겨 둠
+        void markRead([id]).catch(() => {})
       },
       reduce ? 0 : 320,
     )
@@ -75,10 +76,25 @@ export function HomeNotiCard() {
           {shown.map((item) => (
             <div key={item.id} className={cx(styles.row, leaving === item.id && styles.out)}>
               <span className={styles.ico}>{item.ico}</span>
-              <div className={styles.text}>
-                <b>{item.t}</b>
-                <small>{item.s}</small>
-              </div>
+              {item.to ? (
+                <button
+                  type="button"
+                  className={cx(styles.text, styles.textBtn)}
+                  onClick={() => {
+                    void markRead([item.id]).catch(() => {})
+                    navigate(item.to!)
+                  }}
+                  aria-label={`${item.t} 알림 열기`}
+                >
+                  <b>{item.t}</b>
+                  <small>{item.s}</small>
+                </button>
+              ) : (
+                <div className={styles.text}>
+                  <b>{item.t}</b>
+                  <small>{item.s}</small>
+                </div>
+              )}
               <span className={styles.time}>{item.time}</span>
               <button type="button" className={styles.close} onClick={() => close(item.id)} aria-label={`${item.t} 알림 닫기`} disabled={leaving === item.id}>
                 닫기

@@ -23,7 +23,9 @@ public record ProfilePatch(Map<String, Object> fields) {
             switch (key) {
                 case "nickname" -> {
                     value = value == null ? null : value.strip();
-                    if (value == null || value.length() < 2 || value.length() > 12) throw new ApiException(400, "닉네임은 2~12자로 입력해 주세요.");
+                    // 글자 수는 이모지도 한 글자로 (회원 정보 수정 · 내 정보 경로와 같은 기준, DB VARCHAR(12) 도 글자 단위)
+                    int length = value == null ? 0 : value.codePointCount(0, value.length());
+                    if (length < 2 || length > 12) throw new ApiException(400, "닉네임은 2~12자로 입력해 주세요.");
                 }
                 case "bio" -> {
                     value = value == null ? "" : value.strip();

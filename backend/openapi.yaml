@@ -963,6 +963,35 @@ paths:
           description: 공개 게시글 수
           content: { application/json: { schema: { type: object, required: [count], properties: { count: { type: integer, format: int64, minimum: 0 } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/posts/mine:
+    get:
+      tags: [커뮤니티 · 첨부 · 신고]
+      summary: 내가 쓴 공개 게시글 (동네와 상관없이 최신순, 20개씩) — my-count 와 같은 범위
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        '200': { description: 내 글 목록 (suggestedQuery 없음), content: { application/json: { schema: { $ref: '#/components/schemas/PostPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/posts/search-terms:
+    get:
+      tags: [커뮤니티 · 첨부 · 신고]
+      summary: 인기 검색어 — 최근 7일 많이 검색한 순 최대 8개 (지금 공개 글로 검색되는 말만, 서버가 5분 기억)
+      responses:
+        '200':
+          description: 정리한 검색어 (앞뒤 공백 제거 · 연속 공백 하나 · 영문 소문자)
+          content: { application/json: { schema: { type: object, required: [terms], properties: { terms: { type: array, maxItems: 8, items: { type: string, maxLength: 40 } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [커뮤니티 · 첨부 · 신고]
+      summary: 확정한 검색어 한 번 세기 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기). 누가 검색했는지는 저장하지 않음 · 같은 회원 같은 말은 하루 한 번
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [term], properties: { term: { type: string, minLength: 1, maxLength: 40 } } } } }
+      responses:
+        '204': { description: 셈 (이미 센 말이면 그냥 204) }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/posts/neighbors:
     get:
       tags: [커뮤니티 · 첨부 · 신고]

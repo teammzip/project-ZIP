@@ -31,7 +31,8 @@ export function ProfileEditor({ open, onClose, ...rest }: Props) {
 function EditorBody({ onClose, name, onSaveProfile, onSaved }: Omit<Props, 'open'>) {
   const saved = useProfileStore()
   const [draft, setDraft] = useState<ProfileLook>({ avatarImg: saved.avatarImg, avatarEmoji: saved.avatarEmoji, avatarColor: saved.avatarColor, bio: saved.bio })
-  const nick = name
+  // 닉네임: 이메일 · 카카오 · 구글 · 네이버 어떤 방식으로 로그인했든 여기서 바꿀 수 있어요 (서버도 로그인 방식으로 막지 않음)
+  const [nick, setNick] = useState(name)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -53,7 +54,8 @@ function EditorBody({ onClose, name, onSaveProfile, onSaved }: Omit<Props, 'open
     e.preventDefault()
     if (pending) return
     const nextName = nick.trim()
-    if (nextName.length < 2 || nextName.length > 12) return setError('닉네임은 2~12자로 입력해 주세요.')
+    const length = [...nextName].length // 이모지도 한 글자로 (서버와 같은 기준)
+    if (length < 2 || length > 12) return setError('닉네임은 2~12자로 입력해 주세요.')
     const look = { ...draft, bio: draft.bio.trim() }
     setError('')
     setPending(true)
@@ -118,6 +120,11 @@ function EditorBody({ onClose, name, onSaveProfile, onSaved }: Omit<Props, 'open
       </div>
 
       <label>
+        닉네임
+        <input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={20} placeholder="2~12자" autoComplete="nickname" />
+      </label>
+
+      <label>
         한 줄 소개
         <input value={draft.bio} onChange={(e) => setDraft((d) => ({ ...d, bio: e.target.value }))} maxLength={30} placeholder="예) 자취 2년 차, 요리 연습 중" />
       </label>
@@ -127,7 +134,7 @@ function EditorBody({ onClose, name, onSaveProfile, onSaved }: Omit<Props, 'open
         </p>
       )}
       <Button type="submit" block loading={pending}>
-        프로필 꾸미기 저장
+        프로필 저장
       </Button>
     </form>
     </>

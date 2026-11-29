@@ -7,7 +7,7 @@ import common from '@/styles/common.module.css'
 export function MyReviewsPage() {
   return <Card title="내가 쓴 리뷰">
     <Link to="/my/settings" className={common.link}>← 내 정보로 돌아가기</Link>
-    <p>내가 작성한 장소 리뷰를 모아 볼 수 있어요. 장소를 누르면 해당 장소의 리뷰가 열려요.</p>
+    <p>내가 남긴 장소 리뷰를 모아 봐요. 여기서 바로 고치거나 지울 수 있고, 그 장소의 다른 리뷰도 볼 수 있어요.</p>
     <MyReviewsList />
   </Card>
 }

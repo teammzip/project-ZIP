@@ -93,6 +93,21 @@ class ConsentAndProfileTests {
         assertEquals("새닉네임", jdbc.queryForObject("SELECT nickname FROM users", String.class));
     }
 
+    /** 로그인 방식과 상관없이 프로필 편집(PATCH /api/auth/me)으로 닉네임을 바꿀 수 있어요. 이모지는 한 글자로 셈 */
+    @Test void everyLoginProviderCanChangeNicknameWithEmojiCountedAsOneCharacter() throws Exception {
+        String[][] providers = {{"KAKAO", "kakao-1"}, {"NAVER", "naver-1"}, {"GOOGLE", "google-1"}};
+        for (String[] p : providers) {
+            String token = auth.socialLogin(p[0], p[1], null, "소셜사용자").accessToken();
+            updateMe(token, "{\"nickname\":\"" + p[0].toLowerCase() + "닉\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value(p[0].toLowerCase() + "닉"));
+        }
+        String token = socialToken();
+        // 이모지 하나는 예전 검사(String.length)로는 2자라 통과했지만 실제로는 1자 → 이제 막힘. 두 개면 2자라 됨
+        // (12자 경계는 테스트 DB(H2)가 VARCHAR 를 UTF-16 단위로 세서 여기서는 확인 못 함 — 운영 MySQL 은 글자 단위)
+        updateMe(token, "{\"nickname\":\"🏠\"}").andExpect(status().isBadRequest());
+        updateMe(token, "{\"nickname\":\"🏠🏠\"}").andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("🏠🏠"));
+    }
+
     @Test void requiresLogin() throws Exception {
         mvc.perform(patch("/api/auth/me").contentType("application/json").content("{\"nickname\":\"새닉네임\"}"))
             .andExpect(status().isUnauthorized());

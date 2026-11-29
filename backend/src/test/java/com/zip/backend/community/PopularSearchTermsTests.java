@@ -1,0 +1,102 @@
+package com.zip.backend.community;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.jayway.jsonpath.JsonPath;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** 인기 검색어 (GET · POST /api/posts/search-terms): 많이 검색한 순 · 같은 회원 하루 한 번 · 공개 글로 검색되는 말만 */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Sql({"/auth-fixture.sql", "/community-fixture.sql"})
+class PopularSearchTermsTests {
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PasswordEncoder passwords;
+    @Autowired PopularSearchTerms terms;
+
+    @BeforeEach void seed() {
+        terms.reset();
+        String hash = passwords.encode("abcd123!");
+        jdbc.update("""
+            INSERT INTO users (id, login_id, password_hash, nickname, region_id, region_verified_at) VALUES
+            (1, 'mapo01', ?, '마포주민', 2, CURRENT_TIMESTAMP), (2, 'yongsan1', ?, '용산주민', 3, CURRENT_TIMESTAMP), (3, 'nowhere1', ?, '동네없음', NULL, NULL)
+            """, hash, hash, hash);
+    }
+
+    private String login(String id) throws Exception {
+        String response = mvc.perform(post("/api/auth/login").contentType("application/json")
+            .content("{\"loginId\":\"" + id + "\",\"password\":\"abcd123!\"}")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.accessToken");
+    }
+
+    private ResultActions search(String token, String term) throws Exception {
+        return mvc.perform(post("/api/posts/search-terms").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content("{\"term\":\"" + term + "\"}"));
+    }
+
+    private void write(String token, String title) throws Exception {
+        mvc.perform(post("/api/posts").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content("{\"category\":\"TIP\",\"title\":\"" + title + "\",\"body\":\"내용\"}")).andExpect(status().isCreated());
+    }
+
+    private List<String> top(String token) throws Exception {
+        terms.reset(); // 5분 기억을 비우고 새로 집계
+        String body = mvc.perform(get("/api/posts/search-terms").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.terms");
+    }
+
+    @Test void ranksByHowManyPeopleSearchedAndOnlyShowsTermsThatFindVisiblePosts() throws Exception {
+        String mapo = login("mapo01"), yongsan = login("yongsan1"), nowhere = login("nowhere1");
+        write(mapo, "곰팡이 제거 방법");
+        write(mapo, "세탁방 추천");
+        write(yongsan, "분리배출 요일");
+
+        // 곰팡이: 3명, 세탁방: 2명, 분리배출: 1명. 같은 회원이 여러 번 보내도 하루 한 번만 셈
+        for (String token : List.of(mapo, yongsan, nowhere)) search(token, "곰팡이").andExpect(status().isNoContent());
+        for (int i = 0; i < 5; i++) search(mapo, "분리배출").andExpect(status().isNoContent());
+        search(mapo, "  세탁방 ").andExpect(status().isNoContent());
+        search(yongsan, "세탁방").andExpect(status().isNoContent());
+        // 공개 글로 검색되지 않는 말은 많이 검색해도 보이지 않음
+        for (String token : List.of(mapo, yongsan, nowhere)) search(token, "우주망원경").andExpect(status().isNoContent());
+
+        assertEquals(List.of("곰팡이", "세탁방", "분리배출"), top(mapo));
+        assertEquals(3, jdbc.queryForObject("SELECT search_count FROM post_search_terms WHERE term = '곰팡이'", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT search_count FROM post_search_terms WHERE term = '분리배출'", Integer.class));
+    }
+
+    @Test void normalizesTermsAndRejectsEmptyOrTooLong() throws Exception {
+        String mapo = login("mapo01");
+        write(mapo, "wifi 공유기 설정"); // 테스트 DB(H2)는 대소문자를 구분해서 글은 소문자로 (운영 MySQL 정렬 규칙은 구분 안 함)
+        search(mapo, "  WIFI   공유기 ").andExpect(status().isNoContent());
+        assertEquals(List.of("wifi 공유기"), top(mapo));
+        search(mapo, "   ").andExpect(status().isBadRequest());
+        search(mapo, "가".repeat(41)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/posts/search-terms").contentType("application/json").content("{\"term\":\"곰팡이\"}"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test void hidesTermsOnceTheirOnlyPostIsDeleted() throws Exception {
+        String mapo = login("mapo01");
+        write(mapo, "보일러 누수");
+        search(mapo, "보일러").andExpect(status().isNoContent());
+        assertEquals(List.of("보일러"), top(mapo));
+        jdbc.update("UPDATE posts SET status = 'DELETED'");
+        assertEquals(List.of(), top(mapo));
+    }
+}

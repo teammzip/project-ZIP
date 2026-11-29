@@ -5,7 +5,7 @@ import { deleteAllConversations, useChatStore } from '@/features/ai'
 import { LoginBadge, LoginMethod, PasswordChangeForm, useAuthStore, useLogout, useUpdateMe, useWithdraw } from '@/features/auth'
 import { useCommunityStore, useMyPostCount, useReportStore } from '@/features/community'
 import { LegalLinks } from '@/features/legal'
-import { BudgetSummaryCard, LifeInfoForm, LifeStats, NotiSwitch, PersonalInfoCard, RegionVerifyDialog, SalaryInfo, useLifeStore, useLifeSummary, useRegionVerify, withoutCalendarSync } from '@/features/life'
+import { BudgetSummaryCard, LifeInfoForm, LifeStats, NotiSwitch, PersonalInfoCard, RegionVerifyDialog, SalaryInfo, useLifeStore, useLifeSummary, useSalarySummary, useRegionVerify, withoutCalendarSync } from '@/features/life'
 import { useMapStore } from '@/features/map'
 import { useMemoStore, withoutMemoSync } from '@/features/memo'
 import { SanctionHistoryDialog, useMySanctions } from '@/features/moderation'
@@ -51,6 +51,7 @@ export function SettingsPage() {
   const { region, verified, left } = useRegionVerify()
   const postCount = useMyPostCount()
   const lifeSummary = useLifeSummary()
+  const salarySummary = useSalarySummary()
   const updateMe = useUpdateMe()
   const logout = useLogout()
   const [sheet, setSheet] = useState<Sheet>(null)
@@ -141,7 +142,7 @@ export function SettingsPage() {
             <li>
               <button type="button" className={styles.row} onClick={() => setSalaryOpen(true)}>
                 <span className={styles.ico}>💵</span>
-                <span className={styles.grow}>수입 정보<small>월 수입 · 연 수입 · 매월 받는 날짜</small></span>
+                <span className={styles.grow}>수입 정보<small>{salarySummary}</small></span>
                 <i className={styles.chev} aria-hidden="true" />
               </button>
             </li>
@@ -149,7 +150,7 @@ export function SettingsPage() {
               <label className={styles.row}>
                 <span className={styles.ico}>🔔</span>
                 <span className={styles.grow}>
-                  알림 받기<small>{isMonthly ? '일정 · 월세 알림' : '일정 알림'}</small>
+                  알림 받기<small>{isMonthly ? '일정 · 월세 · 댓글 · 공지 · 문의 답변 알림 (끄면 모두 받지 않아요)' : '일정 · 댓글 · 공지 · 문의 답변 알림 (끄면 모두 받지 않아요)'}</small>
                 </span>
                 <NotiSwitch
                   onChange={(on) => notify(on ? '알림을 켰어요.' : '알림을 껐어요.')}
@@ -220,7 +221,7 @@ export function SettingsPage() {
       </Modal>
 
       <Modal open={salaryOpen} onClose={() => setSalaryOpen(false)} title="수입 정보">
-        {salaryOpen && <SalaryInfo key={String(editSalary)} startEditing={editSalary} />}
+        {salaryOpen && <SalaryInfo key={String(editSalary)} startEditing={editSalary} onOpenHome={() => { setSalaryOpen(false); openHome() }} />}
       </Modal>
 
       <Modal open={sheet === 'life'} onClose={closeHome} title="내 집 정보">
@@ -231,6 +232,10 @@ export function SettingsPage() {
             notify('저장됐어요.')
           }}
         />
+        {/* 내 집 정보 ↔ 수입 정보를 서로 오갈 수 있게 (월급 받는 날 계산에 내 집 주소의 시간대를 씀) */}
+        <p className={common.note}>
+          월급 · 연봉은 <button type="button" className={common.link} onClick={() => { closeHome(); setSalaryOpen(true) }}>수입 정보 ›</button>에서 바꿔요.
+        </p>
       </Modal>
 
       <SanctionHistoryDialog nick={user?.nickname} open={sheet === 'sanctions'} onClose={close} />

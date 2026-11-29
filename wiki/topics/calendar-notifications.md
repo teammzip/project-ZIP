@@ -14,6 +14,10 @@
 
 일정 생성·수정이 거절되면 일정 화면의 [초안 복구](application.md#저장하지-못한-메모일정-복구)에서 제목·날짜·시간·카테고리를 다시 열어 저장할 수 있습니다. [일정 편집 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [일정 동기화](../../frontend/src/features/life/calendarSync.ts)
 
+- 2026-11-29 **남은 일정 기준 통일**: 끝내지 않은 일정(완료 · 기념일 제외, 날짜 무관)을 한 계산(`pendingEvents` · `splitPending`)으로 셉니다. 홈 '전체 일정' 카드는 남은 개수와 다음 일정, 지난 미완료 수를 보여 주고, 내 정보는 '이번 달 남은 일정'(완료 제외)을 셉니다. 둘 다 일정 화면의 새 **남은 일정** 목록(`?mode=pending`, 지난 것은 "지남" 표시, 쓰레기 배출 제외)을 엽니다. 그전에는 홈 카드가 몇 달 전 일정까지 계속 '남음'에 넣었고, 눌러서 가는 '전체' 목록은 완료 · 기념일 · 배출 일정까지 섞여 카드 숫자와 달랐습니다. 내 정보 칸은 완료한 일정도 셌습니다. [화면 계산](../../frontend/src/features/life/derive.ts) · [홈 카드](../../frontend/src/features/life/components/HomeWidgets.tsx) · [일정 목록](../../frontend/src/features/life/components/CalendarBoard.tsx)
+- 2026-11-29 **다가오는 기념일 카드**: 누르면 그 기념일 날짜의 일정(`?date=`)이 열립니다(그전에는 기념일 '추가' 칸이 열림. 기념일이 없을 때만 추가 칸). 매년 기념일이 시작한 해보다 앞선 해의 날짜를 보여 주던 문제(예: 2028년에 시작하는 기념일의 2027년 D-day)를 고쳐 달력과 같게 했고, "외 N개"는 1년 치 대신 30일 안의 개수입니다. [기념일 계산](../../frontend/src/features/life/derive.ts) · [카드](../../frontend/src/features/life/components/HomeAnnivCard.tsx)
+
+
 ### 일정 응답 DTO
 
 2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L418) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2489) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
@@ -33,6 +37,9 @@
 | 댓글·운영 | 댓글·답글, 관리 조치, 문의 답변, 공지 등 해당 동작에서 생성합니다. [커뮤니티와 운영](community-operations.md) · [알림 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) |
 
 `GET /api/notifications`는 본인 알림을 `status`(`all`, `unread`, `read`)로 필터링하고 `{ items, unreadCount }`를 반환합니다. `PATCH /api/notifications/read`에 빈 `ids` 배열을 보내면 전체를 읽음 처리합니다. `DELETE /api/notifications`는 읽은 알림만 삭제합니다. 홈 알림 칸은 안 읽은 알림만 보여 주고(2026-11-28, 읽은 알림은 알림 전체 보기에서 확인), 홈 위젯의 당일 숨김은 현재 브라우저에 보관되는 화면 설정입니다. [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) [알림 API 계약](../../frontend/API.md#6-알림-) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java)
+
+2026-11-29 **앱 안 알림 정리**(사용자 결정: 휴대폰 푸시는 HTTPS 배포 뒤로 미룸, 알림 받기를 끄면 경고 · 문의 답변까지 지금처럼 모두 막음). 알림 숫자를 한 값(`badge`)으로 모아 종 · 메뉴 · 마이페이지 탭 · 알림함 머리가 같은 숫자를 보이고, 알림 받기를 끄면 어디서나 0입니다(그전에는 빨간 점만 숨고 숫자는 보였음). '모두 읽음'은 받은 100개가 아니라 내 알림 전부를 읽음 처리합니다(`ids: []`). 다른 앱을 보다 돌아오거나 알림 받기를 바꾸면 바로 다시 받습니다. 홈 알림 칸의 '닫기'는 읽음 처리이고(그전에는 이 브라우저에서 그날만 숨김), 갈 곳이 있는 알림은 내용을 누르면 그 화면으로 갑니다. 설정의 안내 문구는 실제 범위(일정 · 월세 · 댓글 · 공지 · 문의 답변)로 고쳤습니다. 가짜 API 모드는 서버에서 없앤 배출 알림을 빼고 알림을 끄면 만들지 않습니다. 서버는 전세로 바꿔 그 달 미납 월세 기록이 지워지면 안 읽은 월세 알림도 정리합니다. 남은 일: 링크 없는 운영 알림(글 숨김 · 경고 등)은 눌러도 이동하지 않고, 경고는 경고 창과 알림의 읽음이 따로입니다. 월세 금액만 바꾸면 이미 보낸 알림의 금액은 그대로입니다. [알림 훅](../../frontend/src/features/life/notifications.ts) · [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) · [월세 알림 정리](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [테스트](../../backend/src/test/java/com/zip/backend/notification/RentReminderTests.java)
+
 
 ### 알림 목록 응답 DTO 검토
 

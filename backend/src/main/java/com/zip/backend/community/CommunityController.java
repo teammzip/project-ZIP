@@ -11,8 +11,12 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class CommunityController {
     private final CommunityService community;
+    private final PopularSearchTerms searchTerms;
 
-    public CommunityController(CommunityService community) { this.community = community; }
+    public CommunityController(CommunityService community, PopularSearchTerms searchTerms) {
+        this.community = community;
+        this.searchTerms = searchTerms;
+    }
 
     private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
@@ -27,6 +31,25 @@ public class CommunityController {
     @GetMapping("/api/posts/my-count")
     public Map<String, Long> myPostCount(@AuthenticationPrincipal Jwt jwt) {
         return Map.of("count", community.myPostCount(userId(jwt)));
+    }
+
+    /** 내가 쓴 글 (공개 글, 최신순, 20개씩). /api/posts/{id} 보다 먼저 맞춰지도록 고정 경로 */
+    @GetMapping("/api/posts/mine")
+    public PostResponse.Page myPosts(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
+        return community.myPosts(userId(jwt), page);
+    }
+
+    /** 인기 검색어: 최근 7일 많이 검색한 순 최대 8개 (지금 공개 글로 검색되는 말만) */
+    @GetMapping("/api/posts/search-terms")
+    public Map<String, List<String>> popularSearchTerms() {
+        return Map.of("terms", searchTerms.top());
+    }
+
+    /** 확정한 검색어 한 번 세기 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기) */
+    @PostMapping("/api/posts/search-terms")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void recordSearchTerm(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) Map<String, String> body) {
+        searchTerms.record(userId(jwt), body == null ? null : body.get("term"));
     }
 
     /** "주변 동네" 탭 안내: 내 동네와 이웃 동네 이름 (글 목록 scope=near 와 같은 기준) */

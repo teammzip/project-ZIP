@@ -145,6 +145,9 @@ CREATE TABLE reports (id BIGINT AUTO_INCREMENT PRIMARY KEY, reporter_id BIGINT N
 CREATE TABLE post_attachments (post_id BIGINT NOT NULL, file_id BIGINT NOT NULL, sort_order TINYINT DEFAULT 0 NOT NULL,
     PRIMARY KEY (post_id, file_id), UNIQUE (file_id), UNIQUE (post_id, sort_order),
     FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE, FOREIGN KEY (file_id) REFERENCES uploaded_files (id) ON DELETE CASCADE);
+-- 인기 검색어 집계 (db/flyway/V7__post_search_terms.sql)
+CREATE TABLE post_search_terms (term VARCHAR(40) NOT NULL, searched_on DATE NOT NULL, search_count INT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (term, searched_on));
 CREATE TABLE support_inquiries (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL, category VARCHAR(10) DEFAULT '이용 문의' NOT NULL,
     title VARCHAR(100) NOT NULL, content TEXT NOT NULL, answer_content TEXT, answered_by BIGINT, answered_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,

@@ -185,6 +185,11 @@ flowchart LR
 - **가입과 계정 찾기**는 이메일 인증을 사용합니다. 이메일 가입과 소셜 첫 동의 화면은 주소 입력 없이 진행하며, 주소 입력은 [주거 설문과 내 집 정보](home-info.md#주소와-회원-설정)에서 할 수 있습니다. 서버는 가입과 첫 동의의 약관 버전과 동의 여부를 확인합니다. 2026-11-25에 두 API의 선택 `address`를 실제 요청 처리에 맞춰 문서화했습니다. [OpenAPI](../../backend/openapi.yaml) · [프론트 연동 계약](../../frontend/API.md#회원가입) · [가입 처리](../../backend/src/main/java/com/zip/backend/auth/signup/SignupService.java) · [첫 동의 처리](../../backend/src/main/java/com/zip/backend/auth/AuthController.java)
 - **약관 동의 후 회원 주소 변경**은 `PATCH /api/auth/me`로 처리합니다. 서버는 비어 있지 않은 최대 200자의 주소를 저장하고 주소에서 찾은 시·군·구를 회원의 동네에 반영합니다. [회원 주소 변경 API](../../frontend/API.md#회원-주소-변경) · [주소 저장 및 동네 갱신](../../backend/src/main/java/com/zip/backend/auth/AuthService.java)
 
+### 프로필 편집과 닉네임
+
+2026-11-29부터 '프로필 편집' 창에 닉네임 칸이 있습니다. 그전에는 창 설명 · AI 안내에 닉네임을 바꿀 수 있다고 했지만 입력칸이 없어 이름이 그대로 저장됐습니다(서버는 원래 로그인 방식으로 막지 않음). 이메일 · 카카오 · 구글 · 네이버 어느 방식이든 `PATCH /api/auth/me`로 2~12자를 바꿀 수 있고, 이모지도 한 글자로 셉니다(서버 `ProfilePatch`가 `String.length` 대신 글자 수를 세도록 맞춤 — 내 정보 경로 · DB `VARCHAR(12)`와 같은 기준). 닉네임은 겹쳐도 됩니다. [프로필 편집](../../frontend/src/features/profile/components/ProfileEditor.tsx) · [검증](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java) · [테스트](../../backend/src/test/java/com/zip/backend/ConsentAndProfileTests.java)
+
+
 ## 서버 데이터와 브라우저 저장
 
 서버 모드에서 서버가 관리하는 기록은 API 응답을 기준으로 표시합니다. 설정의 ‘내가 쓴 글’은 [본인 게시글 수](community-operations.md#본인-게시글-수)를 참고하세요.

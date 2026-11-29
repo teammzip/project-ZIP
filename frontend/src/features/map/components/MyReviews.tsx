@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button, Modal } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
-import { reviewApi, reviewKeys, type MyReview } from '../reviews'
-import { PlaceReviews } from './PlaceReviews'
+import { reviewApi, reviewKeys, useInvalidateReviews, type MyReview } from '../reviews'
+import styles from './MyReviews.module.css'
+import { PlaceReviews, Stars } from './PlaceReviews'
 
 /** 장소 검색 리뷰와 같은 API를 사용하므로 여기서 수정·삭제해도 함께 반영됩니다. */
 function useMyReviews() {
@@ -26,21 +27,86 @@ export function MyReviews({ className }: { className?: string }) {
   </Link>
 }
 
+/** 창: 수정(내 리뷰만 · 바로 수정) 또는 이 장소의 모든 리뷰 보기 */
+type Opened = { review: MyReview; mode: 'edit' | 'place' }
+
+/** 내 정보 › 내가 쓴 리뷰: 카드마다 장소 · 별점 · 날짜 · 내용과 수정 · 삭제 · 이 장소 리뷰 보기 */
 export function MyReviewsList() {
   const query = useMyReviews()
-  const [selected, setSelected] = useState<MyReview | null>(null)
+  const user = useAuthStore((s) => s.user)
+  const invalidate = useInvalidateReviews()
+  const [opened, setOpened] = useState<Opened | null>(null)
+  const [deleting, setDeleting] = useState<MyReview | null>(null)
+  const [message, setMessage] = useState('')
+  const remove = useMutation({
+    mutationFn: (review: MyReview) => reviewApi.remove(review.placeId, user ? { id: user.id, nickname: user.nickname } : undefined),
+    onSuccess: () => {
+      setDeleting(null)
+      setMessage('리뷰를 삭제했어요.')
+      void invalidate()
+    },
+  })
+
+  const close = () => {
+    setOpened(null)
+    void invalidate() // 수정 창에서 바꾼 별점 · 내용을 목록에 반영
+  }
+
   return <>
+    {message && <p className={styles.notice} role="status">{message}</p>}
     <section aria-label="내가 쓴 리뷰 목록">
-      {query.isPending ? <p role="status">리뷰를 불러오는 중이에요.</p>
-        : query.isError ? <div role="alert"><p>{getErrorMessage(query.error, '리뷰를 불러오지 못했어요.')}</p><Button onClick={() => void query.refetch()}>다시 불러오기</Button></div>
-          : !query.data?.length ? <p>아직 작성한 장소 리뷰가 없어요.</p>
-            : <ul>{query.data.map((review) => <li key={`${review.placeId}:${review.id}`}>
-              <Button variant="line" onClick={() => setSelected(review)}>{review.placeName} · ★ {review.rating} · {new Date(review.createdAt).toLocaleDateString('ko-KR')}</Button>
-              {review.body && <p>{review.body}</p>}
-            </li>)}</ul>}
+      {query.isPending ? <p className={styles.muted} role="status">리뷰를 불러오는 중이에요.</p>
+        : query.isError ? (
+          <div className={styles.muted} role="alert">
+            <p>{getErrorMessage(query.error, '리뷰를 불러오지 못했어요.')}</p>
+            <Button variant="line" onClick={() => void query.refetch()}>다시 불러오기</Button>
+          </div>
+        ) : !query.data?.length ? (
+          <div className={styles.muted}>
+            <p>아직 작성한 장소 리뷰가 없어요.</p>
+            <Link to="/map">지도에서 장소 찾아보기 ›</Link>
+          </div>
+        ) : (
+          <ul className={styles.list}>
+            {query.data.map((review) => (
+              <li key={`${review.placeId}:${review.id}`} className={styles.card}>
+                <div className={styles.top}>
+                  <b className={styles.place}>{review.placeName}</b>
+                  <time className={styles.date} dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString('ko-KR')}</time>
+                </div>
+                <span className={styles.rating} aria-label={`별점 ${review.rating}점`}>
+                  <Stars value={review.rating} /> <b>{review.rating}</b>
+                </span>
+                {review.body ? <p className={styles.body}>{review.body}</p> : <p className={styles.empty}>내용 없이 별점만 남겼어요.</p>}
+                <div className={styles.actions}>
+                  <button type="button" onClick={() => { setMessage(''); setOpened({ review, mode: 'edit' }) }}>수정</button>
+                  <button type="button" className={styles.danger} onClick={() => { setMessage(''); remove.reset(); setDeleting(review) }}>삭제</button>
+                  <button type="button" className={styles.more} onClick={() => setOpened({ review, mode: 'place' })}>이 장소 리뷰 보기 ›</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
     </section>
-    <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? `${selected.placeName} 장소 리뷰` : '장소 리뷰'}>
-      {selected && <><h3>{selected.placeName}</h3><PlaceReviews key={selected.placeId} placeId={selected.placeId} placeName={selected.placeName} initialShowAll /></>}
+
+    <Modal open={!!opened} onClose={close} title={opened ? (opened.mode === 'edit' ? `${opened.review.placeName} 리뷰 수정` : `${opened.review.placeName} 장소 리뷰`) : '장소 리뷰'}>
+      {opened && <>
+        <h3>{opened.review.placeName}</h3>
+        {opened.mode === 'edit'
+          ? <PlaceReviews key={`edit-${opened.review.placeId}`} placeId={opened.review.placeId} placeName={opened.review.placeName} onlyMine startEditing />
+          : <PlaceReviews key={`place-${opened.review.placeId}`} placeId={opened.review.placeId} placeName={opened.review.placeName} initialShowAll />}
+      </>}
+    </Modal>
+
+    <Modal open={!!deleting} onClose={() => setDeleting(null)} title="리뷰 삭제">
+      {deleting && <>
+        <p>{deleting.placeName}에 남긴 리뷰를 삭제할까요? 사진도 같이 지워지고 되돌릴 수 없어요.</p>
+        {remove.isError && <p className={styles.error} role="alert">{getErrorMessage(remove.error, '삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')}</p>}
+        <div className={styles.confirm}>
+          <Button variant="line" onClick={() => setDeleting(null)}>취소</Button>
+          <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate(deleting)}>삭제</Button>
+        </div>
+      </>}
     </Modal>
   </>
 }

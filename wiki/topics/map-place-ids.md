@@ -8,6 +8,8 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 `GET /api/places/reviews/mine`은 로그인한 회원의 ZIP DB 장소 리뷰와 카카오 장소 리뷰를 최신순으로 함께 반환합니다. 리뷰에는 사진을 최대 5장 첨부할 수 있으며, 첨부 해제·리뷰 삭제 후 불필요해진 사진은 정리합니다. 작성 도중 올리고 연결하지 않은 파일도 7일이 지나면 정리됩니다. 업로드는 회원마다 24시간 50장, 아직 연결하지 않은 사진 40장까지이고 넘으면 429를 반환합니다(2026-11-25, 모든 사진 업로드 공통. 2026-11-29에 커뮤니티 글 사진 20장에 맞춰 20장에서 40장으로 늘림). [리뷰 API 계약](../../frontend/API.md#9-지도-) · [리뷰 컨트롤러](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [파일 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
 
+2026-11-29부터 내 정보 › **내가 쓴 리뷰** 페이지는 리뷰마다 장소 · 별점 · 날짜 · 내용과 **수정 · 삭제 · 이 장소 리뷰 보기** 버튼을 보여 줍니다(그전에는 스타일 없는 목록이고, 고치려면 다른 사람 리뷰가 섞인 창에서 내 리뷰를 찾아야 했음). 수정은 리뷰 창을 "내 리뷰만 · 바로 수정" 모드(`onlyMine` · `startEditing`)로 엽니다. `reviews/mine` 응답에는 사진이 없어서, 목록에서 바로 수정하면 저장 때 사진이 지워지기 때문에 사진을 불러오는 리뷰 창을 거칩니다. 삭제는 확인 뒤 바로 지웁니다. [내가 쓴 리뷰](../../frontend/src/features/map/components/MyReviews.tsx) · [리뷰 창](../../frontend/src/features/map/components/PlaceReviews.tsx)
+
 [주변 동네 탭과 글 필터](community-operations.md#동네-글과-조회-집계) · [전국 이웃 데이터](database.md#전국-데이터)
 
 ## 장소 검색과 저장 리스트
