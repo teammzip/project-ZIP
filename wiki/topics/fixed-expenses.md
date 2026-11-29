@@ -25,7 +25,7 @@
 
 2026-11-28에 화면이 쓰지 않던 예전 일반 고정 지출 API 5개를 지웠습니다(`GET · POST /api/bills`, `PATCH · DELETE /api/bills/{id}`, `PUT /api/bills/{id}/payments/{month}`). 그 API만 쓰던 서비스 코드(`list`·`create`·`update`·`pay`·`remove`)도 함께 지웠습니다. 내 집 정보 저장이 쓰는 `createFromHome`·`updateFromHome`·`removeFromHome`은 남아 있습니다. 같은 달 납부를 동시에 눌러도 월별 기록이 한 줄인지는 월별 납부 API로 옮겨 확인합니다. [월별 납부 · 동시 납부 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java)
 
-월별 목록(`GET /api/bills/monthly`)의 일반 항목에는 `homeManaged`가 붙습니다. 내 집 계약에서 생긴 항목이거나 내 집 정보가 관리하는 관리비면 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 [OpenAPI](../../backend/openapi.yaml)의 `Bill` 스키마에 이 칸을 추가해 `BillResponse`와 칸 이름을 맞췄습니다. [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [계약 고정 지출 자동 등록 응답 계약](../../frontend/API.md#계약-고정-지출-자동-등록)
+월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L656) · [Bill 스키마](../../backend/openapi.yaml#L2532) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
 월별 목록은 화면이 1분마다 다시 받기 때문에, 2026-11-29부터 항목들의 연결 메모(`memoId`·`memoTitle`)를 항목마다 조회하지 않고 한 번의 조회(`memoReferences`)로 가져옵니다. 응답 칸은 그대로입니다. 1분마다 도는 계약 자동 등록은 저장된 시간대가 같으면 `home_contracts.billing_time_zone`을 다시 쓰지 않습니다. [메모 일괄 조회 · 시간대 저장](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [남은 성능 개선](project-status.md#구현해야-될-부분)
 
@@ -34,6 +34,8 @@
 가계부 › 지출 › 고정 지출의 **고지서 가져오기**에서 전기·가스·수도·관리비 사진을 읽고 항목 이름, 종류, 최종 납부액, 납부 기한을 수정할 수 있습니다. 발행처와 청구 연월은 원본을 대조할 때 표시합니다. 기본 등록 월은 조회 월이며 과거 또는 현재 청구 연월을 선택할 수 있습니다. 확인 후 등록하면 해당 월로 이동하고 미납 항목을 표시합니다. [가져오기 화면](../../frontend/src/features/documents/BillDocumentImport.tsx) · [API 계약](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
 
 확정 등록은 기존 월별 등록의 금액·납부 기한·계약 기간 검사와 사진·고지서 해시를 사용합니다. 대상 월에 계약 관리비가 있으면 관리비를 별도 지출로 중복 등록하지 않습니다. 청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않으며 같은 초안으로 재시도하면 저장한 결과를 돌려줍니다. [월별 등록 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+
+등록된 고지서 행의 설정에서 **AI에서 수기 신고서 등록**을 열면 해당 항목과 월을 선택한 상태로 시작합니다. 저장 후 고지서 행의 **메모 열기**와 **AI에서 수기 신고서 열기**에서 같은 메모를 볼 수 있습니다. [수기 신고서 저장과 수정](ledger-memos.md#수기-신고서-초안) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 
 ## 월급 자동 등록
 

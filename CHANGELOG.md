@@ -31,6 +31,7 @@
 
 ### 2026-11-29
 - 곽성미 — 성능: 월급 동기화의 달마다 조회를 두 번으로, 고정 지출 월 목록의 항목별 메모 조회를 한 번으로, 1분마다 도는 계약 자동 등록이 같은 시간대를 다시 쓰지 않게. 커뮤니티 사진 20장 · 합계 20MB(`CommunityService`, OpenAPI `maxItems` 20), 미연결 사진 업로드 한도 20 → 40장. 인덱스 5개 등 DB · 동작 변경은 남은 일로 기록. [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분) · 검증: 백엔드 366
+- Codex — 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력에 응답 DTO를 적용했습니다. 기존 JSON 필드와 `null` 처리를 보존하고 OpenAPI를 맞췄습니다. [회원 목록·제재 이력 응답 DTO](wiki/topics/community-operations.md#회원-목록제재-이력-응답-dto)
 - Codex — AI 메시지 요청에서 사진과 같은 대화방의 최근 메시지를 Gemini에 보내 분석하고, 질문과 답변 텍스트를 저장합니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
 - Codex — 전기·가스·수도·관리비의 Gemini 인식 결과를 수정해 월별 고정 지출에 등록하는 API와 Document AI 수기 신고서 OCR을 추가했습니다. 확인 요청의 중복 처리를 막고 개인 메모 저장을 연결했습니다. [문서 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 - Codex — AI 대화 목록·메시지와 질문·답변 저장에 응답 DTO를 적용했습니다. 대화 목록의 `null`, 선택 카드와 고지서 답변의 JSON 계약을 보존했고, 적용 전후 백엔드 통합 테스트 31개가 통과했습니다. [AI 대화 응답 DTO](wiki/topics/service-integrations.md#ai-대화-응답-dto)

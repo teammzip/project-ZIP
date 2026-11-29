@@ -62,13 +62,13 @@
 
 ### 수기 신고서 초안
 
-PR #162 후속 수정에서 `/my/memo`의 진입점을 복구했습니다. 서버 모드에서 로그인 세션이 있는 회원의 일반 메모 화면에 표시하며, 가계부에서 `ledgerDraft`로 연 메모는 별도 흐름을 사용합니다. 로그인 세션을 바꾸면 신고서 편집 화면의 입력 상태도 초기화합니다. [메모 화면](../../frontend/src/pages/my/MemoPage.tsx) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
+서버 모드의 **AI → 수기 신고서**에서 월과 등록된 고지서를 선택합니다. 사진의 인식 결과는 기존 메모 본문 뒤에 추가되며 원본을 보면서 제목과 본문을 확인합니다. 처음 저장하면 `bill`과 `고지서 항목 ID:월`로 연결된 메모가 만들어집니다. 이후 AI에서 같은 고지서를 열어 수정하거나 고정 지출 행의 **메모 열기**에서 같은 메모를 확인할 수 있습니다. 제목 최대 60자와 본문 최대 5,000자의 기존 메모 제약을 사용합니다. 기존 체크리스트는 메모 화면에서 열어 편집합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
 
-서버 모드에서 메모의 **수기 신고서 초안 만들기**를 사용합니다. 인식한 글은 제목과 본문을 편집하는 양식에서 원본 사진과 비교할 수 있습니다. 저장을 누르면 회원의 개인 메모가 생성됩니다. 웹의 저장 완료 링크로 열어 계속 편집할 수 있습니다. 제목 최대 60자와 본문 최대 5,000자의 기존 메모 제약을 사용합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+서버는 선택한 회원의 해당 월 고지서가 존재하는지 확인합니다. 메모 본문은 `memos`에 저장하고 가계부에는 앞부분 최대 200자를 반영합니다. 동시 편집은 읽어 둔 기준 값과 최신 내용을 대조해 충돌을 안내합니다. 납부 완료 후에도 메모를 수정할 수 있으며 금액·기한·납부 상태는 보존합니다. PR #162까지 일반 메모 화면에서 만든 신고서 초안은 일반 메모로 열립니다. 대상 고지서 정보는 당시 저장하지 않았습니다. [고지서 메모 저장](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java) · [메모 연결](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)
 
 ### 메모 응답 DTO
 
-2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`는 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 응답은 기존 OpenAPI `Memo` 스키마를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI Memo](../../backend/openapi.yaml#L2839)
+2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`는 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 응답은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L1938) · [Memo 스키마](../../backend/openapi.yaml#L2924) · [프론트 메모 API](../../frontend/API.md#12-메모-)
 
 `id`와 값이 있는 `folderId`는 문자열입니다. `folderId`와 `ledgerContext`는 각각 값이 없으면 `null`을 보냅니다. `createdAt`과 `updatedAt`은 ISO 8601 문자열이고, `draft`는 가계부 초안 확정 후 `false`가 됩니다. `items`는 저장된 체크리스트 JSON을 읽어 돌려주므로 항목 순서와 기존 객체의 속성을 보존합니다. [프론트 메모 동기화](../../frontend/src/features/memo/sync.ts) · [메모 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
 

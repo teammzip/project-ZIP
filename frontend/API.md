@@ -643,15 +643,20 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 | GET | `/api/admin/members/{id}/sanctions` | — | `[sanction]` (조치 이력) |
 | POST | `/api/admin/members/{id}/sanctions` | `{ type, days, reason }` | `member` |
 | DELETE | `/api/admin/members/{id}/sanctions/active` | — (정지 해제) | `member` |
+| GET | `/api/me/sanctions` | — | `[{ id, type, days, reason, at, revoked }]` (내 조치 이력) |
 | GET | `/api/admin/posts?category=&regionId=&q=&page=0` | — | `{ items: [post], hasNext }` (댓글 포함) |
 | DELETE | `/api/admin/posts/{id}?reason=` · `/api/admin/comments/{id}?reason=` | — (사유는 쿼리로, 200자. `delete_reason` 에 저장) | — |
 | GET | `/api/admin/reports?status=RECEIVED` | — | `[report]` |
 
 ```json
-{ "id": "3", "nickname": "청소고수", "username": "cleanking", "joinedAt": "2026-05-15",
+{ "id": "3", "nickname": "청소고수", "username": "cleanking", "provider": "EMAIL", "joinedAt": "2026-05-15",
   "posts": 1, "comments": 0, "warns": 0, "bans": 1,
-  "status": "SUSPENDED", "until": "2026-10-27T18:00:00+09:00", "permanent": false }
+  "status": "SUSPENDED", "until": "2026-10-27T09:00:00Z", "permanent": false }
 ```
+
+- 회원 목록은 50명씩 반환합니다. 소셜 회원의 아이디가 없으면 `username: null`, 가입일이 없으면 `joinedAt: null`이며, 정지 종료 시각이 없으면 `until: null`입니다.
+- 관리자 이력의 `sanction`은 `{ id, type, days, reason, startsAt, endsAt, revokedAt, revokeReason, by }`입니다. 경고·영구 정지의 `days`와 값이 없는 종료·해제 시각, 해제 사유, 운영자 닉네임은 `null`입니다. 회원 본인 이력은 조치 시각을 `at`으로, 해제 여부를 `revoked`로 받습니다.
+
 - **신고 관리 탭**: 같은 대상(글 하나 · 댓글 하나)에 들어온 신고를 묶어 보여요 (처리 대기 · 처리 완료). `GET /api/admin/reports`는 `{ id, targetType, targetId, target: { title | text, author, deleted }, reason, detail, reporter, status, createdAt }`로 주세요. [문제없음] = `DISMISSED`, 내용 삭제 = `HIDDEN` (같은 대상의 신고는 한 번에 바꿔 주면 좋아요: `PATCH /api/admin/reports?targetType=&targetId=`). 글 · 댓글을 지우면 관련 신고도 `HIDDEN`으로.
 - **조치 → DB** (`user_sanctions`)
 
