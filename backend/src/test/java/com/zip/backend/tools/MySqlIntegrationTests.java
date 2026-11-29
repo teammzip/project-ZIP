@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.sql.SQLException;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.flywaydb.core.api.FlywayException;
@@ -160,6 +162,37 @@ class MySqlIntegrationTests {
             .andExpect(jsonPath("$[0].id").value(memo)).andExpect(jsonPath("$[0].folderId").isEmpty())
             .andExpect(jsonPath("$[0].body").value("관리비 확인"));
         assertThat(jdbc.queryForObject("SELECT folder_id FROM memos WHERE id = ?", Long.class, Long.parseLong(memo))).isNull();
+    }
+
+    @Test
+    void homeManagementReschedulesUnpaidPaymentsAndPreservesPaidHistory() throws Exception {
+        String owner = login("mysqlhousing");
+        String home = """
+            {"kind":"monthly","deposit":10000000,"rent":550000,"rentDay":%d,
+             "mgmtIncluded":false,"mgmtFee":%d,"contractFee":0}
+            """;
+        var saved = call(owner, put("/api/me/home-info"), home.formatted(25, 50000))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        String managementId = JsonPath.read(saved.getContentAsString(), "$.contract.managementBillId");
+        long id = Long.parseLong(managementId);
+        var nextMonth = YearMonth.now(ZoneId.of("Asia/Seoul")).plusMonths(1);
+        var paidMonth = nextMonth.plusMonths(1);
+        var paidDue = java.sql.Date.valueOf(paidMonth.atDay(25));
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (?,?,50000)", id, nextMonth.toString());
+        jdbc.update("""
+            INSERT INTO bill_payments(bill_item_id,period_ym,amount,due_date,paid_at) VALUES (?,?,50000,?,CURRENT_TIMESTAMP)
+            """, id, paidMonth.toString(), paidDue);
+
+        call(owner, put("/api/me/home-info"), home.formatted(31, 60000))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contract.managementBillId").value(managementId))
+            .andExpect(jsonPath("$.managementBill.defaultAmount").value(60000));
+
+        String payment = "SELECT %s FROM bill_payments WHERE bill_item_id=? AND period_ym=?";
+        assertThat(jdbc.queryForObject(payment.formatted("amount"), Long.class, id, nextMonth.toString())).isEqualTo(60000L);
+        assertThat(jdbc.queryForObject(payment.formatted("due_date"), java.sql.Date.class, id, nextMonth.toString()))
+            .isEqualTo(java.sql.Date.valueOf(nextMonth.atEndOfMonth()));
+        assertThat(jdbc.queryForObject(payment.formatted("amount"), Long.class, id, paidMonth.toString())).isEqualTo(50000L);
+        assertThat(jdbc.queryForObject(payment.formatted("due_date"), java.sql.Date.class, id, paidMonth.toString())).isEqualTo(paidDue);
     }
 
     private static JdbcTemplate createDatabase(String database) {

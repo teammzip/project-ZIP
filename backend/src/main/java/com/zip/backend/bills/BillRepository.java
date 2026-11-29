@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -104,6 +105,45 @@ public class BillRepository {
     public Long matchingActive(long userId, String name, String tag) {
         return jdbc.query("SELECT id FROM bill_items WHERE user_id=? AND name=? AND tag=? AND is_active=1 ORDER BY id", (rs, n) -> rs.getLong(1), userId, name, tag).stream().findFirst().orElse(null);
     }
+
+    boolean isActive(long userId, long id) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM bill_items WHERE user_id=? AND id=? AND is_active=1",
+            Long.class, userId, id) > 0;
+    }
+
+    void rememberHomeContractKind(long userId, long id, String kind) {
+        jdbc.update("UPDATE bill_items SET home_contract_kind=COALESCE(home_contract_kind,?) WHERE id=? AND user_id=?",
+            kind, id, userId);
+    }
+
+    void setHomeContractKind(long userId, long id, String kind) {
+        jdbc.update("UPDATE bill_items SET home_contract_kind=? WHERE id=? AND user_id=?", kind, id, userId);
+    }
+
+    void cancelUnpaidFrom(long id, LocalDate from, Instant now) {
+        jdbc.update("""
+            UPDATE bill_payments SET deleted_at=?
+            WHERE bill_item_id=? AND paid_at IS NULL AND deleted_at IS NULL AND due_date>=?
+            """, Timestamp.from(now), id, java.sql.Date.valueOf(from));
+    }
+
+    record UnpaidPayment(YearMonth month, LocalDate dueDate) {}
+
+    List<UnpaidPayment> unpaidPayments(long userId, long id) {
+        return jdbc.query("""
+            SELECT p.period_ym,p.due_date FROM bill_payments p JOIN bill_items b ON b.id=p.bill_item_id
+            WHERE b.user_id=? AND p.bill_item_id=? AND p.paid_at IS NULL AND p.deleted_at IS NULL
+            """, (rs, row) -> new UnpaidPayment(YearMonth.parse(rs.getString("period_ym")),
+                rs.getObject("due_date", LocalDate.class)), userId, id);
+    }
+
+    void rescheduleUnpaid(long id, YearMonth month, long amount, LocalDate dueDate) {
+        jdbc.update("""
+            UPDATE bill_payments SET amount=?,due_date=?
+            WHERE bill_item_id=? AND period_ym=? AND paid_at IS NULL AND deleted_at IS NULL
+            """, amount, java.sql.Date.valueOf(dueDate), id, month.toString());
+    }
+
     public Long matchingUnregistered(long userId, String name, String tag, YearMonth month) {
         return jdbc.query("SELECT b.id FROM bill_items b WHERE b.user_id=? AND b.name=? AND b.tag=? AND b.is_active=1 AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.bill_item_id=b.id AND p.period_ym=?) ORDER BY b.id", (rs,n)->rs.getLong(1), userId,name,tag,month.toString()).stream().findFirst().orElse(null);
     }

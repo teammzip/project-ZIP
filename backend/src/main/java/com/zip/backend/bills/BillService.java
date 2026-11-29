@@ -12,11 +12,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BillService {
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
+    private static final String MANAGEMENT_FEE = "관리비";
     private final BillRepository repository;
     private final AuthRepository auth;
     private final Clock clock;
@@ -261,32 +263,64 @@ public class BillService {
         return result;
     }
 
-    @Transactional
-    public BillResponse createFromHome(long userId,long sessionId,Map<String,Object> body) {
-        BillInput.item(body,true); lock(userId,sessionId);
-        String name=BillInput.text(body.get("name"),"이름",30),tag=BillInput.text(body.get("tag"),"분류",24);
-        checkDuplicate(userId,name,tag,0);
-        long id=repository.create(userId,name,BillInput.amount(body.get("amount")),tag,clock.instant());
-        return response(repository.find(userId,id),null,currentMonth());
+    public Long findActiveHomeManagement(long userId, Long linkedId) {
+        Long id = linkedId == null ? repository.matchingActive(userId, MANAGEMENT_FEE, MANAGEMENT_FEE) : linkedId;
+        return id != null && repository.isActive(userId, id) ? id : null;
     }
 
-    @Transactional
-    public BillResponse updateFromHome(long userId,long sessionId,long id,Map<String,Object> body) {
-        BillInput.item(body, false); lock(userId, sessionId);
-        var item = active(repository.find(userId, id));
-        String name = body.containsKey("name") ? BillInput.text(body.get("name"), "이름", 30) : item.name();
-        String tag = body.containsKey("tag") ? BillInput.text(body.get("tag"), "분류", 24) : item.tag();
-        long amount = body.containsKey("amount") ? BillInput.amount(body.get("amount")) : item.defaultAmount();
-        checkDuplicate(userId, name, tag, id);
-        var zone=repository.savedZone(userId);
-        var month = YearMonth.from(clock.instant().atZone(zone==null?KOREA:ZoneId.of(zone)));
-        // Existing monthly snapshots stay unchanged; home save registers only after the new term is saved.
-        repository.update(userId, id, name, amount, tag);
-        return response(repository.find(userId, id), repository.payment(id, month), month);
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void prepareHomeManagementChange(long userId, long sessionId, long id, String previousKind,
+                                            boolean kindChanged, LocalDate today) {
+        repository.rememberHomeContractKind(userId, id, previousKind);
+        if (kindChanged) {
+            // Keep past and paid records when the contract changes type.
+            repository.cancelUnpaidFrom(id, today, clock.instant());
+            removeFromHome(userId, sessionId, id);
+        }
     }
 
-    @Transactional
-    public void removeFromHome(long userId,long sessionId,long id) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Long saveHomeManagement(long userId, long sessionId, Long id, String kind, long amount) {
+        if (amount > 0) {
+            long validatedAmount = BillInput.amount(amount);
+            lock(userId, sessionId);
+            if (id == null) {
+                checkDuplicate(userId, MANAGEMENT_FEE, MANAGEMENT_FEE, 0);
+                id = repository.create(userId, MANAGEMENT_FEE, validatedAmount, MANAGEMENT_FEE, clock.instant());
+            } else {
+                var item = active(repository.find(userId, id));
+                checkDuplicate(userId, item.name(), item.tag(), id);
+                repository.update(userId, id, item.name(), validatedAmount, item.tag());
+            }
+        } else if (id != null) {
+            removeFromHome(userId, sessionId, id);
+        }
+        if (id != null) repository.setHomeContractKind(userId, id, kind);
+        return id;
+    }
+
+    public record ManagementPaymentSchedule(long amount, LocalDate today, int previousDay, int paymentDay,
+                                            YearMonth from, YearMonth through) {
+        boolean includes(YearMonth month) {
+            return (from == null || !month.isBefore(from)) && (through == null || !month.isAfter(through));
+        }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void rescheduleHomeManagement(long userId, long id, ManagementPaymentSchedule schedule) {
+        for (var payment : repository.unpaidPayments(userId, id)) {
+            var month = payment.month();
+            var previousDue = payment.dueDate() == null
+                ? month.atDay(Math.min(schedule.previousDay(), month.lengthOfMonth())) : payment.dueDate();
+            if (previousDue.isBefore(schedule.today()) || !schedule.includes(month)) continue;
+
+            var due = month.atDay(Math.min(schedule.paymentDay(), month.lengthOfMonth()));
+            if (due.isBefore(schedule.today())) due = previousDue;
+            repository.rescheduleUnpaid(id, month, schedule.amount(), due);
+        }
+    }
+
+    private void removeFromHome(long userId,long sessionId,long id) {
         lock(userId, sessionId);
         var item = repository.find(userId, id);
         if (item.active()) repository.deactivate(userId, id);

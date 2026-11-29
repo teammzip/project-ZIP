@@ -854,3 +854,13 @@
 ## [2026-11-30] record | 고지서 등록 안내의 Second Brain 문서 동기화
 
 - `9281a5b`와 `origin/dev`를 비교해 두 프론트 API 파일의 문서 누락을 재현했습니다. AI 메시지의 지도 링크 처리, 고지서 등록 성공 카드와 공통 `RegisteredBill` 타입, Chrome 검증 범위를 기준 브랜치에서 연결한 세 문서에 반영했습니다. 수정 문서를 작업 트리에서 읽어 같은 검사 함수로 재검증한 결과 누락 후보가 없었습니다. [지도 링크](topics/map-place-ids.md#지도-응답-dto) · [검증 현황](topics/project-status.md#검증된-부분) · [문서 API 계약](topics/application.md#api-데이터-계약과-dto)
+
+## [2026-11-30] record | 주거 계약 관리비를 고정 지출 모듈에 위임
+
+- `HomeInfoService`가 계약과 대출의 저장 순서, 회원 잠금, 트랜잭션을 맡고 `BillService`가 관리비 항목과 월별 미납분을 갱신하도록 옮겼습니다. 계약 및 대출 조건 저장에서 같은 관리비 재계산을 사용합니다. [내 집 정보](topics/home-info.md#계약-관리비-저장-경계) · [고정 지출](topics/fixed-expenses.md) · [앱 구조](topics/application.md#서버-데이터와-브라우저-저장)
+- 백엔드 테스트 383개가 통과했습니다. `origin/dev`의 `cb416ae`를 기준으로 이번 변경만 적용한 복사본에서 계약 관련 H2 42개와 격리 MySQL 8.0.46 테스트 5개가 통과했습니다. [검증 현황](topics/project-status.md#검증된-부분)
+
+## [2026-11-30] record | 계약 관리비의 화면 간 저장 방향 확인
+
+- 서버 모드에서는 내 집 정보에서 저장한 계약 관리비가 가계부에 반영되고, 가계부의 납부 완료·취소는 월별 기록에 반영됩니다. 가계부에서 수동 등록한 관리비는 별도 지출로 유지되며, 내 집 정보 저장에서 이름과 분류가 같은 활성 항목을 연결하는 조건을 확인했습니다. [계약 관리비 저장 경계](topics/home-info.md#계약-관리비-저장-경계)
+- 위 동작을 확인한 임시 API 시나리오 3개를 포함해 H2 테스트 56개와 프론트 테스트 34개가 통과했습니다. [내 집 정보 API 테스트](../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [월별 등록·수정 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [월별 고정 지출 화면 테스트](../frontend/tests/monthly-bills-view.test.mjs)
