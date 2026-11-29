@@ -6,7 +6,7 @@ import { apiClient, getErrorMessage } from '@/lib/apiClient'
 import { shrinkPhoto } from '@/lib/shrinkPhoto'
 import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
 import { useLocalMonth } from '@/features/life/useLocalMonth'
-import { AI_REPLY_TIMEOUT, createConversation, type EntryPoint } from '../api'
+import { AI_REPLY_TIMEOUT, createConversation, type BillPhotoDecisionResponse, type BillPhotoResponse, type EntryPoint } from '../api'
 import common from '@/styles/common.module.css'
 import styles from './AiChat.module.css'
 
@@ -50,7 +50,7 @@ export function BillPhotoQuestion({ entryPoint, onExchange }: Props) {
       const body = new FormData()
       body.append('photo', sending)
       body.append('question', text)
-      const { data } = await apiClient.post<{ draftId: string; reply: { text: string } }>(`/ai/conversations/${id}/bill-photo`, body, { params: { month: currentMonth, timeZone }, timeout: AI_REPLY_TIMEOUT })
+      const { data } = await apiClient.post<BillPhotoResponse>(`/ai/conversations/${id}/bill-photo`, body, { params: { month: currentMonth, timeZone }, timeout: AI_REPLY_TIMEOUT })
       if (!current()) return
       onExchange(text, data.reply.text, false)
       setDraft({ id: data.draftId, conversation: id, answer: data.reply.text })
@@ -64,7 +64,7 @@ export function BillPhotoQuestion({ entryPoint, onExchange }: Props) {
     const current = () => useAuthStore.getState().user?.id === owner.userId && useAuthStore.getState().sessionKey === owner.sessionKey
     setBusy(true); setError('')
     try {
-      const { data } = await apiClient.post<{ registered: boolean; reply: { text: string } }>(
+      const { data } = await apiClient.post<BillPhotoDecisionResponse>(
         '/ai/conversations/' + draft.conversation + '/bill-photo/' + draft.id + '/decision', { register })
       if (!current()) return
       onExchange(register ? '가계부에 등록해 주세요.' : '등록하지 않을게요.', data.reply.text, data.registered)

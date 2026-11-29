@@ -830,3 +830,13 @@
 
 - `b6c0a31`에서 관리자 회원 탭의 20페이지 선조회를 현재 페이지의 50명 조회로 바꿨습니다. 서버 필터·정렬, 현재 페이지 선택 범위, 게시글·신고 작성자 일괄 조회를 [관리자 회원 페이지네이션](topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)에 기록했습니다.
 - H2 회원 제재 통합 테스트 10개와 Chrome 시나리오 2개에서 1,001번째 회원 조회, 첫 목록 요청 1회, 선택 초기화, 조회 페이지 밖 작성자의 경고를 확인했습니다. [관리자 화면 시나리오](../frontend/e2e/admin-members.spec.ts) · [공용 문서 검증](topics/project-status.md#검증된-부분)
+
+## [2026-11-30] record | AI 대화 고지서 응답 DTO 적용
+
+- `7624758`에서 고지서 인식·등록 결정 응답을 DTO로 정의했습니다. 프론트는 공통 메시지 타입을 사용하며 API 문서에 인식 응답과 등록 성공·취소의 카드 조건을 반영했습니다. [응답 DTO와 프론트 계약](topics/service-integrations.md#ai-대화-고지서-응답-dto)
+- H2 통합 테스트 34개를 적용 전후에 실행해 인식 응답 필드, 가계부 등록 카드, 취소와 만료·재요청을 확인했습니다. 프론트 고지서·사진 테스트 15개와 린트·빌드가 통과했습니다. [검증 현황](topics/project-status.md#검증된-부분)
+
+## [2026-11-30] record | 계약·관리비 리팩터링 전 동작 확인
+
+- `7624758` 기준 작업 트리에서 주거 정보, 납부 일정 변경, 계약 자동 등록, 월별 주거 지출, 주거 설문 관련 H2 테스트 5개 클래스의 42개가 통과했습니다. 리팩터링을 적용하기 전의 기준 결과입니다. [내 집 정보 검증](../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [계약 납부 일정 검증](../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java)
+- `HomeInfoService`의 계약 유형 변경 외에 `ContractPaymentChanges`의 예정 관리비 재계산도 고정 지출 테이블을 직접 수정합니다. 두 경로와 월별 자동 등록 순서를 [내 집 정보](topics/home-info.md)에 기록했습니다.

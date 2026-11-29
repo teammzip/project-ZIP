@@ -26,6 +26,10 @@
 
 2026-11-29 로컬 `backend`의 `55e4d47` 기준으로 내 집 정보 저장은 계약과 계약 관리비를 같은 트랜잭션에서 다룹니다. 계약 유형이 바뀌면 `HomeInfoService`가 `bill_items`에 기존 유형을 기록하고, `bill_payments`에서 납부일이 오늘이거나 이후인 미납분을 취소한 뒤 `BillService`에 기존 관리비 연결 해제를 요청합니다. [내 집 정보 저장 코드](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L43) · [계약 고정 지출](fixed-expenses.md)
 
+2026-11-30 공용 API 대조에서 내 집 정보의 `managementBill`은 회원의 계약 관리비 조회 결과이며, AI 대화의 링크 카드에 들어가는 청구는 고지서 등록을 확정한 결과임을 확인했습니다. 두 응답은 `Bill` 스키마를 참조합니다. [AI 고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto)
+
+2026-11-30 로컬 `backend`의 `7624758`에서 관리비의 저장 경로를 다시 확인했습니다. 계약과 대출 조건을 저장한 뒤 `ContractPaymentChanges`가 계약 기간 내 관리비 미납분을 다시 계산하며, `bill_payments`의 금액과 납부일을 직접 갱신합니다. 새 납부일이 이미 지났다면 기존 납부일로 금액을 갱신합니다. 이후 `BillService`가 이번 달의 누락 기록을 자동 등록합니다. [관리비 납부일 재계산](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java#L37) · [계약 저장과 자동 등록 순서](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L87) · [납부 기록 보존 테스트](../../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java#L44)
+
 2026-11-29 수기 신고서 API는 이미 월별 지출에 등록된 관리비 고지서도 항목 ID와 월로 찾아 판독한 텍스트를 해당 고지서의 메모에 저장합니다. [고지서 메모 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) · [고정 지출에서 메모 열기](fixed-expenses.md#가계부에서-고지서-등록)
 
 ### 내 집 정보와 첫 주거 설문의 DTO

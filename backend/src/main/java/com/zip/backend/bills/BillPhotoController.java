@@ -33,7 +33,7 @@ public class BillPhotoController {
     }
 
     @PostMapping(consumes="multipart/form-data")
-    public Map<String,Object> register(@AuthenticationPrincipal Jwt jwt, @PathVariable long conversationId, @RequestParam String month,
+    public BillPhotoResponse register(@AuthenticationPrincipal Jwt jwt, @PathVariable long conversationId, @RequestParam String month,
         @RequestParam String timeZone, @RequestParam(defaultValue="고지서의 금액과 납부 기한을 읽어 주세요.") String question, @RequestParam MultipartFile photo) throws IOException {
         long user=Long.parseLong(jwt.getSubject()), session=Long.parseLong(jwt.getClaimAsString("sid"));
         if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");
@@ -52,19 +52,22 @@ public class BillPhotoController {
         var date=LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul")));
         if (!ai.takeQuestion(user,date)) throw new ApiException(429,"오늘 AI 사용량을 모두 사용했어요.","AI_LIMIT");
         try {
-            Map<String,Object> result;
+            BillPhotoResponse.Preview preview;
+            Map<String,Object> input;
             String documentHash;
             try {
                 var qr=BillQrReader.read(bytes);
                 var root=json.readTree(qr.isBlank()?gemini.billImage(bytes,mime,month,timeZone):gemini.billImage(bytes,mime,month,timeZone,qr));
                 documentHash=BillDocumentIdentity.from(root);
                 if (!root.path("readable").asBoolean(false)) throw new ApiException(422,"금액·납부 기한을 명확히 읽지 못했어요. 선명한 고지서를 올리거나 직접 등록해 주세요.");
-                result=new LinkedHashMap<>();
-                result.put("name",root.path("name").asText()); result.put("tag",root.path("tag").asText());
                 var amount=root.path("amount");
                 if (!amount.isIntegralNumber() || !amount.canConvertToLong()) throw BillInput.bad("금액을 읽지 못했어요.");
-                result.put("amount",amount.longValue()); result.put("dueDate",root.path("dueDate").asText());
-                BillInput.monthlyCreate(result);
+                preview=new BillPhotoResponse.Preview(root.path("name").asText(), root.path("tag").asText(),
+                    amount.longValue(), root.path("dueDate").asText());
+                input=new LinkedHashMap<>();
+                input.put("name",preview.name()); input.put("tag",preview.tag());
+                input.put("amount",preview.amount()); input.put("dueDate",preview.dueDate());
+                BillInput.monthlyCreate(input);
             } catch (ApiException error) { throw error; }
             catch (RuntimeException error) { throw new ApiException(502,"AI 사진 인식에 실패했어요. 잠시 후 다시 시도하거나 직접 등록해 주세요."); }
             return tx.execute(status -> {
@@ -73,11 +76,11 @@ public class BillPhotoController {
                 requireBillConversation(user,conversationId);
                 String draftId=UUID.randomUUID().toString();
                 jdbc.update("INSERT INTO bill_photo_drafts(id,user_id,conversation_id,period_ym,time_zone,photo_hash,document_hash,input_json,expires_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                    draftId,user,conversationId,month,timeZone,hash,documentHash,json.writeValueAsString(result),java.sql.Timestamp.from(clock.instant().plusSeconds(1800)));
-                String answer="고지서에서 읽은 "+result.get("name")+" "+result.get("amount")+"원, 납부 기한 "+result.get("dueDate")+"을 "+month+" 가계부에 등록할까요? 아직 등록하지 않았어요.";
+                    draftId,user,conversationId,month,timeZone,hash,documentHash,json.writeValueAsString(input),java.sql.Timestamp.from(clock.instant().plusSeconds(1800)));
+                String answer="고지서에서 읽은 "+preview.name()+" "+preview.amount()+"원, 납부 기한 "+preview.dueDate()+"을 "+month+" 가계부에 등록할까요? 아직 등록하지 않았어요.";
                 if (documentHash==null) answer+=" 고지서 식별 정보가 불명확해 다른 사진과의 중복 여부는 확인하지 못했어요.";
                 var exchange=ai.record(user,conversationId,question,answer,null);
-                return Map.of("draftId",draftId,"preview",result,"reply",exchange.reply());
+                return new BillPhotoResponse(draftId,preview,exchange.reply());
             });
         } catch (RuntimeException error) { ai.giveBack(user,date); throw error; }
     }
@@ -90,7 +93,7 @@ public class BillPhotoController {
 
     public record Decision(boolean register) {}
     @PostMapping("/{draftId}/decision")
-    public Map<String,Object> decide(@AuthenticationPrincipal Jwt jwt,@PathVariable long conversationId,@PathVariable String draftId,@RequestBody Decision decision) {
+    public BillPhotoResponse.Decision decide(@AuthenticationPrincipal Jwt jwt,@PathVariable long conversationId,@PathVariable String draftId,@RequestBody Decision decision) {
         long user=Long.parseLong(jwt.getSubject()),session=Long.parseLong(jwt.getClaimAsString("sid"));
         return tx.execute(status -> {
             auth.lockUser(user);
@@ -113,7 +116,7 @@ public class BillPhotoController {
             String answer=decision.register()?"확인하신 고지서를 가계부 고정 지출에 등록했어요.":"가계부에 등록하지 않았어요.";
             var exchange=ai.record(user,conversationId,decision.register()?"가계부에 등록해 주세요.":"등록하지 않을게요.",answer,
                 bill==null?null:new AiService.CardInput("LINK",Map.of("to","/my/budget/expense","bill",bill)));
-            return Map.of("registered",decision.register(),"reply",exchange.reply());
+            return new BillPhotoResponse.Decision(decision.register(),exchange.reply());
         });
     }
 

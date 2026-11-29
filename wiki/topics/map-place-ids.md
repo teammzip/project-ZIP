@@ -31,6 +31,8 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 ## 지도 응답 DTO
 
+공용 AI 메시지의 지도 링크는 `to: "/map"`과 `nearbyKeyword`로 검색을 열고, 고지서 등록 링크는 등록된 청구를 담아 가계부로 이동합니다. [AI 메시지의 링크 처리](../../frontend/src/features/ai/api.ts) · [고지서 링크 카드](service-integrations.md#ai-대화-고지서-응답-dto)
+
 2026-11-27에 지도·장소 리뷰의 `Map` 응답 11곳을 `record`로 바꿨습니다. 응답 JSON은 그대로입니다. [DTO 적용 검토](application.md#dto-적용-검토)
 
 | 응답 | 타입 |

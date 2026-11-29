@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import static org.junit.jupiter.api.Assertions.*;
 import static com.zip.backend.bills.BillInput.monthlyCreate;
 import static com.zip.backend.bills.BillInput.monthlyUpdate;
+import static org.hamcrest.Matchers.aMapWithSize;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -130,8 +131,13 @@ class BillMonthlyWriteTests {
     MockMultipartFile photo() { return new MockMultipartFile("photo","bill.png","image/png",new byte[]{(byte)137,80,78,71,13,10,26,10,0}); }
     String analyze(MockMultipartFile file) throws Exception {
         String response=mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(file).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.preview.amount").value(42000))
-            .andExpect(jsonPath("$.reply.role").value("ASSISTANT")).andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath())
+            .andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(3)))
+            .andExpect(jsonPath("$.draftId").isString()).andExpect(jsonPath("$.preview", aMapWithSize(4)))
+            .andExpect(jsonPath("$.preview.name").isString()).andExpect(jsonPath("$.preview.tag").value("공과금"))
+            .andExpect(jsonPath("$.preview.amount").value(42000)).andExpect(jsonPath("$.preview.dueDate").value("2026-12-05"))
+            .andExpect(jsonPath("$.reply.id").isString()).andExpect(jsonPath("$.reply.role").value("ASSISTANT"))
+            .andExpect(jsonPath("$.reply.text").isString()).andExpect(jsonPath("$.reply.createdAt").isString())
+            .andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath())
             .andReturn().getResponse().getContentAsString();
         return tools.jackson.databind.json.JsonMapper.builder().build().readTree(response).path("draftId").asText();
     }
@@ -144,11 +150,14 @@ class BillMonthlyWriteTests {
         var id=analyze(photo());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
         assertEquals("PENDING",jdbc.queryForObject("SELECT state FROM bill_photo_drafts WHERE id=?",String.class,id));
-        decide(id,true).andExpect(status().isOk()).andExpect(jsonPath("$.registered").value(true))
+        decide(id,true).andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(2)))
+            .andExpect(jsonPath("$.registered").value(true)).andExpect(jsonPath("$.reply.role").value("ASSISTANT"))
             .andExpect(jsonPath("$.reply.card.type").value("LINK"))
+            .andExpect(jsonPath("$.reply.card.data.to").value("/my/budget/expense"))
             .andExpect(jsonPath("$.reply.card.data.bill.id").isString())
             .andExpect(jsonPath("$.reply.card.data.bill.amount").value(42000))
-            .andExpect(jsonPath("$.reply.card.data.bill.paidAt").hasJsonPath());
+            .andExpect(jsonPath("$.reply.card.data.bill.paidAt").hasJsonPath())
+            .andExpect(jsonPath("$.reply.card.data.bill.paidAt").isEmpty());
         decide(id,true).andExpect(status().isConflict());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
         mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(photo()).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isConflict());
@@ -157,7 +166,8 @@ class BillMonthlyWriteTests {
     @Test void cancellationExpiryAndWrongTopicDoNotRegister() throws Exception {
         when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
         var cancelled=analyze(photo());
-        decide(cancelled,false).andExpect(status().isOk()).andExpect(jsonPath("$.registered").value(false))
+        decide(cancelled,false).andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(2)))
+            .andExpect(jsonPath("$.registered").value(false)).andExpect(jsonPath("$.reply.role").value("ASSISTANT"))
             .andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath());
         decide(cancelled,true).andExpect(status().isConflict());
         var expired=analyze(photo());
