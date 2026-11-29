@@ -501,8 +501,9 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 - `mine`: 토큰의 사용자가 쓴 글·댓글이면 `true` → 수정·삭제 버튼이 보여요. `liked`도 토큰 기준.
 - 숨김(`HIDDEN`)·삭제(`DELETED`) 글과 댓글은 목록에 넣지 마세요. `like_count`·`comment_count`는 서버가 맞춰 주세요.
 - **첨부**: 파일을 먼저 `POST /api/files`로 올리고 받은 `id`를 글 저장 때 `attachmentIds`로 보내요 (`uploaded_files` + `post_attachments`, 순서 = 배열 순서).
-  - 최대 5개 · 합계 2MB · **사진(JPEG · PNG)만** · 내가 올린 파일만 붙일 수 있게 서버에서 검사. 문서(PDF 등)는 악성 파일 · 개인정보 노출 위험이 있어 받지 않기로 했어요(2026-11-15).
+  - 최대 20장 · 한 장 2MB(업로드) · 합계 20MB(2026-11-29에 5개 · 2MB에서 늘림) · **사진(JPEG · PNG)만** · 내가 올린 파일만 붙일 수 있게 서버에서 검사. 문서(PDF 등)는 악성 파일 · 개인정보 노출 위험이 있어 받지 않기로 했어요(2026-11-15).
   - 수정할 때 `attachmentIds`에서 빠진 파일은 연결을 끊고 지워 주세요.
+  - **글 사이 사진 위치**(2026-11-29): 화면은 본문(`body`)에 `[사진 N]`만 있는 줄을 넣어 그 자리에 `attachmentIds`의 N번째(1부터) 사진을 보여 줘요. 문단 모양은 `[가운데 · 크게]` … `[/가운데 · 크게]`처럼 정렬(가운데 · 오른쪽) · 글자 크기(작게 · 크게 · 제목) · 굵게 · 글자색(빨강 · 파랑 · 초록 · 회색) · 인용을 ` · `로 이어 쓴 줄로 감싸요(없으면 왼쪽 · 보통 · 기본색). 목록은 줄 앞의 `• ` 글자 그대로예요. 서버는 본문을 글자 그대로, 첨부를 배열 순서대로 저장하기만 하면 돼요(API · DB 변경 없음). 표시가 없는 사진은 글 아래에 보여요.
   - 브라우저 저장 모드도 같은 규칙(사진만)이에요. 브라우저 모드는 첨부를 data URL로 저장하고(`Attachment { name, type, size, data }`), 서버 모드는 `/api/files/content/…` 주소를 써요.
 - **신고**: `targetType` `POST` · `COMMENT`, `reason` `ABUSE` · `FALSE_INFO` · `PRIVACY` · `AD_ILLEGAL` · `COPYRIGHT` · `OTHER` (`reports`).
   - COMMENT targetId는 **comments.id**예요. 현재 브라우저의 postId/commentIndex를 서버 ID로 그대로 사용할 수 없어요. 서버 연결 때 안정적인 댓글 ID로 전환해야 해요.

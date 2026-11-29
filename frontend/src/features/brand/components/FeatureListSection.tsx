@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import { FEATURE_HEAD, FEATURES } from '../content'
 import { SectionHead } from './SectionHead'
 import styles from './FeatureListSection.module.css'
@@ -11,7 +11,7 @@ export function FeatureListSection() {
         <SectionHead {...FEATURE_HEAD} align="split" />
         <ol className={styles.list}>
           {FEATURES.map((f, i) => (
-            <motion.li
+            <m.li
               key={f.title}
               className={styles.item}
               initial={{ opacity: 0, y: 24 }}
@@ -27,7 +27,7 @@ export function FeatureListSection() {
                 <h3>{f.title}</h3>
                 <p>{f.body}</p>
               </div>
-            </motion.li>
+            </m.li>
           ))}
         </ol>
       </div>

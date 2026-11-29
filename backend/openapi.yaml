@@ -2755,7 +2755,7 @@ components:
         category: { $ref: '#/components/schemas/PostCategory' }
         title: { type: string, maxLength: 60 }
         body: { type: string, maxLength: 500 }
-        attachmentIds: { type: array, maxItems: 5, items: { type: string } }
+        attachmentIds: { type: array, maxItems: 20, items: { type: string } }
     PostPage:
       type: object
       properties:

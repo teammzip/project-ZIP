@@ -43,7 +43,7 @@ public class BillService {
         boolean canRegister=housing!=null && housing.canRegister(month,current,effective);
         var rows=repository.list(userId,month);
         boolean managementRecorded=housing!=null && rows.stream().anyMatch(row -> row.payment()!=null && housing.manages(row.item()));
-        var items = rows.stream()
+        var shown = rows.stream()
             .filter(row -> row.payment()!=null || row.item().terminationDate()==null || asOf.atZone(zone).toLocalDate().isBefore(row.item().terminationDate()))
             .filter(row -> row.item().homeContractKind()==null || (housing!=null && row.item().homeContractKind().equals(housing.kind())))
             .filter(row -> !row.item().createdAt().isAfter(asOf))
@@ -55,7 +55,10 @@ public class BillService {
                         && housing.managementId()==row.item().id() && row.item().defaultAmount()>0;
                 }
                 return month.equals(current) && !month.isBefore(YearMonth.from(row.item().createdAt().atZone(zone)));
-            })
+            }).toList();
+        // 메모 연결은 목록 전체를 한 번에 조회 (항목마다 조회하면 1분마다 다시 받는 화면에서 쿼리가 항목 수만큼 늘어남)
+        var memos = repository.memoReferences(userId, shown.stream().map(row -> row.item().id()).toList(), month);
+        var items = shown.stream()
             .map(row -> {
                 var item = row.item();
                 var payment = row.payment();
@@ -63,7 +66,7 @@ public class BillService {
                 boolean active = item.active() && (item.terminationDate() == null || asOf.atZone(zone).toLocalDate().isBefore(item.terminationDate()));
                 boolean management = housing != null && housing.manages(item);
                 LocalDate estimatedDueDate = payment == null && management ? repository.managementDue(userId, month, housing) : null;
-                return response(item, payment, month, active, item.homeContractKind() != null || management, estimatedDueDate);
+                return response(item, payment, month, active, item.homeContractKind() != null || management, estimatedDueDate, memos.get(item.id()));
             }).toList();
         var contractPeriod = new BillResponse.ContractPeriod(housing == null ? null : housing.moveIn(),
             housing == null ? null : housing.end(), outside, housing != null && !housing.includes(current));
@@ -302,12 +305,11 @@ public class BillService {
     }
 
     private BillResponse response(BillRepository.Item item, BillRepository.Payment payment, YearMonth month) {
-        return response(item, payment, month, item.active(), null, null);
+        return response(item, payment, month, item.active(), null, null, repository.memoReference(item.id(), month));
     }
 
     private BillResponse response(BillRepository.Item item, BillRepository.Payment payment, YearMonth month,
-                                  boolean active, Boolean homeManaged, LocalDate estimatedDueDate) {
-        var memo = repository.memoReference(item.id(), month);
+                                  boolean active, Boolean homeManaged, LocalDate estimatedDueDate, BillRepository.MemoReference memo) {
         Instant paidAt = payment == null ? null : payment.paidAt();
         LocalDate dueDate = payment == null ? estimatedDueDate : payment.dueDate();
         return new BillResponse(Long.toString(item.id()), item.name(), item.tag(),

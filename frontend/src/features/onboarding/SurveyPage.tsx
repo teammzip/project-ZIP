@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import house from '@/assets/images/house-mobile.png'
+import house from '@/assets/images/house-mobile.jpg'
 import logo from '@/assets/images/logo-zip.png'
 import { AmountInput, Button } from '@/components/ui'
 import { useQueryClient } from '@tanstack/react-query'

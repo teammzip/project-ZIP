@@ -14,6 +14,8 @@
 
 2026-11-28 확인: [공용 API 문서](../../frontend/API.md)의 이번 변경(글 목록 `GET /api/posts`의 `regionId`, AI 대화 목록을 AI 화면으로 옮김, "다른 동네 둘러보기" 이름 변경)은 내 집 정보·생활 설정 API에 영향이 없습니다. 같은 날 미호출 API 7개 삭제(홈 꿀팁 3·관리자 일괄 정지·신고 ID 처리·일정 검색·지역 번호 배출표)도 내 집 정보·생활 설정 API에 영향이 없습니다.
 
+2026-11-29 확인: [공용 API 문서](../../frontend/API.md)의 이번 변경(커뮤니티 글 첨부 최대 20장 · 합계 20MB, 글 본문의 사진 위치 · 문단 모양 표시 줄)은 내 집 정보 · 첫 주거 설문 계약에 영향이 없습니다. 같은 날 [첫 주거 설문 화면](../../frontend/src/features/onboarding/SurveyPage.tsx)은 집 그림만 JPEG(`house-mobile.jpg`)로 바뀌었고 설문 동작은 그대로입니다. [화면 이미지](application.md#화면-이미지와-시작-화면-번들)
+
 로그인과 세션 복원 시 공통 조회를 준비하고, 로그아웃이나 계정 변경 시 이전 세션의 조회 캐시를 제거합니다. 저장 시 진행 중인 기존 조회를 취소해 오래된 응답이 저장 결과를 덮어쓰지 않도록 합니다. [공통 조회와 저장](../../frontend/src/features/life/homeApi.ts) · [세션 전환](../../frontend/src/app/setupApi.ts) · [홈 정보 회귀 테스트](../../frontend/tests/home-api.test.mjs)
 
 내 집 정보 응답의 `managementBill`은 고정 지출과 같은 `BillResponse` 형식을 사용합니다. 입주월과 계약 만료월이 있는 월세 계약의 월별 금액, 납부 상태와 월세 알림은 관련 문서에서 확인할 수 있습니다. [계약 고정 지출과 월세 알림](fixed-expenses.md) · [내 집 정보 응답](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [청구 응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillResponse.java)

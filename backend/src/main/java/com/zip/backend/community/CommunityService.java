@@ -26,8 +26,8 @@ public class CommunityService {
     static final int BODY_MAX = 2_000;
     static final int COMMENT_MAX = 200;
     static final int KEYWORD_MAX = 40;
-    static final int ATTACHMENT_MAX = 5;
-    static final long ATTACHMENT_BYTES_MAX = 2L * 1024 * 1024;
+    static final int ATTACHMENT_MAX = 20;
+    static final long ATTACHMENT_BYTES_MAX = 20L * 1024 * 1024;
     static final int HOME_POST_LIMIT = 3;
 
     private static final Set<String> CATEGORIES = Set.of("FREE", "TIP", "QUESTION", "TOWN");
@@ -443,10 +443,10 @@ public class CommunityService {
         return body;
     }
 
-    /** 첨부: 최대 5개 · 합계 2MB · 사진 · 내가 올린 파일 · 다른 글이나 프로필 사진에 쓰이지 않은 파일 */
+    /** 첨부: 최대 20장 · 합계 20MB (한 장 2MB 는 업로드에서 검사) · 사진 · 내가 올린 파일 · 다른 글이나 프로필 사진에 쓰이지 않은 파일 */
     private List<Long> validAttachments(long userId, List<String> raw, Long postId) {
         if (raw == null || raw.isEmpty()) return List.of();
-        if (raw.size() > ATTACHMENT_MAX) throw new ApiException(400, "첨부 파일은 최대 " + ATTACHMENT_MAX + "개까지 올릴 수 있어요.");
+        if (raw.size() > ATTACHMENT_MAX) throw new ApiException(400, "사진은 최대 " + ATTACHMENT_MAX + "장까지 올릴 수 있어요.");
         var ids = new LinkedHashSet<Long>();
         for (var value : raw) ids.add(id(value, "첨부 파일"));
         if (ids.size() != raw.size()) throw new ApiException(400, "같은 파일을 두 번 붙일 수 없어요.");
@@ -460,7 +460,7 @@ public class CommunityService {
             total += file.size();
         }
         if (repository.filesInUse(List.copyOf(ids), postId)) throw new ApiException(400, "다른 곳에 쓰인 파일은 붙일 수 없어요. 다시 올려 주세요.");
-        if (total > ATTACHMENT_BYTES_MAX) throw new ApiException(400, "첨부 파일은 합계 2MB 이하여야 해요.");
+        if (total > ATTACHMENT_BYTES_MAX) throw new ApiException(400, "사진은 합계 " + ATTACHMENT_BYTES_MAX / (1024 * 1024) + "MB 이하여야 해요.");
         return List.copyOf(ids);
     }
 

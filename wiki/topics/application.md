@@ -120,7 +120,7 @@ flowchart LR
 
 ### DTO와 별도로 검토할 최적화
 
-- 가계부·월급 신규 등록에는 [생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 적용했습니다. 가계부 수정은 존재 확인과 기존 메모 조회를 한 번으로 줄이는 방안을 검토합니다. 행 없음과 메모 값은 구별해야 합니다. 수입 목록과 수입 합계가 호출하는 월급 동기화는 수령일이 지난 월마다 자동 기록을 확인하고, 없으면 직접 입력한 월급을 추가로 확인합니다. 두 종류를 대상 기간 단위로 조회할 때는 회원 잠금, 자동 월급 삭제 시 남긴 월 표시(`income_id: null`), 직접 입력 월급의 중복 방지와 수령일 계산을 보존합니다. 목록의 메모·월급 여부 일괄 조회는 이미 반영돼 있습니다. [가계부와 메모](ledger-memos.md#가계부-기록과-회원별-분류) · [가계부 수정](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L149) · [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L151)
+- 가계부·월급 신규 등록에는 [생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 적용했습니다. 가계부 수정은 존재 확인과 기존 메모 조회를 한 번으로 줄이는 방안을 검토합니다. 행 없음과 메모 값은 구별해야 합니다. 수입 목록과 수입 합계가 호출하는 월급 동기화는 2026-11-29부터 자동 기록과 직접 입력한 월급을 대상 기간 단위로 한 번씩 조회합니다(그전에는 수령일이 지난 월마다 1~2번). 회원 잠금, 자동 월급 삭제 시 남긴 월 표시(`income_id: null`, 기간 조회가 `income_id`로 거르지 않아 그 달도 건너뜀), 직접 입력 월급의 중복 방지와 수령일 계산은 그대로입니다. [월급 조회 변경](ledger-memos.md#가계부월급-등록의-생성-키) 목록의 메모·월급 여부 일괄 조회는 이미 반영돼 있습니다. [가계부와 메모](ledger-memos.md#가계부-기록과-회원별-분류) · [가계부 수정](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L149) · [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L151)
 - 고정 지출 등록·수정에서 금액과 납부 날짜는 요청 DTO 변환 때 한 번 파싱합니다. 선택 월과 납부 기한이 속한 월의 검증에서 같은 계약과 저장 시간대를 재사용하는 방안은 후속 후보입니다. [월별 입력 검증](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [계약 월 검증](../../backend/src/main/java/com/zip/backend/bills/BillService.java)
 - 회원 응답 조립에서 계정 조회와 별도로 생년월일, 설문 상태, 동의 시각, 제재 집계, 미확인 경고, 동네 인증, 프로필을 조회합니다. 실행 시간과 SQL 수를 기록한 뒤 계정과 함께 조회할 단일 행 정보를 검토합니다. 미확인 경고는 여러 건일 수 있어 회원 행이 중복되지 않도록 확인합니다. [회원 응답 조립](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L187) · [인증 조회](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)
 - 서버 알림은 프론트에서 60초마다 갱신하도록 설정돼 있습니다. 목록 API는 회원 잠금으로 일정 알림을 동기화하고 납부한 월세 알림을 정리한 뒤 목록과 미읽음 수를 조회합니다. 요청당 SQL 수와 잠금 대기를 측정한 뒤, 일정 변경·납부 시점의 갱신과 날짜 경계를 처리하는 예약 작업으로 쓰기를 옮기는 방안을 검토합니다. 일정 완료·반복 일정, 알림 설정 변경, 납부 취소, 중복 방지와 표시 시각을 함께 확인합니다. [프론트 갱신](../../frontend/src/features/life/notifications.ts#L45) · [알림 목록](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java#L43) · [일정 알림 동기화](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java#L54)
@@ -208,6 +208,12 @@ flowchart LR
 ### 사진 올리기 전 줄이기
 
 2026-11-28부터 커뮤니티 첨부·장소 리뷰·고지서 사진은 브라우저에서 먼저 줄인 뒤 올립니다. 휴대폰 사진은 보통 2MB를 넘어 서버 제한에 걸리기 때문입니다. [사진 줄이기](../../frontend/src/lib/shrinkPhoto.ts)는 JPEG·PNG만 다루고, 이미 작으면 원본을 그대로 씁니다. 줄일 때는 JPEG로 다시 저장해서 투명한 부분은 흰색이 되고 사진 속 정보도 빠집니다. 긴 변은 글·리뷰 1600px, 고지서 2400px입니다. 장소 리뷰는 [리뷰 화면](../../frontend/src/features/map/components/PlaceReviews.tsx)에서 고른 뒤 줄입니다. 브라우저가 사진을 읽지 못하면 원본을 보내고, 서버의 크기 검사가 그대로 막습니다. 프로필 사진은 원래대로 240px 정사각형으로 줄입니다.
+
+### 화면 이미지와 시작 화면 번들
+
+2026-11-29 성능 점검으로 화면에 들어가는 그림을 보이는 크기에 맞췄습니다. 투명한 부분이 없는 집 그림은 JPEG(`house-mobile.jpg`, 490KB → 74KB)로 바꿨고, 로고(`logo-zip.png`)는 높이 120px, 앱 아이콘은 120px, 탭 아이콘(`public/favicon.png`)은 64px로 줄였습니다. 로봇(`robot-cut.png`)은 투명 배경이고 이미 보이는 크기에 가까워 그대로 둡니다. 새 그림을 넣을 때도 화면에 보이는 크기의 2~3배를 넘기지 않는 편이 좋습니다. [이미지 폴더](../../frontend/src/assets/images)
+
+시작 화면은 `LazyMotion`(`domAnimation`, `strict`)으로 감싸고 섹션들은 `motion.*` 대신 `m.*`를 씁니다. 나타나기·스크롤 연출·사라지기만 받아 시작 화면 JS가 182KB → 136KB로 줄었습니다. `strict`라서 이 화면 안에서 `motion.div`를 쓰면 바로 오류가 납니다. `layout`·`drag`가 필요해지면 `domMax`로 바꿉니다. [시작 화면](../../frontend/src/pages/start/StartPage.tsx) · [섹션](../../frontend/src/features/brand/components)
 
 같은 날 가짜 API 모드의 첫 주거 설문도 서버 모드와 맞췄습니다. 인증 API에 가짜 모드 전용 `finishOnboarding`을 두어, 설문을 저장하거나 건너뛸 때만 "처음 로그인 아님"을 저장합니다([인증 API 타입](../../frontend/src/features/auth/types.ts)). 오래된 데이터 정리 예약 작업은 실패하면 스택까지 로그에 남깁니다([정리 예약 작업](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)).
 

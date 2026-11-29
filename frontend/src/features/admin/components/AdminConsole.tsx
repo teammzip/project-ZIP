@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Modal } from '@/components/ui'
-import { isPending, reasonLabel, type Post, type Report, useAdminCommunity } from '@/features/community'
+import { isPending, plainBody, reasonLabel, type Post, type Report, useAdminCommunity } from '@/features/community'
 import { AdminNotices } from '@/features/notice'
 import { AdminInquiries } from '@/features/support'
 import { banLabel, fmtAt, isActive, useAdminModeration, type BanRecord } from '@/features/moderation'
@@ -536,7 +536,7 @@ function PostRow({ p, reports, open, onToggle, banned, onDeletePost, onDeleteCom
       {open && (
         <tr className={styles.detail}>
           <td colSpan={9}>
-            <div className={styles.detailBody}>{p.body}</div>
+            <div className={styles.detailBody}>{plainBody(p.body)}</div>
             {reports.length > 0 && (
               <div className={styles.reportBox}>
                 <b>🚨 신고 {reports.length}건</b>
