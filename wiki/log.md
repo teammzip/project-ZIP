@@ -792,3 +792,17 @@
 - `origin/dev`의 `57a8c21`과 `backend`의 `ccb47a5`를 대조했습니다. [앱 구조](topics/application.md#dto-적용-검토), [고정 지출](topics/fixed-expenses.md#가계부에서-고지서-등록), [가계부·메모](topics/ledger-memos.md#수기-신고서-초안)에 사진 검증, 고지서 메모 연결, 동시 편집 처리를 반영했습니다.
 - 공용 OpenAPI의 수기 신고서 경로 3개와 응답 스키마, 프런트 API의 수기 신고서 절, DB의 개인정보 처리방침 본문 변경을 대조했습니다. [일정·알림](topics/calendar-notifications.md), [커뮤니티](topics/community-operations.md), [내 집 정보](topics/home-info.md), [지도](topics/map-place-ids.md), [배출표](topics/trash-schedules.md)에 각 기능이 사용하는 API와 이번 변경이 적용되는 범위를 연결했습니다.
 - 위키 수정본을 포함한 임시 커밋을 `origin/dev` 기준으로 검사했습니다. Second Brain 문서 누락 후보는 0개이며 커밋 범위 민감정보 검사도 통과했습니다.
+
+## [2026-11-29] record | 현재 아키텍처의 실행 경로 확인
+
+- 로컬 `backend`의 `55e4d47`에서 프론트의 API 진입점, Spring Security, DB 접근과 마이그레이션, 백엔드 예약 작업을 대조했습니다. [앱 구성도](topics/application.md#시스템-구성)에 OCR.space 연결을 추가하고 단일 백엔드 운영 전제를 구체화했습니다. 같은 체크아웃의 `origin/dev` 추적 참조(`57a8c21`)에는 OCR.space 전환 커밋이 포함되어 있지 않습니다. [문서 인식 코드](../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+- 저장소에서 확인한 배포 구성은 [운영 배포 설정](../backend/README.md#운영-배포-설정) 기준입니다. 실제 배포 상태는 이번 확인 범위에 포함하지 않았습니다. [구현·검증 현황](topics/project-status.md)
+
+## [2026-11-29] record | 주거 계약과 고정 지출의 저장 경계 확인
+
+- 모듈 경계 검토 중 `HomeInfoService`가 계약 유형을 바꾸는 트랜잭션에서 고정 지출 테이블을 직접 변경하는 것을 확인했습니다. 기존 [내 집 정보](topics/home-info.md)에 적용 범위와 코드를 기록했습니다.
+
+## [2026-11-29] record | 관리자 게시글·댓글 신고 목록 DTO 적용
+
+- 로컬 `backend`의 `55e4d47`에서 관리자 신고 목록을 `AdminReportResponse`로 바꾸고 게시글 `title`과 댓글 `text`, 삭제 사유와 원글 ID의 `null`, 신고자 객체를 보존했습니다. OpenAPI와 프론트 API 설명은 현행 응답과 맞췄습니다. [신고 응답 계약](topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto) · [문서 대조 범위](topics/project-status.md#검증된-부분)
+- 적용 전후 H2 커뮤니티 테스트 26개가 통과했습니다. 프론트 모의 검색 테스트 4개도 통과했습니다. [신고 목록 통합 테스트](../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [모의 검색 테스트](../frontend/tests/community-post-search.test.mjs)

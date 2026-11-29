@@ -70,7 +70,7 @@
 
 ### 메모 응답 DTO
 
-2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`는 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 응답은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L1938) · [Memo 스키마](../../backend/openapi.yaml#L2924) · [프론트 메모 API](../../frontend/API.md#12-메모-)
+2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`는 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 응답은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2015) · [Memo 스키마](../../backend/openapi.yaml#L3029) · [프론트 메모 API](../../frontend/API.md#12-메모-)
 
 `id`와 값이 있는 `folderId`는 문자열입니다. `folderId`와 `ledgerContext`는 각각 값이 없으면 `null`을 보냅니다. `createdAt`과 `updatedAt`은 ISO 8601 문자열이고, `draft`는 가계부 초안 확정 후 `false`가 됩니다. `items`는 저장된 체크리스트 JSON을 읽어 돌려주므로 항목 순서와 기존 객체의 속성을 보존합니다. [프론트 메모 동기화](../../frontend/src/features/memo/sync.ts) · [메모 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
 

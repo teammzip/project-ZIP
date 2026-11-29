@@ -1901,7 +1901,9 @@ paths:
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [RECEIVED, HIDDEN, DISMISSED] } }
       responses:
-        '200': { description: 신고, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Report' } } } } }
+        '200': { description: 관리자 신고 목록 (최근순 최대 500건), content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Report' } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     patch:
       tags: [관리자 · 이용 정지]
       summary: 같은 대상의 신고 한꺼번에 처리 ([문제없음] = DISMISSED, 내용 삭제 = HIDDEN)
@@ -2854,20 +2856,39 @@ components:
       description: 욕설·비방 · 거짓 정보 · 개인정보 노출 · 광고·불법 · 저작권 · 기타
     Report:
       type: object
+      required: [id, targetType, targetId, postId, target, reason, detail, reporter, status, createdAt]
       properties:
         id: { type: string }
         targetType: { type: string, enum: [POST, COMMENT] }
         targetId: { type: string }
+        postId: { type: string, nullable: true, description: 대상 게시글 ID 또는 댓글이 달린 게시글 ID. 댓글을 찾을 수 없으면 null. }
         target:
-          type: object
-          properties:
-            title: { type: string, description: 글이면 }
-            text: { type: string, description: 댓글이면 }
-            author: { type: string }
-            deleted: { type: boolean }
+          description: 신고 당시 대상의 표시 정보. POST는 title을, COMMENT는 text를 반환합니다.
+          oneOf:
+            - type: object
+              required: [title, author, deleted, deleteReason]
+              additionalProperties: false
+              properties:
+                title: { type: string }
+                author: { type: string }
+                deleted: { type: boolean }
+                deleteReason: { type: string, nullable: true }
+            - type: object
+              required: [text, author, deleted, deleteReason]
+              additionalProperties: false
+              properties:
+                text: { type: string }
+                author: { type: string }
+                deleted: { type: boolean }
+                deleteReason: { type: string, nullable: true }
         reason: { $ref: '#/components/schemas/ReportReason' }
         detail: { type: string }
-        reporter: { type: string }
+        reporter:
+          type: object
+          required: [id, nickname]
+          properties:
+            id: { type: string }
+            nickname: { type: string }
         status: { type: string, enum: [RECEIVED, HIDDEN, DISMISSED] }
         createdAt: { type: string, format: date-time }
     ReportStatusInput:

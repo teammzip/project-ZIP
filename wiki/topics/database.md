@@ -33,6 +33,8 @@
 
 메모 저장소는 본문과 체크리스트를 `MemoRow`로 읽고 서비스는 이를 `MemoResponse`로 변환합니다. 저장된 체크리스트 JSON을 읽는 방식은 [메모 응답 DTO](ledger-memos.md#메모-응답-dto)에서 확인합니다. [메모 행 매핑](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java)
 
+관리자 신고 목록 저장소는 신고 당시 제목·내용과 현재 대상의 삭제 상태를 한 번의 쿼리로 읽습니다. 서비스는 `AdminReportRow`를 공개 응답 DTO로 변환하며 대상이 없는 댓글의 `postId`에 `null`을 보냅니다. [신고 행 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [신고 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
+
 ### 성능 비교 기준
 
 같은 SQL과 파라미터가 동일한 실행 계획으로 처리되면 MySQL 내부 작업량은 비슷할 것으로 예상합니다. 요청 전체에서는 SQL 실행 횟수, 읽어 오는 행과 컬럼, 애플리케이션의 결과 매핑과 JPA 엔티티 관리 비용을 비교합니다. JPA 전환에서는 연관 행별 추가 조회와 페이지 전체 건수를 세는 쿼리를 확인합니다. MyBatis에서 중첩 조회를 사용해도 행별 SQL이 생길 수 있습니다. [Hibernate 연관관계 조회](https://docs.hibernate.org/stable/orm/introduction/html_single/#association-fetching) · [Spring Data 페이지 조회](https://docs.spring.io/spring-data/jpa/reference/repositories/query-methods-details.html) · [MyBatis 결과 매핑](https://mybatis.org/mybatis-3/sqlmap-xml.html)

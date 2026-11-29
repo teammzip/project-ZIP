@@ -1,7 +1,6 @@
 package com.zip.backend.community;
 
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -49,7 +48,7 @@ public class AdminCommunityController {
     }
 
     @GetMapping("/reports")
-    public List<Map<String, Object>> reports(@RequestParam(required = false) String status) { return community.adminReports(status); }
+    public List<AdminReportResponse> reports(@RequestParam(required = false) String status) { return community.adminReports(status); }
 
     /** 같은 대상(글 하나 · 댓글 하나)의 접수 중 신고를 한꺼번에 처리 */
     @PatchMapping("/reports")

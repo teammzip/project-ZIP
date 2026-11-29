@@ -23,7 +23,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 2026-11-25 확인. 지도 화면에서 실행한 검색은 검색을 시작한 동네 위치에 연결됩니다. 위치가 바뀌면 이전 결과와 대기 표시를 지우고 진행 중인 요청을 취소합니다. [지도 화면](../../frontend/src/features/map/components/MapView.tsx) · [다른 기기에서 인증한 동네의 선택 순서](service-integrations.md#홈-날씨-위치)
 
-내 장소 리뷰는 `GET /api/places/reviews/mine`으로 조회하고, 저장 리스트 이름과 색은 `PATCH /api/me/place-lists/{listId}`로 변경합니다. 장소 리뷰의 사진은 지도 API의 리뷰·파일 업로드 계약을 따릅니다(2026-11-29 PR #162 확인). [내 리뷰 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java#L18) · [저장 리스트 수정](../../backend/src/main/java/com/zip/backend/map/MapController.java#L75) · [지도와 리뷰 API](../../frontend/API.md#9-지도-)
+내 장소 리뷰는 `GET /api/places/reviews/mine`으로 조회하고, 저장 리스트 이름과 색은 `PATCH /api/me/place-lists/{listId}`로 변경합니다. 장소 리뷰의 사진은 지도 API의 리뷰·파일 업로드 계약을 따릅니다(2026-11-29 PR #162 확인). [내 리뷰 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java#L18) · [저장 리스트 수정](../../backend/src/main/java/com/zip/backend/map/MapController.java#L75) · [저장 리스트 OpenAPI](../../backend/openapi.yaml#L1688) · [지도와 리뷰 API](../../frontend/API.md#9-지도-)
 
 2026-11-29 OCR 변경 대조에서 장소 리뷰는 `POST /api/files`로 올린 사진의 `photoIds`를 사용하고, 수기 신고서는 `/api/documents/reports/preview`에 사진을 보내 본문 텍스트를 받는 것으로 확인했습니다. 각 업로드의 형식과 한도는 해당 API 계약에 따릅니다. [장소 리뷰와 파일 API](../../frontend/API.md#9-지도-) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29)
 

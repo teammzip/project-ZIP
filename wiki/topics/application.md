@@ -14,7 +14,7 @@ ZIP의 프론트엔드는 React·TypeScript·Vite로 구성됩니다. 실제 서
 
 ## 시스템 구성
 
-운영에서는 화면과 API를 한 도메인에서 내보냅니다. 서버에 CORS 설정이 없고 refresh 쿠키가 같은 출처에서만 동작하기 때문입니다. 백엔드는 한 대만 띄웁니다. 예약 작업 3개(2026-11-28 쓰레기 배출 알림 제거)와 남용 방지 횟수가 서버 메모리에 있기 때문입니다. 지도 타일·주소 검색·날씨는 서버를 거치지 않고 브라우저가 직접 호출합니다(2026-11-27 코드 기준). [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [프론트 운영 빌드](../../frontend/README.md#운영-빌드) · [DB 관계도](../../db/README.md#관계도-erd)
+2026-11-29 로컬 `backend`의 `55e4d47` 기준입니다. 운영 구성에서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공합니다. 백엔드는 한 인스턴스로 운영하는 것을 전제로 합니다. 예약 작업 3개는 백엔드 프로세스에서 실행되며, 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. 지도 타일과 기본 주소 검색·날씨는 브라우저에서 호출합니다. 서버의 수기 신고서 인식은 OCR.space를 사용합니다. 배포 방식과 팀 DB 적용 상태는 [구현·검증 현황](project-status.md)에서 확인합니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [프론트 운영 빌드](../../frontend/README.md#운영-빌드) · [DB 관계도](../../db/README.md#관계도-erd) · [문서 인식 흐름](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 ```mermaid
 flowchart LR
@@ -33,6 +33,7 @@ flowchart LR
     Files[("업로드 폴더 ZIP_UPLOAD_DIR")]
     Kakao["카카오 로컬 API<br/>장소 검색 · 동네 인증"]
     Gemini["Google Gemini<br/>AI 대화 · 고지서 인식"]
+    OCR["OCR.space<br/>수기 신고서 인식"]
     Mail["메일 서버 SMTP<br/>인증 메일"]
     OAuth["Google · Naver · Kakao 로그인"]
     OSM["OpenStreetMap<br/>지도 타일 · Nominatim 주소 검색"]
@@ -46,6 +47,7 @@ flowchart LR
     Jobs --> DB
     App --> Kakao
     App --> Gemini
+    App --> OCR
     App --> Mail
     App <--> OAuth
     UI --> OSM
@@ -87,6 +89,7 @@ flowchart LR
 | 적용 완료 | 가계부 고지서·AI 수기 신고서 OCR 미리보기와 확정 | `/api/documents`는 미리보기 응답·확정 요청·저장 결과에 `record`를 사용합니다. 수기 신고서의 고지서 메모 조회·저장에는 `ReportMemo`와 `ReportWrite`를 사용합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) |
 | 적용 완료 | 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력 | [회원 목록·제재 이력 응답 DTO](community-operations.md#회원-목록제재-이력-응답-dto) |
 | 적용 완료 | 고객센터 문의 목록·등록·답변 응답 | [고객센터 문의 응답 DTO](community-operations.md#고객센터-문의-응답-dto) |
+| 적용 완료 | 관리자 게시글·댓글 신고 목록 | [신고 목록 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto) |
 
 2026-11-29 OCR 변경에서 공통 사진 입력은 원본을 미리 보여 주고 화면에 맞는 크기 안내를 표시합니다. 브라우저는 큰 신고서 사진을 줄인 뒤 전송합니다. 서버는 사진의 크기, MIME 타입, JPG·PNG 파일 시그니처를 확인한 다음 인식을 요청합니다. 고지서의 메모 조회·저장은 기존 `MemoService`를 사용하며, 고정 지출 화면에서 해당 고지서와 월을 선택한 상태로 AI를 열 수 있습니다. [사진 입력](../../frontend/src/features/documents/DocumentPhotoInput.tsx) · [브라우저 문서 API](../../frontend/src/features/documents/api.ts) · [서버 사진 검사](../../backend/src/main/java/com/zip/backend/documents/DocumentPhoto.java) · [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [공급자별 데이터 흐름과 파일 한도](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
@@ -100,7 +103,6 @@ flowchart LR
 
 | 우선순위 | 경계 | 함께 검증할 계약 |
 | --- | --- | --- |
-| 후속 | 관리자 게시글·댓글 신고 목록 | 신고 대상에 따라 `target.title` 또는 `target.text`를 반환합니다. 신고자와 삭제된 대상의 표시 정보도 응답 계약으로 확인합니다. [관리자 신고 응답](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L303) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts) |
 | 후속 | AI 대화의 고지서 인식·등록 결정 응답 | `reply`는 메시지 DTO를 사용합니다. 바깥 응답의 `draftId`·`preview`·`registered`는 고정된 항목이므로 별도 타입으로 표현할 수 있습니다. [AI 고지서 API](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [AI 화면의 고지서 입력](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) |
 | 선택 | 개인 정보 응답과 일정 분류·프리셋 응답 | `/api/me/profile-info`의 조회·수정은 동일한 네 필드를 반환하며 생년월일이 없으면 `null`입니다. 일정 본문 응답과 별개로 분류에는 기본 항목 배열이, 프리셋에는 분류 ID가 포함됩니다. [개인 정보 API](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoController.java#L29) · [일정 분류·프리셋 API](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java#L42) |
 
