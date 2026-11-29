@@ -679,3 +679,37 @@
 
 ## [2026-11-29] lint | 전체 점검 · 구현 현황 갱신
 - dev `8c44602`와 커밋 전 수정을 다시 점검했습니다. 백엔드 355 · 프론트 254 · DB 정적 검사 8 통과, 타입 검사 · 린트 0 · 운영 빌드에 데모 계정 흔적 0, 위키 · 루트 문서 링크 깨짐 0, 비밀값 검사 통과. 위키 누락 검사는 `MyInfo.tsx`를 근거로 건 [일정·알림](topics/calendar-notifications.md) · [배출표](topics/trash-schedules.md)를 후보로 표시했습니다. 두 문서는 알림 스위치 · 주소 검색 설명이라 이번 수정과 상관없고 내용도 현재 코드와 맞습니다. 11-28 ~ 29에 고친 내 정보 요약과 모바일 메뉴를 [구현·검증 현황](topics/project-status.md#구현해야-될-부분)에 추가했습니다.
+
+## [2026-11-29] record | AI API의 null 입력 확인
+
+- [AI 대화 응답 DTO](topics/service-integrations.md#ai-대화-응답-dto)에 선택 필드의 `null` 허용, 필수 필드와 본문 전체 `null`의 `400`, 빈 목록의 `[]`를 기록했습니다. 로그인 후 요청하는 로컬 MockMvc·H2 사례 2개가 통과했으며 Gemini는 모의 응답을 사용했습니다.
+
+## [2026-11-29] record | 가계부 고지서 확인 등록과 수기 신고서 OCR
+
+- 가계부에서 전기·가스·수도·관리비 사진을 읽어 필드를 수정한 뒤 미납 지출로 등록합니다. 메모에서 Document AI의 수기 인식 본문을 편집해 개인 초안을 저장합니다. [고정 지출](topics/fixed-expenses.md#가계부에서-고지서-등록) · [신고서 초안](topics/ledger-memos.md#수기-신고서-초안)
+- 모의 공급자 응답으로 Playwright 화면 시나리오 2개와 백엔드 관련 테스트 27개가 통과했습니다. 프론트 테스트 238개, 린트·빌드, DB 정적 검사 8개, 격리 MySQL에서 새 스키마와 기존 DB 업그레이드도 통과했습니다. 실제 프로세서 인증과 수기 견본 인식률은 [검증할 항목](topics/project-status.md#검증해야-될-부분)에 남겼습니다. [브라우저 테스트](../frontend/e2e/document-import.spec.ts) · [외부 연동 설정과 검증](topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+
+## [2026-11-29] record | AI 빈 질문 전송 차단
+
+- [AI 질문 전송 조건](topics/service-integrations.md#ai-대화-응답-dto)에 `null`·빈 문자열·공백 제출 차단, 사진 첨부 시 질문 필요, 수입·지출 요약의 주제명 전송을 반영했습니다.
+- 로컬 Chromium에서 빈 입력의 버튼·Enter·폼 제출을 차단하고 유효한 질문을 전송하는 시나리오가 통과했습니다. 직접 API로 요청한 빈 질문과 답변은 `400`을 반환했고, 메시지 저장과 Gemini 호출은 발생하지 않았습니다. 프론트 테스트·린트·빌드와 AI 통합 테스트 13개가 통과했습니다. [브라우저 테스트](../frontend/e2e/ai-message.spec.ts) · [API 통합 테스트](../backend/src/test/java/com/zip/backend/AiChatTests.java)
+
+## [2026-11-29] record | AI 화면에서 수기 신고서 등록·수정 검토
+
+- [AI 화면에서 수기 신고서 등록·수정 검토](topics/service-integrations.md#ai-화면에서-수기-신고서-등록수정-검토)에 기존 OCR·편집 화면의 재사용 범위와 별도 신고서 저장에 필요한 변경을 기록했습니다.
+
+## [2026-11-29] record | AI 화면의 사진만 보내기
+
+- 사용자의 요청에 따라 글 없이 보낸 사진에 같은 대화방의 최근 메시지와 사진을 참고해 답하도록 [AI 사진 대화](topics/service-integrations.md#ai-사진-대화)를 연결했습니다. ZIP 대화 기록에는 사진 대신 질문 문구와 답변을 저장합니다. 새 동작과 운영 정책 안내 문구의 차이를 기록했습니다.
+- Gemini 모의 응답을 사용한 AI·고지서 통합 테스트 34개와 사진 전송 Chromium 시나리오 1개가 통과했습니다. 프론트 테스트 241개, 린트·빌드와 OpenAPI의 JSON·multipart 필수 입력도 확인했습니다. [백엔드 테스트](../backend/src/test/java/com/zip/backend/AiChatTests.java) · [브라우저 테스트](../frontend/e2e/ai-message.spec.ts)
+
+## [2026-11-29] record | dev PR 161과 로컬 AI·OCR 병합 사전 점검
+
+- [PR #158](https://github.com/teammzip/project-ZIP/pull/158), [PR #159](https://github.com/teammzip/project-ZIP/pull/159), [PR #160](https://github.com/teammzip/project-ZIP/pull/160)은 GitHub `dev`에 반영돼 있습니다. [PR #161](https://github.com/teammzip/project-ZIP/pull/161)을 포함한 `86f6594`는 로컬 `backend` `2e7ac9e`의 후손입니다. 작업 트리의 수정 40개와 신규 19개를 기준으로 3방향 비교한 결과, 겹친 파일 9개 중 4개에서 충돌했습니다.
+- [AI 요청](../frontend/src/features/ai/api.ts)의 일반 질문 45초 제한과 로컬 사진 전송, [AI 고지서](../frontend/src/features/ai/components/BillPhotoQuestion.tsx)의 사진 압축과 로컬 질문 확인을 함께 살펴야 합니다. 문서 충돌은 이 로그의 양쪽 기록과 [구현·검증 현황](topics/project-status.md#구현해야-될-부분)의 대기 시간 설명입니다. [변경 기록](../CHANGELOG.md)은 자동 병합 후보이며 OCR `V5`·`V6` 파일 이력은 DB 영역에 추가할 항목입니다.
+- 현재 로컬에서 프론트 테스트 241개, 린트·타입 검사, DB 정적 검사 8개를 재실행해 통과했습니다. `dev` 기준 Second Brain 사전 점검에서 일정·커뮤니티·내 집 정보·지도·배출표 문서가 확인 대상으로 나왔습니다. [수기 신고서 편집 컴포넌트](../frontend/src/features/documents/ReportDocumentImport.tsx)는 현재 화면에서 사용하지 않으므로 [Playwright의 메모 화면 시나리오](../frontend/e2e/document-import.spec.ts)와 문서가 실제 진입 경로에 맞는지 확인해야 합니다. [외부 연동 검증 범위](topics/project-status.md#검증해야-될-부분)
+
+## [2026-11-29] record | dev PR 161과 AI·OCR 파일 충돌 해결
+
+- 로컬 `backend`를 `86f6594`로 fast-forward한 뒤 보관했던 AI·OCR 변경을 복원했습니다. [AI 전송](../frontend/src/features/ai/api.ts)은 텍스트와 사진 요청에 같은 45초 제한을 사용하고, [고지서 폼](../frontend/src/features/ai/components/BillPhotoQuestion.tsx)은 질문을 확인하고 고지서 사진을 줄인 뒤 같은 계정·세션에서 전송합니다. 양쪽 작업 기록과 신규 파일 19개를 보존했고, [변경 기록](../CHANGELOG.md#db)에 `V5`·`V6`를 추가했습니다.
+- 병합본에서 백엔드 AI·고지서·문서 OCR 관련 H2 테스트 40개, 프론트 테스트 259개, 린트·운영 빌드, DB 정적 검사 8개가 통과했습니다. Second Brain 사전 확인 대상 5개는 앞선 점검과 같습니다. 수기 신고서 화면 진입점과 Playwright, 사진 분석 운영 정책, 실제 제공자와 MySQL은 별도 확인 항목입니다. [구현·검증 현황](topics/project-status.md#검증해야-될-부분)

@@ -58,6 +58,10 @@
 
 일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. 홈 위젯은 회원이 지정한 본인 메모 최대 3개의 순서를 사용합니다. `ids: null`은 자동 선택, `ids: []`는 선택 항목 없음입니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
 
+### 수기 신고서 초안
+
+서버 모드에서 메모의 **수기 신고서 초안 만들기**를 사용합니다. 인식한 글은 제목과 본문을 편집하는 양식에서 원본 사진과 비교할 수 있습니다. 저장을 누르면 회원의 개인 메모가 생성됩니다. 웹의 저장 완료 링크로 열어 계속 편집할 수 있습니다. 제목 최대 60자와 본문 최대 5,000자의 기존 메모 제약을 사용합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+
 ### 메모 응답 DTO
 
 2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`는 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 응답은 기존 OpenAPI `Memo` 스키마를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI Memo](../../backend/openapi.yaml#L2839)

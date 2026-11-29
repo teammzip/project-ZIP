@@ -78,7 +78,7 @@ test('글쓰기 · 리뷰 · 고지서 사진은 크기 검사 전에 줄인다'
 test('AI 질문은 서버의 Gemini 대기(30초)보다 길게 기다린다', () => {
   const api = source('../src/features/ai/api.ts')
   assert.match(api, /AI_REPLY_TIMEOUT = 45_000/)
-  assert.match(api, /\/messages`, \{ text, topic \}, \{ timeout: AI_REPLY_TIMEOUT \}/)
+  assert.match(api, /\(path, body, \{ timeout: AI_REPLY_TIMEOUT \}\)/)
 })
 
 test('가짜 모드는 설문을 끝낼 때만 "처음 로그인 아님"을 저장한다 (로그인할 때 끄지 않음)', () => {

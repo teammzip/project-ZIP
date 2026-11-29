@@ -3,28 +3,6 @@ import { persist } from 'zustand/middleware'
 import { createAccountStorage } from '@/lib/accountStorage'
 import type { TopicSuggestion } from './topics'
 
-/* ---------- 첨부한 사진 (사진 화면 → AI 화면으로 넘김, 저장하지 않음) ---------- */
-
-type PhotoState = {
-  photoUrl: string | null
-  setPhoto: (file: File) => void
-  clearPhoto: () => void
-}
-
-export const usePhotoStore = create<PhotoState>((set, get) => ({
-  photoUrl: null,
-  setPhoto: (file) => {
-    const prev = get().photoUrl
-    if (prev) URL.revokeObjectURL(prev)
-    set({ photoUrl: URL.createObjectURL(file) })
-  },
-  clearPhoto: () => {
-    const prev = get().photoUrl
-    if (prev) URL.revokeObjectURL(prev)
-    set({ photoUrl: null })
-  },
-}))
-
 /* ---------- 홈 "AI와 대화" 대화 기록 (회원별 localStorage 'zip-ai-chat:user:<id>', 최근 40개) ---------- */
 
 /** 지출 요약 카드: 보낸 그때의 숫자를 담아 둠 */

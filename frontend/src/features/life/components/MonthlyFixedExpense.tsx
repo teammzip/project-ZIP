@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Card } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
+import { BillDocumentImport } from '@/features/documents/BillDocumentImport'
 import { LoanInterestCard } from '@/features/loan'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
@@ -36,6 +37,7 @@ export function MonthlyFixedExpense() {
   })
   const data = ready ? query.data : undefined
   const contractBlocked = !!(data?.contractPeriod?.outside || data?.contractPeriod?.currentOutside)
+  const canRecord = !!data && !query.isError && !contractBlocked
   const items = [...(data?.housingItems ?? []), ...(data?.items ?? [])]
   const housingIds = new Set(data?.housingItems?.map((item) => item.id) ?? [])
   const total = items.reduce((sum, b) => sum + b.amount, 0)
@@ -124,7 +126,12 @@ export function MonthlyFixedExpense() {
     </Card>
     {data?.contractKind === 'jeonse' && <LoanInterestCard key={sessionKey} />}
     <Card title="고정 지출 기록하기">
-      {data && !!sessionKey && !!userId && !query.isError && !contractBlocked ? <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}`} month={month} timeZone={timeZone} /> : <p className={common.note}>현재 날짜와 조회 월이 모두 계약 기간 안이어야 직접 기록할 수 있어요.</p>}
+      <div className={common.stack}>
+        {!!sessionKey && !!userId && <BillDocumentImport key={`${userId}:${sessionKey}`} month={month} currentMonth={currentMonth}
+          timeZone={timeZone} canImport={canRecord} onRegistered={choose} />}
+        {canRecord && !!sessionKey && !!userId ? <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}`} month={month} timeZone={timeZone} />
+          : <p className={common.note}>현재 날짜와 조회 월이 모두 계약 기간 안이어야 직접 기록할 수 있어요.</p>}
+      </div>
       <p className={common.note}>선택한 달의 고정 지출을 기록해요. 등록된 기록만 수정할 수 있어요.</p>
     </Card>
   </div>

@@ -184,9 +184,10 @@ export function ChatModal({ open, onClose, opening, ctx }: Props) {
     if (!guideOpen) body.current?.scrollTo({ top: body.current.scrollHeight })
   }, [msgs, busy, open, guideOpen])
 
+  const canSend = !busy && !!chatMessageText(topic, text)
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (busy || (!text.trim() && !summarySelected)) return
+    if (!canSend) return
     send(text, topic)
     if (summarySelected) setTopic(null)
     setText('')
@@ -227,7 +228,7 @@ export function ChatModal({ open, onClose, opening, ctx }: Props) {
         {topic && <SelectedTopicChip topic={topic} onClear={() => setTopic(null)} />}
         <form className={styles.chatForm} onSubmit={submit}>
           <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={80} placeholder={summarySelected ? '보내기를 눌러 수입 대비 지출을 확인하세요' : topic?.input?.placeholder ?? '궁금한 키워드나 질문을 입력하세요'} aria-label={topic?.input?.label ?? 'AI에게 보낼 메시지'} autoComplete="off" disabled={summarySelected} />
-          <Button type="submit" disabled={busy || (!text.trim() && !summarySelected)}>
+          <Button type="submit" disabled={!canSend}>
             보내기
           </Button>
         </form>

@@ -62,17 +62,27 @@ const AI_UNREACHABLE: AiAnswer = { text: 'AI 서버에 연결하지 못했어요
 /** 서버의 AI 에게 묻기. 질문과 답이 대화방에 저장됨.
  * null 은 모의 API 모드에서만 돌려줘서 데모 답변을 씀. 서버 모드에서 서버에 닿지 못하면(서버 꺼짐 · 대화방을 못 만듦 · 빈 답)
  * 데모 답변으로 바꾸지 않고 연결 실패 안내를 돌려줌 (실제 AI 답처럼 보이는 가짜 답을 막기 위해) */
-export async function askAi(conversationId: string | null, text: string, topic?: string): Promise<AiAnswer | null> {
-  if (isMockApi) return null
+export async function askAi(conversationId: string | null, text: string, topic?: string, photo?: File): Promise<AiAnswer | null> {
+  if (!text?.trim() && !photo) return { text: '질문을 입력해 주세요.', kind: 'unavailable' }
+  if (isMockApi) return photo ? { text: '사진 분석은 서버에 연결했을 때 사용할 수 있어요.', kind: 'unavailable' } : null
   if (!conversationId) return AI_UNREACHABLE
   try {
-    // 서버는 Gemini 답을 최대 30초 기다려요(GeminiClient). 기본 10초로 끊으면 화면만 실패하고 서버는 답 저장 · 질문 횟수 차감까지 해서, 서버보다 길게 기다림
-    const { data } = await apiClient.post<{ reply: { text: string } }>(`/ai/conversations/${conversationId}/messages`, { text, topic }, { timeout: AI_REPLY_TIMEOUT })
+    const path = `/ai/conversations/${conversationId}/messages`
+    let body: { text: string; topic?: string } | FormData = { text, topic }
+    if (photo) {
+      body = new FormData()
+      body.append('photo', photo)
+      if (text?.trim()) body.append('text', text)
+      if (topic) body.append('topic', topic)
+    }
+    // Gemini 응답을 기다리는 서버보다 먼저 화면 요청이 끊기지 않도록 합니다.
+    const { data } = await apiClient.post<{ reply: { text: string } }>(path, body, { timeout: AI_REPLY_TIMEOUT })
     return data.reply?.text ? { text: data.reply.text, kind: 'reply' } : AI_UNREACHABLE
   } catch (error) {
     if (axios.isAxiosError<{ message?: string; code?: string }>(error)) {
       const status = error.response?.status
       const { message, code } = error.response?.data ?? {}
+      if (photo && (status === 400 || status === 413) && message) return { text: message, kind: 'unavailable' }
       if (status === 503 && code === 'AI_QUOTA') {
         return { text: message ?? 'AI 사용량을 모두 썼어요. 잠시 뒤 다시 시도해 주세요.', kind: 'gemini-quota' }
       }
@@ -85,7 +95,7 @@ export async function askAi(conversationId: string | null, text: string, topic?:
 
 /** 앱이 직접 답한 질문·답(정해진 분야 · 지출 요약 카드 · 데모 답변)도 같은 대화방에 저장. 실패해도 대화는 계속됨 */
 export async function recordExchange(conversationId: string | null, text: string, reply: string, card?: ExchangeCard): Promise<void> {
-  if (isMockApi || !conversationId || !text.trim() || !reply.trim()) return
+  if (isMockApi || !conversationId || !text?.trim() || !reply?.trim()) return
   try {
     await apiClient.post(`/ai/conversations/${conversationId}/exchanges`, { text, reply, card })
   } catch {

@@ -9,15 +9,19 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
 })
 
-function askWithPost(post, { conversationId = '42', isMockApi = false } = {}) {
+function loadApi(post, isMockApi = false) {
   const exports = {}
   const modules = {
     axios: { isAxiosError: (error) => error?.isAxiosError === true },
     '@/features/auth/api': { isMockApi },
     '@/lib/apiClient': { apiClient: { post } },
   }
-  vm.runInNewContext(outputText, { exports, require: (name) => modules[name] })
-  return exports.askAi(conversationId, '질문', 'qna')
+  vm.runInNewContext(outputText, { exports, FormData, require: (name) => modules[name] })
+  return exports
+}
+
+function askWithPost(post, { conversationId = '42', isMockApi = false } = {}) {
+  return loadApi(post, isMockApi).askAi(conversationId, '질문', 'qna')
 }
 
 const UNREACHABLE = 'AI 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
@@ -40,8 +44,13 @@ test('개인 한도와 서비스 오류는 버튼 없이 해당 안내를 반환
   }
 })
 
-test('정상 답변과 통신 실패를 구분한다', async () => {
-  const answer = await askWithPost(async () => ({ data: { reply: { text: '정상 답변' } } }))
+test('일반 질문도 45초 동안 기다리고 정상 답변을 반환한다', async () => {
+  const answer = await askWithPost(async (path, body, options) => {
+    assert.equal(path, '/ai/conversations/42/messages')
+    assert.equal(body.text, '질문')
+    assert.equal(options.timeout, 45_000)
+    return { data: { reply: { text: '정상 답변' } } }
+  })
   assert.equal(answer.kind, 'reply')
   assert.equal(answer.text, '정상 답변')
 })
@@ -64,4 +73,28 @@ test('모의 API 모드에서만 null 을 돌려줘서 데모 답변을 쓴다',
   const neverCalled = async () => { throw new Error('모의 모드는 서버에 요청하지 않아야 함') }
   assert.equal(await askWithPost(neverCalled, { isMockApi: true }), null)
   assert.equal(await askWithPost(neverCalled, { isMockApi: true, conversationId: null }), null)
+})
+
+test('null, 빈 문자열, 공백 질문과 답변은 서버에 전송하지 않는다', async () => {
+  const requests = []
+  const { askAi, recordExchange } = loadApi(async (...args) => requests.push(args))
+  for (const invalid of [null, '', ' \t\n ']) {
+    assert.equal((await askAi('42', invalid)).text, '질문을 입력해 주세요.')
+    await recordExchange('42', invalid, '답변')
+    await recordExchange('42', '질문', invalid)
+  }
+  assert.equal(requests.length, 0)
+})
+
+test('첨부한 사진은 질문이 없어도 같은 대화에 multipart로 보낸다', async () => {
+  const { askAi } = loadApi(async (path, body, config) => {
+    assert.equal(path, '/ai/conversations/42/messages')
+    assert.equal(body.get('photo').name, 'sample.png')
+    assert.equal(body.get('text'), null)
+    assert.equal(body.get('topic'), 'clean')
+    assert.equal(config.timeout, 45_000)
+    return { data: { reply: { text: '사진을 확인했어요.' } } }
+  })
+  const result = await askAi('42', '  ', 'clean', new File(['photo'], 'sample.png', { type: 'image/png' }))
+  assert.equal(result.kind, 'reply')
 })

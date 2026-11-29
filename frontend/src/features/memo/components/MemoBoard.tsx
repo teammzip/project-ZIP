@@ -48,7 +48,7 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
   // PC 는 고른 메모가 없으면 맨 위 메모를 바로 보여 줌, 모바일은 목록부터
   const current = editableLedgerMemoId
     ? memos.find((m) => String(m.id) === editableLedgerMemoId)
-    : sorted.find((m) => m.id === asked) ?? (isMobile ? undefined : sorted[0])
+    : memos.find((m) => m.id === asked) ?? (isMobile ? undefined : sorted[0])
   const open = (id: number | null) => {
     const next = new URLSearchParams(params)
     if (id) next.set('id', String(id)); else next.delete('id')

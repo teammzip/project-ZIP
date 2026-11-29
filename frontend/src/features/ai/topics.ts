@@ -93,16 +93,14 @@ export const TOPICS: Topic[] = [
 
 export const topicById = (id: string | null | undefined) => TOPICS.find((t) => t.id === id) ?? null
 
-export function chatMessageText(topic: Topic | null, input: string) {
+export function chatMessageText(topic: Topic | null, input: string | null) {
   if (topic?.id === 'guide') return ''
-  return input.trim() || (topic?.id === 'summary' ? topic.name : '')
+  return input?.trim() || (topic?.id === 'summary' ? topic.name : '')
 }
 
 export function usesAiReply(topic: Topic | null) {
   return !topic || !['guide', 'nearby', 'landlord', 'summary'].includes(topic.id)
 }
-
-export const PHOTO_NOTE = '\n\n📷 지금은 데모 버전이라 사진 내용을 직접 분석하지는 못해요. 실제 AI를 연결하면 사진을 함께 보내 더 정확히 답해드려요.'
 
 /* ---------- 홈 "AI와 대화" 모달용 ---------- */
 

@@ -23,6 +23,7 @@ function setup(search = new URLSearchParams()) {
     if (name === 'react-router-dom') return { useSearchParams: () => [search, (value) => { search = value }] }
     if (name === '@tanstack/react-query') return { useQuery: (options) => { queryOptions = options; return { ...result, refetch: () => {} } } }
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: { id: 'a' }, sessionKey: 'test-session' }) }
+    if (name === '@/features/documents/BillDocumentImport') return { BillDocumentImport: () => React.createElement('button', null, '고지서 가져오기') }
     if (name === '@/features/loan') return { LoanInterestCard: () => React.createElement('p', null, '전세 대출 이자 설정') }
     if (name === '../useLocalMonth') return { useLocalMonth: () => ({ currentMonth, timeZone: clockZone }) }
     if (name === '../useBillingTimeZone') return { useBillingTimeZone: () => resolution }

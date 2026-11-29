@@ -1,0 +1,16 @@
+.picker {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.picker input {
+  max-width: 100%;
+}
+
+.preview {
+  display: block;
+  max-width: 100%;
+  max-height: 13rem;
+  object-fit: contain;
+}

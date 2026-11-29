@@ -1,15 +1,19 @@
 package com.zip.backend.ai;
 
+import com.zip.backend.documents.DocumentPhoto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 /** AI chat with saved conversations (frontend/API.md section 8). Logged-in users only, and only their own conversations. */
 @RestController
@@ -29,7 +33,7 @@ public class AiController {
     private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     @GetMapping("/api/ai/conversations")
-    public List<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String entryPoint) {
+    public List<AiConversationResponse> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String entryPoint) {
         return ai.list(userId(jwt), entryPoint);
     }
 
@@ -40,19 +44,26 @@ public class AiController {
     }
 
     @GetMapping("/api/ai/conversations/{id}/messages")
-    public List<Map<String, Object>> messages(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+    public List<AiMessageResponse> messages(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         return ai.messages(userId(jwt), id);
     }
 
     /** Ask the AI: saves the question and the answer, returns { user, reply }. */
-    @PostMapping("/api/ai/conversations/{id}/messages")
-    public Map<String, Object> ask(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody AskRequest request) {
+    @PostMapping(value = "/api/ai/conversations/{id}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public AiMessageResponse.Exchange ask(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody AskRequest request) {
         return ai.ask(userId(jwt), id, request.text(), request.topic());
+    }
+
+    @PostMapping(value = "/api/ai/conversations/{id}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public AiMessageResponse.Exchange askPhoto(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
+        @RequestParam MultipartFile photo, @RequestParam(required = false) @Size(max = 2000) String text,
+        @RequestParam(required = false) @Size(max = 20) String topic) throws IOException {
+        return ai.askPhoto(userId(jwt), id, text, topic, DocumentPhoto.read(photo));
     }
 
     /** Save an exchange the app answered itself (fixed topics, spend summary card, demo answer). */
     @PostMapping("/api/ai/conversations/{id}/exchanges")
-    public Map<String, Object> record(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody RecordRequest request) {
+    public AiMessageResponse.Exchange record(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody RecordRequest request) {
         var card = request.card() == null ? null : new AiService.CardInput(request.card().type(), request.card().data());
         return ai.record(userId(jwt), id, request.text(), request.reply(), card);
     }

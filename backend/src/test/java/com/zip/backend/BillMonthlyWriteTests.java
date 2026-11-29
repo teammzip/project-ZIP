@@ -130,7 +130,9 @@ class BillMonthlyWriteTests {
     MockMultipartFile photo() { return new MockMultipartFile("photo","bill.png","image/png",new byte[]{(byte)137,80,78,71,13,10,26,10,0}); }
     String analyze(MockMultipartFile file) throws Exception {
         String response=mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(file).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.preview.amount").value(42000)).andReturn().getResponse().getContentAsString();
+            .andExpect(status().isOk()).andExpect(jsonPath("$.preview.amount").value(42000))
+            .andExpect(jsonPath("$.reply.role").value("ASSISTANT")).andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath())
+            .andReturn().getResponse().getContentAsString();
         return tools.jackson.databind.json.JsonMapper.builder().build().readTree(response).path("draftId").asText();
     }
     org.springframework.test.web.servlet.ResultActions decide(String id,boolean register) throws Exception {
@@ -143,6 +145,7 @@ class BillMonthlyWriteTests {
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
         assertEquals("PENDING",jdbc.queryForObject("SELECT state FROM bill_photo_drafts WHERE id=?",String.class,id));
         decide(id,true).andExpect(status().isOk()).andExpect(jsonPath("$.registered").value(true))
+            .andExpect(jsonPath("$.reply.card.type").value("LINK"))
             .andExpect(jsonPath("$.reply.card.data.bill.id").isString())
             .andExpect(jsonPath("$.reply.card.data.bill.amount").value(42000))
             .andExpect(jsonPath("$.reply.card.data.bill.paidAt").hasJsonPath());
@@ -154,7 +157,8 @@ class BillMonthlyWriteTests {
     @Test void cancellationExpiryAndWrongTopicDoNotRegister() throws Exception {
         when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
         var cancelled=analyze(photo());
-        decide(cancelled,false).andExpect(status().isOk()).andExpect(jsonPath("$.registered").value(false));
+        decide(cancelled,false).andExpect(status().isOk()).andExpect(jsonPath("$.registered").value(false))
+            .andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath());
         decide(cancelled,true).andExpect(status().isConflict());
         var expired=analyze(photo());
         jdbc.update("UPDATE bill_photo_drafts SET expires_at=? WHERE id=?",java.sql.Timestamp.from(Instant.now().minusSeconds(1)),expired);
