@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.stream.IntStream;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ class ModerationIntegrationTests {
         String member = token("member01");
         call(member, get("/api/admin/stats"), null).andExpect(status().isForbidden());
         call(member, get("/api/admin/members"), null).andExpect(status().isForbidden());
+        call(member, post("/api/admin/members/lookup"), "{\"nicknames\":[\"요리왕\"]}").andExpect(status().isForbidden());
         call(member, get("/api/admin/members/1/sanctions"), null).andExpect(status().isForbidden());
         call(member, post("/api/admin/members/2/sanctions"), "{\"type\":\"WARNING\",\"reason\":\"x\"}").andExpect(status().isForbidden());
     }
@@ -75,6 +77,47 @@ class ModerationIntegrationTests {
                 """, JsonCompareMode.STRICT));
         call(admin, get("/api/admin/members").param("q", "소셜회원").param("page", "1"), null)
             .andExpect(status().isOk()).andExpect(content().json("{\"items\":[],\"hasNext\":false}", JsonCompareMode.STRICT));
+    }
+
+    @Test void memberPagesAndSearchCanReachBeyondTheFirstThousand() throws Exception {
+        jdbc.batchUpdate("INSERT INTO users (id, login_id, nickname, created_at) VALUES (?, ?, ?, ?)",
+            IntStream.rangeClosed(100, 1100).mapToObj(id -> new Object[] {
+                id, "paging" + id, "회원" + id, Timestamp.from(Instant.parse("2026-01-01T00:00:00Z"))
+            }).toList());
+
+        call(admin, get("/api/admin/members").param("q", "paging").param("sort", "joined"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(50))
+            .andExpect(jsonPath("$.items[0].id").value("1100"))
+            .andExpect(jsonPath("$.items[49].id").value("1051"))
+            .andExpect(jsonPath("$.hasNext").value(true));
+        call(admin, get("/api/admin/members").param("q", "paging").param("sort", "joined").param("page", "20"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value("100"))
+            .andExpect(jsonPath("$.hasNext").value(false));
+        call(admin, get("/api/admin/members").param("q", "회원100").param("sort", "activity"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value("100"));
+    }
+
+    @Test void suspensionFiltersKeepTemporaryAndPermanentMembersSeparate() throws Exception {
+        call(admin, post("/api/admin/members/1/sanctions"), "{\"type\":\"SUSPEND\",\"days\":3,\"reason\":\"도배\"}").andExpect(status().isOk());
+        call(admin, post("/api/admin/members/2/sanctions"), "{\"type\":\"SUSPEND\",\"days\":1,\"reason\":\"도배\"}").andExpect(status().isOk());
+        call(admin, post("/api/admin/members/2/sanctions"), "{\"type\":\"BAN\",\"reason\":\"광고\"}").andExpect(status().isOk());
+        call(admin, post("/api/admin/members/1/sanctions"), "{\"type\":\"WARNING\",\"reason\":\"욕설\"}").andExpect(status().isOk());
+
+        call(admin, get("/api/admin/members").param("status", "TEMPORARY").param("minBans", "1").param("minWarns", "1"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value("1"));
+        call(admin, get("/api/admin/members").param("status", "PERMANENT"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value("2"));
+        call(admin, get("/api/admin/members").param("status", "SUSPENDED").param("sort", "bans"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[*].id", Matchers.contains("2", "1")));
+        call(admin, post("/api/admin/members/lookup"), "{\"nicknames\":[\"요리왕\",\"요리\",\"운영자\"]}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value("2")).andExpect(jsonPath("$[0].permanent").value(true));
+        call(admin, delete("/api/admin/members/1/sanctions/active"), null).andExpect(status().isOk());
+        call(admin, get("/api/admin/members").param("status", "TEMPORARY"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
     }
 
     @Test void administratorAndPersonalSanctionHistoryHaveTheirOwnFields() throws Exception {

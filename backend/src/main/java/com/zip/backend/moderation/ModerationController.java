@@ -22,6 +22,7 @@ public class ModerationController {
 
     public record UnbanInput(String reason) {}
     public record SeenInput(List<String> ids) {}
+    public record MemberLookup(List<String> nicknames) {}
 
     @GetMapping("/api/admin/stats")
     public Map<String, Object> stats() { return moderation.stats(); }
@@ -31,6 +32,11 @@ public class ModerationController {
         @RequestParam(required = false) Integer minBans, @RequestParam(required = false) Integer minWarns,
         @RequestParam(required = false) String sort, @RequestParam(defaultValue = "0") int page) {
         return moderation.members(q, status, minBans, minWarns, sort, page);
+    }
+
+    @PostMapping("/api/admin/members/lookup")
+    public List<Member> lookup(@RequestBody MemberLookup input) {
+        return moderation.lookup(input.nicknames());
     }
 
     @GetMapping("/api/admin/members/{id}/sanctions")

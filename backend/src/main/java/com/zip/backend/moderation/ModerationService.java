@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ModerationService {
     static final int PAGE_SIZE = 50;
+    private static final Set<String> MEMBER_STATES = Set.of("ACTIVE", "SUSPENDED", "TEMPORARY", "PERMANENT");
     private static final Set<Integer> SUSPEND_DAYS = Set.of(1, 3, 5, 10);
     private static final Set<String> SORTS = Set.of("activity", "bans", "warns", "joined");
     private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
@@ -49,13 +50,22 @@ public class ModerationService {
         var keyword = q == null || q.isBlank() ? null : q.trim();
         if (keyword != null && keyword.length() > 30) throw new ApiException(400, "검색어는 30자 이내로 입력해 주세요.");
         var state = status == null || status.isBlank() ? null : status;
-        if (state != null && !Set.of("ACTIVE", "SUSPENDED").contains(state)) throw new ApiException(400, "status 는 ACTIVE 또는 SUSPENDED 예요.");
+        if (state != null && !MEMBER_STATES.contains(state)) throw new ApiException(400, "회원 상태를 확인해 주세요.");
         var order = sort == null || sort.isBlank() ? "activity" : sort;
         if (!SORTS.contains(order)) throw new ApiException(400, "sort 는 activity, bans, warns, joined 중 하나예요.");
         int bans = minBans == null ? 0 : minBans, warns = minWarns == null ? 0 : minWarns;
         if (bans < 0 || warns < 0 || bans > 1000 || warns > 1000 || page < 0 || page > 10_000) throw new ApiException(400, "조건을 확인해 주세요.");
         var rows = repository.members(clock.instant(), keyword, state, bans, warns, order, PAGE_SIZE + 1, page * PAGE_SIZE);
         return new MemberPage(rows.stream().limit(PAGE_SIZE).map(ModerationService::member).toList(), rows.size() > PAGE_SIZE);
+    }
+
+    public List<Member> lookup(List<String> nicknames) {
+        if (nicknames == null || nicknames.size() > 100
+            || nicknames.stream().anyMatch(nick -> nick == null || nick.isBlank() || nick.length() > 24)) {
+            throw new ApiException(400, "닉네임을 한 번에 100개까지 조회할 수 있어요.");
+        }
+        if (nicknames.isEmpty()) return List.of();
+        return repository.membersByNickname(clock.instant(), nicknames).stream().map(ModerationService::member).toList();
     }
 
     public List<AdminSanction> sanctions(String memberId) {

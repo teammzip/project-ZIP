@@ -33,7 +33,7 @@ type Props = {
   resolve: (match: (r: Report) => boolean, status: 'HIDDEN' | 'DISMISSED') => void
   records: Record<string, BanRecord>
   /** 삭제 창 (경고도 줄지 고르기) */
-  onDelete: (title: string, msg: string, author: string, doDelete: (reason?: string) => void) => void
+  onDelete: (title: string, msg: string, author: string, doDelete: (reason?: string) => void, staff?: boolean, ownerId?: string) => void
   removePost: (id: number, reason?: string) => void
   removeComment: (id: number, index: number, reason?: string) => void
 }
@@ -73,8 +73,11 @@ export function AdminReports({ posts, reports, resolve, records, onDelete, remov
   const remove = (g: Group) => {
     if (!g.post) return
     const post = g.post
-    if (g.type === 'POST') onDelete('글 삭제', `"${post.title}" 글을 삭제할까요? 댓글도 함께 사라지고 되돌릴 수 없어요.`, g.author, (reason) => removePost(post.id, reason))
-    else onDelete('댓글 삭제', `"${g.text}" 댓글을 삭제할까요? 되돌릴 수 없어요.`, g.author, (reason) => removeComment(post.id, g.commentIndex, reason))
+    if (g.type === 'POST') onDelete('글 삭제', `"${post.title}" 글을 삭제할까요? 댓글도 함께 사라지고 되돌릴 수 없어요.`, post.author, (reason) => removePost(post.id, reason), undefined, post.ownerId)
+    else {
+      const comment = post.comments[g.commentIndex]
+      if (comment) onDelete('댓글 삭제', `"${g.text}" 댓글을 삭제할까요? 되돌릴 수 없어요.`, comment.author, (reason) => removeComment(post.id, g.commentIndex, reason), comment.staff, comment.ownerId)
+    }
   }
 
   return (
@@ -98,7 +101,8 @@ export function AdminReports({ posts, reports, resolve, records, onDelete, remov
 
       <div className={styles.reportList}>
         {list.map((g) => {
-          const rec = records[g.author]
+          const author = g.type === 'POST' ? g.post?.author : g.post?.comments[g.commentIndex]?.author
+          const rec = records[author ?? g.author]
           const reasons = Object.entries(
             g.reports.reduce<Record<string, number>>((acc, r) => {
               acc[r.reason] = (acc[r.reason] ?? 0) + 1
