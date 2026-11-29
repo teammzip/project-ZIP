@@ -310,7 +310,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | GET `/api/admin/support/inquiries` | 관리자: 전체 문의 (답변 대기부터, 최대 500개) |
 | POST `/api/admin/support/inquiries/{id}/answer` | 관리자: `{ content }` 답변(3,000자). 문의당 하나라 이미 답변이 있으면 409, 없는 문의 404 |
 
-- 응답 모양: `{ id, userId, nickname, category, title, content, createdAt, answer: { content, createdAt } | null }` (화면의 `Inquiry` 와 같음).
+- 네 API의 문의 응답은 [`InquiryResponse`](src/main/java/com/zip/backend/support/InquiryResponse.java)를 사용합니다. 화면의 `Inquiry`와 필드가 같고, 답변 대기 중에는 `answer: null`을 보냅니다. 목록은 배열을, 등록(`201`)과 답변(`200`)은 문의 한 건을 반환합니다.
 - 답변은 `answered_at IS NULL` 일 때만 저장해서, 두 관리자가 동시에 답해도 먼저 단 답변을 덮어쓰지 않아요. `answered_by` 에 답변한 관리자가 남아요.
 - **검증**: `SupportIntegrationTests` 4개 + 격리 MySQL 에서 실제 백엔드로 한글 유형(ENUM) 5개 저장 · 권한 · 답변 한 번만 확인.
 

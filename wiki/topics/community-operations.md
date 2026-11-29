@@ -224,6 +224,12 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 권한 분리, 관리자 처리와 사용자 알림은 커뮤니티·회원 제재·문의·공지 통합 테스트에 다뤄져 있습니다. 실제 환경별 검증은 [구현·검증 현황](project-status.md#검증된-부분)을 참고하세요. [커뮤니티 관리 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [회원 제재 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java) · [문의 테스트](../../backend/src/test/java/com/zip/backend/support/SupportIntegrationTests.java) · [공지 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
 
+### 고객센터 문의 응답 DTO
+
+2026-11-29에 회원의 내 문의 목록·등록과 관리자의 전체 문의 목록·답변에 `InquiryResponse`를 적용했습니다. 두 목록은 배열을, 문의 등록은 `201`과 등록한 문의, 답변은 `200`과 답변을 붙인 문의를 반환합니다. 문의 번호와 회원 번호는 문자열이고 작성·답변 시각은 UTC ISO 8601 문자열입니다. 답변 전에는 `answer: null`, 답변 후에는 `answer`에 `content`와 `createdAt`을 보냅니다. 기존 OpenAPI `Inquiry` 스키마와 프론트 `Inquiry` 타입이 이 필드를 사용합니다. [문의 DTO](../../backend/src/main/java/com/zip/backend/support/InquiryResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/support/SupportController.java) · [OpenAPI](../../backend/openapi.yaml) · [고객센터 API](../../frontend/API.md#13-고객센터-) · [프론트 응답 타입](../../frontend/src/features/support/store.ts)
+
+DTO 적용 전후에 H2의 문의·알림 통합 테스트 10개가 통과했습니다. 문의 등록·답변 응답을 회원 목록의 전체 JSON과 비교하고 관리자 목록의 답변 대기 우선 정렬, 본인 조회 권한, 중복 답변 차단과 회원 알림을 확인했습니다. 프론트의 모의 고객센터 저장 테스트 3개도 통과했습니다. [문의 통합 테스트](../../backend/src/test/java/com/zip/backend/support/SupportIntegrationTests.java) · [알림 통합 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java) · [프론트 저장 테스트](../../frontend/tests/support-store.test.mjs)
+
 ### 회원 목록·제재 이력 응답 DTO
 
 2026-11-29에 관리자 회원 목록은 `ModerationResponse.MemberPage`로 바꿨습니다. 50명씩 `items`·`hasNext`를 반환하고, 각 회원과 제재 등록·해제 결과는 같은 `Member`를 사용합니다. 문자열 ID·가입 방식과 아이디·가입일·정지 종료 시각이 없을 때의 명시적 `null`을 보존합니다. 검색·정렬·페이지 처리와 제재 저장 경로는 기존 서비스를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [관리자 화면 조회](../../frontend/src/features/moderation/adminModeration.ts)
