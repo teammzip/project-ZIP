@@ -864,3 +864,8 @@
 
 - 서버 모드에서는 내 집 정보에서 저장한 계약 관리비가 가계부에 반영되고, 가계부의 납부 완료·취소는 월별 기록에 반영됩니다. 가계부에서 수동 등록한 관리비는 별도 지출로 유지되며, 내 집 정보 저장에서 이름과 분류가 같은 활성 항목을 연결하는 조건을 확인했습니다. [계약 관리비 저장 경계](topics/home-info.md#계약-관리비-저장-경계)
 - 위 동작을 확인한 임시 API 시나리오 3개를 포함해 H2 테스트 56개와 프론트 테스트 34개가 통과했습니다. [내 집 정보 API 테스트](../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [월별 등록·수정 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [월별 고정 지출 화면 테스트](../frontend/tests/monthly-bills-view.test.mjs)
+
+## [2026-11-30] record | 가계부 수정 대상 조회 통합
+
+- `ea81f45` 기준으로 수입·기타 지출 수정의 대상 거래 확인과 기존 메모 조회를 통합했습니다. 본인 소유 거래의 메모가 SQL `NULL`인 경우와 거래 없음·다른 회원 소유의 `404`를 통합 테스트에 추가했습니다. [가계부 저장 트랜잭션](topics/ledger-memos.md#가계부-저장-트랜잭션)
+- 변경 전후 격리 H2의 JDBC 로그에서 본인 기록 수정의 대상 거래 SELECT가 두 번에서 한 번으로 줄었습니다. 가계부 21개와 월급 8개가 격리 복사본과 현재 작업 트리에서 각각 통과했습니다. 기존 메모 연결 롤백·동시 저장 검증도 포함했습니다. [가계부 통합 테스트](../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java) · [월급 통합 테스트](../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)

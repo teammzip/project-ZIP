@@ -147,11 +147,13 @@ public class LedgerService {
             throw new ApiException(409, "자동 등록 월급은 계정·설정의 수입 정보에서 변경해 주세요.");
         }
         String table = in ? "incomes" : "expenses";
-        if (id != null && jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE id=? AND user_id=?", Integer.class, id, user) == 0) {
-            throw new ApiException(404, "기록을 찾을 수 없어요.");
+        String beforeMemo = null;
+        if (id != null) {
+            var existingMemos = jdbc.queryForList("SELECT memo FROM " + table + " WHERE id=? AND user_id=?",
+                String.class, id, user);
+            if (existingMemos.isEmpty()) throw new ApiException(404, "기록을 찾을 수 없어요.");
+            beforeMemo = existingMemos.get(0);
         }
-        String beforeMemo = id == null ? null
-            : jdbc.queryForObject("SELECT memo FROM " + table + " WHERE id=? AND user_id=?", String.class, id, user);
         long category = categories.resolveCategoryId(in ? "INCOME" : "EXPENSE", ledgerSalary ? "월급" : cat);
         String dateColumn = in ? "income_date" : "expense_date";
         var args = new ArrayList<Object>(List.of(category, amount, java.sql.Date.valueOf(date), memoText));

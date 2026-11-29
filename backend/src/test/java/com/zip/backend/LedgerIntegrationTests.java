@@ -153,6 +153,37 @@ class LedgerIntegrationTests {
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM expenses",Integer.class));
     }
 
+    @Test void editDistinguishesNullMemoFromMissingOrUnownedRecord() throws Exception {
+        for (String kind : List.of("income", "spend")) {
+            boolean income = kind.equals("income");
+            String table = income ? "incomes" : "expenses";
+            String path = "/api/ledger/" + kind;
+            String category = income ? "용돈" : "식비";
+            String incomeType = income ? "other" : null;
+            mvc.perform(post(path).param("timeZone", "UTC").header("Authorization", "Bearer " + token)
+                .contentType("application/json").content(body(1000, category, incomeType)))
+                .andExpect(status().isCreated());
+            long id = jdbc.queryForObject("SELECT id FROM " + table, Long.class);
+            jdbc.update("UPDATE " + table + " SET memo=NULL WHERE id=?", id);
+
+            String edit = body(2000, category, incomeType).replace("검증", "");
+            for (var invalid : List.of(put(path + "/" + id).header("Authorization", "Bearer " + other),
+                                       put(path + "/" + (id + 1)).header("Authorization", "Bearer " + token))) {
+                mvc.perform(invalid.param("timeZone", "UTC").contentType("application/json").content(edit))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("기록을 찾을 수 없어요."));
+            }
+            assertEquals(1000L, jdbc.queryForObject("SELECT amount FROM " + table + " WHERE id=?", Long.class, id));
+            assertNull(jdbc.queryForObject("SELECT memo FROM " + table + " WHERE id=?", String.class, id));
+
+            mvc.perform(put(path + "/" + id).param("timeZone", "UTC").header("Authorization", "Bearer " + token)
+                .contentType("application/json").content(edit))
+                .andExpect(status().isNoContent()).andExpect(content().string(""));
+            assertEquals(2000L, jdbc.queryForObject("SELECT amount FROM " + table + " WHERE id=?", Long.class, id));
+            assertEquals("", jdbc.queryForObject("SELECT body FROM memos WHERE ledger_source=? AND ledger_key=?",
+                String.class, kind, Long.toString(id)));
+        }
+    }
+
     @Test void rejectedMemoLinkRollsBackExpenseEditAndNewCategory() throws Exception {
         mvc.perform(post("/api/ledger/spend").param("timeZone", "UTC").header("Authorization", "Bearer " + token)
             .contentType("application/json").content(body(1000, "식비", null))).andExpect(status().isCreated());
