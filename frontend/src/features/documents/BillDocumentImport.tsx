@@ -4,8 +4,9 @@ import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
 import common from '@/styles/common.module.css'
-import { BILL_NAMES, readBillPhoto, registerBillPhoto, type BillKind } from './api'
+import { BILL_NAMES, readBillPhoto, registerBillPhoto, type BillKind, type RegisteredBill } from './api'
 import { DocumentPhotoInput } from './DocumentPhotoInput'
+import { BillReportPrompt } from './BillReportPrompt'
 
 type Props = { month: string; currentMonth: string; timeZone: string; canImport: boolean; onRegistered: (month: string) => void }
 
@@ -17,7 +18,7 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
   const [review, setReview] = useState({ month, kind: '' as BillKind | '', name: '', amount: '', dueDate: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [savedMonth, setSavedMonth] = useState('')
+  const [registeredBill, setRegisteredBill] = useState<RegisteredBill | null>(null)
 
   const close = () => {
     setOpen(false)
@@ -31,7 +32,6 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
     const session = useAuthStore.getState().sessionKey
     setBusy(true)
     setError('')
-    setSavedMonth('')
     try {
       const result = await readBillPhoto(photo, month, timeZone)
       if (useAuthStore.getState().sessionKey !== session) return
@@ -51,7 +51,7 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
     try {
       const result = await registerBillPhoto(preview.draftId, { ...review, kind: review.kind, amount: Number(review.amount) })
       if (useAuthStore.getState().sessionKey !== session) return
-      setSavedMonth(result.month)
+      setRegisteredBill(result)
       close()
       onRegistered(result.month)
       void client.invalidateQueries({ queryKey: ['monthly-bills'] })
@@ -61,8 +61,11 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
   }
 
   return <div className={common.stack}>
-    {!open && canImport && <div><Button variant="line" onClick={() => { setOpen(true); setSavedMonth('') }}>고지서 가져오기</Button></div>}
-    {savedMonth && <p role="status">{savedMonth} 고정 지출에 미납으로 등록했어요.</p>}
+    {!open && canImport && <div><Button variant="line" onClick={() => { setOpen(true); setRegisteredBill(null) }}>고지서 가져오기</Button></div>}
+    {registeredBill && <>
+      <p role="status">{registeredBill.month} 고정 지출에 미납으로 등록했어요.</p>
+      <BillReportPrompt bill={registeredBill} />
+    </>}
     {open && <form className={common.form} aria-label="고지서 가져오기" onSubmit={(event) => {
       event.preventDefault()
       void (preview ? register() : read())

@@ -18,6 +18,7 @@ type BillPreview = {
   billingMonth: string | null
 }
 type BillConfirmation = { month: string; kind: BillKind; name: string; amount: number; dueDate: string }
+export type RegisteredBill = { id: string; month: string }
 
 async function readPhoto<T>(path: string, photo: File, limit: { bytes: number; label: string }, params?: { month: string; timeZone: string }) {
   if (!photo.size || photo.size > limit.bytes || !['image/jpeg', 'image/png'].includes(photo.type)) {
@@ -33,7 +34,7 @@ export function readBillPhoto(photo: File, month: string, timeZone: string) {
 }
 
 export async function registerBillPhoto(draftId: string, input: BillConfirmation) {
-  return (await apiClient.post<{ id: string; month: string }>(`/documents/bills/${draftId}/register`, input)).data
+  return (await apiClient.post<RegisteredBill>(`/documents/bills/${draftId}/register`, input)).data
 }
 
 export async function readReportPhoto(photo: File) {

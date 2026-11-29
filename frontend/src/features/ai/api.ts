@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { isMockApi } from '@/features/auth/api'
+import type { RegisteredBill } from '@/features/documents/api'
 import { apiClient } from '@/lib/apiClient'
 import type { ChatMsg, SpendCard } from './store'
 import type { TopicSuggestion } from './topics'
@@ -26,7 +27,12 @@ export type BillPhotoResponse = {
   reply: ServerMessage
 }
 
-export type BillPhotoDecisionResponse = { registered: boolean; reply: ServerMessage }
+export type BillPhotoDecisionResponse = {
+  registered: boolean
+  reply: Omit<ServerMessage, 'card'> & {
+    card?: { type: 'LINK'; data: { to: '/my/budget/expense'; bill: RegisteredBill } }
+  }
+}
 
 type ExchangeCard =
   | { type: 'SPEND_SUMMARY'; data: SpendCard }

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
+import type { RegisteredBill } from '@/features/documents/api'
+import { BillReportPrompt } from '@/features/documents/BillReportPrompt'
 import { apiClient, getErrorMessage } from '@/lib/apiClient'
 import { shrinkPhoto } from '@/lib/shrinkPhoto'
 import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
@@ -26,6 +28,7 @@ export function BillPhotoQuestion({ entryPoint, onExchange }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   const [question, setQuestion] = useState('이 고지서의 금액과 납부 기한을 읽어 주세요.')
   const [draft, setDraft] = useState<{ id: string; conversation: string; answer: string } | null>(null)
+  const [registeredBill, setRegisteredBill] = useState<RegisteredBill | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const text = question.trim()
@@ -69,12 +72,15 @@ export function BillPhotoQuestion({ entryPoint, onExchange }: Props) {
       if (!current()) return
       onExchange(register ? '가계부에 등록해 주세요.' : '등록하지 않을게요.', data.reply.text, data.registered)
       setDraft(null)
-      if (data.registered) await client.invalidateQueries({ queryKey: ['monthly-bills'] })
+      if (data.registered) {
+        setRegisteredBill(data.reply.card?.data.bill ?? null)
+        void client.invalidateQueries({ queryKey: ['monthly-bills'] })
+      }
     } catch (e) { if (current()) setError(getErrorMessage(e, '등록 여부를 처리하지 못했어요.')) }
     finally { setBusy(false) }
   }
   return <div className={styles.billQuestion}>
-    <Button variant="line" onClick={() => setOpen(!open)} disabled={busy || !!draft}>고지서 사진·QR로 물어보기</Button>
+    <Button variant="line" onClick={() => { setOpen(!open); setRegisteredBill(null) }} disabled={busy || !!draft}>고지서 사진·QR로 물어보기</Button>
     {open && <form onSubmit={(e) => { e.preventDefault(); void send() }} className={common.form}>
       <label>저장된 사진 선택<input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={(e) => { if (e.target.files?.[0]) { setPhoto(e.target.files[0]); setError('') } e.target.value = '' }} /></label>
       <label>카메라로 촬영<input type="file" accept="image/jpeg,image/png" capture="environment" disabled={busy} onChange={(e) => { if (e.target.files?.[0]) { setPhoto(e.target.files[0]); setError('') } e.target.value = '' }} /></label>
@@ -89,6 +95,7 @@ export function BillPhotoQuestion({ entryPoint, onExchange }: Props) {
       <Button disabled={busy} onClick={() => void decide(true)}>가계부에 등록</Button>
       <Button variant="line" disabled={busy} onClick={() => void decide(false)}>등록 안 함</Button>
     </section>}
+    {registeredBill && <BillReportPrompt bill={registeredBill} />}
     {error && <p role="alert" className={common.formError}>{error}</p>}
   </div>
 }
