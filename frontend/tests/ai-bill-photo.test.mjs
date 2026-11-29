@@ -25,6 +25,7 @@ function setup(fail = false) {
     if (name === '@/lib/apiClient') return { getErrorMessage: (e) => e.message, apiClient: { post: async (...args) => {
       calls.push(args); if (fail) throw new Error('사진 인식 실패'); return args[0].endsWith('/decision') ? { data: { registered: args[1].register, reply: { text: args[1].register ? '등록했어요.' : '등록하지 않았어요.' } } } : { data: { draftId: 'draft-1', reply: { text: '전기 42000원, 납부 기한 2026-12-05를 가계부에 등록할까요?' } } }
     } } }
+    if (name === '@/lib/shrinkPhoto') return { shrinkPhoto: async (file) => file } // 브라우저 캔버스가 없어 그대로 돌려줌
     if (name.endsWith('.css')) return { default: {} }
     return require(name)
   } })

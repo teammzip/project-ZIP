@@ -4,6 +4,9 @@ import { apiClient } from '@/lib/apiClient'
 import type { ChatMsg, SpendCard } from './store'
 import type { TopicSuggestion } from './topics'
 
+/** AI 질문 응답을 기다리는 시간. 서버의 Gemini 응답 제한(30초)보다 길게 (고지서 사진 요청과 같은 45초) */
+export const AI_REPLY_TIMEOUT = 45_000
+
 /* AI 대화 서버 API (frontend/API.md 8장, DB: ai_conversations · ai_messages).
  * 브라우저는 우리 서버에만 묻고 Gemini 키는 서버에만 있어요. */
 export type EntryPoint = 'HOME_MODAL' | 'AI_PAGE'
@@ -63,7 +66,8 @@ export async function askAi(conversationId: string | null, text: string, topic?:
   if (isMockApi) return null
   if (!conversationId) return AI_UNREACHABLE
   try {
-    const { data } = await apiClient.post<{ reply: { text: string } }>(`/ai/conversations/${conversationId}/messages`, { text, topic })
+    // 서버는 Gemini 답을 최대 30초 기다려요(GeminiClient). 기본 10초로 끊으면 화면만 실패하고 서버는 답 저장 · 질문 횟수 차감까지 해서, 서버보다 길게 기다림
+    const { data } = await apiClient.post<{ reply: { text: string } }>(`/ai/conversations/${conversationId}/messages`, { text, topic }, { timeout: AI_REPLY_TIMEOUT })
     return data.reply?.text ? { text: data.reply.text, kind: 'reply' } : AI_UNREACHABLE
   } catch (error) {
     if (axios.isAxiosError<{ message?: string; code?: string }>(error)) {

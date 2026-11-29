@@ -30,7 +30,8 @@ public class DataCleanupScheduler {
                 log.info("오래된 데이터 정리: 세션 {}건 · 이메일 인증 {}건 · 알림 {}건", result.sessions(), result.emailVerifications(), result.notifications());
             }
         } catch (RuntimeException error) {
-            log.warn("오래된 데이터 정리 실패 ({})", error.getClass().getSimpleName());
+            // 6시간에 한 번이라 스택까지 남김 (예외를 마지막 인자로 넘기면 SLF4J 가 스택을 찍음)
+            log.warn("오래된 데이터 정리 실패", error);
         }
     }
 }

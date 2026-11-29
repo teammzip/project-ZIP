@@ -15,7 +15,7 @@ import { DOW } from '@/lib/date'
 import { useToday } from '@/lib/useToday'
 import { NavIcon } from './NavIcon'
 import { ProfileMenu } from './ProfileMenu'
-import { BOTTOM_ITEMS, SIDEBAR_ITEMS, type NavItem } from './navItems'
+import { activeMenuTile, BOTTOM_ITEMS, SIDEBAR_ITEMS, type NavItem } from './navItems'
 import styles from './AppLayout.module.css'
 
 /* 로그인 후 모든 화면의 틀
@@ -185,6 +185,7 @@ function BottomNav() {
 
 /** 모바일 ☰ 전체 메뉴: 오른쪽에서 열리는 패널 (PC 사이드바와 같은 항목 + 알림) */
 function MenuPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { pathname } = useLocation()
   const user = useAuthStore((s) => s.user)
   const { unread } = useNotis()
   const logout = useLogout()
@@ -206,6 +207,7 @@ function MenuPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   if (!open) return null
   const tiles: NavItem[] = [...SIDEBAR_ITEMS, { to: '/my/noti', label: '알림', icon: 'bell' }, { to: '/my/settings/notices', label: '공지사항', icon: 'notice' }]
+  const current = activeMenuTile(tiles, pathname)
 
   return (
     <>
@@ -217,12 +219,14 @@ function MenuPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div className={styles.menuGrid}>
           {tiles.map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cx(styles.menuTile, isActive && styles.menuOn)}>
+            // 누르면 항상 메뉴를 닫음: 지금 있는 화면의 칸을 눌러도 주소가 안 바뀌어 메뉴가 열린 채 남던 문제 (그 화면이 바로 보이게)
+            // 파란 칸은 activeMenuTile 이 하나만 골라서, NavLink 대신 Link 로 직접 표시 (NavLink 는 앞부분 일치로 aria-current 를 붙임)
+            <Link key={t.to} to={t.to} onClick={onClose} aria-current={current === t.to ? 'page' : undefined} className={cx(styles.menuTile, current === t.to && styles.menuOn)}>
               <span className={styles.icoWrap}>
                 <NavIcon name={t.icon} size={24} />
               </span>
               <span>{t.label}{t.to === '/my/noti' && unread > 0 && <span className={styles.notiCount} aria-label={`안 읽은 알림 ${unread}개`}>{unread}</span>}</span>
-            </NavLink>
+            </Link>
           ))}
         </div>
         {/* 내 계정: 누구로 로그인했는지 + 로그아웃 */}

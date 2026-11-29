@@ -6,6 +6,7 @@ import { ReportDialog, type ReportReason } from '@/features/community'
 import { Avatar } from '@/features/profile'
 import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
+import { shrinkPhoto } from '@/lib/shrinkPhoto'
 import { PHOTO_BYTES, PHOTO_MAX, PHOTO_TYPES, reviewApi, reviewKeys, useInvalidateReviews, type PhotoDraft, type PlaceReview, type ReviewPhoto } from '../reviews'
 import styles from './PlaceReviews.module.css'
 
@@ -78,9 +79,11 @@ function ReviewForm({ initial, pending, error, submitLabel, onSubmit, onCancel }
     return () => urls.forEach((url) => URL.revokeObjectURL(url))
   }, [])
 
-  const pick = (e: ChangeEvent<HTMLInputElement>) => {
-    const chosen = [...(e.target.files ?? [])]
+  const pick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = [...(e.target.files ?? [])]
     e.target.value = ''
+    // 휴대폰 사진은 보통 2MB 를 넘어서, 크기를 검사하기 전에 먼저 줄임
+    const chosen = await Promise.all(picked.map((file) => (PHOTO_TYPES.includes(file.type) ? shrinkPhoto(file) : file)))
     const room = PHOTO_MAX - photos.length
     const ok: PhotoDraft[] = []
     let problem = ''

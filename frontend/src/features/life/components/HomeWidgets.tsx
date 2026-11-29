@@ -2,9 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { isMockApi } from '@/features/auth/api'
 import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
-import { getMonthlyBills } from '../billsApi'
-import { getIncomeSummary } from '../ledgerApi'
-import { ledgerSpendOptions } from '../ledgerQueries'
+import { incomeSummaryOptions, ledgerSpendOptions, monthlyBillsOptions } from '../ledgerQueries'
 import { useBillingTimeZone } from '../useBillingTimeZone'
 import { useLocalMonth } from '../useLocalMonth'
 import { lazy, Suspense, useRef, useState } from 'react'
@@ -114,7 +112,7 @@ function ServerIncomeChart() {
   const { choice, resolving } = useBillingTimeZone()
   const preferred = choice?.source === 'device' ? undefined : choice?.timeZone
   const { timeZone, currentMonth } = useLocalMonth(preferred)
-  const query = useQuery({ queryKey: ['ledger', user, sessionKey, 'income-summary', timeZone, currentMonth], queryFn: ({ signal }) => getIncomeSummary(timeZone, signal), enabled: !!user && !!sessionKey && !resolving && (!preferred || preferred === timeZone), gcTime: 0, staleTime: 0, refetchInterval: 60000, retry: false })
+  const query = useQuery(incomeSummaryOptions(user, sessionKey, timeZone, currentMonth, !resolving && (!preferred || preferred === timeZone)))
   if (!user || !sessionKey) return <Card title="월별 수입"><p>로그인 후 조회해 주세요.</p></Card>
   if (resolving || query.isPending) return <Card title="월별 수입"><p role="status">불러오는 중이에요.</p></Card>
   if (query.isError) return <Card title="월별 수입"><p role="alert">{getErrorMessage(query.error, '수입을 조회하지 못했어요.')}</p></Card>
@@ -185,13 +183,7 @@ function ServerSpendDonut() {
   const [back, setBack] = useState(0)
   const [year, number] = currentMonth.split('-').map(Number)
   const month = back ? monthKeyOf(new Date(year, number - 2, 1)) : currentMonth
-  const query = useQuery({
-    queryKey: ['monthly-bills', userId, sessionKey, timeZone, month],
-    queryFn: ({ signal }) => getMonthlyBills(month, timeZone, signal),
-    enabled: !!userId && !!sessionKey && ready,
-    gcTime: 0, staleTime: 0, refetchInterval: 60000,
-    refetchOnWindowFocus: 'always', retry: false,
-  })
+  const query = useQuery(monthlyBillsOptions(userId, sessionKey, timeZone, month, ready))
   const expenses = useQuery(ledgerSpendOptions(userId, sessionKey, month, timeZone, ready))
   if (!userId || !sessionKey) return <Card title="이번 달 지출 구성"><p>로그인 후 조회해 주세요.</p></Card>
   if (!ready || query.isPending || expenses.isPending) return <Card title="이번 달 지출 구성"><p role="status">지출 내역을 불러오는 중이에요.</p></Card>

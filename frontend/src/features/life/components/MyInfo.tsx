@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
@@ -14,7 +14,7 @@ import common from '@/styles/common.module.css'
 import { spendBreakdown, sumAmount } from '../derive'
 import { useLifeStore } from '../store'
 import styles from './myinfo.module.css'
-import { billPaidInMonth } from '../payments'
+import { billPaidInMonth, billPaidRate } from '../payments'
 import { validateLifeInfo } from '../validateLifeInfo'
 import { isMockApi } from '@/features/auth/api'
 import { getErrorMessage } from '@/lib/apiClient'
@@ -22,23 +22,55 @@ import { saveHomeInfo, useHomeInfo, type SurveyLoanDraft } from '../homeApi'
 import { saveNotiOn } from '../settingsApi'
 import { MyReviews } from '@/features/map/components/MyReviews'
 import { AddressSearch } from '@/features/onboarding/AddressSearch'
+import { incomeSummaryOptions, ledgerSpendOptions, monthlyBillsOptions } from '../ledgerQueries'
+import { useBillingTimeZone } from '../useBillingTimeZone'
+import { useLocalMonth } from '../useLocalMonth'
 
 /* 내 정보 화면에 쓰는 생활 조각들: 수입·지출 카드, 이번 달 요약, 생활 정보 폼, 알림 스위치 */
 
-/** 이번 달 수입·지출 카드. 홈과 같은 기준으로 합산하고 가계부로 연결. */
+/** 이번 달 수입·지출 카드. 홈과 같은 기준으로 합산하고 가계부로 연결.
+ * 서버 모드는 홈 월별 수입 · 지출 구성과 같은 서버 조회를 써요 (2026-11-28 전에는 서버 모드에서도 브라우저 저장값만 읽어 0원으로 보였음) */
 export function BudgetSummaryCard() {
+  return isMockApi ? <LocalBudgetSummaryCard /> : <ServerBudgetSummaryCard />
+}
+
+function LocalBudgetSummaryCard() {
   const { kind, isJeonse } = useHousingContract()
   const { charges } = useLoanInterest()
   const { incomes, spends, bills, settings } = useLifeStore(useShallow((s) => ({ incomes: s.incomes, spends: s.spends, bills: s.bills, settings: s.settings })))
   const month = todayStr().slice(0, 7)
   const income = sumAmount(incomes.filter((r) => r.date.slice(0, 7) === month))
   const expense = spendBreakdown(0, spends, bills, settings, charges, kind).total
+  return <BudgetSummaryView income={won(income)} expense={won(expense)} isJeonse={isJeonse} />
+}
+
+/** 서버 기록 합산: 수입은 월별 수입 합계, 지출은 그달 고정 지출(미납 · 예정 포함) + 기타 지출 — 홈 "이번 달 지출 구성"과 같은 기준 */
+function ServerBudgetSummaryCard() {
+  const user = useAuthStore((s) => s.user?.id)
+  const sessionKey = useAuthStore((s) => s.sessionKey)
+  const { isJeonse } = useHousingContract()
+  const { choice, resolving } = useBillingTimeZone()
+  const preferred = choice?.source === 'device' ? undefined : choice?.timeZone
+  const { timeZone, currentMonth } = useLocalMonth(preferred)
+  const ready = !resolving && (!preferred || preferred === timeZone)
+  const income = useQuery(incomeSummaryOptions(user, sessionKey, timeZone, currentMonth, ready))
+  const bills = useQuery(monthlyBillsOptions(user, sessionKey, timeZone, currentMonth, ready))
+  const spends = useQuery(ledgerSpendOptions(user, sessionKey, currentMonth, timeZone, ready))
+  const failed = income.isError || bills.isError || spends.isError
+  const loaded = !!income.data && !!bills.data && !!spends.data
+  const fixed = loaded ? sumAmount([...(bills.data.housingItems ?? []), ...bills.data.items]) : 0
+  const variable = loaded ? sumAmount(spends.data.filter((s) => s.date.slice(0, 7) === currentMonth)) : 0
+  const show = (value: number) => (failed ? '조회 실패' : loaded ? won(value) : '…')
+  return <BudgetSummaryView income={show(income.data?.[currentMonth] ?? 0)} expense={show(fixed + variable)} isJeonse={isJeonse} />
+}
+
+function BudgetSummaryView({ income, expense, isJeonse }: { income: string; expense: string; isJeonse: boolean }) {
   return (
     <Link to="/my/budget" className={styles.budget}>
       <strong>이번 달 수입·지출</strong>
       <dl className={styles.budgetTotals}>
-        <div><dt>총수입</dt><dd>{won(income)}</dd></div>
-        <div><dt>총지출</dt><dd>{won(expense)}</dd></div>
+        <div><dt>총수입</dt><dd>{income}</dd></div>
+        <div><dt>총지출</dt><dd>{expense}</dd></div>
       </dl>
       <small>{isJeonse ? '공과금·대출 이자·기타 지출 포함' : '월세·공과금·기타 지출 포함'}</small>
       <span className={styles.budgetLink}>가계부 보기 →</span>
@@ -48,13 +80,13 @@ export function BudgetSummaryCard() {
 
 /** 이번 달 요약 카드 4개. 커뮤니티 글 수는 다른 기능이라 쓰는 쪽이 넘겨 줌 */
 export function LifeStats({ postCount }: { postCount: { count: number | undefined; isError: boolean } }) {
-  const { events, bills } = useLifeStore(useShallow((s) => ({ events: s.events, bills: s.bills })))
+  // 일정은 서버 모드에서도 calendarSync 가 서버 일정을 이 저장소에 채워서 그대로 셈
+  const events = useLifeStore((s) => s.events)
   const month = monthKeyOf(useToday())
-  const paid = bills.length ? Math.round((bills.filter((b) => billPaidInMonth(b, month)).length / bills.length) * 100) : 0
   const postCountLabel = postCount.isError ? '조회 실패' : postCount.count === undefined ? '—' : `${postCount.count}개`
   const items = [
     { to: '/my/calendar', label: '이번 달 일정', value: `${events.filter((e) => e.date.startsWith(month)).length}개` },
-    { to: '/my/budget/expense', label: '공과금 납부', value: `${paid}%` },
+    { to: '/my/budget/expense', label: '공과금 납부', value: isMockApi ? <LocalBillPaidRate month={month} /> : <ServerBillPaidRate /> },
     { to: '/community', label: '내가 쓴 글', value: postCountLabel },
   ]
   return (
@@ -68,6 +100,25 @@ export function LifeStats({ postCount }: { postCount: { count: number | undefine
       <MyReviews className={styles.stat} />
     </section>
   )
+}
+
+/** 이번 달 고정 지출 중 납부한 비율 (가짜 모드: 브라우저 저장값) */
+function LocalBillPaidRate({ month }: { month: string }) {
+  const bills = useLifeStore((s) => s.bills)
+  return <>{bills.length ? Math.round((bills.filter((b) => billPaidInMonth(b, month)).length / bills.length) * 100) : 0}%</>
+}
+
+/** 서버 모드: 고정 지출 화면 · 홈과 같은 서버 조회(/api/bills/monthly)로 이번 달 납부 비율 (2026-11-28 전에는 서버 모드에서도 브라우저 저장값을 읽어 0%였음) */
+function ServerBillPaidRate() {
+  const user = useAuthStore((s) => s.user?.id)
+  const sessionKey = useAuthStore((s) => s.sessionKey)
+  const { choice, resolving } = useBillingTimeZone()
+  const preferred = choice?.source === 'device' ? undefined : choice?.timeZone
+  const { timeZone, currentMonth } = useLocalMonth(preferred)
+  const query = useQuery(monthlyBillsOptions(user, sessionKey, timeZone, currentMonth, !resolving && (!preferred || preferred === timeZone)))
+  if (query.isError) return <>조회 실패</>
+  if (!query.data) return <>…</>
+  return <>{billPaidRate([...(query.data.housingItems ?? []), ...query.data.items])}%</>
 }
 
 /** 생활 정보: 선택한 계약 유형의 항목만 편집하고 설문·가계부 설정에 함께 반영한다. */

@@ -1,5 +1,27 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
-import { getLedger, type LedgerRow } from './ledgerApi'
+import { getMonthlyBills, type MonthlyBills } from './billsApi'
+import { getIncomeSummary, getLedger, type LedgerRow } from './ledgerApi'
+
+/** 월별 수입 합계 (서버). 홈 월별 수입 그래프와 내 정보 "이번 달 수입·지출" 카드가 같은 키로 캐시를 나눠 써요 */
+export function incomeSummaryOptions(owner: string | undefined, sessionKey: string | null, timeZone: string, currentMonth: string, ready: boolean) {
+  return queryOptions<Record<string, number>>({
+    queryKey: ['ledger', owner, sessionKey, 'income-summary', timeZone, currentMonth],
+    queryFn: ({ signal }) => getIncomeSummary(timeZone, signal),
+    enabled: !!owner && !!sessionKey && ready,
+    gcTime: 0, staleTime: 0, refetchInterval: 60_000, retry: false,
+  })
+}
+
+/** 그달 고정 지출 (서버, 계약 월세 · 관리비 자동 등록 포함). 홈 지출 구성과 내 정보 카드가 같은 키로 써요 */
+export function monthlyBillsOptions(owner: string | undefined, sessionKey: string | null, timeZone: string, month: string, ready: boolean) {
+  return queryOptions<MonthlyBills>({
+    queryKey: ['monthly-bills', owner, sessionKey, timeZone, month],
+    queryFn: ({ signal }) => getMonthlyBills(month, timeZone, signal),
+    enabled: !!owner && !!sessionKey && ready,
+    gcTime: 0, staleTime: 0, refetchInterval: 60_000,
+    refetchOnWindowFocus: 'always', retry: false,
+  })
+}
 
 function spendMonthKey(owner: string | undefined, sessionKey: string | null, month: string) {
   return ['ledger', owner, sessionKey, 'spend', month] as const

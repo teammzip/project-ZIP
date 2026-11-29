@@ -24,6 +24,8 @@
 - 설문 컨트롤러는 `HousingOnboardingRequest`로 본문을 받고 건너뛰기 `skip`과 부분 답변 `save`를 구분합니다. 생략과 명시적 `null`을 구별하고, 회원과 설문 상태 확인 뒤 답변을 검증합니다. 계약 저장에는 기존 `HomeInfoInput`을 사용합니다. 완료된 설문 재요청은 기존 값을 보존하며, 설문 처리 중 오류가 발생하면 같은 트랜잭션의 주소·생년월일·월급·계약 저장을 롤백합니다. [설문 요청 DTO](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingRequest.java) · [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
 - 설문 저장·건너뛰기·완료 후 재요청은 인증 API와 같은 [공통 회원 응답 DTO](application.md#공통-회원-응답-dto)를 반환합니다. [설문 응답](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingController.java)
 
+- 가짜 API 모드의 [첫 주거 설문](../../frontend/src/features/onboarding/SurveyPage.tsx)도 2026-11-28부터 서버 모드와 같게, 설문을 저장하거나 건너뛸 때만 처음 로그인 표시를 끕니다. 그전에는 로그인하는 순간 껐기 때문에, 설문을 끝내지 않고 다시 로그인하면 설문이 나오지 않았습니다.
+
 ## 주소와 회원 설정
 
 2026-11-28부터 내 집 정보 응답을 화면에 반영할 때 `settings.notiOn`도 함께 반영합니다. 다른 기기에서 바꾼 알림 받기 설정이 앱을 열 때 복원됩니다. 알림 받기를 바꾸면 `PUT /api/me/settings`로 저장하고, 월세·기간은 방금 받은 서버 값을 그대로 다시 보냅니다. 그래서 내 집 정보에서 바꾼 값을 덮어쓰지 않습니다. [내 집 정보 반영](../../frontend/src/features/life/homeApi.ts) · [알림 설정 저장](../../frontend/src/features/life/settingsApi.ts) · [알림 설정 흐름](calendar-notifications.md#알림-생성과-읽음-상태)

@@ -43,6 +43,8 @@
 - 곽성미 — 화면에서 쓰지 않는 API 6개 삭제: 예전 일반 고정 지출 `GET · POST /api/bills`, `PATCH · DELETE /api/bills/{id}`, `PUT /api/bills/{id}/payments/{month}`(화면은 `/api/bills/monthly/**`), 일정 완료 전용 `PATCH /api/events/{id}/done`(화면은 `PATCH /api/events/{id}` 의 `done`). 그 API 만 쓰던 서비스 · 저장소 · 입력 검사 코드와 Postman 컬렉션 · 테스트도 지움. 월별 API 의 동시 납부 검사는 `BillIntegrationTests` 로 옮기고, 일정 완료 검사는 일반 수정 경로로 바꿈(완료 시각 기록 · 해제 확인). OpenAPI 경로 115 → 111, 서버 경로 156 → 150. 관리자 일괄 제재 · 일정 검색 · 홈 꿀팁 · 생활 설정은 팀 협의, 지역 목록은 유지. 백엔드 360개 통과 [계약 고정 지출](wiki/topics/fixed-expenses.md#일반-고정-지출의-납부와-해지) · [일정](wiki/topics/calendar-notifications.md#일정-저장과-반복-기념일)
 - moon — 여러 단어로 동네 글을 검색할 때 한글 3음절 이상의 단어를 제목·본문의 띄어쓰기 차이에도 찾도록 개선했습니다. 최신 `dev` 병합 후 백엔드 369개와 격리 MySQL의 합성 검색 사례 40개를 검증했습니다. [검색 규칙과 검증 결과](wiki/topics/community-operations.md#여러-단어-검색의-띄어쓰기-개선-검증)
 - jgkim7848-lab — 쓰레기 배출일 알림 없앰(일정 화면의 우리 동네 배출표 보기로 대신, 사용자 결정): `notification/TrashReminderService` · `TrashReminderScheduler` · `TrashReminderTests` 삭제, 설정 `zip.trash.reminder.*`(`TRASH_REMINDER_*`) 삭제. 오래된 알림 정리(`maintenance/DataCleanupService`)의 "배출 정보가 없어요" 안내 예외도 없앰(90일 지난 알림은 종류 상관없이 삭제). 예전 `TRASH` 알림 · `noti_type` 값은 남김. [배출일 알림](wiki/topics/trash-schedules.md#배출일-알림) · 검증: 백엔드 테스트(`DataCleanupTests` 기대값 수정)
+- jgkim7848-lab — 코드베이스 전체 분석 · 검수: 백엔드 엔드포인트 156개를 화면 호출과 대조(화면이 안 부르는 API 17개, 관리자 홈 꿀팁 지정 · 일괄 제재는 화면 없음), AI 질문 대기 시간 불일치(화면 10초 · 서버 30초) · 조회수 중복 증가 · 예약 작업 실패 로그에 원인 없음을 확인해 기록(코드 변경 없음). [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분) · 검증: 백엔드 361 · 실행 JAR 을 임시 MySQL 로 띄워 가입 → 로그아웃 API 17단계 통과
+- jgkim7848-lab — 예약 작업 실패 로그에 원인 남김: 월세 알림 · 계약 자동 등록은 경고에 원인 문장(예외 종류 + 메시지), 스택은 debug(1분마다 회원별 재시도라 로그 폭주 방지), 6시간 데이터 정리는 스택까지(`RentReminderScheduler` · `ContractExpenseScheduler` · `DataCleanupScheduler`). [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분) · 검증: 백엔드 전체
 
 ### 2026-11-27
 - 곽성미 — 지도 · 장소 리뷰 응답 11곳을 Map 에서 DTO 로: `PlaceResponse`(장소 · 분류 · AI 검색 · 카카오 즐겨찾기 · 저장 리스트 · 지도 설정), `PlaceReviewResponse`(리뷰 · 별점 요약 · 관리자 신고). 응답 JSON 은 그대로(null 칸 유지, 칸 순서만 record 순서로 고정). 바꾸기 전 응답 모양을 고정한 `MapResponseContractTests` 4개 추가 · 통과, 임시 MySQL 8.0 에서 바꾸기 전(`dev` 731e329) · 후 서버 응답 24개 비교 동일(지도 설정은 MySQL 전용이라 이 비교로 확인). OpenAPI 에 관리자 리뷰 신고 응답 스키마 추가. 백엔드 372개 통과 [지도 응답 DTO](wiki/topics/map-place-ids.md#지도-응답-dto)
@@ -136,6 +138,9 @@
 ### 2026-11-28
 - Codex — Testcontainers MySQL 8.0.46에서 Flyway 설치·기준 등록·재실행 및 메모 폴더 CRUD를 검사하는 `mysqlTest`를 PR 워크플로에 추가했습니다. 로컬 격리 MySQL 8.0.46에서 네 시나리오가 통과했습니다. [검사 범위](db/tests/README.md#testcontainers-통합-검사)
 - Codex — Flyway로 스키마 이력을 관리합니다. `V1__schema.sql`과 전국 참조 데이터 `V2`~`V4`를 신규 DB에 적용하고 기존 DB는 `V4`를 기준으로 등록합니다. 격리 MySQL 8.0.46에서 신규 설치·재실행·기존 데이터 보존과 불완전한 DB 거절을 검증했습니다. [적용 안내](db/migrations/README.md#flyway로-적용하기)
+- jgkim7848-lab — 로컬 개발 DB 에서 메일 시험용 일반 회원 1명 삭제(탈퇴와 같이 회원 데이터 함께 삭제, 관리자 계정만 남김, 삭제 전 전체 백업). 스키마 · 마이그레이션 변경 없음
+- jgkim7848-lab — 로컬 개발 DB 에 발표용 더미 데이터 추가: 로그인할 수 없는 더미 회원 134명(강남 중심 9명 + 서울 25개 구마다 5명), 동네 글 407개 · 댓글 1,196개 · 공감 941개(같은 구 · 맞닿은 구 회원끼리, 글 주제에 맞는 댓글), 신고 대기 · 제재 이력 · 리뷰 신고 · 문의 · 공지, 신고 시연용 글 2개, 발표 계정의 가계부(기타 · 고정 수입) · 고정 지출 7개(9~11월 납부 기록) · 일정 · 메모 · AI 대화. 소셜 가입 과정을 다시 보여 주려고 네이버 시험 회원 1명 삭제(탈퇴와 같이 회원 데이터 · 업로드 사진 함께 삭제). 넣기 · 지우기 SQL 은 저장소 밖 로컬 폴더, 매번 전체 백업 후 작업. 검증: 글 공감 · 댓글 수와 실제 행 수 일치, 시간 순서 어긋남 0. 스키마 · 마이그레이션 변경 없음
+- jgkim7848-lab — 로컬 개발 DB 를 Flyway 에 등록(`gradlew flywayBaseline`, V4 기준): 등록 전 전체 백업, 등록 조건(약관 `20261127_01` · 전국 지역 249 · 배출표 6,218 · 이웃 1,286) 확인, 등록 뒤 `flywayMigrate` "up to date" · 데이터 그대로. 스키마 변경 없음. [Flyway로 적용하기](db/migrations/README.md#flyway로-적용하기)
 
 ### 2026-11-27
 - 곽성미 — ERD · 시스템 구성도 추가(GitHub 에서 그림으로 보이는 Mermaid): `db/README.md` 4장에 기능별 관계도 6장(schema.sql 외래키 84개 전부, 필수 · 1:1 여부도 schema 기준), 위키 `application.md` 에 "시스템 구성"(한 도메인 · 백엔드 1대 · 외부 연동 · 브라우저 직접 호출). 검증: mermaid 11.4.1 파서로 7장 모두 문법 통과 [DB 관계도](db/README.md#관계도-erd)
@@ -215,6 +220,7 @@
 
 ### 2026-11-29
 - Codex — 일반 메모·일정의 저장 거절 사유와 편집 내용을 회원별 초안으로 남겨 다시 열고 저장할 수 있게 했습니다. 화면 재진입과 계정 전환을 확인하는 Playwright 검사를 PR에 추가했습니다. [초안 복구](wiki/topics/application.md#저장하지-못한-메모일정-복구)
+- jgkim7848-lab — 내 정보 요약 칸 "공과금 납부"(%)가 서버 모드에서도 브라우저 저장값을 읽어 0%로 보이던 문제 수정: 이번 달 고정 지출 서버 조회(`monthlyBillsOptions`) 중 납부한 항목 비율(`life/payments.ts` `billPaidRate`). "이번 달 일정"은 일정 동기화로 이미 서버 기록을 셈(변경 없음). [서버 데이터와 브라우저 저장](wiki/topics/application.md#서버-데이터와-브라우저-저장) · 검증: `budget-summary-server.test.mjs` 2개 추가 · 프론트 254 · 타입 검사 · 린트 · 빌드
 
 ### 2026-11-28
 - Codex — 홈 지출 위젯과 가계부 기타 지출 화면에서 회원·세션·월·시간대별 조회를 공유하고, 지출 저장·삭제 시 영향을 받은 월의 캐시를 갱신합니다. [서버 데이터와 브라우저 저장](wiki/topics/application.md#서버-데이터와-브라우저-저장)
@@ -226,6 +232,10 @@
 - 곽성미 — 소셜 첫 가입 약관 동의 화면(`/welcome`)을 회원가입 · 찾기와 같은 새 틀(`AccountLayout`)로 옮김: 11-20 디자인 변경 때 예전 틀(`AuthLayout`)에 남아 있던 것. `/welcome` 에서는 "로그인" 안내 대신 로그아웃("다른 계정으로 시작할까요?")을 보여 주고, 쓰지 않게 된 `AuthLayout` 삭제. 린트 · 빌드 · 프론트 216개 통과
 - moon — 모의 API의 동네 글 검색에 서버와 같은 복합어 매칭을 적용했습니다. 최신 `dev` 병합 후 프론트 테스트 213개, 린트, 운영 빌드를 통과했습니다. [모의 검색과 서버 비교](wiki/topics/community-operations.md#검색-정렬과-관련도)
 - jgkim7848-lab — 홈 알림 칸에 안 읽은 알림만 보이게(읽은 알림은 알림 전체 보기에서, `life/components/HomePhotoCard.tsx`). 쓰레기 배출일 알림을 없앤 데 맞춰 설정 "알림 받기" 설명 · 내 집 주소 안내 · 소개 화면 문구 수정. [일정·알림](wiki/topics/calendar-notifications.md) · 검증: 새 테스트 `home-noti-card.test.mjs` 3개(고치기 전 코드에서는 2개 실패 확인)
+- jgkim7848-lab — 사진 업로드는 프로필만 줄이고 커뮤니티 · 리뷰 · 고지서 사진은 원본을 2MB 로 검사하는 것, 가짜 API 모드 소셜 첫 로그인은 설문 화면을 새로고침하면 다시 안 나오는 것(동료 네이버 로그인 설문 미표시 문의)을 확인해 기록(코드 변경 없음). [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분) · 검증: 프론트 216 · 타입 검사 · 린트 0 · 운영 빌드
+- jgkim7848-lab — 휴대폰 사진이 2MB 제한에 걸리던 문제 수정: 공용 `lib/shrinkPhoto.ts` 로 올리기 전에 JPEG 로 줄임(글 · 리뷰 1600px, 고지서 2400px · 높은 품질). 커뮤니티 첨부는 서버와 같은 합계 2MB 안에 들어가게 남은 용량 ÷ 새 장수로 줄임(`community/attachments.ts` `attachmentBudget`, 화면 규칙도 서버와 같게). AI 질문 요청은 서버 Gemini 대기(30초)보다 긴 45초 기다림(`ai/api.ts` — 10초에 끊겨 화면은 실패 · 서버는 저장 · 횟수 차감되던 문제). 가짜 API 모드는 설문을 저장 · 건너뛸 때만 처음 로그인 표시를 끔(`mockAuthApi` `finishOnboarding`). [사진 올리기 전 줄이기](wiki/topics/application.md#사진-올리기-전-줄이기) · 검증: 새 테스트 `photo-shrink.test.mjs` 10개 · 프론트 245 · 타입 검사 · 린트 0 · 운영 빌드(데모 계정 흔적 0)
+- jgkim7848-lab — 내 정보(설정) "이번 달 수입·지출" 카드가 서버 모드에서도 브라우저 저장값만 합산해 0원으로 보이던 문제 수정: 홈 "월별 수입" · "이번 달 지출 구성"과 같은 서버 조회(수입 합계 · 고정 지출 · 기타 지출)와 캐시 키를 쓰도록 공용 조회 옵션(`life/ledgerQueries.ts` `incomeSummaryOptions` · `monthlyBillsOptions`)으로 정리 (`life/components/MyInfo.tsx` · `HomeWidgets.tsx`). [서버 데이터와 브라우저 저장](wiki/topics/application.md#서버-데이터와-브라우저-저장) · 검증: 새 테스트 `budget-summary-server.test.mjs` 3개 · 프론트 248 · 타입 검사 · 린트 · 빌드
+- jgkim7848-lab — 모바일 ☰ 전체 메뉴: 알림 · 공지사항 화면에서 마이페이지 칸도 같이 파랗게 켜지던 것을 지금 화면 칸 하나만 켜지게(`components/layout/navItems.ts` `activeMenuTile`), 지금 화면의 칸을 다시 눌러도 메뉴가 닫히게 수정(`AppLayout.tsx` MenuPanel). [화면 접근과 공통 모달](wiki/topics/application.md#화면-접근과-공통-모달) · 검증: 새 테스트 `mobile-menu-active.test.mjs` 4개 · 프론트 252 · 타입 검사 · 린트 · 빌드
 
 ### 2026-11-27
 - 곽성미 — `frontend/README.md` 에 "운영 빌드": `npm ci` · `npm run build` → `dist/`, 항상 서버 모드(확인 방법), 같은 도메인 구성, 없는 주소도 `index.html` 로(새로고침 404 방지), 빌드 환경변수 표. `vite-env.d.ts` 에 `VITE_WEATHER_*` 타입 추가 (린트 · 빌드 · 프론트 212개 통과)

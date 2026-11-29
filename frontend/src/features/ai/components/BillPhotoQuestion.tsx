@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { apiClient, getErrorMessage } from '@/lib/apiClient'
+import { shrinkPhoto } from '@/lib/shrinkPhoto'
 import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
 import { useLocalMonth } from '@/features/life/useLocalMonth'
 import { createConversation, type EntryPoint } from '../api'
@@ -29,17 +30,20 @@ export function BillPhotoQuestion({ entryPoint, onExchange }: Props) {
   const [error, setError] = useState('')
   const send = async () => {
     if (busy || draft || !photo || !ready || !userId || !sessionKey) return
-    if (!photo.size || photo.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(photo.type)) { setError('2MB 이하의 JPG 또는 PNG 고지서를 선택해 주세요.'); return }
     if (!question.trim()) { setError('질문을 입력해 주세요.'); return }
+    setBusy(true) // 사진을 줄이는 동안 두 번 보내지 않게 먼저 막음
+    // 휴대폰으로 찍은 고지서는 보통 2MB 를 넘어서 먼저 줄임. 금액 · QR 을 읽어야 하니 글 사진(1600)보다 크게 · 품질 높게
+    const sending = await shrinkPhoto(photo, { maxSide: 2400, quality: 0.92 })
+    if (!sending.size || sending.size > 2 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(sending.type)) { setBusy(false); setError('2MB 이하의 JPG 또는 PNG 고지서를 선택해 주세요.'); return }
     const owner = { userId, sessionKey }
     const current = () => useAuthStore.getState().user?.id === owner.userId && useAuthStore.getState().sessionKey === owner.sessionKey
-    setBusy(true); setError('')
+    setError('')
     try {
       const id = await createConversation(entryPoint, 'bill')
       if (!current()) return
       if (!id) throw new Error('로그인과 서버 연결을 확인해 주세요. 대화방을 만들지 못했어요.')
       const body = new FormData()
-      body.append('photo', photo); body.append('question', question.trim())
+      body.append('photo', sending); body.append('question', question.trim())
       const { data } = await apiClient.post<{ draftId: string; reply: { text: string } }>(`/ai/conversations/${id}/bill-photo`, body, { params: { month: currentMonth, timeZone }, timeout: 45000 })
       if (!current()) return
       onExchange(question.trim(), data.reply.text, false)
