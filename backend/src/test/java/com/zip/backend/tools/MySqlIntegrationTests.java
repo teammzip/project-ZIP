@@ -11,6 +11,9 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -193,6 +196,33 @@ class MySqlIntegrationTests {
             .isEqualTo(java.sql.Date.valueOf(nextMonth.atEndOfMonth()));
         assertThat(jdbc.queryForObject(payment.formatted("amount"), Long.class, id, paidMonth.toString())).isEqualTo(50000L);
         assertThat(jdbc.queryForObject(payment.formatted("due_date"), java.sql.Date.class, id, paidMonth.toString())).isEqualTo(paidDue);
+    }
+
+    @Test
+    void concurrentManagementRegistrationsWithDifferentNamesKeepOneMonthlyRecord() throws Exception {
+        String owner = login("mysqldedup");
+        var month = YearMonth.now(ZoneId.of("Asia/Seoul"));
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var a = pool.submit(() -> registerManagement(owner, month, "관리비", start));
+            var b = pool.submit(() -> registerManagement(owner, month, "단지 고지서", start));
+            start.countDown();
+            assertThat(List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*) FROM bill_payments p JOIN bill_items b ON b.id=p.bill_item_id JOIN users u ON u.id=b.user_id
+            WHERE u.login_id='mysqldedup' AND p.period_ym=? AND p.deleted_at IS NULL
+            """, Integer.class, month.toString())).isEqualTo(1);
+    }
+
+    private int registerManagement(String owner, YearMonth month, String name, CountDownLatch start) throws Exception {
+        if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Registration was not started");
+        return call(owner, post("/api/bills/monthly").param("month", month.toString()).param("timeZone", "Asia/Seoul"), """
+            {"name":"%s","tag":"관리비","amount":50000,"dueDate":"%s"}
+            """.formatted(name, month.atEndOfMonth())).andReturn().getResponse().getStatus();
     }
 
     private static JdbcTemplate createDatabase(String database) {

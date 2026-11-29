@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
@@ -66,11 +68,6 @@ public class BillRepository {
     public Payment payment(long id, YearMonth month) {
         return jdbc.query("SELECT id AS payment_id, amount, paid_at, due_date, memo, deleted_at FROM bill_payments WHERE bill_item_id = ? AND period_ym = ?",
             (rs, row) -> payment(rs), id, month.toString()).stream().findFirst().orElse(null);
-    }
-
-    public boolean duplicate(long userId, String name, String tag, long excludingId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM bill_items WHERE user_id = ? AND name = ? AND tag = ? AND is_active = 1 AND id <> ?",
-            Long.class, userId, name, tag, excludingId) > 0;
     }
 
     public long create(long userId, String name, long amount, String tag, Instant now) {
@@ -231,10 +228,33 @@ public class BillRepository {
             return month.equals(current) && (effective==null || !month.isBefore(YearMonth.from(effective)));
         }
 
-        boolean manages(Item item) {
-            return (managementId!=null && managementId==item.id()) || kind.equals(item.homeContractKind());
-        }
+        boolean linksManagement(Item item) { return managementId != null && managementId == item.id(); }
+
+        boolean manages(Item item) { return linksManagement(item) || kind.equals(item.homeContractKind()); }
     }
+
+    static boolean managementRecorded(Housing home, List<Row> rows) {
+        return rows.stream().anyMatch(row -> row.payment() != null &&
+            ((home != null && home.manages(row.item())) || manualCost(row.item(), BillInput.HousingCost.MANAGEMENT)));
+    }
+
+    static boolean manualRecorded(List<Row> rows, BillInput.HousingCost cost) {
+        return rows.stream().anyMatch(row -> row.payment() != null && manualCost(row.item(), cost));
+    }
+
+    private static boolean manualCost(Item item, BillInput.HousingCost cost) {
+        return item.homeContractKind() == null && BillInput.housingCost(item.name(), item.tag()) == cost;
+    }
+
+    Set<YearMonth> manualInterestMonths(long user, YearMonth from, YearMonth through) {
+        return jdbc.query("""
+            SELECT b.name, b.tag, p.period_ym FROM bill_payments p JOIN bill_items b ON b.id=p.bill_item_id
+            WHERE b.user_id=? AND b.home_contract_kind IS NULL AND p.deleted_at IS NULL AND p.period_ym BETWEEN ? AND ?
+            """, (rs, row) -> BillInput.housingCost(rs.getString("name"), rs.getString("tag")) == BillInput.HousingCost.INTEREST
+                ? YearMonth.parse(rs.getString("period_ym")) : null, user, from.toString(), through.toString())
+            .stream().filter(java.util.Objects::nonNull).collect(Collectors.toSet());
+    }
+
     public Housing housing(long user) {
         return jdbc.query("""
             SELECT c.*, s.rent_amount, s.rent_day, s.move_in_ym, s.contract_end_ym
@@ -295,13 +315,18 @@ public class BillRepository {
     public void autoRegister(long user,YearMonth month,YearMonth current) {
         var home=housing(user);
         if(home==null || !home.canRegister(month,current,paymentEffectiveFrom(user))) return;
-        if("monthly".equals(home.kind()) && home.rent()>0 && rent(user,month)==null) {
+        boolean rentMissing = "monthly".equals(home.kind()) && home.rent() > 0 && rent(user, month) == null;
+        boolean managementMissing = !home.included() && home.managementId() != null && payment(home.managementId(), month) == null;
+        boolean interestMissing = "jeonse".equals(home.kind()) && interest(user, month).isEmpty();
+        if (!rentMissing && !managementMissing && !interestMissing) return;
+
+        var rows = list(user, month);
+        if(rentMissing && !manualRecorded(rows, BillInput.HousingCost.RENT)) {
             var due=month.atDay(Math.min(home.rentDay(),month.lengthOfMonth()));
             jdbc.update("INSERT INTO rent_payments(user_id,period_ym,amount,due_date,paid_at) VALUES (?,?,?,?,NULL)",
                 user,month.toString(),home.rent(),java.sql.Date.valueOf(due));
         }
-        if(!home.included() && home.managementId()!=null && payment(home.managementId(),month)==null
-            && list(user,month).stream().noneMatch(row -> row.payment()!=null && home.manages(row.item()))) {
+        if(managementMissing && !managementRecorded(home, rows)) {
             var item=find(user,home.managementId());
             if(item.active() && item.defaultAmount()>0) {
                 var due=managementDue(user,month,home);
@@ -309,7 +334,7 @@ public class BillRepository {
                     item.id(),month.toString(),item.defaultAmount(),java.sql.Date.valueOf(due),"내 집 정보에서 자동 등록");
             }
         }
-        if("jeonse".equals(home.kind()) && interest(user,month).isEmpty()) {
+        if(interestMissing && !manualRecorded(rows, BillInput.HousingCost.INTEREST)) {
             var expected=expectedInterest(user,month);
             if(expected!=null) jdbc.update("""
                 INSERT INTO loan_interest_charges(loan_id,charge_date,principal,annual_rate,amount)

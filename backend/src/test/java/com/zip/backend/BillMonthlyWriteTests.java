@@ -53,6 +53,49 @@ class BillMonthlyWriteTests {
         assertEquals("통신",saved.name());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
     }
+
+    @Test void monthlyRegistrationRejectsRentAndJeonseLabelsInEitherField() {
+        var selected = YearMonth.parse(month);
+        for (var labels : List.of(List.of("월세", "기타"), List.of("집세", "월세"), List.of("전세 보증금", "기타"),
+                List.of("전세 대출 이자", "기타"), List.of("이체", "전세"))) {
+            var request = monthlyCreate(Map.of("name", labels.get(0), "tag", labels.get(1), "amount", 50000,
+                "dueDate", selected.atEndOfMonth().toString()));
+            assertEquals(409, assertThrows(ApiException.class, () -> service.registerMonthly(user, session, selected, "UTC", request)).status());
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_items", Integer.class));
+    }
+
+    @Test void monthlyManagementDeduplicatesAcrossNamesAndImportsWithinOwnerAndMonth() throws Exception {
+        var selected = YearMonth.parse(month);
+        var due = selected.atEndOfMonth().toString();
+        var first = monthlyCreate(Map.of("name", "월간 고지서", "tag", "관리비", "amount", 50000, "dueDate", due));
+        var saved = service.registerMonthly(user, session, selected, "UTC", first);
+        var photo = Map.<String, Object>of("name", "아파트 관리비", "tag", "공과금", "amount", 51000, "dueDate", due);
+        assertEquals(409, assertThrows(ApiException.class,
+            () -> service.registerMonthly(user, session, selected, "UTC", monthlyCreate(photo))).status());
+        assertEquals(409, assertThrows(ApiException.class,
+            () -> service.registerPhoto(user, session, month, "UTC", "b".repeat(64), photo)).status());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_imports", Integer.class));
+        assertEquals(saved.id(), service.registerMonthly(user, session, selected.minusMonths(1), "UTC", first).id());
+
+        String other = auth.socialLogin("GOOGLE", "management-other", "management-other@example.com", "다른 회원").accessToken();
+        mvc.perform(post("/api/bills/monthly").param("month", month).param("timeZone", "UTC")
+            .header("Authorization", "Bearer " + other).contentType("application/json")
+            .content("""
+                {"name":"다른 관리비","tag":"관리비","amount":52000,"dueDate":"%s"}
+                """.formatted(due))).andExpect(status().isOk());
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+    }
+
+    @Test void categoryRenameCannotTurnExistingBillsIntoHousingExpenses() throws Exception {
+        var due = YearMonth.parse(month).atEndOfMonth().toString();
+        service.registerMonthly(user, session, YearMonth.parse(month), "UTC",
+            monthlyCreate(Map.of("name", "청구서", "tag", "기타", "amount", 50000, "dueDate", due)));
+        mvc.perform(post("/api/me/ledger-categories").param("scope", "bill").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content("{\"action\":\"rename\",\"name\":\"기타\",\"target\":\"계약 관리비\"}"))
+            .andExpect(status().isConflict());
+        assertEquals("기타", jdbc.queryForObject("SELECT tag FROM bill_items WHERE user_id=?", String.class, user));
+    }
     @Test void monthlyRegistrationAndEditPreserveOtherMonthAndPaidStatus() {
         var created=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(input(40000)));
         long id=Long.parseLong(created.id());
@@ -130,11 +173,14 @@ class BillMonthlyWriteTests {
     }
     MockMultipartFile photo() { return new MockMultipartFile("photo","bill.png","image/png",new byte[]{(byte)137,80,78,71,13,10,26,10,0}); }
     String analyze(MockMultipartFile file) throws Exception {
+        return analyze(file, 42000, "2026-12-05");
+    }
+    String analyze(MockMultipartFile file, long amount, String dueDate) throws Exception {
         String response=mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(file).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token))
             .andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(3)))
             .andExpect(jsonPath("$.draftId").isString()).andExpect(jsonPath("$.preview", aMapWithSize(4)))
             .andExpect(jsonPath("$.preview.name").isString()).andExpect(jsonPath("$.preview.tag").value("공과금"))
-            .andExpect(jsonPath("$.preview.amount").value(42000)).andExpect(jsonPath("$.preview.dueDate").value("2026-12-05"))
+            .andExpect(jsonPath("$.preview.amount").value(amount)).andExpect(jsonPath("$.preview.dueDate").value(dueDate))
             .andExpect(jsonPath("$.reply.id").isString()).andExpect(jsonPath("$.reply.role").value("ASSISTANT"))
             .andExpect(jsonPath("$.reply.text").isString()).andExpect(jsonPath("$.reply.createdAt").isString())
             .andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath())
@@ -163,6 +209,20 @@ class BillMonthlyWriteTests {
         mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(photo()).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isConflict());
         verify(gemini,times(1)).billImage(any(),anyString(),anyString(),anyString());
     }
+    @Test void aiConfirmationCannotRegisterExistingManagementForTheSameMonth() throws Exception {
+        var selected = YearMonth.parse(month);
+        var due = selected.atEndOfMonth().toString();
+        service.registerMonthly(user, session, selected, "UTC",
+            monthlyCreate(Map.of("name", "단지 청구서", "tag", "관리비", "amount", 50000, "dueDate", due)));
+        when(gemini.billImage(any(), anyString(), anyString(), anyString())).thenReturn("""
+            {"readable":true,"name":"아파트 관리비","tag":"공과금","amount":51000,"dueDate":"%s"}
+            """.formatted(due));
+        String draft = analyze(photo(), 51000, due);
+        decide(draft, true).andExpect(status().isConflict());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+        assertEquals("PENDING", jdbc.queryForObject("SELECT state FROM bill_photo_drafts WHERE id=?", String.class, draft));
+    }
+
     @Test void cancellationExpiryAndWrongTopicDoNotRegister() throws Exception {
         when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
         var cancelled=analyze(photo());

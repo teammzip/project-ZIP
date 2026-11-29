@@ -121,16 +121,6 @@ public class DocumentImportService {
         if (input.kind() == null || !BILL_NAMES.containsKey(input.kind())) {
             throw new ApiException(400, "전기·가스·수도·관리비 중 고지서 종류를 선택해 주세요.");
         }
-        if ("MANAGEMENT".equals(input.kind())) {
-            var month = bills.writableMonth(input.month(), draft.timeZone());
-            var home = billRepository.housing(user);
-            if (home != null && home.managementId() != null) {
-                var payment = billRepository.payment(home.managementId(), month);
-                if (payment != null && payment.deletedAt() == null) {
-                    throw new ApiException(409, "등록 월에 계약 관리비가 이미 있어요. 고정 지출과 내 집 정보에서 확인해 주세요.");
-                }
-            }
-        }
         Map<String, Object> bill = new LinkedHashMap<>();
         bill.put("name", input.name());
         bill.put("tag", input.kind().equals("MANAGEMENT") ? BILL_NAMES.get(input.kind()) : "공과금");

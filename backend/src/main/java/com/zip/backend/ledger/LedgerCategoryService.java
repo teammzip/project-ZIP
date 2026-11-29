@@ -1,6 +1,7 @@
 package com.zip.backend.ledger;
 
 import com.zip.backend.auth.AuthRepository;
+import com.zip.backend.bills.BillInput;
 import com.zip.backend.common.ApiException;
 import java.time.Clock;
 import java.util.*;
@@ -104,6 +105,9 @@ public class LedgerCategoryService {
 
     private void renameTransactions(long user, String scope, String from, String to) {
         if (scope.equals("bill")) {
+            if (BillInput.housingCost(from) != BillInput.housingCost(to)) {
+                throw new ApiException(409, "월세·전세·관리비 분류는 다른 고정 지출 분류와 합칠 수 없어요.");
+            }
             jdbc.update("UPDATE bill_items SET tag=? WHERE user_id=? AND tag=?", to, user, from);
             return;
         }

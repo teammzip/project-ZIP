@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,7 +45,9 @@ public class BillService {
         boolean outside=housing!=null && !housing.includes(month);
         boolean canRegister=housing!=null && housing.canRegister(month,current,effective);
         var rows=repository.list(userId,month);
-        boolean managementRecorded=housing!=null && rows.stream().anyMatch(row -> row.payment()!=null && housing.manages(row.item()));
+        boolean managementRecorded = BillRepository.managementRecorded(housing, rows);
+        boolean contractCoversManagement = canRegister && (housing.included() || rows.stream().map(BillRepository.Row::item)
+            .anyMatch(item -> housing.linksManagement(item) && item.active() && item.defaultAmount() > 0));
         var shown = rows.stream()
             .filter(row -> row.payment()!=null || row.item().terminationDate()==null || asOf.atZone(zone).toLocalDate().isBefore(row.item().terminationDate()))
             .filter(row -> row.item().homeContractKind()==null || (housing!=null && row.item().homeContractKind().equals(housing.kind())))
@@ -53,9 +56,11 @@ public class BillService {
                 if (row.payment()!=null) return true;
                 if (!row.item().active()) return false;
                 if (housing!=null && housing.manages(row.item())) {
-                    return canRegister && !managementRecorded && !housing.included() && housing.managementId()!=null
-                        && housing.managementId()==row.item().id() && row.item().defaultAmount()>0;
+                    return canRegister && !managementRecorded && !housing.included()
+                        && housing.linksManagement(row.item()) && row.item().defaultAmount()>0;
                 }
+                var cost = BillInput.housingCost(row.item().name(), row.item().tag());
+                if (cost != null && (cost != BillInput.HousingCost.MANAGEMENT || managementRecorded || contractCoversManagement)) return false;
                 return month.equals(current) && !month.isBefore(YearMonth.from(row.item().createdAt().atZone(zone)));
             }).toList();
         // 메모 연결은 목록 전체를 한 번에 조회 (항목마다 조회하면 1분마다 다시 받는 화면에서 쿼리가 항목 수만큼 늘어남)
@@ -75,16 +80,17 @@ public class BillService {
         return new BillResponse.Monthly(month.toString(), current.toString(), zone.getId(),
             start.atZone(zone).toOffsetDateTime().toString(), through.atZone(zone).toOffsetDateTime().toString(),
             asOf.atZone(zone).toOffsetDateTime().toString(), housing == null ? null : housing.kind(),
-            housing != null && housing.included(), contractPeriod, housingItems(userId, month, current, asOf, housing, canRegister), items);
+            housing != null && housing.included(), contractPeriod, housingItems(userId, month, current, asOf, housing, canRegister, rows), items);
     }
 
-    private List<BillResponse.HousingItem> housingItems(long user, YearMonth month, YearMonth current, Instant asOf, BillRepository.Housing housing, boolean canRegister) {
+    private List<BillResponse.HousingItem> housingItems(long user, YearMonth month, YearMonth current, Instant asOf,
+                                                        BillRepository.Housing housing, boolean canRegister, List<BillRepository.Row> bills) {
         var rows = new ArrayList<BillResponse.HousingItem>();
         // 현재 선택한 계약 유형으로 조회를 통일한다. 반대 유형의 과거 기록은 DB에 보존한다.
         boolean monthly=housing!=null && "monthly".equals(housing.kind());
         boolean jeonse=housing!=null && "jeonse".equals(housing.kind());
         var rent=monthly?repository.rent(user,month):null;
-        if(rent!=null || (monthly && canRegister && housing.rent()>0)) {
+        if(rent!=null || (monthly && canRegister && housing.rent()>0 && !BillRepository.manualRecorded(bills, BillInput.HousingCost.RENT))) {
             var paid=rent==null?null:rent.paidAt();
             if(paid!=null && paid.isAfter(asOf)) paid=null;
             // 기존 기록에 기한이 없으면 현재 설정으로 과거 기한을 덮어 쓰지 않는다.
@@ -95,12 +101,16 @@ public class BillService {
         var interest=jeonse?repository.interest(user,month):java.util.List.<BillRepository.Interest>of();
         for(var charge:interest) rows.add(housingRow("interest:"+charge.id()+":"+month,"전세 대출 이자","대출 이자",
             charge.amount(),charge.date(),charge.paidAt()!=null && !charge.paidAt().isAfter(asOf)?charge.paidAt():null,true,"interest","대출 이자 기록"));
-        if(interest.isEmpty() && canRegister && jeonse) {
+        if(interest.isEmpty() && canRegister && jeonse && !BillRepository.manualRecorded(bills, BillInput.HousingCost.INTEREST)) {
             var estimate=repository.expectedInterest(user,month);
             if(estimate!=null) rows.add(housingRow("interest:"+estimate.id()+":"+month,"전세 대출 이자","대출 이자",
                 estimate.amount(),estimate.date(),null,false,"interest","대출 조건 기준 예정 금액 · 실제 납부 확인 전"));
         }
         return rows;
+    }
+
+    public Set<YearMonth> manualInterestMonths(long userId, YearMonth from, YearMonth through) {
+        return from.isAfter(through) ? Set.of() : repository.manualInterestMonths(userId, from, through);
     }
     private BillResponse.HousingItem housingRow(String id, String name, String tag, long amount, LocalDate due, Instant paid,
         boolean snapshot,String source,String memo) {
@@ -186,6 +196,7 @@ public class BillService {
         requireContractMonth(userId, YearMonth.from(dueDate));
         String tag = request.tag();
         String name = request.name();
+        requireAvailableHousingCost(userId, month, timeZone, BillInput.housingCost(name, tag));
         long amount = details.amount();
         Long id = repository.matchingUnregistered(userId, name, tag, month);
         if (id != null) requireManual(userId,id);
@@ -196,6 +207,25 @@ public class BillService {
         repository.monthlyDetails(id, month, amount, dueDate);
         saveMonthlyMemo(userId, id, month, details);
         return response(repository.find(userId, id), repository.payment(id, month), month);
+    }
+
+    private void requireAvailableHousingCost(long user, YearMonth month, String timeZone, BillInput.HousingCost cost) {
+        if (cost == null) return;
+        if (cost != BillInput.HousingCost.MANAGEMENT) {
+            throw new ApiException(409, "월세와 전세 계약 비용은 내 집 정보에서 등록해 주세요.");
+        }
+        var home = repository.housing(user);
+        if (BillRepository.managementRecorded(home, repository.list(user, month))) {
+            throw new ApiException(409, "선택한 월에 관리비가 이미 등록되어 있어요. 고정 지출에서 확인해 주세요.");
+        }
+        var current = YearMonth.from(clock.instant().atZone(ZoneId.of(timeZone)));
+        if (home == null || !home.canRegister(month, current, repository.paymentEffectiveFrom(user))) return;
+        if (home.included()) {
+            throw new ApiException(409, "선택한 월의 월세에 관리비가 포함되어 있어요.");
+        }
+        if (home.managementId() != null && repository.isActive(user, home.managementId())) {
+            throw new ApiException(409, "선택한 월의 계약 관리비는 내 집 정보에서 관리해 주세요.");
+        }
     }
 
     @Transactional
@@ -285,11 +315,9 @@ public class BillService {
             long validatedAmount = BillInput.amount(amount);
             lock(userId, sessionId);
             if (id == null) {
-                checkDuplicate(userId, MANAGEMENT_FEE, MANAGEMENT_FEE, 0);
                 id = repository.create(userId, MANAGEMENT_FEE, validatedAmount, MANAGEMENT_FEE, clock.instant());
             } else {
                 var item = active(repository.find(userId, id));
-                checkDuplicate(userId, item.name(), item.tag(), id);
                 repository.update(userId, id, item.name(), validatedAmount, item.tag());
             }
         } else if (id != null) {
@@ -324,10 +352,6 @@ public class BillService {
         lock(userId, sessionId);
         var item = repository.find(userId, id);
         if (item.active()) repository.deactivate(userId, id);
-    }
-
-    private void checkDuplicate(long userId, String name, String tag, long id) {
-        if (repository.duplicate(userId, name, tag, id)) throw new ApiException(409, "같은 이름·분류의 고정 지출 항목이 이미 있어요.");
     }
 
     private BillRepository.Item active(BillRepository.Item item) {

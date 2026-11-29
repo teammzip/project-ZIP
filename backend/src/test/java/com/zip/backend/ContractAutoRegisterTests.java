@@ -119,6 +119,43 @@ class ContractAutoRegisterTests {
         assertEquals(600000L,jdbc.queryForObject("SELECT amount FROM rent_payments WHERE period_ym='2027-01'",Long.class));
         assertNull(jdbc.queryForObject("SELECT paid_at FROM rent_payments WHERE period_ym='2026-12'",java.sql.Timestamp.class));
     }
+
+    @Test void existingManualRentAndManagementPreventContractCopiesInThatMonth() {
+        var month = YearMonth.of(2026, 12);
+        jdbc.update("INSERT INTO bill_items(id,user_id,name,tag,created_at) VALUES (21,1,'월세','기타','2026-01-01'),(22,1,'단지 청구서','관리비','2026-01-01')");
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,paid_at) VALUES (21,'2026-12',550000,NULL),(22,'2026-12',49000,'2026-11-30 00:00:00')");
+
+        var before = service.monthly(1, month, "Asia/Seoul");
+        assertTrue(before.housingItems().isEmpty());
+        assertEquals(List.of("21", "22"), before.items().stream().map(BillResponse::id).toList());
+        service.autoRegister(1, 10, "Asia/Seoul");
+        service.autoRegister(1, 10, "Asia/Seoul");
+        assertNull(repository.rent(1, month));
+        assertNull(repository.payment(20, month));
+        assertNotNull(repository.payment(22, month).paidAt());
+
+        var next = at("2026-12-31T15:00:00Z");
+        next.autoRegister(1, 10, "Asia/Seoul");
+        assertNotNull(repository.rent(1, month.plusMonths(1)));
+        assertNotNull(repository.payment(20, month.plusMonths(1)));
+    }
+
+    @Test void configuredAndIncludedManagementCannotBeManuallyRegistered() {
+        var month = YearMonth.of(2026, 12);
+        var request = BillInput.monthlyCreate(Map.of("name", "단지 청구서", "tag", "관리비", "amount", 60000, "dueDate", "2026-12-31"));
+        assertEquals(409, assertThrows(ApiException.class, () -> service.registerMonthly(1, 10, month, "Asia/Seoul", request)).status());
+        service.autoRegister(1, 10, "Asia/Seoul");
+        assertEquals(409, assertThrows(ApiException.class, () -> service.registerMonthly(1, 10, month, "Asia/Seoul", request)).status());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+
+        jdbc.update("UPDATE home_contracts SET management_included=true,management_bill_id=NULL WHERE user_id=1");
+        var next = at("2026-12-31T15:00:00Z");
+        var nextRequest = BillInput.monthlyCreate(Map.of("tag", "관리비", "amount", 60000, "dueDate", "2027-01-31"));
+        assertEquals(409, assertThrows(ApiException.class,
+            () -> next.registerMonthly(1, 10, month.plusMonths(1), "Asia/Seoul", nextRequest)).status());
+        next.autoRegister(1, 10, "Asia/Seoul");
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+    }
     @Test void jeonseCalculatesInterestWithoutRentAndIncludedManagementDoesNotRegister() {
         jdbc.update("UPDATE home_contracts SET contract_kind='jeonse',management_included=true WHERE user_id=1");
         jdbc.update("INSERT INTO housing_loans(id,user_id,principal,annual_rate,payment_day,start_date) VALUES ('loan',1,100000000,3.6,31,'2026-01-01')");

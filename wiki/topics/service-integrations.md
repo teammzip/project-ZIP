@@ -76,6 +76,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 2026-11-29 기존 Google Cloud 환경을 점검했을 때 로컬 기본 인증은 완료됐고 조회한 프로젝트는 Document AI API가 비활성이고 Cloud Billing에 연결되어 있지 않았습니다. 후속 요청으로 수기 신고서 제공자를 OCR.space로 변경했습니다. [Google Cloud 설정 점검 기록](../log.md#2026-11-29-record--document-ai-로컬-인증과-프로젝트-확인) · [서버 설정과 실제 API 점검 방법](../../backend/README.md#수기-신고서-ocr-연결) · [OCR 요청 및 실제 API 테스트](../../backend/src/test/java/com/zip/backend/documents/OcrSpaceClientTests.java)
 
+가계부 가져오기와 AI 대화의 고지서 확정은 같은 월별 등록 서비스에서 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 적용합니다. 중복으로 거부된 경우에는 청구와 등록 결과를 저장하지 않습니다. [문서 확정 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [AI 확정 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+
 ### 공개 고지서 양식 검증
 
 2026-11-29 `55e4d47` 기준으로 공개 견본과 신원이 가려진 공개 자료 5장을 Spring의 AI 대화 고지서와 가계부 고지서 미리보기로 보내 실제 Gemini 응답을 확인했습니다. 테스트 회원과 DB는 격리 H2에 두었습니다. 전기·관리비·가스의 정답은 인쇄된 최종 금액과 전체 납부 날짜를 사용했습니다. 빈 양식은 참빛영동도시가스와 부산시 상수도 고지서에서 금액과 날짜가 비어 있는지 검사했습니다. [한전 견본 수록 자료 15쪽](https://wonsolar.co.kr/wp-content/uploads/2023/01/20230111_093134.pdf#page=15) · [국무조정실 공개 관리비 고지서 4쪽](https://www.opm.go.kr/opm/news/press-release.do?articleNo=144847&attachNo=126131&mode=download#page=4) · [예스코 고지서 특허 공개 도면 10](https://patentimages.storage.googleapis.com/93/b9/6f/30764b741869e0/KR101979158B1.pdf#page=17) · [참빛영동도시가스 고지서 안내](https://www.cydgas.co.kr/charge/charge04.do) · [부산시 상수도 납부 안내서](https://www.busan.go.kr/water/wtrateguide)

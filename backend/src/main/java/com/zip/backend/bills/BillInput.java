@@ -12,6 +12,27 @@ public final class BillInput {
     public static final long MAX_AMOUNT = 9_007_199_254_740_991L;
     private BillInput() {}
 
+    public enum HousingCost { RENT, JEONSE, INTEREST, MANAGEMENT }
+
+    private static final java.util.regex.Pattern LABEL_SEPARATORS = java.util.regex.Pattern.compile("[\\s·]+", java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
+
+    public static HousingCost housingCost(String name, String tag) {
+        var named = housingCost(name);
+        var tagged = housingCost(tag);
+        if (named == null || (named == HousingCost.MANAGEMENT && tagged != null)) return tagged;
+        return named;
+    }
+
+    public static HousingCost housingCost(String label) {
+        return switch (LABEL_SEPARATORS.matcher(label).replaceAll("")) {
+            case "월세", "월세관리비포함" -> HousingCost.RENT;
+            case "전세", "전세금", "전세보증금", "전세계약금", "전세대출", "전세자금대출" -> HousingCost.JEONSE;
+            case "전세대출이자", "전세이자", "전세자금대출이자", "대출이자" -> HousingCost.INTEREST;
+            case "관리비", "계약관리비", "아파트관리비", "공동주택관리비" -> HousingCost.MANAGEMENT;
+            default -> null;
+        };
+    }
+
     public record MonthlyCreate(String name, String tag, MonthlyDetails details) {}
 
     public record MonthlyDetails(long amount, LocalDate dueDate, String memo, String memoId) {}

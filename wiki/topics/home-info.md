@@ -36,7 +36,7 @@
 
 서버 모드에서 계약 관리비 금액과 납부일은 내 집 정보에서 저장하고, 가계부 고정 지출은 목록을 다시 읽어 해당 월에 반영합니다. 계약 관리비 행에는 **내 집 정보에서 확인** 링크가 표시됩니다. 가계부에서 등록된 월의 납부 완료·취소를 처리하면 월별 납부 상태만 바뀌고, 내 집 정보 API를 다시 조회하면 `managementBill.paid`에서 확인할 수 있습니다. 가계부에서 계약 관리비에 금액·납부일 수정, 월별 삭제 또는 해지를 요청하면 `409`를 반환합니다. [저장 후 목록 갱신](../../frontend/src/features/life/components/MyInfo.tsx#L200) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L112) · [수정 제한](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L153) · [납부·해지 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
 
-가계부에서 수동 등록한 일반 관리비의 변경은 계약에 반영되지 않습니다. 계약에 연결된 항목이 없을 때 내 집 정보에서 별도 관리비를 저장하면 이름과 분류가 모두 `관리비`인 활성 항목을 찾아 연결할 수 있습니다. 같은 달의 계약 관리비가 이미 등록된 뒤 가계부에서 같은 이름과 분류로 직접 등록하면 별도 일반 지출이 생길 수 있습니다. 모의 모드에서는 이름과 분류가 모두 `관리비`인 항목의 수정 금액을 브라우저 설문에 저장하는 별도 경로를 사용합니다. [수동 등록 및 기존 항목 연결](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L179) · [수동 등록의 기존 항목 선택](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java#L147) · [모의 모드 편집](../../frontend/src/features/life/components/FixedExpense.tsx#L148)
+가계부에서 수동 등록한 일반 관리비의 변경은 계약에 반영되지 않습니다. 계약에 연결된 항목이 없을 때 내 집 정보에서 별도 관리비를 저장하면 이름과 분류가 모두 `관리비`인 활성 항목을 찾아 연결할 수 있습니다. 서버 모드의 신규 등록과 자동 등록은 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 따릅니다. 모의 모드에서는 이름과 분류가 모두 `관리비`인 항목의 수정 금액을 브라우저 설문에 저장합니다. [기존 항목 연결](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [모의 모드 편집](../../frontend/src/features/life/components/FixedExpense.tsx#L148)
 
 ### 내 집 정보와 첫 주거 설문의 DTO
 
