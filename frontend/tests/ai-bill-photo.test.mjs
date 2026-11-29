@@ -21,9 +21,17 @@ function setup(fail = false, shrinkPhoto = async (file) => file) {
     if (name === '@/features/life/useBillingTimeZone') return { useBillingTimeZone: () => ({ choice: { source: 'address', timeZone: 'Asia/Seoul' }, resolving: false }) }
     if (name === '@/features/life/useLocalMonth') return { useLocalMonth: () => ({ timeZone: 'Asia/Seoul', currentMonth: '2026-11' }) }
     if (name === '@/components/ui') return { Button: 'button' }
+    if (name === '@/features/documents/BillReportPrompt') return { BillReportPrompt: 'bill-report-prompt' }
     if (name === '../api') return { AI_REPLY_TIMEOUT: 45_000, createConversation: async () => '9' }
     if (name === '@/lib/apiClient') return { getErrorMessage: (e) => e.message, apiClient: { post: async (...args) => {
-      calls.push(args); if (fail) throw new Error('사진 인식 실패'); return args[0].endsWith('/decision') ? { data: { registered: args[1].register, reply: { text: args[1].register ? '등록했어요.' : '등록하지 않았어요.' } } } : { data: { draftId: 'draft-1', reply: { text: '전기 42000원, 납부 기한 2026-12-05를 가계부에 등록할까요?' } } }
+      calls.push(args)
+      if (fail) throw new Error('사진 인식 실패')
+      if (!args[0].endsWith('/decision')) return { data: { draftId: 'draft-1', reply: { text: '전기 42000원, 납부 기한 2026-12-05를 가계부에 등록할까요?' } } }
+      const reply = args[1].register ? {
+        text: '등록했어요.',
+        card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '42', month: '2026-11' } } },
+      } : { text: '등록하지 않았어요.' }
+      return { data: { registered: args[1].register, reply } }
     } } }
     if (name === '@/lib/shrinkPhoto') return { shrinkPhoto }
     if (name.endsWith('.css')) return { default: {} }
@@ -61,12 +69,14 @@ test('압축한 고지서와 질문을 전송하고 동의한 경우에만 가�
   assert.ok(ui.exchanges[0][1].includes('42000원'))
   assert.equal(ui.invalidations(), 0)
   assert.equal(ui.exchanges[0][2], false)
+  assert.ok(!ui.nodes().some((n) => n.type === 'bill-report-prompt'))
   ui.nodes().find((n) => n.type === 'button' && n.props.children === '가계부에 등록').props.onClick()
   await new Promise(setImmediate)
   assert.equal(ui.calls[1][0], '/ai/conversations/9/bill-photo/draft-1/decision')
   assert.deepEqual(JSON.parse(JSON.stringify(ui.calls[1][1])), { register: true })
   assert.equal(ui.exchanges[1][2], true)
   assert.equal(ui.invalidations(), 1)
+  assert.deepEqual(ui.nodes().find((n) => n.type === 'bill-report-prompt').props.bill, { id: '42', month: '2026-11' })
 })
 test('인식 실패 시 등록 성공 답변을 만들지 않고 다시 시도할 수 있다', async () => {
   const ui = setup(true); ui.open(); ui.pick(new File(['bill'], 'bill.png', { type: 'image/png' }))
@@ -97,6 +107,7 @@ test('등록 안 함은 취소 API를 호출하고 가계부를 갱신하지 않
   await new Promise(setImmediate)
   assert.equal(ui.calls[1][1].register, false)
   assert.equal(ui.invalidations(), 0)
+  assert.ok(!ui.nodes().some((n) => n.type === 'bill-report-prompt'))
 })
 
 test('모바일 후면 카메라 촬영 입력과 저장된 사진 선택을 함께 제공한다', () => {

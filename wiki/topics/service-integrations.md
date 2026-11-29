@@ -92,7 +92,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 생성하는 단계입니다. OCR.space에 사진을 보내는 동작은 AI의 별도 수기 신고서 화면에서 등록된 고지서를 선택하고 사진을 올린 뒤 **글자 읽기**를 눌러 실행합니다. 편집 단위는 메모 제목과 본문입니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
 
-2026-11-30 `884aa86` 기준으로 AI 대화의 등록 완료 응답은 **고정 지출에서 확인** 링크를 표시하고, 가계부 가져오기는 미납 등록 안내를 표시합니다. 수기 신고서 작성은 등록한 고정 지출의 설정 메뉴에서 선택합니다. 이 메뉴로 들어가면 해당 월과 고지서가 선택됩니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [가계부 등록 완료 화면](../../frontend/src/features/documents/BillDocumentImport.tsx) · [고정 지출 설정 메뉴](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
+등록이 성공하면 AI 대화는 **고정 지출에서 확인**, 가계부 가져오기는 미납 등록 안내를 표시하며 두 경로에서 [수기 신고서 작성 여부](ledger-memos.md#수기-신고서-초안)를 묻습니다. AI 대화는 등록 응답의 `reply.card.data.bill`에서 월과 고지서 ID를 가져옵니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [AI 고지서 클라이언트 응답](../../frontend/src/features/ai/api.ts) · [가계부 등록 완료 화면](../../frontend/src/features/documents/BillDocumentImport.tsx)
 
 2026-11-29 `b6c0a31` 기준 로컬 작업 트리에서 실제 OCR.space Engine 3을 ZIP의 신고서 미리보기 API로 호출했습니다. 손글씨 획으로 만든 합성 양식과 이를 작게 줄이고 기울인 JPEG 모두 `가스`, `48,570`, `2026-11-29`를 반환했습니다. 인식 본문을 확인하고 저장한 뒤 다시 수정했을 때, 임시 H2의 월별 고정 지출과 메모 목록에서 같은 메모 ID와 수정 내용을 확인했습니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안)
 

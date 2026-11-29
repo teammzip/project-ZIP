@@ -38,6 +38,8 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 가계부 › 지출 › 고정 지출의 **고지서 가져오기**에서 전기·가스·수도·관리비 사진을 읽고 항목 이름, 종류, 최종 납부액, 납부 기한을 수정할 수 있습니다. 발행처와 청구 연월은 원본을 대조할 때 표시합니다. 기본 등록 월은 조회 월이며 과거 또는 현재 청구 연월을 선택할 수 있습니다. 확인 후 등록하면 해당 월로 이동하고 미납 항목을 표시합니다. [가져오기 화면](../../frontend/src/features/documents/BillDocumentImport.tsx) · [API 계약](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
 
+가져오기로 등록을 완료하면 응답의 `id`와 `month`를 사용해 [수기 신고서 작성 여부](ledger-memos.md#수기-신고서-초안)를 묻습니다. [가져오기 응답](../../frontend/src/features/documents/api.ts)
+
 확정 등록은 기존 월별 등록의 금액·납부 기한·계약 기간 검사와 사진·고지서 해시를 사용합니다. 대상 월에 계약 관리비가 있으면 관리비를 별도 지출로 중복 등록하지 않습니다. 청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않으며 같은 초안으로 재시도하면 저장한 결과를 돌려줍니다. [월별 등록 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 등록된 일반 고정 지출 행의 설정에서 **AI에서 수기 신고서 등록**을 열면 해당 항목과 월을 선택한 상태로 시작합니다. 저장 후 월별 목록의 `memoId`와 `memoTitle`을 사용해 **메모 열기**를 표시합니다. **AI에서 수기 신고서 열기**도 같은 메모를 불러옵니다. [수기 신고서 저장과 수정](ledger-memos.md#수기-신고서-초안) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)

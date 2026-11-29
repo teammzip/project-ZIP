@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
 test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월을 확정한다', async ({ page, baseURL }) => {
   type Registered = { name: string; amount: number; dueDate: string; month: string }
   let saved: Registered | null = null
+  let reportRequests = 0
   await page.route('**/*', async (route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -41,6 +42,7 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
       saved = req.postDataJSON()
       return route.fulfill({ json: { id: '42', month: saved?.month } })
     }
+    if (url.pathname.startsWith('/api/documents/reports/')) reportRequests++
     return route.fulfill({ status: 404, json: {} })
   })
   await page.goto('/my/budget/expense')
@@ -49,20 +51,30 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
   await page.getByRole('button', { name: '고지서 읽기', exact: true }).click()
   await expect(page.getByLabel('최종 납부액 (원)')).toHaveValue('42730')
   expect(saved).toBeNull()
+  await expect(page.getByText('수기 신고서를 작성할까요?')).toHaveCount(0)
   await page.getByLabel('항목 이름').fill('전기요금 수정')
   await page.getByLabel('최종 납부액 (원)').fill('43000')
   await page.getByRole('button', { name: '청구 연월을 등록 월로 사용' }).click()
   await expect(page.getByLabel('가계부 등록 월')).toHaveValue('2026-10')
   await page.getByRole('button', { name: '확인하고 등록' }).click()
   await expect(page.getByText('2026-10 고정 지출에 미납으로 등록했어요.')).toBeVisible()
+  const prompt = page.getByRole('region', { name: '수기 신고서 작성 여부' })
+  await expect(prompt.getByRole('link', { name: '작성하기' })).toHaveAttribute('href', '/ai?report=1&month=2026-10&bill=42')
+  await prompt.getByRole('button', { name: '나중에' }).click()
+  await expect(prompt).toHaveCount(0)
+  await expect(page.getByText('2026-10 고정 지출에 미납으로 등록했어요.')).toBeVisible()
   await expect(page.getByLabel('조회 월')).toHaveValue('2026-10')
   await expect(page.getByText('전기요금 수정', { exact: true })).toBeVisible()
   expect(saved).toEqual({ month: '2026-10', kind: 'ELECTRICITY', name: '전기요금 수정', amount: 43000, dueDate: '2026-12-15' })
+  expect(reportRequests).toBe(0)
 })
 
 test('AI에서 읽고 수정한 수기 신고서를 등록된 고지서의 같은 메모에서 연다', async ({ page, baseURL }) => {
   let memo = { memoId: null as string | null, title: '수기 신고서', body: '', checklist: false, revision: '1' }
   let ocrCount = 0
+  let billRegistered = false
+  const bill = { id: '42', name: '수도요금', amount: 43000, dueDate: '2026-11-30', tag: '공과금', active: true,
+    snapshot: true, paid: false, month: '2026-11' }
   const writes: unknown[] = []
   await page.route('**/*', async (route) => {
     const req = route.request()
@@ -71,8 +83,16 @@ test('AI에서 읽고 수정한 수기 신고서를 등록된 고지서의 같�
     if (!url.pathname.startsWith('/api/')) return route.continue()
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
     if (url.pathname === '/api/ai/conversations') {
-      expect(req.method()).toBe('GET')
-      return route.fulfill({ json: [] })
+      return route.fulfill({ json: req.method() === 'POST' ? { id: '15' } : [] })
+    }
+    if (url.pathname === '/api/ai/conversations/15/bill-photo') {
+      return route.fulfill({ json: { draftId: billDraft, reply: { text: '수도요금 43000원을 가계부에 등록할까요?' } } })
+    }
+    if (url.pathname === `/api/ai/conversations/15/bill-photo/${billDraft}/decision`) {
+      expect(req.postDataJSON()).toEqual({ register: true })
+      billRegistered = true
+      return route.fulfill({ json: { registered: true, reply: { text: '고지서를 등록했어요.',
+        card: { type: 'LINK', data: { to: '/my/budget/expense', bill } } } } })
     }
     if (url.pathname === '/api/me/home-memos') return route.fulfill({ json: { ids: null } })
     if (url.pathname === '/api/memo-folders') return route.fulfill({ json: [] })
@@ -84,8 +104,7 @@ test('AI에서 읽고 수정한 수기 신고서를 등록된 고지서의 같�
       return route.fulfill({ json: { month, currentMonth: '2026-11', timeZone: 'Asia/Seoul',
         periodFrom: '2026-11-01T00:00:00Z', periodThrough: '2026-11-29T00:00:00Z', queriedAt: '2026-11-29T00:00:00Z',
         contractKind: null, contractPeriod: { outside: false, currentOutside: false }, housingItems: [],
-        items: month === '2026-11' ? [{ id: '42', name: '수도요금', amount: 43000, dueDate: '2026-11-30', tag: '공과금', active: true,
-          snapshot: true, paid: true, month, memo: memo.body.slice(0, 200), ...(memo.memoId ? { memoId: memo.memoId, memoTitle: memo.title } : {}) },
+        items: billRegistered && month === bill.month ? [{ ...bill, memo: memo.body.slice(0, 200), ...(memo.memoId ? { memoId: memo.memoId, memoTitle: memo.title } : {}) },
         { id: '43', name: '등록 전 예정 항목', amount: 3000, tag: '공과금', active: true, snapshot: false, paid: false, month }] : [],
       } })
     }
@@ -108,11 +127,21 @@ test('AI에서 읽고 수정한 수기 신고서를 등록된 고지서의 같�
     return route.fulfill({ status: 404, json: {} })
   })
   await page.goto('/ai')
-  await page.getByRole('button', { name: '수기 신고서', exact: true }).click()
+  await page.getByRole('button', { name: '전체 주제' }).click()
+  await page.getByRole('button', { name: '공과금·생활비', exact: true }).click()
+  await page.getByRole('button', { name: '고지서 사진·QR로 물어보기' }).click()
+  await page.getByLabel('저장된 사진 선택').setInputFiles(photo)
+  await page.getByRole('button', { name: '고지서 읽기', exact: true }).click()
+  await expect(page.getByText('수기 신고서를 작성할까요?')).toHaveCount(0)
+  await page.getByRole('button', { name: '가계부에 등록', exact: true }).click()
+  await page.getByRole('link', { name: '작성하기' }).click()
+  await expect(page.getByLabel('고지서 등록 월')).toHaveValue('2026-11')
+  await expect(page.getByLabel('등록된 고지서')).toHaveValue('42')
   await expect(page.getByRole('option', { name: /수도요금/ })).toHaveCount(1)
   await expect(page.getByRole('option', { name: /등록 전 예정 항목/ })).toHaveCount(0)
-  await page.getByLabel('등록된 고지서').selectOption('42')
   await expect(page.getByText(/사진을 OCR\.space/)).toBeVisible()
+  expect(ocrCount).toBe(0)
+  expect(writes).toHaveLength(0)
   const largePng = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 800
