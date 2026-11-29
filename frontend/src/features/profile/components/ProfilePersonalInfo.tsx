@@ -8,7 +8,7 @@ import { useAge } from '@/lib/useAge'
 import common from '@/styles/common.module.css'
 import styles from './Profile.module.css'
 
-type ProfileInfo = { nickname: string | null; birth: string | null; email: string | null; username: string | null }
+type ProfileInfo = { nickname: string; birth: string | null; email: string | null; username: string | null }
 
 /** 편집 창을 열 때 서버의 본인 등록 정보를 조회한다. */
 export function ProfilePersonalInfo({ onNicknameSaved }: { onNicknameSaved?: (name: string) => void }) {

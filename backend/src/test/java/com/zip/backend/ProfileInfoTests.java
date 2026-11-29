@@ -8,6 +8,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -43,6 +44,18 @@ class ProfileInfoTests {
         mvc.perform(get("/api/me/profile-info")).andExpect(status().isUnauthorized());
         mvc.perform(patch("/api/me/profile-info").contentType("application/json").content("{}"))
             .andExpect(status().isUnauthorized());
+    }
+
+    @Test void socialProfileKeepsNullAccountFieldsInReadAndUpdateResponses() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "profile-no-email", null, "기존이름").accessToken();
+        mvc.perform(get("/api/me/profile-info").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(content().json("""
+                {"username":null,"email":null,"nickname":"기존이름","birth":null}
+                """, JsonCompareMode.STRICT));
+        save(token, "{\"nickname\":\"새이름\",\"birth\":\"\"}")
+            .andExpect(status().isOk()).andExpect(content().json("""
+                {"username":null,"email":null,"nickname":"새이름","birth":null}
+                """, JsonCompareMode.STRICT));
     }
 
     private org.springframework.test.web.servlet.ResultActions save(String token, String body) throws Exception {

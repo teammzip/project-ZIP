@@ -26,6 +26,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 가계부 저장 트랜잭션
 
+가계부 분류 API는 회원별 거래 분류의 순서와 숨김 값을 관리합니다. 일정의 기본 항목과 프리셋은 일정 분류 API에서 조회합니다. [일정 분류·프리셋 계약](calendar-notifications.md#일정-분류프리셋-응답-dto)
+
 `LedgerController`는 JWT에서 회원·세션 ID를 읽고, 등록·수정 JSON을 `LedgerWriteBody`로 받습니다. 이 DTO는 검증할 때까지 JSON 값의 원래 자료형을 보존합니다. 허용하지 않는 필드, 지출에 포함된 `incomeType`, 문자열·소수 금액과 명시적 `memo: null`은 거부합니다. `memo`를 생략하면 빈 문자열을 사용합니다. 검증을 통과하면 수입용 `LedgerWriteRequest.Income` 또는 지출용 `LedgerWriteRequest.Spend`로 변환합니다. 등록은 본문 없이 `201`, 수정·삭제는 본문 없이 `204`를 반환합니다. [가계부 API](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [HTTP 요청 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerWriteBody.java) · [저장 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerWriteRequest.java)
 
 `LedgerService`의 공개 등록·수정·삭제 메서드에서 각각 트랜잭션을 시작합니다. 회원 행을 잠근 뒤 세션을 다시 확인하고 소유권과 저장 규칙을 적용합니다. 등록·수정 중 발생한 거래·분류·메모 변경과 첫 월급 설정·원본 연결은 같은 트랜잭션에 포함됩니다. [가계부 서비스](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)

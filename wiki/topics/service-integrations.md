@@ -4,7 +4,7 @@
 
 | 영역 | 확인한 구현과 범위 |
 | --- | --- |
-| 이메일·소셜 로그인 | Google·Naver·Kakao는 설정된 제공자만 활성화됩니다. [가입·계정 찾기·소셜 로그인](application.md#인증과-토큰-재발급) · [이메일 인증 서비스](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java)(메일 계정 발송 한도를 넘지 않게 서버 전체·IP별 상한, [발송 제한](application.md#인증과-토큰-재발급)) · [소셜 설정 코드](../../backend/src/main/java/com/zip/backend/auth/SocialOAuthConfiguration.java) |
+| 이메일·소셜 로그인 | Google·Naver·Kakao는 설정된 제공자만 활성화됩니다. 아이디나 이메일이 없는 소셜 계정의 개인 정보 응답은 해당 필드를 `null`로 보냅니다. [가입·계정 찾기·소셜 로그인](application.md#인증과-토큰-재발급) · [내 개인 정보 응답](application.md#내-개인-정보-응답-dto) · [이메일 인증 서비스](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java)(메일 계정 발송 한도를 넘지 않게 서버 전체·IP별 상한, [발송 제한](application.md#인증과-토큰-재발급)) · [소셜 설정 코드](../../backend/src/main/java/com/zip/backend/auth/SocialOAuthConfiguration.java) |
 | Gemini·고지서와 전용 OCR | 가계부는 Gemini 인식값을 검토해 고정 지출에 등록하고, AI의 수기 신고서는 OCR.space Engine 3으로 손글씨를 읽어 등록된 고지서의 메모에 연결합니다. [가계부 고지서 등록](fixed-expenses.md#가계부에서-고지서-등록) · [수기 신고서 초안](ledger-memos.md#수기-신고서-초안) · [서버 설정과 데이터 흐름](#가계부-고지서와-수기-신고서-ocr) |
 | AI 사용량 안내 | AI 한도에 도달하면 화면에서 기능 사용법·문의 안내·질문 재전송을 사용할 수 있습니다. PR #136 시점에 임시 계정으로 WebKit PC·모바일 화면과 재전송을 확인했습니다. [AI 대화 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [변경 기록](../../CHANGELOG.md#프론트엔드) |
 | 지도·날씨·GPS | [카카오 장소 식별자](map-place-ids.md) · [홈 날씨 위치](#홈-날씨-위치) |
@@ -91,6 +91,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 ### 수기 신고서 OCR.space 검증
 
 AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 생성하는 단계입니다. OCR.space에 사진을 보내는 동작은 AI의 별도 수기 신고서 화면에서 등록된 고지서를 선택하고 사진을 올린 뒤 **글자 읽기**를 눌러 실행합니다. 편집 단위는 메모 제목과 본문입니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+
+2026-11-30 `884aa86` 기준으로 AI 대화의 등록 완료 응답은 **고정 지출에서 확인** 링크를 표시하고, 가계부 가져오기는 미납 등록 안내를 표시합니다. 수기 신고서 작성은 등록한 고정 지출의 설정 메뉴에서 선택합니다. 이 메뉴로 들어가면 해당 월과 고지서가 선택됩니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [가계부 등록 완료 화면](../../frontend/src/features/documents/BillDocumentImport.tsx) · [고정 지출 설정 메뉴](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 
 2026-11-29 `b6c0a31` 기준 로컬 작업 트리에서 실제 OCR.space Engine 3을 ZIP의 신고서 미리보기 API로 호출했습니다. 손글씨 획으로 만든 합성 양식과 이를 작게 줄이고 기울인 JPEG 모두 `가스`, `48,570`, `2026-11-29`를 반환했습니다. 인식 본문을 확인하고 저장한 뒤 다시 수정했을 때, 임시 H2의 월별 고정 지출과 메모 목록에서 같은 메모 ID와 수정 내용을 확인했습니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안)
 

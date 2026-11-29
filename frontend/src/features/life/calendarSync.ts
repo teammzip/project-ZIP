@@ -194,7 +194,7 @@ export function startCalendarSync(userId: string, setTimer: typeof setTimeout = 
         return
       }
       case 'updatePreset':
-        await apiClient.patch(`/event-presets/${presetId(op.id)}`, { title: op.title, category: op.category })
+        await apiClient.patch<ServerPreset>(`/event-presets/${presetId(op.id)}`, { title: op.title, category: op.category })
         return
       case 'removePreset':
         try {

@@ -482,7 +482,7 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/NameInput' } } }
       responses:
-        '200': { description: 추가된 카테고리, content: { application/json: { schema: { $ref: '#/components/schemas/EventCategory' } } } }
+        '201': { description: 추가된 카테고리, content: { application/json: { schema: { $ref: '#/components/schemas/EventCategory' } } } }
   /api/event-categories/{id}:
     patch:
       tags: [일정 · 쓰레기 배출]
@@ -512,7 +512,7 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/EventPresetInput' } } }
       responses:
-        '200': { description: 추가된 항목, content: { application/json: { schema: { $ref: '#/components/schemas/EventPreset' } } } }
+        '201': { description: 추가되었거나 같은 이름으로 이미 있는 항목, content: { application/json: { schema: { $ref: '#/components/schemas/EventPreset' } } } }
   /api/event-presets/{id}:
     patch:
       tags: [일정 · 쓰레기 배출]
@@ -522,7 +522,7 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/EventPresetInput' } } }
       responses:
-        '204': { description: 수정 완료 }
+        '200': { description: 수정된 항목, content: { application/json: { schema: { $ref: '#/components/schemas/EventPreset' } } } }
     delete:
       tags: [일정 · 쓰레기 배출]
       summary: 항목 버튼 삭제
@@ -2607,17 +2607,20 @@ components:
         yearly: { type: boolean }
     EventCategory:
       type: object
+      required: [id, name, ico, system, items]
       properties:
         id: { type: string }
         name: { type: string, example: 집 관리 }
         ico: { type: string, example: '🏠' }
+        system: { type: boolean, description: 이름 변경과 삭제가 제한되는 시스템 분류이면 true }
         items: { type: array, items: { type: string }, example: ['에어컨 필터 청소'] }
     EventPreset:
       type: object
+      required: [id, title, category]
       properties:
         id: { type: string }
         title: { type: string }
-        category: { type: string }
+        category: { type: string, description: 분류 이름, example: 집 관리 }
     EventPresetInput:
       type: object
       required: [title, category]
@@ -3127,8 +3130,9 @@ components:
       enum: [이용 문의, 오류 신고, 개선 제안, 계정 문의, 기타]
     ProfileInfo:
       type: object
+      required: [username, email, nickname, birth]
       properties:
-        username: { type: string, description: 로그인 아이디 }
+        username: { type: string, nullable: true, description: 로그인 아이디 }
         email: { type: string, nullable: true }
         nickname: { type: string }
         birth: { type: string, format: date, nullable: true }
