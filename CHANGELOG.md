@@ -29,6 +29,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-11-30
+- Codex — AI 대화의 고지서 인식·등록 결정 응답을 DTO로 정의하고 응답 필드와 등록·취소별 링크 카드 조건을 OpenAPI에 맞췄습니다. [고지서 응답 DTO](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
+
 ### 2026-11-29
 - Codex — 관리자 회원 목록에 기간·영구 정지 조건을 추가하고 게시글·신고 작성자 일괄 조회 API를 연결했습니다. [관리자 회원 API](wiki/topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)
 - Codex — 수기 신고서 OCR에서 OCR.space의 빈 사진 안내를 미인식으로 처리합니다. [실제 OCR 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
@@ -233,6 +236,9 @@
 ## 프론트엔드
 
 `frontend/` — React 앱
+
+### 2026-11-30
+- Codex — AI 대화의 고지서 사진 요청에 인식·등록 결정 응답 타입을 적용하고 API 문서를 현행 확인 등록 흐름과 맞췄습니다. [고지서 응답 계약](frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
 ### 2026-11-29
 - Codex — 관리자 회원 목록에서 서버 검색·필터·정렬과 50명 단위 페이지 이동을 사용합니다. 일괄 조치 선택은 현재 페이지 단위입니다. [관리자 회원 페이지네이션](wiki/topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)

@@ -1335,18 +1335,7 @@ paths:
           description: 인식 결과 (draftId 로 등록 여부 결정)
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  draftId: { type: string }
-                  preview:
-                    type: object
-                    properties:
-                      name: { type: string }
-                      tag: { type: string }
-                      amount: { type: integer, format: int64 }
-                      dueDate: { type: string, format: date }
-                  reply: { $ref: '#/components/schemas/AiMessage' }
+              schema: { $ref: '#/components/schemas/BillPhotoResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: 공과금 · 생활비 대화가 아님, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 이미 등록한 사진, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -1369,11 +1358,7 @@ paths:
           description: 처리 결과
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  registered: { type: boolean }
-                  reply: { $ref: '#/components/schemas/AiMessage' }
+              schema: { $ref: '#/components/schemas/BillPhotoDecisionResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 이미 처리한 인식 결과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: 인식 결과 만료, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -2924,8 +2909,31 @@ components:
         status: { type: string, enum: [HIDDEN, DISMISSED] }
 
     # AI
+    BillPhotoResponse:
+      type: object
+      required: [draftId, preview, reply]
+      properties:
+        draftId: { type: string, format: uuid }
+        preview: { $ref: '#/components/schemas/BillPhotoPreview' }
+        reply: { $ref: '#/components/schemas/AiMessage' }
+    BillPhotoPreview:
+      type: object
+      required: [name, tag, amount, dueDate]
+      properties:
+        name: { type: string }
+        tag: { type: string }
+        amount: { type: integer, format: int64, minimum: 0, maximum: 9007199254740991 }
+        dueDate: { type: string, format: date }
+    BillPhotoDecisionResponse:
+      type: object
+      description: 등록 성공 시 reply.card.data에 가계부 링크와 등록된 bill이 포함됩니다. 취소 시 reply.card는 생략됩니다.
+      required: [registered, reply]
+      properties:
+        registered: { type: boolean }
+        reply: { $ref: '#/components/schemas/AiMessage' }
     AiMessage:
       type: object
+      required: [id, role, text, createdAt]
       properties:
         id: { type: string }
         role: { type: string, enum: [USER, ASSISTANT] }
@@ -2933,8 +2941,7 @@ components:
         createdAt: { type: string, format: date-time }
         card:
           type: object
-          nullable: true
-          description: 'SPEND_SUMMARY = 지출 요약 숫자, LINK = 화면 바로가기 버튼 { label, to }'
+          description: 카드가 없으면 생략합니다. SPEND_SUMMARY는 지출 요약이며 LINK는 화면 바로가기입니다.
           properties:
             type: { type: string, enum: [SPEND_SUMMARY, LINK] }
             data:
@@ -2965,10 +2972,11 @@ components:
           example: [식비, 210000]
     LinkCard:
       type: object
-      required: [label, to]
+      required: [to]
       properties:
         label: { type: string, example: '월세·공과금 (고정 지출) 바로가기' }
         to: { type: string, example: /my/budget/expense, description: '앱 화면 주소 (/my/calendar · /my/budget/expense · /map · /community · /ai 등)' }
+        bill: { $ref: '#/components/schemas/Bill' }
 
     # 지도
     Place:

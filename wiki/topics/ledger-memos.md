@@ -14,6 +14,8 @@
 
 ## 가계부 기록과 회원별 분류
 
+AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래 목록과 별도로 월별 고정 지출에서 조회합니다. [고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto) · [월별 고정 지출](fixed-expenses.md#가계부에서-고지서-등록)
+
 수입·기타 지출은 `/api/ledger/{income|spend}`에서 회원·월별로 조회합니다. 수입은 고정과 기타로 나누고, 등록·수정·삭제 시 서버에서 소유권과 입력값을 확인합니다. 저장 본문에는 분류명 `cat`을 보내고 수입에는 `incomeType`도 필수입니다. 연결한 메모가 있으면 거래 목록에서 `memoId`와 `memoTitle`을 받습니다. 고정 지출은 납부 상태를 포함한 별도의 월별 API를 사용합니다. [수입·지출 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 API 계약](../../frontend/API.md#5-가계부-수입--기타-지출-) · [가계부 요청 타입](../../frontend/src/features/life/ledgerApi.ts) · [계약 고정 지출](fixed-expenses.md)
 
 2026-11-28 확인: 쓰레기 배출일 알림 제거로 바뀐 [스키마](../../db/schema.sql)(배출표 주석)와 [공용 API 문서](../../frontend/API.md)(알림 종류·배출표 설명)는 가계부·메모의 표와 API에 영향이 없습니다. 같은 날 [공용 API 문서](../../frontend/API.md)의 이번 변경(글 목록 `GET /api/posts`의 `regionId`, AI 대화 목록을 AI 화면으로 옮김, "다른 동네 둘러보기" 이름 변경)도 가계부·메모 API에 영향이 없습니다. 같은 날 미호출 API 7개 삭제(홈 꿀팁 3·관리자 일괄 정지·신고 ID 처리·일정 검색·지역 번호 배출표)도 가계부·메모 API에 영향이 없습니다.

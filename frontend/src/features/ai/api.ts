@@ -12,7 +12,22 @@ export const AI_REPLY_TIMEOUT = 45_000
 export type EntryPoint = 'HOME_MODAL' | 'AI_PAGE'
 export type AiAnswer = { text: string; kind: 'reply' | 'gemini-quota' | 'unavailable' }
 
-type ServerMessage = { id: string; role: 'USER' | 'ASSISTANT'; text: string; card?: { type: string; data: unknown } }
+type ServerMessage = {
+  id: string
+  role: 'USER' | 'ASSISTANT'
+  text: string
+  createdAt: string
+  card?: { type: string; data: unknown }
+}
+
+export type BillPhotoResponse = {
+  draftId: string
+  preview: { name: string; tag: string; amount: number; dueDate: string }
+  reply: ServerMessage
+}
+
+export type BillPhotoDecisionResponse = { registered: boolean; reply: ServerMessage }
+
 type ExchangeCard =
   | { type: 'SPEND_SUMMARY'; data: SpendCard }
   | { type: 'LINK'; data: { to: '/ai' } & TopicSuggestion }

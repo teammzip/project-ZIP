@@ -56,6 +56,12 @@ ZIP 대화 기록에는 질문 문구와 답변만 남깁니다. 질문이 없�
 
 Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조화 응답 지원을 확인했습니다. ZIP의 지시문과 응답 스키마를 사용해 개인정보가 없는 합성 전기요금 PNG 한 장을 실제 `generateContent`에 보냈습니다. 모델이 금액 42,730원, 납부 기한 2026-12-15와 발행처·고지서번호·청구 연월을 합성 이미지와 일치하게 반환했습니다. 이 호출은 외부 모델 판독 검증이며 운영의 등록 흐름과 실제 공급사 고지서별 정확도는 확인하지 않았습니다. [Google 모델 문서](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite)
 
+### AI 대화 고지서 응답 DTO
+
+2026-11-30 `7624758`을 기준으로 AI 대화의 고지서 인식·등록 결정 응답을 `BillPhotoResponse`와 `BillPhotoResponse.Decision`으로 정의했습니다. 인식 응답의 `draftId`는 UUID 문자열이며, `Preview`는 항목명·분류·원 단위 정수·납부 기한 문자열을 담습니다. `reply`는 공통 `AiMessageResponse`를 사용합니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드에 등록된 고정 지출과 링크를 보내며, 취소는 `registered: false`를 보내고 카드를 생략합니다. 프론트 확인 화면은 `reply.text`를 표시합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoResponse.java) · [프론트 타입](../../frontend/src/features/ai/api.ts) · [응답 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
+
+미리보기용 4개 추출값은 기존 `input_json` 형식으로 검증·저장합니다. 등록 결정은 초안과 세션의 소유자를 확인한 트랜잭션 안에서 등록 또는 취소를 처리합니다. [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [계약 검증](project-status.md#검증된-부분)
+
 ### 문서 처리 자동화 적용 검토
 
 2026-11-29 검토. 양평군·NH농협은행 사례는 수기 지방세 고지서의 내용을 AI로 전산화해 반복 수기 입력을 줄이고 행정안전부 세입 시스템과 연계하는 방식입니다. 기사는 구체적인 모델, 항목별 검수 규칙, 운영 정확도 수치를 밝히지 않습니다. [한국미디어뉴스 기사](https://www.kitvnews.co.kr/news/article.html?no=1686966)

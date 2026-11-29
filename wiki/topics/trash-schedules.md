@@ -37,3 +37,5 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 2026-11-29 PR #162에서 `GET /api/trash-schedules/me`의 `200` 응답에 `regionName`과 `items`가 모두 포함됨을 확인했습니다. 사용자가 배출표를 펼치면 화면이 조회합니다. `regionName`이 없으면 주소 확인 링크를 보여 주고, 지역 이름이 있고 `items`가 빈 배열이면 해당 지역의 배출표가 없다고 안내합니다. [프론트 배출표 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [OpenAPI 배출표 응답](../../backend/openapi.yaml#L457) · [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx)
 
 2026-11-29 OCR 변경 대조에서 수기 신고서의 월과 고지서 ID는 메모 조회에 쓰이고, 배출표는 회원의 주소를 기준으로 조회하는 것으로 확인했습니다. 배출표 제목에는 응답의 `regionName`을 표시합니다. [배출표 조회 API](../../frontend/API.md#3-일정--쓰레기-배출-) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29)
+
+2026-11-30 공용 API 대조에서도 배출표 조회는 `/api/trash-schedules/me`의 주소 기준 응답을 사용합니다. AI 대화에서 읽은 납부 기한은 고정 지출의 등록에 사용합니다. [고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto)

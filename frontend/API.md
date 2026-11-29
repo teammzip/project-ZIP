@@ -335,7 +335,7 @@ loan은 `{ id, userId, principal, annualRate, paymentDay, startDate, active }`, 
 
 등록 API의 name은 선택이며 생략하면 분류명으로 저장합니다. 신규 납부 기한은 요청 timeZone의 오늘 이전이면 400입니다. 같은 월·분류·금액만으로 중복을 차단하지 않습니다. AI가 명확히 읽은 발행처·문서 식별번호·청구 월을 정규화한 해시가 같으면 409로 차단하며 식별 정보 원문은 DB에 저장하지 않습니다. 식별 정보가 불명확하면 재촬영 사진 간 중복 검사는 불가능하다는 안내와 함께 등록합니다. 동일 파일의 재업로드는 기존 해시로 계속 차단합니다.
 
-최신 변경: 사진 등록은 AI 대화의 POST `/api/ai/conversations/{id}/bill-photo`로 이동했습니다. multipart `photo`, `question`과 query `month`, `timeZone`을 받으며 `{bill, reply}`를 반환합니다. 소유한 대화에서만 호출 가능하고 AI 답변·청구·중복 방지 해시를 함께 저장합니다. 가계부는 사진 업로드를 제공하지 않습니다. 월별 등록/수정에 선택 `memo`(200자 이내)를 추가했고 조회 응답에도 반환합니다. 아래 초기 `/api/bills/monthly/photo` 설명은 더 이상 사용하지 않습니다.
+AI 대화에서 사진을 등록할 때는 아래 [고지서 인식 후 확인 등록](#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)을 사용합니다. 가계부 화면에서 사진을 읽고 수정해 등록하는 흐름은 [가계부에서 고지서 가져오기](#가계부에서-고지서-가져오기-2026-11-29)를 참고하세요. 월별 등록·수정의 선택 `memo`는 200자 이내이며 조회 응답에도 포함합니다.
 
 - `POST /api/bills/monthly?month=YYYY-MM&timeZone=IANA`는 `tag`, `amount`, `dueDate`와 선택 `name`, `memo`, `memoId`를 받습니다. 같은 이름·분류의 활성 항목을 재사용할 수 있으며 해당 월에 이미 등록한 항목은 `409`입니다.
 - `PATCH /api/bills/monthly/{id}?month=YYYY-MM&timeZone=IANA`는 `amount`, `dueDate`와 선택 `memo`, `memoId`를 받습니다. 미등록·타인 항목은 `404`, 납부 완료 건은 `409`입니다. 금액이나 기한을 변경하면 조건에 맞는 이후 미납 기록에도 적용됩니다.
@@ -356,7 +356,13 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 #### 고지서 인식 후 확인 등록 (기존 즉시 등록 흐름 대체)
 
-공과금·생활비(bill) 대화에서만 POST /ai/conversations/{id}/bill-photo를 사용합니다. 분석 응답은 draftId, preview, reply이며 가계부에는 아직 저장하지 않습니다. POST /ai/conversations/{id}/bill-photo/{draftId}/decision에 {"register":true}로 동의하면 서버 임시 결과를 가계부에 등록합니다. false는 취소입니다. 처리된 결과 409, 만료(30분) 410, 다른 분야 403입니다. DB 06 마이그레이션이 필요합니다. QR 링크는 접속하지 않으며 명확한 금액·납부 기한이 없으면 등록하지 않습니다.
+본인 소유의 공과금·생활비(`bill`) 대화에서 사용합니다.
+
+- `POST /api/ai/conversations/{id}/bill-photo`는 multipart `photo`, 선택 `question`, 그리고 `month`, `timeZone`을 받습니다. 프론트는 월과 시간대를 query로 보냅니다. 응답 `200`은 문자열 `draftId`, `preview: { name, tag, amount, dueDate }`, `reply`입니다. 금액은 원 단위 정수이고 납부 기한은 `YYYY-MM-DD`입니다. 인식 단계는 초안만 저장합니다.
+- `POST /api/ai/conversations/{id}/bill-photo/{draftId}/decision`에 `{ "register": true }`를 보내 가계부 고정 지출에 등록하고, `false`를 보내 취소합니다. 응답 `200`은 `{ registered, reply }`입니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드(`data: { to: "/my/budget/expense", bill }`)를 반환합니다. 취소는 `registered: false`를 반환하며 `card`를 생략합니다.
+- `reply`는 대화 메시지와 같은 `id`, `role`, `text`, `createdAt`, 선택 `card`를 사용합니다. 앱의 등록 확인 문구는 `reply.text`를 사용합니다.
+
+이미 처리한 결과는 `409`, 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다.
 
 #### 계약 기간 및 수정일부터 미납·예정 변경 반영
 
