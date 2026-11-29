@@ -52,6 +52,8 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 수령일이 된 월급을 가계부 고정 수입에 등록하고 월별 수입 합계에 포함합니다. 설정 저장과 가계부 수입 조회 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면은 저장 후 가계부 조회를 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 수입 조회와 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
+가계부에서 자동 등록 월급을 직접 수정하면 대상 거래의 메모를 읽기 전에 `409`를 반환합니다. 일반 수입의 수정과 소유권 확인은 [가계부 저장 트랜잭션](ledger-memos.md#가계부-저장-트랜잭션)을 참고하세요.
+
 자동 등록에서 새 수입을 회원·월별 기록에 연결하는 과정은 [가계부·월급 등록의 생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 참고하세요.
 
 2026-11-29부터 수입 정보와 내 집 정보 창이 서로 링크로 오가고, 내 집 주소(시간대)가 없으면 수입 정보가 "내 집 정보에서 주소 입력하기" 안내를 보여 줍니다(그전에는 저장 버튼만 꺼져 있었음). 설정의 '수입 정보' 줄에는 저장한 금액 · 받는 날이 보입니다. 월급 등록 규칙은 그대로입니다. [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) · [내 집 정보 연결](home-info.md)
