@@ -192,8 +192,7 @@ public class BillRepository {
         return found;
     }
 
-    public void propagateMonthly(long user,long id,YearMonth editedMonth,long amount,java.time.LocalDate due,java.time.LocalDate today,boolean changeAmount,boolean changeDue) {
-        var home=housing(user);
+    public void propagateMonthly(long id,YearMonth editedMonth,long amount,java.time.LocalDate due,java.time.LocalDate today,boolean changeAmount,boolean changeDue,Housing home) {
         long offset=java.time.temporal.ChronoUnit.MONTHS.between(editedMonth,YearMonth.from(due));
         var rows=jdbc.query("SELECT period_ym,due_date,amount FROM bill_payments WHERE bill_item_id=? AND period_ym<>? AND paid_at IS NULL AND deleted_at IS NULL AND due_date>=?",
             (rs,n)->new FuturePayment(YearMonth.parse(rs.getString(1)),rs.getDate(2).toLocalDate(),rs.getLong(3)),id,editedMonth.toString(),java.sql.Date.valueOf(today));
@@ -216,7 +215,7 @@ public class BillRepository {
         jdbc.update("INSERT INTO bill_photo_imports(user_id,image_hash,bill_item_id) VALUES (?,?,?)", userId, hash, id);
     }
 
-    public record Housing(String kind, boolean included, Long managementId, long rent, int rentDay, String moveIn, String end) {
+    public record Housing(String kind, boolean included, Long managementId, long rent, int rentDay, String moveIn, String end, String billingTimeZone) {
         boolean includes(YearMonth month) {
             return (moveIn==null || !month.isBefore(YearMonth.parse(moveIn)))
                 && (end==null || !month.isAfter(YearMonth.parse(end)));
@@ -262,7 +261,8 @@ public class BillRepository {
             """, (rs,n)->new Housing(rs.getString("contract_kind"),rs.getBoolean("management_included"),
                 rs.getObject("management_bill_id")==null?null:rs.getLong("management_bill_id"),
                 rs.getBigDecimal("rent_amount")==null?0:rs.getBigDecimal("rent_amount").movePointRight(4).longValueExact(),
-                rs.getObject("rent_day")==null?15:rs.getInt("rent_day"),rs.getString("move_in_ym"),rs.getString("contract_end_ym")),user)
+                rs.getObject("rent_day")==null?15:rs.getInt("rent_day"),rs.getString("move_in_ym"),rs.getString("contract_end_ym"),
+                rs.getString("billing_time_zone")),user)
             .stream().findFirst().orElse(null);
     }
     public record Rent(long amount, Instant paidAt, java.time.LocalDate dueDate) {}

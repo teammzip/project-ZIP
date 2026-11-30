@@ -164,16 +164,20 @@ public class BillService {
         if(repository.managed(user,id)) throw new ApiException(409,"계약 관리비는 내 집 정보에서만 수정할 수 있어요.");
     }
 
-    private void requireContractMonth(long user,YearMonth month) {
-        var home=repository.housing(user);
-        String savedZone=repository.savedZone(user);
-        var current=YearMonth.from(clock.instant().atZone(savedZone==null?KOREA:ZoneId.of(savedZone)));
-        if(home!=null && home.moveIn()!=null && (current.isBefore(YearMonth.parse(home.moveIn())) || month.isBefore(YearMonth.parse(home.moveIn()))))
+    private void requireContractMonths(BillRepository.Housing home, YearMonth month, LocalDate dueDate) {
+        if (home == null) return;
+        String savedZone = home.billingTimeZone();
+        var current = YearMonth.from(clock.instant().atZone(savedZone == null ? KOREA : ZoneId.of(savedZone)));
+        requireContractMonth(home, current, month);
+        requireContractMonth(home, current, YearMonth.from(dueDate));
+    }
+
+    private void requireContractMonth(BillRepository.Housing home, YearMonth current, YearMonth month) {
+        if(home.moveIn()!=null && (current.isBefore(YearMonth.parse(home.moveIn())) || month.isBefore(YearMonth.parse(home.moveIn()))))
             throw BillInput.bad("입주 월을 확인해 주세요. 입주 월 이전에는 고정 지출을 저장할 수 없어요.");
-        if(home!=null && home.end()!=null && current.isAfter(YearMonth.parse(home.end())))
+        if(home.end()!=null && current.isAfter(YearMonth.parse(home.end())))
             throw BillInput.bad("계약 종료 월을 확인해 주세요. 현재 날짜가 계약 기간 밖이므로 저장할 수 없어요.");
-        if(home!=null && ((home.moveIn()!=null && month.isBefore(YearMonth.parse(home.moveIn())))
-            || (home.end()!=null && month.isAfter(YearMonth.parse(home.end())))))
+        if (!home.includes(month))
             throw BillInput.bad("계약 기간 밖에는 고정 지출을 저장할 수 없어요. 내 집 정보의 계약 기간을 확인해 주세요.");
     }
 
@@ -192,11 +196,11 @@ public class BillService {
         var details = request.details();
         LocalDate dueDate = details.dueDate();
         requireDueDate(dueDate, timeZone);
-        requireContractMonth(userId, month);
-        requireContractMonth(userId, YearMonth.from(dueDate));
+        var home = repository.housing(userId);
+        requireContractMonths(home, month, dueDate);
         String tag = request.tag();
         String name = request.name();
-        requireAvailableHousingCost(userId, month, timeZone, BillInput.housingCost(name, tag));
+        requireAvailableHousingCost(userId, month, timeZone, BillInput.housingCost(name, tag), home);
         long amount = details.amount();
         Long id = repository.matchingUnregistered(userId, name, tag, month);
         if (id != null) requireManual(userId,id);
@@ -209,12 +213,12 @@ public class BillService {
         return response(repository.find(userId, id), repository.payment(id, month), month);
     }
 
-    private void requireAvailableHousingCost(long user, YearMonth month, String timeZone, BillInput.HousingCost cost) {
+    private void requireAvailableHousingCost(long user, YearMonth month, String timeZone, BillInput.HousingCost cost,
+                                             BillRepository.Housing home) {
         if (cost == null) return;
         if (cost != BillInput.HousingCost.MANAGEMENT) {
             throw new ApiException(409, "월세와 전세 계약 비용은 내 집 정보에서 등록해 주세요.");
         }
-        var home = repository.housing(user);
         if (BillRepository.managementRecorded(home, repository.list(user, month))) {
             throw new ApiException(409, "선택한 월에 관리비가 이미 등록되어 있어요. 고정 지출에서 확인해 주세요.");
         }
@@ -239,16 +243,16 @@ public class BillService {
         var existing=repository.payment(id,month);
         if (existing == null || existing.deletedAt() != null) throw new ApiException(404, "선택한 월에 등록한 후 수정해 주세요.");
         if(existing.paidAt()!=null) throw new ApiException(409,"납부 완료 기록은 변경할 수 없어요.");
-        requireContractMonth(userId, month);
-        requireContractMonth(userId, YearMonth.from(dueDate));
+        var home = repository.housing(userId);
+        requireContractMonths(home, month, dueDate);
         boolean dateChanged = !dueDate.equals(existing.dueDate());
         if (dateChanged) requireDueDate(dueDate, timeZone);
         repository.monthlyDetails(id, month, amount, dueDate);
         saveMonthlyMemo(userId, id, month, request);
         boolean amountChanged = amount != existing.amount();
         if (amountChanged || dateChanged) {
-            repository.propagateMonthly(userId, id, month, amount, dueDate,
-                LocalDate.ofInstant(clock.instant(), ZoneId.of(timeZone)), amountChanged, dateChanged);
+            repository.propagateMonthly(id, month, amount, dueDate,
+                LocalDate.ofInstant(clock.instant(), ZoneId.of(timeZone)), amountChanged, dateChanged, home);
             repository.update(userId, id, item.name(), amount, item.tag());
         }
         return response(repository.find(userId,id), repository.payment(id, month), month);
