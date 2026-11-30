@@ -327,6 +327,47 @@ class BillMonthlyWriteTests {
         var saved=fixed.registerMonthly(user,session,YearMonth.of(2026,11),"America/Los_Angeles",monthlyCreate(body));
         assertEquals("2026-11-17",saved.dueDate());
     }
+
+    @Test void monthlyWritesUseSavedContractTimeZoneAndCheckBothMonths() {
+        var boundary = Instant.parse("2026-12-01T00:30:00Z");
+        var fixed = new BillService(new com.zip.backend.bills.BillRepository(jdbc),
+            new com.zip.backend.auth.AuthRepository(jdbc), Clock.fixed(boundary, ZoneOffset.UTC));
+        jdbc.update("UPDATE auth_sessions SET expires_at=? WHERE id=?", java.sql.Timestamp.from(boundary.plusSeconds(3600)), session);
+        jdbc.update("INSERT INTO user_settings(user_id,move_in_ym,contract_end_ym) VALUES (?,'2026-10','2026-11')", user);
+        jdbc.update("INSERT INTO home_contracts(user_id,contract_kind) VALUES (?,'monthly')", user);
+
+        var november = YearMonth.of(2026, 11);
+        String requestZone = "America/Los_Angeles";
+        var create = monthlyCreate(Map.of("name", "전기", "tag", "공과금", "amount", 1000, "dueDate", "2026-11-30"));
+        var ended = assertThrows(ApiException.class, () -> fixed.registerMonthly(user, session, november, requestZone, create));
+        assertEquals(400, ended.status());
+        assertEquals("계약 종료 월을 확인해 주세요. 현재 날짜가 계약 기간 밖이므로 저장할 수 없어요.", ended.getMessage());
+
+        jdbc.update("UPDATE home_contracts SET billing_time_zone=? WHERE user_id=?", requestZone, user);
+        var beforeMoveIn = assertThrows(ApiException.class,
+            () -> fixed.registerMonthly(user, session, november.minusMonths(2), requestZone, create));
+        assertEquals(400, beforeMoveIn.status());
+        assertEquals("입주 월을 확인해 주세요. 입주 월 이전에는 고정 지출을 저장할 수 없어요.", beforeMoveIn.getMessage());
+        var saved = fixed.registerMonthly(user, session, november, requestZone, create);
+        long id = Long.parseLong(saved.id());
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,due_date) VALUES (?,'2026-10',1000,'2026-11-30'),(?,'2026-12',1000,'2026-12-31')", id, id);
+
+        var outside = monthlyUpdate(Map.of("amount", 2000, "dueDate", "2026-12-01"));
+        var invalidDue = assertThrows(ApiException.class, () -> fixed.updateMonthly(user, session, id, november, requestZone, outside));
+        assertEquals(400, invalidDue.status());
+        assertEquals("계약 기간 밖에는 고정 지출을 저장할 수 없어요. 내 집 정보의 계약 기간을 확인해 주세요.", invalidDue.getMessage());
+        assertEquals(List.of(1000L, 1000L, 1000L), jdbc.queryForList(
+            "SELECT amount FROM bill_payments WHERE bill_item_id=? ORDER BY period_ym", Long.class, id));
+
+        var memoOnly = monthlyUpdate(Map.of("amount", 1000, "dueDate", "2026-11-30", "memo", "월말 고지서"));
+        assertEquals("월말 고지서", fixed.updateMonthly(user, session, id, november, "UTC", memoOnly).memo());
+        var within = monthlyUpdate(Map.of("amount", 2000, "dueDate", "2026-11-30"));
+        var edited = fixed.updateMonthly(user, session, id, november, requestZone, within);
+        assertEquals(2000L, edited.amount());
+        assertEquals(List.of(2000L, 2000L, 1000L), jdbc.queryForList(
+            "SELECT amount FROM bill_payments WHERE bill_item_id=? ORDER BY period_ym", Long.class, id));
+    }
+
     @Test void categoryAmountAndDeadlineWithoutPrintedIdentityAreNotConsideredTheSameBill() {
         var json=tools.jackson.databind.json.JsonMapper.builder().build();
         assertNull(com.zip.backend.bills.BillDocumentIdentity.from(json.readTree("{\"tag\":\"공과금\",\"amount\":40000,\"dueDate\":\"2026-12-05\"}")));

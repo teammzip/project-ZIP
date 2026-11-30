@@ -11,6 +11,12 @@
 
 서버 모드에서는 같은 회원의 등록 월을 기준으로 확인합니다. 월세·전세 계약 비용은 내 집 정보에서 설정합니다. 고정 지출 직접 등록과 고지서 확정은 이름·분류의 주거비 표기를 같은 기준으로 확인합니다. 등록 월에 관리비가 이미 있거나, 계약이 별도 관리비를 자동 등록하는 달이거나, 월세에 관리비가 포함된 달에는 새 관리비 등록을 `409`로 거부합니다. 해당 월에 먼저 수동 등록한 같은 종류의 월세·관리비·전세 대출 이자가 있으면 자동 등록과 예정액 조회는 그 기록을 사용하고 계약 비용을 추가하지 않습니다. 기존 기록과 납부 이력은 보존합니다. [주거비 판정](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [월별 등록과 조회](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [자동 등록](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [전세 대출 이자 정산](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java)
 
+## 저장 시 계약·시간대 조회
+
+2026-12-01부터 월별 고정 지출 등록·수정은 회원 잠금 안에서 계약 기간과 저장 시간대를 한 쿼리로 읽습니다. 선택한 월과 납부 기한이 속한 월을 모두 검사하며, 계약 검증에 쓰는 현재 월은 저장 시간대 기준으로 한 번 계산합니다. 저장 시간대가 없으면 `Asia/Seoul`을 사용합니다. 미래 월·오늘 이전 납부 기한과 관리비 등록 가능 여부는 요청 시간대 기준입니다. [월별 저장 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [계약 조회](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java)
+
+계약·시간대 조회는 두 월 검증을 거치는 일반 저장에서 4회에서 1회로 줄었습니다. 관리비 등록 검사나 수정 내용을 다른 미납 월에 반영할 때 읽던 계약도 재사용하므로 해당하는 경로에서는 5회에서 1회로 줄었습니다. 직접 등록과 사진 고지서 확정에 같은 검증을 적용하고, 다른 달 미납 기록은 기존 계약 범위 안에서만 갱신합니다. [월 경계와 미납 기록 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [주거비 중복 등록](#주거비-중복-등록)
+
 ## 월세 알림
 
 알림을 켠 월세 계약은 저장된 납부 시간대의 납부 3일 전부터 당일까지 미납 월세에 대해 서버 스케줄러가 월 1회 알립니다. 기존 날짜형 월세 링크도 같은 달의 가계부로 연결되며, 기존 알림이 있으면 신규 알림이 중복 생성되지 않습니다. [월세 알림 서비스](../../backend/src/main/java/com/zip/backend/notification/RentReminderService.java) · [중복 판정](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [화면 링크](../../frontend/src/features/life/notifications.ts)
