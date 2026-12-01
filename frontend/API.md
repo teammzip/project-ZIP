@@ -256,13 +256,13 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 ## 3. 일정 · 쓰레기 배출 ✅
 
 > **2026-11-20 백엔드 구현 · 프론트 연결**: 아래 API가 모두 있어요. 서버 모드에서는 `features/life/calendarSync.ts`가 일정 · 카테고리 · 항목 버튼을 서버와 맞춰요(화면은 그대로 `useLifeStore`). 자세한 서버 규칙은 [backend/IMPLEMENTATION.md](../backend/IMPLEMENTATION.md#일정).
-> - `GET /api/events`에 `from` · `to`를 빼면 내 일정 전부예요(매년 반복 기념일은 기간과 상관없이 늘 들어가요). 일정의 `category`는 카테고리 **이름**이고, 분류 없음은 `null`(보낼 때는 `""`)이에요. `PATCH /api/events/{id}`는 `done`도 받아요.
+> - 브라우저는 날짜 쿼리 없이 `GET /api/events`로 내 일정을 받고, 달력과 날짜별 창은 받은 목록에서 표시할 일정을 골라요. API로 기간을 지정하려면 `from`과 `to`를 함께 보내요. 한쪽만 보내거나 시작일이 종료일보다 늦거나 두 날짜의 차이가 400일을 넘으면 `400`을 반환해요. 매년 반복 기념일은 기간을 지정해도 포함돼요. 일정의 `category`는 카테고리 **이름**이고, 분류 없음은 `null`(보낼 때는 `""`)이에요. `PATCH /api/events/{id}`는 `done`도 받아요.
 > - 카테고리 · 항목은 처음 쓸 때 서버가 기본 5개 + 미분류와 기본 항목 30개를 만들어요(`db/seeds/event_defaults.sql`과 같은 내용). `GET /api/event-categories`의 `items`는 기본 항목, `GET /api/event-presets`는 직접 만든 항목이에요.
 > - 카테고리를 지우면 그 일정은 미분류로, 직접 만든 항목은 미분류로 옮기고(같은 이름이 있으면 하나만 남김) 기본 항목은 같이 없어져요. 쓰레기 배출표는 `trash_schedules`를 읽기만 해요.
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
-| GET | `/api/events?from=2026-10-01&to=2026-10-31` | — | `[event]` |
+| GET | `/api/events` | 선택 쿼리 `from`, `to` (함께 생략하거나 함께 지정) | `[event]` |
 | POST | `/api/events` | `{ date, time, title, category, anniv, yearly }` | `event` |
 | PATCH | `/api/events/{id}` | `{ date, time, title, category, anniv, yearly, done }` 중 바꿀 것 (완료 표시도 여기로. 예전 `/done` 경로는 2026-11-28에 지움) | `event` |
 | DELETE | `/api/events/{id}` | — | — |
@@ -291,7 +291,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
   - 일정을 **직접 입력**하면 고른 카테고리 아래에 **항목 버튼**으로도 저장돼요(같은 이름이 이미 있으면 안 만듦). 직접 만든 항목은 수정 · 삭제할 수 있어요.
   - DB는 `event_categories` · `event_presets` 표와 `events.category_id`(NULL = 미분류)를 써요. 삭제 시 프리셋을 미분류로 이동한 뒤 카테고리를 삭제해야 해요. 미분류의 같은 제목과 충돌하면 기존 버튼을 재사용하고 중복 원본을 정리하는 등 병합 정책을 트랜잭션으로 처리하세요. FK CASCADE만으로는 프리셋이 이동하지 않고 삭제돼요.
   - 서버 모드에서는 계정별 DB 기록을 동기화하고, 모의 API 모드에서는 브라우저의 `zip-life`에 보관해요.
-- **달력에서 날짜를 누르면 그날 일정 창**이 떠요 (그날 일정 전부, 완료 체크 · 수정 · 삭제 · 이 날에 바로 추가). 새 API는 필요 없고 위 `GET /api/events?from=…&to=…`(그날 하루) · `POST` · `PATCH` · `DELETE`를 그대로 써요.
+- **달력에서 날짜를 누르면 그날 일정 창**이 떠요. 받은 목록에서 그날 일정을 보여 주고, 추가·완료·수정·삭제는 위 `POST` · `PATCH` · `DELETE`로 저장해요.
 - 달력 막대 색은 프론트가 카테고리 순서로 정해요 (미분류 · 직접 입력은 파랑). 같은 제목이 며칠 이어지면 막대를 이어 그려요.
 - 같은 날 · 같은 제목 · 같은 카테고리 일정은 프론트가 한 번 더 추가하지 않게 막아요.
 - **기념일** (일정 기록하기 > 🎉 기념일): `anniv: true`인 일정이에요. 카테고리 · 시간 · 완료 체크가 없고, 제목 앞에 `🎉 `를 붙여 저장해요(프론트가 보여 줄 때 뗌).
@@ -348,6 +348,7 @@ loan은 `{ id, userId, principal, annualRate, paymentDay, startDate, active }`, 
 AI 대화에서 사진을 등록할 때는 아래 [고지서 인식 후 확인 등록](#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)을 사용합니다. 가계부 화면에서 사진을 읽고 수정해 등록하는 흐름은 [가계부에서 고지서 가져오기](#가계부에서-고지서-가져오기-2026-11-29)를 참고하세요. 월별 등록·수정의 선택 `memo`는 200자 이내이며 조회 응답에도 포함합니다.
 
 - `POST /api/bills/monthly?month=YYYY-MM&timeZone=IANA`는 `tag`, `amount`, `dueDate`와 선택 `name`, `memo`, `memoId`를 받습니다. 같은 이름·분류의 활성 항목을 재사용할 수 있으며 해당 월에 이미 등록한 항목은 `409`입니다.
+- 이름이나 분류가 월세·전세 계약 비용(전세 대출 이자 포함)에 해당하면 `409`입니다. 관리비는 선택 월에 이미 등록됐거나 계약에서 자동 등록하는 관리비가 있거나 월세에 포함된 경우 `409`입니다. 직접 등록과 두 고지서 확정 경로가 같은 규칙을 사용합니다. [주거비 중복 등록](../wiki/topics/fixed-expenses.md#주거비-중복-등록)
 - `PATCH /api/bills/monthly/{id}?month=YYYY-MM&timeZone=IANA`는 `amount`, `dueDate`와 선택 `memo`, `memoId`를 받습니다. 미등록·타인 항목은 `404`, 납부 완료 건은 `409`입니다. 금액이나 기한을 변경하면 조건에 맞는 이후 미납 기록에도 적용됩니다.
 - ~~`POST /api/bills/monthly/photo?month=YYYY-MM&timeZone=IANA`~~ (더 이상 없음 — 아래 "고지서 인식 후 확인 등록"으로 바뀜): multipart `photo` (JPG/PNG, 2MB). Gemini가 금액·납부 기한을 추출하고 검증 후 자동 등록한다. 사진은 보관하지 않고 중복 방지 해시를 DB에 저장한다. 실패 시 등록하지 않는다.
 - 응답은 기존 ServerBill에 `dueDate: YYYY-MM-DD | null` 추가. 월별 조회 응답의 `snapshot=true`는 등록된 월 기록, false는 미등록 예정액이다.
@@ -372,7 +373,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 - `POST /api/ai/conversations/{id}/bill-photo/{draftId}/decision`에 `{ "register": true }`를 보내 가계부 고정 지출에 등록하고, `false`를 보내 취소합니다. 응답 `200`은 `{ registered, reply }`입니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드(`data: { to: "/my/budget/expense", bill }`)를 반환합니다. 취소는 `registered: false`를 반환하며 `card`를 생략합니다.
 - `reply`는 대화 메시지와 같은 `id`, `role`, `text`, `createdAt`, 선택 `card`를 사용합니다. 앱의 등록 확인 문구는 `reply.text`를 사용합니다.
 
-이미 처리한 결과는 `409`, 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다.
+이미 처리한 결과, 중복 사진·고지서와 주거비 등록 충돌은 `409`, 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다. 등록 성공 뒤 **작성하기**를 선택하면 `reply.card.data.bill`의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
 #### 계약 기간 및 수정일부터 미납·예정 변경 반영
 
@@ -396,7 +397,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 
 `POST /api/documents/bills/preview?month=YYYY-MM&timeZone=Asia/Seoul`에 `photo`(JPG·PNG, 최대 2MB)를 multipart로 보냅니다. `draftId`, `kind`, `amount`, `dueDate`, `issuer`, `billingMonth`를 반환합니다. 판독할 수 없는 값은 빈 분류 또는 `null`로 반환합니다. `kind`는 `ELECTRICITY`, `GAS`, `WATER`, `MANAGEMENT` 중 하나를 확인 화면에서 선택합니다.
 
-`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 기존 납부 기한과 계약 기간 제약이 적용됩니다. 중복 사진·고지서나 같은 달의 기존 계약 관리비는 `409`입니다. 초안은 해당 회원만 30분 동안 확정할 수 있으며 성공한 초안을 재요청하면 같은 결과를 반환합니다. [OpenAPI](../backend/openapi.yaml)
+`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 납부 기한과 계약 기간 제약이 적용되며 중복 사진·고지서 또는 [주거비 등록 충돌](../wiki/topics/fixed-expenses.md#주거비-중복-등록)은 `409`입니다. 초안은 해당 회원만 30분 동안 확정할 수 있으며 성공한 초안을 재요청하면 같은 결과를 반환합니다. 등록 성공 뒤 **작성하기**를 선택하면 응답의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [OpenAPI](../backend/openapi.yaml) · [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
 ---
 
@@ -462,7 +463,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 - 설정에서 알림을 끄면(`notiOn: false`) 만들지 않거나 빈 목록을 주세요.
 - 모의 모드에서 계산하는 일정·월세 알림의 읽음과 삭제는 `zip-life`에 저장해요. 서버 모드에서는 위 API를 사용해요.
 - 공지 알림: 관리자가 공지를 올릴 때 `notify: true` 면 `SYSTEM`, `link: notice`, `refId` = 공지 번호 (14장).
-- **홈 알림 칸**: 메모 옆에 알림이 세로로 쌓여요(넓은 화면 4개 · 좁은 화면 3개, 나머지는 "+N개 더 있어요"). "닫기"는 **그날 하루만 숨김**이라 브라우저에만 저장해요(`zip-home-noti-closed`, "닫은 알림 다시 보기"로 되살림). 읽음 처리와는 달라서 서버 API는 필요 없어요.
+- **홈 알림 칸**: 안 읽은 알림을 3개까지 표시하고 나머지는 "+N개 더 있어요"로 안내해요. **닫기**를 누르면 즉시 숨기고, 서버 알림은 `PATCH /api/notifications/read`로 읽음 처리해요. 읽은 알림은 알림 전체 보기에서 확인할 수 있어요. [일정·알림](../wiki/topics/calendar-notifications.md#알림-생성과-읽음-상태)
 
 ---
 

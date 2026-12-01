@@ -20,15 +20,17 @@
 
 ### 일정 응답 DTO
 
-2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L418) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2601) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
+2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L418) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2594) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
 
 응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`로 표시합니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L108)
+
+브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts#L208) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L53) · [OpenAPI](../../backend/openapi.yaml#L418)
 
 ### 일정 분류·프리셋 응답 DTO
 
 2026-11-30 `884aa86`을 기준으로 일정 분류의 목록·등록에 `CalendarCategoryResponse`를, 프리셋의 목록·등록·수정에 `CalendarPresetResponse`를 적용했습니다. 분류와 프리셋의 ID는 문자열입니다. 분류에는 `ico`, 미분류를 구분하는 `system`, 기본 항목 제목 배열 `items`가 포함됩니다. 기본 항목이 없으면 `items`는 빈 배열입니다. 프리셋의 `category`는 분류 이름입니다. [분류 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarCategoryResponse.java) · [프리셋 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarPresetResponse.java) · [프론트 동기화](../../frontend/src/features/life/calendarSync.ts)
 
-두 목록은 `200`, 등록은 `201`, 프리셋 수정은 `200`으로 응답하며, 분류 이름 변경과 두 삭제는 `204`로 처리합니다. 등록하려는 프리셋이 같은 분류에 이미 있으면 기존 항목을 반환합니다. [OpenAPI](../../backend/openapi.yaml#L472) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
+두 목록은 `200`, 등록은 `201`, 프리셋 수정은 `200`으로 응답하며, 분류 이름 변경과 두 삭제는 `204`로 처리합니다. 등록하려는 프리셋이 같은 분류에 이미 있으면 기존 항목을 반환합니다. [OpenAPI](../../backend/openapi.yaml#L476) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
 ## 알림 생성과 읽음 상태
 
@@ -42,7 +44,7 @@
 | 월세·배출일 | [월세 알림](fixed-expenses.md#월세-알림). 배출일 알림은 2026-11-28에 없앴습니다([배출일 알림](trash-schedules.md#배출일-알림)). 배출표 조회는 내 집 주소로 시·군·구를 먼저 찾고 회원 주소를 다음으로 확인합니다. 가입 시 주소 입력은 선택입니다. 두 주소 모두 시·군·구를 확인할 수 없으면 배출표 화면에 주소 안내를 표시합니다. [회원가입 주소 계약](../../frontend/API.md#회원가입) · [회원 주소 변경 계약](../../frontend/API.md#회원-주소-변경) · [배출표 조회와 안내](trash-schedules.md) |
 | 댓글·운영 | 댓글·답글, 관리 조치, 문의 답변, 공지 등 해당 동작에서 생성합니다. [커뮤니티와 운영](community-operations.md) · [알림 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) |
 
-`GET /api/notifications`는 본인 알림을 `status`(`all`, `unread`, `read`)로 필터링하고 `{ items, unreadCount }`를 반환합니다. `PATCH /api/notifications/read`에 빈 `ids` 배열을 보내면 전체를 읽음 처리합니다. `DELETE /api/notifications`는 읽은 알림만 삭제합니다. 홈 알림 칸은 안 읽은 알림만 보여 주고(2026-11-28, 읽은 알림은 알림 전체 보기에서 확인), 홈 위젯의 당일 숨김은 현재 브라우저에 보관되는 화면 설정입니다. [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) [알림 API 계약](../../frontend/API.md#6-알림-) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java)
+`GET /api/notifications`는 본인 알림을 `status`(`all`, `unread`, `read`)로 필터링하고 `{ items, unreadCount }`를 반환합니다. `PATCH /api/notifications/read`는 `{ ids }` 본문을 받고 빈 배열이면 전체를 읽음 처리합니다. `DELETE /api/notifications`는 `ids` 쿼리로 지정한 읽은 알림을 삭제합니다. 읽은 알림은 알림 전체 보기에서 확인할 수 있습니다. [알림 API 계약](../../frontend/API.md#6-알림-) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java)
 
 2026-11-29 **앱 안 알림 정리**(사용자 결정: 휴대폰 푸시는 HTTPS 배포 뒤로 미룸, 알림 받기를 끄면 경고 · 문의 답변까지 지금처럼 모두 막음). 알림 숫자를 한 값(`badge`)으로 모아 종 · 메뉴 · 마이페이지 탭 · 알림함 머리가 같은 숫자를 보이고, 알림 받기를 끄면 어디서나 0입니다(그전에는 빨간 점만 숨고 숫자는 보였음). '모두 읽음'은 받은 100개가 아니라 내 알림 전부를 읽음 처리합니다(`ids: []`). 다른 앱을 보다 돌아오거나 알림 받기를 바꾸면 바로 다시 받습니다. 홈 알림 칸의 '닫기'는 읽음 처리이고(그전에는 이 브라우저에서 그날만 숨김), 갈 곳이 있는 알림은 내용을 누르면 그 화면으로 갑니다. 설정의 안내 문구는 실제 범위(일정 · 월세 · 댓글 · 공지 · 문의 답변)로 고쳤습니다. 가짜 API 모드는 서버에서 없앤 배출 알림을 빼고 알림을 끄면 만들지 않습니다. 서버는 전세로 바꿔 그 달 미납 월세 기록이 지워지면 안 읽은 월세 알림도 정리합니다. 남은 일: 링크 없는 운영 알림(글 숨김 · 경고 등)은 눌러도 이동하지 않고, 경고는 경고 창과 알림의 읽음이 따로입니다. 월세 금액만 바꾸면 이미 보낸 알림의 금액은 그대로입니다. [알림 훅](../../frontend/src/features/life/notifications.ts) · [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) · [월세 알림 정리](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [테스트](../../backend/src/test/java/com/zip/backend/notification/RentReminderTests.java)
 
@@ -51,15 +53,5 @@
 
 2026-11-28에 `6c6079e`를 기준으로 `GET /api/notifications`의 `Map` 응답을 `NotificationListResponse`와 내부의 `Item` 레코드로 바꿨습니다. 프론트는 기존 `ServerNoti` 구조로 각 항목을 읽습니다. 읽음 처리 요청은 `ReadInput` 레코드를 사용하고 읽음·삭제는 `204`로 응답합니다. [목록 응답 DTO](../../backend/src/main/java/com/zip/backend/notification/NotificationListResponse.java) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java) · [프론트 타입](../../frontend/src/features/life/notifications.ts#L14)
 
-- 문자열 `id`와 `refId`, ISO 형식 `notifyAt`, `body`·`link`·`refId`의 명시적 `null`을 보존합니다. OpenAPI의 목록 스키마와 항목의 `nullable`을 실제 응답에 맞췄습니다. 배출일 알림 제거 전에 저장된 항목은 `TRASH`로 조회될 수 있습니다. [알림 목록 스키마](../../backend/openapi.yaml#L2793) · [프론트 이동 규칙](../../frontend/src/features/life/notifications.ts#L30)
+- 문자열 `id`와 `refId`, ISO 형식 `notifyAt`, `body`·`link`·`refId`의 명시적 `null`을 보존합니다. OpenAPI의 목록 스키마와 항목의 `nullable`을 실제 응답에 맞췄습니다. 배출일 알림 제거 전에 저장된 항목은 `TRASH`로 조회될 수 있습니다. [알림 목록 스키마](../../backend/openapi.yaml#L2789) · [프론트 이동 규칙](../../frontend/src/features/life/notifications.ts#L30)
 - `items`는 필터에 맞는 최신 100건까지, `unreadCount`는 필터 및 목록 상한과 무관하게 회원의 표시 가능한 미읽음 전체 건수를 반환합니다. 통합 테스트가 응답 필드 전체와 100건을 넘어도 유지되는 미읽음 수를 확인합니다. [목록·건수 조회](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java#L37) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java#L71) · [기존 배출일 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java#L113)
-
-2026-11-28 확인: [OpenAPI](../../backend/openapi.yaml)와 [공용 API 문서](../../frontend/API.md)의 이번 변경(글 목록 `GET /api/posts`의 `regionId`, AI 대화 목록을 AI 화면으로 옮김, "다른 동네 둘러보기" 이름 변경)은 알림 목록·읽음·삭제 API와 응답 모양에 영향이 없습니다. 같은 날 미호출 API 7개 삭제(홈 꿀팁 3·관리자 일괄 정지·신고 ID 처리·일정 검색·지역 번호 배출표)도 알림 API에 영향이 없습니다.
-
-2026-11-29 확인: [OpenAPI](../../backend/openapi.yaml)와 [공용 API 문서](../../frontend/API.md)의 이번 변경(커뮤니티 글 첨부 `attachmentIds` 최대 5 → 20장 · 합계 20MB, 글 본문의 사진 위치 · 문단 모양 표시 줄 설명)을 대조했습니다. 일정 · 알림 API의 요청 · 응답과 알림 생성 규칙에는 영향이 없습니다. [커뮤니티 블로그형 글쓰기](community-operations.md#동네-글과-조회-집계)
-
-2026-11-29 PR #162 문서 대조에서 알림 목록의 `status` 필터와 `{ items, unreadCount }`, 읽음 처리의 `{ ids }` 요청, 삭제의 `ids` 쿼리를 확인했습니다. OCR 고지서의 등록 월과 납부일은 월별 고정 지출 API에서 다룹니다. [알림 API](../../frontend/API.md#6-알림-) · [고지서 등록](fixed-expenses.md#가계부에서-고지서-등록)
-
-2026-11-29 OCR 변경 대조에서 수기 신고서의 `month`는 등록된 고지서 메모를 찾는 기준임을 확인했습니다. 일정의 날짜와 알림의 시각·읽음 상태는 각각 `/api/events`와 `/api/notifications`에서 관리합니다. [일정 API](../../frontend/API.md#3-일정--쓰레기-배출-) · [알림 API](../../frontend/API.md#6-알림-) · [고지서 메모 API](../../frontend/API.md#수기-신고서-초안-2026-11-29)
-
-2026-11-30 공용 API 대조에서 고지서 `preview.dueDate`는 월별 고정 지출의 납부 기한으로 쓰이며, 월세 알림의 시각은 계약 정보에서 계산하는 것을 확인했습니다. [AI 고지서 응답](service-integrations.md#ai-대화-고지서-응답-dto) · [월세 알림](fixed-expenses.md#월세-알림)

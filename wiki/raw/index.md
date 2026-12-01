@@ -2,6 +2,10 @@
 
 [위키 색인](../index.md)
 
+## 2026-12-01 · PR #143~#178 이력 추가
+
+GitHub `dev`의 `c3ed411` 이후 `2ceb73192191394a952739cb81ac7283a3711bb7`까지 첫 번째 부모 이력을 확인했습니다. 이 구간에서 `dev`에 병합된 PR 36건의 Git 버전과 변경 파일을 [전체 PR 원자료](pull-requests.md)에 추가했습니다. 같은 날 원격 `backend` `757f8eabe81e89e05baa8d573ff2e669c3dec5f2`와 `dev`의 파일 트리가 일치했습니다. [GitHub 비교](https://github.com/teammzip/project-ZIP/compare/c3ed4115470eb3044c3ba8508d6a539744c44812...2ceb73192191394a952739cb81ac7283a3711bb7)
+
 ## 2026-11-25 · PR #138~#142 이력 추가
 
 GitHub `dev`의 `250b8d9` 이후 `c3ed4115470eb3044c3ba8508d6a539744c44812`까지 변경 파일 63개를 확인했습니다. `dev`에 직접 병합된 #138·#139·#141·#142와 변경 파일 없이 `backend`에 병합된 #140을 [전체 PR 원자료](pull-requests.md)에 추가했습니다. [GitHub 비교](https://github.com/teammzip/project-ZIP/compare/250b8d9d740a6edf444a763087ba401cc14acf66...c3ed4115470eb3044c3ba8508d6a539744c44812)

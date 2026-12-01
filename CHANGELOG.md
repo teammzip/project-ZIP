@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-01
+- Codex — 브라우저 일정 조회와 서버 기간 검증을 OpenAPI에 반영하고, 고정 지출·고지서의 주거비 등록 충돌 조건을 문서에 추가했습니다. [일정 조회](wiki/topics/calendar-notifications.md#일정-응답-dto) · [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
 - Codex — 월별 고정 지출을 등록·수정할 때 계약과 저장 시간대를 한 번에 읽고 관리비 중복 확인과 미납 기록 갱신에도 같은 계약을 사용합니다. [저장 시 계약·시간대 조회](wiki/topics/fixed-expenses.md#저장-시-계약시간대-조회)
 
 ### 2026-11-30
