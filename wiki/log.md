@@ -884,3 +884,8 @@
 - 로컬 `backend`의 `10076d9`에서 월별 등록·수정이 선택한 월과 납부 기한이 속한 월을 검사할 때 각각 읽던 계약과 저장 시간대를 한 쿼리로 합쳤습니다. 관리비 중복 확인과 다른 미납 월 수정에도 같은 계약을 사용합니다. [저장 시 계약·시간대 조회](topics/fixed-expenses.md#저장-시-계약시간대-조회)
 - 격리 H2에서 86개가 통과했고 기존 내 집 정보 테스트 2개는 건너뛰었습니다. 월 경계와 계약 밖 미납 기록을 검증했고 JDBC 로그에서 등록과 수정 한 건당 계약·시간대 조회가 한 번임을 확인했습니다. [월별 저장 통합 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 - 격리 MySQL 테스트 6개가 통과했습니다. 같은 회원의 같은 월에 이름이 다른 관리비를 동시에 등록하면 한 건만 저장됐습니다. [MySQL 통합 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## [2026-12-01] record | 실제 Spring·MySQL 가계부 브라우저 검사
+
+- `c509d72` 기준 작업 트리에 별도 `real-browser` PR 작업을 추가했습니다. 운영 빌드와 실제 Spring·Flyway·격리 MySQL로 두 회원의 기타 지출 분리, 타인 수정 거절, 두 월의 고정 지출과 재시작·동시 재요청 뒤 납부 상태를 확인했습니다. [브라우저 검증 범위](topics/project-status.md#실제-서버-브라우저-검사)
+- 로컬 실제 서버 시나리오 1개, 기존 브라우저 검사 8개, 프론트 단위 테스트 272개, DB 정적 검사 8개, 새 테스트 TypeScript 검사, 워크플로 YAML 파싱과 Second Brain 문서 대조가 통과했습니다. GitHub의 새 작업은 PR에서 확인할 수 있습니다. [로컬 실행 방법](../frontend/README.md#실제-springmysql-브라우저-검사)

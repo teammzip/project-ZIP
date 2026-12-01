@@ -55,7 +55,7 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 2026-11-28 · 로컬 `backend`의 `b20bc2c`를 다시 점검했습니다. Flyway, 메모 폴더 Spring Data JPA, 홈·가계부 기타 지출의 TanStack Query 캐시 공유와 월별 갱신이 반영돼 있습니다. 아래 순서는 검토 의견입니다. 팀 배포 DB와 실제 브라우저 동작은 별도 확인이 필요합니다. [Flyway 이력](database.md#마이그레이션-정합성-점검) · [JPA 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoFolderRepository.java) · [지출 조회 옵션](application.md#서버-데이터와-브라우저-저장)
 
-1. **MySQL PR 검사를 추가했고 브라우저 검증이 남았습니다.** Testcontainers 작업으로 Flyway의 설치·등록·재실행 및 메모 폴더 API의 회원별 접근·중복 이름·삭제를 검사합니다. 이 DB를 사용하는 실제 API에 Playwright를 연결해 두 계정의 로그인·가계부 저장과 조회를 검증하는 것이 다음 단계입니다. [현재 CI](../../.github/workflows/test.yml) · [격리 DB 검증](database.md#db-검증-결과) · [Playwright CI](https://playwright.dev/docs/ci)
+1. **MySQL PR 검사와 실제 서버 브라우저 검사를 제공합니다.** Testcontainers 작업으로 Flyway의 설치·등록·재실행과 메모 폴더 API를 검사합니다. 추가한 `real-browser` 작업은 운영 빌드에서 두 계정의 가입·지출 저장·조회와 월별 고정 지출을 실제 Spring·MySQL로 검증합니다. [현재 CI](../../.github/workflows/test.yml) · [격리 DB 검증](database.md#db-검증-결과) · [실제 서버 브라우저 검사](#실제-서버-브라우저-검사)
 2. **메모·일정 저장 거절 시 복구 기능을 적용했습니다.** Playwright로 서버 거절 응답을 만들어 화면 재진입 후 초안 복구·재저장과 두 계정 간 분리를 검증합니다. [초안 복구](application.md#저장하지-못한-메모일정-복구) · [Playwright 시나리오](../../frontend/e2e/save-recovery.spec.ts)
 3. **스테이징 배포와 운영 상태 확인을 준비합니다.** 같은 도메인에서 화면·API·소셜 콜백을 연결하고 MySQL과 업로드 파일의 백업을 복원해 봅니다. 배포 전제는 [운영 배포 설정](../../backend/README.md#운영-배포-설정)을 따릅니다. Spring Boot Actuator 상태 확인과 예약 작업의 오류 원인·마지막 성공 시각을 추가하면 서버 중단과 월세 알림 누락을 구분해 대응할 수 있습니다. [Actuator 상태 확인](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html) · [월세 알림 예약 작업](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java)
 4. **API 계약과 프론트 타입을 CI에서 확인합니다.** 일정의 `from`·`to` 동시 생략·동시 지정은 기존 통합 테스트를 재사용하고, 한쪽만 지정할 때의 응답도 계약으로 확인합니다. 문서를 합의된 계약과 맞춘 뒤, 일정·메모의 요청·응답 타입을 OpenAPI에서 생성하고 타입 변경을 PR 빌드에서 검출하는 방안을 검토합니다. 현재 OpenAPI는 두 값을 필수로 정의하며, 서버와 프론트 API 계약에서는 두 값의 동시 생략을 허용합니다. [일정 OpenAPI](../../backend/openapi.yaml#L428) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L70) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [openapi-typescript](https://openapi-ts.dev/introduction)
@@ -108,6 +108,12 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 | `250b8d9` 모바일 WebKit, 모의 API | 가계부 초안 나중에 쓰기·복구·확정·복귀·선택 삭제와 금액 보존을 확인. [가계부와 메모](ledger-memos.md) · [검증 근거](../raw/index.md#2026-11-24--작업과-검증-이력-보완) |
 | PR #132 당시 WebKit·격리 MySQL 9.6 | [계약월 비용·월세 알림 검증 결과](fixed-expenses.md#검증-결과) |
 | 2026-11-20 실제 서버·격리 MySQL | 분리된 화면·API·DB에서 두 계정의 조회·수정 격리와 금액 일치 확인. 당시 작업 트리 기준의 역사적 검증입니다. [기존 검증 기록 출처](../raw/index.md#2026-11-24--작업과-검증-이력-보완) |
+
+### 실제 서버 브라우저 검사
+
+2026-12-01 `c509d72` 기준 작업 트리에 `real-browser` PR 작업을 추가했습니다. Chromium은 운영 빌드를 열고 같은 출처의 `/api`로 Spring에 요청합니다. Spring은 Flyway로 초기화한 임시 MySQL 8.0.46을 사용합니다. 두 합성 회원의 가입, 기타 지출 저장·수정·조회와 타인 수정 거절(`404`), 지난달·이번 달 월세·관리비와 말일 기한, 재시작 후 재로그인과 두 건의 동시 자동 등록 요청 뒤 기존 납부 보존을 검사합니다. 인증 메일은 개발용 서버 로그에서 읽습니다. 운영 SMTP와 월이 바뀌는 순간의 예약 실행은 기존 환경별 점검에 남깁니다. [실행 방법](../../frontend/README.md#실제-springmysql-브라우저-검사) · [시나리오](../../frontend/e2e-real/ledger.spec.ts) · [PR 워크플로](../../.github/workflows/test.yml)
+
+로컬 Windows의 Chrome과 Docker MySQL 8.0.46으로 실제 서버 시나리오 1개가 통과했습니다. 다음 검증은 PR의 `real-browser` 통과 확인과 같은 도메인의 HTTPS 스테이징 구성입니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정)
 
 ## 검증해야 될 부분
 

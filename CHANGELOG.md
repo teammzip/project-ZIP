@@ -244,6 +244,9 @@
 
 `frontend/` — React 앱
 
+### 2026-12-01
+- Codex — 실제 Spring·격리 MySQL에 연결한 브라우저 PR 검사를 추가해 회원별 가계부 격리와 서버 재시작 전후의 월별 고정 지출을 확인합니다. [검증 범위](wiki/topics/project-status.md#실제-서버-브라우저-검사)
+
 ### 2026-11-30
 - Codex — AI 대화와 가계부에서 고지서를 등록한 직후 수기 신고서 작성 여부를 선택하고 해당 고지서로 바로 이어갈 수 있습니다. [신고서 작성 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - Codex — 일정 프리셋의 수정 응답과 내 개인 정보의 타입을 기존 API 계약에 맞췄습니다. [일정 API](frontend/API.md#3-일정--쓰레기-배출-) · [내 개인 정보](frontend/API.md#내-개인-정보)

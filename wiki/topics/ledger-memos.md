@@ -14,6 +14,8 @@
 
 ## 가계부 기록과 회원별 분류
 
+[실제 서버 브라우저 검사](project-status.md#실제-서버-브라우저-검사)는 두 회원이 각자 입력한 기타 지출을 조회하고, 두 번째 회원이 첫 번째 회원의 기록을 수정하면 실제 API가 `404`를 응답하는지 확인합니다. Spring 재시작 후 새 브라우저 세션으로 로그인해 수정한 금액을 다시 조회합니다. [가계부 시나리오](../../frontend/e2e-real/ledger.spec.ts)
+
 AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래 목록과 별도로 월별 고정 지출에서 조회합니다. [고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto) · [월별 고정 지출](fixed-expenses.md#가계부에서-고지서-등록)
 
 수입·기타 지출은 `/api/ledger/{income|spend}`에서 회원·월별로 조회합니다. 수입은 고정과 기타로 나누고, 등록·수정·삭제 시 서버에서 소유권과 입력값을 확인합니다. 저장 본문에는 분류명 `cat`을 보내고 수입에는 `incomeType`도 필수입니다. 연결한 메모가 있으면 거래 목록에서 `memoId`와 `memoTitle`을 받습니다. 고정 지출은 납부 상태를 포함한 별도의 월별 API를 사용합니다. [수입·지출 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 API 계약](../../frontend/API.md#5-가계부-수입--기타-지출-) · [가계부 요청 타입](../../frontend/src/features/life/ledgerApi.ts) · [계약 고정 지출](fixed-expenses.md)
