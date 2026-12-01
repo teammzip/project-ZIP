@@ -1,5 +1,5 @@
 # PR 과 dev 에 들어온 코드를 GitHub 가 자동으로 검사한다 (각자 PC 에서 돌렸다고 적는 대신 PR 화면에 결과가 뜸).
-# 백엔드 테스트(H2·격리 MySQL) · 프론트 테스트 · 빌드 · 린트 · DB 정적 검사.
+# 백엔드 테스트(H2·격리 MySQL) · 프론트 테스트 · 실제 서버 브라우저 검사 · 빌드 · 린트 · DB 정적 검사.
 # pull_request 는 PR 쪽 코드를 읽기 권한만으로 돌려서 저장소 비밀값에 닿지 않는다.
 name: Tests
 
@@ -99,6 +99,38 @@ jobs:
         with:
           name: mysql-test-reports
           path: backend/build/reports/tests/mysqlTest
+          retention-days: 7
+
+  real-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests against Spring and isolated MySQL
+        run: npm run test:e2e:real
+      - name: Keep real browser traces when tests fail
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: real-browser-test-results
+          path: frontend/test-results/real
           retention-days: 7
 
   db:

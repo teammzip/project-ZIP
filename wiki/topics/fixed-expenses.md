@@ -79,6 +79,8 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 ## 검증 결과
 
+[실제 서버 브라우저 검사](project-status.md#실제-서버-브라우저-검사)에서 운영 빌드로 지난달과 이번 달의 월세·별도 관리비를 조회하고 납부 상태를 바꿉니다. Spring 재시작과 동시 자동 등록 재요청 뒤 두 월의 금액·건수·납부 상태가 보존되는지 확인합니다. [월별 검증 시나리오](../../frontend/e2e-real/ledger.spec.ts)
+
 PR #132의 격리 MySQL·WebKit 검증에서 계약월 월세·별도 관리비 합계, 납부 기록 보존, 월세 알림 중복 방지와 링크 이동을 확인했습니다. 서버 재기동과 시간대 경계를 한 번에 확인하는 배포 환경 시나리오는 [구현·검증 현황](project-status.md#검증해야-될-부분)에 남겨 두었습니다. [변경 기록](../../CHANGELOG.md#백엔드) · [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java) · [월세 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/RentReminderTests.java)
 
 계약 고정 지출 자동 등록 예약 작업은 회원별로 1분마다 다시 시도합니다. 2026-11-28부터는 실패할 때 경고 로그에 원인 문장(예외 종류와 메시지)을 남기고, 스택은 debug 로그로 남깁니다. 같은 오류가 반복돼도 로그가 넘치지 않게 하려는 것입니다. 월세 알림 예약 작업도 같습니다. [계약 자동 등록 예약 작업](../../backend/src/main/java/com/zip/backend/bills/ContractExpenseScheduler.java) · [월세 알림 예약 작업](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java)

@@ -55,6 +55,18 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+### 실제 Spring·MySQL 브라우저 검사
+
+Node.js 22, Java 17, 실행 중인 Docker 엔진, Playwright Chromium이 필요해요. `frontend/`에서 아래 명령을 실행하면 운영 빌드, 임시 MySQL 8.0.46 생성, Flyway 적용, Spring 실행과 검사를 한 번에 진행해요. 프론트 `4318`과 Spring `4818`은 루프백에서만 열고 MySQL은 빈 포트를 배정해요. 테스트가 끝나면 Spring과 임시 MySQL을 종료해요.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e:real
+```
+
+두 합성 회원의 가입, 지출 저장·수정과 격리, 지난달·이번 달 월세와 관리비, Spring 재시작 후 재로그인과 자동 등록 재요청을 검사해요. 이메일 인증은 Spring의 개발용 메일 로그를 사용해요. [브라우저 시나리오](e2e-real/ledger.spec.ts) · [실행 준비 코드](e2e-real/server.ts) · [PR 검사](../.github/workflows/test.yml)
+
 ## 화면 주소
 
 | 주소 | 화면 |
