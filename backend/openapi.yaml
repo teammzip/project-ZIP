@@ -418,12 +418,16 @@ paths:
   /api/events:
     get:
       tags: [일정 · 쓰레기 배출]
-      summary: 기간 안의 일정 (달력 · 그날 일정 창)
+      summary: 로그인 회원의 일정 목록
+      description: |
+        브라우저는 날짜 조건 없이 목록을 받고 달력과 날짜별 창에서 표시할 일정을 고릅니다.
+        기간을 조회할 때는 from과 to를 함께 지정하며, 매년 반복하는 기념일은 기간과 관계없이 포함됩니다.
       parameters:
-        - { name: from, in: query, required: true, schema: { type: string, format: date }, example: '2026-10-01' }
-        - { name: to, in: query, required: true, schema: { type: string, format: date }, example: '2026-10-31' }
+        - { name: from, in: query, required: false, description: 조회 시작일. to와 함께 지정합니다., schema: { type: string, format: date }, example: '2026-10-01' }
+        - { name: to, in: query, required: false, description: 조회 종료일. from과 함께 지정합니다., schema: { type: string, format: date }, example: '2026-10-31' }
       responses:
         '200': { description: 일정 목록, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Event' } } } } }
+        '400': { description: 날짜 형식 오류 또는 한쪽 날짜만 지정하거나 기간이 역순 또는 400일 초과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     post:
       tags: [일정 · 쓰레기 배출]
       summary: 일정 추가 (기념일은 anniv, 매년 반복은 yearly)
@@ -569,6 +573,7 @@ paths:
     post:
       tags: [월세 · 고정 지출]
       summary: 확인한 고지서를 월별 미납 항목으로 등록
+      description: 직접 등록과 같은 주거비 제한을 적용합니다. 월세·전세 계약 비용과 중복 관리비는 등록할 수 없습니다.
       parameters:
         - $ref: '#/components/parameters/DocumentDraftId'
       requestBody:
@@ -712,7 +717,10 @@ paths:
     post:
       tags: [월세 · 고정 지출]
       summary: 해당 월의 청구 등록
-      description: 이름을 생략하면 분류명을 사용합니다. 미래 월과 이미 지난 새 납부 기한에는 등록할 수 없습니다.
+      description: |
+        이름을 생략하면 분류명을 사용합니다. 미래 월과 이미 지난 새 납부 기한에는 등록할 수 없습니다.
+        이름 또는 분류가 월세·전세 계약 비용에 해당하면 409를 반환합니다.
+        선택 월에 관리비가 이미 등록됐거나 계약이 그 달의 관리비를 처리하는 경우에도 409를 반환합니다.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/MonthlyBillCreate' } } }
@@ -1360,7 +1368,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/BillPhotoDecisionResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: 이미 처리한 인식 결과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 이미 처리한 인식 결과 또는 중복 사진·고지서나 주거비 등록 충돌, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: 인식 결과 만료, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ───────────────────────── 9. 지도 ─────────────────────────

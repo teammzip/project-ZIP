@@ -1,6 +1,6 @@
 # 구현·검증 현황
 
-2026-11-24 확인 · GitHub `dev` `250b8d9`, 기존 `backend` `b0a937d` · 두 커밋의 파일 트리 동일. [위키 색인](../index.md) · [PR #137](https://github.com/teammzip/project-ZIP/pull/137) · [수집 및 검증 근거](../raw/index.md#2026-11-24--작업과-검증-이력-보완)
+2026-12-01 확인 · GitHub `dev` `2ceb731`과 `backend` `757f8ea`의 파일 트리가 같습니다. [위키 색인](../index.md) · [PR #178](https://github.com/teammzip/project-ZIP/pull/178) · [Git 확인 범위](../raw/index.md#2026-12-01--pr-143178-이력-추가)
 
 ## 구현된 부분
 
@@ -58,7 +58,7 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 1. **MySQL PR 검사와 실제 서버 브라우저 검사를 제공합니다.** Testcontainers 작업으로 Flyway의 설치·등록·재실행과 메모 폴더 API를 검사합니다. 추가한 `real-browser` 작업은 운영 빌드에서 두 계정의 가입·지출 저장·조회와 월별 고정 지출을 실제 Spring·MySQL로 검증합니다. [현재 CI](../../.github/workflows/test.yml) · [격리 DB 검증](database.md#db-검증-결과) · [실제 서버 브라우저 검사](#실제-서버-브라우저-검사)
 2. **메모·일정 저장 거절 시 복구 기능을 적용했습니다.** Playwright로 서버 거절 응답을 만들어 화면 재진입 후 초안 복구·재저장과 두 계정 간 분리를 검증합니다. [초안 복구](application.md#저장하지-못한-메모일정-복구) · [Playwright 시나리오](../../frontend/e2e/save-recovery.spec.ts)
 3. **스테이징 배포와 운영 상태 확인을 준비합니다.** 같은 도메인에서 화면·API·소셜 콜백을 연결하고 MySQL과 업로드 파일의 백업을 복원해 봅니다. 배포 전제는 [운영 배포 설정](../../backend/README.md#운영-배포-설정)을 따릅니다. Spring Boot Actuator 상태 확인과 예약 작업의 오류 원인·마지막 성공 시각을 추가하면 서버 중단과 월세 알림 누락을 구분해 대응할 수 있습니다. [Actuator 상태 확인](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html) · [월세 알림 예약 작업](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java)
-4. **API 계약과 프론트 타입을 CI에서 확인합니다.** 일정의 `from`·`to` 동시 생략·동시 지정은 기존 통합 테스트를 재사용하고, 한쪽만 지정할 때의 응답도 계약으로 확인합니다. 문서를 합의된 계약과 맞춘 뒤, 일정·메모의 요청·응답 타입을 OpenAPI에서 생성하고 타입 변경을 PR 빌드에서 검출하는 방안을 검토합니다. 현재 OpenAPI는 두 값을 필수로 정의하며, 서버와 프론트 API 계약에서는 두 값의 동시 생략을 허용합니다. [일정 OpenAPI](../../backend/openapi.yaml#L428) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L70) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [openapi-typescript](https://openapi-ts.dev/introduction)
+4. **API 계약과 프론트 타입을 CI에서 확인합니다.** 일정 조회 문서는 브라우저의 날짜 조건 없는 요청과 서버의 기간 지정 규칙에 맞췄습니다. 날짜 두 개의 동시 생략·동시 지정은 기존 통합 테스트로 검증합니다. 날짜를 한쪽만 보냈을 때 서버가 반환하는 `400`을 통합 테스트에 추가하는 방안과, OpenAPI에서 생성한 일정·메모 타입의 변경을 PR 검사에서 확인하는 방안을 검토합니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L70)
 5. **AI 질문의 대기와 재시도 동작을 맞춥니다.** 일반 질문 API에 전용 타임아웃을 두고 백엔드 처리 시간과 운영 프록시 제한을 함께 확인합니다. 응답을 놓치면 대화 기록을 다시 조회하고, 같은 요청 ID로 재시도해도 답변 저장과 사용량 차감이 한 번만 이뤄지도록 하는 방안을 검토합니다. [프론트 AI 요청](../../frontend/src/features/ai/api.ts) · [백엔드 질문 처리](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [현재 대화 응답 계약](service-integrations.md#ai-대화-응답-dto)
 
 동네·날씨 연동의 출시 조건은 [외부 API의 운영 조건](service-integrations.md#외부-api의-운영-조건)에서 확인합니다.
@@ -111,9 +111,9 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 ### 실제 서버 브라우저 검사
 
-2026-12-01 `c509d72` 기준 작업 트리에 `real-browser` PR 작업을 추가했습니다. Chromium은 운영 빌드를 열고 같은 출처의 `/api`로 Spring에 요청합니다. Spring은 Flyway로 초기화한 임시 MySQL 8.0.46을 사용합니다. 두 합성 회원의 가입, 기타 지출 저장·수정·조회와 타인 수정 거절(`404`), 지난달·이번 달 월세·관리비와 말일 기한, 재시작 후 재로그인과 두 건의 동시 자동 등록 요청 뒤 기존 납부 보존을 검사합니다. 인증 메일은 개발용 서버 로그에서 읽습니다. 운영 SMTP와 월이 바뀌는 순간의 예약 실행은 기존 환경별 점검에 남깁니다. [실행 방법](../../frontend/README.md#실제-springmysql-브라우저-검사) · [시나리오](../../frontend/e2e-real/ledger.spec.ts) · [PR 워크플로](../../.github/workflows/test.yml)
+2026-12-01 PR #178(`757f8ea`, `dev` 병합 `2ceb731`)에서 `real-browser` 작업을 추가했습니다. Chromium은 운영 빌드를 열고 같은 출처의 `/api`로 Spring에 요청합니다. Spring은 Flyway로 초기화한 임시 MySQL 8.0.46을 사용합니다. 두 합성 회원의 가입, 기타 지출 저장·수정·조회와 타인 수정 거절(`404`), 지난달·이번 달 월세·관리비와 말일 기한, 재시작 후 재로그인과 두 건의 동시 자동 등록 요청 뒤 기존 납부 보존을 검사합니다. 인증 메일은 개발용 서버 로그에서 읽습니다. [실행 방법](../../frontend/README.md#실제-springmysql-브라우저-검사) · [시나리오](../../frontend/e2e-real/ledger.spec.ts) · [PR 워크플로](../../.github/workflows/test.yml)
 
-로컬 Windows의 Chrome과 Docker MySQL 8.0.46으로 실제 서버 시나리오 1개가 통과했습니다. 다음 검증은 PR의 `real-browser` 통과 확인과 같은 도메인의 HTTPS 스테이징 구성입니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정)
+로컬 Windows의 Chrome과 Docker MySQL 8.0.46에서 시나리오 1개가 통과했습니다. PR #178의 GitHub Actions에서는 `real-browser`를 포함한 Tests 작업 5개가 모두 통과했습니다. HTTPS 스테이징, 운영 SMTP와 월이 바뀌는 순간의 예약 실행은 배포 환경에서 확인합니다. [GitHub Actions 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/46569185470) · [운영 배포 설정](../../backend/README.md#운영-배포-설정)
 
 ## 검증해야 될 부분
 
@@ -123,4 +123,4 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 - **최신 서버 모드의 두 브라우저·두 계정**에서 폴더 변경·삭제 반영, 연결 오류 후 초안 확정 재시도, 재로그인 후 홈 정보 격리를 확인합니다. 모바일과 키보드 검증은 이번에 바뀐 메모 이어쓰기 화면을 포함합니다. [가계부와 메모](ledger-memos.md) · [내 집 정보](home-info.md)
 - **팀 배포 DB의 적용 상태**에서 기존 SQL과 참조 데이터가 기준 버전 `V4`와 일치하는지 확인한 뒤 Flyway에 등록합니다. 월말·연말과 시간대 경계에서는 서버 재기동 전후에 월급·계약 기록과 알림이 보존되고 중복되지 않는지 확인합니다. [Flyway 기준 등록](database.md#마이그레이션-정합성-점검) · [계약 고정 지출](fixed-expenses.md)
 - **최신 배포의 외부 연동**에서 변경된 OAuth 콜백과 카카오 검색→즐겨찾기→리뷰 흐름을 확인합니다. 이메일·Gemini·GPS 등은 환경이나 경로가 변경된 경우 [기존 외부 서비스 검증 범위](service-integrations.md#검증-범위)를 다시 확인합니다.
-- **운영 가계부 API 응답 시간**은 측정 대기 중입니다. 2026-11-24에 원격 `dev`·`backend`의 목록 코드가 행별 조회를 사용하는 것을 확인했습니다. 일괄 조회 변경은 로컬 작업 트리에서 확인했습니다. 운영 URL, 인증된 테스트 세션, 배포 버전이 확인되면 같은 회원·월을 기준으로 수입·지출 목록의 성공 응답 시간과 거래 건수를 기록합니다. [원격 목록 코드](https://github.com/teammzip/project-ZIP/blob/dev/backend/src/main/java/com/zip/backend/ledger/LedgerController.java#L42) · [가계부 목록 변경](ledger-memos.md#가계부-기록과-회원별-분류)
+- **운영 가계부 API 응답 시간**은 측정 대기 중입니다. `dev` `2ceb731`에서 수입·기타 지출 목록이 메모를 조인해 읽는 구현을 확인했습니다. 운영 URL, 인증된 테스트 세션, 배포 버전이 확인되면 같은 회원·월을 기준으로 성공 응답 시간과 거래 건수를 기록합니다. [가계부 목록 조회](ledger-memos.md#가계부-기록과-회원별-분류)

@@ -889,3 +889,10 @@
 
 - `c509d72` 기준 작업 트리에 별도 `real-browser` PR 작업을 추가했습니다. 운영 빌드와 실제 Spring·Flyway·격리 MySQL로 두 회원의 기타 지출 분리, 타인 수정 거절, 두 월의 고정 지출과 재시작·동시 재요청 뒤 납부 상태를 확인했습니다. [브라우저 검증 범위](topics/project-status.md#실제-서버-브라우저-검사)
 - 로컬 실제 서버 시나리오 1개, 기존 브라우저 검사 8개, 프론트 단위 테스트 272개, DB 정적 검사 8개, 새 테스트 TypeScript 검사, 워크플로 YAML 파싱과 Second Brain 문서 대조가 통과했습니다. GitHub의 새 작업은 PR에서 확인할 수 있습니다. [로컬 실행 방법](../frontend/README.md#실제-springmysql-브라우저-검사)
+
+## [2026-12-01] record | Git 병합 변경과 문서 대조
+
+- 원격 `dev` `2ceb731`과 `backend` `757f8ea`의 파일 트리가 일치했습니다. 이전 수집 기준 이후 `dev`의 PR 36건을 원자료에 등록하고, 주거비 중복 거절 조건과 고지서 등록 후 수기 신고서 진입을 API 문서에 반영했습니다. 공용 API 점검 중 알림·배출표·지도·커뮤니티 등에 중복해서 기록된 다른 기능의 설명을 정리했습니다. [PR 원자료](raw/pull-requests.md) · [고정 지출 API](../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
+- Chrome과 모의 HTTP 응답으로 실행한 화면 시나리오 3개가 통과했습니다. 네트워크 기록의 일정 조회는 날짜 쿼리 없는 `GET /api/events`였습니다. Spring H2 일정 통합 테스트 11개로 전체 조회와 기간 조회를 재확인하고, 팀 요청대로 브라우저 동작을 기준으로 OpenAPI와 프론트 문서를 맞췄습니다. [일정 계약](topics/calendar-notifications.md#일정-응답-dto) · [화면 시나리오](../frontend/e2e/save-recovery.spec.ts)
+- 홈 알림 닫기의 읽음 처리와 소셜 약관 동의 화면의 공통 레이아웃을 현재 UI 코드와 대조해 반영했습니다. 일정 동기화·홈 알림·알림 설정 프론트 테스트 15개가 통과했습니다. [알림 동작](topics/calendar-notifications.md#알림-생성과-읽음-상태) · [소셜 첫 동의](topics/application.md#인증과-토큰-재발급)
+- PR #178의 GitHub Actions Tests 작업 5개가 통과한 것을 확인해 실제 Spring·MySQL 브라우저 검증 상태를 갱신했습니다. [검증 현황](topics/project-status.md#실제-서버-브라우저-검사) · [GitHub Actions](https://github.com/teammzip/project-ZIP/actions/runs/46569185470)
