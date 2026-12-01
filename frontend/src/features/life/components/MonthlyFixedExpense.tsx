@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Card } from '@/components/ui'
+import { Button, Card, Modal } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { BillDocumentImport } from '@/features/documents/BillDocumentImport'
 import { LoanInterestCard } from '@/features/loan'
@@ -15,6 +15,7 @@ import { formatLocalTime, selectedMonth, validSelectableMonth } from '../monthly
 import styles from './life.module.css'
 import { MonthlyBillEditor } from './MonthlyBillEditor'
 import { MonthlyBillActions } from './MonthlyBillActions'
+import { LifeInfoForm } from './MyInfo'
 import { returnedMemoDraft } from '../ledgerMemoNavigation'
 
 export function MonthlyFixedExpense() {
@@ -26,6 +27,7 @@ export function MonthlyFixedExpense() {
   const ready = !resolving && (!preferred || preferred === timeZone)
   const [search, setSearch] = useSearchParams()
   const [selection, setSelection] = useState<string | null>(() => returnedMemoDraft(userId, 'bill')?.month ?? null)
+  const [contractEditor, setContractEditor] = useState<'closed' | 'editing' | 'saved'>('closed')
   const month = selectedMonth(search.get('month') ?? selection, currentMonth)
   const query = useQuery({
     queryKey: ['monthly-bills', userId, sessionKey, timeZone, month],
@@ -111,7 +113,13 @@ export function MonthlyFixedExpense() {
               <div className={styles.fixedExpenseActionList}>
             {bill.snapshot && !housingIds.has(bill.id) && <a href={`/ai?report=1&month=${month}&bill=${encodeURIComponent(bill.id)}`} className={common.link}>AI에서 수기 신고서 {bill.memoId ? '열기' : '등록'}</a>}
             <MonthlyBillActions key={`actions:${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} bill={bill} month={month} timeZone={timeZone} housing={housingIds.has(bill.id)} />
-            {housingIds.has(bill.id) || bill.homeManaged ? <a href="/my/settings" className={common.link}>내 집 정보에서 확인</a> : contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid ? <span>납부 완료 · 수정 불가</span> : <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} month={month} timeZone={timeZone} bill={bill} />}
+            {bill.homeManaged && bill.active ? (
+              <Button variant="line" onClick={() => setContractEditor('editing')}>계약 관리비 수정</Button>
+            ) : housingIds.has(bill.id) || bill.homeManaged ? (
+              <a href="/my/settings" className={common.link}>내 집 정보에서 확인</a>
+            ) : contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid ? <span>납부 완료 · 수정 불가</span> : (
+              <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} month={month} timeZone={timeZone} bill={bill} />
+            )}
               </div>
             </details>
           </li>
@@ -125,7 +133,12 @@ export function MonthlyFixedExpense() {
           <div className={styles.monthlyToolbar}><Button variant="line" onClick={() => choose(currentMonth)} disabled={month === currentMonth}>이번 달</Button><Button variant="line" onClick={() => void query.refetch()} disabled={!ready || query.isFetching}>새로고침</Button></div>
         </details>
       </>}
+      {contractEditor === 'saved' && <p className={common.note} role="status">계약 정보를 저장했어요.</p>}
     </Card>
+    <Modal open={contractEditor === 'editing'} onClose={() => setContractEditor('closed')} title="계약 관리비 수정">
+      <h3>계약 관리비 수정</h3>
+      {contractEditor === 'editing' && <LifeInfoForm showHomeAddress={false} onSaved={() => setContractEditor('saved')} />}
+    </Modal>
     {data?.contractKind === 'jeonse' && <LoanInterestCard key={sessionKey} />}
     <Card title="고정 지출 기록하기">
       <div className={common.stack}>

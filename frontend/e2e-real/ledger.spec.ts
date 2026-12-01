@@ -148,16 +148,16 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
       await expect(spendRows(page)).toContainText(['23,100원'])
     })
 
-    const checkBills = async (month: string, paid: boolean) => {
+    const checkBills = async (month: string, paid: boolean, managementFee = '50,000원') => {
       await expect(page.getByLabel('조회 월')).toHaveValue(month)
       const rows = page.getByRole('list', { name: '선택 월 고정 지출' }).getByRole('listitem')
       await expect(rows).toHaveCount(2)
       const rent = rows.filter({ has: page.locator('b').filter({ hasText: /^월세$/ }) })
       const fee = rows.filter({ has: page.locator('b').filter({ hasText: /^관리비$/ }) })
       await expect(rent).toContainText('550,000원')
-      await expect(fee).toContainText('50,000원')
+      await expect(fee).toContainText(managementFee)
       await expect(rent).toContainText(`${paid ? '납부 완료' : '미납'} · 납부 기한: ${monthEnd(month)}`)
-      return rent
+      return { rent, fee }
     }
 
     await test.step('지난달과 이번 달의 월세·관리비를 각각 등록하고 지난달 월세를 납부 처리한다', async () => {
@@ -167,12 +167,41 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
       } })
       expect(home.status()).toBe(200)
       await page.goto(`${billsPage}?month=${previous}`)
-      const rent = await checkBills(previous, false)
+      const { rent, fee } = await checkBills(previous, false)
       await rent.locator('summary').click()
       await rent.getByRole('button', { name: '납부 완료', exact: true }).click()
       await checkBills(previous, true)
+      await fee.locator('summary').click()
+      await fee.getByRole('button', { name: '납부 완료', exact: true }).click()
+      await expect(fee).toContainText('납부 완료 · 납부 기한')
       await page.getByLabel('조회 월').fill(current)
       await checkBills(current, false)
+    })
+
+    await test.step('가계부에서 계약 관리비 편집 폼을 열어 현재 월의 미납 관리비를 갱신한다', async () => {
+      const { fee } = await checkBills(current, false)
+      await fee.locator('summary').click()
+      const openEditor = fee.getByRole('button', { name: '계약 관리비 수정', exact: true })
+      await openEditor.click()
+      const editor = page.getByRole('dialog', { name: '계약 관리비 수정', exact: true })
+      const amount = editor.getByLabel('관리비 (원, 매달)', { exact: true })
+      await expect(amount).toHaveValue('50,000')
+      await amount.fill('61000')
+      await page.keyboard.press('Escape')
+      await expect(editor).toBeHidden()
+      await expect(openEditor).toBeFocused()
+
+      await openEditor.click()
+      await expect(amount).toHaveValue('50,000')
+      await amount.fill('62000')
+      const [saved] = await Promise.all([
+        responseFor(page, 'PUT', '/api/me/home-info'),
+        editor.getByRole('button', { name: '저장', exact: true }).click(),
+      ])
+      expect(saved.status()).toBe(200)
+      await expect(editor).toBeHidden()
+      await expect(page.getByText('계약 정보를 저장했어요.')).toBeVisible()
+      await checkBills(current, false, '62,000원')
     })
 
     await test.step('Spring 재시작 뒤 재로그인하고 동일 월 재요청에 금액·납부 상태가 보존되는지 확인한다', async () => {
@@ -193,7 +222,7 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
           expect(result.status()).toBe(200)
           expect(await result.json()).toMatchObject({ month,
             housingItems: [{ name: '월세', amount: 550_000, snapshot: true, paid: month === previous }],
-            items: [{ name: '관리비', amount: 50_000, snapshot: true, paid: false }],
+            items: [{ name: '관리비', amount: month === previous ? 50_000 : 62_000, snapshot: true, paid: month === previous }],
           })
         }
         const future = await fresh.request.post(`${bills}/auto-register?${query(next)}`, { headers })
