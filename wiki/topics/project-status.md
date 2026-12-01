@@ -115,6 +115,16 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 로컬 Windows의 Chrome과 Docker MySQL 8.0.46에서 시나리오 1개가 통과했습니다. PR #178의 GitHub Actions에서는 `real-browser`를 포함한 Tests 작업 5개가 모두 통과했습니다. HTTPS 스테이징, 운영 SMTP와 월이 바뀌는 순간의 예약 실행은 배포 환경에서 확인합니다. [GitHub Actions 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/46569185470) · [운영 배포 설정](../../backend/README.md#운영-배포-설정)
 
+### 로컬 HTTPS 배포 구성 검증
+
+2026-12-01 `d1ab2af` 기준 작업 트리에서 Chrome, Spring, MySQL 8.0.46, Mailpit 1.34.1로 로컬 HTTPS 시나리오 1개가 통과했습니다. 루프백 프록시는 화면, `/api/**`, `/login/oauth2/code/**`를 한 주소로 제공합니다. 테스트 인증서로 TLS 연결을 확인하며, 실제 Spring과 Flyway를 적용한 임시 MySQL을 사용합니다. [실행 방법](../../frontend/README.md#로컬-https-배포-구성-검증) · [HTTPS 설정](../../frontend/playwright.https.config.ts)
+
+- 개발용 메일 로그를 끈 상태에서 Spring이 SMTP 인증과 STARTTLS로 Mailpit에 보낸 번호로 가입합니다. [검증 코드](../../frontend/e2e-https/staging.spec.ts) · [메일함 설정](../../frontend/e2e-https/server.ts)
+- Google·Naver·Kakao 설정에 합성 값을 사용해 `redirect_uri`의 HTTPS 출처와 포트, `/login/oauth2/code/{provider}` 경로, 취소 후 프론트 안내를 확인합니다. [소셜 로그인 검증 코드](../../frontend/e2e-https/staging.spec.ts)
+- 실제 브라우저로 재발급 쿠키 속성과 경로를 검사합니다. 별도 실행 디렉터리에 jar를 복사해 다시 띄운 뒤 브라우저 세션을 갱신하고, 새 브라우저에서 프로필 사진 링크, 서버 저장본의 SHA-256, 캐시 응답 헤더를 확인합니다. MySQL과 `ZIP_UPLOAD_DIR`은 두 실행에서 공유합니다. [Spring 교체 코드](../../frontend/e2e-real/server.ts) · [세션·파일 검증 코드](../../frontend/e2e-https/staging.spec.ts)
+
+팀 스테이징을 열면 공개 TLS 인증서, 스테이징 메일 발송 계정과 실제 수신, 제공자 콘솔의 도메인 등록 및 로그인 성공, 배포 도구 실행 뒤 업로드 볼륨 보존을 확인합니다. [스테이징 확인 절차](../../frontend/README.md#로컬-https-배포-구성-검증)
+
 ## 검증해야 될 부분
 
 - **고지서와 수기 신고서 실물 검증**은 여러 공급사의 양식과 실제 촬영본, 다양한 필체로 검증 범위를 넓히는 작업과 배포 환경의 OCR.space 키 확인이 남았습니다. 확인한 공개 고지서와 합성 수기 견본은 각각의 검증 결과에 기록했습니다. [고지서 양식 검증](service-integrations.md#공개-고지서-양식-검증) · [수기 OCR 검증](service-integrations.md#수기-신고서-ocrspace-검증)

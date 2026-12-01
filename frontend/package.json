@@ -16,7 +16,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:e2e": "playwright test",
-    "test:e2e:real": "playwright test --config playwright.real.config.ts"
+    "test:e2e:real": "playwright test --config playwright.real.config.ts",
+    "test:e2e:https": "playwright test --config playwright.https.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",
