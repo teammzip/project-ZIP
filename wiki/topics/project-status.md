@@ -115,6 +115,8 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 로컬 Windows의 Chrome과 Docker MySQL 8.0.46에서 시나리오 1개가 통과했습니다. PR #178의 GitHub Actions에서는 `real-browser`를 포함한 Tests 작업 5개가 모두 통과했습니다. HTTPS 스테이징, 운영 SMTP와 월이 바뀌는 순간의 예약 실행은 배포 환경에서 확인합니다. [GitHub Actions 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/46569185470) · [운영 배포 설정](../../backend/README.md#운영-배포-설정)
 
+2026-12-02에는 계약 관리비 행에서 공통 편집 폼을 열고 취소하면 입력이 폐기되는지, 저장하면 선택 월의 미납 금액이 바뀌며 과거 월의 납부 금액과 상태가 유지되는지를 같은 시나리오에 추가했습니다. [계약 관리비 편집](home-info.md#계약-관리비-저장-경계) · [가계부 시나리오](../../frontend/e2e-real/ledger.spec.ts)
+
 ### 로컬 HTTPS 배포 구성 검증
 
 2026-12-01 `d1ab2af` 기준 작업 트리에서 Chrome, Spring, MySQL 8.0.46, Mailpit 1.34.1로 로컬 HTTPS 시나리오 1개가 통과했습니다. 루프백 프록시는 화면, `/api/**`, `/login/oauth2/code/**`를 한 주소로 제공합니다. 테스트 인증서로 TLS 연결을 확인하며, 실제 Spring과 Flyway를 적용한 임시 MySQL을 사용합니다. [실행 방법](../../frontend/README.md#로컬-https-배포-구성-검증) · [HTTPS 설정](../../frontend/playwright.https.config.ts)

@@ -38,7 +38,7 @@
 
 2026-11-28에 화면이 쓰지 않던 예전 일반 고정 지출 API 5개를 지웠습니다(`GET · POST /api/bills`, `PATCH · DELETE /api/bills/{id}`, `PUT /api/bills/{id}/payments/{month}`). 그 API만 쓰던 서비스 코드(`list`·`create`·`update`·`pay`·`remove`)도 함께 지웠습니다. 같은 달 납부를 동시에 눌러도 월별 기록이 한 줄인지는 월별 납부 API로 옮겨 확인합니다. [월별 납부 · 동시 납부 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java)
 
-계약에서 생긴 관리비의 등록·해지와 미납 기록 갱신은 고정 지출 모듈에서 처리합니다. 적용 순서와 납부 이력 보존 기준은 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)를 따릅니다.
+계약에서 생긴 관리비의 등록·해지와 미납 기록 갱신은 고정 지출 모듈에서 처리합니다. 활성 계약 관리비 행의 수정 진입점, 적용 순서와 납부 이력 보존 기준은 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)를 참고하세요.
 
 월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L707) · [Bill 스키마](../../backend/openapi.yaml#L2640) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 

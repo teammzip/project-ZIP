@@ -245,6 +245,9 @@
 
 `frontend/` — React 앱
 
+### 2026-12-02
+- Codex — 가계부의 활성 계약 관리비에서 내 집 정보 편집 폼을 바로 열고, 저장 뒤 같은 조회 월에서 변경 내용을 확인할 수 있습니다. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
+
 ### 2026-12-01
 - Codex — 로컬 HTTPS에서 SMTP 인증 메일, 소셜 로그인 콜백, 세션 갱신, 배포 디렉터리 교체 후 프로필 사진을 확인하는 검사를 추가했습니다. [검증 범위](wiki/topics/project-status.md#로컬-https-배포-구성-검증)
 - Codex — 실제 Spring·격리 MySQL에 연결한 브라우저 PR 검사를 추가해 회원별 가계부 격리와 서버 재시작 전후의 월별 고정 지출을 확인합니다. [검증 범위](wiki/topics/project-status.md#실제-서버-브라우저-검사)

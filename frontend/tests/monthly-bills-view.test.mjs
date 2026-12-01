@@ -32,7 +32,8 @@ function setup(search = new URLSearchParams()) {
     if (name === '../billsApi') return { getMonthlyBills: () => {} }
     if (name === './MonthlyBillEditor') return { MonthlyBillEditor: () => null }
     if (name === './MonthlyBillActions') return { MonthlyBillActions: () => null }
-    if (name === '@/components/ui') return { Card: card, Button: ({ children, ...props }) => React.createElement('button', props, children) }
+    if (name === './MyInfo') return { LifeInfoForm: () => null }
+    if (name === '@/components/ui') return { Card: card, Modal: () => null, Button: ({ children, ...props }) => React.createElement('button', props, children) }
     if (name === '@/lib/apiClient') return { getErrorMessage: () => '조회 실패' }
     if (name === '@/lib/date') return { won: (amount) => amount.toLocaleString('ko-KR') + '원' }
     if (name.endsWith('.css')) return { default: {} }
@@ -139,6 +140,18 @@ test('월세와 계약 관리비는 납부 상태를 표시하고 실제 납부 
   assert.ok(html.includes('미납 · 납부 기한'))
   assert.ok(html.includes('납부 완료 · 납부 기한'))
   assert.ok(!html.includes('납부: '))
+  assert.ok(html.includes('계약 관리비 수정'))
+})
+
+test('수동 관리비와 비활성 계약 관리비에는 계약 수정 진입점을 표시하지 않는다', () => {
+  const s = setup()
+  const fee = { id: '20', name: '관리비', tag: '관리비', amount: 50000, paid: false, snapshot: true, active: true }
+  const data = { contractKind: 'monthly', timeZone: 'Asia/Seoul', housingItems: [], periodFrom: '2026-05-01T00:00:00+09:00',
+    periodThrough: '2026-05-18T00:00:00+09:00', queriedAt: '2026-05-18T00:00:00+09:00' }
+  s.result({ data: { ...data, items: [fee] } })
+  assert.ok(!s.html().includes('계약 관리비 수정'))
+  s.result({ data: { ...data, items: [{ ...fee, active: false, homeManaged: true }] } })
+  assert.ok(!s.html().includes('계약 관리비 수정'))
 })
 
 test('계약 기간 밖이면 직접 등록을 제공하지 않고 납부 완료는 수정하지 않는다', () => {
