@@ -1,6 +1,6 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdir, readdir } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -16,6 +16,7 @@ const database = 'zip_e2e'
 const windows = process.platform === 'win32'
 
 type SpringServer = { emailCode: (email: string) => string; restart: () => Promise<void> }
+type SpringSettings = { args?: string[]; env?: NodeJS.ProcessEnv }
 
 async function waitFor<T>(read: () => Promise<T | undefined>, timeout: number, message: string): Promise<T> {
   const deadline = Date.now() + timeout
@@ -35,8 +36,9 @@ async function checkPort() {
   })
 }
 
-export const test = base.extend<object, { spring: SpringServer }>({
-  spring: [async ({ browserName }, runTest, worker) => {
+export const test = base.extend<object, { spring: SpringServer; springSettings: SpringSettings }>({
+  springSettings: [{}, { scope: 'worker', option: true }],
+  spring: [async ({ browserName, springSettings }, runTest, worker) => {
     const name = `zip-e2e-${browserName}-${randomBytes(6).toString('hex')}`
     const password = randomBytes(18).toString('hex')
     const jwtSecret = randomBytes(48).toString('base64')
@@ -47,6 +49,7 @@ export const test = base.extend<object, { spring: SpringServer }>({
     let current: ChildProcessWithoutNullStreams | undefined
     let finished: Promise<void> | undefined
     let log = ''
+    const deployedJars: string[] = []
     async function stop() {
       if (!current) return
       current.kill()
@@ -79,14 +82,21 @@ export const test = base.extend<object, { spring: SpringServer }>({
 
       async function start() {
         await checkPort()
+        const release = join(cwd, `release-${deployedJars.length + 1}`)
+        const jar = join(release, jars[0])
+        await mkdir(release)
+        deployedJars.push(jar)
+        await copyFile(join(libs, jars[0]), jar)
         log = ''
-        const processHandle = spawn(java, ['-Dfile.encoding=UTF-8', '-jar', join(libs, jars[0]),
+        const processHandle = spawn(java, ['-Dfile.encoding=UTF-8', '-jar', jar,
           `--server.address=${address}`, `--server.port=${port}`, `--spring.datasource.url=${databaseUrl}`,
-          '--zip.mail.log-only=true', '--zip.auth.cookie-secure=false', '--spring.application.admin.enabled=false'], {
-          cwd,
+          '--spring.application.admin.enabled=false', ...(springSettings.args ?? [])], {
+          cwd: release,
           env: { ...process.env, SPRING_APPLICATION_JSON: '', SPRING_DATASOURCE_USERNAME: database, SPRING_DATASOURCE_PASSWORD: password,
-            ZIP_AUTH_JWT_SECRET: jwtSecret, ZIP_MAIL_USERNAME: '', ZIP_MAIL_PASSWORD: '', GOOGLE_CLIENT_ID: '', NAVER_CLIENT_ID: '',
-            KAKAO_LOGIN_CLIENT_ID: '', KAKAO_REST_KEY: '', GEMINI_API_KEY: '', OCR_SPACE_API_KEY: '', ZIP_UPLOAD_DIR: join(cwd, 'uploads') },
+            ZIP_AUTH_JWT_SECRET: jwtSecret, ZIP_MAIL_USERNAME: undefined, ZIP_MAIL_PASSWORD: undefined,
+            MAIL_USERNAME: '', MAIL_PASSWORD: '', GOOGLE_CLIENT_ID: '', NAVER_CLIENT_ID: '',
+            KAKAO_LOGIN_CLIENT_ID: '', KAKAO_REST_KEY: '', GEMINI_API_KEY: '', OCR_SPACE_API_KEY: '', ZIP_UPLOAD_DIR: join(cwd, 'uploads'),
+            ZIP_MAIL_LOG_ONLY: 'true', ZIP_AUTH_COOKIE_SECURE: 'false', ...springSettings.env },
         })
         current = processHandle
         let spawnError: Error | undefined
@@ -126,6 +136,7 @@ export const test = base.extend<object, { spring: SpringServer }>({
       if (await docker(['container', 'inspect', name]).then(() => true, () => false)) {
         await docker(['rm', '--force', name])
       }
+      await Promise.all(deployedJars.map((jar) => rm(jar, { force: true })))
     }
   }, { scope: 'worker', timeout: 420_000 }],
 })

@@ -896,3 +896,8 @@
 - Chrome과 모의 HTTP 응답으로 실행한 화면 시나리오 3개가 통과했습니다. 네트워크 기록의 일정 조회는 날짜 쿼리 없는 `GET /api/events`였습니다. Spring H2 일정 통합 테스트 11개로 전체 조회와 기간 조회를 재확인하고, 팀 요청대로 브라우저 동작을 기준으로 OpenAPI와 프론트 문서를 맞췄습니다. [일정 계약](topics/calendar-notifications.md#일정-응답-dto) · [화면 시나리오](../frontend/e2e/save-recovery.spec.ts)
 - 홈 알림 닫기의 읽음 처리와 소셜 약관 동의 화면의 공통 레이아웃을 현재 UI 코드와 대조해 반영했습니다. 일정 동기화·홈 알림·알림 설정 프론트 테스트 15개가 통과했습니다. [알림 동작](topics/calendar-notifications.md#알림-생성과-읽음-상태) · [소셜 첫 동의](topics/application.md#인증과-토큰-재발급)
 - PR #178의 GitHub Actions Tests 작업 5개가 통과한 것을 확인해 실제 Spring·MySQL 브라우저 검증 상태를 갱신했습니다. [검증 현황](topics/project-status.md#실제-서버-브라우저-검사) · [GitHub Actions](https://github.com/teammzip/project-ZIP/actions/runs/46569185470)
+
+## [2026-12-01] record | 로컬 HTTPS 배포 구성 검증
+
+- 팀 스테이징이 아직 없음을 확인했습니다. 로컬 같은 출처 HTTPS에서 실제 Spring·격리 MySQL과 Mailpit을 연결했습니다. 인증 메일 수신 및 가입, Google·Naver·Kakao 콜백 주소와 취소 안내, 재발급 쿠키 속성·회전, 새 Spring 실행 디렉터리 교체 후 프로필 사진 링크와 SHA-256 일치 시나리오가 통과했습니다. [검증 결과](topics/project-status.md#로컬-https-배포-구성-검증)
+- 다음 검증은 팀 스테이징에서 공개 TLS 인증서, 실제 SMTP 수신, 등록된 소셜 테스트 계정 로그인, 배포 후 업로드 볼륨 보존을 확인하는 것입니다. [실행 방법과 스테이징 확인 절차](../frontend/README.md#로컬-https-배포-구성-검증)

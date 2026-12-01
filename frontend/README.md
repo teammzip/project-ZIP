@@ -67,6 +67,18 @@ npm run test:e2e:real
 
 두 합성 회원의 가입, 지출 저장·수정과 격리, 지난달·이번 달 월세와 관리비, Spring 재시작 후 재로그인과 자동 등록 재요청을 검사해요. 이메일 인증은 Spring의 개발용 메일 로그를 사용해요. [브라우저 시나리오](e2e-real/ledger.spec.ts) · [실행 준비 코드](e2e-real/server.ts) · [PR 검사](../.github/workflows/test.yml)
 
+### 로컬 HTTPS 배포 구성 검증
+
+위 검사와 같은 준비물에 OpenSSL이 필요해요. `openssl`이 PATH에 없으면 `ZIP_E2E_OPENSSL`에 실행 파일의 경로를 지정하세요. Windows에서는 Git for Windows의 `usr/bin/openssl.exe`를 사용할 수 있어요. 아래 명령은 루프백 HTTPS 프록시와 임시 SMTP 수신함(Mailpit)을 추가로 띄워요. 인증서·계정은 테스트용으로 만들고 SMTP는 STARTTLS와 인증을 요구해요. [SMTP 설정](https://mailpit.axllent.org/docs/configuration/smtp-authentication/)
+
+```bash
+npm run test:e2e:https
+```
+
+검사는 같은 출처의 화면·API·OAuth 콜백, 수신한 이메일 인증번호로 가입, `Secure`·`HttpOnly`·`SameSite=Lax`·`Path=/api/auth` 재발급 쿠키, Spring을 새 실행 디렉터리로 교체한 뒤 세션 갱신과 프로필 사진 SHA-256 일치를 확인해요. 소셜 로그인은 Google·Naver·Kakao의 콜백 주소와 브라우저의 취소 안내까지 확인해요. [시나리오](e2e-https/staging.spec.ts) · [프록시와 SMTP 준비 코드](e2e-https/server.ts)
+
+팀 스테이징을 열면 공개 인증서와 같은 도메인의 화면·API 경로를 확인해요. 스테이징 SMTP로 받은 메일로 가입하고, 등록한 콜백 주소로 제공자별 테스트 계정 로그인을 성공시켜요. 로그인 유지와 쿠키 속성을 검사한 뒤 합성 프로필 사진을 올려요. 실제 배포 도구로 Spring을 교체하고 `ZIP_UPLOAD_DIR`이 연결된 상태에서 새 브라우저로 같은 URL을 열어 사진의 SHA-256을 비교해요. [운영 배포 및 환경변수](../backend/README.md#운영-배포-설정)
+
 ## 화면 주소
 
 | 주소 | 화면 |
