@@ -20,17 +20,17 @@
 
 ### 일정 응답 DTO
 
-2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L418) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2594) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
+2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L432) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2614) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
 
 응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`로 표시합니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L108)
 
-브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts#L208) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L53) · [OpenAPI](../../backend/openapi.yaml#L418)
+브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts#L208) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L53) · [OpenAPI](../../backend/openapi.yaml#L432)
 
 ### 일정 분류·프리셋 응답 DTO
 
 2026-11-30 `884aa86`을 기준으로 일정 분류의 목록·등록에 `CalendarCategoryResponse`를, 프리셋의 목록·등록·수정에 `CalendarPresetResponse`를 적용했습니다. 분류와 프리셋의 ID는 문자열입니다. 분류에는 `ico`, 미분류를 구분하는 `system`, 기본 항목 제목 배열 `items`가 포함됩니다. 기본 항목이 없으면 `items`는 빈 배열입니다. 프리셋의 `category`는 분류 이름입니다. [분류 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarCategoryResponse.java) · [프리셋 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarPresetResponse.java) · [프론트 동기화](../../frontend/src/features/life/calendarSync.ts)
 
-두 목록은 `200`, 등록은 `201`, 프리셋 수정은 `200`으로 응답하며, 분류 이름 변경과 두 삭제는 `204`로 처리합니다. 등록하려는 프리셋이 같은 분류에 이미 있으면 기존 항목을 반환합니다. [OpenAPI](../../backend/openapi.yaml#L476) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
+두 목록은 `200`, 등록은 `201`, 프리셋 수정은 `200`으로 응답하며, 분류 이름 변경과 두 삭제는 `204`로 처리합니다. 등록하려는 프리셋이 같은 분류에 이미 있으면 기존 항목을 반환합니다. [OpenAPI](../../backend/openapi.yaml#L490) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
 ## 알림 생성과 읽음 상태
 
@@ -59,5 +59,5 @@
 
 2026-11-28에 `6c6079e`를 기준으로 `GET /api/notifications`의 `Map` 응답을 `NotificationListResponse`와 내부의 `Item` 레코드로 바꿨습니다. 프론트는 기존 `ServerNoti` 구조로 각 항목을 읽습니다. 읽음 처리 요청은 `ReadInput` 레코드를 사용하고 읽음·삭제는 `204`로 응답합니다. [목록 응답 DTO](../../backend/src/main/java/com/zip/backend/notification/NotificationListResponse.java) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java) · [프론트 타입](../../frontend/src/features/life/notifications.ts#L14)
 
-- 문자열 `id`와 `refId`, ISO 형식 `notifyAt`, `body`·`link`·`refId`의 명시적 `null`을 보존합니다. OpenAPI의 목록 스키마와 항목의 `nullable`을 실제 응답에 맞췄습니다. 배출일 알림 제거 전에 저장된 항목은 `TRASH`로 조회될 수 있습니다. [알림 목록 스키마](../../backend/openapi.yaml#L2789) · [프론트 이동 규칙](../../frontend/src/features/life/notifications.ts#L30)
+- 문자열 `id`와 `refId`, ISO 형식 `notifyAt`, `body`·`link`·`refId`의 명시적 `null`을 보존합니다. OpenAPI의 목록 스키마와 항목의 `nullable`을 실제 응답에 맞췄습니다. 배출일 알림 제거 전에 저장된 항목은 `TRASH`로 조회될 수 있습니다. [알림 목록 스키마](../../backend/openapi.yaml#L2809) · [프론트 이동 규칙](../../frontend/src/features/life/notifications.ts#L30)
 - `items`는 필터에 맞는 최신 100건까지, `unreadCount`는 필터 및 목록 상한과 무관하게 회원의 표시 가능한 미읽음 전체 건수를 반환합니다. 통합 테스트가 응답 필드 전체와 100건을 넘어도 유지되는 미읽음 수를 확인합니다. [목록·건수 조회](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java#L37) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java#L71) · [기존 배출일 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java#L113)

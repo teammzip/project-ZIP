@@ -104,12 +104,16 @@ flowchart LR
 
 #### 후속 DTO 후보
 
-2026-11-29에 로컬 `backend`의 `1610918`에서 다시 확인했습니다. 아래 후보는 서버가 JSON 필드를 `Map<String, Object>`로 조립하고 프론트가 해당 응답을 별도 타입으로 읽는 경계입니다.
+2026-12-02 로컬 `backend`의 `7592926`과 작업 트리를 확인했습니다. 우선 검토할 요청 경계는 월급 설정과 내 집 정보·대출입니다. 내 집 정보 저장 요청을 바꿀 때는 같은 계약 폼을 여는 [가계부의 계약 관리비 편집](home-info.md#계약-관리비-저장-경계)도 함께 확인합니다.
 
 | 우선순위 | 경계 | 함께 검증할 계약 |
 | --- | --- | --- |
+| 보통 | 우리 동네 쓰레기 배출표의 중첩 항목 | `MyTrashSchedule`의 `items`에 장소와 배출 종류별 타입을 적용할 수 있습니다. 주소를 찾지 못했을 때 빈 배열, 배출 정보가 없는 종류의 `null`, 요일 및 시작 시간 형식을 보존합니다. [배출표 응답 조립](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L230) |
+| 보통 | 행정구역 목록·주변 동네 및 동네 인증 결과 | 문자열 ID, 시·도의 `parentId: null`, 인증 결과의 동네 이름과 인증·만료 시각을 보존합니다. 행정구역 목록과 인증 결과는 서로 다른 필드를 사용합니다. [지역 조회](../../backend/src/main/java/com/zip/backend/region/RegionController.java) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java#L107) |
+| 보통 | 가계부 메모 초안 준비 요청 | 기존 `memoId`로 열기와 초안 `key`로 생성·재사용을 구분합니다. 같은 회원·가계부 종류·초안 키로 다시 요청하면 기존 메모를 돌려줍니다. [가계부와 메모](ledger-memos.md) · [초안 준비 요청](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L30) |
+| 낮음 | 관리자 요약 통계와 내 개인 정보 수정 요청 | 통계의 여섯 값을 이름으로 매핑하면 배열 순서에 대한 의존을 줄일 수 있습니다. 개인 정보 수정은 기존에 `nickname`과 `birth`의 키·자료형을 검사하며, 빈 생년월일 문자열은 지우기를 뜻합니다. [관리자 통계](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java#L44) · [개인 정보 수정](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoController.java#L45) |
 
-`b20bc2c` 기준으로 월급 설정과 내 집 정보의 응답 DTO는 적용됐으며, 저장 API의 HTTP 본문은 `Map`입니다. 월급 설정 요청을 별도로 타입화할 때는 수령일까지 받는 저장 API와 수령일이 없을 수 있는 첫 설문을 구분합니다. 전체 계약 저장에서 `loan`을 생략하거나 `null`로 보내면 대출을 비활성화하며, 대출 전용 저장은 `loan` 키를 요구하고 비활성화할 때 `null`을 받습니다. [월급 저장 API](../../backend/src/main/java/com/zip/backend/ledger/SalaryController.java) · [설문 월급 처리](fixed-expenses.md#월급-설정-응답-dto) · [내 집 정보 저장 API](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java) · [대출 비활성화](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L131)
+월급 설정과 내 집 정보의 응답 DTO는 적용됐으며, 저장 API의 HTTP 본문은 `Map`입니다. 월급 설정은 월·연 기준과 수령일을 검증하며 0원으로 자동 등록을 중단합니다. 저장 API와 수령일이 없을 수 있는 첫 설문을 구분합니다. 전체 계약 저장에서 `loan`을 생략하거나 `null`로 보내면 대출을 비활성화하며, 대출 전용 저장은 `loan` 키를 요구하고 비활성화할 때 `null`을 받습니다. 요청 DTO를 추가할 때는 기존 정규화와 검증을 재사용하고 계약·관리비 저장 작업의 통합 테스트를 함께 확인합니다. [월급 저장 API](../../backend/src/main/java/com/zip/backend/ledger/SalaryController.java) · [설문 월급 처리](fixed-expenses.md#월급-설정-응답-dto) · [내 집 정보 저장 API](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java) · [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)
 
 적용할 때는 JSON 필드명·자료형·금액 단위·필드 생략과 `null`·검증 오류 상태를 기존 HTTP 테스트로 비교합니다. 요청 `record`가 이미 있는 경계도 API 계약과 대조합니다.
 
@@ -135,6 +139,9 @@ flowchart LR
 - 회원 응답 조립에서 계정 조회와 별도로 생년월일, 설문 상태, 동의 시각, 제재 집계, 미확인 경고, 동네 인증, 프로필을 조회합니다. 실행 시간과 SQL 수를 기록한 뒤 계정과 함께 조회할 단일 행 정보를 검토합니다. 미확인 경고는 여러 건일 수 있어 회원 행이 중복되지 않도록 확인합니다. [회원 응답 조립](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L187) · [인증 조회](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)
 - 서버 알림은 프론트에서 60초마다 갱신하도록 설정돼 있습니다. 목록 API는 회원 잠금으로 일정 알림을 동기화하고 납부한 월세 알림을 정리한 뒤 목록과 미읽음 수를 조회합니다. 요청당 SQL 수와 잠금 대기를 측정한 뒤, 일정 변경·납부 시점의 갱신과 날짜 경계를 처리하는 예약 작업으로 쓰기를 옮기는 방안을 검토합니다. 일정 완료·반복 일정, 알림 설정 변경, 납부 취소, 중복 방지와 표시 시각을 함께 확인합니다. [프론트 갱신](../../frontend/src/features/life/notifications.ts#L45) · [알림 목록](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java#L43) · [일정 알림 동기화](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java#L54)
 - 관리자 회원 목록의 20페이지 선조회는 [서버 페이지네이션](community-operations.md#관리자-회원-목록의-서버-페이지네이션)으로 전환했습니다. 로그인 세션을 전환하면 관리자 화면을 새로 열어 검색 조건과 선택을 초기화합니다. [관리자 진입 화면](../../frontend/src/pages/admin/AdminPage.tsx)
+- 수입의 전체 `['ledger']` 갱신을 수정 월과 월별 수입 합계 중심으로 좁힐 수 있는지 확인합니다. [수입·지출 저장](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L130)
+- 일정 분류 목록은 분류마다 프리셋 전체를 필터링하고, 분류 등록은 저장 후 전체 분류를 다시 읽습니다. 기본 프리셋을 분류 ID별로 한 번 묶고 등록 응답에 필요한 행만 사용하면 반복 작업을 줄일 수 있습니다. 기본 항목의 순서와 사용자 프리셋 제외 조건을 보존합니다. [분류 목록·등록](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L132)
+- 월별 고정 지출의 각 행은 설정 메뉴를 닫은 상태에서도 해지 날짜 표시용 타이머와 이벤트 리스너를 등록합니다. 해지 폼을 연 동안만 날짜를 갱신하는 방안을 검토합니다. [납부·해지 동작](../../frontend/src/features/life/components/MonthlyBillActions.tsx)
 - OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 11월 29일 기준 댓글 응답 스키마에는 서버가 보내는 `reported`·`parentId`가 없고, 서버는 최상위 댓글의 `parentId`를 `null`로 보냅니다. AI 대화 목록 스키마에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 허용이 빠져 있고, 대화 생성 상태는 문서가 `200`, 서버가 `201`입니다. 일정 조회는 브라우저 호출에 맞춰 문서를 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [OpenAPI](../../backend/openapi.yaml) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L36) · [AI 대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L40)
 
 ## 화면에서 호출하지 않는 API

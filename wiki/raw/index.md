@@ -2,6 +2,10 @@
 
 [위키 색인](../index.md)
 
+## 2026-12-02 · PR #179~#186 이력 추가
+
+GitHub `dev`의 `2ceb731` 이후 `496f969`까지 PR #179~#184와 #186의 병합을 확인했습니다. PR #185는 `dev`의 변경을 원격 `backend`에 병합한 기록이며, 그 결과가 `9ab2e11`입니다. 전세 대출 카드 배치 PR #186이 병합된 뒤 두 원격 브랜치의 파일 트리가 일치했습니다. 각 PR의 상태와 변경 파일을 [전체 PR 원자료](pull-requests.md)에 추가했습니다. [GitHub 비교](https://github.com/teammzip/project-ZIP/compare/2ceb73192191394a952739cb81ac7283a3711bb7...496f969fbd8268f21b868b7d9293a775fef66267)
+
 ## 2026-12-01 · PR #143~#178 이력 추가
 
 GitHub `dev`의 `c3ed411` 이후 `2ceb73192191394a952739cb81ac7283a3711bb7`까지 첫 번째 부모 이력을 확인했습니다. 이 구간에서 `dev`에 병합된 PR 36건의 Git 버전과 변경 파일을 [전체 PR 원자료](pull-requests.md)에 추가했습니다. 같은 날 원격 `backend` `757f8eabe81e89e05baa8d573ff2e669c3dec5f2`와 `dev`의 파일 트리가 일치했습니다. [GitHub 비교](https://github.com/teammzip/project-ZIP/compare/c3ed4115470eb3044c3ba8508d6a539744c44812...2ceb73192191394a952739cb81ac7283a3711bb7)

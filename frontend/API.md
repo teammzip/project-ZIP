@@ -183,6 +183,8 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 
 내 집 정보 폼은 `PUT /api/me/home-info`로 계약 유형·보증금·월세·관리비·전세 계약금·입주/종료월·주소·대출 조건을 저장한다. 모든 입력 금액은 원이며 응답 `settings.rent`는 만원 단위다.
 
+가계부에서는 활성 계약 관리비 행의 설정에서 **계약 관리비 수정**을 누르면 같은 폼이 열린다. 집 주소 입력은 숨기고, 저장 후 선택한 조회 월의 목록을 갱신한다. [계약 관리비 저장 경계](../wiki/topics/home-info.md#계약-관리비-저장-경계)
+
 전세 대출 카드는 `PUT /api/me/home-info/loan`을 사용한다. 본문은 `{"loan":{"principal":120000000,"annualRate":4,"paymentDay":25,"startDate":"2026-11-01"}}` 형식이며 `{"loan":null}`은 자동 기록을 중지한다. 내 집 정보와 대출 카드의 저장 응답은 공통 조회 캐시에 반영한다. 회원 ID는 토큰에서 결정한다.
 
 새 화면에서 내 집·대출 정보의 별도 조회 경로나 캐시를 만들지 마세요.
@@ -353,6 +355,7 @@ AI 대화에서 사진을 등록할 때는 아래 [고지서 인식 후 확인 �
 - `POST /api/bills/monthly?month=YYYY-MM&timeZone=IANA`는 `tag`, `amount`, `dueDate`와 선택 `name`, `memo`, `memoId`를 받습니다. 같은 이름·분류의 활성 항목을 재사용할 수 있으며 해당 월에 이미 등록한 항목은 `409`입니다.
 - 이름이나 분류가 월세·전세 계약 비용(전세 대출 이자 포함)에 해당하면 `409`입니다. 관리비는 선택 월에 이미 등록됐거나 계약에서 자동 등록하는 관리비가 있거나 월세에 포함된 경우 `409`입니다. 직접 등록과 두 고지서 확정 경로가 같은 규칙을 사용합니다. [주거비 중복 등록](../wiki/topics/fixed-expenses.md#주거비-중복-등록)
 - `PATCH /api/bills/monthly/{id}?month=YYYY-MM&timeZone=IANA`는 `amount`, `dueDate`와 선택 `memo`, `memoId`를 받습니다. 미등록·타인 항목은 `404`, 납부 완료 건은 `409`입니다. 금액이나 기한을 변경하면 조건에 맞는 이후 미납 기록에도 적용됩니다.
+- 두 요청은 정의되지 않은 필드를 `400`으로 거절합니다. 금액은 원 단위 정수 값으로 보내며, 명시적 `memo: null`과 `memoId: null`은 `400`입니다. 수정에서 `memo`를 생략하면 기존 내용을 유지하고, 빈 문자열을 보내면 비웁니다. [월별 등록·수정 요청 DTO](../wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)
 - ~~`POST /api/bills/monthly/photo?month=YYYY-MM&timeZone=IANA`~~ (더 이상 없음 — 아래 "고지서 인식 후 확인 등록"으로 바뀜): multipart `photo` (JPG/PNG, 2MB). Gemini가 금액·납부 기한을 추출하고 검증 후 자동 등록한다. 사진은 보관하지 않고 중복 방지 해시를 DB에 저장한다. 실패 시 등록하지 않는다.
 - 응답은 기존 ServerBill에 `dueDate: YYYY-MM-DD | null` 추가. 월별 조회 응답의 `snapshot=true`는 등록된 월 기록, false는 미등록 예정액이다.
 - 미래 월/잘못된 입력 400, 미로그인 401, 중복 409, 불명확한 사진 422, AI 일일 제한 429, 제공자 실패 502, AI 설정 없음 503.
@@ -366,7 +369,7 @@ AI 대화에서 사진을 등록할 때는 아래 [고지서 인식 후 확인 �
 
 #### 계약 고정 지출 자동 등록
 
-POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한 월의 계약 비용을 자동 등록한다(204). 월을 생략하면 현재 월을 사용하고 미래 월은 400이다. 시작월과 종료월이 모두 있는 월세 계약은 입주월부터 종료월까지 선택한 현재·과거 월의 누락된 월세와 별도 관리비를 계약 금액으로 미납 등록한다. 기존 금액·납부 기한·납부 여부는 보존한다. 전세 이자와 기간이 일부만 등록된 계약의 자동 등록은 현재 월에 적용한다. 가계부와 홈 지출 합계는 선택 월을 자동 등록한 후 조회한다. 계약 관리비는 `homeManaged=true`이며 일반 수정·삭제와 금액 변경은 409다.
+POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한 월의 계약 비용을 자동 등록한다(204). 월을 생략하면 현재 월을 사용하고 미래 월은 400이다. 시작월과 종료월이 모두 있는 월세 계약은 입주월부터 종료월까지 선택한 현재·과거 월의 누락된 월세와 별도 관리비를 계약 금액으로 미납 등록한다. 기존 금액·납부 기한·납부 여부는 보존한다. 전세 이자와 기간이 일부만 등록된 계약의 자동 등록은 현재 월에 적용한다. 가계부와 홈 지출 합계는 선택 월을 자동 등록한 후 조회한다. 계약 관리비는 `homeManaged: true`이며 월별 API로 수정·삭제·해지를 요청하면 `409`다. 계약 조건은 [내 집 정보 폼](#내-집-정보-서버-연결-2026-11-15)에서 수정한다.
 
 #### 고지서 인식 후 확인 등록 (기존 즉시 등록 흐름 대체)
 
@@ -395,6 +398,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 #### 고정 지출 납부 · 해지 (2026-11-19)
 
 PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{paid: true|false}`를 보내 등록된 월별 납부 상태만 변경합니다(204). id는 숫자 항목 ID 또는 monthly 응답의 `rent:YYYY-MM`, `interest:{loanId}:YYYY-MM`입니다. 반복 납부는 paid_at을 유지하고 취소는 NULL로 복원합니다. 미등록·삭제 건은 404, 미래 월과 잘못된 body는 400입니다. 일반 지출 해지는 POST `/api/bills/monthly/{id}/termination?timeZone=...`에 `{effectiveDate: 'YYYY-MM-DD'}`를 보냅니다(204). 적용일 이후 미납·예정 건을 취소 표시하고 납부 완료와 적용일 이전 기록은 보존합니다. 현재·미래 해지일을 사용자가 입력합니다. 월세·이자·계약 관리비 조건 종료는 내 집 정보에서 관리합니다. monthly 응답의 terminationDate는 해지 적용일입니다. 기존 DB에 20261119_01_bill_termination.sql 적용 필요.
+
+화면은 납부 완료·취소 후 같은 회원·로그인 세션의 대상 월 조회를 갱신합니다. 월세 납부 상태가 바뀌면 알림도 갱신합니다. [납부 후 월별 캐시 갱신](../wiki/topics/fixed-expenses.md#납부-후-월별-캐시-갱신)
 
 #### 가계부에서 고지서 가져오기 (2026-11-29)
 
@@ -611,7 +616,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 | GET | `/api/places/review-summary?ids=12,kakao:123` | — | `[{ id, rating, count }]` 지도 목록 별점 (100곳까지, 리뷰 없는 곳은 빠짐) |
 | GET | `/api/admin/place-review-reports?status=` | — | 관리자 리뷰 신고 목록 `[{ id, reviewKind, reviewId, placeId, placeName, review: { author, text, rating, deleted }, reason, detail, reporter, status, createdAt }]` |
 | PATCH | `/api/admin/place-review-reports/{id}` | `{ status: HIDDEN \| DISMISSED }` | — HIDDEN = 리뷰 삭제 + 쓴 사람 알림, DISMISSED = 문제없음 (그 리뷰의 접수 중 신고 전부) |
-| GET | `/api/me/place-favorites` | — | `[placeId]` (DB 장소는 번호, 카카오 장소는 `"kakao:카카오장소id"`) |
+| GET | `/api/me/place-favorites` | — | `[placeId]` (DB 장소는 숫자 문자열, 카카오 장소는 `"kakao:카카오장소id"`) |
 | PUT · DELETE | `/api/me/place-favorites/{placeId}` | 카카오 장소만 `{ name, category }` | — (★ 누르기 · 풀기) |
 | GET | `/api/me/place-favorites/kakao` | — | `[{ id: "kakao:…", name, category }]` (저장 목록에 보일 이름 · 종류) |
 | GET | `/api/me/place-lists` | — | `[{ id, name, color, placeIds }]` (★ 저장 창의 내 리스트. 처음이면 "내 장소"를 만들고 리스트에 안 든 저장 장소를 넣어 줌) |
@@ -627,14 +632,13 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 - **종류 15개**: 세탁방 · 편의점 · 약국 · 마트 · 카페 · 병원 · 헬스장 · 은행 · 미용실 · 다이소 · 공원 · 식당 · 반찬가게 · 세탁소 · 주민센터. 처음 칩에는 앞의 4개만 보여요.
   - DB place_categories 기본 데이터에 15개 모두 반영돼 있어요. 여기에 `기타`(📍, 정렬 99)가 있어요: 검색어로 찾은 장소 중 15종류에 안 맞는 곳을 담고, 칩 · 종류 편집에는 보이지 않아요.
 - **카카오 로컬 API (2026-11-15 변경)**: 서버에 `KAKAO_REST_KEY`가 있으면 `category` · `q` 검색은 서버가 카카오에서 지도 중심 근처를 찾아 **저장하지 않고 그대로** 줘요. 카카오 장소의 `id`는 `kakao:카카오장소id`예요(카카오 운영 정책: 장소 정보 장기 저장 제한). **즐겨찾기는 카카오 장소 id와 표시용 이름 · 종류만** `kakao_place_favorites`에 저장하고 주소 · 좌표는 저장하지 않아요(한 사람당 200곳). 그래서 저장 탭에서 지금 검색 결과에 없는 카카오 장소는 지도 핀 없이 목록으로 보이고, 누르면 카카오맵 장소 페이지가 열려요. 리뷰는 카카오 장소 id · 이름과 함께 `kakao_place_reviews` 에 따로 저장해요(주소 · 좌표 없음). 화면에 "장소 검색 © Kakao"를 표시해요. 무료 쿼터 보호: 같은 검색 10분 캐시, 사람당 1분 30번, 서버 하루 30000번(설정으로 변경). 한도 · 실패면 DB 장소만 주고 응답 헤더 `X-Place-Notice`(`user-limit` · `daily-limit` · `error`)로 알려 주면 프론트가 안내 문구를 띄워요. 종류 칩 · 검색어 칩은 반경 1km, 검색창(`wide=true`)은 반경 5km + 거리 제한 없는 정확도 검색을 합쳐 이름이 같은 곳 → 이름에 든 곳 순이에요. 15종류에 안 맞는 검색 결과는 `기타`예요. 분류 코드가 있는 종류(편의점 CS2 · 약국 PM9 · 마트 MT1 · 카페 CE7 · 병원 HP8 · 은행 BK9 · 식당 FD6)는 코드로, 나머지는 키워드(세탁방 → "빨래방" 등)로 찾아요. 키가 없거나 실패하면 DB 장소만. 카카오는 영업시간을 주지 않아 `openHours`는 비어 있고, 24시간 · 저렴 · 조용 조건은 설명 글자로만 걸러요. 장기적으로는 공공데이터(소상공인 상가정보)를 우리 DB에 적재해 외부 호출을 줄이는 방안을 검토해요.
-- **AI 장소 찾기**: 지금은 프론트가 예시 데이터 안에서 말을 읽어 골라요 (`features/map/aiFind.ts` — "빨래·이불 → 세탁방", "밤·24 → 24시간 운영 가산점" 같은 규칙). 서버가 생기면 AI + 지도 검색 API(예: 카카오 로컬)로 바꾸고, 화면에 보일 **추천 이유**(`reasons`)를 같이 주세요.
-- **도보 시간**: 프론트는 설명의 "도보 약 N분"을 읽어 써요. 서버는 `walkMin`(우리 집 기준)을 따로 주면 좋아요.
-- **우리 집 위치 (🏠, "우리 집으로" 버튼, 길찾기 출발점)**: 지금은 예시 좌표(`HOME`, `features/map/data/places.ts`)예요. 서버가 생기면 `GET /api/auth/me`의 주소를 좌표로 바꿔 `home: { lat, lon }`으로 같이 주세요 (users.home_lat/home_lon). home은 현재 User 타입에 없는 확장 제안이에요. 인증 GPS·설문 중심점은 집 위치와 구분하고 덮어쓰지 마세요.
+- **AI 장소 찾기**: 서버 모드의 검색창은 이름 검색과 `POST /api/places/ai-search`를 함께 호출해 이름 검색 결과를 먼저 보여 줘요. 서버 추천은 DB 장소에 키워드 규칙을 적용해 최대 5곳과 추천 이유를 반환해요. 모의 모드는 브라우저에서 `aiFind`로 예시 장소를 검색해요. [지도 검색 모드](../wiki/topics/map-place-ids.md#장소-검색과-저장-리스트)
+- **도보 시간**: 서버 장소는 응답의 `walkMin`을 표시하고, 모의 장소는 설명의 "도보 약 N분"을 읽어 표시해요.
 - **조건 칩**(24시간 · 저렴한 · 조용한)은 지금 설명 글자로 걸러요. 서버는 `openHours` · 태그로 걸러 주면 더 정확해요 (`GET /api/places?…&filter=24h|cheap|quiet`).
 - **길찾기 · 큰 지도**는 카카오맵 링크를 새 창으로 열어요 (서버 필요 없음). 길찾기는 `map.kakao.com/link/to/…`(출발지는 카카오맵에서 현재 위치 등으로), 카카오 장소의 상세 버튼은 "영업시간 · 사진"으로 `place.map.kakao.com/{id}`(영업시간 · 사진 · 후기)를 열고, DB 장소는 `map.kakao.com/link/map/이름,lat,lon`을 열어요.
-- **홈 "내 주변 지도" 카드**: 브라우저 위치(Geolocation)로 현재 위치 주변을 보여 줘요(파란 점, ◎ 내 위치 버튼). 위치를 못 받으면 예시 좌표(`HOME`)로 보여 줘요. 서버 필요 없고, 카드를 누르면 `/map`으로 가며 `state.mapCenter`로 그 위치를 넘겨요. 장소 핀은 예시 데이터예요.
+- **홈 "내 주변 지도" 카드**: 저장한 동네 위치를 기준으로 표시하며, **현 위치** 버튼은 동네 인증을 열어요. 좌표를 찾는 중이거나 찾지 못하면 안내를 표시해요. 동네 지도와 같은 조회를 사용해 서버 모드에는 서버 장소를, 모의 모드에는 예시 장소를 표시해요. [홈 날씨와 지도 위치](../wiki/topics/service-integrations.md#홈-날씨-위치)
 - **홈 날씨 카드**: 프론트가 Open-Meteo(날씨) · Nominatim(주소 → 좌표)을 직접 불러요. 서버 API 없음.
-- **즐겨찾기 번호**: 지금은 `"종류:이름"`을 써요. 서버가 생기면 `places.id`로 바꿔요. DB는 place_favorites에 저장해요.
+- **즐겨찾기 식별자**: 서버 모드는 응답의 장소 ID를, 모의 모드는 `"종류:이름"`을 사용해요. [지도 장소 식별자](../wiki/topics/map-place-ids.md)
 - 프론트 대응: `Place { n: name, d: description, lat, lon }` (`features/map/data/places.ts`), 지도 설정 저장 `zip-map` (`features/map/store.ts`)
 
 ---
