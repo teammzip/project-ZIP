@@ -21,6 +21,12 @@
 
 설정의 ‘내가 쓴 글’은 `GET /api/posts/my-count`가 반환한 `{ count }`를 사용합니다. 서버는 토큰으로 식별한 회원의 공개 게시글을 동네 범위와 관계없이 집계합니다. 모의 모드에서는 브라우저의 `zip-posts`에서 본인 글을 집계합니다. [게시글 집계 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [모의 모드의 브라우저 저장](../../frontend/API.md#브라우저-저장-localstorage) · [프론트 조회](../../frontend/src/features/community/useCommunity.ts) · [서버 집계](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)
 
+### 사진 준비 중 게시 방지
+
+2026-12-03 Chromium에서 사진을 읽는 시간을 늘리면, 편집기에 사진이 붙기 전에 `완료`를 눌러 첨부 없이 글이 저장되는 문제를 재현했습니다. 글쓰기와 수정이 공통으로 쓰는 편집기는 사진의 압축과 읽기가 끝날 때까지 `사진 준비 중…`을 표시하고 게시를 막습니다. 파일 형식·용량·읽기 오류는 도구줄 위에 알리고, 사진을 다시 고르거나 `사진 선택 취소`를 눌러 실패한 선택을 취소하면 게시할 수 있습니다. 이미 본문에 붙인 사진은 선택 취소 후에도 유지됩니다. [편집기](../../frontend/src/features/community/components/PostEditor.tsx) · [브라우저 회귀 검사](../../frontend/e2e/community-photo.spec.ts)
+
+수정 후 회귀 검사에서 지원하지 않는 파일의 오류와 선택 취소, 사진 준비 중 게시 차단, 준비가 끝난 뒤 사진 번호와 첨부 ID를 담은 요청을 확인했습니다. 격리 Spring·MySQL 8.0.46에서 글쓰기 버튼과 파일 선택기로 합성 PNG를 첨부해 저장하고, 새로고침 후 목록 썸네일·상세 사진·크게 보기와 파일 응답 `200`을 확인했습니다. 스크린샷으로 제보된 기존 게시글의 첨부 저장 상태는 확인 범위에 포함되지 않았습니다. [회귀 검사](../../frontend/e2e/community-photo.spec.ts) · [격리 서버 설정](../../frontend/e2e-real/server.ts)
+
 ### 게시글 응답 DTO
 
 회원 게시글 목록과 검색 결과는 `PostResponse.Page`로 `items`와 `hasNext`를 반환합니다. 첫 페이지 검색 결과가 0건이면 [오타 교정 제안](#오타-교정-검색어-제안)의 `suggestedQuery`가 포함될 수 있습니다. [검색 정렬과 관련도](#검색-정렬과-관련도)의 필터·정렬을 적용해 최대 21건을 조회하고 표시할 최대 20건을 DTO로 변환합니다. 회원 목록·홈 인기 글은 `comments`와 `attachments`를 생략합니다. 상세·등록·수정 응답과 관리자 목록에는 두 필드가 포함되며, 항목이 없으면 빈 배열을 반환합니다. 관리자 목록은 기존대로 검색어 전체 문자열과 최신순을 사용합니다. 댓글의 `parentId`는 답글이면 문자열 ID, 최상위 댓글이면 명시적 `null`입니다. [게시글 응답 타입](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [서버 검색과 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [프론트 응답 타입](../../frontend/src/features/community/server.ts) · [검색 페이지 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java)

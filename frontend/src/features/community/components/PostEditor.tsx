@@ -133,6 +133,8 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
   const [start] = useState(() => joinSegments(bodySegments(initial?.body ?? '', initial?.attachments ?? [])))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [preparingPhotos, setPreparingPhotos] = useState(false)
+  const [photoError, setPhotoError] = useState('')
   /** 커서가 있는 글 칸 (정렬 · 크기 버튼의 켜짐 표시용) */
   const [activeId, setActiveId] = useState<number | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -147,7 +149,8 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
   const count = textLength(blocks)
   const dirty =
     title !== (initial?.title ?? '') || saved.body !== start.body || files.length !== start.attachments.length || files.some((f, i) => f !== start.attachments[i])
-  const ready = !!title.trim() && !!saved.body.trim() && !locked && !busy
+  const blocked = busy || preparingPhotos || !!photoError
+  const ready = !!title.trim() && !!saved.body.trim() && !locked && !blocked
   const activeBlock = blocks.find((b): b is TextBlock => b.kind === 'text' && b.id === activeId)
   const active = activeBlock?.style ?? PLAIN
 
@@ -234,27 +237,30 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
   const addFiles = async (list: FileList | null) => {
     const picked = Array.from(list ?? [])
     if (fileInput.current) fileInput.current.value = ''
-    if (!picked.length) return
-    // 휴대폰 사진은 그대로면 합계 한도를 넘기 쉬워서, 남은 용량을 장수로 나눈 만큼 먼저 줄임 (JPEG · PNG 가 아니면 그대로 두고 아래에서 거절)
-    const budget = attachmentBudget(files, picked.length)
-    const shrunk = await Promise.all(picked.map((file) => (PHOTO_TYPES.includes(file.type) && budget > 0 ? shrinkPhoto(file, { maxBytes: budget }) : file)))
-    const problem = checkAttachments(files, shrunk)
-    if (problem) return setError(problem)
-    let added: Attachment[]
-    try {
-      added = await readAttachments(shrunk)
-    } catch (err) {
-      return setError(err instanceof Error ? err.message : '첨부 파일을 처리하지 못했어요.')
-    }
+    if (!picked.length || locked || busy || preparingPhotos) return
+    setPreparingPhotos(true)
+    setPhotoError('')
     setError('')
-    const now = latest.current
-    const { at, pos } = caretTarget(now)
-    const before = at.text.slice(0, pos).replace(/\n$/, '')
-    const after = at.text.slice(pos).replace(/^\n/, '')
-    const inserted: Block[] = [{ ...at, text: before }]
-    added.forEach((file, i) => inserted.push(fileBlock(file), i === added.length - 1 ? textBlock(after, at.style) : textBlock()))
-    const idx = now.indexOf(at)
-    commit([...now.slice(0, idx), ...inserted, ...now.slice(idx + 1)], { id: inserted[inserted.length - 1].id, pos: 0, end: 0 })
+    try {
+      // 휴대폰 사진을 남은 용량에 맞춰 줄인 뒤 본문에 넣어요.
+      const budget = attachmentBudget(files, picked.length)
+      const shrunk = await Promise.all(picked.map((file) => (PHOTO_TYPES.includes(file.type) && budget > 0 ? shrinkPhoto(file, { maxBytes: budget }) : file)))
+      const problem = checkAttachments(files, shrunk)
+      if (problem) return setPhotoError(problem)
+      const added = await readAttachments(shrunk)
+      const now = latest.current
+      const { at, pos } = caretTarget(now)
+      const before = at.text.slice(0, pos).replace(/\n$/, '')
+      const after = at.text.slice(pos).replace(/^\n/, '')
+      const inserted: Block[] = [{ ...at, text: before }]
+      added.forEach((file, i) => inserted.push(fileBlock(file), i === added.length - 1 ? textBlock(after, at.style) : textBlock()))
+      const idx = now.indexOf(at)
+      commit([...now.slice(0, idx), ...inserted, ...now.slice(idx + 1)], { id: inserted[inserted.length - 1].id, pos: 0, end: 0 })
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : '첨부 파일을 처리하지 못했어요.')
+    } finally {
+      setPreparingPhotos(false)
+    }
   }
 
   /** 정렬 · 크기 · 굵게 · 색 · 인용: 커서가 있는 줄(선택했으면 선택한 줄들)을 떼어 그 모양으로. 칸 전체면 칸 모양만 바꿈 */
@@ -354,7 +360,9 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
   }
 
   const submit = async () => {
+    if (blocked) return
     if (!ready) return setError(locked ? '이용 정지 중에는 글을 쓸 수 없어요.' : '제목과 내용을 입력해 주세요.')
+    setError('')
     setBusy(true)
     const problem = await onSave({ cat, title: title.trim(), body: saved.body.trim(), attachments: files })
     setBusy(false)
@@ -376,7 +384,7 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
             ✕
           </button>
           <h2 id="composer-title">{initial ? '글 수정' : '글 쓰기'}</h2>
-          <button type="button" className={cx(styles.composerDone, ready && styles.ready)} onClick={submit} aria-disabled={!ready}>
+          <button type="button" className={cx(styles.composerDone, ready && styles.ready)} onClick={submit} disabled={blocked} aria-disabled={!ready}>
             {busy ? '저장 중…' : '완료'}
           </button>
         </header>
@@ -446,14 +454,15 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
             )}
             <div className={styles.composerFill} onClick={focusEnd} aria-hidden="true" />
           </div>
-
-          {error && (
-            <p className={styles.composerError} role="alert">
-              {error}
-            </p>
-          )}
         </div>
 
+        {preparingPhotos && <p className={styles.composerNotice} role="status">사진 준비 중…</p>}
+        {(photoError || error) && (
+          <div className={cx(styles.composerNotice, styles.composerError)}>
+            <p role="alert">{photoError || error}</p>
+            {photoError && <button type="button" onClick={() => setPhotoError('')}>사진 선택 취소</button>}
+          </div>
+        )}
         <footer className={styles.composerTools}>
           {/* 📷 는 항상 왼쪽에 보이고, 서식 도구는 좁은 화면에서 옆으로 밀어서 봄. 글자 수는 항상 오른쪽에 */}
           <button
@@ -461,7 +470,7 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
             className={styles.toolBtn}
             onMouseDown={keepCaret}
             onClick={() => fileInput.current?.click()}
-            disabled={locked || files.length >= MAX_ATTACHMENTS}
+            disabled={locked || busy || preparingPhotos || files.length >= MAX_ATTACHMENTS}
             aria-label="커서 자리에 사진 넣기"
           >
             📷 <span>
