@@ -1014,3 +1014,6 @@
 
 - 제품 결정 "B"에 따라 운영 조치 알림이 여는 받은 경고 · 정지 내역 창에 "운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰" 칸을 추가했습니다. 서버는 `GET /api/me/moderated-content`(최근 50개)로 신고 숨김 · 운영자 삭제만 돌려주고 본인 삭제는 뺍니다. [운영자가 숨기거나 지운 내 글](topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰) · [API](../frontend/API.md#11-관리자--이용-정지-)
 - 운영자가 지운 리뷰는 줄이 없어져 작성자를 알 수 없어서 Flyway `V11__place_review_report_author.sql`로 `place_review_reports.target_user_id`를 추가했습니다. V11 전에 신고됐고 이미 지워진 리뷰는 목록에 나오지 않습니다. [V11](topics/database.md#장소-리뷰-신고의-작성자-v11)
+## [2026-12-03] record | 커뮤니티 사진 준비 중 게시 누락 수정
+
+- 사진 읽기가 끝나기 전에 완료를 누르면 첨부 없이 저장되는 경로를 Chromium에서 재현했습니다. 사진 준비와 실패 선택이 해소될 때까지 게시를 막고, 실제 Spring·격리 MySQL에서 합성 사진을 글쓰기 화면으로 게시해 새로고침 후 목록과 상세에 로드되는 것을 확인했습니다. [재현 조건과 검증 범위](topics/community-operations.md#사진-준비-중-게시-방지)

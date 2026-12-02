@@ -1279,11 +1279,27 @@
   cursor: text;
 }
 
-.composerError {
-  margin-top: 10px;
+.composerNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;
+}
+
+.composerNotice p {
+  overflow-wrap: anywhere;
+}
+
+.composerError {
   color: #e5484d;
+}
+
+.composerError button {
+  color: var(--color-primary);
+  text-decoration: underline;
 }
 
 .composerTools {
