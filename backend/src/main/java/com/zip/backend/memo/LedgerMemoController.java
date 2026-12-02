@@ -4,7 +4,7 @@ import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.common.ApiException;
 import com.zip.backend.bills.BillInput;
 import java.time.Clock;
-import java.sql.Timestamp;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,7 +17,14 @@ public class LedgerMemoController {
     private final JdbcTemplate jdbc;
     private final AuthRepository auth;
     private final Clock clock;
-    public LedgerMemoController(JdbcTemplate jdbc,AuthRepository auth,Clock clock) { this.jdbc=jdbc;this.auth=auth;this.clock=clock; }
+    private final MemoRepository memos;
+
+    public LedgerMemoController(JdbcTemplate jdbc, AuthRepository auth, Clock clock, MemoRepository memos) {
+        this.jdbc = jdbc;
+        this.auth = auth;
+        this.clock = clock;
+        this.memos = memos;
+    }
     @DeleteMapping("/api/memos/ledger-draft/{key}")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     @Transactional
@@ -45,22 +52,29 @@ public class LedgerMemoController {
         if(!key.matches("[a-fA-F0-9]{32}")) throw new ApiException(400,"메모 작성 정보를 확인해 주세요.");
         key="draft:"+key;
         var ids=jdbc.queryForList("SELECT id FROM memos WHERE user_id=? AND ledger_source=? AND (ledger_key=? OR ledger_key=?)",Long.class,user,source,key,"saved:"+key.substring(6));
-        if(ids.isEmpty()) {
-            String incomeType=Objects.toString(body.get("incomeType"),"fixed");
-            if(source.equals("income") && !Set.of("fixed","other").contains(incomeType)) throw new ApiException(400,"수입 종류를 확인해 주세요.");
-            String folderName=source.equals("bill") ? "고정 지출" : source.equals("spend") ? "기타 지출" : incomeType.equals("other") ? "기타 수입" : "고정 수입";
-            var folderIds=jdbc.queryForList("SELECT id FROM memo_folders WHERE user_id=? AND name=?",Long.class,user,folderName);
-            // 분류 폴더가 없으면 만들되, 일반 폴더 만들기와 같은 100개 제한을 지킴. 이미 100개면 폴더 없이(미분류) 초안을 만듦 — 가계부 입력은 막지 않음
-            if(folderIds.isEmpty() && jdbc.queryForObject("SELECT COUNT(*) FROM memo_folders WHERE user_id=?",Integer.class,user)<100) {
-                jdbc.update("INSERT INTO memo_folders(user_id,name) VALUES (?,?)",user,folderName);
-                folderIds=jdbc.queryForList("SELECT id FROM memo_folders WHERE user_id=? AND name=?",Long.class,user,folderName);
-            }
-            Long folderId=folderIds.isEmpty() ? null : folderIds.get(0);
-            var now=Timestamp.from(clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
-            if(jdbc.queryForObject("SELECT COUNT(*) FROM memos WHERE user_id=?",Integer.class,user)>=1000) throw new ApiException(400,"메모는 1000개까지 만들 수 있어요.");
-            jdbc.update("INSERT INTO memos(user_id,title,body,color,is_pinned,is_checklist,items,created_at,updated_at,ledger_source,ledger_key,ledger_label,folder_id) VALUES (?,?,'','노랑',FALSE,FALSE,'[]',?,?,?,?,?,?)",user,label.substring(0,Math.min(60,label.length())),now,now,source,key,label,folderId);
-            ids=jdbc.queryForList("SELECT id FROM memos WHERE user_id=? AND ledger_source=? AND ledger_key=?",Long.class,user,source,key);
+        if (!ids.isEmpty()) return Map.of("id", ids.get(0).toString());
+
+        String incomeType = Objects.toString(body.get("incomeType"), "fixed");
+        if (source.equals("income") && !Set.of("fixed", "other").contains(incomeType)) {
+            throw new ApiException(400, "수입 종류를 확인해 주세요.");
         }
-        return Map.of("id",ids.get(0).toString());
+        String folderName = switch (source) {
+            case "bill" -> "고정 지출";
+            case "spend" -> "기타 지출";
+            default -> incomeType.equals("other") ? "기타 수입" : "고정 수입";
+        };
+        var folderIds = jdbc.queryForList("SELECT id FROM memo_folders WHERE user_id=? AND name=?", Long.class, user, folderName);
+        Long folderId = folderIds.isEmpty() ? null : folderIds.get(0);
+        // 폴더 한도에 도달한 경우 미분류 초안을 만듭니다.
+        if (folderId == null && jdbc.queryForObject("SELECT COUNT(*) FROM memo_folders WHERE user_id=?", Integer.class, user) < 100) {
+            folderId = memos.addFolder(user, folderName);
+        }
+        var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        if (memos.count(user) >= MemoService.MEMOS_MAX) {
+            throw new ApiException(400, "메모는 " + MemoService.MEMOS_MAX + "개까지 만들 수 있어요.");
+        }
+        String title = label.substring(0, Math.min(MemoService.TITLE_MAX, label.length()));
+        long id = memos.insertLedgerDraft(user, source, key, title, label, folderId, now);
+        return Map.of("id", Long.toString(id));
     }
 }

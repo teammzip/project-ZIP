@@ -41,6 +41,13 @@ public class SettingsRepository {
             }, Long.parseLong(id)).stream().findFirst().orElseThrow(() -> SettingsInput.bad("존재하지 않는 동네 ID예요."));
     }
 
+    void saveNotificationPreference(long userId, boolean on) {
+        jdbc.update("""
+            INSERT INTO user_settings (user_id, noti_on) VALUES (?, ?)
+            ON DUPLICATE KEY UPDATE noti_on = ?
+            """, userId, on, on);
+    }
+
     public void save(long userId, Settings settings, boolean resetVerification) {
         if (jdbc.queryForObject("SELECT COUNT(*) FROM user_settings WHERE user_id = ?", Long.class, userId) == 0) {
             jdbc.update("INSERT INTO user_settings (user_id) VALUES (?)", userId);

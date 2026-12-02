@@ -254,6 +254,6 @@ DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35
 
 ### 공지 응답 DTO
 
-2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 요청은 기존 `NoticeInput`을 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L1937)
+2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 요청은 기존 `NoticeInput`을 사용합니다. 공지 알림의 수신 대상은 [알림 받기 설정](calendar-notifications.md#알림-받기-저장)으로 저장한 `noti_on`으로 판정합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L1951)
 
 DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과했습니다. 목록·상세·팝업의 JSON 전체를 비교했고 관리자 등록·수정의 본문, 권한과 알림도 확인했습니다. [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)

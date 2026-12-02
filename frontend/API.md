@@ -175,7 +175,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 
 ## 2. 설정 · 동네 ✅
 
-> 화면은 `/api/me/region-verify`, `/api/me/home-info`와 `/loan`, `/api/me/housing-onboarding`, `/api/me/profile-info`를 호출해요. `/api/me/settings` 는 2026-11-28부터 내 정보의 **알림 받기**에 써요: 스위치를 바꾸면 GET 으로 받은 최신 월세 · 납부일 · 입주월 · 계약 종료월에 `notiOn` 만 바꿔 PUT 하고(동네 · 주소 칸은 보내지 않아 그대로), 실패하면 화면을 원래 값으로 되돌려요. 앱을 열 때는 `/api/me/home-info` 응답의 `settings.notiOn` 으로 복원해요. 서버 알림(월세 알림 · 공지 팝업 · 알림 목록)이 DB 의 `noti_on` 을 보기 때문이에요. 우리 동네는 여전히 브라우저 생활 설정 + 로그인 응답의 `region` · `regionVerifiedAt` 이에요. 동네 목록 `GET /api/regions` 와 이웃 조회 `GET /api/regions/{id}/neighbors` 는 커뮤니티 "주변 동네" 탭의 **다른 동네 둘러보기**에 써요(고른 동네 글은 `GET /api/posts?regionId=`)(2026-11-28, 로그인 없이). "주변 동네" 안내 자체는 `/api/posts/neighbors` 를 써요.
+> 화면은 `/api/me/region-verify`, `/api/me/home-info`와 `/loan`, `/api/me/housing-onboarding`, `/api/me/profile-info`를 호출해요. 내 정보의 **알림 받기**는 [전용 설정 API](#설정)에서 저장해요. 우리 동네는 브라우저 생활 설정과 로그인 응답의 `region` · `regionVerifiedAt`을 사용해요. 동네 목록 `GET /api/regions`와 이웃 조회 `GET /api/regions/{id}/neighbors`는 커뮤니티 "주변 동네" 탭의 **다른 동네 둘러보기**에 써요(고른 동네 글은 `GET /api/posts?regionId=`). "주변 동네" 안내 자체는 `/api/posts/neighbors`를 써요.
 
 ### 내 집 정보 서버 연결 (2026-11-15)
 
@@ -189,12 +189,15 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 
 ### 설정
 
-백엔드 GET/PUT `/api/me/settings`는 구현돼 있어요. PUT은 rent/rentDay/moveIn/contractEnd/notiOn이 필수이고 선택 주소·동네 필드는 생략하면 유지해요. 월세는 만원 단위 소수점 4자리까지 지원해요. Postman 검증은 [설정 API 안내](../backend/IMPLEMENTATION.md#생활-설정-api-확인)를 보세요.
+생활 설정 전체 저장의 PUT은 `rent`·`rentDay`·`moveIn`·`contractEnd`·`notiOn`이 필수이고, 선택 주소·동네 필드는 생략하면 유지해요. 월세는 만원 단위 소수점 4자리까지 지원해요. [설정 API 안내](../backend/IMPLEMENTATION.md#생활-설정-api-확인)
+
+**알림 받기**는 로그인 회원의 `notiOn`만 PATCH 한 번으로 저장해요. 본문은 `{"notiOn":false}`처럼 불리언 하나만 허용하며, 누락·`null`·문자열·추가 필드는 `400`이에요. 성공하면 `200`과 저장한 `notiOn`을 받고 알림 목록과 배지를 갱신해요. 저장에 실패하면 스위치를 되돌려요. 앱을 열 때는 내 집 정보 응답의 `settings.notiOn`으로 복원해요.
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
 | GET | `/api/me/settings` | — | `settings` |
 | PUT | `/api/me/settings` | `settings` | `settings` |
+| PATCH | `/api/me/settings/notifications` | `{ notiOn: boolean }` | `{ notiOn: boolean }` |
 | GET | `/api/regions` | — | `[{ id, name, parentId, level }]` |
 | GET | `/api/regions/{id}/neighbors` | — | `[{ id, name }]` |
 | POST | `/api/me/region-verify` | `{ lat, lon }` | `{ region: { id, name }, verifiedAt, expiresAt }` (지금 위치의 동네로 인증) |
@@ -219,7 +222,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 - verified 출처는 서버의 실제 인증 기록으로 검사하며 요청 값만으로 인증을 부여하지 않아요. 동네 식별자와 표시명이 다른 동네를 가리키면 400으로 거절해요.
 - 회원 주소 `users.address`, 실제 집 주소 `home_address`, 현재 동네 `region_name`, 설문 주소 스냅샷은 용도가 달라요. GPS 인증 좌표는 집 좌표로 덮어쓰지 않아요.
 - 닉네임은 설정이 아니라 `PATCH /api/auth/me`로 바꿔요.
-- 가입하면 `user_settings` 기본 줄을 같이 만들어 주세요.
+- 설정 행이 없는 회원은 기본값으로 조회해요. 첫 알림 저장 때는 다른 항목의 DB 기본값과 함께 설정 행을 만들어요.
 
 ### 동네 인증
 

@@ -11,6 +11,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -165,6 +166,71 @@ class MySqlIntegrationTests {
             .andExpect(jsonPath("$[0].id").value(memo)).andExpect(jsonPath("$[0].folderId").isEmpty())
             .andExpect(jsonPath("$[0].body").value("관리비 확인"));
         assertThat(jdbc.queryForObject("SELECT folder_id FROM memos WHERE id = ?", Long.class, Long.parseLong(memo))).isNull();
+    }
+
+    @Test
+    void concurrentLedgerDraftRequestsReuseGeneratedMemoAndFolderIds() throws Exception {
+        String owner = login("mysqldraft");
+        String draft = """
+            {"kind":"spend","key":"%s","label":"기타 지출 · 식비"}
+            """.formatted("a".repeat(32));
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        String memo;
+        try {
+            Callable<String> prepare = () -> {
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Draft preparation was not started");
+                return id(call(owner, post("/api/memos/ledger-draft"), draft).andExpect(status().isOk()));
+            };
+            var first = pool.submit(prepare);
+            var second = pool.submit(prepare);
+            start.countDown();
+            memo = first.get(10, TimeUnit.SECONDS);
+            assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(memo);
+        } finally {
+            pool.shutdownNow();
+        }
+        call(owner, get("/api/memos"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(memo));
+        call(owner, get("/api/memo-folders"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("기타 지출"));
+        assertThat(jdbc.queryForObject("""
+            SELECT f.name FROM memos m JOIN memo_folders f ON f.id=m.folder_id AND f.user_id=m.user_id WHERE m.id=?
+            """, String.class, Long.parseLong(memo))).isEqualTo("기타 지출");
+    }
+
+    @Test
+    void concurrentNotificationAndHousingSavesKeepBothSettingsOnFirstWrite() throws Exception {
+        String owner = login("mysqlnoti");
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var notifications = pool.submit(() -> {
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Notification save was not started");
+                return call(owner, patch("/api/me/settings/notifications"), "{\"notiOn\":false}")
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.notiOn").value(false));
+            });
+            var home = pool.submit(() -> {
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Housing save was not started");
+                return call(owner, put("/api/me/home-info"), """
+                    {"kind":"monthly","rent":550001,"rentDay":21,"deposit":0,
+                     "mgmtIncluded":true,"mgmtFee":0,"contractFee":0,"homeAddress":"상세주소"}
+                    """).andExpect(status().isOk());
+            });
+            start.countDown();
+            notifications.get(10, TimeUnit.SECONDS);
+            home.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        call(owner, get("/api/me/home-info"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.settings.notiOn").value(false)).andExpect(jsonPath("$.settings.rent").value(55.0001))
+            .andExpect(jsonPath("$.settings.rentDay").value(21)).andExpect(jsonPath("$.settings.homeAddress").value("상세주소"));
+        call(owner, patch("/api/me/settings/notifications"), "{\"notiOn\":true}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.notiOn").value(true));
+        call(owner, get("/api/me/settings"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.notiOn").value(true)).andExpect(jsonPath("$.rent").value(55.0001));
     }
 
     @Test

@@ -918,3 +918,23 @@
 ## [2026-12-02] record | Flyway V5~V8 격리 복원 검증
 
 - MySQL 8.0.46에 합성 V4 백업을 복원해 프로젝트 Flyway 작업으로 V5~V8을 적용했습니다. 기존 합성 데이터, 새 테이블·인덱스, 처리방침 버전과 문구, 재실행 결과를 확인했습니다. DB 정적 검사 8건도 통과했습니다. [격리 검증 결과](topics/database.md#v4-백업-복원과-v5v8-격리-검증) · [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
+
+## [2026-12-02] record | 고정 지출 납부 후 선택 월 캐시 갱신
+
+- `backend`의 `e7793fd` 기준으로 납부 성공 후 같은 회원·세션·월의 고정 지출 캐시를 갱신합니다. 가계부가 홈·내 정보의 공통 조회 옵션을 사용하고, 월세 알림과 여러 달에 영향을 주는 해지 갱신도 대조했습니다. [납부 후 월별 갱신](topics/fixed-expenses.md#납부-후-월별-캐시-갱신)
+- 실제 TanStack Query로 활성 캐시의 재조회와 비활성 캐시 무효화를 구분해 검증했습니다. 프론트 테스트 275개와 타입 검사·빌드가 통과했습니다. [검증 기록](topics/project-status.md#검증된-부분)
+
+## [2026-12-02] record | 관리비 중복 확인 조회 축소
+
+- `backend`의 `e7793fd`를 기준으로 직접 등록과 고지서 확정의 관리비 중복 확인에서 해당 회원과 등록 월의 삭제되지 않은 월별 기록만 읽도록 바꿨습니다. 이름·분류, 계약 연결 ID와 유형으로 판정하고 월별 목록·자동 등록과 판정 코드를 공유합니다. [주거비 중복 등록](topics/fixed-expenses.md#주거비-중복-등록) · [검증 범위](topics/project-status.md#검증된-부분)
+- 백엔드 397개와 격리 MySQL 6개가 통과했습니다. 같은 달 동시 등록에서 `200`·`409`와 한 건 저장을 재확인했습니다. [검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-02] record | 가계부 메모 초안과 기본 폴더의 생성 키 적용
+
+- `backend`의 `e7793fd`를 기준으로 새 기본 폴더는 기존 JPA 생성 경로를 공유하고, 새 초안은 JDBC INSERT의 생성 키를 응답에 사용합니다. 기존 `draft:`·`saved:`와 기본 폴더 조회를 유지하고, 생성 직후 ID를 다시 읽던 쿼리를 제거했습니다. [초안 생성 키](topics/ledger-memos.md#가계부-메모-초안의-생성-키) · [검증 범위](topics/project-status.md#검증된-부분)
+- 관련 H2 66개와 격리 MySQL 7개가 통과했습니다. 메모 한도에 도달했을 때 새 폴더가 롤백되고, 같은 키의 두 동시 요청이 같은 메모 ID와 한 개의 기본 폴더를 사용하는 것을 확인했습니다. [검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-02] record | 알림 받기 전용 저장
+
+- `backend`의 `e7793fd`를 기준으로 알림 설정의 GET과 전체 PUT을 `PATCH /api/me/settings/notifications`로 바꿨습니다. 토큰 회원의 `noti_on`만 저장하며 설정 행이 없으면 기본값으로 함께 초기화합니다. 내 집 정보 응답의 알림 설정 복원과 화면의 오류 복구·알림 갱신을 확인했습니다. [알림 받기 저장과 근거](topics/calendar-notifications.md#알림-받기-저장) · [검증 결과](topics/project-status.md#검증된-부분)
+- 관련 H2 48개, 격리 MySQL 8개, 프론트 275개가 통과했습니다. MySQL에서 처음 알림 값과 내 집 정보를 동시에 저장한 뒤 두 결과를 조회했습니다. [동시 저장 검사](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)

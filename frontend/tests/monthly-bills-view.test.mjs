@@ -6,11 +6,16 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { queryOptions } from '@tanstack/react-query'
 
 const require = createRequire(import.meta.url)
 const compile = (file) => ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText
 const period = {}
 vm.runInNewContext(compile('../src/features/life/monthlyPeriod.ts'), { exports: period, Date, Intl })
+const ledgerQueries = {}
+vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
+  exports: ledgerQueries, require: (name) => name === '@tanstack/react-query' ? { queryOptions } : {},
+})
 
 function setup(search = new URLSearchParams()) {
   let selection = null, currentMonth = '2026-05', queryOptions, clockZone = 'Asia/Seoul'
@@ -29,7 +34,7 @@ function setup(search = new URLSearchParams()) {
     if (name === '../useBillingTimeZone') return { useBillingTimeZone: () => resolution }
     if (name === '../monthlyPeriod') return period
     if (name === '../ledgerMemoNavigation') return { returnedMemoDraft: () => undefined }
-    if (name === '../billsApi') return { getMonthlyBills: () => {} }
+    if (name === '../ledgerQueries') return ledgerQueries
     if (name === './MonthlyBillEditor') return { MonthlyBillEditor: () => null }
     if (name === './MonthlyBillActions') return { MonthlyBillActions: () => null }
     if (name === './MyInfo') return { LifeInfoForm: () => null }

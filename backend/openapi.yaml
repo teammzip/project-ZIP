@@ -317,6 +317,20 @@ paths:
             schema: { $ref: '#/components/schemas/Settings' }
       responses:
         '200': { description: 저장된 설정, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+  /api/me/settings/notifications:
+    patch:
+      tags: [설정 · 동네]
+      summary: 알림 받기 설정 저장
+      description: 로그인 회원의 notiOn만 저장합니다. 설정 행이 없으면 나머지 항목은 DB 기본값으로 생성합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationPreference' }
+      responses:
+        '200': { description: 저장된 알림 설정, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreference' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/me/home-info:
     get:
       tags: [설정 · 동네]
@@ -2397,6 +2411,12 @@ components:
         contractEnd: { type: string, example: '2027-02', description: 'YYYY-MM 또는 미설정 빈 문자열. 둘 다 설정하면 입주월 이상' }
         notiOn: { type: boolean }
         regionLocation: { $ref: '#/components/schemas/RegionLocation' }
+    NotificationPreference:
+      type: object
+      additionalProperties: false
+      required: [notiOn]
+      properties:
+        notiOn: { type: boolean }
     RegionLocation:
       type: object
       nullable: true

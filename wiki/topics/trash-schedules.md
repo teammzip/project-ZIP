@@ -12,7 +12,7 @@
 
 ## 배출일 알림
 
-**2026-11-28에 없앴습니다.** 사용자가 일정 화면의 우리 동네 배출표 보기로 배출 요일을 확인할 수 있으니 알림은 없어도 된다고 결정했습니다. 그래서 서버의 배출 알림 예약 작업(`TrashReminderService` · `TrashReminderScheduler`)과 그 테스트, 설정(`zip.trash.reminder.*` · `TRASH_REMINDER_*`)을 지웠습니다. 설정 화면의 "알림 받기" 설명과 소개 화면 문구에서도 쓰레기 배출 알림을 뺐습니다. [백엔드 배출표 설명](../../backend/IMPLEMENTATION.md#쓰레기-배출표) · [알림 API](../../frontend/API.md)
+**2026-11-28에 없앴습니다.** 사용자가 일정 화면의 우리 동네 배출표 보기로 배출 요일을 확인할 수 있으니 알림은 없어도 된다고 결정했습니다. 서버의 배출 알림 예약 작업(`TrashReminderService` · `TrashReminderScheduler`)과 관련 테스트·설정(`zip.trash.reminder.*` · `TRASH_REMINDER_*`)을 지웠습니다. 현재 알림 받기를 바꿔도 배출표는 내 집 주소 또는 회원 주소를 사용해 조회합니다. [백엔드 배출표 설명](../../backend/IMPLEMENTATION.md#쓰레기-배출표) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
 - **이미 만든 알림**: 예전에 만든 `TRASH` 알림은 알림함에 그대로 보입니다. 예전에는 배출표가 없는 동네의 안내를 다시 보내지 않으려고, 오래된 알림 정리에서 이 안내만 지우지 않았습니다. 이제 다시 보낼 일이 없어서 이 예외를 없앴고, 알릴 시각이 90일 지난 알림은 종류와 상관없이 지웁니다. `notifications.noti_type`의 `TRASH` 값과 화면의 아이콘은 예전 알림을 보여 주려고 남겼습니다. [오래된 데이터 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupService.java) · [알림 목록](../../frontend/src/features/life/notifications.ts)
 - **당시 동작(2026-11-21 ~ 11-28, 이력)**: 동네는 배출표 조회와 같은 주소 우선순위로 찾았습니다. 알림을 켠 회원에게 배출일의 정해진 시각 이후 하루 한 번 알림을 만들었습니다. 시각은 처음에 아침 7시였고, 11-22부터 한국 시간 0시였습니다. 배출표가 없는 동네에는 안내를 회원·지역별로 한 번만 보냈습니다. 서버가 켜져 있을 때만 1분마다 확인했기 때문에, 서버가 꺼져 있던 날의 알림은 나중에도 만들지 않았습니다. 중복 방지는 서버 1대를 기준으로 했습니다. 지운 코드는 Git 이력에 있습니다. [변경 기록](../../CHANGELOG.md#백엔드)

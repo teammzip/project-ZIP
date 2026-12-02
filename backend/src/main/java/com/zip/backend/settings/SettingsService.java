@@ -24,9 +24,14 @@ public class SettingsService {
     public SettingsResponse get(long userId) { return response(repository.read(userId)); }
 
     @Transactional
+    public void saveNotificationPreference(long userId, long sessionId, boolean on) {
+        lockActiveUser(userId, sessionId);
+        repository.saveNotificationPreference(userId, on);
+    }
+
+    @Transactional
     public SettingsResponse put(long userId, long sessionId, SettingsInput input) {
-        auth.lockUser(userId);
-        if (!auth.sessionActive(sessionId, userId, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
+        lockActiveUser(userId, sessionId);
         var previous = repository.read(userId);
         var fields = input.fields();
         String id = fields.containsKey("regionId") ? SettingsInput.id(fields.get("regionId")) : previous.regionId();
@@ -65,6 +70,11 @@ public class SettingsService {
         repository.save(userId, new SettingsRepository.Settings(input.rent(), input.rentDay(), input.moveIn(), input.contractEnd(),
             input.notiOn(), home, id, location), reset);
         return get(userId);
+    }
+
+    private void lockActiveUser(long userId, long sessionId) {
+        auth.lockUser(userId);
+        if (!auth.sessionActive(sessionId, userId, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
     }
 
     private String displayName(SettingsRepository.Settings settings) {

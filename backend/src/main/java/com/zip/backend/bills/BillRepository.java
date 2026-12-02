@@ -227,22 +227,50 @@ public class BillRepository {
             return month.equals(current) && (effective==null || !month.isBefore(YearMonth.from(effective)));
         }
 
-        boolean linksManagement(Item item) { return managementId != null && managementId == item.id(); }
+        boolean linksManagement(Item item) { return linksManagement(item.id()); }
 
-        boolean manages(Item item) { return linksManagement(item) || kind.equals(item.homeContractKind()); }
+        private boolean linksManagement(long id) { return managementId != null && managementId == id; }
+
+        boolean manages(Item item) { return manages(item.id(), item.homeContractKind()); }
+
+        private boolean manages(long id, String contractKind) { return linksManagement(id) || kind.equals(contractKind); }
+    }
+
+    boolean managementRecorded(long user, YearMonth month, Housing home) {
+        return jdbc.query("""
+            SELECT b.id, b.name, b.tag, b.home_contract_kind
+            FROM bill_items b JOIN bill_payments p ON p.bill_item_id = b.id
+            WHERE b.user_id = ? AND p.period_ym = ? AND p.deleted_at IS NULL
+            """, rs -> {
+                while (rs.next()) {
+                    if (isManagement(home, rs.getLong("id"), rs.getString("name"), rs.getString("tag"),
+                            rs.getString("home_contract_kind"))) return true;
+                }
+                return false;
+            }, user, month.toString());
     }
 
     static boolean managementRecorded(Housing home, List<Row> rows) {
-        return rows.stream().anyMatch(row -> row.payment() != null &&
-            ((home != null && home.manages(row.item())) || manualCost(row.item(), BillInput.HousingCost.MANAGEMENT)));
+        return rows.stream().anyMatch(row -> {
+            var item = row.item();
+            return row.payment() != null && isManagement(home, item.id(), item.name(), item.tag(), item.homeContractKind());
+        });
+    }
+
+    private static boolean isManagement(Housing home, long id, String name, String tag, String contractKind) {
+        return (home != null && home.manages(id, contractKind))
+            || manualCost(name, tag, contractKind, BillInput.HousingCost.MANAGEMENT);
     }
 
     static boolean manualRecorded(List<Row> rows, BillInput.HousingCost cost) {
-        return rows.stream().anyMatch(row -> row.payment() != null && manualCost(row.item(), cost));
+        return rows.stream().anyMatch(row -> {
+            var item = row.item();
+            return row.payment() != null && manualCost(item.name(), item.tag(), item.homeContractKind(), cost);
+        });
     }
 
-    private static boolean manualCost(Item item, BillInput.HousingCost cost) {
-        return item.homeContractKind() == null && BillInput.housingCost(item.name(), item.tag()) == cost;
+    private static boolean manualCost(String name, String tag, String contractKind, BillInput.HousingCost cost) {
+        return contractKind == null && BillInput.housingCost(name, tag) == cost;
     }
 
     Set<YearMonth> manualInterestMonths(long user, YearMonth from, YearMonth through) {

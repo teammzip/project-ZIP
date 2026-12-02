@@ -1,8 +1,10 @@
 package com.zip.backend.memo;
 
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -89,6 +91,27 @@ public class MemoRepository {
             return ps;
         }, keys);
         return keys.getKey().longValue();
+    }
+
+    long insertLedgerDraft(long userId, String source, String key, String title, String label, Long folderId, Instant createdAt) {
+        var keys = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var statement = connection.prepareStatement("""
+                INSERT INTO memos (user_id, title, body, color, is_pinned, is_checklist, items,
+                    created_at, updated_at, ledger_source, ledger_key, ledger_label, folder_id)
+                VALUES (?, ?, '', '노랑', FALSE, FALSE, '[]', ?, ?, ?, ?, ?, ?)""", new String[] {"id"});
+            var timestamp = Timestamp.from(createdAt);
+            statement.setLong(1, userId);
+            statement.setString(2, title);
+            statement.setTimestamp(3, timestamp);
+            statement.setTimestamp(4, timestamp);
+            statement.setString(5, source);
+            statement.setString(6, key);
+            statement.setString(7, label);
+            statement.setObject(8, folderId, Types.BIGINT);
+            return statement;
+        }, keys);
+        return Objects.requireNonNull(keys.getKey(), "메모 초안 생성 키를 받지 못했습니다.").longValue();
     }
 
     public void update(long userId, MemoRow m) {

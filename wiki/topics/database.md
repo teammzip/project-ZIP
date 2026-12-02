@@ -33,6 +33,8 @@
 
 메모 저장소는 본문과 체크리스트를 `MemoRow`로 읽고 서비스는 이를 `MemoResponse`로 변환합니다. 저장된 체크리스트 JSON을 읽는 방식은 [메모 응답 DTO](ledger-memos.md#메모-응답-dto)에서 확인합니다. [메모 행 매핑](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java)
 
+가계부 초안 준비에서 기본 폴더를 새로 만들 때는 JPA `saveAndFlush`로 폴더를 먼저 삽입하고, 같은 트랜잭션의 JDBC 초안 INSERT에 폴더 ID를 전달합니다. [가계부 메모 초안의 생성 키](ledger-memos.md#가계부-메모-초안의-생성-키)
+
 관리자 신고 목록 저장소는 신고 당시 제목·내용과 현재 대상의 삭제 상태를 한 번의 쿼리로 읽습니다. 서비스는 `AdminReportRow`를 공개 응답 DTO로 변환하며 대상이 없는 댓글의 `postId`에 `null`을 보냅니다. [신고 행 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [신고 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
 
 ### 성능 비교 기준
