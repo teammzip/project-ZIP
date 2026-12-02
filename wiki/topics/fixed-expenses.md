@@ -34,7 +34,7 @@
 
 등록된 월별 항목은 납부 또는 납부 취소 처리가 가능합니다. 납부 완료 항목을 수정하거나 해당 월 기록을 지우려면 먼저 납부 취소가 필요합니다. 월별 삭제는 해당 월 기록을 삭제 표시하며, 해지는 입력한 적용일부터 미납·예정 기록의 집계에 적용합니다. 적용일 전 기록과 이미 납부한 기록은 보존합니다. 계약 항목의 종료 조건은 내 집 정보에서 관리합니다. [PR #111](https://github.com/teammzip/project-ZIP/pull/111) · [고정 지출 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [월별 등록·수정 요청](../../frontend/src/features/life/billsApi.ts) · [납부·해지 계약](../../frontend/API.md#고정-지출-납부--해지-2026-11-19)
 
-월별 등록은 `MonthlyCreate`, 수정은 `MonthlyDetails`로 본문을 검증한 뒤 서비스에 전달합니다. 사진 고지서 확정도 같은 등록 검증을 사용합니다. 등록·수정은 `BillResponse`로 저장된 청구를, 조회는 `BillResponse.Monthly`로 일반 항목·주거 항목·계약 기간을 반환합니다. 사진 경로에서 가계부에 등록하면 이 청구가 [AI 답변 DTO](service-integrations.md#ai-대화-응답-dto)의 링크 카드에 담깁니다. 미납 항목의 `paidAt`은 `null`이며 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. [입력 DTO](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillResponse.java) · [사진 고지서](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [월별 등록 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+등록·수정은 `200`과 `BillResponse`로 저장된 청구를, 조회는 `BillResponse.Monthly`로 일반 항목·주거 항목·계약 기간을 반환합니다. 사진 경로에서 가계부에 등록하면 이 청구가 [AI 답변 DTO](service-integrations.md#ai-대화-응답-dto)의 링크 카드에 담깁니다. 미납 항목의 `paidAt`은 `null`이며 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillResponse.java)
 
 2026-11-28에 화면이 쓰지 않던 예전 일반 고정 지출 API 5개를 지웠습니다(`GET · POST /api/bills`, `PATCH · DELETE /api/bills/{id}`, `PUT /api/bills/{id}/payments/{month}`). 그 API만 쓰던 서비스 코드(`list`·`create`·`update`·`pay`·`remove`)도 함께 지웠습니다. 같은 달 납부를 동시에 눌러도 월별 기록이 한 줄인지는 월별 납부 API로 옮겨 확인합니다. [월별 납부 · 동시 납부 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java)
 
@@ -43,6 +43,12 @@
 월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L707) · [Bill 스키마](../../backend/openapi.yaml#L2640) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
 월별 목록은 화면이 1분마다 다시 받기 때문에, 2026-11-29부터 항목들의 연결 메모(`memoId`·`memoTitle`)를 항목마다 조회하지 않고 한 번의 조회(`memoReferences`)로 가져옵니다. 응답 칸은 그대로입니다. 1분마다 도는 계약 자동 등록은 저장된 시간대가 같으면 `home_contracts.billing_time_zone`을 다시 쓰지 않습니다. [메모 일괄 조회 · 시간대 저장](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [남은 성능 개선](project-status.md#구현해야-될-부분)
+
+### 월별 등록·수정 요청 DTO
+
+2026-12-02 적용. `POST /api/bills/monthly`는 `MonthlyBillRequest.Create`로 `tag`, `amount`, `dueDate`와 선택 `name`, `memo`, `memoId`를 받습니다. 이름을 생략하면 분류를 사용합니다. `PATCH /api/bills/monthly/{id}`는 `MonthlyBillRequest.Update`로 `amount`, `dueDate`와 선택 `memo`, `memoId`를 받습니다. 두 요청은 정의되지 않은 필드를 거부하고 검증한 `MonthlyCreate` 또는 `MonthlyDetails`를 서비스에 전달합니다. 가계부와 AI 대화의 사진 고지서 확정도 같은 등록 검증을 거칩니다. [월별 API](../../backend/src/main/java/com/zip/backend/bills/BillController.java) · [HTTP 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/MonthlyBillRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [사진 고지서](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
+
+금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [요청 스키마](../../backend/openapi.yaml#L2660) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
 ## 가계부에서 고지서 등록
 

@@ -76,7 +76,7 @@ flowchart LR
 
 | 상태 | 경계 | 적용 이유 |
 | --- | --- | --- |
-| 적용 완료 | 월별 고정 지출 등록·수정 입력과 월별 조회 응답 | 등록에는 `tag`와 선택 `name`이 있고 수정에는 둘 다 없습니다. 검증한 입력과 `items`, `housingItems`, `contractPeriod`를 타입으로 표현합니다. [월별 고정 지출 DTO](fixed-expenses.md#일반-고정-지출의-납부와-해지) |
+| 적용 완료 | 월별 고정 지출 등록·수정 요청과 월별 조회 응답 | 컨트롤러는 등록과 수정의 요청 DTO를 구분하고 검증한 값을 서비스에 전달합니다. 조회 응답은 `items`, `housingItems`, `contractPeriod`를 타입으로 표현합니다. [월별 요청 DTO](fixed-expenses.md#월별-등록수정-요청-dto) |
 | 적용 완료 | 가계부 수입·지출 저장 요청과 거래 목록 응답 | `incomeType`은 수입에만 필요하고 금액 상한도 수입·지출이 다릅니다. `LedgerRow`는 월급 플래그와 선택 메모 필드를 반환합니다. [가계부 DTO](ledger-memos.md#가계부-저장-트랜잭션) |
 | 적용 완료 | 내 집 정보 응답과 첫 주거 설문 요청 | 중첩 응답과 설문의 `save`·`skip`을 타입으로 표현합니다. [내 집 정보와 설문 DTO](home-info.md#내-집-정보와-첫-주거-설문의-dto) |
 | 적용 완료 | 로그인·가입·내 정보·설문 완료의 공통 회원 응답 | [공통 회원 응답 DTO](#공통-회원-응답-dto) |
@@ -109,8 +109,6 @@ flowchart LR
 | 우선순위 | 경계 | 함께 검증할 계약 |
 | --- | --- | --- |
 
-월별 고정 지출은 서비스가 검증한 입력을 `BillInput`의 `record`로 이미 다룹니다. HTTP 컨트롤러에서 받는 원본 `Map`을 바꿀 때는 금액의 JSON 자료형과 허용 필드 규칙을 테스트로 보존합니다. [월별 입력](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [월별 저장 API](../../backend/src/main/java/com/zip/backend/bills/BillController.java#L33)
-
 `b20bc2c` 기준으로 월급 설정과 내 집 정보의 응답 DTO는 적용됐으며, 저장 API의 HTTP 본문은 `Map`입니다. 월급 설정 요청을 별도로 타입화할 때는 수령일까지 받는 저장 API와 수령일이 없을 수 있는 첫 설문을 구분합니다. 전체 계약 저장에서 `loan`을 생략하거나 `null`로 보내면 대출을 비활성화하며, 대출 전용 저장은 `loan` 키를 요구하고 비활성화할 때 `null`을 받습니다. [월급 저장 API](../../backend/src/main/java/com/zip/backend/ledger/SalaryController.java) · [설문 월급 처리](fixed-expenses.md#월급-설정-응답-dto) · [내 집 정보 저장 API](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java) · [대출 비활성화](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L131)
 
 적용할 때는 JSON 필드명·자료형·금액 단위·필드 생략과 `null`·검증 오류 상태를 기존 HTTP 테스트로 비교합니다. 요청 `record`가 이미 있는 경계도 API 계약과 대조합니다.
@@ -125,9 +123,9 @@ flowchart LR
 
 #### 월별 고정 지출과 가계부의 DTO 도입 시 확인할 동작
 
-- 월별 고정 지출의 등록·수정에 성공하면 `200`과 저장한 청구를 반환합니다. 조회 응답의 미납 `paidAt: null`과 `snapshot`을 보존합니다. 직접 등록과 사진 고지서 확정은 같은 이름·분류 판정과 월별 중복 검사를 사용하며, 등록이 제한된 주거비는 `409`로 응답합니다. 요청 DTO를 적용할 때 두 경로에서 이 결과를 확인합니다. [월별 API](../../backend/src/main/java/com/zip/backend/bills/BillController.java) · [사진 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L285) · [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록) · [월별 등록 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+- 월별 고정 지출의 등록·수정 요청에서 허용 필드, 금액 자료형, 메모 생략·비우기를 검증합니다. 직접 등록과 사진 고지서 확정은 공통 검증과 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 적용합니다. [월별 요청 계약](fixed-expenses.md#월별-등록수정-요청-dto) · [월별 등록 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 - 가계부 등록 `201`, 수정 `204`는 빈 본문으로 반환합니다. 거래 목록에서는 문자열 ID와 월급 플래그를 반환하고, 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. 저장 서비스의 회원 잠금과 트랜잭션 안에서 메모·월급을 연결하는 흐름은 기존 롤백·동시 저장 테스트로 대조합니다. [가계부 API](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
-- 두 요청은 현재 허용 필드와 실제 정수 값인지 검사합니다. DTO 바인딩에서 알 수 없는 필드를 무시하거나 문자열·소수 금액을 정수로 변환하면 입력 허용 범위가 달라질 수 있으므로 기존 제약을 함께 확인합니다. 계약 기간·납부 완료·회원 소유·월급 연동은 서비스에서 확인하는 업무 조건입니다. [고정 지출 검증](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)
+- 두 기능은 허용 필드와 금액의 JSON 자료형을 검사합니다. 계약 기간·납부 완료·회원 소유·월급 연동은 서비스에서 확인하는 업무 조건입니다. [고정 지출 요청 검증](../../backend/src/main/java/com/zip/backend/bills/MonthlyBillRequest.java) · [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)
 
 ### DTO와 별도로 검토할 최적화
 
