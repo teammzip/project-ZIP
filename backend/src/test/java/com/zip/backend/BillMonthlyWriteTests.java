@@ -135,8 +135,12 @@ class BillMonthlyWriteTests {
             "{\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":1,\"dueDate\":\"2026-02-30\"}",
             "{\"tag\":\"공과금\",\"amount\":\"1000\",\"dueDate\":\"2026-12-05\"}",
             "{\"tag\":\"공과금\",\"amount\":1.5,\"dueDate\":\"2026-12-05\"}",
+            "{\"amount\":1000,\"dueDate\":\"2026-12-05\"}",
+            "{\"tag\":\"공과금\",\"amount\":null,\"dueDate\":\"2026-12-05\"}",
+            "{\"tag\":\"공과금\",\"name\":null,\"amount\":1000,\"dueDate\":\"2026-12-05\"}",
             "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\"2026-12-05\",\"unknown\":true}",
-            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\"2026-12-05\",\"memo\":null}")) {
+            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\"2026-12-05\",\"memo\":null}",
+            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\"2026-12-05\",\"memoId\":null}")) {
             mvc.perform(post("/api/bills/monthly").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json").content(payload)).andExpect(status().isBadRequest());
         }
         mvc.perform(post("/api/bills/monthly").param("month",YearMonth.parse(month).plusMonths(1).toString()).param("timeZone","UTC")
@@ -149,8 +153,9 @@ class BillMonthlyWriteTests {
         String dueDate = LocalDate.now(ZoneOffset.UTC).plusDays(1).toString();
         mvc.perform(post("/api/bills/monthly").param("month",month).param("timeZone","UTC")
                 .header("Authorization","Bearer "+token).contentType("application/json")
-                .content("{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\"" + dueDate + "\"}"))
+                .content("{\"tag\":\"공과금\",\"amount\":1000.0,\"dueDate\":\"" + dueDate + "\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.id").isString())
+            .andExpect(jsonPath("$.name").value("공과금")).andExpect(jsonPath("$.amount").value(1000))
             .andExpect(jsonPath("$.paidAt").hasJsonPath()).andExpect(jsonPath("$.paidAt").isEmpty())
             .andExpect(jsonPath("$.terminationDate").hasJsonPath())
             .andExpect(jsonPath("$.homeManaged").doesNotHaveJsonPath())
@@ -171,6 +176,34 @@ class BillMonthlyWriteTests {
             .andExpect(jsonPath("$.items[0].homeManaged").value(false)).andExpect(jsonPath("$.items[0].snapshot").value(true))
             .andExpect(jsonPath("$.items[0].paidAt").hasJsonPath()).andExpect(jsonPath("$.items[0].paidAt").isEmpty());
     }
+
+    @Test void monthlyUpdateDistinguishesOmittedNullAndEmptyMemo() throws Exception {
+        var selected = YearMonth.parse(month);
+        String dueDate = selected.atEndOfMonth().toString();
+        var bill = service.registerMonthly(user, session, selected, "UTC", monthlyCreate(Map.of(
+            "tag", "공과금", "amount", 1000, "dueDate", dueDate, "memo", "기존 메모")));
+        String update = "{\"amount\":2000,\"dueDate\":\"" + dueDate + "\"";
+        for (var invalid : Map.of(
+            ",\"name\":null}", "금액과 납부 기한을 입력해 주세요.",
+            ",\"memo\":null}", "메모는 200자 이내로 입력해 주세요.",
+            ",\"memoId\":null}", "고정 지출 ID를 확인해 주세요.").entrySet()) {
+            patchMonthly(bill.id(), update + invalid.getKey()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(invalid.getValue()));
+        }
+        assertEquals(1000L, jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=?", Long.class, bill.id()));
+        patchMonthly(bill.id(), update + "}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.memo").value("기존 메모"));
+        patchMonthly(bill.id(), update + ",\"memoId\":" + bill.memoId() + "}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.memoId").value(bill.memoId()));
+        patchMonthly(bill.id(), update + ",\"memo\":\"\"}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.memo").value(""));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions patchMonthly(String id, String body) throws Exception {
+        return mvc.perform(patch("/api/bills/monthly/{id}", id).param("month", month).param("timeZone", "UTC")
+            .header("Authorization", "Bearer " + token).contentType("application/json").content(body));
+    }
+
     MockMultipartFile photo() { return new MockMultipartFile("photo","bill.png","image/png",new byte[]{(byte)137,80,78,71,13,10,26,10,0}); }
     String analyze(MockMultipartFile file) throws Exception {
         return analyze(file, 42000, "2026-12-05");

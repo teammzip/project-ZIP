@@ -28,14 +28,16 @@ public class BillController {
         return service.monthly(user(jwt), BillInput.month(month), timeZone);
     }
     @PostMapping("/monthly")
-    public BillResponse registerMonthly(@AuthenticationPrincipal Jwt jwt, @RequestParam String month, @RequestParam String timeZone, @RequestBody Map<String, Object> body) {
+    public BillResponse registerMonthly(@AuthenticationPrincipal Jwt jwt, @RequestParam String month, @RequestParam String timeZone,
+                                        @RequestBody MonthlyBillRequest.Create body) {
         return service.registerMonthly(user(jwt), session(jwt), service.writableMonth(month, timeZone), timeZone,
-            BillInput.monthlyCreate(body));
+            body.validated());
     }
     @PatchMapping("/monthly/{id}")
-    public BillResponse updateMonthly(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestParam String month, @RequestParam String timeZone, @RequestBody Map<String, Object> body) {
+    public BillResponse updateMonthly(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestParam String month,
+                                      @RequestParam String timeZone, @RequestBody MonthlyBillRequest.Update body) {
         return service.updateMonthly(user(jwt), session(jwt), BillInput.id(id), service.writableMonth(month, timeZone), timeZone,
-            BillInput.monthlyUpdate(body));
+            body.validated());
     }
     @PutMapping("/monthly/{id}/payment")
     @ResponseStatus(HttpStatus.NO_CONTENT)
