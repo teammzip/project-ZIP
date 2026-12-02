@@ -14,7 +14,7 @@ function load(file, dependencies = {}) {
   return exports
 }
 
-const postSearch = load('postSearch', { './types': load('types') })
+const postSearch = load('postSearch', { './types': load('types'), './postBody': load('postBody') })
 const { normalizeTerm, withDefaults, rankLocal, DEFAULT_TERMS } = load('searchTerms', {
   '@tanstack/react-query': { useQuery: () => ({}) },
   '@/features/auth': { isMockApi: true },

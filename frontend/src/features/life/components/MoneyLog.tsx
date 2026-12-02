@@ -12,6 +12,8 @@ import { LedgerCategoryDialog } from './LedgerCategoryDialog'
 import { useCategoryDrag } from '../useCategoryDrag'
 import { useLifeStore } from '../store'
 import type { IncomeType, MoneyRecord } from '../types'
+import { BREAKDOWN_ACCENT } from '../breakdown'
+import { CategoryBreakdown } from './CategoryBreakdown'
 import styles from './life.module.css'
 import { isMockApi } from '@/features/auth/api'
 import { ServerMoneyLog } from './ServerMoneyLog'
@@ -93,18 +95,10 @@ function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?
   const rows = visibleRecords
     .filter((r) => r.date.slice(0, 7) === monthKey)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
-  const total = rows.reduce((s, r) => s + r.amount, 0)
   const byCat: Record<string, number> = Object.create(null)
   for (const r of rows) byCat[r.cat] = (byCat[r.cat] ?? 0) + r.amount
-  // 분류별 비율 원형 그래프 (큰 분류부터 시계 방향)
+  // 분류별 합계 (큰 분류부터) — 세부내역 목록에 씀
   const catRows = Object.keys(byCat).map((name) => cats.find((cat) => cat.name === name) ?? { name, color: 'var(--color-muted)' }).sort((a, b) => byCat[b.name] - byCat[a.name])
-  const stops: string[] = []
-  catRows.reduce((from, c) => {
-    const to = from + (byCat[c.name] / total) * 100
-    stops.push(`${c.color} ${from}% ${to}%`)
-    return to
-  }, 0)
-  const topCat = Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a])[0]
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -210,46 +204,15 @@ function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?
           </select>
         }
       >
-        <p className={common.note}>{kind === 'income' ? '선택한 달에 실제로 받은 수입' : '선택한 달에 기록한 기타 지출'} · 분류별 합계와 기록 확인</p>
-        <div className={common.sumRow}>
-          <div>
-            <small>{t.title} 합계</small>
-            <b>{won(total)}</b>
-          </div>
-          <div>
-            <small>기록</small>
-            <b>{rows.length}건</b>
-          </div>
-          {t.topLabel && (
-            <div>
-              <small>{t.topLabel}</small>
-              <b>{topCat ? `${topCat} ${Math.round((byCat[topCat] / total) * 100)}%` : '-'}</b>
-            </div>
-          )}
-        </div>
+        {/* 세부내역: 총액 + 분류별 비율 · 막대 (합계 칸 · 도넛 대신, 2026-12-02 시안) */}
+        <CategoryBreakdown
+          label={`${t.title} 세부내역`}
+          items={catRows.map((c) => ({ name: c.name, amount: byCat[c.name], color: c.color }))}
+          accent={kind === 'income' ? BREAKDOWN_ACCENT.income : BREAKDOWN_ACCENT.spend}
+          meta={rows.length ? `기록 ${rows.length}건` : undefined}
+        />
 
-        {total > 0 && (
-          <div className={styles.moneyDonutWrap}>
-            <div className={styles.moneyDonut} style={{ background: `conic-gradient(${stops.join(', ')})` }} role="img" aria-label={`${t.title} 합계 ${won(total)}`}>
-              <div className={styles.moneyDonutCenter}>
-                <small>총 {kind === 'income' ? '수입' : '지출'}</small>
-                <b>{won(total)}</b>
-              </div>
-            </div>
-            <ul className={styles.moneyLegend}>
-              {catRows.map((c) => (
-                <li key={c.name} style={cssVar({ '--c': c.color })}>
-                  {c.name}
-                  <span>
-                    {Math.round((byCat[c.name] / total) * 100)}% · {won(byCat[c.name])}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* 모바일: 그래프 아래 "+ ○○ 기록하기" → 누르면 그 자리에 빠른 기록 */}
+        {/* 모바일: 세부내역 아래 "+ ○○ 기록하기" → 누르면 그 자리에 빠른 기록 */}
         {quickOpen ? (
           quickForm(false)
         ) : (
@@ -265,6 +228,7 @@ function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?
           </>
         )}
 
+        {rows.length > 0 && <h3 className={styles.recordsHead}>기록</h3>}
         <ul className={styles.fixedExpenseList} aria-label={`선택 월 ${t.title}`}>{rows.map((r) => {
           const name = (r.memoId ? memos.find((memo) => String(memo.id) === r.memoId)?.title || r.memoTitle : undefined) || r.memo || r.cat
           return (

@@ -30,10 +30,14 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-02
+- 곽성미 — 회원이 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰를 보는 `GET /api/me/moderated-content`를 추가하고, 장소 리뷰 신고에 리뷰 작성자를 남깁니다. [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)
 - Codex — ‘알림 받기’의 설정 조회와 전체 저장을 전용 PATCH 한 번으로 줄였습니다. [알림 받기 저장](wiki/topics/calendar-notifications.md#알림-받기-저장)
 - Codex — 가계부 메모 초안과 기본 폴더를 새로 만들 때 INSERT 생성 키를 사용하고 기존 초안과 폴더는 조회해서 재사용합니다. [가계부 메모 초안의 생성 키](wiki/topics/ledger-memos.md#가계부-메모-초안의-생성-키)
 - Codex — 관리비 등록 중복 확인에서 선택한 달의 월별 기록과 판정에 필요한 네 열만 읽습니다. [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
 - Codex — 월별 고정 지출 등록·수정에 각각 요청 DTO를 적용했습니다. 고지서 확정과 등록 검증을 공유하고 메모 생략·비우기 규칙을 보존합니다. [월별 등록·수정 요청 DTO](wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)
+- 곽성미 — 커뮤니티 검색이 본문의 사진 · 문단 모양 표시 줄을 빼고 비교하고, 목록 요약에 첫 사진 `thumbnail`을 넣었습니다. [표시 줄 제외](wiki/topics/community-operations.md#편집기-표시-줄-제외) · [목록 사진](wiki/topics/community-operations.md#게시글-응답-dto)
+- 곽성미 — 운영 조치 · 경고 알림에 `sanctions` 링크를 붙이고 경고 안내 창 확인과 경고 알림 읽음을 연결했습니다. [운영 조치 알림](wiki/topics/community-operations.md#운영-조치-알림의-이동-화면)
+- 곽성미 — 내 집 정보 저장 뒤 안 읽은 월세 알림의 금액 · 기한을 다시 쓰고, 알림 목록 조회는 바꿀 것이 있을 때만 잠그며, 월세 알림 정리는 납부 · 내 집 정보 저장 때 합니다. 계약 자동 등록 스케줄러는 이번 달 기록이 빠진 회원만 고릅니다. [알림 조회](wiki/topics/calendar-notifications.md#알림-목록-조회-부하-줄이기) · [월세 알림](wiki/topics/fixed-expenses.md#월세-알림)
 
 ### 2026-12-01
 - Codex — 브라우저 일정 조회와 서버 기간 검증을 OpenAPI에 반영하고, 고정 지출·고지서의 주거비 등록 충돌 조건을 문서에 추가했습니다. [일정 조회](wiki/topics/calendar-notifications.md#일정-응답-dto) · [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
@@ -163,6 +167,10 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-02
+- 곽성미 — 장소 리뷰 신고에 리뷰 쓴 회원(`target_user_id`)을 추가하고 남은 리뷰의 신고는 작성자로 채움. DB: `db/flyway/V11__place_review_report_author.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 · `mysqlTest` 12. [V11](wiki/topics/database.md#장소-리뷰-신고의-작성자-v11)
+- 곽성미 — 자주 도는 조회의 인덱스 다섯 개와 예전 운영 조치 알림 링크 정리. DB: `db/flyway/V9__operational_indexes.sql` · `db/flyway/V10__sanction_notification_links.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 · `mysqlTest`. [인덱스](wiki/topics/database.md#자주-도는-조회의-인덱스-v9)
+
 ### 2026-11-29
 - 곽성미 — 인기 검색어 집계 표 `post_search_terms`(검색어 · 날짜 · 횟수, 30일 뒤 서버가 지움). DB: `db/flyway/V7__post_search_terms.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 · MySQL 통합(Docker, Flyway 새 설치 · 업그레이드) 4
 - Codex — `V8__ocr_space_privacy.sql`로 수기 신고서 사진을 처리하는 OCR.space를 개인정보 처리방침에 반영했습니다. [OCR 외부 전송 안내](wiki/topics/service-integrations.md#외부-서비스와-ai)
@@ -252,9 +260,11 @@
 `frontend/` — React 앱
 
 ### 2026-12-02
+- 곽성미 — 받은 경고 · 정지 내역 창에 "운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰" 칸을 추가했습니다(서버 모드). [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)
 - Codex — 가계부 요청 검증과 지도 서버·모의 모드 안내, 브라우저 검사 실행 문서를 보완했습니다. [문서 대조 기록](wiki/log.md#2026-12-02-record--pr-179186과-문서-대조)
 - Codex — 월별 고정 지출 납부 완료·취소 후 같은 회원·세션의 대상 월만 갱신합니다. [납부 후 월별 갱신](wiki/topics/fixed-expenses.md#납부-후-월별-캐시-갱신)
 - Codex — 가계부의 전세 대출 이자 카드를 월별 고정 지출 위에 배치했습니다. [전세 대출 카드 배치](wiki/topics/fixed-expenses.md#전세-대출-카드-배치)
+- 곽성미 — 글 상세의 사진을 누르면 내려받기 대신 화면 가득 크게 보기(넘기기 · Esc · 원본 저장)가 열리고, 서버 모드 목록에도 사진 썸네일이 보입니다. 운영 조치 알림은 내 정보의 경고 · 정지 내역 창(`/my/settings?sheet=sanctions`)을 엽니다. [글 사진 크게 보기](wiki/topics/community-operations.md#글-사진-크게-보기)
 - Codex — 가계부의 활성 계약 관리비에서 내 집 정보 편집 폼을 바로 열고, 저장 뒤 같은 조회 월에서 변경 내용을 확인할 수 있습니다. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
 
 ### 2026-12-01

@@ -5,9 +5,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -61,6 +64,27 @@ public class NotificationRepository {
             args.toArray());
     }
 
+    /** 경고 알림 (link_view = sanctions, ref_id = user_sanctions.id) 조건. n = notifications */
+    private static final String WARNING_NOTI = "n.noti_type = 'SYSTEM' AND n.link_view = 'sanctions' AND n.ref_id IS NOT NULL";
+
+    /** 경고 안내 창에서 확인한 경고들의 알림을 읽음으로 (지운 알림은 그대로) */
+    public int markWarningNotificationsRead(long userId, List<Long> sanctionIds, Instant now) {
+        if (sanctionIds.isEmpty()) return 0;
+        var args = new ArrayList<Object>(List.of(Timestamp.from(now), userId));
+        args.addAll(sanctionIds);
+        return jdbc.update("UPDATE notifications n SET read_at = ? WHERE n.user_id = ? AND n.read_at IS NULL AND " + WARNING_NOTI
+            + " AND n.ref_id IN (" + Sql.marks(sanctionIds) + ")", args.toArray());
+    }
+
+    /** 읽은 경고 알림의 경고를 확인한 것으로 (user_sanctions.seen_at — 경고 안내 창이 다시 뜨지 않게) */
+    public int markWarningsSeenByReadNotifications(long userId, Instant now) {
+        return jdbc.update("""
+            UPDATE user_sanctions SET seen_at = ?
+            WHERE user_id = ? AND sanction_type = 'WARNING' AND seen_at IS NULL
+              AND id IN (SELECT n.ref_id FROM notifications n WHERE n.user_id = ? AND n.read_at IS NOT NULL AND """ + " " + WARNING_NOTI + ")",
+            Timestamp.from(now), userId, userId);
+    }
+
     /** 읽은 알림 지우기 (내 것 · 읽은 것만, 다시 안 보임) */
     public int deleteRead(long userId, List<Long> ids, Instant now) {
         if (ids.isEmpty()) return 0;
@@ -88,6 +112,7 @@ public class NotificationRepository {
     /**
      * 더 볼 필요가 없는 안 읽은 월세 알림을 지운 것으로 표시: 그 달 월세를 냈거나,
      * 그 달 월세 기록 자체가 없어진 경우 (내 집 정보에서 전세로 바꾸면 미납 월세 기록이 지워짐 — 2026-11-29 추가).
+     * 알림 목록 조회마다 하던 것을 2026-12-02 부터 납부 처리 · 내 집 정보 저장 때만 해요 (NotificationService.refreshRent).
      */
     public void dismissSettledRent(long userId, Instant now) {
         jdbc.update("""
@@ -97,6 +122,25 @@ public class NotificationRepository {
             """ + RENT_PERIOD_MATCH + ")"
             + " OR NOT EXISTS (SELECT 1 FROM rent_payments r WHERE r.user_id = n.user_id AND " + RENT_PERIOD_MATCH + "))",
             Timestamp.from(now), userId);
+    }
+
+    /** 월세 알림 내용 (RentReminderService 가 만들 때와 같은 모양) */
+    public static String rentBody(LocalDate dueDate, long amount) {
+        return String.format(Locale.KOREA, "납부 기한 %s · %,d원", dueDate, amount);
+    }
+
+    /** 안 읽은 월세 알림의 금액 · 납부 기한을 그 달의 지금 미납 기록으로 고침 (내 집 정보에서 월세 · 납부일을 바꾼 뒤) */
+    public void refreshRentText(long userId) {
+        var rows = jdbc.query("""
+            SELECT n.id, n.body, r.due_date, r.amount FROM notifications n
+            JOIN rent_payments r ON r.user_id = n.user_id AND r.paid_at IS NULL AND r.due_date IS NOT NULL AND
+            """ + RENT_PERIOD_MATCH + """
+            WHERE n.user_id = ? AND n.noti_type = 'RENT' AND n.read_at IS NULL AND n.deleted_at IS NULL
+            """, (rs, row) -> new Object[] {rs.getLong(1), rs.getString(2), rentBody(rs.getDate(3).toLocalDate(), rs.getLong(4))}, userId);
+        for (var row : rows) {
+            if (Objects.equals(row[1], row[2])) continue;
+            jdbc.update("UPDATE notifications SET body = ? WHERE id = ? AND read_at IS NULL AND deleted_at IS NULL", row[2], row[0]);
+        }
     }
 
     public void insert(long userId, String type, String title, String body, String link, Long refId, Instant at) {

@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { createPortal } from 'react-dom'
 import { cx } from '@/lib/cx'
 import { shrinkPhoto } from '@/lib/shrinkPhoto'
-import { attachmentBudget, checkAttachments, MAX_ATTACHMENTS, PHOTO_TYPES, readAttachments } from '../attachments'
+import { attachmentBudget, checkAttachments, MAX_ATTACHMENTS, PHOTO_TYPES, readAttachments, viewablePhoto } from '../attachments'
 import { CAT_ICON } from '../data/display'
 import { CATEGORIES } from '../data/seed'
 import { bodySegments, joinSegments, PLAIN, sameStyle, type Align, type BodySegment, type Color, type Size, type TextStyle } from '../postBody'
 import type { Attachment, Post, PostDraft } from '../types'
+import { PhotoLightbox } from './PhotoLightbox'
 import styles from './Community.module.css'
 
 
@@ -554,30 +555,35 @@ function ComposerBody({ onClose, initial, locked, region, onSave }: Omit<Props, 
   )
 }
 
-/** 글 본문: 글 사이사이에 사진, 문단마다 정렬 (블로그형). 사진 표시가 없는 예전 글은 사진이 글 아래에 */
+/** 글 본문: 글 사이사이에 사진, 문단마다 정렬 (블로그형). 사진 표시가 없는 예전 글은 사진이 글 아래에.
+ * 사진을 누르면 크게 보기(PhotoLightbox)가 열리고, 본문에 보이는 순서대로 이 글의 사진끼리 넘겨요 */
 export function PostContent({ body, files }: { body: string; files?: Attachment[] }) {
+  const [viewing, setViewing] = useState<number | null>(null)
+  const segments = bodySegments(body, files)
+  const photos = segments.flatMap((s) => (s.kind === 'file' && viewablePhoto(s.file) ? [s.file] : []))
   return (
     <div className={styles.detailContent}>
-      {bodySegments(body, files).map((s, i) =>
+      {segments.map((s, i) =>
         s.kind === 'text' ? (
           <p key={i} className={cx(styles.detailBody, styleClass(s.style))}>
             {s.text}
           </p>
         ) : (
-          <AttachmentItem key={i} file={s.file} />
+          <AttachmentItem key={i} file={s.file} onOpen={() => setViewing(photos.indexOf(s.file))} />
         ),
       )}
+      {viewing !== null && <PhotoLightbox photos={photos} start={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }
 
-/** 첨부 한 개: 사진은 바로 보이고, 예전에 브라우저에 저장된 다른 파일은 내려받기 링크 */
-function AttachmentItem({ file: f }: { file: Attachment }) {
+/** 첨부 한 개: 사진은 바로 보이고 누르면 크게 보기, 예전에 브라우저에 저장된 다른 파일은 내려받기 링크 */
+function AttachmentItem({ file: f, onOpen }: { file: Attachment; onOpen: () => void }) {
   const valid = f.data.startsWith('data:') || f.data.startsWith('/api/files/')
-  return valid && f.type.startsWith('image/') ? (
-    <a href={f.data} download={f.name} className={styles.photo}>
+  return viewablePhoto(f) ? (
+    <button type="button" className={styles.photo} onClick={onOpen} aria-label={`${f.name || '사진'} 크게 보기`} aria-haspopup="dialog">
       <img src={f.data} alt={f.name} />
-    </a>
+    </button>
   ) : (
     <a href={valid ? f.data : undefined} download={f.name} className={styles.fileLink}>
       📎 {f.name}

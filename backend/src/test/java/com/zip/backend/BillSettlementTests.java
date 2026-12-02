@@ -20,6 +20,7 @@ class BillSettlementTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired BillRepository repository;
     @Autowired AuthRepository auth;
+    @Autowired com.zip.backend.notification.NotificationService notifications;
     final Clock clock=Clock.fixed(Instant.parse("2026-11-19T03:00:00Z"),ZoneOffset.UTC);
     BillSettlementService service;
     @BeforeEach void seed() {
@@ -27,13 +28,13 @@ class BillSettlementTests {
         jdbc.update("INSERT INTO auth_sessions(id,user_id,refresh_token_hash,created_at,expires_at) VALUES (10,1,'settlement-session','2026-01-01','2027-12-31'),(11,2,'other-session','2026-01-01','2027-12-31')");
         jdbc.update("INSERT INTO bill_items(id,user_id,name,tag,default_amount,created_at) VALUES (20,1,'통신','통신',40000,'2026-01-01')");
         jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,due_date) VALUES (20,'2026-11',45000,'2026-11-25')");
-        service=new BillSettlementService(jdbc,repository,auth,clock);
+        service=new BillSettlementService(jdbc,repository,auth,clock,notifications);
     }
     void paid(String id,boolean value) { service.payment(1,10,id,"2026-11","Asia/Seoul",Map.of("paid",value)); }
     @Test void registeredPaymentIsIdempotentAndCancellationPreservesAmountAndDate() {
         paid("20",true);
         var first=repository.payment(20,YearMonth.of(2026,11));
-        new BillSettlementService(jdbc,repository,auth,Clock.offset(clock,Duration.ofMinutes(10)))
+        new BillSettlementService(jdbc,repository,auth,Clock.offset(clock,Duration.ofMinutes(10)),notifications)
             .payment(1,10,"20","2026-11","Asia/Seoul",Map.of("paid",true));
         assertEquals(first.paidAt(),repository.payment(20,YearMonth.of(2026,11)).paidAt());
         paid("20",false); paid("20",false);
@@ -77,7 +78,7 @@ class BillSettlementTests {
         var update = BillInput.monthlyUpdate(Map.of("amount",45000,"dueDate","2026-11-26"));
         assertEquals(409,assertThrows(ApiException.class,()->new BillService(repository,auth,clock).updateMonthly(1,10,20,YearMonth.of(2026,11),"Asia/Seoul",update)).status());
         var december=Clock.fixed(Instant.parse("2026-12-26T03:00:00Z"),ZoneOffset.UTC);
-        new BillSettlementService(jdbc,repository,auth,december).payment(1,10,"20","2026-12","Asia/Seoul",Map.of("paid",false));
+        new BillSettlementService(jdbc,repository,auth,december,notifications).payment(1,10,"20","2026-12","Asia/Seoul",Map.of("paid",false));
         assertNotNull(repository.payment(20,YearMonth.of(2026,12)).deletedAt());
     }
     @Test void terminationProtectsOwnershipContractManagedAndPastDates() {

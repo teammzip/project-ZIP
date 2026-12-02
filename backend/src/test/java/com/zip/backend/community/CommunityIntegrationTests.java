@@ -163,6 +163,30 @@ class CommunityIntegrationTests {
             .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value("21"));
     }
 
+    /** 블로그형 본문의 표시 줄("[사진 N]", "[가운데 · 크게]" …)은 검색되지 않고, 줄 중간의 괄호 글자와 표시 안의 글은 검색됨 */
+    @Test void searchIgnoresEditorMarkerLines() throws Exception {
+        String mapo = login("mapo01");
+        jdbc.update("""
+            INSERT INTO posts (id,user_id,region_id,category,title,body) VALUES
+            (1,1,2,'TIP','꾸민 글',?), (2,1,2,'FREE','괄호 글',?), (3,1,2,'FREE','모르는 괄호',?)
+            """, "[사진 1]\n[가운데 · 크게 · 인용]\n곰팡이 없애는 법\n[/가운데 · 크게 · 인용]\r\n  [제목]  \n세탁조\n[/제목]\n[사진 2]",
+            "본문에 [가운데] 정렬 질문 · 사진 크게 보기", "[사진 한 장]");
+        for (String q : new String[] {"사진", "가운데", "크게", "인용", "제목"}) {
+            for (String sort : new String[] {"latest", "relevance"}) {
+                var result = call(mapo, get("/api/posts").param("q", q).param("sort", sort), null).andExpect(status().isOk());
+                if (q.equals("인용") || q.equals("제목")) result.andExpect(jsonPath("$.items.length()").value(0));
+                else result.andExpect(jsonPath("$.items[?(@.id == '1')]").isEmpty());
+            }
+        }
+        call(mapo, get("/api/posts").param("q", "사진"), null).andExpect(jsonPath("$.items.length()").value(2));
+        call(mapo, get("/api/posts").param("q", "곰팡이 세탁조").param("sort", "relevance"), null)
+            .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value("1"));
+        call(mapo, get("/api/posts").param("q", "없애는법"), null)
+            .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value("1"));
+        // 본문은 그대로 저장 · 응답
+        call(mapo, get("/api/posts/{id}", "1"), null).andExpect(jsonPath("$.body").value(org.hamcrest.Matchers.startsWith("[사진 1]\n")));
+    }
+
     @Test void invalidInputIsRejected() throws Exception {
         String mapo = login("mapo01");
         for (String body : new String[] {"{}", "{\"category\":\"NEWS\",\"title\":\"t\",\"body\":\"b\"}",
@@ -252,6 +276,31 @@ class CommunityIntegrationTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.attachments.length()").value(1));
         assertNotNull(jdbc.queryForObject("SELECT deleted_at FROM uploaded_files WHERE id = 41", java.sql.Timestamp.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM post_attachments", Integer.class));
+    }
+
+    /** 목록 · 내 글 · 인기 글 요약은 첨부 대신 첫 사진 주소(thumbnail)만, 사진이 없으면 null */
+    @Test void summariesCarryTheFirstImageAsThumbnail() throws Exception {
+        String mapo = login("mapo01");
+        jdbc.update("""
+            INSERT INTO uploaded_files (id, user_id, original_name, storage_url, mime_type, size_bytes) VALUES
+            (50, 1, 'a.png', '/api/files/content/first', 'image/png', 1000), (51, 1, 'b.jpg', '/api/files/content/second', 'image/jpeg', 2000)
+            """);
+        String photo = JsonPath.read(call(mapo, post("/api/posts"), "{\"category\":\"TIP\",\"title\":\"사진 글\",\"body\":\"[사진 1]\",\"attachmentIds\":[\"51\",\"50\"]}")
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.thumbnail").value("/api/files/content/second"))
+            .andReturn().getResponse().getContentAsString(), "$.id");
+        write(mapo, "FREE", "글만", "내용");
+        for (String path : new String[] {"/api/posts", "/api/posts/mine", "/api/posts/popular"}) {
+            call(mapo, get(path), null).andExpect(status().isOk())
+                .andExpect(jsonPath(path.equals("/api/posts/popular") ? "$[?(@.id == '" + photo + "')].thumbnail" : "$.items[?(@.id == '" + photo + "')].thumbnail")
+                    .value("/api/files/content/second"))
+                .andExpect(jsonPath(path.equals("/api/posts/popular") ? "$[?(@.title == '글만')].thumbnail" : "$.items[?(@.title == '글만')].thumbnail")
+                    .value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())));
+        }
+        call(mapo, get("/api/posts"), null).andExpect(jsonPath("$.items[0].attachments").doesNotHaveJsonPath());
+        // 첫 사진을 빼면 다음 사진으로
+        call(mapo, patch("/api/posts/{id}", photo), "{\"category\":\"TIP\",\"title\":\"사진 글\",\"body\":\"[사진 1]\",\"attachmentIds\":[\"50\"]}")
+            .andExpect(status().isOk());
+        call(mapo, get("/api/posts"), null).andExpect(jsonPath("$.items[?(@.id == '" + photo + "')].thumbnail").value("/api/files/content/first"));
     }
 
     @Test void ranksVisiblePostsFromTheViewersRegionByViews() throws Exception {

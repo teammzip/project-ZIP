@@ -22,65 +22,74 @@
   border-bottom: 1px solid var(--color-line);
 }
 
+/* underline 모양도 변수로 (기본값 = 예전 파란 밑줄). 마이페이지 머리는 MyLayout 에서 진한 남색 밑줄로 바꿈 */
+.underline {
+  gap: var(--tab-gap, 4px);
+}
+
 .underline .tab {
-  padding: 10px 14px;
-  font-size: 14px;
-  color: var(--color-muted);
+  padding: var(--tab-pad, 10px 14px);
+  font-size: var(--tab-size, 14px);
+  font-weight: var(--tab-weight, inherit);
+  color: var(--tab-color, var(--color-muted));
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
 }
 
 .underline .tab:hover {
-  color: var(--color-text);
+  color: var(--tab-on-color, var(--color-text));
 }
 
 .underline .on {
-  color: var(--color-primary);
-  font-weight: 700;
-  border-bottom-color: var(--color-primary);
+  color: var(--tab-on-color, var(--color-primary));
+  font-weight: var(--tab-on-weight, 700);
+  border-bottom-color: var(--tab-on-line, var(--color-primary));
 }
 
 /* ---------- pill: 2단계 ---------- */
 .pill {
-  gap: 6px;
+  gap: var(--pill-gap, 6px);
   width: fit-content;
   max-width: 100%;
-  padding: 5px;
+  padding: var(--pill-pad, 5px);
   border-radius: 14px;
-  background: #e9ebf3;
+  background: var(--pill-bg, #e9ebf3);
 }
 
 .pill .tab {
-  padding: 9px 18px;
+  padding: var(--pill-tab-pad, 9px 18px);
   border-radius: 10px;
+  font-size: var(--pill-size, inherit);
   font-weight: 800;
-  color: var(--color-muted);
+  letter-spacing: var(--pill-spacing, normal);
+  color: var(--pill-color, var(--color-muted));
 }
 
 .pill .on {
-  background: #fff;
-  color: var(--color-text);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  background: var(--pill-on-bg, #fff);
+  color: var(--pill-on-color, var(--color-text));
+  box-shadow: var(--pill-on-shadow, 0 1px 3px rgba(0, 0, 0, 0.12));
 }
 
 /* ---------- chip: 3단계 ---------- */
 .chip {
-  gap: 8px;
+  gap: var(--chip-gap, 8px);
 }
 
 .chip .tab {
-  padding: 8px 16px;
-  border: 1.5px solid var(--color-line);
+  padding: var(--chip-pad, 8px 16px);
+  border: var(--chip-border, 1.5px solid var(--color-line));
   border-radius: 999px;
-  background: #fff;
+  background: var(--chip-bg, #fff);
+  font-size: var(--chip-size, inherit);
   font-weight: 700;
-  color: var(--color-muted);
+  color: var(--chip-color, var(--color-muted));
 }
 
 .chip .on {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: #fff;
+  border-color: var(--chip-on-border, var(--color-primary));
+  background: var(--chip-on-bg, var(--color-primary));
+  color: var(--chip-on-color, #fff);
 }
 
 @media (max-width: 900px) {
@@ -88,11 +97,18 @@
     width: 100%;
   }
 
+  /* 모바일: 칸을 나눠 꽉 채움 (브랜드 화면의 큰 글자 탭은 --pill-m-* 로 왼쪽 정렬 · 큰 글자 유지) */
   .pill .tab,
   .chip .tab {
     flex: 1;
     padding: 9px 6px;
     font-size: 14px;
     text-align: center;
+  }
+
+  .pill .tab {
+    flex: var(--pill-m-flex, 1);
+    padding: var(--pill-m-pad, 9px 6px);
+    font-size: var(--pill-m-size, 14px);
   }
 }

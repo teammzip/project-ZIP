@@ -30,6 +30,8 @@ export type ServerPost = {
   reported: boolean
   homeTip?: boolean
   commentCount: number
+  /** 첫 사진 주소 (목록 요약 · 상세 모두, 사진이 없으면 null) */
+  thumbnail?: string | null
   attachments?: ServerAttachment[]
   comments?: ServerComment[]
 }
@@ -53,6 +55,7 @@ export const toPost = (p: ServerPost): Post => ({
   commentCount: p.commentCount,
   comments: (p.comments ?? []).map(toComment),
   attachments: (p.attachments ?? []).map((a) => ({ id: a.id, name: a.name, type: a.type, size: a.size, data: a.url })),
+  thumbnail: p.thumbnail ?? undefined,
 })
 
 export type Scope = 'here' | 'near' | 'all'

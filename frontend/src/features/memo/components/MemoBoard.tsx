@@ -110,14 +110,14 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
               >
                 <span className={styles.itemTop}>
                   <b>
-                    {m.pinned && '📌 '}
+                    {m.pinned && <em className={styles.pin}>고정</em>}
                     {m.draft && <span className={styles.draftBadge}>작성 중 · 임시 메모 </span>}
                     {titleOf(m)}
                   </b>
                   <time>{whenText(m.updatedAt, now)}</time>
                 </span>
                 {preview && <small>{preview}</small>}
-                <small>📁 {folders.folders.find((f) => f.id === m.folderId)?.name ?? (m.folderId ? '폴더 확인 중' : '미분류')}</small>
+                <small className={styles.folderName}>{folders.folders.find((f) => f.id === m.folderId)?.name ?? (m.folderId ? '폴더 확인 중' : '미분류')}</small>
                 {m.ledgerContext && <small>가계부 · {m.ledgerContext}</small>}
                 {m.checklist && m.items.length > 0 && (
                   <span className={styles.progress}>
@@ -131,14 +131,13 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
         </div>
       </aside>
 
-      <section className={styles.editor} style={current ? ({ '--memo-bg': colorOf(current.color).bg } as CSSProperties) : undefined} aria-label="메모 쓰기">
+      <section className={styles.editor} style={current ? ({ '--memo-bg': colorOf(current.color).bg, '--memo-line': colorOf(current.color).line } as CSSProperties) : undefined} aria-label="메모 쓰기">
         {current?.draft && <p role="status">작성 중인 임시 메모예요. ‘저장’을 누르면 일반 메모로 전환돼요.</p>}
         {current?.ledgerContext && !editableLedgerMemoId && <p>가계부 · {current.ledgerContext}</p>}
         {current ? (
           <MemoEditor key={current.id} memo={current} folders={folders.folders} foldersReady={!folders.loading && !folders.error} onBack={() => open(null)} onDeleted={() => open(null)} onSaved={onLedgerMemoSaved} onEdit={onLedgerMemoEdit} />
         ) : (
           <div className={styles.empty}>
-            <span aria-hidden="true">📝</span>
             <b>메모를 골라 보세요</b>
             <p>왼쪽 목록에서 메모를 누르거나 새 메모를 만들어요.</p>
           </div>
@@ -246,13 +245,13 @@ function MemoEditor({ memo, folders, foldersReady, onBack, onDeleted, onSaved, o
           </svg>
         </button>
         <button type="button" className={styles.tool} aria-pressed={memo.pinned} disabled={saving} onClick={() => set({ pinned: !memo.pinned })} title="맨 위에 고정">
-          📌 <span>고정</span>
+          <span>고정</span>
         </button>
         <button type="button" className={styles.tool} aria-pressed={memo.checklist} disabled={saving} onClick={toggleChecklist} title="체크리스트로 바꾸기">
-          ☑️ <span>{memo.checklist ? '글로 바꾸기' : '체크리스트'}</span>
+          <span>{memo.checklist ? '글로 바꾸기' : '체크리스트'}</span>
         </button>
         {onDeleted && <button type="button" className={cx(styles.tool, styles.danger)} disabled={saving} onClick={() => setConfirmDel(true)} title="메모 삭제">
-          🗑️ <span>삭제</span>
+          <span>삭제</span>
         </button>}
         {!recovery && (onSaved || memo.ledgerContext) && <Button disabled={saving} onClick={() => void save()}>{saving ? '저장 중' : '저장'}</Button>}
       </div>
@@ -322,7 +321,7 @@ function MemoEditor({ memo, folders, foldersReady, onBack, onDeleted, onSaved, o
               setMoving(false)
               if ((memo.folderId ?? '') !== folder.id) set({ folderId: folder.id || null })
             }}>
-              <span>📁 {folder.name}</span>{(memo.folderId ?? '') === folder.id && <b>현재 폴더</b>}
+              <span>{folder.name}</span>{(memo.folderId ?? '') === folder.id && <b>현재 폴더</b>}
             </button>)}
           </nav>
           {!folders.length && <p>‘폴더’ 버튼에서 폴더를 먼저 만들어 주세요.</p>}
@@ -366,7 +365,7 @@ function FolderPanel({ folders, memos, selected, onSelect }: { folders: ReturnTy
     { id: 'unfiled', name: '미분류', count: memos.filter((m) => !m.folderId).length },
   ]
   return <>
-    <Button variant="line" aria-haspopup="dialog" aria-expanded={showFolders} onClick={() => { setManaging(false); setShowFolders(true) }}>📁 폴더</Button>
+    <Button variant="line" aria-haspopup="dialog" aria-expanded={showFolders} onClick={() => { setManaging(false); setShowFolders(true) }}>폴더</Button>
     <Modal open={showFolders} onClose={() => setShowFolders(false)} title="메모 폴더">
       <h3>메모 폴더</h3>
       <div className={styles.folders}>
@@ -379,11 +378,11 @@ function FolderPanel({ folders, memos, selected, onSelect }: { folders: ReturnTy
       </button>
     </div>
     <nav aria-label="메모 폴더">{entries.map((f) => <button type="button" key={f.id} aria-pressed={selected === f.id} onClick={() => { onSelect(f.id); setShowFolders(false) }}>
-      <span>📁 {f.name}</span><b>{f.count}</b>
+      <span>{f.name}</span><b>{f.count}</b>
     </button>)}
     {folders.folders.map((f) => <div className={cx(styles.folderRow, managing && styles.folderRowManaging)} key={f.id}>
       <button type="button" aria-pressed={selected === f.id} onClick={() => { onSelect(f.id); setShowFolders(false) }}>
-        <span>📁 {f.name}</span><b>{memos.filter((m) => m.folderId === f.id).length}</b>
+        <span>{f.name}</span><b>{memos.filter((m) => m.folderId === f.id).length}</b>
       </button>
       {managing && <>
         <button type="button" aria-label={`${f.name} 폴더 수정`} title="폴더 이름 수정" onClick={() => { setName(f.name); setError(''); setEditing(f) }}>수정</button>

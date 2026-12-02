@@ -12,6 +12,8 @@ import { useBillingTimeZone } from '../useBillingTimeZone'
 import { useLocalMonth } from '../useLocalMonth'
 import { selectedMonth } from '../monthlyPeriod'
 import { useLedgerCategorySettings } from '../ledgerCategories'
+import { BREAKDOWN_ACCENT, BREAKDOWN_COLORS } from '../breakdown'
+import { CategoryBreakdown } from './CategoryBreakdown'
 import { LedgerCategoryDialog } from './LedgerCategoryDialog'
 import common from '@/styles/common.module.css'
 import styles from './life.module.css'
@@ -45,8 +47,7 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
   const total = rows.reduce((sum, row) => sum + row.amount, 0)
   const totals = new Map<string, number>()
   rows.forEach((row) => totals.set(row.cat, (totals.get(row.cat) ?? 0) + row.amount))
-  const top = [...totals].sort((a, b) => b[1] - a[1])[0]?.[0]
-  const colors = ['#6485df', '#68b6a0', '#d884aa', '#ef9b66', '#a28ad6', '#91a2b5']
+  const colors = BREAKDOWN_COLORS
   const { groups } = [...totals].sort((a, b) => b[1] - a[1]).reduce<{
     percentage: number
     groups: { name: string; amount: number; color: string; stop: string }[]
@@ -64,9 +65,9 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
     <Card title={`${Number(month.slice(5))}월 ${title}`} actions={<label className={styles.monthlyPicker}><input type="month" className={common.select} value={month} max={currentMonth} aria-label="월 선택" onChange={(event) => setSelection(event.target.value || null)} /></label>}>
       {user && sessionKey && kind === 'income' && incomeType === 'fixed' && <Link to={incomeSettingsPath} className={common.link}>월·연 수입 설정</Link>}
       {!user || !sessionKey ? <p>로그인 후 조회해 주세요.</p> : !ready || query.isPending ? <p role="status">불러오는 중이에요.</p> : query.isError ? <p role="alert">{getErrorMessage(query.error, '조회하지 못했어요.')} <Button onClick={() => void query.refetch()}>다시 조회</Button></p> : <>
-        <p className={common.note}>{kind === 'spend' ? '선택한 달에 기록한 기타 지출' : '선택한 달에 실제로 받은 수입'} · 분류별 합계와 기록 확인</p>
-        <div className={common.sumRow}><div><small>{title} 합계</small><b>{won(total)}</b></div><div><small>기록</small><b>{rows.length}건</b></div><div><small>{kind === 'spend' ? '가장 많이 쓴 곳' : '가장 큰 수입'}</small><b>{top ?? '-'}</b></div></div>
-        {total > 0 && <div className={styles.moneyDonutWrap}><div className={styles.moneyDonut} style={{ background: `conic-gradient(${groups.map((group) => group.stop).join(', ')})` }} role="img" aria-label={`${title} 합계 ${won(total)}`}><div className={styles.moneyDonutCenter}><small>총 {kind === 'income' ? '수입' : '지출'}</small><b>{won(total)}</b></div></div><ul className={styles.moneyLegend}>{groups.map((group) => <li key={group.name} style={{ '--c': group.color } as CSSProperties}>{group.name}<span>{Math.round(group.amount / total * 100)}% · {won(group.amount)}</span></li>)}</ul></div>}
+        {/* 세부내역: 총액 + 분류별 비율 · 막대 (도넛 · 합계 칸 대신, 2026-12-02 시안) */}
+        <CategoryBreakdown label={`${title} 세부내역`} items={groups} accent={kind === 'spend' ? BREAKDOWN_ACCENT.spend : BREAKDOWN_ACCENT.income} meta={rows.length ? `기록 ${rows.length}건` : undefined} />
+        {rows.length > 0 && <h3 className={styles.recordsHead}>기록</h3>}
         <ul className={styles.fixedExpenseList} aria-label={`선택 월 ${title}`}>{rows.map((row) => <li key={row.id} className={`${styles.moneyRow} ${styles.fixedExpenseRow}`}>
           <div className={styles.moneyDate}><b>{Number(row.date.slice(8))}</b><small>{Number(row.date.slice(5, 7))}월</small></div>
           <div className={styles.moneyInfo}>

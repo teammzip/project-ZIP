@@ -130,6 +130,19 @@ public class CommunityRepository {
 
     private record SearchTerm(String pattern, boolean ignoreSpaces) {}
 
+    private static final String MARKER_WORDS = "가운데|오른쪽|작게|크게|제목|굵게|빨강|파랑|초록|회색|인용";
+
+    /**
+     * 블로그형 본문의 표시 줄 (frontend/src/features/community/postBody.ts): 한 줄 전체가 "[사진 N]" 이거나
+     * "[가운데 · 크게]" · "[/가운데 · 크게]" 처럼 모양 이름만 " · " 로 이은 줄. 검색은 이 줄을 뺀 본문에서 해요.
+     * 줄 중간에 쓴 괄호 글자나 모르는 말이 든 괄호 줄은 그대로 검색돼요.
+     * 인라인 (?m) 플래그는 H2(Java 정규식)와 MySQL 8(ICU) 모두 지원해요. MySQL 문자열의 역슬래시 해석을 피하려고 ? 로 넘겨요.
+     */
+    static final String MARKER_LINES = "(?m)^[ \\t]*\\[(사진 [0-9]+|/?(" + MARKER_WORDS + ")( · (" + MARKER_WORDS + "))*)\\][ \\t]*\\r?$";
+
+    /** 검색에 쓰는 본문 식 (? = MARKER_LINES) */
+    private static final String SEARCH_BODY = "REGEXP_REPLACE(p.body, ?, '')";
+
     /** 관리자 목록은 검색어 전체 문자열과 최신순을 사용. */
     List<PostRow> adminPosts(long viewerId, String category, String keyword, int limit, int offset) {
         var terms = keyword == null ? List.<SearchTerm>of() : List.of(new SearchTerm(Sql.likeContains(keyword), false));
@@ -145,9 +158,12 @@ public class CommunityRepository {
         return posts(viewerId, regions, category, terms, phrase, compactSingleQuery, sort, limit, offset);
     }
 
-    private static String searchMatch(String column, boolean ignoreSpaces) {
-        String text = ignoreSpaces ? "REPLACE(" + column + ", ' ', '')" : column;
-        return text + " LIKE ? ESCAPE '!'";
+    /** 제목 또는 (표시 줄을 뺀) 본문 LIKE 조건을 붙이고 물음표 값을 순서대로 넣어요 */
+    private static void appendMatch(StringBuilder sql, List<Object> args, boolean body, boolean ignoreSpaces, String pattern) {
+        String column = body ? SEARCH_BODY : "p.title";
+        if (body) args.add(MARKER_LINES);
+        sql.append(ignoreSpaces ? "REPLACE(" + column + ", ' ', '')" : column).append(" LIKE ? ESCAPE '!'");
+        args.add(pattern);
     }
 
     /** regions 가 null 이면 전체 동네. limit+1 개를 읽어 다음 쪽이 있는지 판단은 부르는 쪽에서. */
@@ -164,10 +180,11 @@ public class CommunityRepository {
             args.add(category);
         }
         for (var term : terms) {
-            sql.append(" AND (").append(searchMatch("p.title", term.ignoreSpaces())).append(" OR ")
-                .append(searchMatch("p.body", term.ignoreSpaces())).append(")");
-            args.add(term.pattern());
-            args.add(term.pattern());
+            sql.append(" AND (");
+            appendMatch(sql, args, false, term.ignoreSpaces(), term.pattern());
+            sql.append(" OR ");
+            appendMatch(sql, args, true, term.ignoreSpaces(), term.pattern());
+            sql.append(")");
         }
         sql.append(" ORDER BY ");
         switch (sort) {
@@ -176,12 +193,11 @@ public class CommunityRepository {
             case RELEVANCE -> {
                 if (!terms.isEmpty()) {
                     // 여러 단어 검색의 기존 결과끼리는 공백을 포함한 원문 일치로 계속 순위를 매긴다.
-                    var titleMatch = searchMatch("p.title", compactSingleQuery);
-                    var bodyMatch = searchMatch("p.body", compactSingleQuery);
-                    appendRelevanceOrder(sql, args, terms, phrase, titleMatch, bodyMatch);
+                    appendRelevanceOrder(sql, args, terms, phrase, compactSingleQuery);
                     if (compactSingleQuery) {
-                        sql.append("(").append(titleMatch).append(") DESC, ");
-                        args.add(terms.get(0).pattern());
+                        sql.append("(");
+                        appendMatch(sql, args, false, true, terms.get(0).pattern());
+                        sql.append(") DESC, ");
                     }
                 }
             }
@@ -194,19 +210,21 @@ public class CommunityRepository {
     }
 
     private static void appendRelevanceOrder(StringBuilder sql, List<Object> args, List<SearchTerm> terms, String phrase,
-        String titleMatch, String bodyMatch) {
+        boolean ignoreSpaces) {
         if (terms.size() > 1) {
-            sql.append("(p.title LIKE ? ESCAPE '!' OR p.body LIKE ? ESCAPE '!') DESC, ");
-            args.add(phrase);
-            args.add(phrase);
+            sql.append("(");
+            appendMatch(sql, args, false, false, phrase);
+            sql.append(" OR ");
+            appendMatch(sql, args, true, false, phrase);
+            sql.append(") DESC, ");
         }
         // 제목과 본문 모두에서 검색어를 확인할 수 있는 글을 같은 구문 일치 그룹 안에서 앞에 둔다.
         sql.append("(");
         for (int index = 0; index < terms.size(); index++) {
             if (index > 0) sql.append(" AND ");
-            sql.append(titleMatch).append(" AND ").append(bodyMatch);
-            args.add(terms.get(index).pattern());
-            args.add(terms.get(index).pattern());
+            appendMatch(sql, args, false, ignoreSpaces, terms.get(index).pattern());
+            sql.append(" AND ");
+            appendMatch(sql, args, true, ignoreSpaces, terms.get(index).pattern());
         }
         sql.append(") DESC, ");
     }
@@ -266,6 +284,17 @@ public class CommunityRepository {
             """.formatted(Sql.marks(postIds)),
             (rs, row) -> new AttachmentRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getLong(5), rs.getString(6)),
             postIds.toArray()).stream().collect(Collectors.groupingBy(AttachmentRow::postId, LinkedHashMap::new, Collectors.toList()));
+    }
+
+    /** 여러 글의 첫 사진 주소를 한 번에 (글 번호 → 붙인 순서로 첫 이미지 첨부의 저장 주소). 사진이 없는 글은 빠짐 */
+    public Map<Long, String> firstImages(List<Long> postIds) {
+        if (postIds.isEmpty()) return Map.of();
+        var first = new LinkedHashMap<Long, String>();
+        jdbc.query("""
+            SELECT a.post_id, f.storage_url FROM post_attachments a JOIN uploaded_files f ON f.id = a.file_id
+            WHERE a.post_id IN (%s) AND f.deleted_at IS NULL AND f.mime_type LIKE 'image/%%' ORDER BY a.post_id, a.sort_order
+            """.formatted(Sql.marks(postIds)), rs -> { first.putIfAbsent(rs.getLong(1), rs.getString(2)); }, postIds.toArray());
+        return first;
     }
 
     /** 첨부로 쓸 파일 (주인 · 형식 · 크기 검사용) */

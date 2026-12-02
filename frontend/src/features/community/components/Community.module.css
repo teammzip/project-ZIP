@@ -753,6 +753,20 @@
   margin-top: 0;
 }
 
+/* 글 상세의 사진: 누르면 크게 보기 (PhotoLightbox) */
+.photo {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: 12px;
+  cursor: zoom-in;
+}
+
+.photo:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .photo img {
   display: block;
   width: 100%;

@@ -73,7 +73,7 @@ test('기타 지출 날짜를 옮기면 해당 회원·세션에서 이동 전�
 function view(result = {}, user = '1', kind = 'spend') {
   const exports = {}, options = [], buttons = [], navigations = []
   const card = ({ title, actions, children }) => React.createElement('section', null, React.createElement('h2', null, title), actions, children)
-  vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, require: (name) => {
+  const load = (name) => {
     if (name === 'react') return { useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}], useRef: () => ({ current: false }), useEffect() {} }
     if (name === 'react-router-dom') return {
       Link: ({ to, children }) => React.createElement('a', { href: to }, children),
@@ -102,8 +102,15 @@ function view(result = {}, user = '1', kind = 'spend') {
     if (name === '@/lib/date') return { won: (amount) => `${amount}원` }
     if (name === '@/lib/apiClient') return { getErrorMessage: () => '조회 실패' }
     if (name.endsWith('.css')) return { default: {} }
+    // 2026-12-02 가계부 세부내역 (도넛 대신): 실제 모듈을 같은 가짜 의존성으로 불러옴
+    if (name === '../breakdown' || name === './CategoryBreakdown') {
+      const mod = {}
+      vm.runInNewContext(compile(name === '../breakdown' ? '../src/features/life/breakdown.ts' : '../src/features/life/components/CategoryBreakdown.tsx'), { exports: mod, require: load })
+      return mod
+    }
     return require(name)
-  } })
+  }
+  vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, require: load })
   return { html: () => renderToStaticMarkup(exports.ServerMoneyLog({ kind })), options, buttons, navigations }
 }
 

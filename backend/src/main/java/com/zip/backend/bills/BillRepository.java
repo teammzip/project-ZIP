@@ -322,9 +322,34 @@ public class BillRepository {
     public boolean managed(long user,long id) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM bill_items b WHERE b.user_id=? AND b.id=? AND (b.home_contract_kind IS NOT NULL OR EXISTS (SELECT 1 FROM home_contracts c WHERE c.user_id=b.user_id AND c.management_bill_id=b.id))",Long.class,user,id)>0;
     }
-    public record AutoOwner(long user,String zone) {}
-    public List<AutoOwner> autoOwners() {
-        return jdbc.query("SELECT user_id,billing_time_zone FROM home_contracts WHERE billing_time_zone IS NOT NULL",(rs,n)->new AutoOwner(rs.getLong(1),rs.getString(2)));
+    /** 자동 등록을 하는 회원들의 저장 시간대 (1분 스케줄러가 시간대별로 이번 달을 계산) */
+    public List<String> autoZones() {
+        return jdbc.queryForList("SELECT DISTINCT billing_time_zone FROM home_contracts WHERE billing_time_zone IS NOT NULL",String.class);
+    }
+    /**
+     * 1분 스케줄러용: 이 시간대의 이번 달(month) 계약 지출(월세 · 계약 관리비 · 대출 이자) 중 하나라도 아직 없는 회원만 한 번에 골라요.
+     * autoRegister 가 기록을 만들 수 있는 조건보다 넓게(수동 기록 · 이자 시작일 등은 빼고) 고르고, 실제 등록 여부는 회원별 autoRegister 가
+     * 잠금 안에서 다시 확인해요. 이번 달이 다 채워진 회원은 잠그지 않아요.
+     */
+    public List<Long> autoCandidates(String zone,YearMonth month) {
+        var monthStart=java.sql.Date.valueOf(month.atDay(1));
+        var nextMonth=java.sql.Date.valueOf(month.plusMonths(1).atDay(1));
+        return jdbc.queryForList("""
+            SELECT c.user_id FROM home_contracts c LEFT JOIN user_settings s ON s.user_id=c.user_id
+            WHERE c.billing_time_zone=?
+              AND (s.move_in_ym IS NULL OR s.move_in_ym<=?) AND (s.contract_end_ym IS NULL OR s.contract_end_ym>=?)
+              AND ((c.contract_kind='monthly' AND s.move_in_ym IS NOT NULL AND s.contract_end_ym IS NOT NULL)
+                OR c.payment_effective_from IS NULL OR c.payment_effective_from<?)
+              AND ((c.contract_kind='monthly' AND s.rent_amount>0
+                    AND NOT EXISTS (SELECT 1 FROM rent_payments r WHERE r.user_id=c.user_id AND r.period_ym=?))
+                OR (c.management_included=0 AND c.management_bill_id IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM bill_items b WHERE b.id=c.management_bill_id AND b.user_id=c.user_id AND b.is_active=1 AND b.default_amount>0)
+                    AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.bill_item_id=c.management_bill_id AND p.period_ym=?))
+                OR (c.contract_kind='jeonse'
+                    AND EXISTS (SELECT 1 FROM housing_loans l WHERE l.user_id=c.user_id AND l.is_active=1)
+                    AND NOT EXISTS (SELECT 1 FROM loan_interest_charges i JOIN housing_loans l ON l.id=i.loan_id
+                        WHERE l.user_id=c.user_id AND i.charge_date>=? AND i.charge_date<?)))
+            """,Long.class,zone,month.toString(),month.toString(),nextMonth,month.toString(),month.toString(),monthStart,nextMonth);
     }
     public String savedZone(long user) {
         return jdbc.query("SELECT billing_time_zone FROM home_contracts WHERE user_id=?",(rs,n)->rs.getString(1),user).stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);

@@ -4434,6 +4434,16 @@
     },
     {
       "table": "place_review_reports",
+      "column": "target_user_id",
+      "type": "bigint unsigned",
+      "nullable": "YES",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "place_review_reports",
       "column": "place_key",
       "type": "varchar(60)",
       "nullable": "NO",
@@ -5976,6 +5986,14 @@
       "table": "place_review_reports",
       "name": "fk_place_review_reports_handled_by",
       "column": "handled_by",
+      "target": "users",
+      "target_column": "id",
+      "delete_rule": "SET NULL"
+    },
+    {
+      "table": "place_review_reports",
+      "name": "fk_place_review_reports_target_user_id",
+      "column": "target_user_id",
       "target": "users",
       "target_column": "id",
       "delete_rule": "SET NULL"

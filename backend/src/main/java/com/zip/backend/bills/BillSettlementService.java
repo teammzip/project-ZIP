@@ -2,6 +2,7 @@ package com.zip.backend.bills;
 
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.common.ApiException;
+import com.zip.backend.notification.NotificationService;
 import java.sql.Timestamp;
 import java.time.*;
 import java.util.Map;
@@ -16,8 +17,9 @@ public class BillSettlementService {
     private final BillRepository bills;
     private final AuthRepository auth;
     private final Clock clock;
-    public BillSettlementService(JdbcTemplate jdbc,BillRepository bills,AuthRepository auth,Clock clock) {
-        this.jdbc=jdbc; this.bills=bills; this.auth=auth; this.clock=clock;
+    private final NotificationService notifications;
+    public BillSettlementService(JdbcTemplate jdbc,BillRepository bills,AuthRepository auth,Clock clock,NotificationService notifications) {
+        this.jdbc=jdbc; this.bills=bills; this.auth=auth; this.clock=clock; this.notifications=notifications;
     }
     private void lock(long user,long session) {
         auth.lockUser(user);
@@ -42,6 +44,8 @@ public class BillSettlementService {
             if(home==null || !"monthly".equals(home.kind())) throw new ApiException(404,"현재 계약 유형의 납부 기록이 아니에요.");
             count=jdbc.update("UPDATE rent_payments SET paid_at="+(paid?"COALESCE(paid_at,?)":"NULL")+" WHERE user_id=? AND period_ym=?",
                 paid?new Object[]{at,user,month.toString()}:new Object[]{user,month.toString()});
+            // 낸 달의 안 읽은 월세 알림은 지움 (알림 목록 조회 때 하던 정리)
+            if(paid) notifications.refreshRent(user);
         } else if(id.startsWith("interest:") && id.endsWith(":"+month)) {
             if(id.length()<18) throw BillInput.bad("납부 항목을 확인해 주세요.");
             var home=bills.housing(user);

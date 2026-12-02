@@ -287,10 +287,28 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/PersonalSanction' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/me/moderated-content:
+    get:
+      tags: [인증 · 내 정보]
+      summary: 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰 (받은 경고 · 정지 내역 창의 아래 칸)
+      description: >-
+        최근 것이 위로, 50개까지 (2026-12-02). 글 · 댓글은 신고 처리로 숨김(HIDDEN)이거나 운영자가 지운 것(DELETED, 지운 사람 ≠ 작성자)만,
+        내가 지운 것은 빼요. 장소 리뷰는 신고로 운영자가 지운 것(place_review_reports.status = HIDDEN, target_user_id = 나)이고
+        리뷰가 지워져 신고 당시 내용 · 장소 이름으로 보여 줘요. V11 전에 신고됐고 이미 지워진 리뷰는 작성자를 알 수 없어 나오지 않아요.
+        at = 삭제 시각 → 그 대상 신고의 처리 시각 → 수정 시각 (리뷰는 신고 처리 시각).
+      responses:
+        '200':
+          description: 운영자가 처리한 내 글 · 댓글 · 리뷰
+          content:
+            application/json:
+              schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ModeratedContent' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/me/warnings/seen:
     post:
       tags: [인증 · 내 정보]
       summary: 경고 창 "확인했어요" (user_sanctions.seen_at)
+      description: '같은 경고의 알림(link = sanctions, refId = 경고 번호)도 읽음으로 바꿉니다 (2026-12-02).'
       requestBody:
         required: true
         content:
@@ -962,6 +980,7 @@ paths:
     get:
       tags: [알림]
       summary: 알림 목록 + 안 읽은 수
+      description: '일정 알림은 바꿀 것이 있을 때만 회원 잠금 뒤 저장합니다. 낸 달 · 기록이 없어진 달의 월세 알림 정리와 월세 알림 내용 갱신은 납부 처리 · 내 집 정보 저장 때 합니다 (2026-12-02).'
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [all, unread, read], default: all } }
       responses:
@@ -987,6 +1006,7 @@ paths:
     patch:
       tags: [알림]
       summary: 읽음 처리 (ids 가 빈 배열이면 전부)
+      description: '읽은 경고 알림(link = sanctions, refId = 경고 번호)의 경고는 확인한 것(user_sanctions.seen_at)으로 기록해 경고 안내 창이 다시 뜨지 않습니다 (2026-12-02).'
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/IdList' } } }
@@ -1001,7 +1021,7 @@ paths:
       parameters:
         - { name: scope, in: query, description: '생략하거나 비우면 all. here = 내 동네, near = 내 동네 + 이웃 동네', schema: { type: string, enum: [here, near, all], default: all } }
         - { name: category, in: query, schema: { $ref: '#/components/schemas/PostCategory' } }
-        - { name: q, in: query, description: '앞뒤 공백을 뺀 뒤 40자까지. 공백으로 나눈 각 단어가 제목이나 본문에 포함되어야 합니다. 이 중 한글 음절만 3자 이상인 단어는 제목과 본문의 일반 공백을 각각 제거한 뒤 비교합니다.', schema: { type: string } }
+        - { name: q, in: query, description: '앞뒤 공백을 뺀 뒤 40자까지. 공백으로 나눈 각 단어가 제목이나 본문에 포함되어야 합니다. 이 중 한글 음절만 3자 이상인 단어는 제목과 본문의 일반 공백을 각각 제거한 뒤 비교합니다. 본문은 편집기 표시 줄(한 줄 전체가 [사진 N] 이거나 [가운데 · 크게] · [/가운데 · 크게] 처럼 모양 이름만 이은 줄)을 뺀 글자로 비교합니다 (2026-12-02).', schema: { type: string } }
         - name: sort
           in: query
           description: '생략 시 검색어가 있으면 relevance, 없으면 latest. views는 누적 조회수, popular는 공감 수 + 2 × 댓글 수로 정렬합니다. 여러 단어의 relevance는 원문의 연속 구문 일치와 제목·본문 양쪽의 단어 일치를 순서대로 비교합니다. 검색어 전체가 한글 음절만 3자 이상인 한 단어면 일반 공백을 제거해 양쪽 일치를 비교하며 동점에서 제목 일치를 우선합니다. 최종 동점은 작성 시각과 ID 내림차순입니다.'
@@ -2824,8 +2844,8 @@ components:
         type: { type: string, enum: [EVENT, TRASH, RENT, BILL, COMMUNITY, SYSTEM], description: 'TRASH(쓰레기 배출일 알림)는 2026-11-28 에 없앰. 그 전에 만들어진 알림만 남아 있을 수 있음' }
         title: { type: string, example: 월세 납부일이 3일 남았어요 }
         body: { type: string, nullable: true, example: 매월 15일 · 55만원 }
-        link: { type: string, nullable: true, example: budget }
-        refId: { type: string, nullable: true }
+        link: { type: string, nullable: true, example: budget, description: 'budget · calendar:YYYY-MM-DD · community · support · notice · sanctions(받은 경고 · 정지 내역 창 — 경고 · 운영자가 지운 글 · 신고로 숨긴 글 · 신고로 지운 장소 리뷰, 2026-12-02)' }
+        refId: { type: string, nullable: true, description: '글 · 문의 · 공지 번호, 월세는 YYYYMM, link = sanctions 인 경고는 경고 번호(user_sanctions.id)' }
         notifyAt: { type: string, format: date-time }
         read: { type: boolean }
 
@@ -2874,7 +2894,8 @@ components:
         views: { type: integer, format: int64, minimum: 0 }
         reported: { type: boolean, description: 내가 이 글을 신고했는지 }
         homeTip: { type: boolean, description: 관리자가 홈 꿀팁으로 지정한 글인지 }
-        attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
+        thumbnail: { type: string, nullable: true, description: '붙인 순서로 첫 사진 첨부의 주소 (사진이 없으면 null). 목록 요약(GET /api/posts · /mine · /popular)은 attachments 대신 이 값만 줍니다 (2026-12-02)' }
+        attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' }, description: 상세 · 쓰기 · 관리자 목록에만 }
         comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
     PostInput:
       type: object
@@ -3077,6 +3098,18 @@ components:
         reason: { type: string }
         at: { type: string, format: date-time }
         revoked: { type: boolean }
+    ModeratedContent:
+      type: object
+      required: [type, action, text, placeName, postId, postVisible, reason, at]
+      properties:
+        type: { type: string, enum: [POST, COMMENT, REVIEW] }
+        action: { type: string, enum: [HIDDEN, DELETED], description: '숨김(신고 처리) · 삭제(운영자 삭제). 장소 리뷰는 늘 DELETED' }
+        text: { type: string, description: '글 제목 · 댓글 내용 · 신고 당시 리뷰 내용 (별점만 남긴 리뷰는 "별점 N점만 남긴 리뷰")' }
+        placeName: { type: string, nullable: true, description: 장소 리뷰만 }
+        postId: { type: string, nullable: true, description: '글이면 그 글, 댓글이면 댓글이 달린 글, 리뷰는 null' }
+        postVisible: { type: boolean, description: 'postId 의 글이 지금 보여 열 수 있는지 (숨기거나 지운 글은 false)' }
+        reason: { type: string, nullable: true, description: '운영자가 적은 사유 (신고 숨김은 "신고 처리로 숨김")' }
+        at: { type: string, format: date-time, nullable: true }
     SanctionInput:
       type: object
       required: [type]

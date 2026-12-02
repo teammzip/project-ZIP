@@ -156,7 +156,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 | API | 현재 동작 |
 |---|---|
-| GET `/api/posts?scope=here\|near\|all&category=&q=&sort=&page=0` | 공개 글 20개 + `hasNext`. here = 내 동네(`users.region_id`), near = 내 동네 + `region_neighbors`(전국 1,286줄 — 육지 경계가 맞닿은 시 · 군 · 구, `db/migrations/20261122_04_region_neighbors_nationwide.sql`), all = 전체. 동네가 없으면 here · near 는 빈 목록. 검색·정렬은 [커뮤니티 API 계약](../frontend/API.md#7-커뮤니티--첨부--신고-) 참고 |
+| GET `/api/posts?scope=here\|near\|all&category=&q=&sort=&page=0` | 공개 글 20개 + `hasNext`. here = 내 동네(`users.region_id`), near = 내 동네 + `region_neighbors`(전국 1,286줄 — 육지 경계가 맞닿은 시 · 군 · 구, `db/migrations/20261122_04_region_neighbors_nationwide.sql`), all = 전체. 동네가 없으면 here · near 는 빈 목록. 요약에는 첨부 대신 첫 사진 주소 `thumbnail`(없으면 null)을 한 번의 조회로 넣어요. 검색은 본문의 편집기 표시 줄(`[사진 N]` · `[가운데 · 크게]` …)을 `REGEXP_REPLACE`로 뺀 글자로 비교해요(2026-12-02). 검색·정렬은 [커뮤니티 API 계약](../frontend/API.md#7-커뮤니티--첨부--신고-) 참고 |
 | GET `/api/posts/neighbors` | "주변 동네" 탭 안내: 내 동네(`users.region_id`)와 이웃 동네 이름 `{ region, neighbors: [{ id, name, sido }] }`. 이웃은 같은 시 · 도 먼저 · 이름 순, 동네가 없으면 `region: null` |
 | GET `/api/posts/{id}` | 댓글(VISIBLE) · 첨부 포함, `mine` · `liked` · `reported` 는 토큰 기준 |
 | POST · PATCH · DELETE `/api/posts/{id}` | 쓰기는 동네(`region_id`)가 있어야 함(없으면 403 `REGION_REQUIRED`). 제목 100자 한 줄 · 본문 2000자. 수정 · 삭제는 내 글만(403), 삭제는 `status=DELETED` |
@@ -190,6 +190,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | POST `/api/admin/members/{id}/sanctions` | `{ type: WARNING | SUSPEND | BAN, days, reason }` — SUSPEND 는 1 · 3 · 5 · 10일, 사유 200자. 정지면 `users.status = SUSPENDED`. 관리자 · 나에게는 400 |
 | DELETE `/api/admin/members/{id}/sanctions/active` | `{ reason? }` 지금 걸린 정지 해제(revoked_at · revoked_by · revoke_reason), 상태 ACTIVE. 정지 중이 아니면 400 |
 | GET `/api/me/sanctions` · POST `/api/me/warnings/seen` | 내 경고 · 정지 내역 / 경고 안내 창 "확인했어요"(`seen_at`) |
+| GET `/api/me/moderated-content` | 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰 (내역 창 아래 칸, 최근 50개. 리뷰는 `place_review_reports.target_user_id`, V11) |
 
 - `GET /api/auth/me` 에 `warnCount` · `banCount` · `unseenWarnings: [{ id, reason, at }]` · `suspension: null` 이 더해졌어요 (정지 중이면 로그인 · 요청이 403 이라 suspension 은 늘 null).
 - 정지 중 로그인은 403 `SUSPENDED` + "이용이 정지된 계정이에요. (11월 20일 18:00 해제) 사유: …" 처럼 해제 시각 · 사유를 알려요. 이미 로그인한 토큰도 다음 요청부터 403 이고, 프론트는 안내 후 로그아웃해요.
@@ -221,14 +222,14 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | API | 현재 동작 |
 |---|---|
 | GET `/api/notifications?status=all|unread|read` | `{ items, unreadCount }`, 새 것부터 최대 100개. 지운 알림 · 알릴 시각이 아직 안 된 알림은 빼요 |
-| PATCH `/api/notifications/read` | `{ ids }` 읽음 (빈 배열이면 전부). 내 알림만 바뀌어요 |
+| PATCH `/api/notifications/read` | `{ ids }` 읽음 (빈 배열이면 전부). 내 알림만 바뀌어요. 읽은 경고 알림(`link_view = sanctions`, `ref_id` = 경고 번호)의 경고는 확인한 것(`user_sanctions.seen_at`)으로 남겨요 (2026-12-02) |
 | DELETE `/api/notifications?ids=1,2` | 읽은 알림만 지워요(`deleted_at`, 다시 안 보임). 안 읽은 알림은 그대로 |
 
-- 알림을 만드는 곳 (`NotificationService.send`): 댓글(글쓴이) · 답글(답글을 받은 댓글 작성자, 글쓴이와 같으면 하나만) · 운영자 댓글 → `COMMUNITY`. 운영자가 지운 글 · 댓글(사유 포함) · 신고 처리로 숨긴 글 · 댓글 · 경고 · 문의 답변 → `SYSTEM`.
+- 알림을 만드는 곳 (`NotificationService.send`): 댓글(글쓴이) · 답글(답글을 받은 댓글 작성자, 글쓴이와 같으면 하나만) · 운영자 댓글 → `COMMUNITY`. 운영자가 지운 글 · 댓글(사유 포함) · 신고 처리로 숨긴 글 · 댓글 · 경고 · 문의 답변 → `SYSTEM`. 2026-12-02부터 지운 글 · 숨긴 글 · 신고로 지운 장소 리뷰 · 경고는 `link_view = sanctions`(받은 경고 · 정지 내역 창, 경고는 `ref_id` = 경고 번호), 지운 · 숨긴 댓글은 `community` + 글 번호예요. 경고 안내 창의 확인(`POST /api/me/warnings/seen`)은 같은 경고의 알림도 읽음으로 바꿔요.
 - 받는 사람이 한 사람(내가 내 글에 댓글)이면 만들지 않고, `user_settings.noti_on = 0` 이면 만들지 않아요. 미리보기는 줄바꿈을 빼고 40자.
 - 알릴 시각은 초 단위로 내림해서 저장해요 (MySQL DATETIME 반올림으로 "미래 알림"처럼 숨지 않게).
-- **일정 알림** (`LifeNotificationService`): 목록을 볼 때 오늘부터 3일 뒤까지 갱신해요. 회원 행 잠금으로 같은 회원의 동시 요청을 처리하고, 종류 · `ref_id` · `link_view`로 읽거나 지운 이력까지 대조해요. 일정이 바뀌면 안 읽은 알림을 정리하거나 제목과 내용을 갱신해요.
-- **월세 알림** (`RentReminderScheduler`): 1분마다 납부 기한이 0~3일 남은 이번 달 미납 월세 기록을 확인해요. 회원 잠금으로 중복 생성을 막고 납부 처리 · 계약 변경과 같은 순서로 처리해요. `link_view`는 `budget`, `ref_id`는 납부 대상 연월(`YYYYMM`)이에요. 기존 날짜 링크와 삭제 이력도 같은 달로 대조해요. 납부가 확인되면 목록에서 안 읽은 해당 알림을 숨겨요.
+- **일정 알림** (`LifeNotificationService`): 목록을 볼 때 오늘부터 3일 뒤까지 갱신해요. 2026-12-02부터 먼저 잠그지 않고 비교만 해서 바꿀 것이 없으면 쓰지 않아요. 바꿀 것이 있으면 새 트랜잭션에서 회원 행을 먼저 잠그고 다시 계산해 같은 회원의 동시 요청을 처리하고(그래서 목록 메서드는 트랜잭션 밖, 목록 · 안 읽은 수는 읽기 전용 트랜잭션), 종류 · `ref_id` · `link_view`로 읽거나 지운 이력까지 대조해요. 일정이 바뀌면 안 읽은 알림을 정리하거나 제목과 내용을 갱신해요.
+- **월세 알림** (`RentReminderScheduler`): 1분마다 납부 기한이 0~3일 남은 이번 달 미납 월세 기록을 확인해요. 회원 잠금으로 중복 생성을 막고 납부 처리 · 계약 변경과 같은 순서로 처리해요. `link_view`는 `budget`, `ref_id`는 납부 대상 연월(`YYYYMM`)이에요. 기존 날짜 링크와 삭제 이력도 같은 달로 대조해요. 납부 처리(`BillSettlementService`)와 내 집 정보 저장(`HomeInfoService.save`) 때 낸 달 · 기록이 없어진 달의 안 읽은 알림을 숨기고, 내 집 정보 저장 뒤에는 남은 안 읽은 알림의 금액 · 기한을 지금 기록으로 다시 써요(`NotificationService.refreshRent`, 2026-12-02 전에는 목록 조회 때마다 숨김만 했음).
 - **쓰레기 배출일 알림**: 2026-11-28 에 없앴어요. 배출 요일은 일정 화면의 **우리 동네 배출표 보기**([쓰레기 배출표](#쓰레기-배출표))로 봐요. 그 전에 만든 `TRASH` 알림은 알림함에 그대로 보이고, 다른 알림처럼 90일이 지나면 정리돼요. `notifications.noti_type` 의 `TRASH` 값은 이 예전 알림 때문에 남겨 둬요.
 - **검증**: `NotificationIntegrationTests`, `LifeNotificationIntegrationTests`, `RentReminderTests`에서 생성 · 갱신 · 읽음 · 삭제와 종류별 생성 경로를 확인해요.
 

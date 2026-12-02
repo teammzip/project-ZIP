@@ -245,6 +245,14 @@ flowchart LR
 
 같은 날 가짜 API 모드의 첫 주거 설문도 서버 모드와 맞췄습니다. 인증 API에 가짜 모드 전용 `finishOnboarding`을 두어, 설문을 저장하거나 건너뛸 때만 "처음 로그인 아님"을 저장합니다([인증 API 타입](../../frontend/src/features/auth/types.ts)). 오래된 데이터 정리 예약 작업은 실패하면 스택까지 로그에 남깁니다([정리 예약 작업](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)).
 
+### 브랜드 표면 (마이페이지 일정 · 메모 · 가계부)
+
+2026-12-02 사용자 요청으로 마이페이지의 일정 · 메모 · 가계부를 시작 화면(브랜드 페이지)과 같은 디자인 언어로 바꿨습니다. 진한 남색 글자(`#16233a`) · 회청색 보조 글자 · 강조색은 파랑 하나만 쓰고, 색칠한 칸 · 색 막대 · 파스텔 카드 대신 큰 흰 판과 얇은 선으로 나눕니다. 알약 토글은 글자 탭 + 남색 밑줄, 제목은 굵고 자간을 좁게 합니다. 탭 · 버튼 글자의 이모지(⚡ ✏️ 🎉 📌 ☑️ 🗑️ 📁)는 뺐고, 카테고리 · 메모 색은 작은 점(메모 쓰기 칸은 위쪽 얇은 띠)으로만 보입니다.
+
+공통 부품(`Card` · `Segmented` · `TabNav` · `common.sumRow` · `common.dotChip`)은 CSS 변수로 모양을 받고, 기본값은 예전 모양 그대로입니다. [브랜드 표면](../../frontend/src/styles/surface.module.css)의 `.brand`가 변수를 바꾸며, `MyLayout`이 일정 · 메모 · 가계부 경로에서만 화면을 `.brand`(`display: contents`)로 감쌉니다. 마이페이지 머리(큰 제목 + 남색 밑줄 탭)는 모든 마이페이지에 공통입니다. 다른 화면을 같은 모양으로 바꾸려면 그 화면을 `.brand`로 감싸고, 새 부품도 색 · 여백을 변수로 받게 만드는 편이 좋습니다. 모바일 달력 칸은 9px 글자 옆에 점이 들어가지 않아 왼쪽 가는 색 선을 씁니다. 같은 날 사용자 시안에 맞춰 **일정 화면 배치**도 바꿨습니다. 달력이 화면 전체 폭을 쓰고, 첫 줄은 연월 · 이전/다음 · 오늘과 오른쪽 월간/주간, 둘째 줄은 달력 검색 · 카테고리 필터(색 네모 체크, 기념일 · 쓰레기 배출 포함) · 파란 **+ 새 일정**입니다. 예전 오른쪽의 일정 기록하기는 + 새 일정 창으로 옮겼고, 빠른 추가로 항목을 고르면 창이 닫히고 달력 위 안내 띠(시간 · 오늘 추가 · 그만)를 보며 날짜를 누릅니다. 할 일 목록과 배출표는 달력 아래입니다. 필터 · 검색은 달력 표시만 바꾸고 저장된 일정과 목록은 그대로입니다. 브라우저 시나리오 save-recovery는 + 새 일정을 먼저 누르도록 고쳤습니다. [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx)
+
+같은 날 사용자 시안에 맞춰 **가계부 세부내역**을 바꿨습니다. 수입 · 기타 지출 · 고정 지출 화면의 도넛 그래프 · 범례 · 회색 합계 칸 3개 대신, "○○ 세부내역 / 총 N원"(수입 파랑 · 기타 지출 보라 · 고정 지출 청록)과 분류별 줄(분류 첫 글자를 넣은 색 동그라미 · 이름 · 비율 · 금액)을 보여 줍니다. 비중 3% 이상인 분류는 같은 색 막대(가장 큰 분류가 꽉 찬 길이)가 붙고, 작은 분류는 회색 아이콘만 둡니다. 비율은 10% 이상 정수, 1~10% 소수 한 자리, 1% 미만은 "1% 미만"입니다. 기록 건수와 고정 지출의 납부 완료 · 남은 금액은 총액 옆 작은 글자로 옮겼습니다. 서버 · 모의 모드, PC · 모바일이 같은 컴포넌트를 씁니다. 모의 모드 고정 지출의 납부 체크리스트도 상자 대신 선으로 나눈 구역으로 맞췄습니다. [세부내역](../../frontend/src/features/life/components/CategoryBreakdown.tsx) · [색 · 비율 규칙](../../frontend/src/features/life/breakdown.ts) 확인: 모의 모드 Chromium 1440px · 390px 캡처, 내 정보 · 홈은 머리 외 변화 없음. [마이페이지 틀](../../frontend/src/pages/my/MyLayout.tsx) · [달력](../../frontend/src/features/life/components/calendar.module.css) · [메모](../../frontend/src/features/memo/components/Memo.module.css) · [가계부 기록 폼](../../frontend/src/features/life/components/life.module.css)
+
 ## 화면 접근과 공통 모달
 
 라우터는 홈·지도·관리자 화면 등을 주소에 처음 접근할 때 불러옵니다. 공개 약관과 동네 목록(`GET /api/regions`, `GET /api/regions/{id}/neighbors`, 2026-11-24)은 로그인 전에도 열 수 있고, 서버는 관리자 API에서 관리자 역할을 검사합니다. [동네 목록 API](../../backend/src/main/java/com/zip/backend/region/RegionController.java) 공통 모달은 열릴 때 내부로 포커스를 옮기고, `Tab`과 `Shift+Tab`을 내부에서 순환시킵니다. 닫으면 기존 조작 요소로 포커스를 돌립니다. [라우터](../../frontend/src/app/router.tsx) · [공통 모달](../../frontend/src/components/ui/Modal.tsx) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java)

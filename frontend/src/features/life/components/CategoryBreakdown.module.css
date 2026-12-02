@@ -1,0 +1,123 @@
+/* 가계부 세부내역 (시안 2026-12-02): 라벨 · 큰 색 총액 · 카테고리 줄(색 동그라미 · 이름 · 비율 · 금액 · 막대) */
+.root {
+  display: grid;
+  margin-bottom: 8px;
+}
+
+.label {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--b-ink, var(--color-text));
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.total small {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--b-faint, var(--color-muted));
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin-top: 22px;
+}
+
+/* 줄: [아이콘] 이름 · 비율 ............ 금액 / 그 아래 막대 */
+.row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 0;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--c);
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--b-ink, var(--color-text));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.name small {
+  flex: none;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--b-faint, var(--color-muted));
+}
+
+.amount {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--b-ink, var(--color-text));
+  white-space: nowrap;
+}
+
+/* 막대: 아이콘 아래 줄 전체 폭, 가장 큰 항목이 꽉 참 */
+.track {
+  grid-column: 1 / -1;
+  height: 10px;
+  margin-top: 10px;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--c);
+}
+
+@media (max-width: 900px) {
+  .total {
+    font-size: 26px;
+  }
+
+  .row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+
+  .icon {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .name,
+  .amount {
+    font-size: 14px;
+  }
+}

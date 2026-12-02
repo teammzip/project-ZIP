@@ -172,20 +172,56 @@ class NotificationIntegrationTests {
             .andExpect(jsonPath("$.items[0].title").value("문의에 답변이 등록됐어요")).andExpect(jsonPath("$.items[0].link").value("support"))
             .andExpect(jsonPath("$.items[0].refId").value(inquiry)).andExpect(jsonPath("$.items[0].type").value("SYSTEM"))
             .andExpect(jsonPath("$.items[1].title").value("운영 정책 경고를 받았어요")).andExpect(jsonPath("$.items[1].body").value("사유: 도배"))
+            .andExpect(jsonPath("$.items[1].link").value("sanctions"))
+            .andExpect(jsonPath("$.items[1].refId").value(String.valueOf(jdbc.queryForObject("SELECT id FROM user_sanctions WHERE user_id = 1", Long.class))))
             .andExpect(jsonPath("$.items[2].title").value("운영 정책에 따라 내 댓글이 삭제됐어요")).andExpect(jsonPath("$.items[2].body").value("「욕설 댓글」"))
-            .andExpect(jsonPath("$.items[3].title").value("운영 정책에 따라 내 글이 삭제됐어요")).andExpect(jsonPath("$.items[3].body").value("「광고 글」 · 사유: 광고"));
+            .andExpect(jsonPath("$.items[2].link").value("community"))
+            .andExpect(jsonPath("$.items[3].title").value("운영 정책에 따라 내 글이 삭제됐어요")).andExpect(jsonPath("$.items[3].body").value("「광고 글」 · 사유: 광고"))
+            .andExpect(jsonPath("$.items[3].link").value("sanctions")).andExpect(jsonPath("$.items[3].refId").isEmpty());
+    }
+
+    /** 경고 안내 창의 확인 ↔ 경고 알림 읽음: 어느 쪽에서 확인해도 다른 쪽도 확인한 것으로 */
+    @Test void warningModalAndWarningNotificationShareTheirSeenState() throws Exception {
+        call(admin, post("/api/admin/members/1/sanctions"), "{\"type\":\"WARNING\",\"reason\":\"도배\"}").andExpect(status().isOk());
+        call(admin, post("/api/admin/members/1/sanctions"), "{\"type\":\"WARNING\",\"reason\":\"욕설\"}").andExpect(status().isOk());
+        String postId = writePost(writer, "광고 글");
+        call(admin, delete("/api/admin/posts/{id}", postId), null).andExpect(status().isNoContent());
+        var warnings = jdbc.queryForList("SELECT id FROM user_sanctions WHERE user_id = 1 ORDER BY id", Long.class);
+        String warnNoti = "SELECT read_at IS NOT NULL FROM notifications WHERE user_id = 1 AND ref_id = ? AND link_view = 'sanctions'";
+
+        // 안내 창에서 첫 경고 확인 → 그 경고의 알림만 읽음
+        call(writer, post("/api/me/warnings/seen"), "{\"ids\":[\"" + warnings.get(0) + "\"]}").andExpect(status().isNoContent());
+        assertEquals(true, jdbc.queryForObject(warnNoti, Boolean.class, warnings.get(0)));
+        assertEquals(false, jdbc.queryForObject(warnNoti, Boolean.class, warnings.get(1)));
+        notis(writer).andExpect(jsonPath("$.unreadCount").value(2));
+
+        // 둘째 경고 알림을 읽음 → 경고도 확인한 것으로 (다시 로그인해도 안내 창이 안 뜸)
+        String second = String.valueOf(jdbc.queryForObject("SELECT id FROM notifications WHERE user_id = 1 AND ref_id = ?", Long.class, warnings.get(1)));
+        call(writer, patch("/api/notifications/read"), "{\"ids\":[\"" + second + "\"]}").andExpect(status().isNoContent());
+        call(writer, get("/api/auth/me"), null).andExpect(jsonPath("$.unseenWarnings.length()").value(0));
+        // 글 삭제 알림(ref 없음)은 그대로 안 읽음
+        notis(writer).andExpect(jsonPath("$.unreadCount").value(1));
     }
 
     @Test void hiddenByReportNotifiesAndTurnedOffNotificationsAreNotCreated() throws Exception {
         String postId = writePost(writer, "숨길 글");
         call(other, post("/api/reports"), "{\"targetType\":\"POST\",\"targetId\":\"" + postId + "\",\"reason\":\"ABUSE\"}").andExpect(status().isNoContent());
         call(admin, patch("/api/admin/reports").param("targetType", "POST").param("targetId", postId), "{\"status\":\"HIDDEN\"}").andExpect(status().isNoContent());
-        notis(writer).andExpect(jsonPath("$.items[0].title").value("신고가 확인돼 내 글이 숨겨졌어요"));
+        notis(writer).andExpect(jsonPath("$.items[0].title").value("신고가 확인돼 내 글이 숨겨졌어요"))
+            .andExpect(jsonPath("$.items[0].link").value("sanctions"));
+        // 숨긴 댓글은 아직 보이는 글로
+        String otherPost = writePost(other, "남의 글");
+        String commentId = json(call(writer, post("/api/posts/{id}/comments", otherPost), "{\"body\":\"숨길 댓글\"}"), "$.id");
+        call(other, post("/api/reports"), "{\"targetType\":\"COMMENT\",\"targetId\":\"" + commentId + "\",\"reason\":\"ABUSE\"}").andExpect(status().isNoContent());
+        call(admin, patch("/api/admin/reports").param("targetType", "COMMENT").param("targetId", commentId), "{\"status\":\"HIDDEN\"}").andExpect(status().isNoContent());
+        notis(writer).andExpect(jsonPath("$.items[0].title").value("신고가 확인돼 내 댓글이 숨겨졌어요"))
+            .andExpect(jsonPath("$.items[0].link").value("community")).andExpect(jsonPath("$.items[0].refId").value(otherPost));
 
         // 알림을 끈 회원에게는 만들지 않음
         jdbc.update("INSERT INTO user_settings (user_id, noti_on) VALUES (2, FALSE)");
+        int before = jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = 2", Integer.class); // 위 댓글 알림 1개
         String post2 = writePost(other, "알림 끈 사람 글");
         call(writer, post("/api/posts/{id}/comments", post2), "{\"body\":\"댓글\"}").andExpect(status().isCreated());
-        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = 2", Integer.class));
+        assertEquals(before, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = 2", Integer.class));
     }
 }

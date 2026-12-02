@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 알림 목록을 볼 때 오늘부터 3일 뒤까지의 일정 알림을 준비해요.
@@ -36,11 +36,13 @@ public class LifeNotificationService {
     private final JdbcTemplate jdbc;
     private final NotificationRepository notifications;
     private final Clock clock;
+    private final TransactionTemplate tx;
 
-    public LifeNotificationService(JdbcTemplate jdbc, NotificationRepository notifications, Clock clock) {
+    public LifeNotificationService(JdbcTemplate jdbc, NotificationRepository notifications, Clock clock, TransactionTemplate tx) {
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.clock = clock;
+        this.tx = tx;
     }
 
     /** 만들어 둘 알림 한 줄. key = 종류 · 관련 번호 · link */
@@ -49,10 +51,25 @@ public class LifeNotificationService {
         static String key(String type, Long refId, String link) { return type + "|" + refId + "|" + link; }
     }
 
-    /** 알림 목록을 보기 전에 불러요. 같은 회원의 동시 요청은 한 줄로 세워서 두 번 만들지 않아요 */
-    @Transactional
+    /** 동기화로 바꿀 것: 지울 알림 · 글자를 고칠 알림 · 새로 만들 알림 */
+    private record Plan(List<Long> stale, List<Want> updates, List<Long> updateIds, List<Want> inserts, Instant now) {
+        boolean empty() { return stale.isEmpty() && updates.isEmpty() && inserts.isEmpty(); }
+    }
+
+    /**
+     * 알림 목록을 보기 전에 불러요 (화면이 1분마다 부름). 먼저 잠그지 않고 읽기만 해서 바꿀 것이 없으면 끝내고,
+     * 바꿀 것이 있을 때만 회원 줄을 잠근 새 트랜잭션에서 다시 계산해 저장해요. 같은 회원의 동시 요청은 잠금으로 한 줄로 세워서 두 번 만들지 않아요.
+     * 잠금이 트랜잭션의 첫 조회여야 앞 요청이 만든 알림을 봐요 (MySQL REPEATABLE READ) — 그래서 부르는 쪽은 트랜잭션 밖이어야 해요.
+     */
     public void sync(long userId) {
-        jdbc.queryForList(Sql.LOCK_USER, Long.class, userId);
+        if (plan(userId).empty()) return;
+        tx.executeWithoutResult(status -> {
+            jdbc.queryForList(Sql.LOCK_USER, Long.class, userId);
+            apply(userId, plan(userId));
+        });
+    }
+
+    private Plan plan(long userId) {
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS); // MySQL DATETIME 반올림 대비
         var today = LocalDate.ofInstant(now, ZONE);
         var wanted = new LinkedHashMap<String, Want>();
@@ -63,6 +80,8 @@ public class LifeNotificationService {
         var existing = notifications.lifeRows(userId, List.of(EVENT));
         var have = new HashSet<String>();
         var stale = new ArrayList<Long>();
+        var updates = new ArrayList<Want>();
+        var updateIds = new ArrayList<Long>();
         for (var row : existing) {
             var key = Want.key(row.type(), row.refId(), row.link());
             have.add(key);
@@ -73,13 +92,21 @@ public class LifeNotificationService {
                 var on = dayOf(row.link());
                 if (on != null && !on.isBefore(today)) stale.add(row.id());
             } else if (!Objects.equals(want.title(), row.title()) || !Objects.equals(want.body(), row.body())) {
-                notifications.updateText(row.id(), want.title(), want.body());
+                updates.add(want);
+                updateIds.add(row.id());
             }
         }
-        notifications.deleteIds(userId, stale);
-        for (var w : wanted.values()) {
-            if (!have.contains(w.key())) notifications.insertAt(userId, w.type(), w.title(), w.body(), w.link(), w.refId(), w.notifyAt(), now);
+        var inserts = wanted.values().stream().filter(w -> !have.contains(w.key())).toList();
+        return new Plan(stale, updates, updateIds, inserts, now);
+    }
+
+    private void apply(long userId, Plan plan) {
+        notifications.deleteIds(userId, plan.stale());
+        for (int i = 0; i < plan.updates().size(); i++) {
+            var want = plan.updates().get(i);
+            notifications.updateText(plan.updateIds().get(i), want.title(), want.body());
         }
+        for (var w : plan.inserts()) notifications.insertAt(userId, w.type(), w.title(), w.body(), w.link(), w.refId(), w.notifyAt(), plan.now());
     }
 
     /** 일정: 오늘 ~ 3일 뒤 (매년 반복 기념일은 올해 · 내년 날짜로) */

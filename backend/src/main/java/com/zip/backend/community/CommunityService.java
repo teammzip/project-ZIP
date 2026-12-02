@@ -61,7 +61,7 @@ public class CommunityService {
     public PostResponse.Page myPosts(long userId, int page) {
         if (page < 0 || page > 10_000) throw new ApiException(400, "page 를 확인해 주세요.");
         var rows = repository.postsByUser(userId, PAGE_SIZE + 1, page * PAGE_SIZE);
-        var items = rows.stream().limit(PAGE_SIZE).map(p -> postSummary(p, userId)).toList();
+        var items = summaries(rows.stream().limit(PAGE_SIZE).toList(), userId);
         return new PostResponse.Page(items, rows.size() > PAGE_SIZE, null);
     }
 
@@ -89,7 +89,7 @@ public class CommunityService {
         }
         var rows = repository.searchPosts(viewerId, regions, filter.category(), filter.keyword(), order, PAGE_SIZE + 1, page * PAGE_SIZE);
         boolean hasNext = rows.size() > PAGE_SIZE;
-        var items = rows.stream().limit(PAGE_SIZE).map(p -> postSummary(p, viewerId)).toList();
+        var items = summaries(rows.stream().limit(PAGE_SIZE).toList(), viewerId);
         String suggestion = null;
         if (page == 0 && rows.isEmpty()) {
             for (String candidate : CommunitySearchSuggestion.candidates(filter.keyword())) {
@@ -134,8 +134,7 @@ public class CommunityService {
     public List<PostResponse> popularPosts(long viewerId) {
         var region = repository.userRegion(viewerId);
         if (region.isEmpty()) return List.of();
-        return repository.popularPosts(viewerId, region.get(), HOME_POST_LIMIT).stream()
-            .map(p -> postSummary(p, viewerId)).toList();
+        return summaries(repository.popularPosts(viewerId, region.get(), HOME_POST_LIMIT), viewerId);
     }
 
     public void recordView(String postId) {
@@ -275,8 +274,9 @@ public class CommunityService {
         var target = repository.reportTarget("POST", id).orElseThrow(() -> notFound("글"));
         var now = clock.instant();
         repository.deletePost(id, now, adminId, why);
+        // 글이 없어져 열 곳이 없으니 받은 경고 · 정지 내역 창(운영 정책 · 고객센터 안내)으로
         notifications.send(target.authorId(), adminId, NotificationService.SYSTEM, "운영 정책에 따라 내 글이 삭제됐어요",
-            withReason("「" + NotificationService.preview(target.text(), 40) + "」", why), null, null);
+            withReason("「" + NotificationService.preview(target.text(), 40) + "」", why), NotificationService.SANCTIONS, null);
         repository.resolveReports("POST", id, "HIDDEN", adminId, now);
         repository.resolveCommentReportsOfPost(id, "HIDDEN", adminId, now);
     }
@@ -337,10 +337,14 @@ public class CommunityService {
     private void resolve(long adminId, CommunityRepository.TargetRef target, String status) {
         if (status == null || !RESOLUTIONS.contains(status)) throw new ApiException(400, "status 는 HIDDEN 또는 DISMISSED 예요.");
         if (status.equals("HIDDEN")) {
-            // 아직 보이는 대상이면 쓴 사람에게 알리고 숨김
+            // 아직 보이는 대상이면 쓴 사람에게 알리고 숨김. 숨긴 글은 열 곳이 없어 받은 경고 · 정지 내역 창으로,
+            // 숨긴 댓글은 아직 보이는 글로 (관리자 댓글 삭제 알림과 같음)
+            boolean post = target.type().equals("POST");
+            Long postId = post ? null : repository.replyTarget(target.id()).map(CommunityRepository.ReplyTarget::postId).orElse(null);
             repository.reportTarget(target.type(), target.id()).ifPresent(t -> notifications.send(t.authorId(), adminId, NotificationService.SYSTEM,
-                "신고가 확인돼 내 " + (target.type().equals("POST") ? "글이" : "댓글이") + " 숨겨졌어요",
-                "「" + NotificationService.preview(t.text(), 40) + "」", null, null));
+                "신고가 확인돼 내 " + (post ? "글이" : "댓글이") + " 숨겨졌어요",
+                "「" + NotificationService.preview(t.text(), 40) + "」",
+                post ? NotificationService.SANCTIONS : "community", postId));
             repository.hideTarget(target.type(), target.id(), adminId, "신고 처리로 숨김");
         }
         repository.resolveReports(target.type(), target.id(), status, adminId, clock.instant());
@@ -482,12 +486,22 @@ public class CommunityService {
 
     // ---------- 응답 모양 (frontend/API.md 7장) ----------
 
-    private static PostResponse postSummary(CommunityRepository.PostRow row, long viewerId) {
-        return post(row, viewerId, null, null);
+    /** 목록용 요약 (댓글 · 첨부 없이). 목록 사진은 이 쪽의 글 전부의 첫 사진을 한 번에 읽어요 */
+    private List<PostResponse> summaries(List<CommunityRepository.PostRow> rows, long viewerId) {
+        var thumbnails = repository.firstImages(rows.stream().map(CommunityRepository.PostRow::id).toList());
+        return rows.stream().map(row -> post(row, viewerId, null, null, thumbnails.get(row.id()))).toList();
     }
 
     private static PostResponse post(CommunityRepository.PostRow row, long viewerId,
         List<CommunityRepository.CommentRow> comments, List<CommunityRepository.AttachmentRow> attachments) {
+        // 상세 · 관리자 목록은 첨부 중 첫 사진 (목록 요약과 같은 기준)
+        String thumbnail = attachments == null ? null : attachments.stream().filter(a -> a.type() != null && a.type().startsWith("image/"))
+            .map(CommunityRepository.AttachmentRow::url).findFirst().orElse(null);
+        return post(row, viewerId, comments, attachments, thumbnail);
+    }
+
+    private static PostResponse post(CommunityRepository.PostRow row, long viewerId,
+        List<CommunityRepository.CommentRow> comments, List<CommunityRepository.AttachmentRow> attachments, String thumbnail) {
         var region = new PostResponse.Region(Long.toString(row.regionId()), row.regionName());
         var author = new PostResponse.Author(Long.toString(row.userId()), row.nickname());
         String createdAt = row.createdAt().toString();
@@ -497,7 +511,7 @@ public class CommunityService {
         var commentResponses = comments == null ? null : comments.stream().map(c -> comment(c, viewerId)).toList();
         return new PostResponse(Long.toString(row.id()), region, row.category(), row.title(), row.body(), author,
             row.userId() == viewerId, createdAt, updatedAt, row.likes(), row.liked(), row.reported(), row.comments(),
-            row.views(), row.homeTip(), attachmentResponses, commentResponses);
+            row.views(), row.homeTip(), thumbnail, attachmentResponses, commentResponses);
     }
 
     private static PostResponse.Comment comment(CommunityRepository.CommentRow row, long viewerId) {

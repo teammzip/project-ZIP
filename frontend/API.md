@@ -464,13 +464,15 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 ```
 - `type`: `EVENT` · `TRASH` · `RENT` · `BILL` · `COMMUNITY` · `SYSTEM` (`notifications.noti_type`)
 - `TRASH`(쓰레기 배출일): **2026-11-28 에 없앴어요.** 배출 요일은 일정 화면의 우리 동네 배출표(`GET /api/trash-schedules/me`)로 봐요. 그 전에 만들어진 `TRASH` 알림은 목록에 그대로 올 수 있어서 `type` 값은 남겨 둬요(90일이 지나면 정리).
-- `EVENT`(일정 알림): 목록 조회 시 오늘부터 3일 뒤까지의 일정과 기념일을 동기화해요. 일정 3일 전 오전 9시부터 표시하고 `calendar:YYYY-MM-DD` 링크로 해당 날짜를 열어요. 일정이 바뀌면 안 읽은 알림을 갱신하거나 정리해요.
-- `RENT`(월세 납부 안내)는 스케줄러가 계약 기간 안의 이번 달 `rent_payments` 미납 기록을 확인해 납부 3일 전부터 당일까지 한 번 저장해요. 가계부의 저장된 시간대(없으면 한국 시간)로 날짜를 판단해요. `refId`는 납부 대상 연월(`YYYYMM`)이고 알림을 누르면 그 달의 가계부 고정 지출을 열어요. 기존 `budget:YYYY-MM-DD` 링크도 같은 달의 발송 이력으로 봐요. 월세를 납부하면 해당 월의 안 읽은 알림은 목록에서 숨겨요.
+- `EVENT`(일정 알림): 목록 조회 시 오늘부터 3일 뒤까지의 일정과 기념일을 동기화해요. 일정 3일 전 오전 9시부터 표시하고 `calendar:YYYY-MM-DD` 링크로 해당 날짜를 열어요. 일정이 바뀌면 안 읽은 알림을 갱신하거나 정리해요. 화면이 1분마다 부르는 조회라서 서버는 먼저 잠그지 않고 비교만 하고, 만들거나 고칠 알림이 있을 때만 회원 잠금 뒤 저장해요(2026-12-02).
+- `RENT`(월세 납부 안내)는 스케줄러가 계약 기간 안의 이번 달 `rent_payments` 미납 기록을 확인해 납부 3일 전부터 당일까지 한 번 저장해요. 가계부의 저장된 시간대(없으면 한국 시간)로 날짜를 판단해요. `refId`는 납부 대상 연월(`YYYYMM`)이고 알림을 누르면 그 달의 가계부 고정 지출을 열어요. 기존 `budget:YYYY-MM-DD` 링크도 같은 달의 발송 이력으로 봐요. 월세를 납부하면(`PUT /api/bills/monthly/rent:YYYY-MM/payment`) 해당 월의 안 읽은 알림은 목록에서 숨겨요. 내 집 정보 저장(`PUT /api/me/home-info`) 뒤에는 남은 안 읽은 월세 알림의 `body`(금액 · 납부 기한)를 그 달의 지금 미납 기록으로 고치고, 기록이 없어진 달(전세 전환 등)의 안 읽은 알림은 숨겨요. 이 정리는 2026-12-02부터 목록 조회가 아니라 납부 처리 · 내 집 정보 저장 때 해요.
 - `read`는 `read_at`이 있으면 `true`. `unreadCount`가 메뉴·종의 빨간 점이 돼요.
 - 알림 화면은 **안 읽음 / 읽음**으로 나눠 보고(`status`), "모두 읽음"은 `ids: []`, 읽은 알림은 골라서 **삭제**해요. 지운 알림은 다시 안 나와야 해요 (줄을 지우거나 `deleted_at`을 두고 목록에서 빼기).
 - 설정에서 알림을 끄면(`notiOn: false`) 만들지 않거나 빈 목록을 주세요.
 - 모의 모드에서 계산하는 일정·월세 알림의 읽음과 삭제는 `zip-life`에 저장해요. 서버 모드에서는 위 API를 사용해요.
 - 공지 알림: 관리자가 공지를 올릴 때 `notify: true` 면 `SYSTEM`, `link: notice`, `refId` = 공지 번호 (14장).
+- 운영 조치 알림(2026-12-02): 경고(`refId` = 경고 번호 `user_sanctions.id`), 운영자가 지운 글, 신고로 숨긴 글, 신고로 지운 장소 리뷰는 `SYSTEM`, `link: sanctions`이고 화면은 내 정보의 **받은 경고 · 정지 내역** 창(`/my/settings?sheet=sanctions`)을 열어요. 신고로 숨긴 댓글과 운영자가 지운 댓글은 아직 보이는 글로 가도록 `link: community`, `refId` = 글 번호예요. 예전에 `link`가 비어 있던 같은 알림은 Flyway `V10`이 `sanctions`로 바꿔요.
+- 경고 알림과 경고 안내 창은 같은 확인 상태를 써요: `POST /api/me/warnings/seen`으로 확인한 경고의 알림은 읽음이 되고, `PATCH /api/notifications/read`로 경고 알림을 읽으면 그 경고도 확인한 것(`seen_at`)이 돼요.
 - **홈 알림 칸**: 안 읽은 알림을 3개까지 표시하고 나머지는 "+N개 더 있어요"로 안내해요. **닫기**를 누르면 즉시 숨기고, 서버 알림은 `PATCH /api/notifications/read`로 읽음 처리해요. 읽은 알림은 알림 전체 보기에서 확인할 수 있어요. [일정·알림](../wiki/topics/calendar-notifications.md#알림-생성과-읽음-상태)
 
 ---
@@ -487,7 +489,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 | GET | `/api/posts/mine?page=` | — | `{ items: [post], hasNext }` 내가 쓴 공개 글 (동네와 상관없이 최신순, 20개씩 — my-count 와 같은 범위). 내 정보 › 내가 쓴 글 (2026-11-29) |
 | GET | `/api/posts/search-terms` | — | `{ terms: [string] }` 인기 검색어: 최근 7일 많이 검색한 순 최대 8개. 지금 공개 글로 검색되는 말만, 서버가 5분 기억. 화면은 8개가 안 되면 기본 단어로 채움 (2026-11-29) |
 | POST | `/api/posts/search-terms` | `{ term }` | `204` 확정한 검색어 한 번 세기 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기 — 타이핑 중간 글자는 안 보냄). 1~40자, 정리(공백 · 소문자) 뒤 셈. 누가 검색했는지는 저장 안 함, 같은 회원 같은 말은 하루 한 번 · 회원당 하루 30개까지 |
-| GET | `/api/posts/popular` | — | `[post]` (내 동네 공개 글, 조회 수순 최대 3개) |
+| GET | `/api/posts/popular` | — | `[post]` (내 동네 공개 글, 조회 수순 최대 3개, 목록 요약 모양) |
 | GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. 내 동네(`users.region_id`, 주거 설문 · 내 정보 주소로 정해짐)와 이웃 동네(`region_neighbors`, 같은 시 · 도 먼저 · 이름 순). `scope=near` 글 목록과 같은 기준. 동네가 없으면 `region: null` |
 | POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |
 | GET | `/api/posts/{id}` | — | `post` (댓글 포함) |
@@ -503,7 +505,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 
 ### 동네 게시글 검색
 
-검색어 `q`는 앞뒤 공백을 뺀 뒤 40자까지 입력할 수 있습니다. 공백으로 나눈 각 단어가 제목이나 본문에 포함된 공개 글을 동네·주제 범위에서 찾습니다. 한글 음절만 3자 이상인 단어는 제목과 본문에서 일반 공백을 각각 제거한 뒤 비교합니다. `무인택배함 비밀번호`로 `무인 택배함 비밀번호`가 들어간 글을 찾을 수 있습니다. `sort`를 생략하면 검색어가 있을 때 `relevance`, 없을 때 `latest`가 적용됩니다.
+검색어 `q`는 앞뒤 공백을 뺀 뒤 40자까지 입력할 수 있습니다. 공백으로 나눈 각 단어가 제목이나 본문에 포함된 공개 글을 동네·주제 범위에서 찾습니다. 본문은 블로그형 편집기의 표시 줄(한 줄 전체가 `[사진 N]`이거나 `[가운데 · 크게]`·`[/가운데 · 크게]`처럼 모양 이름만 이은 줄)을 뺀 글자로 비교하므로 `사진`·`가운데`·`인용` 같은 표시 이름만으로는 글이 검색되지 않습니다. 줄 중간에 쓴 괄호 글자는 그대로 검색됩니다(2026-12-02). 인기 검색어의 "공개 글로 검색되는 말" 확인도 같은 기준입니다. 한글 음절만 3자 이상인 단어는 제목과 본문에서 일반 공백을 각각 제거한 뒤 비교합니다. `무인택배함 비밀번호`로 `무인 택배함 비밀번호`가 들어간 글을 찾을 수 있습니다. `sort`를 생략하면 검색어가 있을 때 `relevance`, 없을 때 `latest`가 적용됩니다.
 
 검색어가 있고 첫 페이지가 0건이면 `suggestedQuery`가 포함될 수 있습니다. 생활 검색어 목록을 기준으로 한글 자모 하나가 다른 교정 후보를 확인해, 같은 동네 범위와 카테고리에서 공개 글을 찾을 수 있는 후보가 하나일 때 반환합니다. 원래 응답의 `items`는 빈 배열이고, 화면에서 제안을 선택하면 검색어를 바꾸고 현재 범위·카테고리·정렬로 다시 요청합니다. [오타 교정 제안 규칙](../wiki/topics/community-operations.md#오타-교정-검색어-제안)
 
@@ -520,10 +522,11 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 { "id": "10", "region": { "id": "2", "name": "마포구" }, "category": "TIP",
   "title": "곰팡이 제거 꿀팁", "body": "…", "author": { "id": "3", "nickname": "청소고수" }, "mine": false,
   "createdAt": "2026-10-20T21:10:00+09:00", "updatedAt": "2026-10-20T21:10:00+09:00",
-  "likes": 12, "liked": true, "commentCount": 1, "views": 24,
+  "likes": 12, "liked": true, "commentCount": 1, "views": 24, "thumbnail": "/api/files/content/…",
   "attachments": [{ "id": "40", "name": "before.jpg", "type": "image/jpeg", "size": 183000, "url": "https://…" }],
   "comments": [{ "id": "8", "author": { "id": "1", "nickname": "지기" }, "body": "감사해요!", "mine": true, "createdAt": "…" }] }
 ```
+- **목록 요약**(`GET /api/posts` · `/api/posts/mine` · `/api/posts/popular`)에는 `comments` · `attachments`가 없고, 목록 사진용 `thumbnail`(붙인 순서로 첫 사진 첨부의 주소, 사진이 없으면 `null`)만 있어요. 상세 · 쓰기 응답도 같은 `thumbnail`을 줘요. 목록 한 쪽의 첫 사진은 한 번의 조회로 읽어요(2026-12-02).
 - `scope`: `here`(우리 동네) · `near`(주변 동네, `region_neighbors` — 육지 경계가 맞닿은 시 · 군 · 구, 전국) · `all`(전체). 동네는 글쓴이의 `users.region_id`.
 - `category`: `FREE` 자유 · `TIP` 꿀팁 · `QUESTION` 질문 · `TOWN` 동네 (프론트는 한글 이름으로 보여요)
 - `mine`: 토큰의 사용자가 쓴 글·댓글이면 `true` → 수정·삭제 버튼이 보여요. `liked`도 토큰 기준.
@@ -533,6 +536,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
   - 수정할 때 `attachmentIds`에서 빠진 파일은 연결을 끊고 지워 주세요.
   - **글 사이 사진 위치**(2026-11-29): 화면은 본문(`body`)에 `[사진 N]`만 있는 줄을 넣어 그 자리에 `attachmentIds`의 N번째(1부터) 사진을 보여 줘요. 문단 모양은 `[가운데 · 크게]` … `[/가운데 · 크게]`처럼 정렬(가운데 · 오른쪽) · 글자 크기(작게 · 크게 · 제목) · 굵게 · 글자색(빨강 · 파랑 · 초록 · 회색) · 인용을 ` · `로 이어 쓴 줄로 감싸요(없으면 왼쪽 · 보통 · 기본색). 목록은 줄 앞의 `• ` 글자 그대로예요. 서버는 본문을 글자 그대로, 첨부를 배열 순서대로 저장하기만 하면 돼요(API · DB 변경 없음). 표시가 없는 사진은 글 아래에 보여요.
   - 브라우저 저장 모드도 같은 규칙(사진만)이에요. 브라우저 모드는 첨부를 data URL로 저장하고(`Attachment { name, type, size, data }`), 서버 모드는 `/api/files/content/…` 주소를 써요.
+  - 글 상세에서 사진을 누르면 화면 가득 크게 보기가 열려요(2026-12-02): 이 글의 사진끼리 ‹ › · 방향키 · 옆으로 밀기로 넘기고, Esc · ✕ · 사진 밖 빈 곳으로 닫고, "원본 저장"으로 내려받아요. 사진이 아닌 예전 첨부는 내려받기 링크 그대로예요.
 - **신고**: `targetType` `POST` · `COMMENT`, `reason` `ABUSE` · `FALSE_INFO` · `PRIVACY` · `AD_ILLEGAL` · `COPYRIGHT` · `OTHER` (`reports`).
   - COMMENT targetId는 **comments.id**예요. 현재 브라우저의 postId/commentIndex를 서버 ID로 그대로 사용할 수 없어요. 서버 연결 때 안정적인 댓글 ID로 전환해야 해요.
   - DB UNIQUE(reporter_id,target_type,target_id)는 기각/숨김 처리 후에도 같은 회원의 재신고를 막아요. target_author_snapshot/target_text_snapshot은 서버가 실제 대상에서 복사하고 클라이언트 값을 신뢰하지 않아요.
@@ -672,6 +676,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 | POST | `/api/admin/members/{id}/sanctions` | `{ type, days, reason }` | `member` |
 | DELETE | `/api/admin/members/{id}/sanctions/active` | — (정지 해제) | `member` |
 | GET | `/api/me/sanctions` | — | `[{ id, type, days, reason, at, revoked }]` (내 조치 이력) |
+| GET | `/api/me/moderated-content` | — | `[{ type, action, text, placeName, postId, postVisible, reason, at }]` (운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰, 최근 50개) |
 | GET | `/api/admin/posts?category=&regionId=&q=&page=0` | — | `{ items: [post], hasNext }` (댓글 포함) |
 | DELETE | `/api/admin/posts/{id}?reason=` · `/api/admin/comments/{id}?reason=` | — (사유는 쿼리로, 200자. `delete_reason` 에 저장) | — |
 | GET | `/api/admin/reports?status=RECEIVED` | — | `[report]` |
@@ -685,6 +690,10 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 - 회원 목록은 `page=0`부터 50명씩 반환합니다. 검색어 `q`는 닉네임·아이디 일부(앞뒤 공백을 제외하고 30자 이내)이며, `minBans`·`minWarns`는 0~1,000입니다. `sort`는 `activity`, `bans`, `warns`, `joined`를 받습니다. 상태 필터는 `ACTIVE`(정상), `SUSPENDED`(정지 전체), `TEMPORARY`(기간 정지만 활성), `PERMANENT`(영구 정지 활성)입니다. 응답의 회원 상태는 `ACTIVE`와 `SUSPENDED`를 사용하고, 영구 정지는 `permanent`로 표시합니다. 소셜 회원의 아이디·가입일·정지 종료 시각은 값이 없으면 각각 `null`입니다.
 - 회원 관리 화면은 `hasNext`로 다음 페이지를 표시하고, 검색·필터·정렬이 바뀌면 첫 페이지를 조회합니다. 일괄 정지·해제는 현재 페이지에서 선택한 회원 ID별로 요청합니다. 게시글·신고 탭은 `lookup`으로 작성자 제재 횟수와 정지 상태를 조회합니다.
 - 관리자 이력의 `sanction`은 `{ id, type, days, reason, startsAt, endsAt, revokedAt, revokeReason, by }`입니다. 경고·영구 정지의 `days`와 값이 없는 종료·해제 시각, 해제 사유, 운영자 닉네임은 `null`입니다. 회원 본인 이력은 조치 시각을 `at`으로, 해제 여부를 `revoked`로 받습니다.
+- **운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰** (`GET /api/me/moderated-content`, 2026-12-02): 운영 조치 알림이 여는 받은 경고 · 정지 내역 창(`/my/settings?sheet=sanctions`)의 아래 칸이 씁니다. 최근 것이 위로 50개까지이고, 항목은 `{ type: POST|COMMENT|REVIEW, action: HIDDEN|DELETED, text, placeName, postId, postVisible, reason, at }`입니다.
+  - 글 · 댓글은 신고 처리로 숨긴 것(`HIDDEN`, `reason` = `신고 처리로 숨김`)과 운영자가 지운 것(`DELETED`, 지운 사람 ≠ 작성자, `reason` = 운영자가 적은 사유 또는 `null`)만 나오고, 내가 지운 것은 빠집니다. `text`는 글 제목 또는 댓글 내용, `postId`는 글이면 그 글 · 댓글이면 댓글이 달린 글이며, `postVisible`은 그 글이 지금 보이는지입니다. 화면은 아직 보이는 글에 달린 댓글만 `/community?post=` 로 잇습니다.
+  - 장소 리뷰는 신고로 운영자가 지운 것만(`action` = `DELETED`) 나옵니다. 리뷰 줄은 지워져서 신고 당시 내용과 장소 이름(`placeName`)으로 보여 주고, 내용이 없으면 `별점 N점만 남긴 리뷰`입니다. 작성자는 신고할 때 남긴 `place_review_reports.target_user_id`(V11)로 찾으므로, V11 전에 신고됐고 그때 이미 지워진 리뷰는 나오지 않습니다. 작성자가 먼저 지운 리뷰의 신고를 처리하면 운영자가 지운 것이 아니라서 빠집니다.
+  - `at`은 삭제 시각 → 그 대상 신고의 마지막 처리 시각(신고 숨김은 삭제 시각이 없음) → 수정 시각 순서로 고르고, 리뷰는 신고 처리 시각입니다. 가짜 API 모드에는 이 칸이 없습니다.
 
 - **신고 관리 탭**은 같은 대상에 들어온 신고를 처리 상태별로 묶어 보여 줍니다. `GET /api/admin/reports`는 `{ id, targetType, targetId, postId, target, reason, detail, reporter, status, createdAt }`의 배열입니다. `target`에는 게시글이면 `title`, 댓글이면 `text`가 들어가며 두 경우 모두 `author`, `deleted`, `deleteReason`을 보냅니다. 삭제 사유가 없으면 `deleteReason`은 `null`이고, 댓글이 없어 원글을 찾을 수 없으면 `postId`도 `null`입니다. `reporter`는 `{ id, nickname }`입니다. [문제없음]은 `DISMISSED`, 내용 삭제는 `HIDDEN`으로 처리하며, 같은 대상의 신고는 `PATCH /api/admin/reports?targetType=&targetId=`에서 함께 처리합니다. 글·댓글을 지우면 관련 신고도 `HIDDEN`으로 바뀝니다.
 - **조치 → DB** (`user_sanctions`)
@@ -704,7 +713,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
   - 예시 보기: `/suspended?demo`, 아무 화면 주소 뒤 `?demo=warn`
   - 서버가 생기면 `GET /api/auth/me`의 `user`에 `suspension: { until, permanent, reason, count } | null`, `warnCount`, `unseenWarnings: [{ id, reason, at }]`를 같이 주세요.
   - 정지 중인 사람의 다른 API 요청은 **403** + `{ "message": "이용이 정지된 계정이에요. …", "code": "SUSPENDED" }`로 주는 것을 제안해요. **현재 apiClient는 401만 공통 처리**하므로 403/code 기반 정지 화면 이동은 프론트 연동 때 추가해야 해요.
-  - 경고 창에서 "확인했어요"를 누르면 `POST /api/me/warnings/seen { ids }`로 알려 줄게요 (DB: `user_sanctions.seen_at`에 반영).
+  - 경고 창에서 "확인했어요"를 누르면 `POST /api/me/warnings/seen { ids }`로 알려 줄게요 (DB: `user_sanctions.seen_at`에 반영). 같은 경고의 알림도 읽음이 되고, 경고 알림을 먼저 읽으면 경고 창은 다시 뜨지 않아요(2026-12-02, [6장](#6-알림-)).
 - 글 · 댓글 삭제는 `status = DELETED` + 작성자에게 경고/정지를 같이 걸 수 있어요 (위 `sanctions` API를 이어서 호출).
 - 지금은 가짜 API와 `src/features/moderation`이 브라우저(`zipban-records`)에서 이 규칙을 흉내 내요.
 

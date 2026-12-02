@@ -31,7 +31,7 @@ type Props = {
 type Tab = 'quick' | 'custom' | 'anniv'
 
 /** 일정 기록하기
- * - 탭 세 개: ⚡ 빠른 추가 | ✏️ 직접 입력 | 🎉 기념일
+ * - 탭 세 개: 빠른 추가 | 직접 입력 | 기념일 (글자 탭, 2026-12-02 이모지 뺌)
  * - 빠른 추가: 단계 표시 → 카테고리 탭(색 = 달력 막대 색, 끝에 ⚙ 편집) → 그 카테고리 항목 타일 → 선택 카드(시간 · 오늘 · 이번 주)
  * - ⚙ 편집: 카테고리 추가 · 이름 변경 · 삭제(그 카테고리의 항목과 일정은 미분류로)
  * - 직접 입력: 일정을 넣으면 고른 카테고리 아래 항목 타일로도 저장. 직접 만든 항목은 수정 · 삭제 */
@@ -129,13 +129,13 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
         <h2>일정 기록하기</h2>
         <div className={cal.recTabs} role="tablist" aria-label="일정 기록 방법">
           <button type="button" role="tab" className={cx(cal.recTab, tab === 'quick' && cal.on)} aria-selected={tab === 'quick'} onClick={() => switchTab('quick')}>
-            ⚡ 빠른 추가
+            빠른 추가
           </button>
           <button type="button" role="tab" className={cx(cal.recTab, tab === 'custom' && cal.on)} aria-selected={tab === 'custom'} onClick={() => switchTab('custom')}>
-            ✏️ 직접 입력
+            직접 입력
           </button>
           <button type="button" role="tab" className={cx(cal.recTab, tab === 'anniv' && cal.on)} aria-selected={tab === 'anniv'} onClick={() => switchTab('anniv')}>
-            🎉 기념일
+            기념일
           </button>
         </div>
       </div>
@@ -169,7 +169,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
               </button>
             ))}
             <button type="button" className={cx(cal.catTab, cal.catEdit, managing && cal.on)} aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
-              ⚙ 편집
+              편집
             </button>
           </div>
 
@@ -271,7 +271,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
               기념일 추가
             </Button>
             <p className={cal.recTip} role="status" aria-live="polite">
-              {annivMsg || '💡 기념일은 달력과 일정 목록에 🎉 로 보이고, 홈 화면에는 다가오는 기념일이 D-day로 나와요.'}
+              {annivMsg || '기념일은 달력과 일정 목록에 🎉 로 보이고, 홈 화면에는 다가오는 기념일이 D-day로 나와요.'}
             </p>
           </form>
         </div>

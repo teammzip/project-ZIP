@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
+import { useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, Card, Modal, Segmented } from '@/components/ui'
@@ -9,7 +9,7 @@ import { useToday } from '@/lib/useToday'
 import common from '@/styles/common.module.css'
 import { eventRecovery, retryEventDraft } from '../calendarSync'
 import { trashIco } from '../data/catalog'
-import { UNCATEGORIZED, evColor } from '../data/presets'
+import { EV_COLOR_TRASH, UNCATEGORIZED, catColor, evColor } from '../data/presets'
 import { expandAnniversaries, isTrash, pendingEvents, sortEvents, trashEventsBetween, weekRange } from '../derive'
 import { useLifeStore } from '../store'
 import type { CalEvent, TrashEvent } from '../types'
@@ -17,6 +17,13 @@ import cal from './calendar.module.css'
 import { CategorySelect, RecordCard, type Picked } from './RecordCard'
 import { TrashScheduleDisclosure } from './TrashScheduleDisclosure'
 import styles from './life.module.css'
+
+/** 달력 필터 키 (카테고리 이름 외에 기념일 · 쓰레기 배출) */
+const ANNIV_KEY = '기념일'
+const TRASH_KEY = '쓰레기 배출'
+const ANNIV_COLOR = '#ff5a7e'
+/** 일정이 속한 필터: 기념일 > 카테고리 (없거나 지운 카테고리는 미분류) */
+const filterKeyOf = (ev: CalEvent, names: string[]) => (ev.anniv ? ANNIV_KEY : ev.category && names.includes(ev.category) ? ev.category : UNCATEGORIZED)
 
 /** 목록 보기: 오늘 할 일 · 이번 주 할 일 · 선택한 날 · 전체 (백엔드 담당 시안 PR #12) */
 export type CalMode = 'today' | 'week' | 'day' | 'pending' | 'all'
@@ -49,6 +56,10 @@ export function CalendarBoard() {
   const [pickNote, setPickNote] = useState('')
   // 달력에서 누른 날 (그날 일정 창)
   const [openDay, setOpenDay] = useState<string | null>(null)
+  // 새 일정 창 · 달력 검색 · 숨긴 필터 (달력을 넓게 쓰고, 기록하기는 '+ 새 일정' 창으로)
+  const [recordOpen, setRecordOpen] = useState(false)
+  const [calQuery, setCalQuery] = useState('')
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
 
   /** 날짜를 고르면 그 달로 이동하고 '선택한 날' 목록을 보여줌 */
   const pick = (date: string, nextMode: CalMode = 'day') => {
@@ -86,6 +97,7 @@ export function CalendarBoard() {
   const choose = (p: Picked | null) => {
     setPicked(p)
     setPickNote('')
+    if (p) setRecordOpen(false) // 항목을 고르면 창을 닫고 달력에서 날짜를 누름
   }
   /** 이전 · 다음: 월간은 한 달, 주간은 한 주 */
   const shift = (dir: number) => {
@@ -104,11 +116,72 @@ export function CalendarBoard() {
     if (v === 'month') setView({ y: Number(selected.slice(0, 4)), m: Number(selected.slice(5, 7)) - 1 })
   }
 
+  const names = categories.map((c) => c.name)
+  const filters = [
+    ...categories.map((c) => ({ key: c.name, color: c.name === UNCATEGORIZED ? undefined : catColor(c.name, names) })),
+    { key: ANNIV_KEY, color: ANNIV_COLOR },
+    { key: TRASH_KEY, color: EV_COLOR_TRASH },
+  ]
+  const toggleFilter = (key: string) =>
+    setHidden((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const q = calQuery.trim().toLowerCase()
+  // 달력에 보일 일정: 숨긴 필터 · 검색어 적용 (목록 · 저장된 일정은 그대로)
+  const visible = shown.filter((ev) => !hidden.has(filterKeyOf(ev, names)) && (!q || ev.title.toLowerCase().includes(q)))
+
   return (
-    <div className={cal.layout}>
-      <div className={common.col}>
-        <BigCalendar
-          events={shown}
+    <div className={cal.board}>
+      <SaveRecovery name="일정" store={eventRecovery} titleOf={(event) => event.title} retry={retryEventDraft}
+        renderEditor={(event, change, saving) => <EventFields draft={event} change={change} disabled={saving} />}
+      />
+      <BigCalendar
+          events={visible}
+          showTrash={!hidden.has(TRASH_KEY) && !q}
+          filterBar={
+            <div className={cal.filterBar}>
+              <input
+                type="search"
+                className={cal.calSearch}
+                value={calQuery}
+                onChange={(e) => setCalQuery(e.target.value)}
+                placeholder="일정 검색"
+                aria-label="달력에서 일정 검색"
+              />
+              <div className={cal.filters} role="group" aria-label="달력에 보일 종류">
+                {filters.map((x) => (
+                  <label key={x.key} className={cal.filter} style={{ '--c': x.color ?? '#8a93a6' } as CSSProperties}>
+                    <input type="checkbox" checked={!hidden.has(x.key)} onChange={() => toggleFilter(x.key)} />
+                    <span>{x.key}</span>
+                  </label>
+                ))}
+              </div>
+              <Button className={cal.newBtn} onClick={() => setRecordOpen(true)}>
+                + 새 일정
+              </Button>
+            </div>
+          }
+          picker={
+            picked && (
+              <div className={cal.pickBar} role="status" style={{ '--c': catColor(picked.category, names) } as CSSProperties}>
+                <b>{picked.title}</b>
+                <span>{pickNote || '달력에서 날짜를 누르면 그날에 추가돼요.'}</span>
+                <label className={cal.pickBarTime}>
+                  시간
+                  <input type="time" value={pickTime} onChange={(e) => setPickTime(e.target.value)} aria-label="시간 (선택)" />
+                </label>
+                <button type="button" onClick={() => addPicked(today)}>
+                  오늘 추가
+                </button>
+                <button type="button" onClick={() => choose(null)}>
+                  그만
+                </button>
+              </div>
+            )
+          }
           view={view}
           calView={calView}
           onCalView={changeCalView}
@@ -123,26 +196,34 @@ export function CalendarBoard() {
           onShift={shift}
           onToday={() => pick(today)}
         />
+      {/* 달력 아래: 할 일 목록 · 배출표 */}
+      <div className={cal.below}>
+        <EventList events={listed} selected={selected} mode={mode} setMode={changeMode} query={query} setQuery={setQuery} onMoved={(d) => pick(d)} viewMonth={view} />
         <TrashScheduleDisclosure />
       </div>
-      <div className={common.col}>
-        <SaveRecovery name="일정" store={eventRecovery} titleOf={(event) => event.title} retry={retryEventDraft}
-          renderEditor={(event, change, saving) => <EventFields draft={event} change={change} disabled={saving} />}
-        />
-        <RecordCard
-          picked={picked}
-          onChoose={choose}
-          pickNote={pickNote}
-          pickTime={pickTime}
-          onPickTime={setPickTime}
-          onAddToday={() => addPicked(today)}
-          onAddWeek={() => addPicked(weekRange(now).end)}
-          date={selected}
-          onAdd={add}
-          onAddAnniv={addAnniv}
-        />
-        <EventList events={listed} selected={selected} mode={mode} setMode={changeMode} query={query} setQuery={setQuery} onMoved={(d) => pick(d)} viewMonth={view} />
-      </div>
+      {/* '+ 새 일정': 예전 오른쪽 '일정 기록하기'를 창으로. 빠른 추가는 항목을 고르면 창이 닫히고 달력에서 날짜를 누름 */}
+      <Modal open={recordOpen} onClose={() => setRecordOpen(false)} title="새 일정" className={cal.recordModal}>
+        {recordOpen && (
+          <RecordCard
+            picked={picked}
+            onChoose={choose}
+            pickNote={pickNote}
+            pickTime={pickTime}
+            onPickTime={setPickTime}
+            onAddToday={() => addPicked(today)}
+            onAddWeek={() => addPicked(weekRange(now).end)}
+            date={selected}
+            onAdd={(title, date, time, category) => {
+              add(title, date, time, category)
+              setRecordOpen(false)
+            }}
+            onAddAnniv={(name, date, yearly) => {
+              addAnniv(name, date, yearly)
+              setRecordOpen(false)
+            }}
+          />
+        )}
+      </Modal>
       <DayDetail date={openDay} onClose={() => setOpenDay(null)} onAdd={(title, time) => openDay && addEvent({ title, date: openDay, time })} onMoved={(d) => pick(d)} />
     </div>
   )
@@ -150,6 +231,12 @@ export function CalendarBoard() {
 
 type GridProps = {
   events: CalEvent[]
+  /** 쓰레기 배출 일정도 보일지 (필터 · 검색) */
+  showTrash: boolean
+  /** 검색 · 필터 · 새 일정 줄 */
+  filterBar: ReactNode
+  /** 항목을 골라 둔 동안의 안내 띠 */
+  picker: ReactNode
   view: { y: number; m: number }
   calView: 'month' | 'week'
   onCalView: (v: 'month' | 'week') => void
@@ -163,7 +250,7 @@ type GridProps = {
 
 /** 큰 달력: 월간은 그 달 전체(앞뒤 달 날짜는 흐리게), 주간은 선택한 날이 든 한 주.
  * 칸마다 날짜 + 일정 막대(월간 최대 3개, 넘으면 "+N개 더", 주간은 전부). 좁은 화면도 막대(얇게, "+N"만) */
-function BigCalendar({ events, view, calView, onCalView, selected, picking, categoryNames, onDay, onShift, onToday }: GridProps) {
+function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCalView, selected, picking, categoryNames, onDay, onShift, onToday }: GridProps) {
   const { y, m } = view
   const today = todayStr()
   let start: Date
@@ -183,35 +270,38 @@ function BigCalendar({ events, view, calView, onCalView, selected, picking, cate
     title = `${y}.${pad(m + 1)}`
   }
   const dates = Array.from({ length: count }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
-  const trash = trashEventsBetween(fmt(dates[0]), fmt(dates[dates.length - 1]))
+  const trash = showTrash ? trashEventsBetween(fmt(dates[0]), fmt(dates[dates.length - 1])) : []
   const days = layoutSlots(dates, events, trash)
   const maxChips = calView === 'week' ? 12 : 3
 
   return (
     <Card className={cal.bigCard}>
-      <h2 className={cal.heading}>내 일정</h2>
+      <h2 className="sr-only">내 일정</h2>
+      {/* 첫 줄: 연월 · 이전/다음 · 오늘 | 월간 · 주간 */}
       <div className={cal.toolbar}>
-        <div className={cal.pills} role="group" aria-label="보기 방식">
-          <button type="button" className={cx(cal.pill, calView === 'week' && cal.pillOn)} aria-pressed={calView === 'week'} onClick={() => onCalView('week')}>
-            주간
-          </button>
-          <button type="button" className={cx(cal.pill, calView === 'month' && cal.pillOn)} aria-pressed={calView === 'month'} onClick={() => onCalView('month')}>
-            월간
-          </button>
-        </div>
         <div className={cal.nav}>
+          <span className={cx(cal.ym, calView === 'week' && cal.ymLong)}>{title}</span>
           <button type="button" onClick={() => onShift(-1)} aria-label="이전">
             ‹
           </button>
-          <span className={cx(cal.ym, calView === 'week' && cal.ymLong)}>{title}</span>
           <button type="button" onClick={() => onShift(1)} aria-label="다음">
             ›
           </button>
+          <button type="button" className={cal.todayBtn} onClick={onToday}>
+            오늘
+          </button>
         </div>
-        <button type="button" className={cal.todayBtn} onClick={onToday}>
-          오늘
-        </button>
+        <div className={cal.pills} role="group" aria-label="보기 방식">
+          <button type="button" className={cx(cal.pill, calView === 'month' && cal.pillOn)} aria-pressed={calView === 'month'} onClick={() => onCalView('month')}>
+            월간
+          </button>
+          <button type="button" className={cx(cal.pill, calView === 'week' && cal.pillOn)} aria-pressed={calView === 'week'} onClick={() => onCalView('week')}>
+            주간
+          </button>
+        </div>
       </div>
+      {filterBar}
+      {picker}
       <div className={cx(cal.grid, calView === 'week' && cal.week, picking && cal.picking)}>
         {DOW.map((d, i) => (
           <div key={d} className={cx(cal.dow, i === 0 && cal.sun)}>

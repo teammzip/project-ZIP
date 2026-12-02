@@ -10,7 +10,6 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,7 +70,7 @@ public class RentReminderService {
 
         long ref = month.getYear() * 100L + month.getMonthValue();
         if (notifications.hasRentReminder(user, month)) return false;
-        var body = String.format(Locale.KOREA, "납부 기한 %s · %,d원", rent.dueDate(), rent.amount());
+        var body = NotificationRepository.rentBody(rent.dueDate(), rent.amount());
         notifications.insert(user, "RENT", "월세 납부 안내", body, "budget", ref, now.truncatedTo(ChronoUnit.SECONDS));
         return true;
     }

@@ -3,6 +3,7 @@ package com.zip.backend.settings;
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.bills.BillService;
 import com.zip.backend.common.ApiException;
+import com.zip.backend.notification.NotificationService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.*;
@@ -22,11 +23,14 @@ public class HomeInfoService {
     private final Clock clock;
     private final ContractPaymentChanges paymentChanges;
     private final JsonMapper json;
+    private final NotificationService notifications;
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
-    public HomeInfoService(JdbcTemplate jdbc, AuthRepository auth, SettingsRepository settings, SettingsService settingsService, BillService bills, Clock clock, JsonMapper json) {
+    public HomeInfoService(JdbcTemplate jdbc, AuthRepository auth, SettingsRepository settings, SettingsService settingsService, BillService bills, Clock clock, JsonMapper json,
+        NotificationService notifications) {
         this.jdbc=jdbc; this.auth=auth; this.settings=settings; this.settingsService=settingsService; this.bills=bills; this.clock=clock;
         this.paymentChanges=new ContractPaymentChanges(jdbc,clock,bills);
         this.json=json;
+        this.notifications=notifications;
     }
     private void lock(long user, long session) {
         auth.lockUser(user);
@@ -84,6 +88,8 @@ public class HomeInfoService {
         writeLoan(user,input.loan(),oldLoan,today);
         paymentChanges.apply(user,input,previous,oldLoan,managed,oldManagementDay);
         bills.autoRegisterSavedZone(user);
+        // 바뀐 월세 금액 · 납부일을 안 읽은 월세 알림에도 반영하고, 지워진 달(전세 전환 등)의 알림은 정리
+        notifications.refreshRent(user);
         jdbc.update("UPDATE users SET housing_loan_draft=NULL WHERE id=?", user);
         return response(user);
     }

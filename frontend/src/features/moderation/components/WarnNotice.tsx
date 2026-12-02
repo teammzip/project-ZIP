@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Modal } from '@/components/ui'
 import { useAuthStore } from '@/features/auth/store/authStore'
@@ -11,6 +12,7 @@ import styles from './Moderation.module.css'
 /* 경고 안내 창 (팀장님 시안 components/warn-notice.js): 운영자에게 경고를 받았으면 앱에 들어올 때 한 번 보여 줌.
  * - 가짜 API 모드: 확인한 경고 횟수를 'zipban-warn-seen' 에 남겨, 새 경고가 생겼을 때만 다시 뜸 (zip- 로 시작하지 않아 데이터 초기화로 안 지워짐)
  * - 서버 모드: GET /api/auth/me 의 unseenWarnings(아직 확인 안 한 경고)가 있으면 뜨고, "확인했어요"는 POST /api/me/warnings/seen
+ *   (서버가 같은 경고의 알림도 읽음으로 바꿔서 알림 목록을 다시 받아요. 반대로 경고 알림을 읽어도 이 창은 다시 뜨지 않아요)
  * - 주소에 ?demo=warn 을 붙이면 예시 경고를 보여 줌 (시안의 "경고창" 예시 버튼과 같음)
  * - 정지는 이 창이 아니라 별도 화면(/suspended) */
 const SEEN_KEY = 'zipban-warn-seen'
@@ -23,6 +25,7 @@ export function WarnNotice({ nick }: { nick?: string }) {
 function ServerWarnNotice() {
   const user = useAuthStore((s) => s.user)
   const updateUser = useAuthStore((s) => s.updateUser)
+  const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const unseen = user?.unseenWarnings ?? []
   if (!user || !unseen.length) return null
@@ -35,6 +38,7 @@ function ServerWarnNotice() {
     }
     updateUser({ ...user, unseenWarnings: [] })
     setBusy(false)
+    void client.invalidateQueries({ queryKey: ['notifications'] })
   }
   return <WarnModal why={unseen.at(-1)?.reason || '운영 정책 위반'} count={user.warnCount ?? unseen.length} onOk={() => void ok()} busy={busy} />
 }

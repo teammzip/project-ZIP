@@ -13,7 +13,7 @@ import { plainBody } from '../postBody'
 import { recordSearchTerm, usePopularTerms } from '../searchTerms'
 import { popularityOf, searchLocalPosts, suggestLocalPostQuery, type PostSort } from '../postSearch'
 import { useCommunityStore } from '../store'
-import { commentCountOf, type Post } from '../types'
+import { commentCountOf, thumbnailOf, type Post } from '../types'
 import { useCommunityActions, useServerNeighbors, useServerPost, useServerPosts } from '../useCommunity'
 import styles from './Community.module.css'
 import { NeighborExplorer, NeighborExplorerToggle } from './NeighborExplorer'
@@ -380,7 +380,7 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
 
 /** 글 목록 한 줄: 왼쪽 제목 · 본문 두 줄 · 동네 · 주제 · 시간 · 공감 · 댓글 / 오른쪽 사진 썸네일 (내 정보 › 내가 쓴 글도 같은 모양) */
 export function FeedItem({ post, showViews, onOpen }: { post: Post; showViews: boolean; onOpen: () => void }) {
-  const thumb = post.attachments?.find((a) => a.type.startsWith('image/') && a.data.startsWith('data:'))
+  const thumb = thumbnailOf(post)
   return (
     <li>
       <button type="button" className={styles.item} onClick={onOpen}>
@@ -398,7 +398,7 @@ export function FeedItem({ post, showViews, onOpen }: { post: Post; showViews: b
             </span>
           </span>
         </span>
-        {thumb && <img className={styles.itemThumb} src={thumb.data} alt="" />}
+        {thumb && <img className={styles.itemThumb} src={thumb} alt="" loading="lazy" />}
       </button>
     </li>
   )

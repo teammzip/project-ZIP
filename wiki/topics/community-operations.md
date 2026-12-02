@@ -25,6 +25,12 @@
 
 회원 게시글 목록과 검색 결과는 `PostResponse.Page`로 `items`와 `hasNext`를 반환합니다. 첫 페이지 검색 결과가 0건이면 [오타 교정 제안](#오타-교정-검색어-제안)의 `suggestedQuery`가 포함될 수 있습니다. [검색 정렬과 관련도](#검색-정렬과-관련도)의 필터·정렬을 적용해 최대 21건을 조회하고 표시할 최대 20건을 DTO로 변환합니다. 회원 목록·홈 인기 글은 `comments`와 `attachments`를 생략합니다. 상세·등록·수정 응답과 관리자 목록에는 두 필드가 포함되며, 항목이 없으면 빈 배열을 반환합니다. 관리자 목록은 기존대로 검색어 전체 문자열과 최신순을 사용합니다. 댓글의 `parentId`는 답글이면 문자열 ID, 최상위 댓글이면 명시적 `null`입니다. [게시글 응답 타입](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [서버 검색과 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [프론트 응답 타입](../../frontend/src/features/community/server.ts) · [검색 페이지 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java)
 
+2026-12-02부터 목록 요약(`GET /api/posts` · `/api/posts/mine` · `/api/posts/popular`)에 목록 사진용 `thumbnail`(붙인 순서로 첫 사진 첨부의 `/api/files/content/…` 주소, 없으면 `null`)이 있습니다. 그전에는 요약에 첨부가 없고 화면의 목록 한 줄은 data URL 사진만 썸네일로 보여 줘서, 서버 모드에서는 사진 글도 썸네일이 보이지 않았습니다. 서버는 한 쪽(최대 20개 · 인기 글 3개)의 첫 사진을 `post_attachments` · `uploaded_files` 한 번의 조회로 읽고(`CommunityRepository.firstImages`), 상세 · 쓰기 응답과 관리자 목록은 첨부 목록에서 같은 기준으로 고릅니다. 화면은 `thumbnail`을 쓰고, 없으면 첨부 중 첫 사진(data URL 또는 `/api/files/` 주소)을 씁니다. [요약 사진 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [목록 한 줄](../../frontend/src/features/community/components/CommunityBoard.tsx) · [사진 고르기](../../frontend/src/features/community/types.ts) · [서버 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [화면 테스트](../../frontend/tests/community-photo-viewer.test.mjs)
+
+### 글 사진 크게 보기
+
+2026-12-02부터 글 상세의 사진을 누르면 화면 가득 크게 보기(라이트박스)가 열립니다. 그전에는 사진이 `<a download>`로 감싸져 있어 누르면 파일이 내려받아졌습니다. 이 글의 사진끼리 본문에 보이는 순서대로 ‹ › 버튼 · 방향키 · 옆으로 밀기(50px 이상)로 넘기고, Esc · ✕ · 사진 밖 빈 곳을 누르면 닫히며, 창 안의 "원본 저장"으로 파일을 내려받습니다. 초점 가두기 · Esc · 배경 스크롤 막기 · 닫은 뒤 초점 되돌리기는 공용 `Modal`을 그대로 써서, 글 상세가 다른 창 안에 있어도 맨 위 창만 닫힙니다. 사진이 아닌 예전 첨부는 내려받기 링크 그대로입니다. 지도 리뷰의 사진 보기(`PlaceReviews.tsx`의 `PhotoViewer`)는 창 크기 안에서 보여 주는 단순한 모양이라 합치지 않고 커뮤니티 전용 부품으로 두었습니다. [크게 보기](../../frontend/src/features/community/components/PhotoLightbox.tsx) · [글 본문](../../frontend/src/features/community/components/PostEditor.tsx) · [테스트](../../frontend/tests/community-photo-viewer.test.mjs)
+
 ## 게시글 검색과 Elasticsearch 도입 검토
 
 2026-11-25 확인 · 로컬 `c3ed411`의 코드·스키마와 공식 문서 기준입니다. 운영 검색량, 게시글 건수, 응답 시간, 검색 품질은 측정하지 않았습니다.
@@ -215,16 +221,40 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 새 사례는 `node db/tests/community-search/run.cjs db/tests/community-search/multiword-spacing-holdout-v1.json`으로 재실행합니다. 같은 뜻을 다른 단어로 표현한 누락 5개와 기존 독립 평가의 1위 품질은 후속 변경에서 확인할 수 있습니다. [누락 사례와 기대 결과](../../db/tests/community-search/independent-v1.json)
 
+#### 편집기 표시 줄 제외
+
+2026-12-02부터 서버 검색은 본문에서 블로그형 편집기의 표시 줄을 뺀 글자로 비교합니다. 표시 줄은 한 줄 전체가 `[사진 N]`이거나 `[가운데 · 크게]` · `[/가운데 · 크게]`처럼 모양 이름(가운데 · 오른쪽 · 작게 · 크게 · 제목 · 굵게 · 빨강 · 파랑 · 초록 · 회색 · 인용)만 ` · `로 이은 줄입니다([본문 규칙](../../frontend/src/features/community/postBody.ts)). 그전에는 `사진` · `가운데` · `크게` · `인용`으로 검색하면 꾸민 글이 모두 나왔고, 인기 검색어의 "공개 글로 검색되는 말" 확인도 같은 이유로 통과했습니다. 조건 · 관련도 정렬 · 공백 제거 비교 모두 `REGEXP_REPLACE(p.body, ?, '')`를 쓰고, 정규식은 인라인 `(?m)` 플래그로 H2(Java 정규식)와 MySQL 8(ICU)에서 같게 동작합니다. MySQL 문자열의 역슬래시 해석을 피하려고 정규식을 바인딩 값으로 넘깁니다. 줄 중간의 괄호 글자와 모르는 말이 든 괄호 줄(`[사진 한 장]`)은 그대로 검색됩니다. 화면은 닫히지 않은 모양 표시를 글자로 보여 주지만 서버는 표시 줄 모양이면 짝과 관계없이 뺍니다. 관리자 게시글 검색도 같은 조회를 씁니다. 모의 모드 검색은 목록 미리보기와 같은 `plainBody`로 비교합니다. [서버 검색](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [모의 검색](../../frontend/src/features/community/postSearch.ts) · [H2 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [인기 검색어 테스트](../../backend/src/test/java/com/zip/backend/community/PopularSearchTermsTests.java) · [MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 테스트](../../frontend/tests/community-post-search.test.mjs)
+
 ## 문의·공지·회원 제재
 
 | 기능 | 운영 규칙 |
 | --- | --- |
 | 고객센터 | 회원은 본인 문의와 답변을 봅니다. 관리자는 문의당 한 번 답변할 수 있고, 먼저 등록된 답변을 동시 요청이 덮어쓰지 않습니다. 답변 시 회원에게 알림을 보냅니다. [문의 서비스](../../backend/src/main/java/com/zip/backend/support/SupportService.java) · [문의 저장](../../backend/src/main/java/com/zip/backend/support/SupportRepository.java) |
 | 공지사항 | 회원은 고정·일반 공지와 팝업을 조회하고, 관리자만 등록·수정·삭제합니다. 등록 시 알림을 요청하면 알림을 켠 일반 회원에게 보냅니다. 팝업의 일주일 숨김은 회원별로 현재 브라우저에 저장합니다. 팝업은 홈(`/`)에서만 띄우고 다른 화면에서는 새로고침해도 띄우지 않습니다. 공지 화면의 "팝업 공지 다시 보기"만 누른 화면에서 바로 띄웁니다(2026-11-28). [팝업 표시](../../frontend/src/features/notice/NoticePopup.tsx) · [검증](../../frontend/tests/notice-popup-home.test.mjs) [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [팝업 저장](../../frontend/src/features/notice/popupStorage.ts) |
-| 회원 제재 | 관리자는 경고·기간 정지·영구 정지와 해제를 관리합니다. 정지 중에는 기존 토큰을 쓰는 서버 요청도 차단합니다. 회원은 조치 이력을 볼 수 있고, 확인한 경고는 확인 시각을 남깁니다. [회원 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) |
+| 회원 제재 | 관리자는 경고·기간 정지·영구 정지와 해제를 관리합니다. 정지 중에는 기존 토큰을 쓰는 서버 요청도 차단합니다. 회원은 조치 이력을 볼 수 있고, 확인한 경고는 확인 시각을 남깁니다. 경고 알림과 경고 안내 창의 확인은 2026-12-02부터 서로 연결됩니다([운영 조치 알림](#운영-조치-알림의-이동-화면)). [회원 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) |
 | 장소 리뷰 신고 | 관리자 화면에서 장소 리뷰 신고를 기각하거나 리뷰를 삭제할 수 있습니다. 리뷰 삭제에 따른 사진 정리 규칙도 적용됩니다. 리뷰를 삭제해도 신고 목록에는 신고 당시의 작성자·내용·별점이 남고 `review.deleted`가 `true`가 됩니다. 목록 응답은 2026-11-27부터 `PlaceReviewResponse.AdminReport`이며, 칸은 이전과 같습니다. [리뷰 서비스](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [지도 장소 식별자](map-place-ids.md#지도-응답-dto) |
 
 권한 분리, 관리자 처리와 사용자 알림은 커뮤니티·회원 제재·문의·공지 통합 테스트에 다뤄져 있습니다. 실제 환경별 검증은 [구현·검증 현황](project-status.md#검증된-부분)을 참고하세요. [커뮤니티 관리 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [회원 제재 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java) · [문의 테스트](../../backend/src/test/java/com/zip/backend/support/SupportIntegrationTests.java) · [공지 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
+
+### 운영 조치 알림의 이동 화면
+
+2026-12-02부터 링크가 비어 눌러도 아무 데도 가지 않던 운영 조치 알림에 이동 화면을 붙였습니다. 운영자가 지운 글, 신고로 숨긴 글, 신고로 지운 장소 리뷰, 경고 알림은 `link: sanctions`이고 화면은 내 정보의 **받은 경고 · 정지 내역** 창(`/my/settings?sheet=sanctions`)을 엽니다. 대상이 없어져 열 곳이 없고, 그 창에 운영 정책 안내와 고객센터 이의 안내가 있기 때문입니다. 신고로 숨긴 댓글은 운영자가 지운 댓글과 같이 아직 보이는 글(`link: community`, `refId` = 글 번호)로 갑니다. 예전 알림은 Flyway `V10__sanction_notification_links.sql`이 제목으로 골라 `sanctions`로 바꾸고, 경고 알림은 같은 회원 · 같은 사유(`사유: …`)의 가장 최근 경고 번호를 `ref_id`로 잇습니다. 처음에는 내역 창이 경고 · 정지만 보여 줘 지운 글 · 리뷰를 확인할 수 없었고, 2026-12-02 제품 결정 "B"(내역 창에 운영 조치 기록도 보여 줌)에 따라 아래 [운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰](#운영자가-숨기거나-지운-내-글--댓글--리뷰) 칸을 추가했습니다.
+
+경고 알림의 `ref_id`는 경고 번호(`user_sanctions.id`)입니다. 경고 안내 창의 "확인했어요"(`POST /api/me/warnings/seen`)는 같은 경고의 알림을 읽음으로 바꾸고, 알림 읽음(`PATCH /api/notifications/read`, 전부 읽음 포함)은 읽은 경고 알림의 경고에 `seen_at`을 남겨 안내 창이 다시 뜨지 않게 합니다. 화면도 경고 알림을 읽으면 로그인 정보의 `unseenWarnings`에서 그 경고를 빼고, 안내 창을 확인하면 알림 목록을 다시 받습니다. [회원 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [알림 저장소](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [알림 이동](../../frontend/src/features/life/notifications.ts) · [내역 창 열기](../../frontend/src/pages/my/SettingsPage.tsx) · [경고 안내 창](../../frontend/src/features/moderation/components/WarnNotice.tsx) · [서버 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java) · [화면 테스트](../../frontend/tests/notification-links.test.mjs)
+
+### 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰
+
+2026-12-02 결정 "B"에 따라 받은 경고 · 정지 내역 창의 경고 · 정지 목록 아래에 "운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰" 칸을 두었습니다. 운영 조치 알림이 이 창을 여는데, 창이 경고 · 정지만 보여 줘 무엇이 지워졌는지 알 수 없었기 때문입니다. 서버 모드 화면은 창을 열 때 `GET /api/me/moderated-content`를 부르고, 가짜 API 모드에는 서버 기록이 없어 이 칸을 그리지 않습니다. 창 제목 "받은 경고 · 정지 내역"과 내 정보의 줄 이름은 그대로 두었습니다(그 줄은 경고 · 정지가 있을 때만 보이고, 알림에서는 주소로 바로 열림).
+
+| 대상 | 목록에 넣는 조건 | 보여 주는 값 · 시각 |
+| --- | --- | --- |
+| 글 | `posts.user_id` = 나, `status = HIDDEN`(신고 처리 숨김) 또는 `DELETED`이면서 `deleted_by`가 있고 작성자와 다름(운영자 삭제). 내가 지운 글은 빠짐 | 제목, `delete_reason`. 시각은 `deleted_at` → 그 글의 `HIDDEN` 신고 중 마지막 `handled_at`(신고 숨김은 `deleted_at`을 남기지 않음) → `updated_at` |
+| 댓글 | 글과 같은 조건(`comments`) | 댓글 내용, 사유, 댓글이 달린 글 번호와 그 글이 보이는지(`postVisible`) |
+| 장소 리뷰 | `place_review_reports.target_user_id` = 나, `status = HIDDEN`. 리뷰 하나에 신고가 여럿이면 한 줄 | 신고 당시 내용(없으면 `별점 N점만 남긴 리뷰`) · 장소 이름, 시각은 신고 처리 시각 |
+
+세 목록을 각각 최근 50개까지 읽어 합친 뒤 최근 것부터 50개를 돌려줍니다. 화면은 종류(글 · 댓글 · 장소 리뷰)와 조치(숨김 · 삭제), 시각, 두 줄로 자른 내용, 장소 이름, 사유를 보여 줍니다. 숨기거나 지운 글은 열 수 없으므로 아직 보이는 글에 달린 댓글만 "댓글이 달린 글 보기"로 `/community?post=` 에 잇습니다.
+
+리뷰는 운영자가 지우면 줄이 없어지고 신고에는 작성자 번호가 없었습니다. Flyway `V11__place_review_report_author.sql`이 `place_review_reports.target_user_id`를 추가했고, 신고를 만들 때 서버가 실제 리뷰의 작성자를 넣습니다. 이전 신고는 리뷰가 아직 남은 것만 작성자로 채웠으므로, **V11 전에 신고됐고 그때 이미 지워진 리뷰는 이 목록에 나오지 않습니다.** 작성자가 먼저 지운 리뷰의 신고를 운영자가 "삭제"로 처리하면 운영자가 지운 것이 아니므로 접수 중 신고의 `target_user_id`를 비워 목록에서 뺍니다. 회원이 탈퇴하면 `target_user_id`는 `NULL`이 됩니다([DB V11](database.md#장소-리뷰-신고의-작성자-v11)). [회원 제재 컨트롤러](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [조회 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [리뷰 신고 저장](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [내역 창](../../frontend/src/features/moderation/components/SanctionHistory.tsx) · [화면 규칙](../../frontend/src/features/moderation/moderatedContent.ts) · [H2 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModeratedContentIntegrationTests.java) · [MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [단위 테스트](../../frontend/tests/moderated-content.test.mjs) · [브라우저 테스트](../../frontend/e2e/moderated-content.spec.ts) · [API](../../frontend/API.md#11-관리자--이용-정지-)
 
 ### 관리자 게시글·댓글 신고 목록 응답 DTO
 
