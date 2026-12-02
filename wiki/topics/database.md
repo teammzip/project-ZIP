@@ -85,6 +85,14 @@
 
 2026-11-29 `V5`는 문서 인식 확인용 `document_import_drafts`를 추가하고 `V6`는 수기 신고서 OCR의 외부 전송을 개인정보 처리방침에 처음 반영했습니다. `V8`은 신고서 제공자를 OCR.space로 바꾼 처리방침 본문을 반영합니다. 회원의 기존 동의 기록과 버전을 유지합니다. [문서 초안 마이그레이션](../../db/flyway/V5__document_import_drafts.sql) · [최초 OCR 안내](../../db/flyway/V6__document_ocr_terms.sql) · [OCR.space 처리방침 갱신](../../db/flyway/V8__ocr_space_privacy.sql) · [문서 데이터 흐름](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
+2026-12-02 `KAN-211`의 대상으로 지정한 `zip`을 [백엔드 기본 MySQL 주소](../../backend/README.md#운영-배포-설정)에서 조회했으나 MySQL이 스키마를 찾지 못했습니다(`1049`). 로컬 실행 설정의 `zip_test`와 검증용 격리 `zip`은 이 확인 범위에서 제외했습니다. 실제 `zip` 인스턴스의 접속 위치가 확인되면 `flyway_schema_history`에서 `V5`~`V8`의 성공 여부와 체크섬을 확인하고, 적용 전 백업과 현재 회원·게시글 키를 대조합니다. [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
+
+### V4 백업 복원과 V5~V8 격리 검증
+
+2026-12-02 `e7793fd`의 마이그레이션 자산을 격리 MySQL 8.0.46에서 검증했습니다. V4 스키마와 참조 데이터에 합성 데이터를 넣고 덤프를 만든 뒤 `zip_migration_check`에 복원했습니다. 프로젝트의 `flywayBaseline`으로 V4를 등록하고 `flywayMigrate`로 V5~V8의 성공 이력 4건과 체크섬을 확인했습니다. 재실행에서는 최신 버전 V8과 이력·데이터가 그대로였습니다. [Gradle 작업](../../backend/build.gradle) · [Flyway 실행 코드](../../backend/src/main/java/com/zip/backend/tools/DatabaseMigration.java)
+
+회원 2건, 게시글 2건, 댓글 2건, 약관 동의 2건, 메모와 폴더 각각 1건의 전체 필드를 대조했습니다. 문서 초안과 인기 검색어 테이블·인덱스, OCR.space 처리방침 문구와 기존 동의 버전 보존도 확인했습니다. V6의 `BINARY` 표현식은 MySQL에서 사용 중단 경고가 발생했으며 마이그레이션은 성공했습니다. 기존 로컬 `zip`의 적용 확인은 별도로 남았습니다. [Jira 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-211)
+
 ## 기념일 마이그레이션
 
 11월 24일 변경으로 기존 DB의 기념일 컬럼 정리가 `20261031_02_event_anniversaries.sql`에 통합됐습니다. 구형 `20261101_event_anniversary.sql`은 폐기됐습니다. 최신 `schema.sql`로 만든 신규 DB에는 정식 컬럼이 이미 있습니다. [변경 기록](../../CHANGELOG.md#db) · [마이그레이션 안내](../../db/migrations/README.md#구형-기념일-컬럼-정리)

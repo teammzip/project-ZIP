@@ -910,3 +910,11 @@
 
 - 로컬 `backend`의 `7592926`을 기준으로 월별 등록과 수정의 HTTP 요청 DTO를 구분하고 기존 서비스 입력으로 변환했습니다. 금액의 JSON 자료형과 메모의 키 생략·`null`·빈 문자열을 구분하며 가계부와 AI 대화의 사진 고지서 확정에서도 등록 검증을 공유합니다. [월별 요청 계약](topics/fixed-expenses.md#월별-등록수정-요청-dto) · [DTO 적용 현황](topics/application.md#dto-적용-검토)
 - 적용 전후 고정 지출·고지서 검증과 적용 후 관련 프론트 및 격리 MySQL 검증을 실행했습니다. MySQL에서 같은 달 관리비 동시 등록 요청 중 하나만 저장되는 것을 확인했습니다. [실행 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-02] record | 로컬 zip Flyway 적용 대상 확인
+
+- `KAN-211`의 `zip`을 백엔드 기본 MySQL 주소에서 읽기 전용으로 조회했습니다. 스키마를 찾지 못해 적용 이력과 회원·게시글 보존은 확인 대기입니다. [데이터베이스와 검증](topics/database.md#마이그레이션-정합성-점검) · [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
+
+## [2026-12-02] record | Flyway V5~V8 격리 복원 검증
+
+- MySQL 8.0.46에 합성 V4 백업을 복원해 프로젝트 Flyway 작업으로 V5~V8을 적용했습니다. 기존 합성 데이터, 새 테이블·인덱스, 처리방침 버전과 문구, 재실행 결과를 확인했습니다. DB 정적 검사 8건도 통과했습니다. [격리 검증 결과](topics/database.md#v4-백업-복원과-v5v8-격리-검증) · [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
