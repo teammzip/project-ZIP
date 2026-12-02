@@ -100,3 +100,5 @@ AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **수
 - **폴더 개수 제한**: 가계부 초안도 일반 생성과 같은 100개 제한을 지킵니다. 분류 폴더(고정 수입 · 기타 수입 · 고정 지출 · 기타 지출)가 없고 폴더가 이미 100개면 폴더를 새로 만들지 않고 초안을 미분류로 만듭니다(가계부 입력은 막지 않음). [가계부 초안](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java) · [일반 생성](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · 검증: `LedgerIntegrationTests.ledgerDraftKeepsFolderLimitAndFallsBackToUnclassified`
 
 [초안 이어쓰기 검증 결과](project-status.md#검증된-부분) · [서버 모드에서 추가로 확인할 범위](project-status.md#검증해야-될-부분)
+
+2026-12-02 확인: 가계부 수입 · 기타 지출 화면은 도넛 · 합계 칸 대신 분류별 "세부내역" 목록(CategoryBreakdown)을 보여 주고, 메모 화면은 브랜드 표면에 맞춰 이모지를 빼고 고정 메모를 "고정" 글자로 표시합니다. 화면 표시만 바뀌었고 가계부 · 메모 API, 저장 트랜잭션, 생성 키, 폴더 동기화에는 영향이 없습니다. 같은 변경의 `schema.sql` · API 문서 변경(V9 알림 · 파일 · 월세 인덱스, V10 운영 조치 알림 링크, V11 리뷰 신고 작성자, `/api/me/moderated-content`, 글 목록 `thumbnail`)도 가계부 · 메모 테이블과 계약을 바꾸지 않습니다. [기록 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [메모 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [세부내역](application.md)

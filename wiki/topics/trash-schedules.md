@@ -28,3 +28,5 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 ## 문서 간 차이
 
 초기 수집 당시 루트 README의 고정표 설명과 서버 조회 코드가 서로 달랐습니다. PR #144에서 README를 일정 화면의 배출표 조회와 배출일 알림에 맞게 갱신했습니다. 2026-11-28 알림을 없애면서 README 알림 목록에서도 쓰레기 배출을 뺐습니다. README에서 신규 DB에 전국 배출표 자료를 적용하는 순서도 확인할 수 있습니다. 배포 환경의 데이터 적용 상태는 [검증해야 될 부분](project-status.md#검증해야-될-부분)에서 추적합니다. [루트 README](../../README.md#지금-상태) · [전국 데이터](database.md#전국-데이터) · [배출표 조회 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-)
+
+2026-12-02 확인: 일정 화면은 큰 달력 위 필터에 "쓰레기 배출"을 따로 두어 배출일 표시를 켜고 끌 수 있습니다(화면 필터만, 배출일 알림 생성 · 저장에는 영향 없음). 앱 안 알림의 이동 주소(`linkTo`)에 `sanctions`(받은 경고 · 정지 내역 창)가 추가됐지만, 알림함에 남은 예전 `TRASH` 알림의 표시 · 이동과 90일 정리 규칙은 그대로입니다. [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [알림 이동](../../frontend/src/features/life/notifications.ts) · [알림 조회](calendar-notifications.md#알림-목록-조회-부하-줄이기)

@@ -44,3 +44,5 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 - 칸 순서는 이제 `record`에 적은 순서로 고정됩니다. 예전의 `Map.of`는 순서가 정해져 있지 않았습니다.
 
 [장소 응답](../../backend/src/main/java/com/zip/backend/map/PlaceResponse.java) · [리뷰 응답](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [응답 모양 테스트](../../backend/src/test/java/com/zip/backend/map/MapResponseContractTests.java)
+
+2026-12-02 확인: 장소 리뷰 신고는 신고 당시 리뷰 쓴 회원을 `place_review_reports.target_user_id`(V11, 탈퇴하면 `NULL`)에 남깁니다. 운영자가 리뷰를 지우면 내 정보의 받은 경고 · 정지 내역 창이 이 값으로 "운영자가 지운 내 리뷰"를 보여 주고(`GET /api/me/moderated-content`), 작성자가 먼저 지운 리뷰면 신고의 작성자를 비워 목록에서 뺍니다. 리뷰 삭제 알림은 `sanctions` 링크로 그 창을 엽니다. 카카오 장소 원본 ID를 문자열로 다루는 규칙은 그대로입니다. [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [리뷰 저장](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [V11](../../db/flyway/V11__place_review_report_author.sql) · [운영자가 숨긴 내 글](community-operations.md)
