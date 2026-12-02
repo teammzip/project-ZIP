@@ -113,7 +113,7 @@ test('월세 가계부는 월세만 표시하고 전세 대출 카드·이자 �
 
 test('전세 가계부는 대출 설정을 표시하고 월세 금액·납부 체크·납부일을 숨긴다', () => {
   const html = setup('jeonse').fixed()
-  assert.match(html, /전세 대출 이자 설정/)
+  assert.match(html, /전세 대출 이자 설정.*\d+월 고정 지출/)
   assert.match(html, /470,000원/)
   assert.doesNotMatch(html, /월세/)
   assert.match(html, /관리비/)

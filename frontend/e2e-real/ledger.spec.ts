@@ -131,7 +131,7 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
       return { headers, expenseId: String(expense.id) }
     })
 
-    await test.step('두 번째 회원에게 첫 회원의 기록이 보이지 않고 수정도 거절된다', async () => {
+    const neighborHeaders = await test.step('두 번째 회원에게 첫 회원의 기록이 보이지 않고 수정도 거절된다', async () => {
       const headers = await signup(other, neighbor, spring.emailCode)
       await other.goto(spendPage)
       await expect(other.getByText('이 달에는 기록이 없어요.')).toBeVisible()
@@ -146,6 +146,7 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
       await expect(spendRows(other)).toContainText(['8,640원'])
       await page.reload()
       await expect(spendRows(page)).toContainText(['23,100원'])
+      return headers
     })
 
     const checkBills = async (month: string, paid: boolean, managementFee = '50,000원') => {
@@ -179,9 +180,17 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
     })
 
     await test.step('가계부에서 계약 관리비 편집 폼을 열어 현재 월의 미납 관리비를 갱신한다', async () => {
-      const { fee } = await checkBills(current, false)
-      await fee.locator('summary').click()
+      const { rent, fee } = await checkBills(current, false)
+      await expect(page.getByRole('heading', { name: '전세 대출 이자', exact: true })).toHaveCount(0)
+      const rentSettings = rent.getByLabel('월세 고정 지출 설정', { exact: true })
+      await rentSettings.click()
+      await expect(rent.getByRole('button', { name: '계약 관리비 수정', exact: true })).toHaveCount(0)
+      await rentSettings.click()
+
       const openEditor = fee.getByRole('button', { name: '계약 관리비 수정', exact: true })
+      await expect(openEditor).toBeHidden()
+      await fee.getByLabel('관리비 고정 지출 설정', { exact: true }).click()
+      await expect(openEditor).toBeVisible()
       await openEditor.click()
       const editor = page.getByRole('dialog', { name: '계약 관리비 수정', exact: true })
       const amount = editor.getByLabel('관리비 (원, 매달)', { exact: true })
@@ -202,6 +211,40 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
       await expect(editor).toBeHidden()
       await expect(page.getByText('계약 정보를 저장했어요.')).toBeVisible()
       await checkBills(current, false, '62,000원')
+    })
+
+    await test.step('전세 대출 카드는 데스크톱과 모바일에서 월별 고정 지출 위에 표시된다', async () => {
+      const home = await other.request.put('/api/me/home-info', { headers: neighborHeaders, data: {
+        kind: 'jeonse', deposit: 0, rent: 0, rentDay: 25, mgmtIncluded: false, mgmtFee: 0,
+        contractFee: 40_000_000, moveIn: previous, contractEnd: next,
+        loan: { principal: 24_000_000, annualRate: 3, paymentDay: 25, startDate: `${current}-01` },
+      } })
+      expect(home.status()).toBe(200)
+      await other.goto(`${billsPage}?month=${current}`)
+      const monthTitle = `${Number(current.slice(5))}월 고정 지출`
+      const loan = other.getByRole('article').filter({ has: other.getByRole('heading', { name: '전세 대출 이자', exact: true }) })
+      const monthly = other.getByRole('article').filter({ has: other.getByRole('heading', { name: monthTitle, exact: true }) })
+      const recording = other.getByRole('article').filter({ has: other.getByRole('heading', { name: '고정 지출 기록하기', exact: true }) })
+      await expect(loan.getByRole('button', { name: '대출 정보 수정' })).toBeVisible()
+      await expect(loan).toContainText('60,000원')
+      await expect(monthly.getByLabel('조회 월')).toHaveValue(current)
+      await expect(recording).toBeVisible()
+      for (const width of [1280, 390]) {
+        await other.setViewportSize({ width, height: 900 })
+        const [loanBox, monthBox, recordingBox] = await Promise.all([
+          loan.boundingBox(), monthly.boundingBox(), recording.boundingBox(),
+        ])
+        if (!loanBox || !monthBox || !recordingBox) throw new Error('고정 지출의 카드 위치를 확인할 수 없어요.')
+        expect(loanBox.y + loanBox.height).toBeLessThan(monthBox.y)
+        expect(loanBox.x).toBeCloseTo(monthBox.x)
+        expect(loanBox.width).toBeCloseTo(monthBox.width)
+        if (width === 1280) {
+          expect(recordingBox.x).toBeGreaterThan(monthBox.x + monthBox.width)
+        } else {
+          expect(recordingBox.x).toBeCloseTo(monthBox.x)
+          expect(recordingBox.y).toBeGreaterThan(monthBox.y + monthBox.height)
+        }
+      }
     })
 
     await test.step('Spring 재시작 뒤 재로그인하고 동일 월 재요청에 금액·납부 상태가 보존되는지 확인한다', async () => {
