@@ -70,6 +70,7 @@ class MySqlIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
+    @Autowired com.zip.backend.bills.BillRepository bills;
 
     @Test
     void freshDatabaseInstallsSchemaAndDataAndCanMigrateAgain() throws SQLException {
@@ -91,6 +92,22 @@ class MySqlIntegrationTests {
             passwords.encode(UUID.randomUUID().toString()));
         legacy.update("INSERT INTO memo_folders (id, user_id, name) VALUES (600, 500, '기존 폴더')");
         legacy.update("INSERT INTO memos (id, user_id, folder_id, body) VALUES (700, 500, 600, '이전 메모')");
+        // V10: 예전 경고 · 운영 조치 알림(link_view 없음)이 내역 창으로 이어지고, 경고 알림은 경고 번호와 연결됨
+        legacy.update("INSERT INTO user_sanctions (id, user_id, sanction_type, reason, starts_at) VALUES (800, 500, 'WARNING', '도배', NOW())");
+        legacy.update("""
+            INSERT INTO notifications (id, user_id, noti_type, title, body, notify_at) VALUES
+            (900, 500, 'SYSTEM', '운영 정책 경고를 받았어요', '사유: 도배', NOW()),
+            (901, 500, 'SYSTEM', '운영 정책에 따라 내 글이 삭제됐어요', '「글」', NOW()),
+            (902, 500, 'SYSTEM', '문의에 답변이 등록됐어요', '답변', NOW())
+            """);
+        // V11: 리뷰가 남아 있는 예전 리뷰 신고는 작성자로 채우고, 이미 지워진 리뷰의 신고는 비워 둠
+        legacy.update("INSERT INTO users (id, login_id, password_hash, nickname) VALUES (501, 'legacy501', 'x', '신고 회원')");
+        legacy.update("INSERT INTO kakao_place_reviews (id, kakao_place_id, user_id, name, rating, body) VALUES (1000, '777', 500, '카페', 2, '별로')");
+        legacy.update("""
+            INSERT INTO place_review_reports (id, reporter_id, review_kind, review_id, place_key, place_name_snapshot, reason) VALUES
+            (1100, 501, 'KAKAO', 1000, 'kakao:777', '카페', 'ABUSE'),
+            (1101, 501, 'KAKAO', 1999, 'kakao:778', '지워진 곳', 'ABUSE')
+            """);
 
         assertThat(historyTableCount(legacy)).isZero();
         runMigration("baseline", LEGACY);
@@ -107,6 +124,10 @@ class MySqlIntegrationTests {
             FROM memos m JOIN memo_folders f ON f.id = m.folder_id JOIN users u ON u.id = m.user_id
             WHERE m.id = 700 AND f.id = 600 AND u.id = 500
             """, String.class)).isEqualTo("기존 회원/기존 폴더/이전 메모");
+        assertThat(legacy.queryForList("SELECT CONCAT(id, ':', COALESCE(link_view, '-'), ':', COALESCE(ref_id, '-')) FROM notifications ORDER BY id",
+            String.class)).containsExactly("900:sanctions:800", "901:sanctions:-", "902:-:-");
+        assertThat(legacy.queryForList("SELECT CONCAT(id, ':', COALESCE(target_user_id, '-')) FROM place_review_reports ORDER BY id", String.class))
+            .containsExactly("1100:500", "1101:-");
         assertReferenceData(legacy);
     }
 
@@ -282,6 +303,90 @@ class MySqlIntegrationTests {
             SELECT COUNT(*) FROM bill_payments p JOIN bill_items b ON b.id=p.bill_item_id JOIN users u ON u.id=b.user_id
             WHERE u.login_id='mysqldedup' AND p.period_ym=? AND p.deleted_at IS NULL
             """, Integer.class, month.toString())).isEqualTo(1);
+    }
+
+    /** V9 의 운영 인덱스가 Flyway 로 만들어짐 (사진 보기 · 업로드 정리 · 알림 목록 · 알림 보관 삭제 · 월세 알림 후보) */
+    @Test
+    void operationalIndexesAreInstalled() {
+        assertThat(jdbc.queryForList("""
+            SELECT CONCAT(table_name, '.', index_name, '.', seq_in_index, '.', column_name) FROM information_schema.statistics
+            WHERE table_schema = DATABASE() AND index_name IN ('idx_uploaded_files_storage_url', 'idx_uploaded_files_deleted_created',
+              'idx_notifications_user_deleted_notify', 'idx_notifications_notify_at', 'idx_rent_payments_due_date')
+            ORDER BY table_name, index_name, seq_in_index
+            """, String.class)).containsExactly(
+            "notifications.idx_notifications_notify_at.1.notify_at",
+            "notifications.idx_notifications_user_deleted_notify.1.user_id",
+            "notifications.idx_notifications_user_deleted_notify.2.deleted_at",
+            "notifications.idx_notifications_user_deleted_notify.3.notify_at",
+            "rent_payments.idx_rent_payments_due_date.1.due_date",
+            "uploaded_files.idx_uploaded_files_deleted_created.1.deleted_at",
+            "uploaded_files.idx_uploaded_files_deleted_created.2.created_at",
+            "uploaded_files.idx_uploaded_files_storage_url.1.storage_url");
+    }
+
+    /** 2026-12-02 에 바꾼 알림 · 자동 등록 조회가 MySQL 문법으로도 실행됨 (경고 확인 ↔ 알림 읽음, 자동 등록 후보) */
+    @Test
+    void warningNotificationReadStateAndAutoRegisterCandidatesRunOnMySql() throws Exception {
+        String owner = login("mysqlwarn");
+        Long userId = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlwarn'", Long.class);
+        jdbc.update("INSERT INTO user_sanctions (id, user_id, sanction_type, reason, starts_at) VALUES (9100, ?, 'WARNING', '도배', NOW())", userId);
+        jdbc.update("INSERT INTO user_sanctions (id, user_id, sanction_type, reason, starts_at) VALUES (9101, ?, 'WARNING', '욕설', NOW())", userId);
+        jdbc.update("""
+            INSERT INTO notifications (user_id, noti_type, title, body, link_view, ref_id, notify_at) VALUES
+            (?, 'SYSTEM', '운영 정책 경고를 받았어요', '사유: 도배', 'sanctions', 9100, NOW() - INTERVAL 1 MINUTE),
+            (?, 'SYSTEM', '운영 정책 경고를 받았어요', '사유: 욕설', 'sanctions', 9101, NOW() - INTERVAL 1 MINUTE)
+            """, userId, userId);
+        call(owner, post("/api/me/warnings/seen"), "{\"ids\":[\"9100\"]}").andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NOT NULL", Integer.class, userId)).isEqualTo(1);
+        call(owner, patch("/api/notifications/read"), "{\"ids\":[]}").andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_sanctions WHERE user_id = ? AND seen_at IS NULL", Integer.class, userId)).isZero();
+        call(owner, get("/api/notifications"), null).andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(0));
+
+        var month = YearMonth.now(ZoneId.of("Asia/Seoul"));
+        jdbc.update("INSERT INTO user_settings (user_id, rent_amount, rent_day) VALUES (?, 55, 15) ON DUPLICATE KEY UPDATE rent_amount = 55, rent_day = 15", userId);
+        jdbc.update("INSERT INTO home_contracts (user_id, contract_kind, billing_time_zone) VALUES (?, 'monthly', 'Asia/Seoul')", userId);
+        assertThat(bills.autoCandidates("Asia/Seoul", month)).contains(userId);
+        jdbc.update("INSERT INTO rent_payments (user_id, period_ym, amount, due_date) VALUES (?, ?, 550000, ?)", userId, month.toString(),
+            java.sql.Date.valueOf(month.atDay(15)));
+        assertThat(bills.autoCandidates("Asia/Seoul", month)).doesNotContain(userId);
+    }
+
+    /** 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰 (GET /api/me/moderated-content) 조회가 MySQL 문법으로도 실행됨 */
+    @Test
+    void moderatedContentRunsOnMySql() throws Exception {
+        String owner = login("mysqlmod");
+        Long userId = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlmod'", Long.class);
+        Long region = jdbc.queryForObject("SELECT MIN(id) FROM regions", Long.class);
+        jdbc.update("INSERT INTO posts (user_id, region_id, category, title, body, status, delete_reason) VALUES (?, ?, 'FREE', '숨긴 글', '본문', 'HIDDEN', '신고 처리로 숨김')",
+            userId, region);
+        Long postId = jdbc.queryForObject("SELECT id FROM posts WHERE user_id = ? AND title = '숨긴 글'", Long.class, userId);
+        jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason, status, handled_at) VALUES (?, 'POST', ?, 'ABUSE', 'HIDDEN', '2026-11-03 10:00:00')",
+            userId, postId);
+        jdbc.update("INSERT INTO place_review_reports (reporter_id, review_kind, review_id, target_user_id, place_key, place_name_snapshot, reason, status, handled_at) "
+            + "VALUES (?, 'KAKAO', 424242, ?, 'kakao:777', '카페', 'ABUSE', 'HIDDEN', '2026-11-04 10:00:00')", userId, userId);
+        call(owner, get("/api/me/moderated-content"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].type").value("REVIEW")).andExpect(jsonPath("$[0].text").value("별점만 남긴 리뷰"))
+            .andExpect(jsonPath("$[1].type").value("POST")).andExpect(jsonPath("$[1].postId").value(postId.toString()));
+    }
+
+    /** 검색의 표시 줄 제거(REGEXP_REPLACE + (?m))가 MySQL 8 ICU 정규식에서도 H2 와 같게 동작 */
+    @Test
+    void communitySearchIgnoresEditorMarkerLines() throws Exception {
+        String owner = login("mysqlsearch");
+        Long userId = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlsearch'", Long.class);
+        Long region = jdbc.queryForObject("SELECT MIN(id) FROM regions", Long.class);
+        jdbc.update("INSERT INTO posts (user_id, region_id, category, title, body) VALUES (?, ?, 'TIP', '꾸민 글', ?), (?, ?, 'FREE', '괄호 글', ?)",
+            userId, region, "[사진 1]\n[가운데 · 크게 · 인용]\n곰팡이 없애는 법\n[/가운데 · 크게 · 인용]\r\n[사진 2]",
+            userId, region, "본문에 [가운데] 정렬 질문");
+        for (String sort : List.of("latest", "relevance")) {
+            call(owner, get("/api/posts").param("q", "사진").param("sort", sort), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+            call(owner, get("/api/posts").param("q", "가운데").param("sort", sort), null)
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].title").value("괄호 글"));
+            call(owner, get("/api/posts").param("q", "없애는법").param("sort", sort), null)
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].title").value("꾸민 글"));
+        }
     }
 
     private int registerManagement(String owner, YearMonth month, String name, CountDownLatch start) throws Exception {

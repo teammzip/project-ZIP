@@ -186,6 +186,8 @@ class PlaceReviewIntegrationTests {
         call(patch("/api/admin/place-review-reports/{id}", reportId), admin, "{\"status\":\"HIDDEN\"}").andExpect(status().isNoContent());
         assertEquals(0, count("SELECT COUNT(*) FROM kakao_place_reviews"));
         assertEquals(1, count("SELECT COUNT(*) FROM notifications WHERE user_id = 1 AND noti_type = 'SYSTEM'"));
+        // 리뷰가 없어졌으니 누르면 받은 경고 · 정지 내역 창으로
+        assertEquals(1, count("SELECT COUNT(*) FROM notifications WHERE user_id = 1 AND link_view = 'sanctions' AND ref_id IS NULL"));
         call(get("/api/admin/place-review-reports"), admin, null).andExpect(jsonPath("$[0].status").value("HIDDEN"))
             .andExpect(jsonPath("$[0].review.deleted").value(true)).andExpect(jsonPath("$[0].review.text").value("나쁜 말"));
     }

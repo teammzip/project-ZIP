@@ -12,6 +12,8 @@ import { monthlyBillsOptions } from '../ledgerQueries'
 import { useLocalMonth } from '../useLocalMonth'
 import { useBillingTimeZone } from '../useBillingTimeZone'
 import { formatLocalTime, selectedMonth, validSelectableMonth } from '../monthlyPeriod'
+import { BREAKDOWN_ACCENT, BREAKDOWN_COLORS } from '../breakdown'
+import { CategoryBreakdown } from './CategoryBreakdown'
 import styles from './life.module.css'
 import { MonthlyBillEditor } from './MonthlyBillEditor'
 import { MonthlyBillActions } from './MonthlyBillActions'
@@ -40,17 +42,10 @@ export function MonthlyFixedExpense() {
   const housingIds = new Set(data?.housingItems?.map((item) => item.id) ?? [])
   const total = items.reduce((sum, b) => sum + b.amount, 0)
   const paid = items.filter((b) => b.paid).reduce((sum, b) => sum + b.amount, 0)
-  const palette = ['#6485df', '#68b6a0', '#d884aa', '#ef9b66', '#a28ad6', '#91a2b5']
+  const palette = BREAKDOWN_COLORS
   const grouped = new Map<string, number>()
   for (const bill of items) grouped.set(bill.tag, (grouped.get(bill.tag) ?? 0) + bill.amount)
   const categories = [...grouped].sort((a, b) => b[1] - a[1]).map(([name, amount], i) => ({ name, amount, color: palette[i % palette.length] }))
-  let offset = 0
-  const stops: string[] = []
-  for (const category of categories) {
-    const start = offset
-    offset += total > 0 ? category.amount / total * 100 : 0
-    stops.push(`${category.color} ${start}% ${offset}%`)
-  }
   const choose = (value: string) => {
     if (!validSelectableMonth(value, currentMonth)) return
     setSelection(value === currentMonth ? null : value)
@@ -73,21 +68,13 @@ export function MonthlyFixedExpense() {
           {!data.contractPeriod?.outside && (data.contractPeriod?.from || data.contractPeriod?.through) && <p className={common.note}>
             등록된 계약 기간 {data.contractPeriod.from ?? '시작 미정'} ~ {data.contractPeriod.through ?? '종료 미정'}
           </p>}
-          <div className={common.sumRow}>
-            <div><small>고정 지출 합계</small><b>{won(total)}</b></div>
-            <div><small>납부 완료</small><b>{won(paid)}</b></div>
-            <div><small>미납·예정</small><b>{won(total - paid)}</b></div>
-          </div>
+          {/* 세부내역: 총액 + 납부 상태 한 줄 + 분류별 비율 · 막대 (합계 칸 · 도넛 대신, 2026-12-02 시안) */}
+          <CategoryBreakdown label="고정 지출 세부내역" items={categories} accent={BREAKDOWN_ACCENT.fixed} meta={total > 0 ? `납부 완료 ${won(paid)} · 미납·예정 ${won(total - paid)}` : undefined} />
           {data.contractPeriod?.outside && <p className={common.note} role="status">
             선택한 {month}은 등록된 계약 기간({data.contractPeriod.from ?? '시작 미정'} ~ {data.contractPeriod.through ?? '종료 미정'}) 밖이므로 계약 비용의 자동 등록 대상에서 제외돼요. 월세·대출 이자의 예정 금액도 생성하지 않으며, 이미 저장된 내역은 표시해요. 계약 기간은 <a href="/my/settings" className={common.link}>내 집 정보</a>에서 확인해 주세요.
           </p>}
           {data.contractPeriod?.currentOutside && <p className={common.formError} role="status">현재 날짜가 계약 기간 밖이므로 고정 지출을 직접 등록하거나 수정할 수 없어요. 내 집 정보의 계약 기간을 확인해 주세요.</p>}
-          {total > 0 && <div className={styles.moneyDonutWrap}>
-            <div className={styles.moneyDonut} style={{ background: `conic-gradient(${stops.join(', ')})` }} role="img" aria-label={`고정 지출 합계 ${won(total)}`}>
-              <div className={styles.moneyDonutCenter}><small>총 지출</small><b>{won(total)}</b></div>
-            </div>
-            <ul className={styles.moneyLegend}>{categories.map((category) => <li key={category.name} style={{ '--c': category.color } as CSSProperties}>{category.name}<span>{Math.round(category.amount / total * 100)}% · {won(category.amount)}</span></li>)}</ul>
-          </div>}
+          {items.length > 0 && <h3 className={styles.recordsHead}>항목</h3>}
           {items.length ? <ul className={styles.fixedExpenseList} aria-label="선택 월 고정 지출">
             {items.map((bill) => {
               const isMonthlyContractCost = bill.id.startsWith('rent:') || (data.contractKind === 'monthly' && bill.homeManaged)

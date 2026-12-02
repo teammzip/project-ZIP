@@ -215,13 +215,15 @@
 }
 
 /* 분류 색 점이 붙은 칩 (style={{ '--c': 색 }}) */
+/* 색 점 + 이름 칩. 바탕 · 여백은 변수로 (브랜드 화면은 바탕 없이 점 + 글자만) */
 .dotChip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
+  padding: var(--dotchip-pad, 5px 11px);
   border-radius: 999px;
-  background: #f3f4f9;
+  background: var(--dotchip-bg, #f3f4f9);
+  color: var(--dotchip-color, inherit);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -236,7 +238,7 @@
 }
 
 .dotChipSmall {
-  padding: 2px 9px;
+  padding: var(--dotchip-pad, 2px 9px);
   font-size: 12px;
 }
 
@@ -295,25 +297,39 @@
 .sumRow {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 14px;
-  text-align: center;
+  gap: var(--sum-gap, 8px);
+  margin-bottom: var(--sum-space, 14px);
+  text-align: var(--sum-align, center);
 }
 
+/* 합계 줄은 변수로 모양을 바꿀 수 있어요 (기본값 = 회색 칸 3개). 브랜드 화면은 큰 숫자 + 세로 선 (styles/surface.module.css) */
 .sumRow > div {
-  padding: 10px 4px;
+  padding: var(--sum-pad, 10px 4px);
   border-radius: var(--radius-md);
-  background: #f7f8fc;
+  border-left: var(--sum-divider, 0);
+  background: var(--sum-bg, #f7f8fc);
+}
+
+/* 첫 칸: 왼쪽 선 없이 (기본값은 다른 칸과 같은 여백) */
+.sumRow > div:first-child {
+  border-left: 0;
+  padding-left: var(--sum-first-pad, 4px);
 }
 
 .sumRow small {
   display: block;
-  font-size: 11px;
-  color: var(--color-muted);
+  margin-bottom: var(--sum-label-space, 0);
+  font-size: var(--sum-label-size, 11px);
+  font-weight: var(--sum-label-weight, inherit);
+  color: var(--sum-label-color, var(--color-muted));
 }
 
 .sumRow b {
-  font-size: 15px;
+  font-size: var(--sum-num-size, 15px);
+  font-weight: var(--sum-num-weight, 700);
+  letter-spacing: var(--sum-num-spacing, normal);
+  font-variant-numeric: tabular-nums;
+  color: var(--sum-num-color, inherit);
 }
 
 /* 알림 한 줄 (알림 화면, 캘린더 아래 알림) */

@@ -106,6 +106,32 @@
 2026-11-29 `post_search_terms`를 추가했습니다(Flyway `V7__post_search_terms.sql`, `schema.sql` · 감사 기대값 `schema_expected.json` · 15/20번 감사 SQL 갱신). 검색어(정리한 40자 이내) · 날짜 · 횟수만 두고 회원 ID는 없습니다. 기본 키 `(term, searched_on)`에 `INSERT … ON DUPLICATE KEY UPDATE`로 더하고, 최근 7일 합계 순으로 읽으며, 30일 지난 행은 서버가 인기 검색어를 새로 만들 때 지웁니다(`searched_on` 인덱스). 같은 날 내가 쓴 글 목록(`postsByUser`)은 기존 `posts` 표를 회원 · 공개 상태로 읽어 표 변경이 없습니다. 검증: DB 정적 검사 8, Docker MySQL 8.0 컨테이너에서 Flyway 새 설치 · 업그레이드(`mysqlTest`) 4. 이 PC에는 MySQL 9.6이 없어 `run-isolated-mysql.cjs`는 돌리지 않았습니다. [인기 검색어 표](../../db/flyway/V7__post_search_terms.sql) · [서버 집계](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java) · [내 글 목록](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [인기 검색어](community-operations.md#동네-글과-조회-집계)
 
 
+## 자주 도는 조회의 인덱스 (V9)
+
+2026-12-02 Flyway `V9__operational_indexes.sql`과 `schema.sql`에 인덱스 다섯 개를 추가했습니다(데이터 변경 없음, `schema_expected.json` · 15/20번 감사 SQL 재생성). 각 조회의 WHERE · ORDER BY를 코드에서 확인하고 고른 열 순서입니다. 2026-11-29 성능 점검의 남은 일이었습니다. [성능 점검](project-status.md)
+
+| 인덱스 | 쓰는 조회 |
+| --- | --- |
+| `uploaded_files.idx_uploaded_files_storage_url (storage_url)` | 사진을 볼 때마다 `storage_url = ? AND deleted_at IS NULL`(`ProfileFileService.content`). `VARCHAR(500)` utf8mb4는 최대 2000바이트로 InnoDB 키 한도 3072바이트 안입니다. 같은 주소가 두 번 저장되지 않지만 기존 DB에 중복이 있을 수 있어 UNIQUE로 만들지 않았습니다. |
+| `uploaded_files.idx_uploaded_files_deleted_created (deleted_at, created_at)` | 1시간마다 쓰지 않은 업로드 정리 `deleted_at IS NULL AND created_at < ?` |
+| `notifications.idx_notifications_user_deleted_notify (user_id, deleted_at, notify_at)` | 1분마다 알림 목록 · 안 읽은 수 `user_id = ? AND deleted_at IS NULL AND notify_at <= ?`, `ORDER BY notify_at DESC`. 기존 `(user_id, read_at)`은 읽음 처리 · 생활 알림 조회가 계속 써서 남겼습니다. |
+| `notifications.idx_notifications_notify_at (notify_at)` | 6시간마다 보관 기간이 지난 알림 삭제 `notify_at < ?` |
+| `rent_payments.idx_rent_payments_due_date (due_date)` | 1분마다 월세 알림 후보 `paid_at IS NULL AND amount > 0 AND due_date BETWEEN ? AND ?`. 기존 UNIQUE `(user_id, period_ym)`은 회원별 조회만 받칩니다. |
+
+같은 날 `V10__sanction_notification_links.sql`은 데이터만 바꿉니다. 예전 운영 조치 알림의 비어 있던 `link_view`를 `sanctions`로 바꾸고 경고 알림의 `ref_id`를 경고 번호로 잇습니다([운영 조치 알림](community-operations.md#운영-조치-알림의-이동-화면)).
+
+검증: DB 정적 검사 8개, `mysqlTest`(`mysql:8.0.46`)에서 신규 설치의 인덱스 열 순서와 `V4` 기준 DB의 `V10` 데이터 변경을 확인했습니다. 격리 MySQL 9.6 검사(`run-isolated-mysql.cjs`)는 이 PC에 9.6이 없어 실행하지 않았습니다. [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## 장소 리뷰 신고의 작성자 (V11)
+
+2026-12-02 Flyway `V11__place_review_report_author.sql`과 `schema.sql`에 `place_review_reports.target_user_id BIGINT UNSIGNED NULL`(`review_id` 다음), 인덱스 `idx_place_review_reports_target_user (target_user_id, status)`, 외래 키 `fk_place_review_reports_target_user_id` → `users(id)` `ON DELETE SET NULL`을 추가했습니다(`schema_expected.json` · 15/20번 감사 SQL 재생성). 운영자가 신고된 리뷰를 지우면 리뷰 줄이 없어져, 회원의 받은 경고 · 정지 내역 창에 "운영자가 지운 내 리뷰"를 보여 줄 근거가 필요했습니다([운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰](community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)).
+
+- 새 신고: 서버가 실제 리뷰의 작성자를 넣습니다(`PlaceReviewRepository.insertReport`). 작성자가 먼저 지운 리뷰의 신고를 "삭제"로 처리하면 접수 중 신고의 값을 비웁니다.
+- 이전 신고: `review_kind = PLACE`는 `place_reviews.user_id`, `KAKAO`는 `kakao_place_reviews.user_id`에서 리뷰가 아직 남은 것만 채웁니다. V11 전에 신고됐고 이미 지워진 리뷰는 작성자를 알 수 없어 `NULL`로 남고 목록에 나오지 않습니다.
+- H2 테스트 표(`map-favorites-fixture.sql`)에도 칸을 추가했습니다.
+
+검증: DB 정적 검사 8개, `mysqlTest`(`mysql:8.0.46`)에서 `V4` 기준 DB의 V11 채우기(남은 리뷰는 작성자, 지워진 리뷰는 `NULL`)와 MySQL 조회를 확인했습니다. 격리 MySQL 9.6 검사는 실행하지 않았습니다. [V11](../../db/flyway/V11__place_review_report_author.sql) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
 ## DB 검증 결과
 
 `b20bc2c` 기준 작업 트리에 [Testcontainers MySQL 검사](../../db/tests/README.md#testcontainers-통합-검사)를 추가했습니다. PR의 `mysql` 작업은 배포용과 동일한 Flyway 실행 코드로 신규 설치·재실행, `V4` 기준 등록과 데이터 보존, 불완전한 DB의 거절을 검사합니다. 동일한 컨테이너의 신규 DB에 Spring API를 연결해 메모 폴더 JPA와 JDBC 연결 해제까지 확인합니다. [Gradle 작업](../../backend/build.gradle) · [PR 검사](../../.github/workflows/test.yml) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)

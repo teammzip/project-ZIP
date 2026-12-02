@@ -65,8 +65,14 @@
 }
 
 .paymentCard {
-  margin-top: 16px;
-  border: 1px solid var(--color-line);
+  /* 체크리스트 안 묶음: 상자 안 상자 대신 선으로 나눈 구역 */
+  --card-pad: 18px 0 4px;
+  --card-radius: 0;
+  --card-border: 0;
+  --card-title-size: 17px;
+  --card-head-space: 6px;
+  margin-top: 8px;
+  border-top: 1px solid var(--b-line, var(--color-line));
 }
 
 .fixedSum {
@@ -238,24 +244,28 @@
   border-bottom: 0;
 }
 
+/* 날짜: 회색 상자 없이 큰 숫자 + 작은 월 (가계부 목록) */
 .moneyDate {
   display: grid;
   place-items: center;
   flex: none;
-  width: 42px;
+  width: 40px;
   height: 46px;
-  border-radius: 12px;
-  background: #f3f4f9;
   line-height: 1.15;
 }
 
 .moneyDate b {
-  font-size: 17px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--b-ink, inherit);
 }
 
 .moneyDate small {
   font-size: 11px;
-  color: var(--color-muted);
+  font-weight: 600;
+  color: var(--b-faint, var(--color-muted));
 }
 
 .moneyInfo {
@@ -286,41 +296,44 @@
 }
 
 .search {
-  margin: 12px 0 4px;
+  margin: 14px 0 6px;
 }
 
 .evList {
   display: grid;
-  gap: 8px;
 }
 
 .ev {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: #f7f8fc;
+  gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--b-line, var(--color-line));
 }
 
 .evWhen {
   min-width: 62px;
-  font-size: 11px;
-  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--b-faint, var(--color-muted));
   white-space: nowrap;
 }
 
 .evName {
   flex: 1;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--b-ink, var(--color-text));
   word-break: break-all;
 }
 
 .evEdit {
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 4px 9px;
+  border-radius: 7px;
   font-size: 12px;
-  color: var(--color-muted);
+  font-weight: 600;
+  color: var(--b-faint, var(--color-muted));
 }
 
 .evEdit:hover {
@@ -336,7 +349,11 @@
 /* 쓰레기 배출: 읽기 전용 정기 일정 */
 .evTrash {
   flex-wrap: wrap;
-  background: #fff6f8;
+  background: var(--b-soft, #f7f8fc);
+  border-radius: 10px;
+  border-bottom-color: transparent;
+  margin: 4px 0;
+  padding-inline: 10px;
 }
 
 .evDetail {
@@ -433,8 +450,8 @@
 .nextTag {
   padding: 3px 10px;
   border-radius: 999px;
-  background: #ece9ff;
-  color: var(--color-purple);
+  background: var(--b-sky, #eef4fd);
+  color: var(--b-blue, var(--color-primary));
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -473,11 +490,11 @@
 
 .addToggle {
   width: 100%;
-  margin-top: 8px;
+  margin-top: 12px;
   padding: 12px;
-  border: 1px dashed #cfd4e3;
-  border-radius: var(--radius-md);
-  color: var(--color-muted);
+  border: 1px dashed var(--b-line, #cfd4e3);
+  border-radius: 12px;
+  color: var(--b-sub, var(--color-muted));
   font-size: 14px;
   font-weight: 600;
 }
@@ -509,8 +526,8 @@
   display: inline-block;
   padding: 1px 7px;
   border-radius: 999px;
-  background: #eaf2ff;
-  color: var(--color-primary);
+  background: var(--b-soft, #f4f6fa);
+  color: var(--b-sub, var(--color-muted));
   font-size: 11px;
   font-weight: 700;
   font-style: normal;
@@ -548,79 +565,15 @@
   color: var(--color-primary);
 }
 
-/* 수입 · 기타 지출: 분류별 비율 원형 그래프 (MoneyLog.tsx) */
-.moneyDonutWrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  margin: 6px 0 14px;
-}
 
-.moneyDonut {
-  position: relative;
-  flex: none;
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-}
 
-.moneyDonut::after {
-  content: '';
-  position: absolute;
-  inset: 26px;
-  border-radius: 50%;
-  background: var(--color-card);
-}
 
-.moneyDonutCenter {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: grid;
-  place-content: center;
-  padding: 0 30px;
-  text-align: center;
-}
 
-.moneyDonutCenter small {
-  font-size: 11px;
-  color: var(--color-muted);
-}
 
-.moneyDonutCenter b {
-  font-size: 15px;
-  word-break: keep-all;
-}
 
-.moneyLegend {
-  display: grid;
-  flex: 1;
-  gap: 9px;
-  min-width: 170px;
-  font-size: 13px;
-}
 
-.moneyLegend li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
-.moneyLegend li::before {
-  content: '';
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--c);
-}
 
-.moneyLegend span {
-  margin-left: auto;
-  color: var(--color-muted);
-}
 
 /* 수입 · 지출 빠른 기록 (MoneyLog.tsx): 금액 크게 · 종류 칩 · 날짜 · 메모 칸 · 꽉 찬 기록하기
  * 모바일: 그래프 아래 "+ ○○ 기록하기" → 그 자리에 펼침(.quickInline) / PC: 오른쪽 카드(.quickPanel) */
@@ -672,12 +625,12 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding-bottom: 6px;
-  border-bottom: 2px solid var(--color-line);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--b-line, var(--color-line));
 }
 
 .quickAmount:focus-within {
-  border-bottom-color: var(--color-primary);
+  border-bottom-color: var(--b-ink, var(--color-text));
 }
 
 .quickAmount input {
@@ -688,17 +641,19 @@
   background: none;
   font-size: 30px;
   font-weight: 800;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--b-ink, var(--color-text));
 }
 
 .quickAmount input::placeholder {
-  color: #c9cdd6;
+  color: var(--b-ghost, #c9cdd6);
 }
 
 .quickAmount span {
   font-size: 18px;
   font-weight: 700;
-  color: var(--color-muted);
+  color: var(--b-faint, var(--color-muted));
 }
 
 .quickCats {
@@ -714,19 +669,20 @@
 
 .quickCat {
   flex: none;
-  padding: 7px 13px;
-  border: 1px solid var(--color-line);
+  padding: 7px 14px;
+  border: 1px solid var(--b-line, var(--color-line));
   border-radius: 999px;
+  background: #fff;
   font-size: 13px;
   font-weight: 600;
-  color: #4b5263;
+  color: var(--b-sub, #4b5263);
 }
 
 .quickCat.on {
-  border-color: var(--c);
-  background: color-mix(in srgb, var(--c) 14%, #fff);
-  color: var(--color-text);
-  font-weight: 800;
+  border-color: var(--b-ink, var(--color-text));
+  background: var(--b-ink, var(--color-text));
+  color: #fff;
+  font-weight: 700;
 }
 
 .quickFields {
@@ -740,22 +696,22 @@
   display: grid;
   gap: 2px;
   min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: #f8f9fc;
+  padding: 10px 14px;
+  border: 1px solid var(--b-line, var(--color-line));
+  border-radius: 14px;
+  background: #fff;
   text-align: left;
 }
 
 .quickField:focus-within {
-  border-color: var(--color-primary);
+  border-color: var(--b-ink, var(--color-text));
   background: #fff;
 }
 
 .quickField span {
   font-size: 11px;
-  font-weight: 600;
-  color: var(--color-muted);
+  font-weight: 700;
+  color: var(--b-faint, var(--color-muted));
 }
 
 .quickField b,
@@ -777,7 +733,7 @@
 }
 
 .quickAdd {
-  color: var(--color-primary);
+  color: var(--b-blue, var(--color-primary));
 }
 
 /* 날짜를 직접 입력하거나 달력 아이콘으로 선택할 수 있는 기본 입력 */
@@ -814,7 +770,7 @@
 }
 
 .quickPanel .quickAmount input {
-  font-size: 32px;
+  font-size: 40px;
 }
 
 @media (min-width: 901px) {
@@ -849,3 +805,13 @@
 .fixedExpenseDetails { margin-top: 14px; color: var(--color-muted); font-size: 12px; }
 .fixedExpenseDetails > summary { cursor: pointer; }
 .monthlyEditor .quickCat { --c: var(--color-primary); }
+
+/* 세부내역 아래 기록 목록 제목 */
+.recordsHead {
+  margin: 18px 0 4px;
+  padding-top: 18px;
+  border-top: 1px solid var(--b-line, var(--color-line));
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--b-ink, var(--color-text));
+}

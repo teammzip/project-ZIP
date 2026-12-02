@@ -67,6 +67,15 @@ export function SettingsPage() {
     }
     setSearchParams(next, { replace: true })
   }
+  // 알림(경고 · 운영 조치)에서 /my/settings?sheet=sanctions 로 들어오면 내역 창을 바로 열어요
+  const sanctionsOpen = sheet === 'sanctions' || searchParams.get('sheet') === 'sanctions'
+  const closeSanctions = () => {
+    setSheet(null)
+    if (!searchParams.has('sheet')) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('sheet')
+    setSearchParams(next, { replace: true })
+  }
   const [toast, setToast] = useState('')
   const name = user?.nickname ?? '자취생'
   // 받은 경고 · 정지가 있으면 계정 · 설정에 내역 줄을 보여 줌
@@ -238,7 +247,7 @@ export function SettingsPage() {
         </p>
       </Modal>
 
-      <SanctionHistoryDialog nick={user?.nickname} open={sheet === 'sanctions'} onClose={close} />
+      <SanctionHistoryDialog nick={user?.nickname} open={sanctionsOpen} onClose={closeSanctions} />
 
 
       <RegionVerifyDialog open={sheet === 'verify'} onClose={close} onVerified={() => notify('동네 인증을 마쳤어요.')} />

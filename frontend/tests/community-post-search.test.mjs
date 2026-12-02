@@ -14,7 +14,7 @@ function load(file, dependencies = {}) {
   return exports
 }
 
-const { searchLocalPosts, suggestLocalPostQuery } = load('postSearch', { './types': load('types') })
+const { searchLocalPosts, suggestLocalPostQuery } = load('postSearch', { './types': load('types'), './postBody': load('postBody') })
 const post = (id, title, body) => ({ id, title, body, ts: id })
 const ids = (posts, query, sort = 'relevance') => Array.from(searchLocalPosts(posts, query, sort), ({ id }) => id)
 
@@ -70,4 +70,15 @@ test('같은 범위에 실제 결과가 있고 한 자모 차이 후보가 하�
   assert.equal(suggestLocalPostQuery(posts, '개포동'), undefined)
   const both = [post(3, '동네 세탁방', '운영 시간을 알려드려요.'), post(4, '세탁망 고르는 법', '옷 크기를 기준으로 골라요.')]
   assert.equal(suggestLocalPostQuery(both, '세탁빵'), undefined)
+})
+
+test('사진 · 문단 모양 표시 줄은 검색하지 않고 줄 중간의 괄호 글자와 표시 안의 글은 찾는다', () => {
+  const posts = [
+    post(1, '꾸민 글', '[사진 1]\n[가운데 · 크게 · 인용]\n곰팡이 없애는 법\n[/가운데 · 크게 · 인용]\n[사진 2]'),
+    post(2, '괄호 글', '본문에 [가운데] 정렬 질문 · 사진 크게 보기'),
+  ]
+  for (const query of ['사진', '가운데', '크게']) assert.deepEqual(ids(posts, query), [2])
+  assert.deepEqual(ids(posts, '인용'), [])
+  assert.deepEqual(ids(posts, '없애는법'), [1])
+  assert.deepEqual(ids(posts, '곰팡이 없애는'), [1])
 })

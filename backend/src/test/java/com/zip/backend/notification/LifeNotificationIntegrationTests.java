@@ -104,7 +104,9 @@ class LifeNotificationIntegrationTests {
             VALUES (1,'RENT','기존 월세 알림',?,TIMESTAMP '2020-01-01 07:00:00')
             ""","budget:"+today);
         assertEquals(List.of("기존 월세 알림"), titles());
-        jdbc.update("UPDATE rent_payments SET paid_at=CURRENT_TIMESTAMP WHERE user_id=1");
+        // 목록 조회는 월세 알림을 정리하지 않고, 납부 처리가 정리함
+        mvc.perform(put("/api/bills/monthly/{id}/payment", "rent:" + month).param("month", month).param("timeZone", "Asia/Seoul")
+            .header("Authorization", "Bearer " + token).contentType("application/json").content("{\"paid\":true}")).andExpect(status().isNoContent());
         notis().andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.unreadCount").value(0));
         assertEquals(1, rows("RENT"), "숨긴 알림도 같은 달의 발송 이력에 남음");
     }

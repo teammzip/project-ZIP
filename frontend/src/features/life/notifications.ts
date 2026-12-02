@@ -27,9 +27,11 @@ const KEY = ['notifications'] as const
 const SERVER = 's'
 const ICONS: Record<ServerNoti['type'], string> = { EVENT: '📌', TRASH: '♻️', RENT: '💸', BILL: '🧾', COMMUNITY: '💬', SYSTEM: '📢' }
 
-/** 일정은 알림의 날짜, 월세는 납부 대상 월, 공지는 공지 번호로 이동해요. */
-const linkTo = (n: ServerNoti) =>
-  n.link === 'community' ? (n.refId ? `/community?post=${n.refId}` : '/community')
+/** 일정은 알림의 날짜, 월세는 납부 대상 월, 공지는 공지 번호로 이동해요.
+ * sanctions(경고 · 운영자가 지우거나 숨긴 글 · 리뷰)는 내 정보의 "받은 경고 · 정지 내역" 창을 열어요. */
+export const linkTo = (n: Pick<ServerNoti, 'type' | 'link' | 'refId'>) =>
+  n.link === 'sanctions' ? '/my/settings?sheet=sanctions'
+  : n.link === 'community' ? (n.refId ? `/community?post=${n.refId}` : '/community')
   : n.link === 'support' ? `/my/settings/support${n.refId ? `/${n.refId}` : ''}`
   : n.link === 'notice' ? `/my/settings/notices${n.refId ? `/${n.refId}` : ''}`
   : n.type === 'EVENT' && n.link && /^calendar:\d{4}-\d{2}-\d{2}$/.test(n.link)
@@ -41,6 +43,18 @@ const linkTo = (n: ServerNoti) =>
   : undefined
 
 const serverId = (id: string) => (id.startsWith(SERVER) ? id.slice(SERVER.length) : null)
+
+/** 읽음 처리한 알림 중 경고 알림(link = sanctions, refId = 경고 번호)의 경고 번호. ids 가 null 이면 전부 */
+export const warningRefs = (items: Array<Pick<ServerNoti, 'id' | 'link' | 'refId'>>, ids: string[] | null) =>
+  new Set(items.filter((n) => n.link === 'sanctions' && n.refId && (ids === null || ids.includes(n.id))).map((n) => n.refId as string))
+
+/** 서버는 경고 알림을 읽으면 그 경고도 확인한 것으로 저장해요. 이 화면의 경고 안내 창도 바로 닫히게 로그인 정보에서 빼요 */
+function forgetSeenWarnings(refs: Set<string>) {
+  if (!refs.size) return
+  const { user, updateUser } = useAuthStore.getState()
+  const unseen = user?.unseenWarnings ?? []
+  if (user && unseen.some((w) => refs.has(w.id))) updateUser({ ...user, unseenWarnings: unseen.filter((w) => !refs.has(w.id)) })
+}
 
 function useServerNotis() {
   const userId = useAuthStore((s) => s.user?.id)
@@ -94,12 +108,14 @@ export function useNotiActions() {
     local: ids.filter((id) => !serverId(id)),
   })
   const refresh = () => client.invalidateQueries({ queryKey: KEY })
+  const cached = () => client.getQueriesData<{ items: ServerNoti[] }>({ queryKey: KEY }).flatMap(([, data]) => data?.items ?? [])
   return {
     markRead: async (ids: string[]) => {
       const { remote, local } = split(ids)
       if (local.length) markLocal(local)
       if (remote.length) {
         await apiClient.patch('/notifications/read', { ids: remote })
+        forgetSeenWarnings(warningRefs(cached(), remote))
         await refresh()
       }
     },
@@ -109,6 +125,7 @@ export function useNotiActions() {
       if (local.length) markLocal(local)
       if (!isMockApi) {
         await apiClient.patch('/notifications/read', { ids: [] })
+        forgetSeenWarnings(warningRefs(cached(), null))
         await refresh()
       }
     },

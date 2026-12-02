@@ -46,14 +46,23 @@
 
 | 종류 | 생성 시점과 표시 |
 | --- | --- |
-| 일정·기념일 | 알림 목록 조회 시 오늘부터 3일 뒤까지 갱신합니다. 일정이 바뀌거나 완료되면 관련 미확인 알림을 갱신하거나 정리합니다. 반복 기념일은 발생 날짜별로 구분합니다. [일정 알림](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java) |
+| 일정·기념일 | 알림 목록 조회 시 오늘부터 3일 뒤까지 갱신합니다. 2026-12-02부터 먼저 잠그지 않고 비교만 해서 바꿀 것이 없으면 쓰지 않습니다([조회 부하 줄이기](#알림-목록-조회-부하-줄이기)). 일정이 바뀌거나 완료되면 관련 미확인 알림을 갱신하거나 정리합니다. 반복 기념일은 발생 날짜별로 구분합니다. [일정 알림](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java) |
 | 월세·배출일 | [월세 알림](fixed-expenses.md#월세-알림). 배출일 알림은 2026-11-28에 없앴습니다([배출일 알림](trash-schedules.md#배출일-알림)). 배출표 조회는 내 집 주소로 시·군·구를 먼저 찾고 회원 주소를 다음으로 확인합니다. 가입 시 주소 입력은 선택입니다. 두 주소 모두 시·군·구를 확인할 수 없으면 배출표 화면에 주소 안내를 표시합니다. [회원가입 주소 계약](../../frontend/API.md#회원가입) · [회원 주소 변경 계약](../../frontend/API.md#회원-주소-변경) · [배출표 조회와 안내](trash-schedules.md) |
-| 댓글·운영 | 댓글·답글, 관리 조치, 문의 답변, 공지 등 해당 동작에서 생성합니다. [커뮤니티와 운영](community-operations.md) · [알림 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) |
+| 댓글·운영 | 댓글·답글, 관리 조치, 문의 답변, 공지 등 해당 동작에서 생성합니다. 2026-12-02부터 경고 · 지운 글 · 숨긴 글 · 지운 장소 리뷰 알림은 받은 경고 · 정지 내역 창으로, 숨긴 댓글 알림은 글로 이동합니다([운영 조치 알림](community-operations.md#운영-조치-알림의-이동-화면)). [커뮤니티와 운영](community-operations.md) · [알림 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) |
 
 `GET /api/notifications`는 본인 알림을 `status`(`all`, `unread`, `read`)로 필터링하고 `{ items, unreadCount }`를 반환합니다. `PATCH /api/notifications/read`는 `{ ids }` 본문을 받고 빈 배열이면 전체를 읽음 처리합니다. `DELETE /api/notifications`는 `ids` 쿼리로 지정한 읽은 알림을 삭제합니다. 읽은 알림은 알림 전체 보기에서 확인할 수 있습니다. [알림 API 계약](../../frontend/API.md#6-알림-) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java)
 
-2026-11-29 **앱 안 알림 정리**(사용자 결정: 휴대폰 푸시는 HTTPS 배포 뒤로 미룸, 알림 받기를 끄면 경고 · 문의 답변까지 지금처럼 모두 막음). 알림 숫자를 한 값(`badge`)으로 모아 종 · 메뉴 · 마이페이지 탭 · 알림함 머리가 같은 숫자를 보이고, 알림 받기를 끄면 어디서나 0입니다(그전에는 빨간 점만 숨고 숫자는 보였음). '모두 읽음'은 받은 100개가 아니라 내 알림 전부를 읽음 처리합니다(`ids: []`). 다른 앱을 보다 돌아오거나 알림 받기를 바꾸면 바로 다시 받습니다. 홈 알림 칸의 '닫기'는 읽음 처리이고(그전에는 이 브라우저에서 그날만 숨김), 갈 곳이 있는 알림은 내용을 누르면 그 화면으로 갑니다. 설정의 안내 문구는 실제 범위(일정 · 월세 · 댓글 · 공지 · 문의 답변)로 고쳤습니다. 가짜 API 모드는 서버에서 없앤 배출 알림을 빼고 알림을 끄면 만들지 않습니다. 서버는 전세로 바꿔 그 달 미납 월세 기록이 지워지면 안 읽은 월세 알림도 정리합니다. 남은 일: 링크 없는 운영 알림(글 숨김 · 경고 등)은 눌러도 이동하지 않고, 경고는 경고 창과 알림의 읽음이 따로입니다. 월세 금액만 바꾸면 이미 보낸 알림의 금액은 그대로입니다. [알림 훅](../../frontend/src/features/life/notifications.ts) · [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) · [월세 알림 정리](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [테스트](../../backend/src/test/java/com/zip/backend/notification/RentReminderTests.java)
+2026-11-29 **앱 안 알림 정리**(사용자 결정: 휴대폰 푸시는 HTTPS 배포 뒤로 미룸, 알림 받기를 끄면 경고 · 문의 답변까지 지금처럼 모두 막음). 알림 숫자를 한 값(`badge`)으로 모아 종 · 메뉴 · 마이페이지 탭 · 알림함 머리가 같은 숫자를 보이고, 알림 받기를 끄면 어디서나 0입니다(그전에는 빨간 점만 숨고 숫자는 보였음). '모두 읽음'은 받은 100개가 아니라 내 알림 전부를 읽음 처리합니다(`ids: []`). 다른 앱을 보다 돌아오거나 알림 받기를 바꾸면 바로 다시 받습니다. 홈 알림 칸의 '닫기'는 읽음 처리이고(그전에는 이 브라우저에서 그날만 숨김), 갈 곳이 있는 알림은 내용을 누르면 그 화면으로 갑니다. 설정의 안내 문구는 실제 범위(일정 · 월세 · 댓글 · 공지 · 문의 답변)로 고쳤습니다. 가짜 API 모드는 서버에서 없앤 배출 알림을 빼고 알림을 끄면 만들지 않습니다. 서버는 전세로 바꿔 그 달 미납 월세 기록이 지워지면 안 읽은 월세 알림도 정리합니다. 남은 일(당시): 링크 없는 운영 알림(글 숨김 · 경고 등)은 눌러도 이동하지 않고, 경고는 경고 창과 알림의 읽음이 따로입니다. 월세 금액만 바꾸면 이미 보낸 알림의 금액은 그대로입니다. → 2026-12-02 해결: [운영 조치 알림](community-operations.md#운영-조치-알림의-이동-화면) · [월세 알림 내용 갱신](fixed-expenses.md#월세-알림). [알림 훅](../../frontend/src/features/life/notifications.ts) · [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) · [월세 알림 정리](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [테스트](../../backend/src/test/java/com/zip/backend/notification/RentReminderTests.java)
 
+
+### 알림 목록 조회 부하 줄이기
+
+화면은 `GET /api/notifications`를 1분마다 부릅니다. 2026-12-01까지는 부를 때마다 회원 행을 잠그고 일정 알림을 맞춘 뒤 월세 알림 정리 UPDATE를 했습니다. 2026-12-02부터는 다음과 같습니다. [알림 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) · [일정 알림](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java)
+
+- 일정 알림은 먼저 잠그지 않고 알림 설정 · 3일 안 일정 · 기존 일정 알림을 읽어 만들 것 · 고칠 것 · 지울 것을 계산합니다. 하나도 없으면 쓰지 않고 끝냅니다. 있으면 새 트랜잭션에서 회원 행을 먼저 잠그고 다시 계산해 저장하므로 동시 요청이 같은 알림을 두 번 만들지 않습니다(MySQL REPEATABLE READ에서 잠금이 첫 조회여야 앞 요청이 만든 행을 봄). 그래서 목록 메서드는 트랜잭션 밖이고, 목록과 안 읽은 수는 그 뒤 같은 읽기 전용 트랜잭션에서 읽습니다.
+- 메모리 표시(회원별 "오늘 이미 맞춤")로 읽기까지 건너뛰는 방법은 쓰지 않았습니다. 일정 · 알림 설정이 바뀌는 모든 경로에서 표시를 지워야 하고, 서버가 여러 대이거나 DB를 직접 고치면 틀어지기 때문입니다. 남은 비용은 회원별 인덱스 조회 세 번입니다.
+- 낸 달 · 기록이 없어진 달의 월세 알림 정리는 목록 조회에서 빼고 월세 납부 처리(`PUT /api/bills/monthly/rent:…/payment`, 납부로 바꿀 때)와 내 집 정보 저장(`PUT /api/me/home-info`) 때 같은 트랜잭션에서 합니다. 월세 기록이 바뀌는 곳은 이 두 경로뿐입니다(`rent_payments`의 UPDATE · DELETE 확인). [월세 알림](fixed-expenses.md#월세-알림)
+- 검증: 기존 일정 알림 테스트(직접 DB를 바꾼 뒤의 갱신 · 삭제 포함)가 그대로 통과하고, 월세 정리 테스트는 납부 API를 거치도록 바꿨습니다. [일정 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java)
 
 ### 알림 목록 응답 DTO 검토
 

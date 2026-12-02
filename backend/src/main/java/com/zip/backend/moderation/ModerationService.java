@@ -4,12 +4,14 @@ import com.zip.backend.common.ApiException;
 import com.zip.backend.moderation.ModerationResponse.AdminSanction;
 import com.zip.backend.moderation.ModerationResponse.Member;
 import com.zip.backend.moderation.ModerationResponse.MemberPage;
+import com.zip.backend.moderation.ModerationResponse.ModeratedContent;
 import com.zip.backend.moderation.ModerationResponse.PersonalSanction;
 import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ModerationService {
     static final int PAGE_SIZE = 50;
+    /** 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰는 최근 50개까지 */
+    static final int MODERATED_LIMIT = 50;
     private static final Set<String> MEMBER_STATES = Set.of("ACTIVE", "SUSPENDED", "TEMPORARY", "PERMANENT");
     private static final Set<Integer> SUSPEND_DAYS = Set.of(1, 3, 5, 10);
     private static final Set<String> SORTS = Set.of("activity", "bans", "warns", "joined");
@@ -108,6 +112,21 @@ public class ModerationService {
         )).toList();
     }
 
+    /** 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰 (최근 것이 위로, 50개까지). 본인이 지운 것은 빼요 */
+    public List<ModeratedContent> myModeratedContent(long userId) {
+        var rows = new ArrayList<ModerationRepository.ModeratedRow>();
+        rows.addAll(repository.moderatedPosts(userId, MODERATED_LIMIT));
+        rows.addAll(repository.moderatedComments(userId, MODERATED_LIMIT));
+        rows.addAll(repository.moderatedReviews(userId, MODERATED_LIMIT));
+        return rows.stream()
+            .sorted(Comparator.comparing(ModerationRepository.ModeratedRow::at, Comparator.nullsLast(Comparator.reverseOrder())))
+            .limit(MODERATED_LIMIT)
+            .map(r -> new ModeratedContent(r.type(), r.status(), r.text() == null ? "" : r.text(), r.placeName(),
+                r.postId() == null ? null : Long.toString(r.postId()), r.postVisible(),
+                r.reason() == null || r.reason().isBlank() ? null : r.reason(), r.at() == null ? null : r.at().toString()))
+            .toList();
+    }
+
     /** 내 경고 확인 (경고 안내 창의 "확인했어요") */
     @Transactional
     public void markWarningsSeen(long userId, List<String> ids) {
@@ -118,7 +137,10 @@ public class ModerationService {
             if (value == null || !ID.matcher(value).matches()) throw new ApiException(400, "경고 번호를 확인해 주세요.");
             parsed.add(Long.parseLong(value));
         }
-        repository.markWarningsSeen(userId, parsed, clock.instant());
+        var now = clock.instant();
+        repository.markWarningsSeen(userId, parsed, now);
+        // 경고 안내 창에서 확인하면 같은 경고의 알림도 읽음
+        notifications.markWarningNotificationsRead(userId, parsed, now);
     }
 
     public record SanctionInput(String type, Integer days, String reason) {}
@@ -143,10 +165,12 @@ public class ModerationService {
         // MySQL DATETIME 은 초 아래를 반올림해서, 그대로 넣으면 시작 시각이 최대 0.5초 미래가 돼 "아직 정지 전"으로 보임 → 초 단위로 내림
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var ends = valid.days() == null ? null : now.plus(Duration.ofDays(valid.days()));
-        repository.insertSanction(userId, valid.type(), valid.reason(), now, ends, adminId);
+        long sanctionId = repository.insertSanction(userId, valid.type(), valid.reason(), now, ends, adminId);
         if (!valid.type().equals("WARNING")) repository.setStatus(userId, "SUSPENDED");
-        // 경고는 알림에도 남김 (정지는 로그인 자체가 막히고 로그인 화면에서 안내)
-        else notifications.send(userId, adminId, NotificationService.SYSTEM, "운영 정책 경고를 받았어요", "사유: " + valid.reason(), null, null);
+        // 경고는 알림에도 남김 (정지는 로그인 자체가 막히고 로그인 화면에서 안내).
+        // 누르면 받은 경고 · 정지 내역 창, ref_id = 경고 번호로 경고 안내 창의 확인과 알림 읽음을 서로 맞춤
+        else notifications.send(userId, adminId, NotificationService.SYSTEM, "운영 정책 경고를 받았어요", "사유: " + valid.reason(),
+            NotificationService.SANCTIONS, sanctionId);
     }
 
     /** 기간 정지의 날 수 (경고 · 영구 정지는 null) */

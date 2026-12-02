@@ -262,14 +262,15 @@ public class PlaceReviewRepository {
             rs.getString("body"), rs.getString("place_name")), reviewId, target.value()).stream().findFirst();
     }
 
-    /** 같은 사람이 같은 리뷰를 또 신고하면 DuplicateKeyException (uk_place_review_reports_reporter_target) */
-    public void insertReport(long reporterId, Target target, long reviewId, String placeName, String reason, String detail,
+    /** 같은 사람이 같은 리뷰를 또 신고하면 DuplicateKeyException (uk_place_review_reports_reporter_target).
+     * targetUserId = 리뷰 쓴 회원 (리뷰가 지워진 뒤에도 내 정보의 "운영자가 지운 내 리뷰"에 보이도록) */
+    public void insertReport(long reporterId, Target target, long reviewId, long targetUserId, String placeName, String reason, String detail,
         String authorSnapshot, String textSnapshot, int ratingSnapshot) {
         jdbc.update("""
-            INSERT INTO place_review_reports (reporter_id, review_kind, review_id, place_key, place_name_snapshot, reason, detail,
+            INSERT INTO place_review_reports (reporter_id, review_kind, review_id, target_user_id, place_key, place_name_snapshot, reason, detail,
               target_author_snapshot, target_text_snapshot, target_rating_snapshot)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, reporterId, target.kind(), reviewId, target.key(), placeName, reason, detail, authorSnapshot, textSnapshot, ratingSnapshot);
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, reporterId, target.kind(), reviewId, targetUserId, target.key(), placeName, reason, detail, authorSnapshot, textSnapshot, ratingSnapshot);
     }
 
     public record AdminReportRow(long id, String kind, long reviewId, String placeKey, String placeName, String author, String text, Integer rating,
@@ -326,6 +327,11 @@ public class PlaceReviewRepository {
         }
         jdbc.update("DELETE FROM place_reviews WHERE id = ?", reviewId);
         if (placeId != null) refreshPlaceRating(Target.place(placeId));
+    }
+
+    /** 작성자가 먼저 지운 리뷰의 접수 중 신고: 운영자가 지운 게 아니니 작성자 연결을 끊음 (운영자가 지운 내 리뷰 목록에서 빠짐) */
+    public void detachReportAuthor(String kind, long reviewId) {
+        jdbc.update("UPDATE place_review_reports SET target_user_id = NULL WHERE review_kind = ? AND review_id = ? AND status = 'RECEIVED'", kind, reviewId);
     }
 
     /** 이 리뷰에 들어온 접수 중 신고 전부 처리. 바뀐 줄 수 */

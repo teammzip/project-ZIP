@@ -121,10 +121,18 @@ public class ModerationRepository {
         jdbc.queryForList("SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, userId);
     }
 
-    public void insertSanction(long userId, String type, String reason, Instant startsAt, Instant endsAt, long adminId) {
-        jdbc.update("""
-            INSERT INTO user_sanctions (user_id, sanction_type, reason, starts_at, ends_at, created_by) VALUES (?, ?, ?, ?, ?, ?)
-            """, userId, type, reason, Timestamp.from(startsAt), endsAt == null ? null : Timestamp.from(endsAt), adminId);
+    /** 조치 한 줄 저장 → 새 조치 번호 (경고 알림의 ref_id 로 씀) */
+    public long insertSanction(long userId, String type, String reason, Instant startsAt, Instant endsAt, long adminId) {
+        var keys = new org.springframework.jdbc.support.GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var ps = connection.prepareStatement("""
+                INSERT INTO user_sanctions (user_id, sanction_type, reason, starts_at, ends_at, created_by) VALUES (?, ?, ?, ?, ?, ?)
+                """, new String[] {"id"});
+            ps.setLong(1, userId); ps.setString(2, type); ps.setString(3, reason); ps.setTimestamp(4, Timestamp.from(startsAt));
+            ps.setTimestamp(5, endsAt == null ? null : Timestamp.from(endsAt)); ps.setLong(6, adminId);
+            return ps;
+        }, keys);
+        return keys.getKey().longValue();
     }
 
     public void setStatus(long userId, String status) {
@@ -145,6 +153,51 @@ public class ModerationRepository {
             """, (rs, row) -> new SanctionRow(rs.getLong("id"), rs.getString("sanction_type"), rs.getString("reason"),
                 instant(rs, "starts_at"), instant(rs, "ends_at"), instant(rs, "created_at"), instant(rs, "revoked_at"),
                 rs.getString("revoke_reason"), rs.getString("by_nickname")), userId);
+    }
+
+    /** 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰 한 줄. type POST · COMMENT · REVIEW, status HIDDEN · DELETED */
+    public record ModeratedRow(String type, String status, String text, String placeName, Long postId, boolean postVisible, String reason, Instant at) {}
+
+    /** 운영자가 처리한 글 · 댓글: 신고로 숨김(HIDDEN) 또는 운영자 삭제(DELETED, 지운 사람 ≠ 작성자). 본인 삭제는 빼요.
+     * 시각 = 삭제 시각 → 그 대상 신고의 마지막 처리 시각(신고 숨김은 deleted_at 이 없음) → 수정 시각 */
+    private static final String MODERATED = """
+        (x.status = 'HIDDEN' OR (x.status = 'DELETED' AND x.deleted_by IS NOT NULL AND x.deleted_by <> x.user_id))""";
+
+    private static String moderatedAt(String type) {
+        return "COALESCE(x.deleted_at, (SELECT MAX(r.handled_at) FROM reports r WHERE r.target_type = '" + type
+            + "' AND r.target_id = x.id AND r.status = 'HIDDEN'), x.updated_at)";
+    }
+
+    public List<ModeratedRow> moderatedPosts(long userId, int limit) {
+        return jdbc.query("SELECT x.status, x.title, x.id, x.delete_reason, " + moderatedAt("POST") + " AS at FROM posts x"
+            + " WHERE x.user_id = ? AND " + MODERATED + " ORDER BY at DESC, x.id DESC LIMIT ?",
+            (rs, row) -> new ModeratedRow("POST", rs.getString("status"), rs.getString("title"), null, rs.getLong("id"), false,
+                rs.getString("delete_reason"), instant(rs, "at")), userId, limit);
+    }
+
+    public List<ModeratedRow> moderatedComments(long userId, int limit) {
+        return jdbc.query("SELECT x.status, x.body, x.post_id, p.status AS post_status, x.delete_reason, " + moderatedAt("COMMENT") + " AS at"
+            + " FROM comments x JOIN posts p ON p.id = x.post_id WHERE x.user_id = ? AND " + MODERATED + " ORDER BY at DESC, x.id DESC LIMIT ?",
+            (rs, row) -> new ModeratedRow("COMMENT", rs.getString("status"), rs.getString("body"), null, rs.getLong("post_id"),
+                "VISIBLE".equals(rs.getString("post_status")), rs.getString("delete_reason"), instant(rs, "at")), userId, limit);
+    }
+
+    /** 신고로 운영자가 지운 내 장소 리뷰 (리뷰 줄은 지워져서 신고의 스냅샷으로). 리뷰 하나에 신고가 여럿이면 한 줄.
+     * 별점만 남긴 리뷰는 text 가 비어 있고 rating 으로 채워요 (place_review_reports.target_user_id, V11 이후 신고만) */
+    public List<ModeratedRow> moderatedReviews(long userId, int limit) {
+        return jdbc.query("""
+            SELECT MAX(r.target_text_snapshot) AS text, MAX(r.target_rating_snapshot) AS rating, MAX(r.place_name_snapshot) AS place_name,
+                   MAX(r.handled_at) AS at
+            FROM place_review_reports r
+            WHERE r.target_user_id = ? AND r.status = 'HIDDEN'
+            GROUP BY r.review_kind, r.review_id
+            ORDER BY at DESC LIMIT ?
+            """, (rs, row) -> {
+                String text = rs.getString("text");
+                int rating = rs.getInt("rating");
+                if (text == null || text.isBlank()) text = rs.wasNull() ? "별점만 남긴 리뷰" : "별점 " + rating + "점만 남긴 리뷰";
+                return new ModeratedRow("REVIEW", "DELETED", text, rs.getString("place_name"), null, false, null, instant(rs, "at"));
+            }, userId, limit);
     }
 
     /** 관리자 첫 화면 숫자: [회원, 정지 중, 정지 누적, 경고 누적, 글, 댓글] */

@@ -121,3 +121,5 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 ## 검증 범위
 
 2026-11-20 로컬 점검은 합성 계정과 모의 응답으로 이메일·OAuth 오류, 고지서 동의·중복·시간 초과, 위치 권한 실패와 Kakao 쿼터 처리를 확인했습니다. [팀원 검증의 출처와 확인 범위](../raw/index.md#2026-11-24--작업과-검증-이력-보완) · [최신 배포에서 확인할 경로](project-status.md#검증해야-될-부분)
+
+2026-12-02 확인: 같은 변경의 API 문서 · `openapi.yaml` · `schema.sql` 수정(`/api/me/moderated-content`, 글 목록 `thumbnail`, V9~V11 인덱스 · 알림 링크 · 리뷰 신고 작성자)은 AI 대화 · Gemini · OCR · 날씨 연동의 요청 · 응답과 설정에 영향이 없습니다. [API 계약](../../frontend/API.md) · [스키마](../../db/schema.sql)

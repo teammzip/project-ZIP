@@ -1,0 +1,141 @@
+/* 브랜드 표면: 시작 화면(브랜드 페이지)과 같은 디자인 언어를 앱 화면에 입힘.
+ * - 진한 남색 글자 · 회청색 보조 글자 · 강조색은 파랑 하나 (색칠한 칸 · 색 막대 대신 얇은 선)
+ * - 큰 흰 판 · 넉넉한 여백 · 굵고 자간 좁은 제목 · 알약 토글 대신 글자 탭 + 밑줄
+ * 공통 부품(Card · Segmented · TabNav)은 변수로 모양을 받아서, 이 클래스를 감싼 곳에서만 바뀜.
+ * 지금은 마이페이지의 일정 · 메모 · 가계부에 씀 (MyLayout) */
+
+.tokens {
+  --b-ink: #16233a;
+  --b-sub: #5b6577;
+  --b-faint: #8a93a6;
+  --b-ghost: #c3c9d4;
+  --b-blue: #2f6fe4;
+  --b-sky: #eef4fd;
+  --b-line: #e4e9f2;
+  --b-soft: #f4f6fa;
+}
+
+.brand {
+  composes: tokens;
+  display: contents;
+  color: var(--b-ink);
+
+  /* 카드: 큰 흰 판 */
+  --card-pad: 28px 28px 30px;
+  --card-radius: 24px;
+  --card-head-space: 20px;
+  --card-title-size: 21px;
+  --card-title-weight: 800;
+  --card-title-spacing: -0.03em;
+  --card-title-color: var(--b-ink);
+
+  /* 작은 선택(Segmented): 글자 탭 + 남색 밑줄 */
+  --seg-bg: transparent;
+  --seg-pad: 0;
+  --seg-gap: 18px;
+  --seg-btn-pad: 6px 0;
+  --seg-btn-radius: 0;
+  --seg-size: 14px;
+  --seg-weight: 600;
+  --seg-color: var(--b-faint);
+  --seg-hover-color: var(--b-ink);
+  --seg-on-bg: transparent;
+  --seg-on-color: var(--b-ink);
+  --seg-on-weight: 700;
+  --seg-on-shadow: inset 0 -2px 0 var(--b-ink);
+
+  /* 큰 탭(pill): 제목처럼 큰 글자, 고른 것만 진하게 (수입 / 지출) */
+  --pill-bg: transparent;
+  --pill-pad: 0;
+  --pill-gap: 22px;
+  --pill-tab-pad: 2px 0;
+  --pill-size: 26px;
+  --pill-spacing: -0.04em;
+  --pill-color: var(--b-ghost);
+  --pill-on-bg: transparent;
+  --pill-on-color: var(--b-ink);
+  --pill-on-shadow: none;
+
+  /* 칩(chip): 얇은 테두리, 고른 것은 남색 (고정 수입 / 기타 수입) */
+  --chip-gap: 6px;
+  --chip-pad: 7px 15px;
+  --chip-border: 1px solid var(--b-line);
+  --chip-bg: #fff;
+  --chip-size: 14px;
+  --chip-color: var(--b-sub);
+  --chip-on-border: var(--b-ink);
+  --chip-on-bg: var(--b-ink);
+  --chip-on-color: #fff;
+
+  /* 합계 줄(common.sumRow): 회색 칸 대신 큰 숫자 + 사이 세로 선 */
+  --sum-gap: 0;
+  --sum-space: 22px;
+  --sum-align: left;
+  --sum-pad: 4px 18px;
+  --sum-bg: transparent;
+  --sum-divider: 1px solid var(--b-line);
+  --sum-label-space: 6px;
+  --sum-label-size: 12px;
+  --sum-label-weight: 700;
+  --sum-label-color: var(--b-faint);
+  --sum-num-size: 24px;
+  --sum-num-weight: 800;
+  --sum-num-spacing: -0.03em;
+  --sum-num-color: var(--b-ink);
+  --sum-first-pad: 0;
+
+  /* 작은 탭은 한 줄로 (좁으면 옆으로 밀어서 봄) */
+  --seg-wrap: nowrap;
+  --seg-overflow: auto;
+  --seg-flex: none;
+
+  /* 색 점 칩: 회색 알약 바탕 없이 점 + 글자 */
+  --dotchip-bg: transparent;
+  --dotchip-pad: 0;
+  --dotchip-color: var(--b-sub);
+}
+
+@media (max-width: 900px) {
+  .brand {
+    --card-pad: 22px 18px 24px;
+    --card-radius: 20px;
+    --card-title-size: 19px;
+    --pill-size: 22px;
+    --pill-m-flex: none;
+    --pill-m-pad: 2px 0;
+    --pill-m-size: 22px;
+  }
+}
+
+/* 마이페이지 머리: 큰 제목 + 남색 밑줄 탭 (모든 마이페이지 공통) */
+.myHead {
+  composes: tokens;
+  --tab-gap: 26px;
+  --tab-pad: 12px 0;
+  --tab-size: 15px;
+  --tab-weight: 600;
+  --tab-color: var(--b-faint);
+  --tab-on-color: var(--b-ink);
+  --tab-on-weight: 800;
+  --tab-on-line: var(--b-ink);
+  display: grid;
+  gap: 18px;
+}
+
+.myTitle {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--b-ink);
+}
+
+@media (max-width: 900px) {
+  .myHead {
+    --tab-gap: 20px;
+    gap: 10px;
+  }
+
+  .myTitle {
+    font-size: 24px;
+  }
+}

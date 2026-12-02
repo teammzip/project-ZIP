@@ -1,20 +1,36 @@
+/* 모양은 변수로 바꿀 수 있어요 (기본값 = 예전 회색 알약). 브랜드 화면은 글자 탭 + 밑줄 (styles/surface.module.css) */
 .seg {
   display: inline-flex;
-  padding: 3px;
+  gap: var(--seg-gap, 0);
+  padding: var(--seg-pad, 3px);
   border-radius: var(--radius-sm);
-  background: #f1f2f7;
+  background: var(--seg-bg, #f1f2f7);
+  max-width: 100%;
+  overflow-x: var(--seg-overflow, visible);
+  scrollbar-width: none;
+}
+
+.seg::-webkit-scrollbar {
+  display: none;
 }
 
 .seg button {
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  color: var(--color-muted);
+  padding: var(--seg-btn-pad, 5px 10px);
+  border-radius: var(--seg-btn-radius, 6px);
+  font-size: var(--seg-size, 12px);
+  font-weight: var(--seg-weight, inherit);
+  color: var(--seg-color, var(--color-muted));
+  white-space: var(--seg-wrap, normal);
+  flex: var(--seg-flex, 0 1 auto);
+}
+
+.seg button:hover {
+  color: var(--seg-hover-color, var(--seg-color, var(--color-muted)));
 }
 
 .seg button.on {
-  background: #fff;
-  color: var(--color-text);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  background: var(--seg-on-bg, #fff);
+  color: var(--seg-on-color, var(--color-text));
+  font-weight: var(--seg-on-weight, 600);
+  box-shadow: var(--seg-on-shadow, 0 1px 2px rgba(0, 0, 0, 0.08));
 }

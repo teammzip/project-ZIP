@@ -46,4 +46,18 @@ public final class ModerationResponse {
         String at,
         boolean revoked
     ) {}
+
+    /** 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰 (내 정보의 내역 창).
+     * postId: 글이면 그 글, 댓글이면 댓글이 달린 글, 리뷰는 null. postVisible: 그 글이 지금 보여 열 수 있는지 */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record ModeratedContent(
+        String type,
+        String action,
+        String text,
+        String placeName,
+        String postId,
+        boolean postVisible,
+        String reason,
+        String at
+    ) {}
 }

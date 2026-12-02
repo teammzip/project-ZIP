@@ -23,7 +23,7 @@ function setup(search = new URLSearchParams()) {
   let result = { data: undefined, isPending: true }
   const exports = {}
   const card = ({ title, actions, children }) => React.createElement('section', null, React.createElement('h2', null, title), actions, children)
-  vm.runInNewContext(compile('../src/features/life/components/MonthlyFixedExpense.tsx'), { exports, URLSearchParams, require: (name) => {
+  const load = (name) => {
     if (name === 'react') return { useState: () => [selection, (value) => { selection = value }] }
     if (name === 'react-router-dom') return { useSearchParams: () => [search, (value) => { search = value }] }
     if (name === '@tanstack/react-query') return { useQuery: (options) => { queryOptions = options; return { ...result, refetch: () => {} } } }
@@ -42,8 +42,15 @@ function setup(search = new URLSearchParams()) {
     if (name === '@/lib/apiClient') return { getErrorMessage: () => '조회 실패' }
     if (name === '@/lib/date') return { won: (amount) => amount.toLocaleString('ko-KR') + '원' }
     if (name.endsWith('.css')) return { default: {} }
+    // 2026-12-02 가계부 세부내역 (도넛 대신): 실제 모듈을 같은 가짜 의존성으로 불러옴
+    if (name === '../breakdown' || name === './CategoryBreakdown') {
+      const mod = {}
+      vm.runInNewContext(compile(name === '../breakdown' ? '../src/features/life/breakdown.ts' : '../src/features/life/components/CategoryBreakdown.tsx'), { exports: mod, require: load })
+      return mod
+    }
     return require(name)
-  } })
+  }
+  vm.runInNewContext(compile('../src/features/life/components/MonthlyFixedExpense.tsx'), { exports, URLSearchParams, require: load })
   const tree = () => exports.MonthlyFixedExpense()
   const picker = () => {
     const [, summary] = tree().props.children[0].props.children

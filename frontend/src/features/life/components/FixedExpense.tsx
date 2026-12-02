@@ -4,13 +4,14 @@ import { AmountInput, Button, Card, Modal } from '@/components/ui'
 import { LoanInterestCard, loanMonthSummary, useLoanInterest } from '@/features/loan'
 import { useHousingContract } from '@/features/onboarding/useHousingContract'
 import { cx } from '@/lib/cx'
-import { cssVar } from '@/lib/cssVar'
 import { dayDiff, fmt, monthKeyOf, monthLabel, won } from '@/lib/date'
 import common from '@/styles/common.module.css'
 import { ddayText, nextRentDate, sumAmount } from '../derive'
 import { useLifeStore } from '../store'
 import { BILL_TAGS, type Bill } from '../types'
 import { billPaidInMonth } from '../payments'
+import { BREAKDOWN_ACCENT, BREAKDOWN_COLORS } from '../breakdown'
+import { CategoryBreakdown } from './CategoryBreakdown'
 import styles from './life.module.css'
 import { LifeInfoForm } from './MyInfo'
 import { useHousingSurveyStore } from '@/features/onboarding/store'
@@ -67,34 +68,17 @@ function FixedSummary({ month, months, onMonthChange }: { month: string; months:
   const paid = (rentPaid ? rent : 0) + sumAmount(bills.filter((b) => billPaidInMonth(b, month))) + interest.recordedAmount
   const groups = [
     ...(isMonthly ? [{ name: survey?.mgmtIncluded ? '월세 · 관리비 포함' : '월세', amount: rent, color: '#6485df' }] : []),
-    ...[...new Set([...billCategories.map(({ name }) => name), ...bills.map((bill) => bill.tag)])].map((name, index) => ({ name, amount: sumAmount(bills.filter((bill) => bill.tag === name)), color: ['#ef9b66', '#68b6a0', '#a28ad6', '#e4bd61', '#91a2b5'][index % 5] })),
-    { name: '대출 이자', amount: interest.expectedAmount, color: '#d884aa' },
+    ...[...new Set([...billCategories.map(({ name }) => name), ...bills.map((bill) => bill.tag)])].map((name, index) => ({ name, amount: sumAmount(bills.filter((bill) => bill.tag === name)), color: BREAKDOWN_COLORS[index % BREAKDOWN_COLORS.length] })),
+    { name: '대출 이자', amount: interest.expectedAmount, color: '#ff9f43' },
   ].filter((group) => group.amount > 0).sort((a, b) => b.amount - a.amount)
-  const stops = groups.map((group, index) => {
-    const from = groups.slice(0, index).reduce((sum, previous) => sum + previous.amount, 0) / total * 100
-    const to = from + group.amount / total * 100
-    return group.color + ' ' + from + '% ' + to + '%'
-  })
   return <Card title={Number(month.slice(5)) + '월 고정 지출'} actions={
     <select className={common.select} value={month} onChange={(e) => onMonthChange(e.target.value)} aria-label="월 선택">
       {months.map((key) => <option key={key} value={key}>{monthLabel(key)}</option>)}
     </select>
   }>
-    <div className={common.sumRow}>
-      <div><small>합계</small><b>{won(total)}</b></div>
-      <div><small>납부 완료</small><b>{won(paid)}</b></div>
-      <div><small>남은 금액</small><b>{won(Math.max(0, total - paid))}</b></div>
-    </div>
-    {total > 0 ? <div className={styles.moneyDonutWrap}>
-      <div className={styles.moneyDonut} style={{ background: 'conic-gradient(' + stops.join(', ') + ')' }} role="img" aria-label={'고정 지출 합계 ' + won(total)}>
-        <div className={styles.moneyDonutCenter}><small>총 고정 지출</small><b>{won(total)}</b></div>
-      </div>
-      <ul className={styles.moneyLegend}>
-        {groups.map((group) => <li key={group.name} style={cssVar({ '--c': group.color })}>
-          {group.name}<span>{Math.round(group.amount / total * 100)}% · {won(group.amount)}</span>
-        </li>)}
-      </ul>
-    </div> : <p className={common.empty}>등록된 고정 지출이 없어요.</p>}
+    {/* 세부내역: 총액 + 납부 상태 한 줄 + 분류별 비율 · 막대 (합계 칸 · 도넛 대신, 2026-12-02 시안) */}
+    <CategoryBreakdown label="고정 지출 세부내역" items={groups} accent={BREAKDOWN_ACCENT.fixed} meta={total > 0 ? '납부 완료 ' + won(paid) + ' · 남은 금액 ' + won(Math.max(0, total - paid)) : undefined} />
+    {total <= 0 && <p className={common.empty}>등록된 고정 지출이 없어요.</p>}
   </Card>
 }
 

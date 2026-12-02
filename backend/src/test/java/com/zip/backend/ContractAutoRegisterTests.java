@@ -20,6 +20,7 @@ class ContractAutoRegisterTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired BillRepository repository;
     @Autowired AuthRepository auth;
+    @Autowired com.zip.backend.notification.NotificationService notifications;
     BillService service;
     @BeforeEach void seed() {
         jdbc.update("INSERT INTO users(id,nickname) VALUES (1,'자동등록'),(2,'다른회원')");
@@ -30,6 +31,28 @@ class ContractAutoRegisterTests {
         service=at("2026-11-30T15:00:00Z");
     }
     BillService at(String instant) { return new BillService(repository,auth,Clock.fixed(Instant.parse(instant),ZoneOffset.UTC)); }
+    /** 1분 스케줄러: 이번 달 기록이 빠진 회원만 고르고(계약 끝 · 대출 없는 전세는 빼고), 등록한 뒤에는 다시 고르지 않음 */
+    @Test void schedulerPicksOnlyUsersMissingThisMonthAndRegistersThem() {
+        var instant=Instant.parse("2026-11-19T03:00:00Z");
+        var month=YearMonth.of(2026,11);
+        jdbc.update("UPDATE home_contracts SET billing_time_zone='Asia/Seoul' WHERE user_id=1");
+        jdbc.update("INSERT INTO users(id,nickname) VALUES (3,'계약끝'),(4,'대출없는전세')");
+        jdbc.update("INSERT INTO user_settings(user_id,rent_amount,rent_day,move_in_ym,contract_end_ym) VALUES (3,40,10,'2025-01','2026-10'),(4,0,15,NULL,NULL)");
+        jdbc.update("INSERT INTO home_contracts(user_id,contract_kind,billing_time_zone) VALUES (3,'monthly','Asia/Seoul'),(4,'jeonse','Asia/Seoul')");
+        assertEquals(List.of(1L),repository.autoCandidates("Asia/Seoul",month));
+        assertEquals(List.of(),repository.autoCandidates("America/Los_Angeles",month));
+
+        new ContractExpenseScheduler(repository,at(instant.toString()),Clock.fixed(instant,ZoneOffset.UTC)).registerCurrentMonths();
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM rent_payments WHERE user_id=1 AND period_ym='2026-11'",Integer.class));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments WHERE bill_item_id=20 AND period_ym='2026-11'",Integer.class));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM rent_payments WHERE user_id=3",Integer.class));
+        assertEquals(List.of(),repository.autoCandidates("Asia/Seoul",month));
+        // 지운 관리비 기록은 다시 만들지 않으니 후보도 아님, 다음 달은 다시 후보
+        jdbc.update("UPDATE bill_payments SET deleted_at=CURRENT_TIMESTAMP WHERE bill_item_id=20");
+        assertEquals(List.of(),repository.autoCandidates("Asia/Seoul",month));
+        assertEquals(List.of(1L),repository.autoCandidates("Asia/Seoul",month.plusMonths(1)));
+    }
+
     @Test void saveMonthIncludesRentAndManagementDueEarlierThatMonth() {
         jdbc.update("UPDATE home_contracts SET payment_effective_from='2026-11-18' WHERE user_id=1");
         var now=at("2026-11-18T03:00:00Z");
@@ -62,7 +85,7 @@ class ContractAutoRegisterTests {
         var instant=Instant.parse("2027-01-02T03:00:00Z");
         var now=at(instant.toString());
 
-        var settlement=new BillSettlementService(jdbc,repository,auth,Clock.fixed(instant,ZoneOffset.UTC));
+        var settlement=new BillSettlementService(jdbc,repository,auth,Clock.fixed(instant,ZoneOffset.UTC),notifications);
         settlement.payment(1,10,"rent:"+first,first.toString(),zone,Map.of("paid",true));
         settlement.payment(1,10,"20",last.toString(),zone,Map.of("paid",true));
         jdbc.update("UPDATE user_settings SET rent_amount=60 WHERE user_id=1");

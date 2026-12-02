@@ -48,7 +48,16 @@ export type Post = {
   /** 홈 "자취 꿀팁"에 보이는 글 (서버 모드, 관리자가 지정) */
   homeTip?: boolean
   attachments?: Attachment[]
+  /** 목록 사진 주소 (서버 목록 요약은 첨부 대신 첫 사진 주소만 줘요). 없으면 첨부 중 첫 사진 */
+  thumbnail?: string
 }
+
+/** 화면에 띄울 수 있는 사진 주소 (가짜 API 모드의 data URL · 서버 파일 주소)만 */
+const showable = (url: string | null | undefined): url is string => !!url && (url.startsWith('data:') || url.startsWith('/api/files/'))
+
+/** 글 목록 한 줄의 사진: 서버가 준 thumbnail, 없으면 첨부 중 첫 사진 */
+export const thumbnailOf = (p: Pick<Post, 'thumbnail' | 'attachments'>) =>
+  showable(p.thumbnail) ? p.thumbnail : p.attachments?.find((a) => a.type.startsWith('image/') && showable(a.data))?.data
 
 /** 댓글 수: 서버 목록은 commentCount, 가짜 API 모드는 댓글 배열 길이 */
 export const commentCountOf = (p: Post) => p.commentCount ?? p.comments.length

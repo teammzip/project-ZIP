@@ -136,6 +136,8 @@ test('새 일정 거절 후 재진입 시 날짜·시간을 복구하고 다른 
   const api = await setupApi(page, baseURL!)
   await login(page, 'first01', calendar)
   await expect(page.getByRole('button', { name: '첫 계정 일정 일정 수정' })).toBeVisible()
+  // 2026-12-02부터 일정 기록하기는 '+ 새 일정' 창 안에 있음
+  await page.getByRole('button', { name: '+ 새 일정' }).click()
   await page.getByRole('tab', { name: /직접 입력/ }).click()
   await page.getByPlaceholder('예) 월세 이체, 집주인 통화, 장보기').fill('첫 계정만 볼 수 있는 일정 초안')
   await page.getByLabel('시간 (선택)').fill('15:45')

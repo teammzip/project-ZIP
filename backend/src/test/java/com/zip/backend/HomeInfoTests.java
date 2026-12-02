@@ -322,6 +322,34 @@ class HomeInfoTests {
         assertEquals(550003L,jdbc.queryForObject("SELECT amount FROM rent_payments WHERE user_id=? AND period_ym=?",Long.class,user,paid.toString()));
         assertEquals(java.sql.Date.valueOf(paid.atDay(25)),jdbc.queryForObject("SELECT due_date FROM rent_payments WHERE user_id=? AND period_ym=?",java.sql.Date.class,user,paid.toString()));
     }
+    /** 안 읽은 월세 알림은 저장 뒤의 금액 · 납부 기한으로 바뀌고, 읽은 알림은 그대로. 전세로 바꿔 기록이 없어지면 안 읽은 알림은 정리 */
+    @Test void homeEditRewritesUnreadRentReminderFromCurrentRecord() throws Exception {
+        String t=token("rent-reminder-text");
+        var body=monthly(); body.put("rentDay",25);
+        save(t,body).andExpect(status().isOk());
+        long user=jdbc.queryForObject("SELECT id FROM users WHERE nickname='검증회원'",Long.class);
+        var future=java.time.YearMonth.now(java.time.ZoneId.of("Asia/Seoul")).plusMonths(1);
+        long ref=future.getYear()*100L+future.getMonthValue();
+        jdbc.update("INSERT INTO rent_payments(user_id,period_ym,amount,due_date) VALUES (?,?,550003,?)",user,future.toString(),java.sql.Date.valueOf(future.atDay(25)));
+        String old="납부 기한 "+future.atDay(25)+" · 550,003원";
+        jdbc.update("""
+            INSERT INTO notifications(user_id,noti_type,title,body,link_view,ref_id,notify_at) VALUES
+            (?,'RENT','월세 납부 안내',?,'budget',?,CURRENT_TIMESTAMP),
+            (?,'RENT','월세 납부 안내',?,'budget',?,CURRENT_TIMESTAMP)
+            """,user,old,ref,user,old,ref);
+        long read=jdbc.queryForObject("SELECT MAX(id) FROM notifications WHERE user_id=?",Long.class,user);
+        jdbc.update("UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE id=?",read);
+
+        body.put("rent",600000); body.put("rentDay",28);
+        save(t,body).andExpect(status().isOk());
+        assertEquals("납부 기한 "+future.atDay(28)+" · 600,000원",
+            jdbc.queryForObject("SELECT body FROM notifications WHERE user_id=? AND read_at IS NULL",String.class,user));
+        assertEquals(old,jdbc.queryForObject("SELECT body FROM notifications WHERE id=?",String.class,read));
+
+        body.put("kind","jeonse");
+        save(t,body).andExpect(status().isOk());
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL AND deleted_at IS NULL",Integer.class,user));
+    }
     @Test void recurringDayBeforeTodaySavesWithoutMovingExistingRecordIntoPast() throws Exception {
         var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
         org.junit.jupiter.api.Assumptions.assumeTrue(today.getDayOfMonth()>1);

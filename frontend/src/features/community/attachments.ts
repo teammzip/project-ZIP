@@ -47,3 +47,9 @@ export const readAttachments = (files: File[]) =>
   )
 
 export const STORAGE_FULL = '저장 공간이 부족해 저장하지 못했어요. 첨부 파일 크기를 줄이거나 예전 글을 정리해 주세요.'
+
+/** 화면에 띄울 수 있는 사진 주소인지 (가짜 API 모드의 data URL · 서버 파일 주소만) */
+export const viewablePhoto = (f: Attachment) => f.type.startsWith('image/') && (f.data.startsWith('data:') || f.data.startsWith('/api/files/'))
+
+/** 다음 · 이전 사진 번호 (끝에서 멈춤) */
+export const stepPhoto = (index: number, count: number, step: number) => Math.min(count - 1, Math.max(0, index + step))

@@ -43,10 +43,15 @@ function setup(kind) {
     AmountInput: ({ value }) => React.createElement('input', { value, readOnly: true }),
     Modal: ({ open, children }) => open ? React.createElement('div', null, children) : null,
   }
+  const breakdown = {}
+  const categoryBreakdown = {}
   const mocks = (name) => {
     if (name.endsWith('.module.css')) return { __esModule: true, default: {} }
     if (name === '@/components/ui') return ui
     if (name === '@/lib/date') return date
+    // 2026-12-02 가계부 세부내역 (도넛 대신)
+    if (name === '../breakdown') return breakdown
+    if (name === './CategoryBreakdown') return categoryBreakdown
     if (name === '@/lib/cssVar') return cssVars
     if (name === '../payments') return payments
     if (name === '../validateLifeInfo') return lifeValidation
@@ -89,6 +94,8 @@ function setup(kind) {
   }
   vm.runInNewContext(compile('../src/features/loan/LoanFields.tsx'), { exports: loanFields, require: mocks })
   vm.runInNewContext(compile('../src/features/life/derive.ts'), { exports: derivatives, require: mocks })
+  vm.runInNewContext(compile('../src/features/life/breakdown.ts'), { exports: breakdown })
+  vm.runInNewContext(compile('../src/features/life/components/CategoryBreakdown.tsx'), { exports: categoryBreakdown, require: mocks })
   const fixed = {}
   vm.runInNewContext(compile('../src/features/life/components/FixedExpense.tsx'), { exports: fixed, require: mocks })
   vm.runInNewContext(compile('../src/features/life/components/MyInfo.tsx'), { exports: info, require: mocks })

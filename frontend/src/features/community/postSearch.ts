@@ -1,3 +1,4 @@
+import { plainBody } from './postBody'
 import { commentCountOf, type Post } from './types'
 
 export type PostSort = 'latest' | 'views' | 'popular' | 'relevance'
@@ -56,7 +57,8 @@ export function searchLocalPosts(posts: Post[], query: string, sort: PostSort) {
   const compactSingleQuery = COMPACT_KOREAN_TERM.test(phrase)
   return posts.flatMap((post) => {
     const title = post.title.toLowerCase()
-    const body = post.body.toLowerCase()
+    // 서버 검색처럼 사진 · 문단 모양 표시 줄("[사진 1]", "[가운데 · 크게]")은 빼고 찾아요.
+    const body = plainBody(post.body).toLowerCase()
     const compactTitle = compactTerms.size ? title.replaceAll(' ', '') : title
     const compactBody = compactTerms.size ? body.replaceAll(' ', '') : body
     if (!terms.every((word) => {

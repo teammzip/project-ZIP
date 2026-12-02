@@ -99,4 +99,15 @@ class PopularSearchTermsTests {
         jdbc.update("UPDATE posts SET status = 'DELETED'");
         assertEquals(List.of(), top(mapo));
     }
+
+    /** 본문의 사진 · 문단 모양 표시 줄로만 검색되는 말은 공개 글이 있어도 보이지 않음 */
+    @Test void markerWordsAloneDoNotCountAsVisiblePosts() throws Exception {
+        String mapo = login("mapo01");
+        jdbc.update("INSERT INTO posts (user_id, region_id, category, title, body) VALUES (1, 2, 'TIP', '방 정리', ?)",
+            "[사진 1]\n[가운데 · 크게]\n정리 끝\n[/가운데 · 크게]");
+        search(mapo, "사진").andExpect(status().isNoContent());
+        search(mapo, "크게").andExpect(status().isNoContent());
+        search(mapo, "정리").andExpect(status().isNoContent());
+        assertEquals(List.of("정리"), top(mapo));
+    }
 }

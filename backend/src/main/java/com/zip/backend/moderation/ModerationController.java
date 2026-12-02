@@ -3,6 +3,7 @@ package com.zip.backend.moderation;
 import com.zip.backend.moderation.ModerationResponse.AdminSanction;
 import com.zip.backend.moderation.ModerationResponse.Member;
 import com.zip.backend.moderation.ModerationResponse.MemberPage;
+import com.zip.backend.moderation.ModerationResponse.ModeratedContent;
 import com.zip.backend.moderation.ModerationResponse.PersonalSanction;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,10 @@ public class ModerationController {
     /** 내가 받은 경고 · 정지 내역 */
     @GetMapping("/api/me/sanctions")
     public List<PersonalSanction> mySanctions(@AuthenticationPrincipal Jwt jwt) { return moderation.mySanctions(userId(jwt)); }
+
+    /** 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰 (같은 내역 창의 아래 칸) */
+    @GetMapping("/api/me/moderated-content")
+    public List<ModeratedContent> myModeratedContent(@AuthenticationPrincipal Jwt jwt) { return moderation.myModeratedContent(userId(jwt)); }
 
     /** 경고 안내 창의 "확인했어요" → user_sanctions.seen_at */
     @PostMapping("/api/me/warnings/seen")

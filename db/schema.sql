@@ -400,6 +400,7 @@ CREATE TABLE IF NOT EXISTS `rent_payments` (
   `paid_at` DATETIME NULL COMMENT '납부 일시 — 비어 있으면 미납',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_rent_payments_user_id_period_ym` (`user_id`, `period_ym`),
+  KEY `idx_rent_payments_due_date` (`due_date`),
   CONSTRAINT `fk_rent_payments_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='월세 납부: 월별 월세 납부 기록.';
 
@@ -418,6 +419,8 @@ CREATE TABLE IF NOT EXISTS `notifications` (
   `deleted_at` DATETIME NULL COMMENT '사용자가 삭제한 시각 — 목록과 미확인 수에서 제외',
   PRIMARY KEY (`id`),
   KEY `idx_notifications_user_id_read_at` (`user_id`, `read_at`),
+  KEY `idx_notifications_user_deleted_notify` (`user_id`, `deleted_at`, `notify_at`),
+  KEY `idx_notifications_notify_at` (`notify_at`),
   CONSTRAINT `fk_notifications_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='알림: 알림 화면과 빨간 점이 쓰는 표.';
 
@@ -661,6 +664,8 @@ CREATE TABLE IF NOT EXISTS `uploaded_files` (
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '업로드 일시',
   `deleted_at` DATETIME NULL COMMENT '삭제 일시',
   PRIMARY KEY (`id`),
+  KEY `idx_uploaded_files_storage_url` (`storage_url`),
+  KEY `idx_uploaded_files_deleted_created` (`deleted_at`, `created_at`),
   CONSTRAINT `fk_uploaded_files_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='커뮤니티 첨부파일 및 파일 저장 메타데이터';
 
@@ -880,6 +885,7 @@ CREATE TABLE IF NOT EXISTS `place_review_reports` (
   `reporter_id` BIGINT UNSIGNED NOT NULL COMMENT '신고한 사용자 아이디',
   `review_kind` ENUM('PLACE','KAKAO') NOT NULL COMMENT '리뷰 표 — PLACE: place_reviews / KAKAO: kakao_place_reviews',
   `review_id` BIGINT UNSIGNED NOT NULL COMMENT '신고한 리뷰 아이디 (review_kind 표의 id)',
+  `target_user_id` BIGINT UNSIGNED NULL COMMENT '신고 당시 리뷰 쓴 회원 — 운영자가 지운 내 리뷰 목록용 (V11)',
   `place_key` VARCHAR(60) NOT NULL COMMENT '장소 — DB 장소 번호 또는 "kakao:카카오장소id"',
   `place_name_snapshot` VARCHAR(60) NOT NULL COMMENT '신고 당시 장소 이름',
   `reason` ENUM('ABUSE','FALSE_INFO','PRIVACY','AD_ILLEGAL','COPYRIGHT','OTHER') NOT NULL COMMENT '신고 사유 — 커뮤니티 신고(reports.reason)와 같음',
@@ -895,8 +901,10 @@ CREATE TABLE IF NOT EXISTS `place_review_reports` (
   UNIQUE KEY `uk_place_review_reports_reporter_target` (`reporter_id`, `review_kind`, `review_id`),
   KEY `idx_place_review_reports_target` (`review_kind`, `review_id`),
   KEY `idx_place_review_reports_status_created` (`status`, `created_at`, `id`),
+  KEY `idx_place_review_reports_target_user` (`target_user_id`, `status`),
   CONSTRAINT `fk_place_review_reports_reporter_id` FOREIGN KEY (`reporter_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_place_review_reports_handled_by` FOREIGN KEY (`handled_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_place_review_reports_target_user_id` FOREIGN KEY (`target_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `chk_place_review_reports_place_key` CHECK (`place_key` REGEXP '^([1-9][0-9]{0,18}|kakao:[0-9]{1,50})$')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='장소 리뷰 신고: 운영 정책에 어긋나는 장소 리뷰를 신고한 기록. 운영자가 확인해 리뷰를 지우거나 기각합니다.';
 

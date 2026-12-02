@@ -1,8 +1,10 @@
+/* 모양은 변수로 바꿀 수 있어요 (기본값 = 예전 모양). 마이페이지 일정 · 메모 · 가계부는 styles/surface.module.css 의 .brand 가 바꿈 */
 .card {
   min-width: 0;
-  padding: 18px;
-  border-radius: var(--radius-lg);
-  background: var(--color-card);
+  padding: var(--card-pad, 18px);
+  border: var(--card-border, 0);
+  border-radius: var(--card-radius, var(--radius-lg));
+  background: var(--card-bg, var(--color-card));
 }
 
 .head {
@@ -11,12 +13,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: var(--card-head-space, 14px);
 }
 
 .head h2 {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 17px;
+  font-size: var(--card-title-size, 17px);
+  font-weight: var(--card-title-weight, 700);
+  letter-spacing: var(--card-title-spacing, normal);
+  color: var(--card-title-color, inherit);
 }

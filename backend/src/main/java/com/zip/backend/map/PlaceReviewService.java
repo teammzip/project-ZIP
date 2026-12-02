@@ -173,7 +173,7 @@ public class PlaceReviewService {
         var review = repository.reviewForReport(target, id).orElseThrow(() -> new ApiException(404, "리뷰를 찾을 수 없어요."));
         if (review.authorId() == userId) throw new ApiException(400, "내가 쓴 리뷰는 신고할 수 없어요.");
         try {
-            repository.insertReport(userId, target, id, cut(review.placeName(), 60), input.reason(), detail.isEmpty() ? null : detail,
+            repository.insertReport(userId, target, id, review.authorId(), cut(review.placeName(), 60), input.reason(), detail.isEmpty() ? null : detail,
                 cut(review.authorNickname(), 12), cut(review.body(), 300), review.rating());
         } catch (DuplicateKeyException duplicate) {
             throw new ApiException(409, "이미 신고한 리뷰예요.");
@@ -200,11 +200,15 @@ public class PlaceReviewService {
         if (status == null || !RESOLUTIONS.contains(status)) throw new ApiException(400, "status 는 HIDDEN 또는 DISMISSED 예요.");
         var ref = repository.reportRef(positiveId(reportId, "신고를")).orElseThrow(() -> new ApiException(404, "신고를 찾을 수 없어요."));
         if (status.equals("HIDDEN")) {
-            repository.storedReview(ref.kind(), ref.reviewId()).ifPresent(review -> {
+            var stored = repository.storedReview(ref.kind(), ref.reviewId());
+            // 작성자가 이미 지운 리뷰면 운영자가 지운 게 아니라서 내 정보의 "운영자가 지운 내 리뷰"에 넣지 않음
+            if (stored.isEmpty()) repository.detachReportAuthor(ref.kind(), ref.reviewId());
+            stored.ifPresent(review -> {
                 removeFiles(repository.replacePhotos(ref.kind(), ref.reviewId(), List.of()));
                 repository.deleteReview(ref.kind(), ref.reviewId(), review.placeId());
                 notifications.send(review.authorId(), adminId, NotificationService.SYSTEM, "신고가 확인돼 내 장소 리뷰가 삭제됐어요",
-                    "「" + review.placeName() + "」 " + NotificationService.preview(review.body() == null ? "" : review.body(), 40), null, null);
+                    "「" + review.placeName() + "」 " + NotificationService.preview(review.body() == null ? "" : review.body(), 40),
+                    NotificationService.SANCTIONS, null); // 리뷰가 없어져 받은 경고 · 정지 내역 창(운영 정책 · 고객센터 안내)으로
             });
         }
         repository.resolveReports(ref.kind(), ref.reviewId(), status, adminId, clock.instant());
