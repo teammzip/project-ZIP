@@ -46,8 +46,8 @@ function LocalFixedExpense() {
   ])].filter((key) => /^\d{4}-(0[1-9]|1[0-2])$/.test(key)).sort().reverse()
   return (
     <div className={common.stack}>
-      <FixedSummary month={monthKey} months={months} onMonthChange={(key) => setChosenMonth(key === currentMonth ? '' : key)} />
       {isJeonse && <LoanInterestCard />}
+      <FixedSummary month={monthKey} months={months} onMonthChange={(key) => setChosenMonth(key === currentMonth ? '' : key)} />
       <PayChecklist monthKey={monthKey} />
     </div>
   )

@@ -12,6 +12,8 @@
 
 금액 입력은 원 단위이며, 응답의 `settings.rent`는 만원 단위입니다. 내 집 정보나 대출 조건을 사용하는 새 화면도 같은 조회 경로를 사용합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [설문 저장 흐름](../../frontend/src/features/onboarding/SurveyPage.tsx) · [앱 실행 모드](application.md)
 
+전세 계약의 대출 정보는 가계부에서 [월별 고정 지출 위쪽의 전세 대출 이자 카드](fixed-expenses.md#전세-대출-카드-배치)에서 확인하고 수정합니다. [대출 이자와 편집 폼](../../frontend/src/features/loan/LoanInterestCard.tsx)
+
 2026-11-29 **내 집 정보 ↔ 수입 정보 연결**: 두 창이 서로 링크로 오갑니다. 월급 받는 날 계산에 내 집 주소의 시간대가 쓰여서, 주소가 없으면 수입 정보 저장 버튼이 아무 안내 없이 꺼져 있던 것을 "내 집 정보에서 주소 입력하기" 안내로 바꿨습니다. 설정의 '수입 정보' 줄은 고정 문구 대신 저장한 금액 · 받는 날을 보여 줍니다. 내 집 정보를 저장하면 알림(월세 알림) · 배출표(주소) · 수입 정보(시간대)도 다시 받습니다. 내 정보 요약의 '공과금 납부'는 월세 · 관리비 · 대출이자까지 세고 있어 '고정 지출 납부'로 이름을 바꿨습니다. [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) · [내 집 정보 저장](../../frontend/src/features/life/components/MyInfo.tsx) · [설정 화면](../../frontend/src/pages/my/SettingsPage.tsx)
 
 로그인과 세션 복원 시 공통 조회를 준비하고, 로그아웃이나 계정 변경 시 이전 세션의 조회 캐시를 제거합니다. 저장 시 진행 중인 기존 조회를 취소해 오래된 응답이 저장 결과를 덮어쓰지 않도록 합니다. [공통 조회와 저장](../../frontend/src/features/life/homeApi.ts) · [세션 전환](../../frontend/src/app/setupApi.ts) · [홈 정보 회귀 테스트](../../frontend/tests/home-api.test.mjs)
@@ -24,7 +26,7 @@
 
 관리비 재계산은 납부 완료, 삭제 표시, 과거 납부일, 계약 기간 밖 기록을 보존합니다. 납부일이 없는 미납 기록은 기존 반복 납부일을 기준으로 갱신 여부를 판단합니다. 새 반복 납부일이 이미 지났으면 기존 납부일을 유지하고 금액을 갱신합니다. 저장 중 오류가 나면 계약과 관리비가 함께 롤백됩니다. [납부 기록 보존 테스트](../../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java) · [API 롤백 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java#L138)
 
-서버 모드에서 가계부 고정 지출의 활성 계약 관리비 행 설정에 있는 **계약 관리비 수정**을 누르면 기존 내 집 정보의 계약 편집 폼이 열립니다. 폼에서는 집 주소를 제외한 계약 조건을 편집합니다. `PUT /api/me/home-info`로 저장하면 선택한 조회 월을 유지하며 월별 지출 목록을 다시 읽습니다. 등록된 월의 납부 완료·취소는 별도의 월별 처리이며, 내 집 정보 API를 다시 조회하면 `managementBill.paid`에서 확인할 수 있습니다. 고정 지출 API에서 계약 관리비 자체에 금액·납부일 수정, 월별 삭제 또는 해지를 요청하면 `409`를 반환합니다. [저장 후 목록 갱신](../../frontend/src/features/life/components/MyInfo.tsx#L200) · [가계부 진입점](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L117) · [수정 제한](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L163) · [납부·해지 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
+서버 모드에서 가계부 고정 지출의 활성 계약 관리비 행 설정에 있는 **계약 관리비 수정**을 누르면 기존 내 집 정보의 계약 편집 폼이 열립니다. 폼에서는 집 주소를 제외한 계약 조건을 편집합니다. `PUT /api/me/home-info`로 저장하면 선택한 조회 월을 유지하며 월별 지출 목록을 다시 읽습니다. 등록된 월의 납부 완료·취소는 별도의 월별 처리이며, 내 집 정보 API를 다시 조회하면 `managementBill.paid`에서 확인할 수 있습니다. 고정 지출 API에서 계약 관리비 자체에 금액·납부일 수정, 월별 삭제 또는 해지를 요청하면 `409`를 반환합니다. [저장 후 목록 갱신](../../frontend/src/features/life/components/MyInfo.tsx#L200) · [가계부 진입점](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L119) · [수정 제한](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L163) · [납부·해지 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
 
 가계부에서 계약 관리비의 납부 상태를 바꾸면 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)이 적용됩니다. 내 정보 요약의 납부 비율은 해당 월의 공통 고정 지출 조회를 읽습니다. [내 정보의 납부 비율](../../frontend/src/features/life/components/MyInfo.tsx#L114)
 

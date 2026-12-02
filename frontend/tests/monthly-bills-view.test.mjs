@@ -45,7 +45,10 @@ function setup(search = new URLSearchParams()) {
     return require(name)
   } })
   const tree = () => exports.MonthlyFixedExpense()
-  const picker = () => tree().props.children[0].props.actions.props.children
+  const picker = () => {
+    const [, summary] = tree().props.children[0].props.children
+    return summary.props.actions.props.children
+  }
   return { picker, tree, options: () => { tree(); return queryOptions }, setMonth: (value) => { currentMonth = value },
     result: (value) => { result = value }, resolution: (value) => { resolution = value }, zone: (value) => { clockZone = value }, html: () => renderToStaticMarkup(tree()) }
 }
@@ -116,9 +119,10 @@ test('서버 계약 항목을 합계에 포함하고 계약 형태와 내 집 �
   assert.ok(s.html().includes('550,000원'))
   assert.ok(s.html().includes('내 집 정보에서 확인'))
   s.result({ data: { contractKind: 'jeonse', timeZone: 'Asia/Seoul', periodFrom: '2026-05-01T00:00:00+09:00', periodThrough: '2026-05-18T00:00:00+09:00', queriedAt: '2026-05-18T00:00:00+09:00', items: [], housingItems: [] } })
-  assert.ok(s.html().includes('전세 계약'))
-  assert.ok(s.html().includes('전세 대출 이자 설정'))
-  assert.ok(!s.html().includes('550,000원'))
+  const html = s.html()
+  assert.ok(html.includes('전세 계약'))
+  assert.match(html, /전세 대출 이자 설정.*5월 고정 지출/)
+  assert.ok(!html.includes('550,000원'))
 })
 
 test('계약 기간 밖이면 제외 사유와 실제 계약 기간을 표시한다', () => {

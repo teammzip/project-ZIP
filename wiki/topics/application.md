@@ -210,7 +210,7 @@ flowchart LR
 
 기타 지출을 등록·삭제하거나 같은 달에서 수정하면 거래 날짜가 속한 달을, 다른 달로 옮기면 이전 달과 새 달을 무효화합니다. 해당 회원·세션과 영향받은 달의 시간대별 캐시를 모두 갱신 대상으로 삼습니다. [기타 지출 저장](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L121) · [공유 요청과 월별 무효화 테스트](../../frontend/tests/ledger.test.mjs)
 
-홈·가계부·내 정보의 월별 고정 지출은 공통 조회 옵션을 사용합니다. 납부 완료·취소는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)을 따릅니다. 금액·납부일 수정은 다른 달의 미납 기록에도 전파될 수 있어 여러 달의 캐시를 갱신합니다. [공통 월별 조회](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L32) · [고정 지출 변경 전파](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
+홈·가계부·내 정보의 월별 고정 지출은 공통 조회 옵션을 사용합니다. 납부 완료·취소는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)을 따릅니다. 금액·납부일 수정은 다른 달의 미납 기록에도 전파될 수 있어 여러 달의 캐시를 갱신합니다. 가계부 요약의 대출 정보는 [전세 대출 카드 배치](fixed-expenses.md#전세-대출-카드-배치)를 따릅니다. [공통 월별 조회](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L32) · [고정 지출 변경 전파](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
 
 내 집 정보 저장의 관리비 변경은 고정 지출 모듈이 처리하며, 화면은 기존 내 집 정보 응답과 월별 고정 지출 API로 결과를 읽습니다. 가계부에서 여는 계약 편집 폼도 같은 저장 API와 월별 조회 갱신을 사용합니다. 내 집 정보에서 대출을 저장할 때는 기존 수동 이자 기록의 월을 고정 지출 모듈에서 확인하고 해당 월의 이자 청구를 추가하지 않습니다. 고정 지출 분류 이름 변경에도 등록과 같은 주거비 판정 기준을 사용합니다. [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계) · [대출 이자 정산](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L166) · [고정 지출 분류 변경](ledger-memos.md#가계부-기록과-회원별-분류)
 

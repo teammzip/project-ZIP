@@ -938,3 +938,7 @@
 
 - `backend`의 `e7793fd`를 기준으로 알림 설정의 GET과 전체 PUT을 `PATCH /api/me/settings/notifications`로 바꿨습니다. 토큰 회원의 `noti_on`만 저장하며 설정 행이 없으면 기본값으로 함께 초기화합니다. 내 집 정보 응답의 알림 설정 복원과 화면의 오류 복구·알림 갱신을 확인했습니다. [알림 받기 저장과 근거](topics/calendar-notifications.md#알림-받기-저장) · [검증 결과](topics/project-status.md#검증된-부분)
 - 관련 H2 48개, 격리 MySQL 8개, 프론트 275개가 통과했습니다. MySQL에서 처음 알림 값과 내 집 정보를 동시에 저장한 뒤 두 결과를 조회했습니다. [동시 저장 검사](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## [2026-12-02] record | 전세 대출 카드 배치 PR 검증
+
+- `94110d3` 기준으로 KAN-507의 화면·테스트·위키 변경을 분리했습니다. 격리 Chrome·Spring·MySQL에서 1280px의 기록 폼 오른쪽 배치와 390px의 한 열 배치를 확인했습니다. 양쪽에서 전세 대출 카드가 12월 고정 지출 요약 위에 표시됐으며, 월세 회원에게는 대출 카드가 표시되지 않았습니다. 프론트 단위 테스트 273개와 운영 빌드가 통과했습니다. [배치 규칙](topics/fixed-expenses.md#전세-대출-카드-배치) · [검증 시나리오](../frontend/e2e-real/ledger.spec.ts) · [KAN-507](https://teamzip1234.atlassian.net/browse/KAN-507)
