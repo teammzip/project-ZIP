@@ -34,7 +34,13 @@
 
 ## 알림 생성과 읽음 상태
 
-- 2026-11-28부터 내 정보의 **알림 받기**를 서버(`PUT /api/me/settings`)에도 저장합니다. 그전에는 브라우저에만 저장해서, 알림을 꺼도 서버가 `noti_on`을 보고 만드는 월세 알림·공지 팝업이 계속 생성됐습니다. 저장할 때는 GET으로 받은 최신 월세·기간 값에 `notiOn`만 바꿔 보내고, 실패하면 화면을 되돌립니다. 앱을 열 때 내 집 정보 응답의 `settings.notiOn`으로 복원합니다. [알림 설정 저장](../../frontend/src/features/life/settingsApi.ts) · [알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx) · [검증](../../frontend/tests/life-settings-noti.test.mjs)
+### 알림 받기 저장
+
+2026-12-02부터 내 정보의 스위치는 `PATCH /api/me/settings/notifications`에 불리언 `notiOn`을 보내고 저장한 값을 받습니다. 이전에는 생활 설정을 GET한 뒤 월세·납부일·계약 기간과 함께 PUT했습니다. 이제 서버는 회원 잠금과 세션 검증 후 `user_settings.noti_on`을 저장하며, 설정 행이 없는 회원은 같은 SQL에서 다른 항목을 DB 기본값으로 초기화합니다. [OpenAPI](../../backend/openapi.yaml#L320) · [설정 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java) · [저장소](../../backend/src/main/java/com/zip/backend/settings/SettingsRepository.java)
+
+스위치는 먼저 화면에 반영되며 실패하면 이전 값으로 되돌립니다. 저장에 성공하면 알림 목록과 배지를 갱신하고 앱을 열 때 `GET /api/me/home-info`의 `settings.notiOn`으로 복원합니다. [알림 설정 요청](../../frontend/src/features/life/settingsApi.ts) · [알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx) · [프론트 요청 테스트](../../frontend/tests/life-settings-noti.test.mjs)
+
+### 알림 종류와 표시
 
 알림은 알릴 시각에서 90일(설정 `zip.cleanup.notification-days`)이 지나면 읽음 여부와 관계없이 서버가 6시간마다 지웁니다. 2026-11-24부터 쓰레기 "배출 정보가 없어요" 안내는 지우지 않았지만, 2026-11-28 배출일 알림을 없애면서 이 예외도 없앴습니다([배출일 알림](trash-schedules.md#배출일-알림)). [오래된 데이터 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupService.java)
 

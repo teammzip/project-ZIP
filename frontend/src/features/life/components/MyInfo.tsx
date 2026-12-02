@@ -295,9 +295,7 @@ export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: L
   )
 }
 
-/** 알림 받기 스위치: 누르면 바로 저장 */
-/** 알림 받기 스위치. 서버 모드는 서버(PUT /api/me/settings)에도 저장해서 다른 기기 · 서버 알림이 같은 설정을 써요.
- * 화면은 먼저 바꾸고, 저장이 실패하면 원래 값으로 되돌린 뒤 onError 로 알려요. 저장하는 동안은 잠가요. */
+/** 스위치를 먼저 바꾸고 서버 저장이 실패하면 원래 값으로 되돌려요. 저장하는 동안은 잠가요. */
 export function NotiSwitch({ onChange, onError }: { onChange?: (on: boolean) => void; onError?: (message: string) => void }) {
   const notiOn = useLifeStore((s) => s.settings.notiOn)
   const [saving, setSaving] = useState(false)

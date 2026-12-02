@@ -11,6 +11,8 @@
 
 서버 모드에서는 같은 회원의 등록 월을 기준으로 확인합니다. 월세·전세 계약 비용은 내 집 정보에서 설정합니다. 고정 지출 직접 등록과 고지서 확정은 이름·분류의 주거비 표기를 같은 기준으로 확인합니다. 등록 월에 관리비가 이미 있거나, 계약이 별도 관리비를 자동 등록하는 달이거나, 월세에 관리비가 포함된 달에는 새 관리비 등록을 `409`로 거부합니다. 해당 월에 먼저 수동 등록한 같은 종류의 월세·관리비·전세 대출 이자가 있으면 자동 등록과 예정액 조회는 그 기록을 사용하고 계약 비용을 추가하지 않습니다. 기존 기록과 납부 이력은 보존합니다. [주거비 판정](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [월별 등록과 조회](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [자동 등록](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [전세 대출 이자 정산](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java)
 
+2026-12-02부터 직접 등록과 고지서 확정의 관리비 중복 확인은 해당 회원·등록 월의 삭제되지 않은 월별 기록에 있는 항목 ID, 이름, 분류, 계약 유형만 읽습니다. 월별 기록이 없는 예정 항목은 제외하고, 비활성 항목에 남아 있는 납부 기록은 기존 판정에 포함합니다. 계약 연결 ID·계약 유형, 수동 항목의 이름·분류 판정은 월별 목록·자동 등록과 같은 코드를 사용합니다. 확인 쿼리 횟수는 1회이며 등록을 직렬화하는 회원 잠금 안에서 실행합니다. [중복 확인 쿼리](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java#L239) · [등록 트랜잭션](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L193)
+
 ## 저장 시 계약·시간대 조회
 
 2026-12-01부터 월별 고정 지출 등록·수정은 회원 잠금 안에서 계약 기간과 저장 시간대를 한 쿼리로 읽습니다. 선택한 월과 납부 기한이 속한 월을 모두 검사하며, 계약 검증에 쓰는 현재 월은 저장 시간대 기준으로 한 번 계산합니다. 저장 시간대가 없으면 `Asia/Seoul`을 사용합니다. 미래 월·오늘 이전 납부 기한과 관리비 등록 가능 여부는 요청 시간대 기준입니다. [월별 저장 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [계약 조회](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java)
@@ -43,6 +45,10 @@
 월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L707) · [Bill 스키마](../../backend/openapi.yaml#L2640) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
 월별 목록은 화면이 1분마다 다시 받기 때문에, 2026-11-29부터 항목들의 연결 메모(`memoId`·`memoTitle`)를 항목마다 조회하지 않고 한 번의 조회(`memoReferences`)로 가져옵니다. 응답 칸은 그대로입니다. 1분마다 도는 계약 자동 등록은 저장된 시간대가 같으면 `home_contracts.billing_time_zone`을 다시 쓰지 않습니다. [메모 일괄 조회 · 시간대 저장](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [남은 성능 개선](project-status.md#구현해야-될-부분)
+
+### 납부 후 월별 캐시 갱신
+
+2026-12-02 적용. 가계부·홈·내 정보가 회원·세션·시간대·월로 구분한 월별 고정 지출 조회 옵션을 공유합니다. 납부 완료·취소에 성공하면 저장 요청의 회원·세션·월에 해당하는 시간대별 캐시를 무효화합니다. 일치하는 활성 조회는 자동 등록 POST 후 목록 GET을 실행하고, 일치하는 비활성 캐시는 다시 사용할 때 최신 값을 요청합니다. 월세는 알림도 갱신합니다. 해지 성공 후에는 적용일 이후 여러 달이 영향을 받으므로 월별 고정 지출 전체를 무효화합니다. [공통 조회와 월별 캐시 조건](../../frontend/src/features/life/ledgerQueries.ts) · [납부·해지 동작](../../frontend/src/features/life/components/MonthlyBillActions.tsx) · [서버 납부·해지 범위](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [캐시 통합 테스트](../../frontend/tests/monthly-bill-actions.test.mjs)
 
 ### 월별 등록·수정 요청 DTO
 

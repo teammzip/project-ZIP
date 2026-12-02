@@ -371,8 +371,12 @@ class LedgerIntegrationTests {
     }
     @Test void memoPageDraftIsReusedAndLinkedWithItsTitleAndContext() throws Exception {
         String draft="{\"kind\":\"spend\",\"key\":\""+"a".repeat(32)+"\",\"label\":\"기타 지출 · 식비\"}";
-        for(int i=0;i<2;i++) mvc.perform(post("/api/memos/ledger-draft").header("Authorization","Bearer "+token).contentType("application/json").content(draft)).andExpect(status().isOk());
+        var prepared = mvc.perform(post("/api/memos/ledger-draft").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content(draft)).andExpect(status().isOk());
         long id=jdbc.queryForObject("SELECT id FROM memos",Long.class);
+        prepared.andExpect(jsonPath("$.id").value(Long.toString(id)));
+        mvc.perform(post("/api/memos/ledger-draft").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content(draft)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(Long.toString(id)));
         mvc.perform(get("/api/memos").header("Authorization","Bearer "+token)).andExpect(jsonPath("$[0].draft").value(true));
         String longMemo="메".repeat(300);
         mvc.perform(patch("/api/memos/"+id).header("Authorization","Bearer "+token).contentType("application/json").content("{\"title\":\"점심 모임\",\"body\":\""+longMemo+"\"}")).andExpect(status().isOk());
@@ -412,6 +416,18 @@ class LedgerIntegrationTests {
         assertEquals(100,jdbc.queryForObject("SELECT COUNT(*) FROM memo_folders WHERE user_id=?",Integer.class,user));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM memos WHERE user_id=? AND folder_id IS NULL",Integer.class,user));
     }
+    @Test void ledgerDraftRollsBackNewFolderWhenMemoLimitIsReached() throws Exception {
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE email='ledger@example.com'", Long.class);
+        jdbc.update("INSERT INTO memos(user_id,body,items) SELECT ?, '', '[]' FROM SYSTEM_RANGE(1,1000)", user);
+        mvc.perform(post("/api/memos/ledger-draft").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content("""
+                {"kind":"spend","key":"%s","label":"기타 지출 · 식비"}
+                """.formatted("d".repeat(32))))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("메모는 1000개까지 만들 수 있어요."));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM memo_folders WHERE user_id=?", Integer.class, user));
+        assertEquals(1000, jdbc.queryForObject("SELECT COUNT(*) FROM memos WHERE user_id=?", Integer.class, user));
+    }
+
     @Test void discardingUnregisteredLedgerMemoDeletesOnlyOwnedDraft() throws Exception {
         String key="b".repeat(32);
         String draft="{\"kind\":\"income\",\"key\":\""+key+"\",\"label\":\"고정 수입\"}";

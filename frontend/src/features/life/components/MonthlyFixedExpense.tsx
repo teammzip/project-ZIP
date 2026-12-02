@@ -8,7 +8,7 @@ import { LoanInterestCard } from '@/features/loan'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
 import common from '@/styles/common.module.css'
-import { getMonthlyBills } from '../billsApi'
+import { monthlyBillsOptions } from '../ledgerQueries'
 import { useLocalMonth } from '../useLocalMonth'
 import { useBillingTimeZone } from '../useBillingTimeZone'
 import { formatLocalTime, selectedMonth, validSelectableMonth } from '../monthlyPeriod'
@@ -30,12 +30,8 @@ export function MonthlyFixedExpense() {
   const [contractEditor, setContractEditor] = useState<'closed' | 'editing' | 'saved'>('closed')
   const month = selectedMonth(search.get('month') ?? selection, currentMonth)
   const query = useQuery({
-    queryKey: ['monthly-bills', userId, sessionKey, timeZone, month],
-    queryFn: ({ signal }) => getMonthlyBills(month, timeZone, signal),
-    enabled: !!userId && !!sessionKey && ready,
-    gcTime: 0, staleTime: 0,
-    refetchInterval: month === currentMonth ? 60000 : false,
-    refetchOnWindowFocus: 'always', retry: false,
+    ...monthlyBillsOptions(userId, sessionKey, timeZone, month, ready),
+    refetchInterval: month === currentMonth ? 60_000 : false,
   })
   const data = ready ? query.data : undefined
   const contractBlocked = !!(data?.contractPeriod?.outside || data?.contractPeriod?.currentOutside)
@@ -112,7 +108,8 @@ export function MonthlyFixedExpense() {
               </summary>
               <div className={styles.fixedExpenseActionList}>
             {bill.snapshot && !housingIds.has(bill.id) && <a href={`/ai?report=1&month=${month}&bill=${encodeURIComponent(bill.id)}`} className={common.link}>AI에서 수기 신고서 {bill.memoId ? '열기' : '등록'}</a>}
-            <MonthlyBillActions key={`actions:${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} bill={bill} month={month} timeZone={timeZone} housing={housingIds.has(bill.id)} />
+            <MonthlyBillActions key={`actions:${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} bill={bill}
+              owner={userId} sessionKey={sessionKey} month={month} timeZone={timeZone} housing={housingIds.has(bill.id)} />
             {bill.homeManaged && bill.active ? (
               <Button variant="line" onClick={() => setContractEditor('editing')}>계약 관리비 수정</Button>
             ) : housingIds.has(bill.id) || bill.homeManaged ? (

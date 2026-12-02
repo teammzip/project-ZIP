@@ -156,6 +156,24 @@ class ContractAutoRegisterTests {
         next.autoRegister(1, 10, "Asia/Seoul");
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
     }
+    @Test void recordedContractManagementMatchesByLinkOrContractKindEvenWhenInactive() {
+        var month = YearMonth.of(2026, 12);
+        var request = BillInput.monthlyCreate(Map.of("tag", "관리비", "amount", 60000, "dueDate", "2026-12-31"));
+        jdbc.update("UPDATE bill_items SET name='별도 청구',tag='기타',is_active=0 WHERE id=20");
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (20,'2026-12',50000)");
+        assertEquals(409, assertThrows(ApiException.class,
+            () -> service.registerMonthly(1, 10, month, "Asia/Seoul", request)).status());
+
+        jdbc.update("UPDATE home_contracts SET management_bill_id=NULL WHERE user_id=1");
+        jdbc.update("UPDATE bill_items SET home_contract_kind='monthly' WHERE id=20");
+        assertEquals(409, assertThrows(ApiException.class,
+            () -> service.registerMonthly(1, 10, month, "Asia/Seoul", request)).status());
+
+        jdbc.update("UPDATE bill_items SET name='관리비',tag='관리비',home_contract_kind='jeonse' WHERE id=20");
+        assertTrue(service.registerMonthly(1, 10, month, "Asia/Seoul", request).snapshot());
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+    }
+
     @Test void jeonseCalculatesInterestWithoutRentAndIncludedManagementDoesNotRegister() {
         jdbc.update("UPDATE home_contracts SET contract_kind='jeonse',management_included=true WHERE user_id=1");
         jdbc.update("INSERT INTO housing_loans(id,user_id,principal,annual_rate,payment_day,start_date) VALUES ('loan',1,100000000,3.6,31,'2026-01-01')");

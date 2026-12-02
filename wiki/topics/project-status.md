@@ -67,6 +67,14 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 ## 검증된 부분
 
+2026-12-02 내 정보의 알림 받기 저장 요청을 전용 PATCH로 바꿨습니다. 관련 H2 테스트 48개에서 최초 설정의 기본값, 회원 분리, 잘못된 입력과 만료 세션의 거절, 계약·동네·개인 설정 보존을 확인했습니다. 격리 MySQL 8.0.46 테스트 8개가 통과했으며, 알림과 내 집 정보의 최초 저장을 동시에 요청한 뒤 알림 값과 월세·납부일·주소를 모두 조회했습니다. 프론트 전체 테스트 275개와 타입 검사·빌드가 통과했고, OpenAPI에서 기존 계약을 보존한 채 전용 경로와 스키마를 추가한 것을 확인했습니다. [알림 받기 저장](calendar-notifications.md#알림-받기-저장) · [H2 통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+2026-12-02 가계부 메모 초안과 기본 폴더의 신규 생성에 INSERT 생성 키를 사용했습니다. 관련 H2 통합 테스트 66개와 격리 MySQL 8.0.46 테스트 7개가 통과했습니다. H2에서 초안 ID 재사용, 폴더 한도에서 미분류로 생성, 메모 한도에서 신규 폴더 롤백을 확인했습니다. MySQL에서는 같은 키의 두 동시 요청이 같은 메모 ID를 반환하고 같은 회원의 메모와 연결 폴더가 각각 한 건만 생성됐습니다. [가계부 메모 초안의 생성 키](ledger-memos.md#가계부-메모-초안의-생성-키) · [가계부 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java) · [MySQL 동시 생성 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L172)
+
+2026-12-02 관리비 중복 확인을 선택한 달의 월별 기록과 네 열만 읽는 쿼리로 바꿨습니다. 미등록 예정 항목과 삭제 기록을 제외하고, 비활성 항목의 납부 기록과 계약 연결·유형을 기존 기준으로 판정합니다. 백엔드 397개가 통과했고 외부 OCR 검증 1개는 건너뛰었습니다. 격리 MySQL 8.0.46의 6개 테스트가 통과했으며, 이름이 다른 같은 달 관리비의 동시 등록은 `200`과 `409`를 반환하고 월별 기록을 한 건만 저장했습니다. [주거비 중복 확인](fixed-expenses.md#주거비-중복-등록) · [월별 등록 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [계약 연동 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+2026-12-02 `e7793fd` 기준으로 고정 지출 납부 완료·취소의 월별 캐시 갱신을 적용했습니다. 실제 TanStack Query 캐시에 여러 회원·세션·월·시간대를 등록해 해당 월의 활성 조회만 다시 실행하고, 해당 월의 비활성 캐시는 무효화하는 것을 확인했습니다. 월세 알림, 해지의 전체 월 갱신, 저장 실패 시 갱신 방지도 검증했습니다. 프론트 테스트 275개와 타입 검사·빌드가 통과했습니다. [월별 갱신 계약](fixed-expenses.md#납부-후-월별-캐시-갱신) · [납부 동작 테스트](../../frontend/tests/monthly-bill-actions.test.mjs)
+
 2026-12-02 `7592926` 기준으로 월별 고정 지출 요청 DTO를 적용했습니다. 적용 전 고정 지출·고지서 H2 통합 테스트 33개, 적용 후 관련 백엔드 테스트 92개가 통과했습니다. 관련 프론트 38개와 격리 MySQL 6개도 통과했습니다. 직접 등록과 수정의 필드·메모 규칙, 고지서 확정과 실패 시 롤백, MySQL에서 같은 달 관리비 동시 등록 시 `200`·`409`와 저장 한 건을 확인했습니다. [월별 요청 DTO](fixed-expenses.md#월별-등록수정-요청-dto) · [월별 등록 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
 2026-11-30 월별 고정 지출 등록과 고지서 확정에 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 적용했습니다. 관련 H2 101개, 격리 MySQL 8.0.46 통합 테스트 6개, 관련 프론트 테스트 34개가 통과했습니다. MySQL에서 이름이 다른 관리비 두 건을 동시에 등록해 한 요청이 `200`, 다른 요청이 `409`이고 월별 기록은 한 건인 것을 확인했습니다. [월별 등록 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)

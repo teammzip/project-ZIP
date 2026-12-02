@@ -30,6 +30,9 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-02
+- Codex — ‘알림 받기’의 설정 조회와 전체 저장을 전용 PATCH 한 번으로 줄였습니다. [알림 받기 저장](wiki/topics/calendar-notifications.md#알림-받기-저장)
+- Codex — 가계부 메모 초안과 기본 폴더를 새로 만들 때 INSERT 생성 키를 사용하고 기존 초안과 폴더는 조회해서 재사용합니다. [가계부 메모 초안의 생성 키](wiki/topics/ledger-memos.md#가계부-메모-초안의-생성-키)
+- Codex — 관리비 등록 중복 확인에서 선택한 달의 월별 기록과 판정에 필요한 네 열만 읽습니다. [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
 - Codex — 월별 고정 지출 등록·수정에 각각 요청 DTO를 적용했습니다. 고지서 확정과 등록 검증을 공유하고 메모 생략·비우기 규칙을 보존합니다. [월별 등록·수정 요청 DTO](wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)
 
 ### 2026-12-01
@@ -249,6 +252,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-02
+- Codex — 월별 고정 지출 납부 완료·취소 후 같은 회원·세션의 대상 월만 갱신합니다. [납부 후 월별 갱신](wiki/topics/fixed-expenses.md#납부-후-월별-캐시-갱신)
 - Codex — 가계부의 활성 계약 관리비에서 내 집 정보 편집 폼을 바로 열고, 저장 뒤 같은 조회 월에서 변경 내용을 확인할 수 있습니다. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
 
 ### 2026-12-01

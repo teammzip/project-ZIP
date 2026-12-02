@@ -100,7 +100,7 @@ flowchart LR
 
 로그인·가입·일정·일반 메모와 가계부 분류 요청은 기존 `record`를 활용할 수 있습니다. 약관 응답도 이미 타입이 있습니다. 회원 게시글 수처럼 작은 고정 응답과 월별 수입 합계처럼 월이 키인 `Map<String, Long>`은 현재 표현으로 충분합니다. 내부 JDBC 행과 서비스 값은 공개 응답에서 의미나 필드가 달라질 때 분리합니다. 프로필 PATCH는 필드 생략과 명시적 `null`을 구별하는 현재 파서를 유지하는 것이 적합합니다. [일반 메모 입력](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [가계부 분류](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoryService.java) · [약관 응답](../../backend/src/main/java/com/zip/backend/legal/TermsController.java) · [프로필 PATCH](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java)
 
-알림 받기 설정의 서버 저장은 기존 `SettingsInput`과 `SettingsResponse`를 사용합니다. 내 집 정보 응답도 `SettingsResponse`를 공유하므로 스위치 저장·복원만으로 새 응답 DTO가 필요하지 않습니다. [생활 설정 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [알림 설정 저장·복원](home-info.md#내-집-정보와-첫-주거-설문의-dto)
+생활 설정 전체 저장은 `SettingsInput`과 `SettingsResponse`를 사용하며 내 집 정보 조회도 `SettingsResponse`를 공유합니다. 알림 받기 전용 응답은 `SettingsController.NotificationPreference`의 `notiOn`으로 정의합니다. [생활 설정 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
 #### 후속 DTO 후보
 
@@ -130,7 +130,8 @@ flowchart LR
 ### DTO와 별도로 검토할 최적화
 
 - 가계부·월급 신규 등록에는 [생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 적용했습니다. 가계부 수정의 존재 확인과 기존 메모는 [한 번의 조회](ledger-memos.md#가계부-저장-트랜잭션)로 합쳤습니다. 수입 목록과 수입 합계가 호출하는 월급 동기화는 2026-11-29부터 자동 기록과 직접 입력한 월급을 대상 기간 단위로 한 번씩 조회합니다(그전에는 수령일이 지난 월마다 1~2번). 회원 잠금, 자동 월급 삭제 시 남긴 월 표시(`income_id: null`, 기간 조회가 `income_id`로 거르지 않아 그 달도 건너뜀), 직접 입력 월급의 중복 방지와 수령일 계산은 그대로입니다. [월급 조회 변경](ledger-memos.md#가계부월급-등록의-생성-키) 목록의 메모·월급 여부 일괄 조회는 이미 반영돼 있습니다. [가계부와 메모](ledger-memos.md#가계부-기록과-회원별-분류) · [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L151)
-- 고정 지출 등록·수정의 계약·시간대 조회는 [한 번으로 통합했습니다](fixed-expenses.md#저장-시-계약시간대-조회). 관리비 중복 확인은 삭제되지 않은 월별 납부 기록에서 관리비 판정에 필요한 열만 읽도록 줄일 수 있습니다. 이 경우 직접·사진 등록의 이름·분류 판정, 계약 연동 항목과 수동 항목의 구분, 동시 등록의 `409`를 보존해야 합니다. [납부 기록 판정](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java#L235)
+- 고정 지출 등록·수정의 계약·시간대 조회는 [한 번으로 통합했습니다](fixed-expenses.md#저장-시-계약시간대-조회). 관리비 등록의 중복 확인도 월별 기록과 판정에 필요한 열만 읽도록 좁혔습니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록)
+- 가계부 메모의 새 초안과 기본 폴더는 INSERT 생성 키를 사용합니다. 기존 초안·폴더를 찾는 조회, 회원 잠금, 개수 제한을 유지합니다. [가계부 메모 초안의 생성 키](ledger-memos.md#가계부-메모-초안의-생성-키)
 - 회원 응답 조립에서 계정 조회와 별도로 생년월일, 설문 상태, 동의 시각, 제재 집계, 미확인 경고, 동네 인증, 프로필을 조회합니다. 실행 시간과 SQL 수를 기록한 뒤 계정과 함께 조회할 단일 행 정보를 검토합니다. 미확인 경고는 여러 건일 수 있어 회원 행이 중복되지 않도록 확인합니다. [회원 응답 조립](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L187) · [인증 조회](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)
 - 서버 알림은 프론트에서 60초마다 갱신하도록 설정돼 있습니다. 목록 API는 회원 잠금으로 일정 알림을 동기화하고 납부한 월세 알림을 정리한 뒤 목록과 미읽음 수를 조회합니다. 요청당 SQL 수와 잠금 대기를 측정한 뒤, 일정 변경·납부 시점의 갱신과 날짜 경계를 처리하는 예약 작업으로 쓰기를 옮기는 방안을 검토합니다. 일정 완료·반복 일정, 알림 설정 변경, 납부 취소, 중복 방지와 표시 시각을 함께 확인합니다. [프론트 갱신](../../frontend/src/features/life/notifications.ts#L45) · [알림 목록](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java#L43) · [일정 알림 동기화](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java#L54)
 - 관리자 회원 목록의 20페이지 선조회는 [서버 페이지네이션](community-operations.md#관리자-회원-목록의-서버-페이지네이션)으로 전환했습니다. 로그인 세션을 전환하면 관리자 화면을 새로 열어 검색 조건과 선택을 초기화합니다. [관리자 진입 화면](../../frontend/src/pages/admin/AdminPage.tsx)
@@ -207,7 +208,9 @@ flowchart LR
 
 2026-11-28 적용. 홈 지출 위젯과 가계부 기타 지출 화면의 `/api/ledger/spend`는 `['ledger', 회원 ID, 세션, 'spend', 월, 시간대]`와 조회 옵션을 공유합니다. 동시에 조회하면 같은 요청을 공유하며, 화면 이동 후에도 캐시가 남습니다. 앱 기본값인 최신 상태 30초와 미사용 캐시 보관 5분을 사용하며, 화면을 열어 둔 동안 60초마다 재조회합니다. [기타 지출 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts) · [홈 지출](../../frontend/src/features/life/components/HomeWidgets.tsx#L187) · [가계부 조회](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L38) · [앱 조회 기본값](../../frontend/src/lib/queryClient.ts)
 
-기타 지출을 등록·삭제하거나 같은 달에서 수정하면 거래 날짜가 속한 달을, 다른 달로 옮기면 이전 달과 새 달을 무효화합니다. 해당 회원·세션과 영향받은 달의 시간대별 캐시를 모두 갱신 대상으로 삼습니다. 고정 지출 `/api/bills/monthly`는 두 화면이 이미 키를 공유합니다. 금액·납부일 변경이 다른 달의 미납 기록에 전파될 수 있어 기존 갱신 범위를 사용합니다. [기타 지출 저장](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L121) · [공유 요청과 월별 무효화 테스트](../../frontend/tests/ledger.test.mjs) · [월별 고정 지출 조회](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L29) · [고정 지출 변경 전파](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
+기타 지출을 등록·삭제하거나 같은 달에서 수정하면 거래 날짜가 속한 달을, 다른 달로 옮기면 이전 달과 새 달을 무효화합니다. 해당 회원·세션과 영향받은 달의 시간대별 캐시를 모두 갱신 대상으로 삼습니다. [기타 지출 저장](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L121) · [공유 요청과 월별 무효화 테스트](../../frontend/tests/ledger.test.mjs)
+
+홈·가계부·내 정보의 월별 고정 지출은 공통 조회 옵션을 사용합니다. 납부 완료·취소는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)을 따릅니다. 금액·납부일 수정은 다른 달의 미납 기록에도 전파될 수 있어 여러 달의 캐시를 갱신합니다. [공통 월별 조회](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L32) · [고정 지출 변경 전파](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
 
 내 집 정보 저장의 관리비 변경은 고정 지출 모듈이 처리하며, 화면은 기존 내 집 정보 응답과 월별 고정 지출 API로 결과를 읽습니다. 가계부에서 여는 계약 편집 폼도 같은 저장 API와 월별 조회 갱신을 사용합니다. 내 집 정보에서 대출을 저장할 때는 기존 수동 이자 기록의 월을 고정 지출 모듈에서 확인하고 해당 월의 이자 청구를 추가하지 않습니다. 고정 지출 분류 이름 변경에도 등록과 같은 주거비 판정 기준을 사용합니다. [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계) · [대출 이자 정산](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L166) · [고정 지출 분류 변경](ledger-memos.md#가계부-기록과-회원별-분류)
 

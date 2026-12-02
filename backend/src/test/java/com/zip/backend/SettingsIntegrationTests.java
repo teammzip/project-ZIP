@@ -57,6 +57,58 @@ class SettingsIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM user_settings", Integer.class));
     }
 
+    @Test void notificationPreferenceCreatesDefaultSettingsAndIsIsolatedByMember() throws Exception {
+        String token = login("tester01");
+        patchNotifications(token, "{\"notiOn\":false}").andExpect(status().isOk())
+            .andExpect(content().json("{\"notiOn\":false}", org.springframework.test.json.JsonCompareMode.STRICT));
+        mvc.perform(get("/api/me/settings").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.notiOn").value(false))
+            .andExpect(jsonPath("$.rent").value(0)).andExpect(jsonPath("$.rentDay").value(15));
+        mvc.perform(get("/api/me/settings").header("Authorization", "Bearer " + login("tester02")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.notiOn").value(true));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM user_settings", Integer.class));
+    }
+
+    @Test void notificationPreferenceUpdatesOnlyItsOwnColumn() throws Exception {
+        String token = login("tester01");
+        jdbc.update("""
+            INSERT INTO user_settings (user_id, rent_amount, rent_day, move_in_ym, contract_end_ym, noti_on, home_address,
+                region_name, region_source, region_lat, region_lon, home_memo_ids, map_keywords, ledger_category_settings)
+            VALUES (1, 55.0001, 21, '2026-01', '2027-01', FALSE, '상세주소', '서울 마포구', 'VERIFIED', 37.5, 126.9,
+                '["1"]', '["카페"]', '{"custom":[]}')
+            """);
+        jdbc.update("UPDATE users SET region_id = 2, region_verified_at = CURRENT_TIMESTAMP WHERE id = 1");
+        var before = jdbc.queryForMap("SELECT * FROM user_settings WHERE user_id = 1");
+        var verification = jdbc.queryForMap("SELECT region_id, region_verified_at FROM users WHERE id = 1");
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            patchNotifications(token, "{\"notiOn\":true}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.notiOn").value(true));
+        }
+
+        before.put("noti_on", true);
+        assertEquals(before, jdbc.queryForMap("SELECT * FROM user_settings WHERE user_id = 1"));
+        assertEquals(verification, jdbc.queryForMap("SELECT region_id, region_verified_at FROM users WHERE id = 1"));
+    }
+
+    @Test void invalidNotificationsPayloadAndInactiveSessionsDoNotSave() throws Exception {
+        String token = login("tester01");
+        for (String input : java.util.List.of("{}", "{\"notiOn\":null}", "{\"notiOn\":\"false\"}", "{\"notiOn\":0}",
+                "{\"notiOn\":false,\"rent\":0}", "{\"notiOn\":false,\"userId\":2}", "[]")) {
+            patchNotifications(token, input).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
+        }
+        mvc.perform(patch("/api/me/settings/notifications").contentType("application/json").content("{\"notiOn\":false}"))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
+        patchNotifications(token, "{\"notiOn\":false}").andExpect(status().isUnauthorized());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM user_settings", Integer.class));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions patchNotifications(String token, String body) throws Exception {
+        return mvc.perform(patch("/api/me/settings/notifications").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content(body));
+    }
+
     @Test void saveReadAndReloginPersistSettingsSeparatelyForEachUser() throws Exception {
         String token = login("tester01");
         var body = basic(); body.put("homeAddress", "  서울 마포구 테스트주소  "); body.put("notiOn", false);

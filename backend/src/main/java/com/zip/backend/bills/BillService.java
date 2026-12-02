@@ -219,7 +219,7 @@ public class BillService {
         if (cost != BillInput.HousingCost.MANAGEMENT) {
             throw new ApiException(409, "월세와 전세 계약 비용은 내 집 정보에서 등록해 주세요.");
         }
-        if (BillRepository.managementRecorded(home, repository.list(user, month))) {
+        if (repository.managementRecorded(user, month, home)) {
             throw new ApiException(409, "선택한 월에 관리비가 이미 등록되어 있어요. 고정 지출에서 확인해 주세요.");
         }
         var current = YearMonth.from(clock.instant().atZone(ZoneId.of(timeZone)));

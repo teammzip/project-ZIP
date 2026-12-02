@@ -20,6 +20,8 @@
 
 AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래 목록과 별도로 월별 고정 지출에서 조회합니다. [고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto) · [월별 고정 지출](fixed-expenses.md#가계부에서-고지서-등록)
 
+월별 고정 지출 화면에서 고지서 납부 상태를 바꾼 뒤에는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)에 따라 선택한 달의 청구와 메모 링크를 다시 읽습니다.
+
 수입·기타 지출은 `/api/ledger/{income|spend}`에서 회원·월별로 조회합니다. 수입은 고정과 기타로 나누고, 등록·수정·삭제 시 서버에서 소유권과 입력값을 확인합니다. 저장 본문에는 분류명 `cat`을 보내고 수입에는 `incomeType`도 필수입니다. 연결한 메모가 있으면 거래 목록에서 `memoId`와 `memoTitle`을 받습니다. 고정 지출은 납부 상태를 포함한 별도의 월별 API를 사용합니다. [수입·지출 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 API 계약](../../frontend/API.md#5-가계부-수입--기타-지출-) · [가계부 요청 타입](../../frontend/src/features/life/ledgerApi.ts) · [계약 고정 지출](fixed-expenses.md)
 
 수입·기타 지출 목록은 연결 메모를 회원·기록 종류·문자열 기록 ID로 조인합니다. 수입은 같은 쿼리에서 자동 등록 월급 여부도 조회합니다. 목록은 문자열 ID와 월급 플래그를 포함하는 `LedgerRow`를 반환합니다. 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. 수입 조회에 앞서 월급 자동 등록을 동기화하고, 고정 수입 목록의 월급 표시 이름도 조회합니다. 회원이나 기록 종류가 다른 메모와 숫자 표기가 비슷한 메모 키를 구분하는지 통합 테스트에서 확인합니다. [목록 SQL](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerRow.java) · [조인 키 제약](../../db/schema.sql) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
@@ -69,6 +71,12 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 일반 메모의 등록·수정 요청이 서버에서 거절되면 메모 화면의 [초안 복구](application.md#저장하지-못한-메모일정-복구)에서 제목·본문·체크리스트·폴더를 확인하고 다시 저장할 수 있습니다. [메모 편집 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [메모 동기화](../../frontend/src/features/memo/sync.ts)
 
 일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. 홈 위젯은 회원이 지정한 본인 메모 최대 3개의 순서를 사용합니다. `ids: null`은 자동 선택, `ids: []`는 선택 항목 없음입니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
+
+### 가계부 메모 초안의 생성 키
+
+2026-12-02부터 새 초안의 ID는 JDBC INSERT의 생성 키로 응답하고, 기본 폴더가 없으면 일반 폴더 생성에서 쓰는 JPA `IDENTITY` 방식으로 얻은 ID를 초안에 연결합니다. 신규 초안만 생성하면 후속 `SELECT`가 1회, 기본 폴더도 생성하면 2회 줄어듭니다. [초안 생성](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L95) · [기본 폴더 생성](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L34)
+
+준비 요청은 회원 잠금 안에서 `memoId`의 소유권이나 같은 회원·가계부 종류·키의 `draft:`·`saved:` 기록을 확인합니다. 일치하는 메모가 없을 때만 기본 폴더를 조회하고 필요한 경우 생성합니다. 기본 폴더가 없고 폴더가 100개면 미분류로 생성하며, 메모가 1,000개면 요청을 거부하고 그 요청에서 만든 폴더도 함께 롤백합니다. [초안 준비 API](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L36) · [검증 결과](project-status.md#검증된-부분)
 
 ### 수기 신고서 초안
 

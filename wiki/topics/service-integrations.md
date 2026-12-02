@@ -72,7 +72,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 2026-11-29 기존 Google Cloud 환경을 점검했을 때 로컬 기본 인증은 완료됐고 조회한 프로젝트는 Document AI API가 비활성이고 Cloud Billing에 연결되어 있지 않았습니다. 후속 요청으로 수기 신고서 제공자를 OCR.space로 변경했습니다. [Google Cloud 설정 점검 기록](../log.md#2026-11-29-record--document-ai-로컬-인증과-프로젝트-확인) · [서버 설정과 실제 API 점검 방법](../../backend/README.md#수기-신고서-ocr-연결) · [OCR 요청 및 실제 API 테스트](../../backend/src/test/java/com/zip/backend/documents/OcrSpaceClientTests.java)
 
-가계부 가져오기와 AI 대화의 고지서 확정은 같은 월별 등록 서비스에서 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 적용합니다. 중복으로 거부된 경우에는 청구와 등록 결과를 저장하지 않습니다. [문서 확정 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [AI 확정 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+가계부 가져오기와 AI 대화의 고지서 확정은 직접 등록과 같은 월별 등록 서비스를 사용합니다. 관리비는 선택한 등록 월의 기록으로 중복 확인하며, 중복으로 거부된 경우에는 청구와 등록 결과를 저장하지 않습니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록) · [문서 확정 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [AI 확정 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
 ### 공개 고지서 양식 검증
 

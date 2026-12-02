@@ -17,6 +17,7 @@
 | 커뮤니티 (`/api/posts/**`, `/api/comments/**`, `/api/reports`) | 아래 [커뮤니티](#커뮤니티) 참고 |
 | GET `/api/me/settings` | 로그인 회원의 생활 설정 조회, 행이 없으면 기본값 |
 | PUT `/api/me/settings` | 월세·납부일·연월·알림·집 주소·동네 저장 |
+| PATCH `/api/me/settings/notifications` | 로그인 회원의 알림 받기만 저장 |
 | `/api/bills/monthly/**` | 월별 고정 지출 조회·등록·수정·납부·해지·삭제 ([frontend/API.md 4-1](../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)) |
 
 회원가입, 이메일 인증, 아이디 찾기와 비밀번호 재설정은 이메일 경로로 지원합니다. 구글·네이버·카카오 로그인은 공급자별 설정을 사용합니다.
@@ -64,7 +65,9 @@ $testPassword = Read-Host "Test password" -AsSecureString
 
 ## 생활 설정 API 확인
 
-GET·PUT `/api/me/settings`는 Bearer Token이 필요하며 토큰 회원의 user_settings만 조회/저장합니다. 기본 조회는 행이 없어도 rent=0, rentDay=15, notiOn=true, 미설정 주소·연월은 빈 문자열을 반환하며 DB 행은 만들지 않습니다. 최초 PUT 때 행을 생성합니다. 기존 스키마를 사용하므로 새 DDL은 필요하지 않습니다.
+GET·PUT `/api/me/settings`는 Bearer Token이 필요하며 토큰 회원의 `user_settings`를 조회·저장합니다. 설정 행이 없을 때 GET은 행을 만들지 않고 `rent=0`, `rentDay=15`, `notiOn=true`와 미설정 주소·연월에 빈 문자열을 반환합니다. 첫 저장 시 행을 생성합니다.
+
+`PATCH /api/me/settings/notifications`는 같은 회원의 알림 받기만 저장합니다. `{"notiOn":false}` 형식의 요청이 성공하면 `200`과 저장한 값을 같은 형식으로 반환합니다. 설정 행이 없으면 다른 항목을 DB 기본값으로 초기화하며, 기존 행에서는 `noti_on`을 수정합니다. [프론트 설정 계약](../frontend/API.md#설정)
 
 백엔드를 재시작한 뒤 [Postman 컬렉션](postman/life-settings.postman_collection.json)을 Import하세요. 컬렉션 Variables에서 baseUrl/loginId/password를 설정하고 1~6번을 순서대로 실행하면 로그인 토큰 자동 저장 → 조회 → 저장 → 재조회 → 잘못된 입력 거절 → 기존 값 보존을 확인할 수 있습니다. 3번은 실제 계정의 설정을 샘플 값으로 변경합니다. 비밀번호/토큰을 포함해 저장한 컬렉션은 공유하지 마세요.
 
@@ -87,7 +90,7 @@ GET·PUT `/api/me/settings`는 Bearer Token이 필요하며 토큰 회원의 use
 
 point는 null 또는 lat/lon 한 쌍이며 위도 ±90, 경도 ±180, 소수점 6자리까지입니다. regionLocation을 null로만 보내면 동네 선택을 해제합니다. ID나 이름을 함께 지정하면 해당 동네를 manual 출처로 설정하므로 예전 registry ID만 있던 회원의 GET 응답도 그대로 PUT할 수 있습니다. source는 manual/survey/verified이며 verified는 기존 DB 위치·좌표·ID를 그대로 유지할 때만 허용합니다. 설정 저장으로 신규 동네 인증을 부여하지 않습니다. 동네·출처·좌표가 바뀌면 users.region_verified_at을 초기화하며 집 상세주소만 수정할 때는 유지합니다. users.home_lat/home_lon과 가입 주소도 덮어쓰지 않습니다.
 
-홈 메모·지도 설정·개인 카테고리 JSON 등 다른 user_settings 컬럼은 수정하지 않습니다. **프론트 생활 설정 화면은 아직 브라우저 저장을 사용합니다. 이번 구현은 백엔드와 Postman 검증 범위이며, 화면 연결은 다음 단계입니다.** 보증금·관리비·설문·대출도 별도 API 연결이 필요합니다.
+생활 설정 전체 저장은 홈 메모·지도 설정·개인 카테고리 JSON을 유지합니다. 화면에서 알림 받기는 전용 PATCH를 사용하며, 보증금·관리비·설문·대출은 내 집 정보와 주거 설문의 API를 사용합니다. [내 집 정보 화면 계약](../frontend/API.md#내-집-정보-서버-연결-2026-11-15)
 
 ## 프로필 꾸미기 확인
 

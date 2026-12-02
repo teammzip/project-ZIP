@@ -87,6 +87,28 @@ class BillMonthlyWriteTests {
         assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
     }
 
+    @Test void managementCheckUsesOnlyRecordedAndNonDeletedPaymentsButRetainsInactivePaidRecords() {
+        var selected = YearMonth.parse(month);
+        var request = monthlyCreate(Map.of("name", "단지 청구서", "tag", "관리비", "amount", 50000,
+            "dueDate", selected.atEndOfMonth().toString()));
+        jdbc.update("""
+            INSERT INTO bill_items(id,user_id,name,tag) VALUES
+            (21,?,'계약 · 관리비','기타'),(22,?,'아파트 관리비','기타'),(23,?,'관리비','월세')
+            """, user, user, user);
+        jdbc.update("""
+            INSERT INTO bill_payments(bill_item_id,period_ym,amount,deleted_at) VALUES
+            (22,?,49000,CURRENT_TIMESTAMP),(23,?,50000,NULL)
+            """, month, month);
+
+        long id = Long.parseLong(service.registerMonthly(user, session, selected, "UTC", request).id());
+        jdbc.update("UPDATE bill_items SET name='공동주택 · 관리비', tag='기타', is_active=0 WHERE id=?", id);
+        jdbc.update("UPDATE bill_payments SET paid_at=CURRENT_TIMESTAMP WHERE bill_item_id=? AND period_ym=?", id, month);
+
+        assertEquals(409, assertThrows(ApiException.class,
+            () -> service.registerMonthly(user, session, selected, "UTC", request)).status());
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+    }
+
     @Test void categoryRenameCannotTurnExistingBillsIntoHousingExpenses() throws Exception {
         var due = YearMonth.parse(month).atEndOfMonth().toString();
         service.registerMonthly(user, session, YearMonth.parse(month), "UTC",
