@@ -1,6 +1,6 @@
 # 구현·검증 현황
 
-2026-12-01 확인 · GitHub `dev` `2ceb731`과 `backend` `757f8ea`의 파일 트리가 같습니다. [위키 색인](../index.md) · [PR #178](https://github.com/teammzip/project-ZIP/pull/178) · [Git 확인 범위](../raw/index.md#2026-12-01--pr-143178-이력-추가)
+2026-12-02 확인 · 전세 대출 카드 배치 PR #186이 `dev` `496f969`에 병합됐습니다. 원격 `dev`와 `backend` `9ab2e11`의 파일 트리가 일치합니다. [위키 색인](../index.md) · [Git 확인 범위](../raw/index.md#2026-12-02--pr-179186-이력-추가) · [PR #186](https://github.com/teammzip/project-ZIP/pull/186)
 
 ## 구현된 부분
 
@@ -127,7 +127,7 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 2026-12-02에는 계약 관리비 행에서 공통 편집 폼을 열고 취소하면 입력이 폐기되는지, 저장하면 선택 월의 미납 금액이 바뀌며 과거 월의 납부 금액과 상태가 유지되는지를 같은 시나리오에 추가했습니다. [계약 관리비 편집](home-info.md#계약-관리비-저장-경계) · [가계부 시나리오](../../frontend/e2e-real/ledger.spec.ts)
 
-같은 시나리오에서 관리비 행의 설정을 열어야 편집 버튼이 보이는지, 월세 행에는 이 버튼이 표시되지 않는지 확인합니다. 전세 계약으로 로그인한 테스트 회원의 화면에서 대출 카드와 월별 요약의 너비와 세로 순서를 비교합니다. 1280px에서는 기록 폼이 오른쪽 열에, 390px에서는 월별 요약 아래에 있는지 확인합니다. [전세 대출 카드 배치](fixed-expenses.md#전세-대출-카드-배치) · [가계부 시나리오](../../frontend/e2e-real/ledger.spec.ts)
+PR #186은 관리비 행의 설정을 열어야 편집 버튼이 보이는지, 월세 행에는 이 버튼이 표시되지 않는지를 같은 시나리오에서 확인합니다. 전세 계약의 대출 카드와 월별 요약의 너비와 세로 순서, 1280px의 기록 폼 오른쪽 배치와 390px의 한 열 배치도 검증합니다. PR #184와 #186의 GitHub Actions에서 `real-browser`를 포함한 Tests 작업 5개가 각각 통과했습니다. [전세 대출 카드 배치](fixed-expenses.md#전세-대출-카드-배치) · [가계부 시나리오](../../frontend/e2e-real/ledger.spec.ts) · [PR #184 Tests](https://github.com/teammzip/project-ZIP/actions/runs/46819217418) · [PR #186 Tests](https://github.com/teammzip/project-ZIP/actions/runs/46821031618)
 
 ### 로컬 HTTPS 배포 구성 검증
 
@@ -149,3 +149,27 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 - 별도 로컬 MySQL에서 [V4 백업 복원, V5~V8 적용, 데이터 보존과 재실행](database.md#v4-백업-복원과-v5v8-격리-검증)을 확인했습니다. 기존 로컬 `zip`에 대한 적용 확인은 KAN-211에 남아 있습니다. [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
 - **최신 배포의 외부 연동**에서 변경된 OAuth 콜백과 카카오 검색→즐겨찾기→리뷰 흐름을 확인합니다. 이메일·Gemini·GPS 등은 환경이나 경로가 변경된 경우 [기존 외부 서비스 검증 범위](service-integrations.md#검증-범위)를 다시 확인합니다.
 - **운영 가계부 API 응답 시간**은 측정 대기 중입니다. `dev` `2ceb731`에서 수입·기타 지출 목록이 메모를 조인해 읽는 구현을 확인했습니다. 운영 URL, 인증된 테스트 세션, 배포 버전이 확인되면 같은 회원·월을 기준으로 성공 응답 시간과 거래 건수를 기록합니다. [가계부 목록 조회](ledger-memos.md#가계부-기록과-회원별-분류)
+
+## 요구사항 충족도와 출시 기준
+
+2026-12-01 확인. 저장소에서 별도 요구사항 명세나 합의된 운영 수치 목표를 찾지 못해 [README](../../README.md#지금-상태)와 [화면 API 계약](../../frontend/API.md)을 점검 범위로 삼았습니다. 로컬 `backend`의 커밋 `10076d9`와 원격 `dev`의 `5e3a046`은 파일 변경이 없으며, [해당 코드의 PR 테스트](https://github.com/teammzip/project-ZIP/actions/runs/46308772728)는 프론트·백엔드·MySQL·DB 정적 검사 네 작업이 통과했습니다.
+
+- **기능**은 계정·인증, 주거·계약 비용, 가계부·메모, 일정·배출표·앱 알림, 커뮤니티, 지도·동네, AI·문서 인식, 고객센터·관리자 등 여덟 영역에 서버 연결이 있습니다. 실제 배포와 같은 환경에서는 두 계정 간 격리, 모바일 저장·재접속, 월 경계와 재기동 전후의 금액·알림, 운영 키를 쓰는 외부 연동이 남았습니다. 휴대폰 푸시는 보류 상태이고 배출일 알림은 범위에서 제거했습니다. [구현 범위](#구현된-부분) · [환경별 미검증 항목](#검증해야-될-부분) · [알림 변경](calendar-notifications.md#알림-생성과-읽음-상태)
+- **비기능**은 인증·권한, 회원별 데이터 분리, Flyway, PR 자동 검사에 코드나 테스트 근거가 있습니다. 브라우저 검사는 복구 흐름에 테스트용 HTTP 응답을 사용하고, 가계부와 고정 지출에는 실제 Spring과 격리 MySQL을 사용합니다. 운영 HTTPS·재배포, DB와 업로드 복원, 예약 작업 실패 감지, 동시 사용량을 반영한 성능, 실제 처리방침과 외부 서비스 정책 준수에는 운영 증거가 필요합니다. Nominatim 요청 경로는 설문 검색·날씨 외에도 동네 위치 확인과 국내로 판별되지 않은 주소의 정산 시간대 조회에 있습니다. 배포 전 모든 호출 경로에서 앱 전체 한도를 지키는지와 집 주소·정확한 좌표의 전송을 줄일 수 있는지 확인합니다. [배포 설정](../../backend/README.md#운영-배포-설정) · [브라우저 테스트](#실제-서버-브라우저-검사) · [외부 API 운영 조건](service-integrations.md#외부-api의-운영-조건) · [동네 위치 확인](../../frontend/src/features/life/locateRegion.ts) · [정산 시간대 조회](../../frontend/src/features/life/billingTimeZoneApi.ts)
+- **출시 기준 제안**은 운영과 같은 환경에서 출시 범위에 포함된 기능의 필수 시나리오를 모두 통과하고, 다른 회원 데이터 노출·유실·금액 오류·중복 저장이 0건인 것입니다. DB와 업로드를 실제로 복원하고 운영 담당자가 장애를 감지해 복구할 수 있어야 합니다. 초기 목표로 핵심 API 월 가용성 99.5% 이상, 예상 피크의 2배에서 목록 조회 p95 500ms 이내·저장 p95 1초 이내, 허용 데이터 손실 시간(RPO) 24시간 이내·복구 시간(RTO) 4시간 이내를 제안합니다. AI·OCR 응답 시간은 공급자 연동으로 따로 측정합니다. [기존 개선 우선순위](#개선-우선순위-검토)
+
+### Jira KAN 요구사항 점검
+
+2026-12-02 기준 [Jira KAN 전체 이슈](https://teamzip1234.atlassian.net/issues?jql=project%20%3D%20KAN)를 조회했습니다. 전세 대출 카드 배치를 추가한 뒤 이슈는 344건으로, 완료 328건, 진행 중 4건, 해야 할 일 12건입니다. 에픽 5건과 내용 없는 샘플 형태의 이슈 3건을 제외한 하위 작업은 336건이며, 이 중 완료는 325건입니다.
+
+하위 작업 중 329건에 현재 Jira 담당자가 지정되어 있습니다. 담당자가 비어 있는 7건은 변경 이력에서 담당 정보가 확인되지 않았습니다. 대출 카드 배치의 구현·검증 이력과 팀에서 정할 리뷰·병합 담당 범위는 해당 이슈에 기록했습니다. [KAN-507](https://teamzip1234.atlassian.net/browse/KAN-507)
+
+- **DB와 발표 준비** — 로컬 Flyway `V5`~`V8`과 기존 개발·운영 DB의 로그인 잠금, 팀원 DB의 이웃 동네·지역·배출표는 환경별 적용 이력 확인이 남았습니다. 발표 계정 초기화는 발표 환경에서 별도 데이터를 대상으로 진행합니다. [KAN-210](https://teamzip1234.atlassian.net/browse/KAN-210) · [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211) · [KAN-504](https://teamzip1234.atlassian.net/browse/KAN-504) · [KAN-505](https://teamzip1234.atlassian.net/browse/KAN-505) · [KAN-506](https://teamzip1234.atlassian.net/browse/KAN-506)
+- **보완과 결정** — 문구 작업 두 건은 대상 화면·문구가 명세되지 않았습니다. 인덱스 후보는 운영 조회 계획과 측정값으로 적용 우선순위를 판단합니다. 생활 설정 읽기·쓰기는 현재 알림 설정에서 사용해 해당 이슈에 근거를 남겼습니다. 휴대폰 푸시는 배포 후 검토로 보류된 상태입니다. [KAN-403](https://teamzip1234.atlassian.net/browse/KAN-403) · [KAN-411](https://teamzip1234.atlassian.net/browse/KAN-411) · [KAN-501](https://teamzip1234.atlassian.net/browse/KAN-501) · [KAN-502](https://teamzip1234.atlassian.net/browse/KAN-502) · [KAN-503](https://teamzip1234.atlassian.net/browse/KAN-503)
+- **변경 반영** — 전세 대출 카드 상단 배치 PR #186과 계약 관리비 편집 PR #181은 `dev`에 병합됐습니다. 통합·테스트 에픽에는 [로컬 검사가 확인한 사항과 팀 환경에서 남은 검증](#검증해야-될-부분)을 기록했습니다. [KAN-507](https://teamzip1234.atlassian.net/browse/KAN-507) · [카드 배치 PR #186](https://github.com/teammzip/project-ZIP/pull/186) · [계약 관리비 PR #181](https://github.com/teammzip/project-ZIP/pull/181) · [KAN-171](https://teamzip1234.atlassian.net/browse/KAN-171)
+
+2026-12-02 Jira 대조 때는 `dev` `4b6ae5d`의 [변경 기록](../../CHANGELOG.md)과 [화면 API 계약](../../frontend/API.md)을 사용해 완료된 `KAN-172`~`KAN-180`, `KAN-259`, `KAN-401`에 병합 PR·커밋 또는 검증 근거를 남겼습니다. 이후 월별 고정 지출 요청 DTO PR #182와 Flyway 격리 검증 PR #183의 `dev` 병합도 확인했습니다. [PR #182](https://github.com/teammzip/project-ZIP/pull/182) · [PR #183](https://github.com/teammzip/project-ZIP/pull/183) · [전체 PR 원자료](../raw/pull-requests.md)
+
+DB 적용은 [Flyway 등록·확인 절차](../../db/migrations/README.md)와 [전국 지역·배출표·주변 동네 적용 기록](../../db/README.md#전국-지역--쓰레기-배출표--주변-동네)을 대조했습니다. 특정 로컬 DB의 `V4` 등록과 참조 데이터 확인 기록은 있습니다. 발표·팀원·운영 대상 DB의 후속 적용 여부는 대상별 이력이나 검증 결과가 필요합니다. [KAN-250](https://teamzip1234.atlassian.net/browse/KAN-250) · [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211) · [KAN-504](https://teamzip1234.atlassian.net/browse/KAN-504) · [KAN-505](https://teamzip1234.atlassian.net/browse/KAN-505) · [KAN-506](https://teamzip1234.atlassian.net/browse/KAN-506)
+
+별도 로컬 MySQL에서 [V4 백업 복원, V5~V8 적용, 데이터 보존과 재실행](database.md#v4-백업-복원과-v5v8-격리-검증)을 확인했습니다. 기존 로컬 `zip`에 대한 적용 확인은 KAN-211에 남아 있습니다. [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)

@@ -228,7 +228,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ### 관리자 게시글·댓글 신고 목록 응답 DTO
 
-2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L2879) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
+2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L2899) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
 
 DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. 게시글과 원글을 찾을 수 없는 댓글 신고의 전체 JSON을 비교했고, 관리자 권한, 상태 필터, 같은 시각의 ID 내림차순, 삭제 전후의 제목·삭제 사유를 확인했습니다. [관리자 커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
 
@@ -242,15 +242,15 @@ DTO 적용 전후에 H2의 문의·알림 통합 테스트 10개가 통과했습
 
 2026-11-29에 관리자 회원 목록은 `ModerationResponse.MemberPage`로 바꿨습니다. 50명씩 `items`·`hasNext`를 반환하고, 각 회원과 제재 등록·해제 결과는 같은 `Member`를 사용합니다. 문자열 ID·가입 방식과 아이디·가입일·정지 종료 시각이 없을 때의 명시적 `null`을 보존합니다. 검색·정렬·페이지 처리와 제재 저장 경로는 기존 서비스를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [관리자 화면 조회](../../frontend/src/features/moderation/adminModeration.ts)
 
-관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L1800) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
+관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L1814) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
 
 DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35개가 통과했습니다. 소셜 회원과 빈 페이지의 전체 JSON, 제재 이력의 `null`과 관리자·회원 본인별 응답 필드, 관리자 접근 제한을 확인했습니다. [회원 제재 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 관리자 회원 목록의 서버 페이지네이션
 
-관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1757)
+관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1771)
 
-첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 `/api/admin/stats`로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1776) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 `/api/admin/stats`로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1790) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
 
 ### 공지 응답 DTO
 

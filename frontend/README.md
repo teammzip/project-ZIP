@@ -65,7 +65,7 @@ npx playwright install chromium
 npm run test:e2e:real
 ```
 
-두 합성 회원의 가입, 지출 저장·수정과 격리, 지난달·이번 달 월세와 관리비, Spring 재시작 후 재로그인과 자동 등록 재요청을 검사해요. 이메일 인증은 Spring의 개발용 메일 로그를 사용해요. [브라우저 시나리오](e2e-real/ledger.spec.ts) · [실행 준비 코드](e2e-real/server.ts) · [PR 검사](../.github/workflows/test.yml)
+두 합성 회원의 가입과 지출 격리, 계약 관리비 편집, Spring 재시작과 자동 등록 재요청 뒤 납부 이력 보존을 검사해요. 이메일 인증은 Spring의 개발용 메일 로그를 사용해요. PR과 브랜치별 추가 검증은 [실제 서버 브라우저 검사](../wiki/topics/project-status.md#실제-서버-브라우저-검사)에서 확인하세요. [브라우저 시나리오](e2e-real/ledger.spec.ts) · [실행 준비 코드](e2e-real/server.ts) · [PR 검사](../.github/workflows/test.yml)
 
 ### 로컬 HTTPS 배포 구성 검증
 

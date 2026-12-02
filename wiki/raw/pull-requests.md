@@ -1,10 +1,10 @@
 # 전체 PR 원자료
 
-2026-12-01 확인 · GitHub `dev` `2ceb731` · [원자료 목록](index.md) · [위키 색인](../index.md)
+2026-12-02 확인 · GitHub `dev` `496f969`, `backend` `9ab2e11` · [원자료 목록](index.md) · [위키 색인](../index.md)
 
-GitHub PR #1~#178을 수록했습니다. `dev` 직접 병합 170건, `backend` 병합 5건, 병합 없이 닫힌 PR 3건입니다. #143~#178은 `dev`의 첫 번째 부모 이력에서 병합 버전과 변경 파일을 확인했습니다. [GitHub PR 목록](https://github.com/teammzip/project-ZIP/pulls?q=is%3Apr)
+GitHub PR #1~#186을 수록했습니다. `dev` 직접 병합 177건, `backend` 병합 6건, 병합 없이 닫힌 PR 3건입니다. #179~#186은 GitHub PR 정보와 두 대상 브랜치의 Git 이력을 대조했습니다. [GitHub PR 목록](https://github.com/teammzip/project-ZIP/pulls?q=is%3Apr)
 
-PR 번호를 누르면 설명·검토 이력, 변경 파일 링크를 누르면 원본 변경 내용을 볼 수 있습니다. Git 열에는 병합 커밋을, 병합 없이 닫힌 PR에는 제출 브랜치의 마지막 커밋을 기록했습니다. 병합 커밋이 로컬에 있으면 `git diff <병합커밋>^1 <병합커밋>`으로 대상 브랜치에 들어간 전체 변경을, `git show <커밋>:<경로>`로 당시 파일을 읽을 수 있습니다. PR #49의 제목은 데모 접속 정보를 제외한 기능명으로 적었습니다.
+PR 번호를 누르면 설명·검토 이력, 변경 파일 링크를 누르면 원본 변경 내용을 볼 수 있습니다. Git 열에는 병합 커밋을 기록합니다. 열려 있거나 병합 없이 닫힌 PR에는 제출 브랜치의 확인 당시 마지막 커밋을 기록합니다. 병합 커밋이 로컬에 있으면 `git diff <병합커밋>^1 <병합커밋>`으로 대상 브랜치에 들어간 전체 변경을, `git show <커밋>:<경로>`로 당시 파일을 읽을 수 있습니다. PR #49의 제목은 데모 접속 정보를 제외한 기능명으로 적었습니다.
 
 | PR | 제목 | 제출 → 대상 | 상태 | Git | 원본 변경 |
 | --- | --- | --- | --- | --- | --- |
@@ -186,10 +186,18 @@ PR 번호를 누르면 설명·검토 이력, 변경 파일 링크를 누르면 
 | [#176](https://github.com/teammzip/project-ZIP/pull/176) | fix: 월세·전세·관리비 월별 중복 등록 방지 | `backend` → `dev` | 병합 | [`5e3a046`](https://github.com/teammzip/project-ZIP/commit/5e3a0462c0f8623716cdab936a9687e4c0e6ade4) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/176/files) |
 | [#177](https://github.com/teammzip/project-ZIP/pull/177) | perf: 고정 지출 저장의 계약·시간대 조회를 한 번으로 통합 | `backend` → `dev` | 병합 | [`f0d6ccb`](https://github.com/teammzip/project-ZIP/commit/f0d6ccb07a57842c3dda265881e89ec3f78fbad3) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/177/files) |
 | [#178](https://github.com/teammzip/project-ZIP/pull/178) | test: 실제 Spring·MySQL 가계부 브라우저 검증 추가 | `backend` → `dev` | 병합 | [`2ceb731`](https://github.com/teammzip/project-ZIP/commit/2ceb73192191394a952739cb81ac7283a3711bb7) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/178/files) |
+| [#179](https://github.com/teammzip/project-ZIP/pull/179) | docs: PR #143~#178 변경 사항과 일정 조회 계약 동기화 | `backend` → `dev` | 병합 | [`2346faa`](https://github.com/teammzip/project-ZIP/commit/2346faa2154f1d1343df4ec11d78766c3773baab) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/179/files) |
+| [#180](https://github.com/teammzip/project-ZIP/pull/180) | test: 로컬 HTTPS 인증과 업로드 보존 검증 추가 | `backend` → `dev` | 병합 | [`f17ff65`](https://github.com/teammzip/project-ZIP/commit/f17ff658752aefcf92271bce9a1487053a84114a) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/180/files) |
+| [#181](https://github.com/teammzip/project-ZIP/pull/181) | feat: 가계부에서 계약 관리비 수정 폼 열기 | `backend` → `dev` | 병합 | [`4b6ae5d`](https://github.com/teammzip/project-ZIP/commit/4b6ae5dccdaa8502348f7b677fc3b96c1c34a58a) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/181/files) |
+| [#182](https://github.com/teammzip/project-ZIP/pull/182) | refactor: 월별 고정 지출 등록·수정 요청에 DTO 적용 | `backend` → `dev` | 병합 | [`e4b17fc`](https://github.com/teammzip/project-ZIP/commit/e4b17fcc019688dd74a001ccea5a2d59d7685cbe) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/182/files) |
+| [#183](https://github.com/teammzip/project-ZIP/pull/183) | docs: Flyway V5~V8 격리 검증 결과 기록 | `backend` → `dev` | 병합 | [`2bce79d`](https://github.com/teammzip/project-ZIP/commit/2bce79d1ca89cd72ff96e481cdac635e25e02fa8) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/183/files) |
+| [#184](https://github.com/teammzip/project-ZIP/pull/184) | perf: 고정 지출 조회·갱신과 메모·알림 저장 최적화 | `backend` → `dev` | 병합 | [`4f20f10`](https://github.com/teammzip/project-ZIP/commit/4f20f10b2d9ac831ebf88827a010f217eec2b325) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/184/files) |
+| [#185](https://github.com/teammzip/project-ZIP/pull/185) | Merge pull request #184 from teammzip/backend | `dev` → `backend` | 병합 | [`9ab2e11`](https://github.com/teammzip/project-ZIP/commit/9ab2e1145d2bf1824ea6a603d407005c643bb653) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/185/files) · `dev`에서 `backend`로 병합 |
+| [#186](https://github.com/teammzip/project-ZIP/pull/186) | fix: 전세 대출 이자 카드를 월별 고정 지출 위로 이동 | `backend` → `dev` | 병합 | [`496f969`](https://github.com/teammzip/project-ZIP/commit/496f969fbd8268f21b868b7d9293a775fef66267) | [변경 파일](https://github.com/teammzip/project-ZIP/pull/186/files) · KAN-507 |
 
 ## PR 병합 커밋 외의 dev 이력
 
-첫 번째 부모 이력에서 PR 병합 메시지가 없는 커밋입니다. [전체 커밋 이력](https://github.com/teammzip/project-ZIP/commits/2ceb73192191394a952739cb81ac7283a3711bb7/)
+첫 번째 부모 이력에서 PR 병합 메시지가 없는 커밋입니다. [전체 커밋 이력](https://github.com/teammzip/project-ZIP/commits/496f969fbd8268f21b868b7d9293a775fef66267/)
 
 | Git | 제목 |
 | --- | --- |

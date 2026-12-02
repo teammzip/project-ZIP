@@ -836,34 +836,43 @@
 - `7624758`에서 고지서 인식·등록 결정 응답을 DTO로 정의했습니다. 프론트는 공통 메시지 타입을 사용하며 API 문서에 인식 응답과 등록 성공·취소의 카드 조건을 반영했습니다. [응답 DTO와 프론트 계약](topics/service-integrations.md#ai-대화-고지서-응답-dto)
 - H2 통합 테스트 34개를 적용 전후에 실행해 인식 응답 필드, 가계부 등록 카드, 취소와 만료·재요청을 확인했습니다. 프론트 고지서·사진 테스트 15개와 린트·빌드가 통과했습니다. [검증 현황](topics/project-status.md#검증된-부분)
 
-## [2026-11-30] record | 계약·관리비 리팩터링 전 동작 확인
-
-- `7624758` 기준 작업 트리에서 주거 정보, 납부 일정 변경, 계약 자동 등록, 월별 주거 지출, 주거 설문 관련 H2 테스트 5개 클래스의 42개가 통과했습니다. 리팩터링을 적용하기 전의 기준 결과입니다. [내 집 정보 검증](../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [계약 납부 일정 검증](../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java)
-- `HomeInfoService`의 계약 유형 변경 외에 `ContractPaymentChanges`의 예정 관리비 재계산도 고정 지출 테이블을 직접 수정합니다. 두 경로와 월별 자동 등록 순서를 [내 집 정보](topics/home-info.md)에 기록했습니다.
-
 ## [2026-11-30] record | 일정 분류·프리셋과 개인 정보 응답 DTO 적용
 
 - `884aa86`에서 일정 분류·프리셋과 개인 정보 조회·수정 응답을 DTO로 정의했습니다. OpenAPI와 프론트 문서에 `system`과 기본 항목 배열, 프리셋의 분류 이름과 응답 상태, 개인 정보의 네 필드와 `null`을 반영했습니다. [일정 응답](topics/calendar-notifications.md#일정-분류프리셋-응답-dto) · [개인 정보 응답](topics/application.md#내-개인-정보-응답-dto)
 - DTO 적용 전후 H2 통합 테스트 20개와 적용 후 프론트 테스트 16개가 통과했습니다. 프론트 린트와 빌드도 확인했습니다. [검증 현황](topics/project-status.md#검증된-부분)
 
-## [2026-11-30] record | 고지서 등록 직후 수기 신고서 작성 선택
+## [2026-11-30] record | 계약·관리비 리팩터링 전 동작 확인
 
-- AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **작성하기**와 **나중에**를 표시합니다. 작성하기로 열면 등록 응답의 월과 고지서 ID를 사용합니다. 나중에를 선택해도 가계부로 저장한 고지서를 유지합니다. [수기 신고서 초안](topics/ledger-memos.md#수기-신고서-초안)
-- 프론트 단위 테스트 15개와 운영 빌드가 통과했습니다. 모의 API를 사용한 Chrome 시나리오 2개에서 AI의 고지서 자동 선택, 신고서 OCR 실행 전 대기, 같은 메모 편집, 가계부에서 나중에 선택 후 미납 지출 유지를 확인했습니다. [문서 가져오기 시나리오](../frontend/e2e/document-import.spec.ts)
+- `7624758` 기준 작업 트리에서 주거 정보, 납부 일정 변경, 계약 자동 등록, 월별 주거 지출, 주거 설문 관련 H2 테스트 5개 클래스의 42개가 통과했습니다. 리팩터링을 적용하기 전의 기준 결과입니다. [내 집 정보 검증](../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [계약 납부 일정 검증](../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java)
+- `HomeInfoService`의 계약 유형 변경 외에 `ContractPaymentChanges`의 예정 관리비 재계산도 고정 지출 테이블을 직접 수정합니다. 두 경로와 월별 자동 등록 순서를 [내 집 정보](topics/home-info.md)에 기록했습니다.
 
-## [2026-11-30] record | 고지서 등록 안내의 Second Brain 문서 동기화
+## [2026-11-30] record | 고지서 등록 직후 수기 신고서 진입 확인
 
-- `9281a5b`와 `origin/dev`를 비교해 두 프론트 API 파일의 문서 누락을 재현했습니다. AI 메시지의 지도 링크 처리, 고지서 등록 성공 카드와 공통 `RegisteredBill` 타입, Chrome 검증 범위를 기준 브랜치에서 연결한 세 문서에 반영했습니다. 수정 문서를 작업 트리에서 읽어 같은 검사 함수로 재검증한 결과 누락 후보가 없었습니다. [지도 링크](topics/map-place-ids.md#지도-응답-dto) · [검증 현황](topics/project-status.md#검증된-부분) · [문서 API 계약](topics/application.md#api-데이터-계약과-dto)
+- AI 대화와 가계부 가져오기의 고지서 등록 성공 화면을 확인했습니다. 수기 신고서는 등록을 마친 고정 지출 행의 설정 메뉴에서 열 수 있습니다. [등록 완료 화면과 신고서 진입](topics/service-integrations.md#수기-신고서-ocrspace-검증)
 
 ## [2026-11-30] record | 주거 계약 관리비를 고정 지출 모듈에 위임
 
 - `HomeInfoService`가 계약과 대출의 저장 순서, 회원 잠금, 트랜잭션을 맡고 `BillService`가 관리비 항목과 월별 미납분을 갱신하도록 옮겼습니다. 계약 및 대출 조건 저장에서 같은 관리비 재계산을 사용합니다. [내 집 정보](topics/home-info.md#계약-관리비-저장-경계) · [고정 지출](topics/fixed-expenses.md) · [앱 구조](topics/application.md#서버-데이터와-브라우저-저장)
 - 백엔드 테스트 383개가 통과했습니다. `origin/dev`의 `cb416ae`를 기준으로 이번 변경만 적용한 복사본에서 계약 관련 H2 42개와 격리 MySQL 8.0.46 테스트 5개가 통과했습니다. [검증 현황](topics/project-status.md#검증된-부분)
 
+## [2026-11-30] record | 고지서 등록 직후 수기 신고서 작성 선택
+
+- AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **작성하기**와 **나중에**를 표시합니다. 작성하기로 열면 등록 응답의 월과 고지서 ID를 사용합니다. 나중에를 선택해도 가계부로 저장한 고지서를 유지합니다. [수기 신고서 초안](topics/ledger-memos.md#수기-신고서-초안)
+- 프론트 단위 테스트 15개와 운영 빌드가 통과했습니다. 모의 API를 사용한 Chrome 시나리오 2개에서 AI의 고지서 자동 선택, 신고서 OCR 실행 전 대기, 같은 메모 편집, 가계부에서 나중에 선택 후 미납 지출 유지를 확인했습니다. [문서 가져오기 시나리오](../frontend/e2e/document-import.spec.ts)
+
 ## [2026-11-30] record | 계약 관리비의 화면 간 저장 방향 확인
 
 - 서버 모드에서는 내 집 정보에서 저장한 계약 관리비가 가계부에 반영되고, 가계부의 납부 완료·취소는 월별 기록에 반영됩니다. 가계부에서 수동 등록한 관리비는 별도 지출로 유지되며, 내 집 정보 저장에서 이름과 분류가 같은 활성 항목을 연결하는 조건을 확인했습니다. [계약 관리비 저장 경계](topics/home-info.md#계약-관리비-저장-경계)
 - 위 동작을 확인한 임시 API 시나리오 3개를 포함해 H2 테스트 56개와 프론트 테스트 34개가 통과했습니다. [내 집 정보 API 테스트](../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [월별 등록·수정 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [월별 고정 지출 화면 테스트](../frontend/tests/monthly-bills-view.test.mjs)
+
+## [2026-11-30] record | 고지서 등록 안내의 Second Brain 문서 동기화
+
+- `9281a5b`와 `origin/dev`를 비교해 두 프론트 API 파일의 문서 누락을 재현했습니다. AI 메시지의 지도 링크 처리, 고지서 등록 성공 카드와 공통 `RegisteredBill` 타입, Chrome 검증 범위를 기준 브랜치에서 연결한 세 문서에 반영했습니다. 수정 문서를 작업 트리에서 읽어 같은 검사 함수로 재검증한 결과 누락 후보가 없었습니다. [지도 링크](topics/map-place-ids.md#지도-응답-dto) · [검증 현황](topics/project-status.md#검증된-부분) · [문서 API 계약](topics/application.md#api-데이터-계약과-dto)
+
+## [2026-11-30] record | 남은 DTO와 조회 최적화 재검토
+
+- 로컬 `backend`의 `9281a5b`와 작업 트리에서 일정 분류·프리셋, 개인 정보, AI 고지서 DTO를 확인했습니다. 월별 고정 지출·월급·내 집 정보의 저장 경계와 배출표·동네 응답을 후속 후보에 정리했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)
+- 가계부 수정과 고정 지출 저장의 중복 조회, 고정 지출 캐시 무효화 범위, 일정 분류의 반복 순회를 코드에서 확인했습니다. SQL 실행 횟수와 운영 응답 시간은 측정하지 않았습니다. [조회와 캐시 최적화](topics/application.md#dto와-별도로-검토할-최적화)
 
 ## [2026-11-30] record | 가계부 수정 대상 조회 통합
 
@@ -879,11 +888,25 @@
 
 - `origin/dev`의 `764ee8e`와 `568f4f0`을 비교해 고정 지출·가계부 분류·내 집 정보 코드 네 파일의 문서 누락을 재현했습니다. 기준 브랜치의 앱 구조 페이지가 참조하는 등록 충돌 응답, 주거비 분류와 대출 이자 정산을 해당 페이지에 반영했습니다. 문서 보완을 별도 로컬 커밋에 적용해 같은 기준 브랜치로 재검사했으며 문서 누락과 민감정보 검사에서 통과했습니다. [월별 등록 계약](topics/application.md#월별-고정-지출과-가계부의-dto-도입-시-확인할-동작) · [저장 방식](topics/application.md#서버-데이터와-브라우저-저장) · [PR 문서 동기화](AGENTS.md#pr-문서-동기화)
 
+## [2026-12-01] record | 가계부 조회 통합 이후 DTO·최적화 후보 확인
+
+- 로컬 `backend`의 `10076d9`에서 가계부 수정 조회 통합 `969441a`와 주거비 중복 방지 `568f4f0`을 확인했습니다. 월별 고정 지출 요청 DTO의 검증 조건과 관리비 중복 확인의 조회 범위를 후속 후보에 반영했습니다. 코드와 위키를 대조했으며 운영 응답 시간은 측정하지 않았습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보) · [조회 최적화](topics/application.md#dto와-별도로-검토할-최적화)
+
 ## [2026-12-01] record | 월별 고정 지출 저장의 계약·시간대 조회 통합
 
 - 로컬 `backend`의 `10076d9`에서 월별 등록·수정이 선택한 월과 납부 기한이 속한 월을 검사할 때 각각 읽던 계약과 저장 시간대를 한 쿼리로 합쳤습니다. 관리비 중복 확인과 다른 미납 월 수정에도 같은 계약을 사용합니다. [저장 시 계약·시간대 조회](topics/fixed-expenses.md#저장-시-계약시간대-조회)
 - 격리 H2에서 86개가 통과했고 기존 내 집 정보 테스트 2개는 건너뛰었습니다. 월 경계와 계약 밖 미납 기록을 검증했고 JDBC 로그에서 등록과 수정 한 건당 계약·시간대 조회가 한 번임을 확인했습니다. [월별 저장 통합 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 - 격리 MySQL 테스트 6개가 통과했습니다. 같은 회원의 같은 월에 이름이 다른 관리비를 동시에 등록하면 한 건만 저장됐습니다. [MySQL 통합 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## [2026-12-01] record | 요구사항 충족도와 출시 준비 점검
+
+- README와 화면 API 계약을 여덟 기능 영역으로 묶어 서버 연결과 검증 근거를 대조했습니다. 파일 내용이 같은 로컬 커밋 `10076d9`와 원격 `dev` `5e3a046`을 기준으로, 해당 변경의 PR 검사 네 작업과 로컬 프론트 272개·DB 정적 8개 통과를 확인했습니다. 실제 배포 환경 확인 항목과 초기 운영 목표 제안을 [구현·검증 현황](topics/project-status.md#요구사항-충족도와-출시-기준)에 추가했습니다. [PR 테스트](https://github.com/teammzip/project-ZIP/actions/runs/46308772728)
+- 점검 중 변경된 로컬 작업 트리에서 고정 지출 월 경계 테스트가 한 번 실패했습니다. 테스트 데이터의 기대 건수 수정 후 같은 H2 테스트를 단독 재실행해 통과를 확인했습니다. [월 경계 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+
+## [2026-12-01] record | 계약·시간대 조회 통합 이후 DTO·최적화 후보 확인
+
+- 로컬 `backend`의 `c509d72`에서 [고정 지출의 계약·시간대 조회 통합](topics/fixed-expenses.md#저장-시-계약시간대-조회)을 확인했습니다. 월별 고정 지출·월급·내 집 정보 저장의 HTTP 요청은 여전히 `Map`이며, 기존 메모 연결과 초안 생성·재사용을 구분하는 요청도 후속 DTO 후보에 추가했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)
+- 관리비 중복 확인의 조회 범위와 납부 후 캐시 갱신 범위를 다시 확인했습니다. 초안 생성 후 ID 재조회와 알림 설정 저장의 GET·PUT을 추가 후보로 기록했습니다. 운영 응답 시간은 측정하지 않았습니다. [조회 최적화](topics/application.md#dto와-별도로-검토할-최적화)
 
 ## [2026-12-01] record | 실제 Spring·MySQL 가계부 브라우저 검사
 
@@ -902,14 +925,27 @@
 - 팀 스테이징이 아직 없음을 확인했습니다. 로컬 같은 출처 HTTPS에서 실제 Spring·격리 MySQL과 Mailpit을 연결했습니다. 인증 메일 수신 및 가입, Google·Naver·Kakao 콜백 주소와 취소 안내, 재발급 쿠키 속성·회전, 새 Spring 실행 디렉터리 교체 후 프로필 사진 링크와 SHA-256 일치 시나리오가 통과했습니다. [검증 결과](topics/project-status.md#로컬-https-배포-구성-검증)
 - 다음 검증은 팀 스테이징에서 공개 TLS 인증서, 실제 SMTP 수신, 등록된 소셜 테스트 계정 로그인, 배포 후 업로드 볼륨 보존을 확인하는 것입니다. [실행 방법과 스테이징 확인 절차](../frontend/README.md#로컬-https-배포-구성-검증)
 
+## [2026-12-02] record | 주거비와 출시 요구사항의 아키텍처 영향 검토
+
+- 로컬 `backend`의 `9dfc48f`에서 계약 저장과 월별 지출 등록이 같은 회원 행의 DB 잠금을 사용하고, 계약 관리비 처리가 계약 저장 트랜잭션에 참여하는 것을 확인했습니다. 주거비 중복 방지는 현재 모듈 경계에서 유지하고, 가계부에서도 계약 조건을 바꾸는 요구가 확정되면 두 화면이 같은 계약 변경 경로를 사용하도록 설계하는 것을 제안했습니다. [계약 관리비 저장 경계](topics/home-info.md#계약-관리비-저장-경계) · [동시 등록 검증](topics/project-status.md#검증된-부분)
+- 무중단 배포나 다중 인스턴스가 요구되면 단일 인스턴스를 전제로 한 상태·파일·예약 작업을 재검토합니다. 휴대폰 푸시가 재개되면 앱이 닫혀 있을 때도 알림을 생성하고 발송할 서버 경로가 필요합니다. AI·문서 인식의 작업 분리는 운영 지연과 실패율에 근거해 검토할 후보이며, 이번에는 로컬 코드와 기존 검증 기록을 확인했습니다. [운영 배포 설정](../backend/README.md#운영-배포-설정) · [출시 기준](topics/project-status.md#요구사항-충족도와-출시-기준) · [AI·문서 인식](topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+- 계약 관리비의 양쪽 화면 편집과 가계부의 월별 납부 처리를 구분했습니다. 계약 관리비가 변경될 때는 기존 내 집 정보 폼을 사용하고, 가계부에서 접근을 개선할 필요가 있으면 해당 폼으로 바로 연결하는 방향을 제안했습니다. 가계부 전세 대출 카드가 제공하는 대출 조건 편집은 별도 주거 정보 API를 사용하는 기존 흐름입니다. [계약 관리비 저장 경계](topics/home-info.md#계약-관리비-저장-경계) · [전세 대출 카드의 서버 저장](../frontend/src/features/loan/LoanInterestCard.tsx#L34)
+
 ## [2026-12-02] record | 가계부에서 계약 관리비 수정
 
 - 서버 모드의 활성 계약 관리비 행에서 내 집 정보 편집 폼을 열도록 했습니다. 집 주소 입력은 생략하고 기존 주거 정보 저장 API와 월별 목록 갱신을 사용합니다. 프론트 단위 테스트 273개와 Chrome·Spring·격리 MySQL 브라우저 시나리오가 통과했습니다. 임시 Chrome 프로필과 테스트 계정으로 편집 취소, 저장 후 월별 목록 갱신, 서버 재시작 후 과거 납부 이력 보존을 확인했습니다. [계약 관리비 저장 경계](topics/home-info.md#계약-관리비-저장-경계) · [브라우저 시나리오](topics/project-status.md#실제-서버-브라우저-검사)
 
-## [2026-12-02] record | 월별 고정 지출 등록·수정 요청 DTO 적용
+## [2026-12-02] record | 전세 대출 카드 배치와 관리비 메뉴 확인
 
-- 로컬 `backend`의 `7592926`을 기준으로 월별 등록과 수정의 HTTP 요청 DTO를 구분하고 기존 서비스 입력으로 변환했습니다. 금액의 JSON 자료형과 메모의 키 생략·`null`·빈 문자열을 구분하며 가계부와 AI 대화의 사진 고지서 확정에서도 등록 검증을 공유합니다. [월별 요청 계약](topics/fixed-expenses.md#월별-등록수정-요청-dto) · [DTO 적용 현황](topics/application.md#dto-적용-검토)
-- 적용 전후 고정 지출·고지서 검증과 적용 후 관련 프론트 및 격리 MySQL 검증을 실행했습니다. MySQL에서 같은 달 관리비 동시 등록 요청 중 하나만 저장되는 것을 확인했습니다. [실행 결과](topics/project-status.md#검증된-부분)
+- 전세 대출 이자 카드를 서버·모의 모드의 월별 고정 지출 요약 바로 위로 옮겼습니다. 프론트 단위 테스트 273개와 Chrome·Spring·격리 MySQL 시나리오 1개가 통과했습니다. 임시 Chrome 프로필과 테스트 계정으로 관리비 행의 설정에서 **계약 관리비 수정**을 열어 저장하는 흐름과 1280px·390px 화면의 대출 카드 위치를 확인했습니다. 브라우저의 앱 요청은 루프백 출처로 제한했습니다. [전세 대출 카드 배치](topics/fixed-expenses.md#전세-대출-카드-배치) · [계약 관리비 저장 경계](topics/home-info.md#계약-관리비-저장-경계) · [브라우저 시나리오](topics/project-status.md#실제-서버-브라우저-검사)
+
+## [2026-12-02] record | Jira 전체 요구사항 재점검
+
+- `KAN`의 전체 이슈를 조회하고, 미완료 작업의 설명과 최근 주요 작업을 저장소 코드·테스트와 대조했습니다. [KAN-507](https://teamzip1234.atlassian.net/browse/KAN-507)을 등록해 진행 중으로 옮기고, [KAN-503](https://teamzip1234.atlassian.net/browse/KAN-503)에 생활 설정의 현재 호출 경로, [KAN-171](https://teamzip1234.atlassian.net/browse/KAN-171)에 팀 환경에서 남은 출시 검증을 남겼습니다. [전체 이슈 집계와 남은 작업](topics/project-status.md#jira-kan-요구사항-점검)
+
+## [2026-12-02] record | Git 문서 기반 Jira 완료 근거 반영
+
+- 원격 `dev` `4b6ae5d`의 변경 기록·화면 API 계약·테스트와 KAN 344건의 상태를 대조했습니다. 완료 이슈 11건에 PR·검증 링크를 남겼습니다. PR #182의 병합 대기, 대출 카드의 로컬 검증, 팀 DB별 적용 확인은 [Jira 요구사항 점검](topics/project-status.md#jira-kan-요구사항-점검)에 기록했습니다.
 
 ## [2026-12-02] record | 로컬 zip Flyway 적용 대상 확인
 
@@ -918,6 +954,17 @@
 ## [2026-12-02] record | Flyway V5~V8 격리 복원 검증
 
 - MySQL 8.0.46에 합성 V4 백업을 복원해 프로젝트 Flyway 작업으로 V5~V8을 적용했습니다. 기존 합성 데이터, 새 테이블·인덱스, 처리방침 버전과 문구, 재실행 결과를 확인했습니다. DB 정적 검사 8건도 통과했습니다. [격리 검증 결과](topics/database.md#v4-백업-복원과-v5v8-격리-검증) · [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
+- `backend` `7592926`과 로컬 작업 트리에서 프론트 단위 테스트 273개, 운영 빌드, DB 정적 검사 8개가 통과했습니다. 별도 결과 경로로 재실행한 로컬 백엔드 기본 테스트는 395개가 통과했고 실제 OCR.space 견본 검사는 설정이 필요해 1개가 건너뛰어졌습니다. [실제 외부 연동 검증 범위](topics/service-integrations.md#검증-범위)
+
+## [2026-12-02] record | 계약 관리비 화면 변경 이후 DTO·최적화 후보 확인
+
+- 로컬 `backend`의 `7592926`과 작업 트리에서 가계부의 계약 관리비 편집이 내 집 정보의 계약 폼과 저장 API를 공유하는 것을 확인했습니다. 그 경로를 내 집 정보 요청 DTO의 확인 범위에 추가했고, 일정 조회의 OpenAPI 정합화가 이미 반영된 것을 확인했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)
+- 월별 지출 캐시를 다시 조회하면 자동 등록 POST도 호출되며, 고정 지출 행마다 해지일 표시용 타이머가 실행되는 것을 확인했습니다. 조회·갱신 범위를 줄이는 후보로 기록했습니다. [조회 최적화](topics/application.md#dto와-별도로-검토할-최적화)
+
+## [2026-12-02] record | 월별 고정 지출 등록·수정 요청 DTO 적용
+
+- 로컬 `backend`의 `7592926`을 기준으로 월별 등록과 수정의 HTTP 요청 DTO를 구분하고 기존 서비스 입력으로 변환했습니다. 금액의 JSON 자료형과 메모의 키 생략·`null`·빈 문자열을 구분하며 가계부와 AI 대화의 사진 고지서 확정에서도 등록 검증을 공유합니다. [월별 요청 계약](topics/fixed-expenses.md#월별-등록수정-요청-dto) · [DTO 적용 현황](topics/application.md#dto-적용-검토)
+- 적용 전후 고정 지출·고지서 검증과 적용 후 관련 프론트 및 격리 MySQL 검증을 실행했습니다. MySQL에서 같은 달 관리비 동시 등록 요청 중 하나만 저장되는 것을 확인했습니다. [실행 결과](topics/project-status.md#검증된-부분)
 
 ## [2026-12-02] record | 고정 지출 납부 후 선택 월 캐시 갱신
 
@@ -934,11 +981,22 @@
 - `backend`의 `e7793fd`를 기준으로 새 기본 폴더는 기존 JPA 생성 경로를 공유하고, 새 초안은 JDBC INSERT의 생성 키를 응답에 사용합니다. 기존 `draft:`·`saved:`와 기본 폴더 조회를 유지하고, 생성 직후 ID를 다시 읽던 쿼리를 제거했습니다. [초안 생성 키](topics/ledger-memos.md#가계부-메모-초안의-생성-키) · [검증 범위](topics/project-status.md#검증된-부분)
 - 관련 H2 66개와 격리 MySQL 7개가 통과했습니다. 메모 한도에 도달했을 때 새 폴더가 롤백되고, 같은 키의 두 동시 요청이 같은 메모 ID와 한 개의 기본 폴더를 사용하는 것을 확인했습니다. [검증 결과](topics/project-status.md#검증된-부분)
 
+## [2026-12-02] record | Flyway 격리 검증 이후 작업 우선순위 확인
+
+- GitHub에서 검증 문서 PR #183이 열려 있고 월별 고정 지출 DTO PR #182는 `dev`에 병합된 상태를 확인했습니다. KAN-507의 대출 카드 배치는 작업 트리에 있으며 월별 고정 지출·주거 계약 테스트 19개가 통과했습니다. 같은 화면 파일에 납부 후 캐시 갱신 변경도 있어, 카드 배치와 검증을 별도 PR로 묶는 방향을 제안했습니다. [PR #183](https://github.com/teammzip/project-ZIP/pull/183) · [PR #182](https://github.com/teammzip/project-ZIP/pull/182) · [KAN-507](https://teamzip1234.atlassian.net/browse/KAN-507)
+- KAN-211의 기존 `zip`은 대상 접속 위치와 적용 전 백업을 확인한 뒤 이력과 데이터 보존을 검증해야 합니다. 팀에서는 기존 개발·배포 DB의 로그인 잠금, 지역·배출표·이웃 관계 적용 상태를 환경별로 확인하고, 팀 스테이징에서 DB와 업로드 복원을 검증하는 순서를 제안했습니다. [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211) · [Flyway 적용 절차](../db/migrations/README.md#flyway로-적용하기) · [배포 검증 항목](topics/project-status.md#검증해야-될-부분)
+
+## [2026-12-02] record | 전세 대출 카드 배치 PR 검증
+
+- `94110d3` 기준으로 KAN-507의 화면·테스트·위키 변경을 분리했습니다. 격리 Chrome·Spring·MySQL에서 1280px의 기록 폼 오른쪽 배치와 390px의 한 열 배치를 확인했습니다. 양쪽에서 전세 대출 카드가 12월 고정 지출 요약 위에 표시됐으며, 월세 회원에게는 대출 카드가 표시되지 않았습니다. 프론트 단위 테스트 273개와 운영 빌드가 통과했습니다. [배치 규칙](topics/fixed-expenses.md#전세-대출-카드-배치) · [검증 시나리오](../frontend/e2e-real/ledger.spec.ts) · [KAN-507](https://teamzip1234.atlassian.net/browse/KAN-507)
+
 ## [2026-12-02] record | 알림 받기 전용 저장
 
 - `backend`의 `e7793fd`를 기준으로 알림 설정의 GET과 전체 PUT을 `PATCH /api/me/settings/notifications`로 바꿨습니다. 토큰 회원의 `noti_on`만 저장하며 설정 행이 없으면 기본값으로 함께 초기화합니다. 내 집 정보 응답의 알림 설정 복원과 화면의 오류 복구·알림 갱신을 확인했습니다. [알림 받기 저장과 근거](topics/calendar-notifications.md#알림-받기-저장) · [검증 결과](topics/project-status.md#검증된-부분)
 - 관련 H2 48개, 격리 MySQL 8개, 프론트 275개가 통과했습니다. MySQL에서 처음 알림 값과 내 집 정보를 동시에 저장한 뒤 두 결과를 조회했습니다. [동시 저장 검사](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
-## [2026-12-02] record | 전세 대출 카드 배치 PR 검증
+## [2026-12-02] record | PR #179~#186과 문서 대조
 
-- `94110d3` 기준으로 KAN-507의 화면·테스트·위키 변경을 분리했습니다. 격리 Chrome·Spring·MySQL에서 1280px의 기록 폼 오른쪽 배치와 390px의 한 열 배치를 확인했습니다. 양쪽에서 전세 대출 카드가 12월 고정 지출 요약 위에 표시됐으며, 월세 회원에게는 대출 카드가 표시되지 않았습니다. 프론트 단위 테스트 273개와 운영 빌드가 통과했습니다. [배치 규칙](topics/fixed-expenses.md#전세-대출-카드-배치) · [검증 시나리오](../frontend/e2e-real/ledger.spec.ts) · [KAN-507](https://teamzip1234.atlassian.net/browse/KAN-507)
+- PR #179~#186의 병합 이력을 확인했습니다. 전세 대출 카드 배치 PR #186을 병합한 원격 `dev` `496f969`와 원격 `backend` `9ab2e11`의 파일 트리가 일치했습니다. PR #184와 #186의 Tests 작업은 각각 5개가 통과했습니다. [PR 원자료](raw/pull-requests.md) · [검증 현황](topics/project-status.md#실제-서버-브라우저-검사)
+- 화면 API 안내에 계약 관리비 편집과 월별 등록·수정 요청의 검증 규칙을 보완했습니다. Flyway 적용 안내에 V4 이후 이력 확인 단계와 격리 복원 근거를 연결하고, 중복된 작업 기록과 OpenAPI 근거 링크를 정리했습니다. 계약·월별 고정 지출·알림 프론트 테스트 27개가 통과했습니다. [화면 API](../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api) · [Flyway 적용 안내](../db/migrations/README.md#flyway로-적용하기)
+- 요청에 따라 지도 검색과 즐겨찾기 안내에서 서버 모드와 모의 모드의 실제 호출·식별자를 각각 기록했습니다. 홈 지도 안내를 공통 동네 위치와 장소 조회에 맞췄고, 지도 위치·리스트 프론트 테스트 8개가 통과했습니다. [지도 API](../frontend/API.md#9-지도-) · [장소 검색과 저장](topics/map-place-ids.md#장소-검색과-저장-리스트)
