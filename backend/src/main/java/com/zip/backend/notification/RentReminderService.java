@@ -41,7 +41,7 @@ public class RentReminderService {
         return jdbc.query("""
             SELECT r.user_id, r.period_ym, r.due_date, c.billing_time_zone FROM rent_payments r
             JOIN home_contracts c ON c.user_id = r.user_id AND c.contract_kind = 'monthly'
-            JOIN user_settings s ON s.user_id = r.user_id AND s.noti_on = TRUE
+            JOIN user_settings s ON s.user_id = r.user_id AND s.noti_on = TRUE AND s.noti_rent = TRUE
             WHERE r.paid_at IS NULL AND r.amount > 0 AND r.due_date BETWEEN ? AND ?
               AND (s.move_in_ym IS NULL OR r.period_ym >= s.move_in_ym)
               AND (s.contract_end_ym IS NULL OR r.period_ym <= s.contract_end_ym)
@@ -60,7 +60,7 @@ public class RentReminderService {
         // 납부 완료, 계약 수정, 알림 설정 변경과 같은 회원 잠금을 사용한다.
         auth.lockUser(user);
         var home = bills.housing(user);
-        if (home == null || !"monthly".equals(home.kind()) || !notifications.wantsNotifications(user)) return false;
+        if (home == null || !"monthly".equals(home.kind()) || !notifications.wantsNotifications(user, NotificationKind.RENT)) return false;
         if ((home.moveIn() != null && month.toString().compareTo(home.moveIn()) < 0)
             || (home.end() != null && month.toString().compareTo(home.end()) > 0)) return false;
 

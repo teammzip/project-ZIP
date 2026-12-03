@@ -17,7 +17,7 @@
 | 커뮤니티 (`/api/posts/**`, `/api/comments/**`, `/api/reports`) | 아래 [커뮤니티](#커뮤니티) 참고 |
 | GET `/api/me/settings` | 로그인 회원의 생활 설정 조회, 행이 없으면 기본값 |
 | PUT `/api/me/settings` | 월세·납부일·연월·알림·집 주소·동네 저장 |
-| PATCH `/api/me/settings/notifications` | 로그인 회원의 알림 받기만 저장 |
+| PATCH `/api/me/settings/notifications` | 로그인 회원의 알림 받기(전체 `notiOn` · 종류별 `notiTypes`)만 저장 |
 | `/api/bills/monthly/**` | 월별 고정 지출 조회·등록·수정·납부·해지·삭제 ([frontend/API.md 4-1](../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)) |
 
 회원가입, 이메일 인증, 아이디 찾기와 비밀번호 재설정은 이메일 경로로 지원합니다. 구글·네이버·카카오 로그인은 공급자별 설정을 사용합니다.
@@ -67,7 +67,7 @@ $testPassword = Read-Host "Test password" -AsSecureString
 
 GET·PUT `/api/me/settings`는 Bearer Token이 필요하며 토큰 회원의 `user_settings`를 조회·저장합니다. 설정 행이 없을 때 GET은 행을 만들지 않고 `rent=0`, `rentDay=15`, `notiOn=true`와 미설정 주소·연월에 빈 문자열을 반환합니다. 첫 저장 시 행을 생성합니다.
 
-`PATCH /api/me/settings/notifications`는 같은 회원의 알림 받기만 저장합니다. `{"notiOn":false}` 형식의 요청이 성공하면 `200`과 저장한 값을 같은 형식으로 반환합니다. 설정 행이 없으면 다른 항목을 DB 기본값으로 초기화하며, 기존 행에서는 `noti_on`을 수정합니다. [프론트 설정 계약](../frontend/API.md#설정)
+`PATCH /api/me/settings/notifications`는 같은 회원의 알림 받기만 저장합니다. 본문은 `notiOn`(전체)과 `notiTypes`(종류별, 보낸 종류만 · 2026-12-03 V12) 중 하나 이상이고, 성공하면 `200`과 `{ notiOn, notiTypes }`(종류별은 여섯 가지 전체)를 반환합니다. 설정 행이 없으면 다른 항목을 DB 기본값으로 초기화하며, 기존 행에서는 `noti_on`과 보낸 종류의 `noti_*` 칸만 수정합니다. 종류와 칸 이름은 [`NotificationKind`](src/main/java/com/zip/backend/notification/NotificationKind.java)에 모여 있고, 알림을 만드는 곳마다 전체와 그 종류가 모두 켜져 있을 때만 만듭니다. GET 응답과 내 집 정보 응답의 `settings`에도 `notiTypes`가 있으며, PUT `/api/me/settings`에 그대로 돌려보내도 무시합니다. [프론트 설정 계약](../frontend/API.md#설정)
 
 백엔드를 재시작한 뒤 [Postman 컬렉션](postman/life-settings.postman_collection.json)을 Import하세요. 컬렉션 Variables에서 baseUrl/loginId/password를 설정하고 1~6번을 순서대로 실행하면 로그인 토큰 자동 저장 → 조회 → 저장 → 재조회 → 잘못된 입력 거절 → 기존 값 보존을 확인할 수 있습니다. 3번은 실제 계정의 설정을 샘플 값으로 변경합니다. 비밀번호/토큰을 포함해 저장한 컬렉션은 공유하지 마세요.
 
@@ -226,7 +226,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | DELETE `/api/notifications?ids=1,2` | 읽은 알림만 지워요(`deleted_at`, 다시 안 보임). 안 읽은 알림은 그대로 |
 
 - 알림을 만드는 곳 (`NotificationService.send`): 댓글(글쓴이) · 답글(답글을 받은 댓글 작성자, 글쓴이와 같으면 하나만) · 운영자 댓글 → `COMMUNITY`. 운영자가 지운 글 · 댓글(사유 포함) · 신고 처리로 숨긴 글 · 댓글 · 경고 · 문의 답변 → `SYSTEM`. 2026-12-02부터 지운 글 · 숨긴 글 · 신고로 지운 장소 리뷰 · 경고는 `link_view = sanctions`(받은 경고 · 정지 내역 창, 경고는 `ref_id` = 경고 번호), 지운 · 숨긴 댓글은 `community` + 글 번호예요. 경고 안내 창의 확인(`POST /api/me/warnings/seen`)은 같은 경고의 알림도 읽음으로 바꿔요.
-- 받는 사람이 한 사람(내가 내 글에 댓글)이면 만들지 않고, `user_settings.noti_on = 0` 이면 만들지 않아요. 미리보기는 줄바꿈을 빼고 40자.
+- 받는 사람이 한 사람(내가 내 글에 댓글)이면 만들지 않고, `user_settings.noti_on = 0` 이거나 댓글 알림(`noti_comment`, 2026-12-03)을 껐으면 만들지 않아요. 미리보기는 줄바꿈을 빼고 40자.
 - 알릴 시각은 초 단위로 내림해서 저장해요 (MySQL DATETIME 반올림으로 "미래 알림"처럼 숨지 않게).
 - **일정 알림** (`LifeNotificationService`): 목록을 볼 때 오늘부터 3일 뒤까지 갱신해요. 2026-12-02부터 먼저 잠그지 않고 비교만 해서 바꿀 것이 없으면 쓰지 않아요. 바꿀 것이 있으면 새 트랜잭션에서 회원 행을 먼저 잠그고 다시 계산해 같은 회원의 동시 요청을 처리하고(그래서 목록 메서드는 트랜잭션 밖, 목록 · 안 읽은 수는 읽기 전용 트랜잭션), 종류 · `ref_id` · `link_view`로 읽거나 지운 이력까지 대조해요. 일정이 바뀌면 안 읽은 알림을 정리하거나 제목과 내용을 갱신해요.
 - **월세 알림** (`RentReminderScheduler`): 1분마다 납부 기한이 0~3일 남은 이번 달 미납 월세 기록을 확인해요. 회원 잠금으로 중복 생성을 막고 납부 처리 · 계약 변경과 같은 순서로 처리해요. `link_view`는 `budget`, `ref_id`는 납부 대상 연월(`YYYYMM`)이에요. 기존 날짜 링크와 삭제 이력도 같은 달로 대조해요. 납부 처리(`BillSettlementService`)와 내 집 정보 저장(`HomeInfoService.save`) 때 낸 달 · 기록이 없어진 달의 안 읽은 알림을 숨기고, 내 집 정보 저장 뒤에는 남은 안 읽은 알림의 금액 · 기한을 지금 기록으로 다시 써요(`NotificationService.refreshRent`, 2026-12-02 전에는 목록 조회 때마다 숨김만 했음).

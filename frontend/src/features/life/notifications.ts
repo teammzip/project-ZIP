@@ -6,6 +6,7 @@ import { apiClient } from '@/lib/apiClient'
 import { isMockApi } from '@/lib/apiMode'
 import { relTime } from '@/lib/date'
 import { buildMockRentNoti, buildNotis, type Noti } from './derive'
+import { withDefaults } from './notiTypes'
 import { useLifeStore } from './store'
 
 /* 서버 알림은 id 앞에 's'를 붙이고 읽음 · 삭제를 서버에 저장해요.
@@ -75,9 +76,10 @@ export function useNotis() {
   const { kind } = useHousingContract()
   const { events, settings, notiRead, notiDeleted, rentPaid } = useLifeStore(useShallow((s) => ({ events: s.events, settings: s.settings, notiRead: s.notiRead, notiDeleted: s.notiDeleted, rentPaid: s.rentPaid })))
   const server = useServerNotis()
-  // 가짜 API 모드: 알림을 끄면 일정 · 월세 알림도 만들지 않음 (서버와 같게)
-  const calculated = isMockApi && settings.notiOn ? buildNotis(events) : []
-  if (isMockApi && settings.notiOn) {
+  // 가짜 API 모드: 알림을 끄면 일정 · 월세 알림도 만들지 않음 (서버와 같게). 종류별로 끈 것도 만들지 않음
+  const types = withDefaults(settings.notiTypes)
+  const calculated = isMockApi && settings.notiOn && types.event ? buildNotis(events) : []
+  if (isMockApi && settings.notiOn && types.rent) {
     const mockRent = buildMockRentNoti(settings, rentPaid, kind)
     if (mockRent) calculated.push(mockRent)
   }

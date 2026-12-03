@@ -60,7 +60,7 @@ class SettingsIntegrationTests {
     @Test void notificationPreferenceCreatesDefaultSettingsAndIsIsolatedByMember() throws Exception {
         String token = login("tester01");
         patchNotifications(token, "{\"notiOn\":false}").andExpect(status().isOk())
-            .andExpect(content().json("{\"notiOn\":false}", org.springframework.test.json.JsonCompareMode.STRICT));
+            .andExpect(content().json("{\"notiOn\":false,\"notiTypes\":{\"event\":true,\"rent\":true,\"comment\":true,\"notice\":true,\"support\":true,\"moderation\":true}}", org.springframework.test.json.JsonCompareMode.STRICT));
         mvc.perform(get("/api/me/settings").header("Authorization", "Bearer " + token))
             .andExpect(status().isOk()).andExpect(jsonPath("$.notiOn").value(false))
             .andExpect(jsonPath("$.rent").value(0)).andExpect(jsonPath("$.rentDay").value(15));
@@ -89,6 +89,33 @@ class SettingsIntegrationTests {
         before.put("noti_on", true);
         assertEquals(before, jdbc.queryForMap("SELECT * FROM user_settings WHERE user_id = 1"));
         assertEquals(verification, jdbc.queryForMap("SELECT region_id, region_verified_at FROM users WHERE id = 1"));
+    }
+
+    /** 알림 종류별 받기 (V12): 보낸 종류만 바꾸고, 전체 스위치와 따로 저장돼요 */
+    @Test void notificationTypesSaveOnlyTheGivenKinds() throws Exception {
+        String token = login("tester01");
+        mvc.perform(get("/api/me/settings").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.notiTypes.event").value(true)).andExpect(jsonPath("$.notiTypes.moderation").value(true));
+        patchNotifications(token, "{\"notiTypes\":{\"comment\":false,\"notice\":false}}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.notiOn").value(true))
+            .andExpect(jsonPath("$.notiTypes.comment").value(false)).andExpect(jsonPath("$.notiTypes.notice").value(false))
+            .andExpect(jsonPath("$.notiTypes.event").value(true)).andExpect(jsonPath("$.notiTypes.rent").value(true));
+        patchNotifications(token, "{\"notiOn\":false,\"notiTypes\":{\"comment\":true}}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.notiOn").value(false)).andExpect(jsonPath("$.notiTypes.comment").value(true))
+            .andExpect(jsonPath("$.notiTypes.notice").value(false));
+        mvc.perform(get("/api/me/settings").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.notiOn").value(false)).andExpect(jsonPath("$.notiTypes.notice").value(false));
+        // 내 집 정보 저장(PUT)은 종류별 값을 건드리지 않음
+        mvc.perform(put("/api/me/settings").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(json.writeValueAsString(basic()))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.notiTypes.notice").value(false));
+        // 다른 회원은 그대로 모두 켜짐
+        mvc.perform(get("/api/me/settings").header("Authorization", "Bearer " + login("tester02")))
+            .andExpect(jsonPath("$.notiTypes.notice").value(true));
+        for (String input : java.util.List.of("{\"notiTypes\":{}}", "{\"notiTypes\":{\"trash\":false}}", "{\"notiTypes\":{\"event\":\"false\"}}",
+                "{\"notiTypes\":{\"event\":null}}", "{\"notiTypes\":[]}", "{\"notiTypes\":true}")) {
+            patchNotifications(token, input).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
+        }
     }
 
     @Test void invalidNotificationsPayloadAndInactiveSessionsDoNotSave() throws Exception {

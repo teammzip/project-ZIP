@@ -339,14 +339,14 @@ paths:
     patch:
       tags: [설정 · 동네]
       summary: 알림 받기 설정 저장
-      description: 로그인 회원의 notiOn만 저장합니다. 설정 행이 없으면 나머지 항목은 DB 기본값으로 생성합니다.
+      description: 로그인 회원의 notiOn(전체)과 notiTypes(종류별, 보낸 종류만) 중 하나 이상을 저장합니다. 설정 행이 없으면 나머지 항목은 DB 기본값으로 생성합니다. notiOn이 false면 종류별 값과 관계없이 알림을 만들지 않습니다.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NotificationPreference' }
+            schema: { $ref: '#/components/schemas/NotificationPreferenceInput' }
       responses:
-        '200': { description: 저장된 알림 설정, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreference' } } } }
+        '200': { description: 저장된 알림 설정(종류별은 전체), content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreference' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/me/home-info:
@@ -2430,13 +2430,44 @@ components:
         moveIn: { type: string, example: '2026-02', description: 'YYYY-MM 또는 미설정 빈 문자열' }
         contractEnd: { type: string, example: '2027-02', description: 'YYYY-MM 또는 미설정 빈 문자열. 둘 다 설정하면 입주월 이상' }
         notiOn: { type: boolean }
+        notiTypes: { allOf: [{ $ref: '#/components/schemas/NotificationTypes' }], description: '응답에만 있음(2026-12-03 V12). PUT에 그대로 돌려보내도 저장하지 않음 — PATCH /api/me/settings/notifications로 변경' }
         regionLocation: { $ref: '#/components/schemas/RegionLocation' }
+    NotificationTypes:
+      type: object
+      description: 종류별 알림 받기 (V12 user_settings.noti_*). event 일정 · 기념일, rent 월세 납부, comment 댓글 · 답글, notice 새 공지, support 문의 답변, moderation 경고 · 운영자 삭제 · 숨김
+      additionalProperties: false
+      required: [event, rent, comment, notice, support, moderation]
+      properties:
+        event: { type: boolean }
+        rent: { type: boolean }
+        comment: { type: boolean }
+        notice: { type: boolean }
+        support: { type: boolean }
+        moderation: { type: boolean }
+    NotificationPreferenceInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        notiOn: { type: boolean }
+        notiTypes:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          properties:
+            event: { type: boolean }
+            rent: { type: boolean }
+            comment: { type: boolean }
+            notice: { type: boolean }
+            support: { type: boolean }
+            moderation: { type: boolean }
     NotificationPreference:
       type: object
       additionalProperties: false
-      required: [notiOn]
+      required: [notiOn, notiTypes]
       properties:
         notiOn: { type: boolean }
+        notiTypes: { $ref: '#/components/schemas/NotificationTypes' }
     RegionLocation:
       type: object
       nullable: true

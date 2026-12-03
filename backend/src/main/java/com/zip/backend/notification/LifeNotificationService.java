@@ -73,7 +73,7 @@ public class LifeNotificationService {
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS); // MySQL DATETIME 반올림 대비
         var today = LocalDate.ofInstant(now, ZONE);
         var wanted = new LinkedHashMap<String, Want>();
-        if (notifications.wantsNotifications(userId)) {
+        if (notifications.wantsNotifications(userId, NotificationKind.EVENT)) {
             for (var w : events(userId, today, now)) wanted.putIfAbsent(w.key(), w);
         }
 

@@ -26,7 +26,8 @@ function applyFlywayVersions(database) {
     successful(name, read(`db/migrations/${name}`).replace('USE `zip`;', `USE ${database};`), 0)
   }
   for (const name of flywayMigrations) {
-    successful(name, `USE ${database};\n` + read(`db/flyway/${name}`), 0)
+    // Flyway 는 안전 업데이트 모드 없이 실행하므로 같은 조건으로 적용 (V10 처럼 키가 아닌 칸 조건의 UPDATE, 2026-12-03)
+    successful(name, `USE ${database};\nSET SESSION sql_safe_updates=0;\n` + read(`db/flyway/${name}`), 0)
   }
 }
 

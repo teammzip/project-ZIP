@@ -10,7 +10,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 월급 설정과 월별 실제 수령 기록. 이미 생성된 기록은 설정 변경으로 덮어쓰지 않는다. */
+/**
+ * 월급 설정과 월별 수령 기록. 2026-12-03부터 이번 달 월급은 수령일 전이라도 바로 "입금 예정"으로 기록한다(월세처럼).
+ * 이미 받은 달(수령일이 지난 기록)은 설정 변경으로 덮어쓰지 않고, 아직 수령일 전인 이번 달 기록만 새 설정으로 맞춘다.
+ */
 @Service
 public class SalaryService {
     private final JdbcTemplate jdbc;
@@ -138,6 +141,10 @@ public class SalaryService {
         String start=YearMonth.from(now).toString();
         if(exists) jdbc.update("UPDATE salary_settings SET amount=?,income_period=?,payment_day=?,start_month=? WHERE user_id=?",amount,period,day,start,user);
         else jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,?,?,?,?)",user,amount,period,day,start);
+        // 가계부에서 이번 달 월급을 지우면 "지운 달" 표시(income_id NULL)가 남아 다시 만들지 않는데,
+        // 수입 정보를 직접 다시 저장한 것은 이번 달도 넣어 달라는 뜻이라 이번 달 표시만 지움 (2026-12-03). 지난 달 표시는 그대로.
+        jdbc.update("DELETE FROM salary_records WHERE user_id=? AND period_ym=? AND income_id IS NULL",user,YearMonth.from(now).toString());
+        refreshUpcoming(user,now);
         syncLocked(user,now);
         jdbc.update("UPDATE users SET housing_salary_draft=NULL WHERE id=?",user);
         return loadSettings(user);
@@ -169,17 +176,41 @@ public class SalaryService {
         jdbc.query("SELECT i.income_date FROM incomes i JOIN ledger_categories c ON c.id=i.category_id WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급' AND i.income_date>=? AND i.income_date<?",
             rs -> { manual.add(YearMonth.from(rs.getDate(1).toLocalDate()).toString()); },
             user,java.sql.Date.valueOf(start.atDay(1)),java.sql.Date.valueOf(end.plusMonths(1).atDay(1)));
+        // 이번 달까지 기록한다. 이번 달 수령일이 아직이면 그 날짜로 미리 넣어 "입금 예정"으로 보인다 (2026-12-03, 그전에는 수령일이 지나야 넣음)
         for(var month=start; !month.isAfter(end); month=month.plusMonths(1)) {
             var date=month.atDay(Math.min(day,month.lengthOfMonth()));
-            if(date.isAfter(now)) continue;
             if(recorded.contains(month.toString()) || manual.contains(month.toString())) continue;
-            long amount=annual?original/12+(month.getMonthValue()==12?original%12:0):original;
+            long amount=monthAmount(original,annual,month);
             long id = LedgerInsert.withGeneratedId(jdbc,
                 "INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type) VALUES (?,?,?,?,'','FIXED')",
                 user, categories.get(0), amount, java.sql.Date.valueOf(date));
             jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,?)",user,month.toString(),id);
         }
     }
+    private static long monthAmount(long original, boolean annual, YearMonth month) {
+        return annual?original/12+(month.getMonthValue()==12?original%12:0):original;
+    }
+
+    /** 이번 달 자동 월급이 아직 수령일 전(입금 예정)이면 지금 설정으로 금액 · 날짜를 맞추고, 0원(중단)이면 예정 기록을 지운다 */
+    private void refreshUpcoming(long user, LocalDate now) {
+        var month=YearMonth.from(now);
+        var upcoming=jdbc.query("""
+            SELECT i.id FROM salary_records r JOIN incomes i ON i.id=r.income_id AND i.user_id=r.user_id
+            WHERE r.user_id=? AND r.period_ym=? AND i.income_date>?
+            """,(rs,n)->rs.getLong("id"),user,month.toString(),java.sql.Date.valueOf(now));
+        if(upcoming.isEmpty()) return;
+        long id=upcoming.get(0);
+        var settings=loadSettings(user);
+        if(settings.amount()==0) {
+            jdbc.update("DELETE FROM salary_records WHERE user_id=? AND period_ym=?",user,month.toString());
+            jdbc.update("DELETE FROM incomes WHERE id=? AND user_id=?",id,user);
+            return;
+        }
+        var date=month.atDay(Math.min(settings.paymentDay(),month.lengthOfMonth()));
+        jdbc.update("UPDATE incomes SET amount=?,income_date=? WHERE id=? AND user_id=?",
+            monthAmount(settings.amount(),settings.incomePeriod().equals("annual"),month),java.sql.Date.valueOf(date),id,user);
+    }
+
     public boolean managed(long user,long id) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id=?",Integer.class,user,id)>0;
     }

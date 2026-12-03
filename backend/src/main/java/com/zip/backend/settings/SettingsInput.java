@@ -8,7 +8,8 @@ import java.util.Set;
 
 public record SettingsInput(Map<String, Object> fields, BigDecimal rent, int rentDay,
     String moveIn, String contractEnd, boolean notiOn) {
-    private static final Set<String> ALLOWED = Set.of("rent", "rentDay", "moveIn", "contractEnd", "notiOn",
+    /** notiTypes 는 GET 응답을 그대로 돌려보내도 되게 받기만 하고 저장하지 않아요 (종류별 알림은 PATCH /api/me/settings/notifications) */
+    private static final Set<String> ALLOWED = Set.of("rent", "rentDay", "moveIn", "contractEnd", "notiOn", "notiTypes",
         "homeAddress", "regionId", "regionName", "regionLocation");
 
     public static SettingsInput parse(Map<String, Object> input) {

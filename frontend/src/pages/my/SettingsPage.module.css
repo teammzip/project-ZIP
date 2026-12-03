@@ -245,3 +245,23 @@
     bottom: calc(var(--bottom-nav-height) + 32px + env(safe-area-inset-bottom));
   }
 }
+
+/* 알림 받기 줄: 왼쪽(아이콘 · 글자 · 꺾쇠)을 누르면 종류별 목록을 펼침, 오른쪽은 전체 스위치 */
+.expand {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chev {
+  transition: transform 0.2s;
+}
+
+.chevOpen {
+  transform: rotate(135deg);
+}

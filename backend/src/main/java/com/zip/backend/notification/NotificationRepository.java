@@ -94,10 +94,11 @@ public class NotificationRepository {
             + Sql.marks(ids) + ")", args.toArray());
     }
 
-    /** 알림을 받는 회원인지 (설정에서 알림을 끄면 만들지 않음, 설정 줄이 없으면 켜짐) */
-    public boolean wantsNotifications(long userId) {
-        return jdbc.queryForList("SELECT noti_on FROM user_settings WHERE user_id = ?", Boolean.class, userId).stream()
-            .allMatch(on -> on == null || on);
+    /** 이 종류의 알림을 받는 회원인지 (전체 스위치와 종류별 스위치가 모두 켜져야 함, 설정 줄이 없으면 켜짐) */
+    public boolean wantsNotifications(long userId, NotificationKind kind) {
+        return jdbc.query("SELECT noti_on, " + kind.column() + " AS kind_on FROM user_settings WHERE user_id = ?",
+                (rs, row) -> rs.getBoolean("noti_on") && rs.getBoolean("kind_on"), userId).stream()
+            .allMatch(on -> on);
     }
 
     /** 지운 알림도 확인해 같은 월세 알림이 다시 생기지 않도록 한다. */

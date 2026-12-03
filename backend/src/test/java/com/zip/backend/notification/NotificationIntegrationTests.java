@@ -217,6 +217,21 @@ class NotificationIntegrationTests {
         notis(writer).andExpect(jsonPath("$.items[0].title").value("신고가 확인돼 내 댓글이 숨겨졌어요"))
             .andExpect(jsonPath("$.items[0].link").value("community")).andExpect(jsonPath("$.items[0].refId").value(otherPost));
 
+        // 댓글 알림만 끄면 댓글 알림은 안 오고, 운영 조치 알림은 그대로 옴 (V12 종류별)
+        jdbc.update("INSERT INTO user_settings (user_id, noti_comment) VALUES (1, FALSE)");
+        int writerBefore = jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = 1", Integer.class);
+        String writerPost = writePost(writer, "댓글 알림 끈 사람 글");
+        call(other, post("/api/posts/{id}/comments", writerPost), "{\"body\":\"댓글\"}").andExpect(status().isCreated());
+        assertEquals(writerBefore, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = 1", Integer.class));
+        call(other, post("/api/reports"), "{\"targetType\":\"POST\",\"targetId\":\"" + writerPost + "\",\"reason\":\"ABUSE\"}").andExpect(status().isNoContent());
+        call(admin, patch("/api/admin/reports").param("targetType", "POST").param("targetId", writerPost), "{\"status\":\"HIDDEN\"}").andExpect(status().isNoContent());
+        assertEquals(writerBefore + 1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = 1", Integer.class));
+        jdbc.update("UPDATE user_settings SET noti_moderation = FALSE WHERE user_id = 1");
+        String writerPost2 = writePost(writer, "운영 알림도 끈 사람 글");
+        call(other, post("/api/reports"), "{\"targetType\":\"POST\",\"targetId\":\"" + writerPost2 + "\",\"reason\":\"ABUSE\"}").andExpect(status().isNoContent());
+        call(admin, patch("/api/admin/reports").param("targetType", "POST").param("targetId", writerPost2), "{\"status\":\"HIDDEN\"}").andExpect(status().isNoContent());
+        assertEquals(writerBefore + 1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = 1", Integer.class));
+
         // 알림을 끈 회원에게는 만들지 않음
         jdbc.update("INSERT INTO user_settings (user_id, noti_on) VALUES (2, FALSE)");
         int before = jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = 2", Integer.class); // 위 댓글 알림 1개

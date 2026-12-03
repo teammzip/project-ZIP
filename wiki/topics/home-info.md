@@ -46,6 +46,8 @@
 
 ## 주소와 회원 설정
 
+2026-12-03부터 내 정보 화면은 `/my/settings?sheet=home`으로 들어오면 내 집 정보 창을 바로 엽니다(`?sheet=sanctions`와 같은 방식, 닫으면 주소에서 `sheet`를 뺌). 가계부 월별 고정 지출의 월세 · 관리비 줄 "내 집 정보에서 수정", 계약 형태 안내의 "내 집 정보 확인", 계약 기간 밖 안내 링크가 이 주소를 씁니다. 그전에는 `/my/settings`로만 가서 창을 다시 눌러야 했습니다(2026-12-03 사용자 요청). 내 집 정보 창에서 "수입 정보 ›"를 누르면 `sheet`를 빼고 수입 정보 창을 엽니다. [내 정보 화면](../../frontend/src/pages/my/SettingsPage.tsx) · [가계부 링크](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [브라우저 테스트](../../frontend/e2e/settings-notifications.spec.ts)
+
 다른 기기에서 바꾼 알림 받기 설정은 앱을 열 때 내 집 정보 응답의 `settings.notiOn`에서 복원합니다. 내 집 정보 저장과 알림 전용 저장은 서버의 같은 회원 잠금을 사용하며, 내 집 정보 저장은 그 잠금 안에서 읽은 `noti_on` 값을 유지합니다. [내 집 정보 반영](../../frontend/src/features/life/homeApi.ts) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
 회원 주소 `users.address`와 내 집 상세주소는 별도로 저장합니다. ‘내 집 정보’ 화면의 상세주소는 계약 정보와 함께 `PUT /api/me/home-info`의 `homeAddress`로 전달합니다. 배출표는 내 집 주소로 시·군·구를 찾지 못하면 회원 주소를 확인합니다. [회원 주소 변경 API](../../frontend/API.md#회원-주소-변경) · [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [배출표 조회](trash-schedules.md)

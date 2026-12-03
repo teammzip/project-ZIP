@@ -98,6 +98,21 @@ class CommunityIntegrationTests {
         call(yongsan, get("/api/posts/mine").param("page", "-1"), null).andExpect(status().isBadRequest());
     }
 
+    /** 닉네임은 글 · 댓글에 따로 저장하지 않고 회원 표에서 읽어요 → 바꾸면 예전 글 · 댓글 · 목록에도 새 닉네임 */
+    @Test void nicknameChangeShowsOnEarlierPostsAndComments() throws Exception {
+        String mapo = login("mapo01"), yongsan = login("yongsan1");
+        String id = write(mapo, "FREE", "닉네임 바꾸기 전 글", "내용");
+        call(mapo, post("/api/posts/{id}/comments", id), "{\"body\":\"바꾸기 전 댓글\"}").andExpect(status().isCreated());
+        call(mapo, patch("/api/auth/me"), "{\"nickname\":\"새마포\"}").andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("새마포"));
+
+        call(yongsan, get("/api/posts/{id}", id), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.author.nickname").value("새마포"))
+            .andExpect(jsonPath("$.comments[0].author.nickname").value("새마포"));
+        call(yongsan, get("/api/posts").param("scope", "near"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[?(@.id == '" + id + "')].author.nickname").value("새마포"));
+        call(mapo, get("/api/posts/mine"), null).andExpect(jsonPath("$.items[0].author.nickname").value("새마포"));
+    }
+
     @Test void neighborsShowMyRegionAndNeighborNames() throws Exception {
         // 마포구(2) 이웃: 용산구(3, community-fixture) + 다른 시 · 도의 고양시 → 같은 시 · 도 먼저
         jdbc.update("INSERT INTO regions (id, parent_id, name, level) VALUES (20, NULL, '경기도', 1), (21, 20, '고양시', 2)");

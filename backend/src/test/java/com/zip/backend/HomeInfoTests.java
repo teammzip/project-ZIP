@@ -53,7 +53,8 @@ class HomeInfoTests {
         assertTrue(response.path("charges").isArray());
         assertEquals(0, response.path("charges").size());
         var settings = response.path("settings");
-        assertEquals(9, settings.size());
+        assertEquals(10, settings.size());
+        assertTrue(settings.path("notiTypes").path("event").asBoolean(), "종류별 알림은 처음에 모두 켜짐 (V12)");
         assertTrue(settings.path("notiOn").asBoolean());
         assertTrue(settings.path("regionId").isNull());
         assertTrue(settings.path("regionLocation").isNull());

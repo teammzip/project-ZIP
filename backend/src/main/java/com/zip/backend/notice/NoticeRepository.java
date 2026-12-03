@@ -67,12 +67,12 @@ public class NoticeRepository {
         return jdbc.update("DELETE FROM notices WHERE id = ?", id);
     }
 
-    /** 새 공지 알림: 알림을 켠 일반 회원 모두에게 한 줄씩 (지운 공지는 알림을 눌러도 "없는 공지"로 보여요) */
+    /** 새 공지 알림: 알림 · 공지 알림을 켠 일반 회원 모두에게 한 줄씩 (지운 공지는 알림을 눌러도 "없는 공지"로 보여요) */
     public int notifyAll(long noticeId, String title, String body, Instant now) {
         return jdbc.update("""
             INSERT INTO notifications (user_id, noti_type, title, body, link_view, ref_id, notify_at, created_at)
             SELECT u.id, 'SYSTEM', ?, ?, 'notice', ?, ?, ? FROM users u LEFT JOIN user_settings s ON s.user_id = u.id
-            WHERE u.role = 'USER' AND (s.noti_on IS NULL OR s.noti_on = TRUE)
+            WHERE u.role = 'USER' AND (s.noti_on IS NULL OR (s.noti_on = TRUE AND s.noti_notice = TRUE))
             """, title, body, noticeId, Timestamp.from(now), Timestamp.from(now));
     }
 }

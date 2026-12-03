@@ -98,12 +98,13 @@ public class NotificationService {
     }
 
     /**
-     * 알림 하나 만들기 (다른 기능이 불러요). 받는 사람 = 한 사람이면 만들지 않고, 받는 사람이 알림을 껐으면 만들지 않아요.
+     * 알림 하나 만들기 (다른 기능이 불러요). 받는 사람 = 한 사람이면 만들지 않고, 받는 사람이 알림을 껐거나
+     * 이 종류(NotificationKind.of: 댓글 · 공지 · 문의 답변 · 운영 조치)를 껐으면 만들지 않아요.
      * link: 눌렀을 때 열 화면(community · support · sanctions), refId: 글 · 문의 · 경고 번호
      */
     public void send(long userId, Long actorId, String type, String title, String body, String link, Long refId) {
         if (actorId != null && actorId == userId) return;
-        if (!repository.wantsNotifications(userId)) return;
+        if (!repository.wantsNotifications(userId, NotificationKind.of(type, link))) return;
         repository.insert(userId, type, cut(title, 100), body == null ? null : cut(body, 200), link, refId,
             clock.instant().truncatedTo(ChronoUnit.SECONDS)); // MySQL DATETIME 반올림 대비 (미래 알림처럼 안 보이게)
     }

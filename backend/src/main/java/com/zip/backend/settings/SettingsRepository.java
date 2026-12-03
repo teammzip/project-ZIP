@@ -1,6 +1,12 @@
 package com.zip.backend.settings;
 
+import com.zip.backend.notification.NotificationKind;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -46,6 +52,35 @@ public class SettingsRepository {
             INSERT INTO user_settings (user_id, noti_on) VALUES (?, ?)
             ON DUPLICATE KEY UPDATE noti_on = ?
             """, userId, on, on);
+    }
+
+    /** 종류별 알림 받기 (설정 줄이 없으면 모두 켜짐). 순서는 NotificationKind 순서 */
+    public Map<String, Boolean> notificationTypes(long userId) {
+        var columns = Arrays.stream(NotificationKind.values()).map(NotificationKind::column).collect(Collectors.joining(", "));
+        var saved = jdbc.query("SELECT " + columns + " FROM user_settings WHERE user_id = ?", (rs, row) -> {
+            var map = new LinkedHashMap<String, Boolean>();
+            for (var kind : NotificationKind.values()) map.put(kind.key(), rs.getBoolean(kind.column()));
+            return map;
+        }, userId).stream().findFirst();
+        return saved.orElseGet(() -> {
+            var all = new LinkedHashMap<String, Boolean>();
+            for (var kind : NotificationKind.values()) all.put(kind.key(), true);
+            return all;
+        });
+    }
+
+    /** 바꾼 종류만 저장 (칸 이름은 NotificationKind 의 고정값) */
+    void saveNotificationTypes(long userId, Map<NotificationKind, Boolean> types) {
+        if (types.isEmpty()) return;
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM user_settings WHERE user_id = ?", Long.class, userId) == 0) {
+            jdbc.update("INSERT INTO user_settings (user_id) VALUES (?)", userId);
+        }
+        var kinds = new ArrayList<>(types.keySet());
+        var set = kinds.stream().map(kind -> kind.column() + " = ?").collect(Collectors.joining(", "));
+        var args = new ArrayList<Object>();
+        for (var kind : kinds) args.add(types.get(kind));
+        args.add(userId);
+        jdbc.update("UPDATE user_settings SET " + set + " WHERE user_id = ?", args.toArray());
     }
 
     public void save(long userId, Settings settings, boolean resetVerification) {

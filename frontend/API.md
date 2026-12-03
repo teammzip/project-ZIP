@@ -193,13 +193,13 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 
 생활 설정 전체 저장의 PUT은 `rent`·`rentDay`·`moveIn`·`contractEnd`·`notiOn`이 필수이고, 선택 주소·동네 필드는 생략하면 유지해요. 월세는 만원 단위 소수점 4자리까지 지원해요. [설정 API 안내](../backend/IMPLEMENTATION.md#생활-설정-api-확인)
 
-**알림 받기**는 로그인 회원의 `notiOn`만 PATCH 한 번으로 저장해요. 본문은 `{"notiOn":false}`처럼 불리언 하나만 허용하며, 누락·`null`·문자열·추가 필드는 `400`이에요. 성공하면 `200`과 저장한 `notiOn`을 받고 알림 목록과 배지를 갱신해요. 저장에 실패하면 스위치를 되돌려요. 앱을 열 때는 내 집 정보 응답의 `settings.notiOn`으로 복원해요.
+**알림 받기**는 로그인 회원의 알림 설정만 PATCH 한 번으로 저장해요. 본문은 `notiOn`(전체 켜기 · 끄기)과 `notiTypes`(종류별, 2026-12-03 V12) 중 하나 이상이에요. `notiTypes`에는 바꿀 종류만 `{"notiTypes":{"comment":false}}`처럼 보내고, 보내지 않은 종류는 그대로예요. 종류는 `event`(일정 · 기념일) · `rent`(월세 납부) · `comment`(댓글 · 답글) · `notice`(새 공지) · `support`(문의 답변) · `moderation`(경고 · 운영자 삭제 · 숨김)이에요. 누락 · `null` · 문자열 · 빈 `notiTypes` · 모르는 종류 · 추가 필드는 `400`이에요. 성공하면 `200`과 저장된 `notiOn` · 전체 `notiTypes`를 받고 알림 목록과 배지를 갱신해요. 저장에 실패하면 스위치를 되돌려요. 앱을 열 때는 내 집 정보 응답의 `settings.notiOn` · `settings.notiTypes`로 복원해요. `notiOn`이 `false`면 종류별 값과 관계없이 아무 알림도 만들지 않아요. 화면은 내 정보 › 알림 받기 줄을 누르면 종류별 스위치와 언제 오는지를 펼쳐 보여 줘요(`features/life/notiTypes.ts`).
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
 | GET | `/api/me/settings` | — | `settings` |
 | PUT | `/api/me/settings` | `settings` | `settings` |
-| PATCH | `/api/me/settings/notifications` | `{ notiOn: boolean }` | `{ notiOn: boolean }` |
+| PATCH | `/api/me/settings/notifications` | `{ notiOn?: boolean, notiTypes?: { event?, rent?, comment?, notice?, support?, moderation?: boolean } }` (하나 이상) | `{ notiOn: boolean, notiTypes: { event, rent, comment, notice, support, moderation } }` |
 | GET | `/api/regions` | — | `[{ id, name, parentId, level }]` |
 | GET | `/api/regions/{id}/neighbors` | — | `[{ id, name }]` |
 | POST | `/api/me/region-verify` | `{ lat, lon }` | `{ region: { id, name }, verifiedAt, expiresAt }` (지금 위치의 동네로 인증) |
@@ -218,6 +218,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 | `rentDay` | `rent_day` (1~31) | `rentDay` |
 | `moveIn` · `contractEnd` | `move_in_ym` · `contract_end_ym` | 같음 |
 | `notiOn` | `noti_on` | 같음 |
+| `notiTypes` (응답만, 2026-12-03) | `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation` | 같음. PUT 에 그대로 돌려보내도 되지만 저장하지 않아요 (PATCH `/api/me/settings/notifications`로만 바꿈) |
 
 - DB NULL은 homeAddress 빈 문자열, regionLocation `null`로 줘요. `backend/openapi.yaml`의 `Settings` · `RegionLocation`과 같아요.
 - 프론트 저장 모델로 변환할 때 regionLocation과 point의 null은 생략으로 바꾸고, regionLocation에 로그인 회원의 userId를 붙여요. 서버 요청에는 userId와 다른 회원의 homeAddresses를 보내지 않아요.
@@ -429,7 +430,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 { "id": "77", "date": "2026-10-20", "cat": "식비", "amount": 8500, "memo": "점심 제육덮밥",
   "salaryCategory": false, "salaryManaged": false }
 ```
-거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`가 포함됩니다. 연결 메모가 있으면 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
+거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`가 포함됩니다. 수입 목록은 선택한 달 끝까지 돌려주므로, 수령일 전에 미리 등록한 이번 달 자동 월급(`salaryManaged: true`, `date`가 오늘 뒤)도 포함됩니다(2026-12-03). 월급 설정 `PUT`은 이번 달 월급을 바로 등록하고, 받기 전인 이번 달 기록은 새 금액 · 수령일로 바꾸거나 0원이면 지웁니다. 연결 메모가 있으면 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
 
 ---
 
@@ -468,7 +469,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 - `RENT`(월세 납부 안내)는 스케줄러가 계약 기간 안의 이번 달 `rent_payments` 미납 기록을 확인해 납부 3일 전부터 당일까지 한 번 저장해요. 가계부의 저장된 시간대(없으면 한국 시간)로 날짜를 판단해요. `refId`는 납부 대상 연월(`YYYYMM`)이고 알림을 누르면 그 달의 가계부 고정 지출을 열어요. 기존 `budget:YYYY-MM-DD` 링크도 같은 달의 발송 이력으로 봐요. 월세를 납부하면(`PUT /api/bills/monthly/rent:YYYY-MM/payment`) 해당 월의 안 읽은 알림은 목록에서 숨겨요. 내 집 정보 저장(`PUT /api/me/home-info`) 뒤에는 남은 안 읽은 월세 알림의 `body`(금액 · 납부 기한)를 그 달의 지금 미납 기록으로 고치고, 기록이 없어진 달(전세 전환 등)의 안 읽은 알림은 숨겨요. 이 정리는 2026-12-02부터 목록 조회가 아니라 납부 처리 · 내 집 정보 저장 때 해요.
 - `read`는 `read_at`이 있으면 `true`. `unreadCount`가 메뉴·종의 빨간 점이 돼요.
 - 알림 화면은 **안 읽음 / 읽음**으로 나눠 보고(`status`), "모두 읽음"은 `ids: []`, 읽은 알림은 골라서 **삭제**해요. 지운 알림은 다시 안 나와야 해요 (줄을 지우거나 `deleted_at`을 두고 목록에서 빼기).
-- 설정에서 알림을 끄면(`notiOn: false`) 만들지 않거나 빈 목록을 주세요.
+- 설정에서 알림을 끄면(`notiOn: false`) 만들지 않거나 빈 목록을 주세요. 종류별로 끈 알림(`notiTypes`, 2026-12-03)도 그 뒤로는 만들지 않아요: `EVENT` → `event`, `RENT` → `rent`, `COMMUNITY` → `comment`, `SYSTEM`은 `link`가 `notice`면 `notice`, `support`면 `support`, 그 밖(경고 · 운영자 삭제 · 숨김)은 `moderation`. 이미 만든 알림은 남고, 일정 알림만 앞으로 올 안 읽은 알림을 정리해요.
 - 모의 모드에서 계산하는 일정·월세 알림의 읽음과 삭제는 `zip-life`에 저장해요. 서버 모드에서는 위 API를 사용해요.
 - 공지 알림: 관리자가 공지를 올릴 때 `notify: true` 면 `SYSTEM`, `link: notice`, `refId` = 공지 번호 (14장).
 - 운영 조치 알림(2026-12-02): 경고(`refId` = 경고 번호 `user_sanctions.id`), 운영자가 지운 글, 신고로 숨긴 글, 신고로 지운 장소 리뷰는 `SYSTEM`, `link: sanctions`이고 화면은 내 정보의 **받은 경고 · 정지 내역** 창(`/my/settings?sheet=sanctions`)을 열어요. 신고로 숨긴 댓글과 운영자가 지운 댓글은 아직 보이는 글로 가도록 `link: community`, `refId` = 글 번호예요. 예전에 `link`가 비어 있던 같은 알림은 Flyway `V10`이 `sanctions`로 바꿔요.

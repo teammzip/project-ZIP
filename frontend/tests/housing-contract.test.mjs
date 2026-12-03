@@ -59,6 +59,7 @@ function setup(kind) {
       if (name === '@/features/auth/api') return { isMockApi: true }
     if (name === '../homeApi') return {}
     if (name === '../settingsApi') return { saveNotiOn: async (on) => on }
+    if (name === '../notiTypes') return { NOTI_KINDS: [], NOTI_COMMON_RULES: [], withDefaults: (types) => ({ event: true, rent: true, comment: true, notice: true, support: true, moderation: true, ...types }) }
     if (name === '@/lib/apiClient') return { getErrorMessage: (cause) => cause.message }
     if (name === '@/features/map/components/MyReviews') return { MyReviews: () => null }
     if (name === '@/features/onboarding/AddressSearch') return { AddressSearch: () => null }

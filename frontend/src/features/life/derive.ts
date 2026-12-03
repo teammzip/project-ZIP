@@ -68,9 +68,16 @@ export function upcomingAnniversaries(events: CalEvent[]) {
 }
 
 /** 끝내지 않은 일정 (기념일 제외 — 끝낼 일이 아니라서). 날짜 · 시각 순이라 지난 미완료가 앞에 옴.
- * 홈 '전체 일정' 카드 · 내 정보 '이번 달 남은 일정' · 일정 화면 '남은 일정' 목록이 같은 기준을 씀 */
+ * 홈 '전체 일정' 카드 · 내 정보 '이번 달 남은 일정' · 일정 화면 '남은 일정' 목록이 같은 기준을 씀
+ * (내 정보 숫자는 2026-12-03부터 이번 달 중 날짜가 안 지난 것만 셈) */
 export function pendingEvents<T extends CalEvent>(events: T[]): T[] {
   return sortEvents(events.filter((ev) => !ev.anniv && !ev.done))
+}
+
+/** 내 정보 '이번 달 남은 일정' 숫자: 이번 달 중 오늘 이후(오늘 포함)이고 끝내지 않은 일정 (2026-12-03, 지난 날짜 · 완료 · 기념일 제외) */
+export function remainingThisMonth<T extends CalEvent>(events: T[], today: string): T[] {
+  const month = today.slice(0, 7)
+  return pendingEvents(events).filter((ev) => ev.date.startsWith(month) && ev.date >= today)
 }
 
 /** 남은 일정을 오늘 기준으로 나눔: 지난 미완료(overdue) · 오늘 이후(upcoming) */

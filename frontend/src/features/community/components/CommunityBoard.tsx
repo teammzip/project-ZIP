@@ -49,7 +49,7 @@ function mockRegionKey(value: string) {
 /** 커뮤니티 "동네생활" (당근 동네생활 구성 + 에브리타임처럼 깔끔한 목록)
  * - 머리말: "○○구 동네생활" + 동네 범위(우리 동네 · 주변 동네 · 전체) + 검색
  * - 주제 칩 → 글 목록(제목 · 본문 두 줄 · 동네 · 주제 · 시간 · 공감 · 댓글, 사진이 있으면 오른쪽 썸네일)
- * - PC 오른쪽: 글쓰기 · 지금 뜨는 동네 이야기 1~5위 · 인기 검색어 / 모바일: 떠 있는 + 글쓰기
+ * - PC 오른쪽: 글쓰기 · 지금 뜨는 동네 이야기 1~5위 · 추천 검색어(화면 이름, 12-03 인기 검색어에서 바꿈) / 모바일: 떠 있는 + 글쓰기
  * - 글 상세는 ?post=id, 글쓰기 · 수정은 전용 화면(PostComposer). 이용 정지 중이면 쓰기 동작을 막음
  * - 글쓰기 · 댓글 · 공감은 동네 인증을 한 사람만 (안 했으면 인증 창을 띄움). 읽기는 누구나 */
 export function CommunityBoard(props: Props) {
@@ -125,7 +125,7 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
     ? (isMockApi ? suggestLocalPostQuery(scopedLocalPosts, q) : server.data?.pages[0]?.suggestedQuery)
     : undefined
   // 지금 뜨는 이야기: 공감 + 댓글×2 가 많은 순 (지금 보는 동네 범위 안에서)
-  // 인기 검색어: 최근 7일 많이 검색한 순 (기록이 적으면 기본 단어로 채움)
+  // 추천 검색어(예전 이름 인기 검색어): 최근 7일 많이 검색한 순 (기록이 적으면 기본 단어로 채움)
   const hotTerms = usePopularTerms(localPosts)
   const hot = (isMockApi ? localPosts.filter(inScope) : serverItems)
     .map((p) => ({ p, score: popularityOf(p) }))
@@ -329,7 +329,7 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
           </ol>
         </section>
         <section className={styles.sideCard}>
-          <h2>인기 검색어</h2>
+          <h2>추천 검색어</h2>
           <div className={styles.words}>
             {hotTerms.map((w) => (
               <button
