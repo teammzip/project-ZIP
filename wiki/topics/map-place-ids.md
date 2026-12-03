@@ -6,7 +6,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 지도 검색 결과와 저장 목록에는 접두사가 붙은 앱용 키가 들어갑니다. 카카오 즐겨찾기와 리뷰 테이블에서는 접두사를 벗긴 원본 ID를 사용합니다. 이 경계에서 원본 ID를 숫자로 변환하면 선행 0이나 긴 ID가 달라질 수 있으므로 문자열 그대로 전달합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [리뷰 저장](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [앱 구조](application.md)
 
-`GET /api/places/reviews/mine`은 로그인한 회원의 ZIP DB 장소 리뷰와 카카오 장소 리뷰를 최신순으로 함께 반환합니다. 리뷰에는 사진을 최대 5장 첨부할 수 있으며, 첨부 해제·리뷰 삭제 후 불필요해진 사진은 정리합니다. 작성 도중 올리고 연결하지 않은 파일도 7일이 지나면 정리됩니다. 업로드는 회원마다 24시간 50장, 아직 연결하지 않은 사진 40장까지이고 넘으면 429를 반환합니다(2026-11-25, 모든 사진 업로드 공통. 2026-11-29에 커뮤니티 글 사진 20장에 맞춰 20장에서 40장으로 늘림). [리뷰 API 계약](../../frontend/API.md#9-지도-) · [내 리뷰 OpenAPI](../../backend/openapi.yaml#L1476) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [파일 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
+`GET /api/places/reviews/mine`은 로그인한 회원의 ZIP DB 장소 리뷰와 카카오 장소 리뷰를 최신순으로 함께 반환합니다. 리뷰에는 사진을 최대 5장 첨부할 수 있으며, 첨부 해제·리뷰 삭제 후 불필요해진 사진은 정리합니다. 작성 도중 올리고 연결하지 않은 파일도 7일이 지나면 정리됩니다. 업로드는 회원마다 24시간 50장, 아직 연결하지 않은 사진 40장까지이고 넘으면 429를 반환합니다(2026-11-25, 모든 사진 업로드 공통. 2026-11-29에 커뮤니티 글 사진 20장에 맞춰 20장에서 40장으로 늘림). [리뷰 API 계약](../../frontend/API.md#9-지도-) · [내 리뷰 OpenAPI](../../backend/openapi.yaml#L1498) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [파일 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
 
 2026-11-29부터 내 정보 › **내가 쓴 리뷰** 페이지는 리뷰마다 장소 · 별점 · 날짜 · 내용과 **수정 · 삭제 · 이 장소 리뷰 보기** 버튼을 보여 줍니다(그전에는 스타일 없는 목록이고, 고치려면 다른 사람 리뷰가 섞인 창에서 내 리뷰를 찾아야 했음). 수정은 리뷰 창을 "내 리뷰만 · 바로 수정" 모드(`onlyMine` · `startEditing`)로 엽니다. `reviews/mine` 응답에는 사진이 없어서, 목록에서 바로 수정하면 저장 때 사진이 지워지기 때문에 사진을 불러오는 리뷰 창을 거칩니다. 삭제는 확인 뒤 바로 지웁니다. [내가 쓴 리뷰](../../frontend/src/features/map/components/MyReviews.tsx) · [리뷰 창](../../frontend/src/features/map/components/PlaceReviews.tsx)
 
@@ -14,7 +14,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 ## 장소 검색과 저장 리스트
 
-2026-11-28부터 저장 창에서 리스트의 이름과 색을 바꿀 수 있습니다(`PATCH /api/me/place-lists/{listId}`). 담긴 장소는 그대로입니다. 빈 이름과 다른 리스트와 같은 이름은 화면에서 먼저 막고, 서버의 409도 같은 안내를 보여 줍니다. 다른 기기에서 먼저 지운 리스트(404)는 안내한 뒤 목록을 다시 불러옵니다. [저장 창](../../frontend/src/features/map/components/SaveSheet.tsx) · [저장 리스트 OpenAPI](../../backend/openapi.yaml#L1695) · [검증](../../frontend/tests/map-place-list-edit.test.mjs)
+2026-11-28부터 저장 창에서 리스트의 이름과 색을 바꿀 수 있습니다(`PATCH /api/me/place-lists/{listId}`). 담긴 장소는 그대로입니다. 빈 이름과 다른 리스트와 같은 이름은 화면에서 먼저 막고, 서버의 409도 같은 안내를 보여 줍니다. 다른 기기에서 먼저 지운 리스트(404)는 안내한 뒤 목록을 다시 불러옵니다. [저장 창](../../frontend/src/features/map/components/SaveSheet.tsx) · [저장 리스트 OpenAPI](../../backend/openapi.yaml#L1717) · [검증](../../frontend/tests/map-place-list-edit.test.mjs)
 
 장소 검색은 지도 중심이나 저장된 집 좌표를 사용하며 종류·검색어·조건을 적용합니다. 카카오 검색이 사용할 수 없는 경우 일반 지도 목록은 ZIP DB의 장소로 대체합니다. 사용량 제한·오류는 `X-Place-Notice`로 전달하며, 카카오 검색 응답 자체는 이력으로 영구 저장하지 않습니다. 즐겨찾기에는 필요한 장소 ID·이름·분류를 저장합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [카카오 사용량 처리](../../backend/src/main/java/com/zip/backend/map/KakaoQuota.java)
 

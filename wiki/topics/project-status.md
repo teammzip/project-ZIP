@@ -1,6 +1,6 @@
 # 구현·검증 현황
 
-2026-12-02 확인 · 전세 대출 카드 배치 PR #186이 `dev` `496f969`에 병합됐습니다. 원격 `dev`와 `backend` `9ab2e11`의 파일 트리가 일치합니다. [위키 색인](../index.md) · [Git 확인 범위](../raw/index.md#2026-12-02--pr-179186-이력-추가) · [PR #186](https://github.com/teammzip/project-ZIP/pull/186)
+2026-12-04 확인 · 로컬 `backend`와 확인한 `origin/dev`는 PR #191 병합 커밋 `ce0a1bd`에 있습니다. `origin/backend`는 PR #189에 포함된 사진 첨부 수정 커밋 `0086d2c`에 있고, 아래 DTO 검증 기록은 로컬 작업 트리를 기준으로 합니다. [PR #189](https://github.com/teammzip/project-ZIP/pull/189) · [PR #191](https://github.com/teammzip/project-ZIP/pull/191)
 
 ## 구현된 부분
 
@@ -68,6 +68,16 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능에-적용할-계획), [마이그레이션 이력 관리](database.md#마이그레이션-정합성-점검), [프론트 조회 캐시](application.md#서버-데이터와-브라우저-저장), [백엔드 조회·동기화 비용](application.md#dto와-별도로-검토할-최적화)을 참고합니다.
 
 ## 검증된 부분
+
+2026-12-04 `ce0a1bd` 기준으로 종류별 알림 설정 요청에 DTO를 적용했습니다. 알림 설정 통합 테스트 14개가 적용 전후 모두 통과했습니다. 전체 스위치와 일부 종류를 함께 보낼 때 잘못된 값이 있으면 저장 행 전체가 유지되는지 확인했습니다. 백엔드 H2 421개 중 420개 통과·기존 OCR 1개 건너뜀, 격리 MySQL 8.0.46의 전체 알림·내 집 정보 동시 최초 저장 1개, 프론트 단위 289개·빌드, 모의 서버로 실행한 Chromium 화면 시나리오 2개, OpenAPI 요청·응답과 Second Brain 문서 검사가 통과했습니다. [알림 설정 요청 DTO](calendar-notifications.md#알림-설정-요청-dto) · [알림 설정 통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java#L134) · [MySQL 동시 저장](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L224)
+
+2026-12-03 `39508f9` 기준 로컬 작업에서 가계부 메모 초안 준비 요청에 DTO를 적용했습니다. 두 경로의 호환성 테스트는 적용 전후 모두 통과했습니다. 적용 후 H2 34개에서 소유권, 초안 재사용, 입력 오류, 폴더 생성 롤백을 확인했습니다. 격리 MySQL 8.0.46의 동시 저장 테스트 1개는 같은 키의 두 요청이 메모와 폴더를 한 건씩 만들고 같은 메모 ID를 반환함을 확인했습니다. 프론트 전체 테스트 285개와 타입 검사·빌드, 배출표 변경을 포함한 작업 트리의 문서 동기화 검사도 통과했습니다. [초안 준비 요청 계약](ledger-memos.md#가계부-메모-초안-준비-요청-dto) · [H2 경로 검증](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L403) · [MySQL 동시 저장](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L193)
+
+2026-12-03 `39508f9` 기준 로컬 작업에서 우리 동네 쓰레기 배출표 응답에 DTO를 적용했습니다. DTO 적용 전후 모두 일정·지역 매칭 테스트 17개가 통과했습니다. 지역 미확인과 배출 자료 없음, 품목별 `null`, 요일의 순서와 시각의 초 단위를 확인했습니다. 프론트 전체 테스트 284개와 타입 검사·빌드가 통과했습니다. [배출표 응답 DTO](trash-schedules.md#배출표-응답-dto) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L186)
+
+2026-12-03 `39508f9` 기준 로컬 작업에서 월급 설정 저장 요청에 DTO를 적용했습니다. 관련 H2 백엔드 테스트 42개와 프론트 테스트 23개가 통과했습니다. 수령일 생략과 `null`의 오류 구분, 숫자 문자열의 거절, 수령일 없는 설문의 초안, 0원 중지와 기존 고정 수입 보존을 확인했습니다. [저장 요청 계약](fixed-expenses.md#월급-설정-저장-요청-dto) · [월급·가계부 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+
+2026-12-03 `39508f9` 기준 로컬 작업에서 내 집 정보·대출 저장 요청에 DTO를 적용했습니다. 관련 백엔드 테스트 65개, 격리 MySQL 8.0.46 통합 테스트 12개, 프론트 테스트 33개가 통과했습니다. 주소·계약 월·대출의 생략과 `null`, 설문에서의 계약 저장, 관리비 저장 실패 시 롤백, 내 집 정보와 알림 설정의 동시 최초 저장을 확인했습니다. [요청 계약](home-info.md#내-집-정보대출-저장-요청-dto) · [내 집 정보 통합 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 2026-12-02 내 정보의 알림 받기 저장 요청을 전용 PATCH로 바꿨습니다. 관련 H2 테스트 48개에서 최초 설정의 기본값, 회원 분리, 잘못된 입력과 만료 세션의 거절, 계약·동네·개인 설정 보존을 확인했습니다. 격리 MySQL 8.0.46 테스트 8개가 통과했으며, 알림과 내 집 정보의 최초 저장을 동시에 요청한 뒤 알림 값과 월세·납부일·주소를 모두 조회했습니다. 프론트 전체 테스트 275개와 타입 검사·빌드가 통과했고, OpenAPI에서 기존 계약을 보존한 채 전용 경로와 스키마를 추가한 것을 확인했습니다. [알림 받기 저장](calendar-notifications.md#알림-받기-저장) · [H2 통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 

@@ -79,15 +79,19 @@ flowchart LR
 | 적용 완료 | 월별 고정 지출 등록·수정 요청과 월별 조회 응답 | 컨트롤러는 등록과 수정의 요청 DTO를 구분하고 검증한 값을 서비스에 전달합니다. 조회 응답은 `items`, `housingItems`, `contractPeriod`를 타입으로 표현합니다. [월별 요청 DTO](fixed-expenses.md#월별-등록수정-요청-dto) |
 | 적용 완료 | 가계부 수입·지출 저장 요청과 거래 목록 응답 | `incomeType`은 수입에만 필요하고 금액 상한도 수입·지출이 다릅니다. `LedgerRow`는 월급 플래그와 선택 메모 필드를 반환합니다. [가계부 DTO](ledger-memos.md#가계부-저장-트랜잭션) |
 | 적용 완료 | 내 집 정보 응답과 첫 주거 설문 요청 | 중첩 응답과 설문의 `save`·`skip`을 타입으로 표현합니다. [내 집 정보와 설문 DTO](home-info.md#내-집-정보와-첫-주거-설문의-dto) |
+| 적용 완료 | 내 집 정보·대출 저장 요청 (2026-12-03) | 계약 전체 저장과 대출 전용 저장의 본문을 구분합니다. [저장 요청 DTO](home-info.md#내-집-정보대출-저장-요청-dto) |
 | 적용 완료 | 로그인·가입·내 정보·설문 완료의 공통 회원 응답 | [공통 회원 응답 DTO](#공통-회원-응답-dto) |
 | 적용 완료 | 커뮤니티 게시글 목록·상세 응답 | [게시글 응답 DTO](community-operations.md#게시글-응답-dto) |
-| 적용 완료 | 월급 설정·설문 월급 초안 응답 | 마이페이지 수입 정보의 조회·저장에 `SalarySettingsResponse`를 사용합니다. [월급 설정 응답 DTO](fixed-expenses.md#월급-설정-응답-dto) |
+| 적용 완료 | 월급 설정 저장 요청, 설정·설문 월급 초안 응답 | 마이페이지 저장에는 `SalarySaveRequest`, 조회·저장 응답에는 `SalarySettingsResponse`를 사용합니다. [요청 DTO](fixed-expenses.md#월급-설정-저장-요청-dto) · [응답 DTO](fixed-expenses.md#월급-설정-응답-dto) |
 | 적용 완료 | 지도·장소 리뷰 응답 11곳 (2026-11-27) | 장소 목록·분류·AI 검색·저장 리스트·카카오 즐겨찾기·지도 설정은 `PlaceResponse`와 그 안의 `record`로 바꿨습니다. 리뷰 목록·별점 요약·관리자 리뷰 신고는 `PlaceReviewResponse`로 바꿨습니다. 장소의 주소·전화·영업시간·별점과 작성자 프로필은 값이 없으면 키를 생략하지 않고 `null`을 보냅니다. 응답 모양 테스트를 바꾸기 전에 만들어 같은 테스트로 확인했습니다. 임시 MySQL 8.0에서 바꾸기 전·후 서버의 응답 24개를 비교한 결과, 칸 순서 말고는 같았습니다. 지도 설정은 MySQL 전용 문법이라 이 비교로 확인했습니다. [지도 응답 DTO](map-place-ids.md#지도-응답-dto) |
 | 적용 완료 | 알림 목록 응답 (2026-11-28) | [알림 목록 DTO와 기존 응답 계약](calendar-notifications.md#알림-목록-응답-dto-검토) |
+| 적용 완료 | 종류별 알림 설정 PATCH 요청 (2026-12-04) | [알림 설정 요청 DTO와 부분 저장 규칙](calendar-notifications.md#알림-설정-요청-dto) |
 | 적용 완료 | 일정 목록·검색·등록·수정 응답 (2026-11-28) | [공통 일정 응답 DTO와 기존 응답 계약](calendar-notifications.md#일정-응답-dto) |
 | 적용 완료 | 일정 분류·프리셋 응답 (2026-11-30) | [일정 분류·프리셋 응답 DTO](calendar-notifications.md#일정-분류프리셋-응답-dto) |
+| 적용 완료 | 우리 동네 쓰레기 배출표 응답 (2026-12-03) | 장소와 종류별 배출 요일·시각을 각각 타입으로 표현합니다. [배출표 응답 DTO](trash-schedules.md#배출표-응답-dto) |
 | 적용 완료 | 개인 정보 조회·수정 응답 (2026-11-30) | [내 개인 정보 응답 DTO](#내-개인-정보-응답-dto) |
 | 적용 완료 | 메모 목록·등록·수정 응답 (2026-11-28) | [공통 메모 응답 DTO와 기존 응답 계약](ledger-memos.md#메모-응답-dto) |
+| 적용 완료 | 가계부 메모 초안 준비 요청 (2026-12-03) | 기존 메모를 여는 입력과 초안 키로 준비하는 입력을 구분합니다. [가계부 메모 초안 준비 요청 DTO](ledger-memos.md#가계부-메모-초안-준비-요청-dto) |
 | 적용 완료 | 공지 목록·상세·팝업·관리자 등록 및 수정 응답 (2026-11-29) | [공지 응답 DTO](community-operations.md#공지-응답-dto) |
 | 적용 완료 | AI 대화 목록·메시지와 질문·답변 저장 응답 (2026-11-29) | [AI 대화 응답 DTO](service-integrations.md#ai-대화-응답-dto) · [텍스트·사진 요청 계약](service-integrations.md#ai-사진-대화) |
 | 적용 완료 | AI 대화의 고지서 인식·등록 결정 응답 (2026-11-30) | [고지서 인식·결정 응답 DTO](service-integrations.md#ai-대화-고지서-응답-dto) |
@@ -100,20 +104,19 @@ flowchart LR
 
 로그인·가입·일정·일반 메모와 가계부 분류 요청은 기존 `record`를 활용할 수 있습니다. 약관 응답도 이미 타입이 있습니다. 회원 게시글 수처럼 작은 고정 응답과 월별 수입 합계처럼 월이 키인 `Map<String, Long>`은 현재 표현으로 충분합니다. 내부 JDBC 행과 서비스 값은 공개 응답에서 의미나 필드가 달라질 때 분리합니다. 프로필 PATCH는 필드 생략과 명시적 `null`을 구별하는 현재 파서를 유지하는 것이 적합합니다. [일반 메모 입력](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [가계부 분류](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoryService.java) · [약관 응답](../../backend/src/main/java/com/zip/backend/legal/TermsController.java) · [프로필 PATCH](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java)
 
-생활 설정 전체 저장은 `SettingsInput`과 `SettingsResponse`를 사용하며 내 집 정보 조회도 `SettingsResponse`를 공유합니다. 알림 받기 전용 응답은 `SettingsController.NotificationPreference`의 `notiOn`과 종류별 `notiTypes`(2026-12-03, V12)로 정의하고, `SettingsResponse`도 마지막 필드로 `notiTypes`를 돌려줍니다. 생활 설정 전체 저장(`PUT`)은 `notiTypes`를 받아도 저장하지 않습니다(`SettingsInput.ALLOWED`에만 추가). [생활 설정 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
+생활 설정 전체 저장은 `SettingsInput`과 `SettingsResponse`를 사용하며 내 집 정보 조회도 `SettingsResponse`를 공유합니다. 알림 받기 전용 응답은 `SettingsService.NotificationPreference`의 `notiOn`과 종류별 `notiTypes`(2026-12-03, V12)로 정의하고, `SettingsResponse`도 마지막 필드로 `notiTypes`를 돌려줍니다. 생활 설정 전체 저장(`PUT`)은 `notiTypes`를 받아도 저장하지 않습니다(`SettingsInput.ALLOWED`에만 추가). [생활 설정 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
 #### 후속 DTO 후보
 
-2026-12-02 로컬 `backend`의 `7592926`과 작업 트리를 확인했습니다. 우선 검토할 요청 경계는 월급 설정과 내 집 정보·대출입니다. 내 집 정보 저장 요청을 바꿀 때는 같은 계약 폼을 여는 [가계부의 계약 관리비 편집](home-info.md#계약-관리비-저장-경계)도 함께 확인합니다.
+2026-12-04 GitHub `dev`의 `ce0a1bd`와 로컬 `backend`의 `0086d2c` 및 작업 트리를 비교했습니다. `dev`는 로컬 커밋에서 5개 커밋 앞서 있으며, 종류별 알림 설정과 가계부 수정 링크가 반영되어 있습니다. 내 집 정보·대출 저장, 월급 설정 저장, 배출표 응답, 가계부 메모 초안 준비 DTO는 로컬 작업 트리에 있습니다. [브랜치 비교](https://github.com/teammzip/project-ZIP/compare/0086d2c...ce0a1bd)
 
 | 우선순위 | 경계 | 함께 검증할 계약 |
 | --- | --- | --- |
-| 보통 | 우리 동네 쓰레기 배출표의 중첩 항목 | `MyTrashSchedule`의 `items`에 장소와 배출 종류별 타입을 적용할 수 있습니다. 주소를 찾지 못했을 때 빈 배열, 배출 정보가 없는 종류의 `null`, 요일 및 시작 시간 형식을 보존합니다. [배출표 응답 조립](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L230) |
-| 보통 | 행정구역 목록·주변 동네 및 동네 인증 결과 | 문자열 ID, 시·도의 `parentId: null`, 인증 결과의 동네 이름과 인증·만료 시각을 보존합니다. 행정구역 목록과 인증 결과는 서로 다른 필드를 사용합니다. [지역 조회](../../backend/src/main/java/com/zip/backend/region/RegionController.java) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java#L107) |
-| 보통 | 가계부 메모 초안 준비 요청 | 기존 `memoId`로 열기와 초안 `key`로 생성·재사용을 구분합니다. 같은 회원·가계부 종류·초안 키로 다시 요청하면 기존 메모를 돌려줍니다. [가계부와 메모](ledger-memos.md) · [초안 준비 요청](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L30) |
+| 보통 | 행정구역 목록·주변 동네 및 동네 인증 결과 | 문자열 ID, 시·도의 `parentId: null`, 인증 결과의 동네 이름과 인증·만료 시각을 보존합니다. 커뮤니티의 주변 동네 안내는 별도 응답이며, 회원에게 연결된 동네가 없을 때 `region: null`, `neighbors: []`를 반환합니다. [지역 조회](../../backend/src/main/java/com/zip/backend/region/RegionController.java) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java#L107) · [커뮤니티 주변 동네](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L113) |
+| 보통 | 생활 설정 전체 저장의 HTTP 요청 | 서비스 입력 `SettingsInput`에는 주소·동네 관련 `fields` 맵이 남아 있습니다. 주소·동네 ID·위치의 생략과 초기화 규칙, 인증 위치 유지 검사, `dev`에서 응답을 그대로 PUT할 수 있도록 `notiTypes`를 허용하는 동작을 보존해야 합니다. [dev 전체 설정 요청 파서](https://github.com/teammzip/project-ZIP/blob/ce0a1bde9e5f10e4e39eea602505300af4c1ca49/backend/src/main/java/com/zip/backend/settings/SettingsInput.java) |
+| 낮음 | 홈에 표시할 메모 설정의 조회·저장 응답 | 하나의 응답 타입에 `ids: null`(자동 표시)과 `ids: []`(선택 없음), 배열 내 문자열 ID와 배치 순서를 명시할 수 있습니다. [홈 메모 응답 조립](../../backend/src/main/java/com/zip/backend/memo/MemoService.java#L135) · [홈 메모 표시](../../frontend/src/features/memo/components/MemoWidget.tsx#L22) |
+| 낮음 | 고정 지출 납부·해지 요청 | 서비스에 `Map` 대신 검증한 납부 여부와 해지 날짜를 전달할 수 있습니다. `paid`의 실제 불리언 여부, `effectiveDate`의 날짜 형식, 필드 누락·추가 시 `400`을 보존합니다. [납부·해지 입력](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L36) |
 | 낮음 | 관리자 요약 통계와 내 개인 정보 수정 요청 | 통계의 여섯 값을 이름으로 매핑하면 배열 순서에 대한 의존을 줄일 수 있습니다. 개인 정보 수정은 기존에 `nickname`과 `birth`의 키·자료형을 검사하며, 빈 생년월일 문자열은 지우기를 뜻합니다. [관리자 통계](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java#L44) · [개인 정보 수정](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoController.java#L45) |
-
-월급 설정과 내 집 정보의 응답 DTO는 적용됐으며, 저장 API의 HTTP 본문은 `Map`입니다. 월급 설정은 월·연 기준과 수령일을 검증하며 0원으로 자동 등록을 중단합니다. 저장 API와 수령일이 없을 수 있는 첫 설문을 구분합니다. 전체 계약 저장에서 `loan`을 생략하거나 `null`로 보내면 대출을 비활성화하며, 대출 전용 저장은 `loan` 키를 요구하고 비활성화할 때 `null`을 받습니다. 요청 DTO를 추가할 때는 기존 정규화와 검증을 재사용하고 계약·관리비 저장 작업의 통합 테스트를 함께 확인합니다. [월급 저장 API](../../backend/src/main/java/com/zip/backend/ledger/SalaryController.java) · [설문 월급 처리](fixed-expenses.md#월급-설정-응답-dto) · [내 집 정보 저장 API](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java) · [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)
 
 적용할 때는 JSON 필드명·자료형·금액 단위·필드 생략과 `null`·검증 오류 상태를 기존 HTTP 테스트로 비교합니다. 요청 `record`가 이미 있는 경계도 API 계약과 대조합니다.
 

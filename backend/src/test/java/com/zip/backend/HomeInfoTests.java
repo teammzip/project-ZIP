@@ -124,13 +124,60 @@ class HomeInfoTests {
         assertNull(jdbc.queryForObject("SELECT move_in_ym FROM user_settings",String.class));
     }
 
+    @Test void omittedAddressPreservesItWhileNullAndEmptyStringClearIt() throws Exception {
+        String t = token("home-field-omission");
+        save(t, monthly()).andExpect(status().isOk());
+        var body = monthly();
+        body.remove("homeAddress");
+        body.remove("moveIn");
+        body.remove("contractEnd");
+        save(t, body).andExpect(status().isOk())
+            .andExpect(jsonPath("$.settings.homeAddress").value("검증용 집 주소"))
+            .andExpect(jsonPath("$.settings.moveIn").value(""))
+            .andExpect(jsonPath("$.settings.contractEnd").value(""));
+        for (String clear : java.util.Arrays.asList(null, "")) {
+            save(t, monthly()).andExpect(status().isOk());
+            body.put("homeAddress", clear);
+            save(t, body).andExpect(status().isOk()).andExpect(jsonPath("$.settings.homeAddress").value(""));
+        }
+    }
+
+    @Test void loanOmissionDeactivatesOnlyOnFullContractSave() throws Exception {
+        String t = token("loan-field-omission");
+        var home = monthly();
+        home.put("kind", "jeonse");
+        var terms = Map.of("principal", 100000000, "annualRate", 3.5,
+            "paymentDay", 25, "startDate", "2026-01-01");
+        home.put("loan", terms);
+        save(t, home).andExpect(status().isOk()).andExpect(jsonPath("$.loan.active").value(true));
+
+        for (String body : List.of("{}", "{\"loan\":null,\"extra\":true}", "{\"loan\":{\"principal\":100000000}}")) {
+            mvc.perform(put("/api/me/home-info/loan").header("Authorization", "Bearer " + t)
+                .contentType("application/json").content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("대출 조건을 확인해 주세요."));
+        }
+        read(t).andExpect(status().isOk()).andExpect(jsonPath("$.loan.active").value(true));
+
+        home.remove("loan");
+        save(t, home).andExpect(status().isOk()).andExpect(jsonPath("$.loan.active").value(false));
+        home.put("loan", terms);
+        save(t, home).andExpect(status().isOk()).andExpect(jsonPath("$.loan.active").value(true));
+        home.put("loan", null);
+        save(t, home).andExpect(status().isOk()).andExpect(jsonPath("$.loan.active").value(false));
+    }
+
     @Test void invalidInputLeavesAllRecordsUnchanged() throws Exception {
         String t=token("invalid"); save(t,monthly()).andExpect(status().isOk());
         for (String field:List.of("rent","deposit","mgmtFee","rentDay")) {
             var body=monthly(); body.put(field,-1); save(t,body).andExpect(status().isBadRequest());
         }
         var bad=monthly(); bad.put("contractEnd","2025-01"); save(t,bad).andExpect(status().isBadRequest());
-        bad=monthly(); bad.put("moveIn",null); save(t,bad).andExpect(status().isBadRequest());
+        bad=monthly(); bad.put("moveIn",null); save(t,bad).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("moveIn는 문자열이어야 해요."));
+        bad=monthly(); bad.put("rentDay","15"); save(t,bad).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("금액·납부일는 숫자여야 해요."));
+        bad=monthly(); bad.put("mgmtIncluded","false"); save(t,bad).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("관리비 포함 여부를 확인해 주세요."));
         bad=monthly(); bad.put("userId","2"); save(t,bad).andExpect(status().isBadRequest());
         assertEquals(50000,jdbc.queryForObject("SELECT default_amount FROM bill_items",Long.class));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM home_contracts",Integer.class));

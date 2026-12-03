@@ -23,7 +23,7 @@ public record SettingsInput(Map<String, Object> fields, BigDecimal rent, int ren
         if (day < 1 || day > 31) throw bad("납부일은 1~31일이어야 해요.");
         String moveIn = month(input.get("moveIn"), "moveIn");
         String end = month(input.get("contractEnd"), "contractEnd");
-        if (!moveIn.isEmpty() && !end.isEmpty() && end.compareTo(moveIn) < 0) throw bad("계약 종료월은 입주월보다 빠를 수 없어요.");
+        checkMonthOrder(moveIn, end);
         if (!(input.get("notiOn") instanceof Boolean on)) throw bad("notiOn은 true 또는 false여야 해요.");
         if (input.containsKey("homeAddress")) text(input.get("homeAddress"), "homeAddress", 200, true);
         if (input.containsKey("regionName")) text(input.get("regionName"), "regionName", 200, true);
@@ -51,13 +51,19 @@ public record SettingsInput(Map<String, Object> fields, BigDecimal rent, int ren
         return value;
     }
 
-    private static String month(Object raw, String key) {
+    static String month(Object raw, String key) {
         String value = text(raw, key, 7, false);
         if (value.isEmpty()) return value;
         try {
             if (!value.matches("[0-9]{4}-(0[1-9]|1[0-2])") || YearMonth.parse(value).getYear() < 1) throw new IllegalArgumentException();
         } catch (RuntimeException error) { throw bad(key + "는 YYYY-MM 형식 또는 빈 문자열이어야 해요."); }
         return value;
+    }
+
+    static void checkMonthOrder(String moveIn, String end) {
+        if (!moveIn.isEmpty() && !end.isEmpty() && end.compareTo(moveIn) < 0) {
+            throw bad("계약 종료월은 입주월보다 빠를 수 없어요.");
+        }
     }
 
     static ApiException bad(String message) { return new ApiException(400, message); }

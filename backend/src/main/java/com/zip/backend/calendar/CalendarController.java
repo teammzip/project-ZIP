@@ -80,7 +80,7 @@ public class CalendarController {
     }
 
     @GetMapping("/api/trash-schedules/me")
-    public CalendarService.MyTrashSchedule myTrash(@AuthenticationPrincipal Jwt jwt) {
+    public TrashScheduleResponse myTrash(@AuthenticationPrincipal Jwt jwt) {
         return calendar.myTrashSchedule(userId(jwt));
     }
 }

@@ -69,6 +69,8 @@ GET·PUT `/api/me/settings`는 Bearer Token이 필요하며 토큰 회원의 `us
 
 `PATCH /api/me/settings/notifications`는 같은 회원의 알림 받기만 저장합니다. 본문은 `notiOn`(전체)과 `notiTypes`(종류별, 보낸 종류만 · 2026-12-03 V12) 중 하나 이상이고, 성공하면 `200`과 `{ notiOn, notiTypes }`(종류별은 여섯 가지 전체)를 반환합니다. 설정 행이 없으면 다른 항목을 DB 기본값으로 초기화하며, 기존 행에서는 `noti_on`과 보낸 종류의 `noti_*` 칸만 수정합니다. 종류와 칸 이름은 [`NotificationKind`](src/main/java/com/zip/backend/notification/NotificationKind.java)에 모여 있고, 알림을 만드는 곳마다 전체와 그 종류가 모두 켜져 있을 때만 만듭니다. GET 응답과 내 집 정보 응답의 `settings`에도 `notiTypes`가 있으며, PUT `/api/me/settings`에 그대로 돌려보내도 무시합니다. [프론트 설정 계약](../frontend/API.md#설정)
 
+[`NotificationPreferenceRequest`](src/main/java/com/zip/backend/settings/NotificationPreferenceRequest.java)는 생략 여부와 원래 JSON 자료형을 보존한 뒤 허용된 키와 불리언을 확인합니다. 컨트롤러는 전체 스위치의 변경값과 `NotificationKind`로 검증한 종류별 변경분을 저장 서비스에 전달합니다.
+
 백엔드를 재시작한 뒤 [Postman 컬렉션](postman/life-settings.postman_collection.json)을 Import하세요. 컬렉션 Variables에서 baseUrl/loginId/password를 설정하고 1~6번을 순서대로 실행하면 로그인 토큰 자동 저장 → 조회 → 저장 → 재조회 → 잘못된 입력 거절 → 기존 값 보존을 확인할 수 있습니다. 3번은 실제 계정의 설정을 샘플 값으로 변경합니다. 비밀번호/토큰을 포함해 저장한 컬렉션은 공유하지 마세요.
 
 직접 요청하려면 PUT의 Body → raw → JSON에 다음을 넣습니다.
@@ -209,7 +211,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | (완료 표시) | PATCH `/api/events/{id}` 에 `{ done }` — 완료 시각(`done_at`)은 완료로 바뀔 때만 적고 해제하면 지움. 예전 전용 경로 `/done` 은 2026-11-28 에 지움 |
 | GET · POST `/api/event-categories`, PATCH · DELETE `/{id}` | 처음 쓸 때 기본 5개 + 미분류 생성. 이름 20자, 같은 이름 409, 미분류는 바꾸기 · 지우기 400 |
 | GET · POST `/api/event-presets`, PATCH · DELETE `/{id}` | 직접 만든 항목. 같은 카테고리에 같은 이름이 있으면 POST 는 그것을 돌려주고 PATCH 는 409 |
-| GET `/api/trash-schedules/me` | 로그인 회원의 내 집 주소로 먼저, 비었거나 시·군·구를 못 찾으면 회원 주소로 다시 찾아요(`RegionMatcher.matchFirst`, 쓰레기 알림과 같은 규칙). 응답은 `{ regionName, items }`. 지역 미확인은 `regionName: null`, 배출표 없음은 `items: []`예요. |
+| GET `/api/trash-schedules/me` | 로그인 회원의 내 집 주소로 먼저, 비었거나 시·군·구를 못 찾으면 회원 주소로 다시 찾아요(`RegionMatcher.matchFirst`). 응답은 `{ regionName, items }`예요. [배출표 응답 DTO](../wiki/topics/trash-schedules.md#배출표-응답-dto) |
 
 - 기념일(`anniv`)은 시간 · 카테고리 · 완료가 없고, 매년 반복(`yearly`)은 기념일만 (DB CHECK 와 같음).
 - 카테고리 지우기는 일정 → 미분류, 기본 항목 삭제, 직접 만든 항목 → 미분류(겹치는 이름은 기존 것만 남김)를 한 트랜잭션에서 해요. MySQL 은 같은 표를 하위 질의로 읽으며 지우지 못해서(1093) 겹치는 이름을 먼저 읽어요.

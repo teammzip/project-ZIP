@@ -29,6 +29,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-04
+- Codex — 종류별 알림 설정 PATCH에 요청 DTO를 적용했습니다. 생략한 값은 보존하고 명시적 `null`과 잘못된 종류를 저장 전에 거절합니다. [알림 설정 요청 DTO](wiki/topics/calendar-notifications.md#알림-설정-요청-dto)
+
 ### 2026-12-03
 - jgkim7848-lab — 월급을 저장하면 이번 달 월급을 수령일 전이라도 바로 고정 수입에 넣습니다(수령일 날짜). 받기 전인 이번 달 기록은 설정을 바꾸면 따라 바뀌고 0원이면 지워지며, 가계부 수입 목록은 그 달 끝까지 · 월별 합계는 이번 달 끝까지 셉니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록) **→ 같은 날 PR #189 동작으로 되돌림**([월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록))
 - jgkim7848-lab — 가계부에서 이번 달 월급을 지운 뒤 수입 정보를 다시 저장해도 가계부 · 총수입에 안 들어오던 문제를 고쳤습니다. 다시 저장하면 이번 달의 "지운 달" 표시를 지우고 이번 달 월급을 넣습니다(지난 달은 그대로). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록) **→ 같은 날 PR #189 동작으로 되돌림**([월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록))
@@ -36,6 +39,10 @@
 - jgkim7848-lab — 알림을 종류별(일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내)로 끌 수 있게 `PATCH /api/me/settings/notifications`가 `notiTypes`를 받고, 설정 · 내 집 정보 응답에 `notiTypes`를 넣었습니다. 일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 조치 알림을 만드는 곳이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 그 종류 스위치를 함께 확인합니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
 - jgkim7848-lab — 오늘 변경 전체 점검: 백엔드 416(1개 건너뜀) · 프론트 단위 288 · 타입 검사 · 빌드 · Playwright 13 · DB 정적 검사 8 · 위키 문서 동기화 검사 통과, 민감정보 없음. 걸린 위키 5곳(`application` · `ledger-memos` · `map-place-ids` · `service-integrations` · `trash-schedules`)에 바뀐 내용 · 확인 기록을 남겼습니다. [위키 작업 로그](wiki/log.md)
 - jgkim7848-lab — 같은 날 바꾼 월급 동작(이번 달 월급을 수령일 전에 미리 등록, 가계부에서 지운 달을 수입 정보 재저장 시 다시 등록, 수입 목록 · 합계를 그 달 끝까지)을 팀 확인에 따라 PR #189 동작으로 되돌렸습니다(`SalaryService` · `LedgerService` · 테스트). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- Codex — 가계부 메모 초안 준비 요청에 DTO를 적용하고, 프론트에서 기존 메모 ID와 초안 키를 여는 경로에 맞춰 보냅니다. [가계부 메모 초안 준비 요청 DTO](wiki/topics/ledger-memos.md#가계부-메모-초안-준비-요청-dto)
+- Codex — 우리 동네 쓰레기 배출표의 장소·품목 응답에 DTO를 적용하고 회원 주소를 다시 확인하는 조건을 화면과 API 문서에 명시했습니다. [배출표 응답 DTO](wiki/topics/trash-schedules.md#배출표-응답-dto)
+- Codex — 월급 설정 저장 요청에 DTO를 적용했습니다. 세 필드의 자료형과 범위를 검증하고 첫 설문의 초안 저장 및 기존 가계부 월급 이력을 보존합니다. [월급 설정 저장 요청 DTO](wiki/topics/fixed-expenses.md#월급-설정-저장-요청-dto)
+- Codex — 내 집 정보·대출 저장에 요청 DTO를 적용하고 필드 생략과 `null` 처리, 설문과의 계약 검증을 보존했습니다. [저장 요청 DTO](wiki/topics/home-info.md#내-집-정보대출-저장-요청-dto)
 
 ### 2026-12-02
 - 곽성미 — 회원이 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰를 보는 `GET /api/me/moderated-content`를 추가하고, 장소 리뷰 신고에 리뷰 작성자를 남깁니다. [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)

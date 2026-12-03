@@ -6,12 +6,15 @@ import ts from 'typescript'
 
 const code = ts.transpileModule(readFileSync(new URL('../src/features/life/ledgerMemoNavigation.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
 function setup() {
-  const exports = {}, records = new Map(), destinations = [], removedMemos = []
+  const exports = {}, records = new Map(), destinations = [], removedMemos = [], requests = []
   const location = { origin: 'http://localhost:3000', href: 'http://localhost:3000/my/budget/expense/spend', search: '', assign: (url) => destinations.push(url) }
   const mocks = {
     '@/features/memo/store': { useMemoStore: { getState: () => ({ update: () => {}, remove: (id) => removedMemos.push(id) }) } },
     '@/lib/apiMode': { isMockApi: true },
-    '@/lib/apiClient': {},
+    '@/lib/apiClient': { apiClient: { post: async (path, body) => {
+      requests.push({ path, body: JSON.parse(JSON.stringify(body)) })
+      return { data: { id: '9' } }
+    } } },
     '@/features/auth/store/authStore': { useAuthStore: { getState: () => ({ user: { id: '1' } }) } },
   }
   const require = (name) => {
@@ -24,8 +27,23 @@ function setup() {
     removeItem(key) { records.delete(key); delete this[key] },
   }
   vm.runInNewContext(code, { exports, require, URL, URLSearchParams, Event, crypto: { randomUUID: () => 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' }, window: { location, dispatchEvent() {} }, sessionStorage })
-  return { api: exports, records, location, destinations, removedMemos }
+  return { api: exports, records, location, destinations, removedMemos, requests }
 }
+
+test('메모 준비 요청은 기존 메모 ID 또는 초안 키와 필요한 수입 종류를 보낸다', async () => {
+  const s = setup(), key = 'a'.repeat(32)
+  s.api.openLedgerMemo({ owner: '1', kind: 'income', incomeType: 'other', label: '기타 수입', values: {} })
+  const draft = s.api.readMemoDraft(key, '1')
+  assert.deepEqual(await s.api.prepareLedgerMemo(draft), { id: '9' })
+  await s.api.prepareLedgerMemo({ ...draft, memoId: '9' })
+  await s.api.prepareLedgerMemo({ ...draft, kind: 'spend', label: '기타 지출' })
+  assert.deepEqual(s.requests, [
+    { path: '/memos/ledger-draft', body: { kind: 'income', label: '기타 수입', key, incomeType: 'other' } },
+    { path: '/memos/ledger-draft', body: { kind: 'income', label: '기타 수입', memoId: '9' } },
+    { path: '/memos/ledger-draft', body: { kind: 'spend', label: '기타 지출', key } },
+  ])
+})
+
 test('같은 탭으로 이동하며 입력과 출처를 보관하고 돌아오면 제목을 복원한다', () => {
   const s = setup(), key = 'a'.repeat(32)
   s.api.openLedgerMemo({ owner: '1', kind: 'spend', label: '기타 지출 · 식비', values: { amount: '12000', date: '2026-11-19', cat: '식비' } })

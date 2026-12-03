@@ -175,7 +175,7 @@ export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: L
     contractFee: String(survey?.contractFee ?? 0),
   })
   const change = (key: keyof typeof form, value: string) => setForm((previous) => ({ ...previous, [key]: value }))
-  // 내 집 주소: 동네 검색으로 시·도 · 시·군·구 · 동을 채우고 상세주소는 이어서 입력 (쓰레기 배출 알림 · 배출표가 이 주소의 시·군·구를 씀)
+  // 내 집 주소: 동네 검색으로 시·도 · 시·군·구 · 동을 채우고 상세주소는 이어서 입력 (배출표가 이 주소의 시·군·구를 씀)
   const [addressSearchOpen, setAddressSearchOpen] = useState(false)
   const homeAddressInput = useRef<HTMLInputElement>(null)
   const pickHomeAddress = (address: string) => {
@@ -263,7 +263,7 @@ export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: L
         <label>내 집 주소<input ref={homeAddressInput} value={form.homeAddress} onChange={(e) => change('homeAddress', e.target.value)} maxLength={200} autoComplete="street-address" placeholder="주소 검색으로 동네를 고른 뒤 상세주소를 이어서 입력해 주세요" /></label>
         <Button variant="line" onClick={() => setAddressSearchOpen((open) => !open)} aria-expanded={addressSearchOpen}>{addressSearchOpen ? '주소 검색 닫기' : '주소 검색'}</Button>
         {addressSearchOpen && <AddressSearch onSelect={pickHomeAddress} />}
-        <p className={common.note}>일정 화면의 쓰레기 배출표는 이 주소의 시·군·구로 찾아요. 비워 두면 회원 주소를 써요.</p>
+        <p className={common.note}>일정 화면의 쓰레기 배출표는 이 주소의 시·군·구로 찾아요. 주소가 비어 있거나 지역을 찾지 못하면 회원 주소로 다시 찾아요.</p>
       </>}
       {monthly ? <>
         <label>보증금 (원)<AmountInput value={form.deposit} onValueChange={(value) => change('deposit', value)} max={9999990000} required /></label>

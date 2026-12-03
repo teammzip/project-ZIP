@@ -16,8 +16,15 @@ export type LedgerMemoDraft = {
   paused?: boolean
   updatedAt?: number
 }
+
+type LedgerMemoDraftRequest = Pick<LedgerMemoDraft, 'kind' | 'label'> & (
+  { memoId: string } | { key: string; incomeType?: LedgerMemoDraft['incomeType'] }
+)
+
 export async function prepareLedgerMemo({ key, kind, incomeType, label, memoId }: LedgerMemoDraft) {
-  const input = { key, kind, incomeType, label, memoId }
+  const input: LedgerMemoDraftRequest = memoId != null
+    ? { kind, label, memoId }
+    : { kind, label, key, ...(kind === 'income' && incomeType !== undefined ? { incomeType } : {}) }
   return (await apiClient.post<{ id: string }>('/memos/ledger-draft', input)).data
 }
 

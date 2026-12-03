@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Map 으로 요청을 받는 API 11곳 (예전 고정 지출 3곳은 2026-11-28 에 API 를 지우며 뺌): 정상 요청에서 칸 하나만 이상한 값(타입이 다름 · 빈 값 · 아주 큰 수 · 아주 긴 글 · 없는 날짜 등)으로 바꿔도
+ * 수정 API의 정상 요청에서 칸 하나만 이상한 값(타입이 다름 · 빈 값 · 아주 큰 수 · 아주 긴 글 · 없는 날짜 등)으로 바꿔도
  * 서버 오류(5xx)가 나지 않고 4xx 로 거절되는지 확인한다. 정상 요청 자체는 성공해야 해서(2xx) 바꾼 칸까지 실제로 검사가 닿는다.
  */
 @SpringBootTest
