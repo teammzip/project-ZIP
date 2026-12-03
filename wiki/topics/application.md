@@ -100,7 +100,7 @@ flowchart LR
 
 로그인·가입·일정·일반 메모와 가계부 분류 요청은 기존 `record`를 활용할 수 있습니다. 약관 응답도 이미 타입이 있습니다. 회원 게시글 수처럼 작은 고정 응답과 월별 수입 합계처럼 월이 키인 `Map<String, Long>`은 현재 표현으로 충분합니다. 내부 JDBC 행과 서비스 값은 공개 응답에서 의미나 필드가 달라질 때 분리합니다. 프로필 PATCH는 필드 생략과 명시적 `null`을 구별하는 현재 파서를 유지하는 것이 적합합니다. [일반 메모 입력](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [가계부 분류](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoryService.java) · [약관 응답](../../backend/src/main/java/com/zip/backend/legal/TermsController.java) · [프로필 PATCH](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java)
 
-생활 설정 전체 저장은 `SettingsInput`과 `SettingsResponse`를 사용하며 내 집 정보 조회도 `SettingsResponse`를 공유합니다. 알림 받기 전용 응답은 `SettingsController.NotificationPreference`의 `notiOn`으로 정의합니다. [생활 설정 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
+생활 설정 전체 저장은 `SettingsInput`과 `SettingsResponse`를 사용하며 내 집 정보 조회도 `SettingsResponse`를 공유합니다. 알림 받기 전용 응답은 `SettingsController.NotificationPreference`의 `notiOn`과 종류별 `notiTypes`(2026-12-03, V12)로 정의하고, `SettingsResponse`도 마지막 필드로 `notiTypes`를 돌려줍니다. 생활 설정 전체 저장(`PUT`)은 `notiTypes`를 받아도 저장하지 않습니다(`SettingsInput.ALLOWED`에만 추가). [생활 설정 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
 #### 후속 DTO 후보
 
@@ -266,3 +266,5 @@ flowchart LR
 이전에는 앞부분 일치(`NavLink`) 때문에 알림 · 공지사항 화면에서 마이페이지 칸도 함께 켜졌습니다. 또 메뉴가 주소가 바뀔 때만 닫혀서, 지금 화면의 칸을 누르면 아무 일도 일어나지 않았습니다. 하단 메뉴와 PC 사이드바의 마이페이지는 지금처럼 `/my/*` 전체에서 켜집니다. [칸 고르기](../../frontend/src/components/layout/navItems.ts) · [전체 메뉴](../../frontend/src/components/layout/AppLayout.tsx) · [검증](../../frontend/tests/mobile-menu-active.test.mjs)
 
 관련 흐름은 [내 집 정보와 대출](home-info.md), [지도 장소 식별자](map-place-ids.md), [배출표 조회](trash-schedules.md)에서 확인할 수 있습니다.
+
+2026-12-03 확인: 같은 날 알림 종류별 받기로 [알림 생성 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) · 일정 · 월세 알림 · 공지 일괄 알림이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 종류 스위치를 함께 확인합니다([알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)). 월급은 이번 달 것을 저장하자마자 등록하고 가계부 수입 목록 · 월별 합계가 그 달 끝까지 셉니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 화면은 내 정보에 종류별 스위치 · `?sheet=home`, 가계부 월급 · 월세 줄 아래 수정 링크, "이번 달 남은 일정" 숫자 기준을 바꿨습니다. 응답 DTO · 레이어 구조 · 공통 오류 처리 방식은 그대로입니다.

@@ -1,6 +1,7 @@
 /* 생활 관리(일정·가계부·알림·설정) 데이터 모양. 백엔드를 붙일 때 이 타입을 기준으로 API 를 맞추면 됩니다.
  * (DB: db/schema.sql 의 2. 마이페이지 · 생활 관리, 3. 가계부)
  * 할 일은 따로 두지 않고 일정에 "완료" 체크로 합쳤어요 (백엔드 담당 시안 PR #12 와 같은 방식) */
+import type { NotiTypes } from './notiTypes'
 
 /** 공과금 한 항목. paidMonth = 마지막으로 납부 체크한 달('YYYY-MM'): 이번 달과 같으면 납부 완료,
  * 달이 바뀌면 저절로 미납으로 돌아감 (그래서 '새 달 시작' 버튼이 필요 없음) */
@@ -61,6 +62,8 @@ export type LifeSettings = {
   /** 월세 (만원 단위) */
   rent: number
   notiOn: boolean
+  /** 종류별 알림 받기 (없으면 모두 켜짐, notiTypes.ts) */
+  notiTypes?: NotiTypes
   /** 입주한 달 'YYYY-MM' (거주 기간 계산) */
   moveIn: string
   /** 계약 끝나는 달 'YYYY-MM' (계약 남은 기간 계산) */

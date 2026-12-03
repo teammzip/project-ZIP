@@ -132,7 +132,23 @@
 
 검증: DB 정적 검사 8개, `mysqlTest`(`mysql:8.0.46`)에서 `V4` 기준 DB의 V11 채우기(남은 리뷰는 작성자, 지워진 리뷰는 `NULL`)와 MySQL 조회를 확인했습니다. 격리 MySQL 9.6 검사는 실행하지 않았습니다. [V11](../../db/flyway/V11__place_review_report_author.sql) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
+## 알림 종류별 받기 칸 (V12)
+
+2026-12-03 Flyway `V12__notification_types.sql`과 `schema.sql`에 `user_settings.noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation`(`TINYINT(1) NOT NULL DEFAULT 1`, `noti_on` 다음)을 추가했습니다(`generate-schema-audit.cjs`로 `schema_expected.json` · 15/20번 감사 SQL 재생성, H2 표 `auth-fixture.sql`도 같은 칸). 기존 회원은 모두 켜진 상태로 시작합니다. 화면 동작과 종류 구분은 [알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)를 참고하세요. 검증: DB 정적 검사 8개 통과. 격리 MySQL · `mysqlTest`는 이 PC에 Docker가 없어 돌리지 못했고, 로컬 실제 DB 적용은 사용자 승인 뒤에 합니다.
+
 ## DB 검증 결과
+
+### 2026-12-03 V12 적용 뒤 점검
+
+V12(알림 종류별 칸)를 로컬 실제 DB `zip`에 적용한 뒤 사용자 요청으로 정합성 · 스키마 · 무결성 · 마이그레이션 · CRUD · 인덱스를 점검했습니다. 모두 통과했습니다.
+
+- **격리 MySQL**([검사 도구](../../db/tests/run-isolated-mysql.cjs)): 이 PC에는 MySQL 8.0.45만 있어 도구를 8.0 경로로 바꾼 임시 사본으로 돌렸습니다. 95단계 · 252개 검사(새 설치, 정상 · 거절 SQL 01~25, 전체 · 증분 업그레이드 V1~V12, 데이터 보존, 구조 대조)가 통과했습니다. 이때 도구가 Flyway 파일도 `sql_safe_updates=1`로 실행해 V10(키가 아닌 칸 조건의 `UPDATE`)이 1175 오류로 멈추는 문제를 찾아, Flyway처럼 안전 업데이트 모드를 끄고 적용하게 고쳤습니다. 실제 `flywayMigrate`는 이 모드를 쓰지 않아 V10 적용에는 문제가 없었습니다.
+- **실제 DB 구조**: [15번 구조 감사](../../db/tests/15_schema_audit.sql)를 `zip`에 읽기 전용으로 실행해 표 60 · 칸 478 · 키 92 · 외래 키 86 · CHECK 29 · 뷰 2 · InnoDB가 모두 맞았습니다(추가 객체는 `flyway_schema_history`뿐).
+- **실제 DB 데이터**(읽기 전용, 38개): Flyway 이력 V4~V12 모두 성공, V10 · V11 · V12 결과 반영. 외래 키 86개 고아 행 0, PK · UNIQUE 93개 중복 0, NOT NULL 352칸 NULL 0, STRICT 모드 · CHECK 29/29 활성. 업무 규칙은 월급 기록 ↔ 수입(같은 회원 · 같은 달 · 고정 수입 "월급"), 금액 양수, 수입 · 지출 분류 종류, 글의 댓글 수 · 공감 수와 실제 행 수(댓글은 `status='VISIBLE'`), 답글과 부모 댓글의 글이 모두 맞았습니다. 인덱스는 V9 5개 존재 · 모든 외래 키 칸이 인덱스 맨 앞, `EXPLAIN`에서 알림 목록 · 예약 알림 · 월세 납부일 · 사진 주소 · 월급 기록 조회가 해당 인덱스를 썼습니다.
+- **CRUD**: 실제 DB에서 트랜잭션 안에 알림 · 메모를 만들고 읽고 고치고 지운 뒤, V12 스위치를 바꾸고 `ROLLBACK`했습니다. 남은 행은 없습니다. 없는 회원(FK 1452), 같은 달 월급 기록 두 번(PK 1062), 제목 NULL(1048), 없는 알림 종류(1265)는 거절됐습니다.
+- **기능**: 실행 중인 서버에서 로그인 없는 API(약관 · 지역)는 실제 DB로 200, 로그인이 필요한 API는 401이었습니다. 로그인 뒤 화면 확인은 사용자 로그인이 필요해 남겼습니다. 같은 코드의 백엔드 H2 416 · 프론트 단위 286 · Playwright 13은 통과했습니다.
+- 주의: 격리 도구는 데이터 폴더 경로에 한글(사용자 이름)이 있으면 MySQL이 오류 로그를 열지 못해 서버가 뜨지 않습니다. 이 PC에서는 임시 사본의 작업 폴더를 영문 경로로 바꿔 돌렸습니다.
+
 
 `b20bc2c` 기준 작업 트리에 [Testcontainers MySQL 검사](../../db/tests/README.md#testcontainers-통합-검사)를 추가했습니다. PR의 `mysql` 작업은 배포용과 동일한 Flyway 실행 코드로 신규 설치·재실행, `V4` 기준 등록과 데이터 보존, 불완전한 DB의 거절을 검사합니다. 동일한 컨테이너의 신규 DB에 Spring API를 연결해 메모 폴더 JPA와 JDBC 연결 해제까지 확인합니다. [Gradle 작업](../../backend/build.gradle) · [PR 검사](../../.github/workflows/test.yml) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 

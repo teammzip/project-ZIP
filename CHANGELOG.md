@@ -29,6 +29,13 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-03
+- jgkim7848-lab — 월급을 저장하면 이번 달 월급을 수령일 전이라도 바로 고정 수입에 넣습니다(수령일 날짜). 받기 전인 이번 달 기록은 설정을 바꾸면 따라 바뀌고 0원이면 지워지며, 가계부 수입 목록은 그 달 끝까지 · 월별 합계는 이번 달 끝까지 셉니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- jgkim7848-lab — 가계부에서 이번 달 월급을 지운 뒤 수입 정보를 다시 저장해도 가계부 · 총수입에 안 들어오던 문제를 고쳤습니다. 다시 저장하면 이번 달의 "지운 달" 표시를 지우고 이번 달 월급을 넣습니다(지난 달은 그대로). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- jgkim7848-lab — 닉네임을 바꾸면 예전 글 · 댓글 · 목록 · 내가 쓴 글에도 새 닉네임이 보이는지 테스트를 추가했습니다(글 · 댓글은 조회할 때 회원 닉네임을 붙여 읽음). [닉네임 표시](wiki/topics/community-operations.md#닉네임-변경과-글--댓글-표시)
+- jgkim7848-lab — 알림을 종류별(일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내)로 끌 수 있게 `PATCH /api/me/settings/notifications`가 `notiTypes`를 받고, 설정 · 내 집 정보 응답에 `notiTypes`를 넣었습니다. 일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 조치 알림을 만드는 곳이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 그 종류 스위치를 함께 확인합니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
+- jgkim7848-lab — 오늘 변경 전체 점검: 백엔드 416(1개 건너뜀) · 프론트 단위 288 · 타입 검사 · 빌드 · Playwright 13 · DB 정적 검사 8 · 위키 문서 동기화 검사 통과, 민감정보 없음. 걸린 위키 5곳(`application` · `ledger-memos` · `map-place-ids` · `service-integrations` · `trash-schedules`)에 바뀐 내용 · 확인 기록을 남겼습니다. [위키 작업 로그](wiki/log.md)
+
 ### 2026-12-02
 - 곽성미 — 회원이 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰를 보는 `GET /api/me/moderated-content`를 추가하고, 장소 리뷰 신고에 리뷰 작성자를 남깁니다. [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)
 - Codex — ‘알림 받기’의 설정 조회와 전체 저장을 전용 PATCH 한 번으로 줄였습니다. [알림 받기 저장](wiki/topics/calendar-notifications.md#알림-받기-저장)
@@ -167,6 +174,11 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-03
+- jgkim7848-lab — 격리 MySQL 검사 도구가 Flyway 파일을 안전 업데이트 모드로 실행해 V10에서 멈추던 것을 Flyway와 같은 조건으로 고쳤습니다(`db/tests/run-isolated-mysql.cjs`). V12 적용 뒤 로컬 DB를 점검했습니다: 격리 MySQL 8.0 252개 검사, 실제 DB 구조 감사 7개, 정합성 · 무결성 · 인덱스 · 롤백 CRUD 38개 모두 통과. [V12 적용 뒤 점검](wiki/topics/database.md#2026-12-03-v12-적용-뒤-점검)
+- jgkim7848-lab — 로컬 개발 DB 에 Flyway V9 ~ V11(동료 작업)과 V12 를 적용했습니다(각각 적용 전 백업, `gradlew flywayMigrate`). 적용 뒤 표 61개(Flyway 이력 표 포함) · 뷰 2개. [V12](wiki/topics/database.md#알림-종류별-받기-칸-v12)
+- jgkim7848-lab — 종류별 알림 받기 칸 `user_settings.noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation`(기본 켜짐). DB: `db/flyway/V12__notification_types.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 (`mysqlTest`는 Docker 없어 미실행). [V12](wiki/topics/database.md#알림-종류별-받기-칸-v12)
+
 ### 2026-12-02
 - 곽성미 — 장소 리뷰 신고에 리뷰 쓴 회원(`target_user_id`)을 추가하고 남은 리뷰의 신고는 작성자로 채움. DB: `db/flyway/V11__place_review_report_author.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 · `mysqlTest` 12. [V11](wiki/topics/database.md#장소-리뷰-신고의-작성자-v11)
 - 곽성미 — 자주 도는 조회의 인덱스 다섯 개와 예전 운영 조치 알림 링크 정리. DB: `db/flyway/V9__operational_indexes.sql` · `db/flyway/V10__sanction_notification_links.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 · `mysqlTest`. [인덱스](wiki/topics/database.md#자주-도는-조회의-인덱스-v9)
@@ -174,6 +186,7 @@
 ### 2026-11-29
 - 곽성미 — 인기 검색어 집계 표 `post_search_terms`(검색어 · 날짜 · 횟수, 30일 뒤 서버가 지움). DB: `db/flyway/V7__post_search_terms.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 · MySQL 통합(Docker, Flyway 새 설치 · 업그레이드) 4
 - Codex — `V8__ocr_space_privacy.sql`로 수기 신고서 사진을 처리하는 OCR.space를 개인정보 처리방침에 반영했습니다. [OCR 외부 전송 안내](wiki/topics/service-integrations.md#외부-서비스와-ai)
+- jgkim7848-lab — 로컬 개발 DB 의 발표 계정에서 화면으로 시험 입력한 주거 설문 · 계약(월세 9,999,999원 · 관리비 · 보증금 시험값)과 월급 설정(8,888,888원)을 지워 처음 상태로 되돌림(발표 때 주거 설문 · 월급 설정을 처음부터 보여 주려고). 월세 · 계약 · 설문이 만든 관리비 항목 · 월세 설정, 월급 설정 · 11월 월급 처리 기록 삭제, 직접 넣은 공과금 · 가계부 기록은 유지. 같은 날 PR #162 의 `V5__document_import_drafts.sql` · `V6__document_ocr_terms.sql` 을 로컬 DB 에 적용(`gradlew flywayMigrate`, V4 → V6), PR #166 의 `V7__post_search_terms.sql`(인기 검색어 집계 표)도 적용(V6 → V7), PR #167 의 `V8__ocr_space_privacy.sql`(처리방침의 수기 신고서 OCR 업체를 OCR.space 로)도 적용(V7 → V8). 기존 회원 · 글 그대로. 매번 전체 백업 후 작업
 - Codex — `V5__document_import_drafts.sql`로 고지서·신고서 인식 확인용 테이블을 추가하고, `V6__document_ocr_terms.sql`로 개인정보 처리방침에 문서 OCR 안내를 반영했습니다. [문서 연동과 마이그레이션](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 ### 2026-11-28
@@ -260,7 +273,12 @@
 `frontend/` — React 앱
 
 ### 2026-12-03
+- jgkim7848-lab — 커뮤니티 오른쪽 칸 이름을 "인기 검색어"에서 "추천 검색어"로 바꿨습니다(집계 규칙 · API는 그대로). [커뮤니티 운영](wiki/topics/community-operations.md)
+- jgkim7848-lab — 가계부 월급 줄은 "수정" 버튼 대신 줄 아래 "수입 정보에서 수정" 링크로 수입 정보 창(수정 모드)을 열고, 월세 · 관리비의 "내 집 정보에서 수정"도 메뉴에서 줄 아래로 옮겼습니다. 내 정보 "이번 달 남은 일정"은 날짜가 안 지난 끝내지 않은 일정만 셉니다. [월급 줄 링크](wiki/topics/fixed-expenses.md#월급-자동-등록) · [남은 일정 숫자](wiki/topics/calendar-notifications.md)
+- jgkim7848-lab — 가계부 수입에서 오늘보다 뒤 날짜 기록(미리 넣은 이번 달 월급)에 "· 입금 예정"을 붙이고 수입 정보 안내 문구를 새 규칙으로 바꿨습니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- jgkim7848-lab — 가계부 월세 · 관리비의 "내 집 정보에서 수정" 링크가 내 집 정보 창을 바로 엽니다(`/my/settings?sheet=home`). 닉네임을 바꾸면 커뮤니티 목록 · 글을 다시 받아 새 닉네임이 바로 보입니다. [내 집 정보 창 바로 열기](wiki/topics/home-info.md#주소와-회원-설정) · [닉네임 표시](wiki/topics/community-operations.md#닉네임-변경과-글--댓글-표시)
 - Codex — 동네생활 사진 준비 중에 게시를 막고, 첨부 실패 시 다시 고르거나 사진 선택을 취소할 수 있게 했습니다. [사진 준비 중 게시 방지](wiki/topics/community-operations.md#사진-준비-중-게시-방지)
+- jgkim7848-lab — 내 정보 "알림 받기"를 누르면 아래로 펼쳐지며 종류별 스위치(일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내)와 각 알림이 언제 오는지 목록이 나옵니다. 전체 스위치가 꺼져 있으면 종류별 스위치는 잠깁니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
 
 ### 2026-12-02
 - 곽성미 — 받은 경고 · 정지 내역 창에 "운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰" 칸을 추가했습니다(서버 모드). [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)

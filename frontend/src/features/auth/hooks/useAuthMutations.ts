@@ -76,12 +76,16 @@ export function useSocialLogin() {
 
 export function useUpdateMe() {
   const updateUser = useAuthStore((s) => s.updateUser)
+  const client = useQueryClient()
   return useMutation({
     mutationFn: async (req: UpdateMeRequest) => {
       const sessionKey = useAuthStore.getState().sessionKey
+      const before = useAuthStore.getState().user?.nickname
       const user = await authApi.updateMe(req)
       if (useAuthStore.getState().sessionKey !== sessionKey) throw new Error('로그인 상태가 바뀌었어요. 다시 시도해 주세요.')
       updateUser({ ...user, firstLogin: useAuthStore.getState().user?.firstLogin ?? user.firstLogin })
+      // 커뮤니티 글 · 댓글의 닉네임은 서버가 회원 정보에서 읽어요 → 바꾸면 받아 둔 목록 · 글을 다시 받아 새 닉네임으로
+      if (user.nickname !== before) void client.invalidateQueries({ queryKey: ['community'] })
       return user
     },
   })

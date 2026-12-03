@@ -149,5 +149,9 @@ class NoticeIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id IN (2, 9)", Integer.class));
         create("조용한 공지", false, false);
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications", Integer.class));
+        // 공지 알림만 끈 회원에게도 없음 (V12 종류별)
+        jdbc.update("INSERT INTO user_settings (user_id, noti_notice) VALUES (1, FALSE)");
+        create("공지 알림 끈 뒤 공지", false, true);
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications", Integer.class));
     }
 }

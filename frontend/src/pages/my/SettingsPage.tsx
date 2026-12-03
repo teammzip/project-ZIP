@@ -5,7 +5,7 @@ import { deleteAllConversations, useChatStore } from '@/features/ai'
 import { LoginBadge, LoginMethod, PasswordChangeForm, useAuthStore, useLogout, useUpdateMe, useWithdraw } from '@/features/auth'
 import { useCommunityStore, useMyPostCount, useReportStore } from '@/features/community'
 import { LegalLinks } from '@/features/legal'
-import { BudgetSummaryCard, LifeInfoForm, LifeStats, NotiSwitch, PersonalInfoCard, RegionVerifyDialog, SalaryInfo, useLifeStore, useLifeSummary, useSalarySummary, useRegionVerify, withoutCalendarSync } from '@/features/life'
+import { BudgetSummaryCard, LifeInfoForm, LifeStats, NotiSwitch, NotiTypeSettings, PersonalInfoCard, RegionVerifyDialog, SalaryInfo, useLifeStore, useLifeSummary, useSalarySummary, useRegionVerify, withoutCalendarSync } from '@/features/life'
 import { useMapStore } from '@/features/map'
 import { useMemoStore, withoutMemoSync } from '@/features/memo'
 import { SanctionHistoryDialog, useMySanctions } from '@/features/moderation'
@@ -60,8 +60,10 @@ export function SettingsPage() {
   const editSalary = searchParams.get('edit') === 'income'
   const setSalaryOpen = (open: boolean) => {
     const next = new URLSearchParams(searchParams)
-    if (open) next.set('section', 'income')
-    else {
+    if (open) {
+      next.set('section', 'income')
+      next.delete('sheet') // 내 집 정보 창(?sheet=home)에서 넘어올 때 그 창은 닫기
+    } else {
       next.delete('section')
       if (editSalary) next.delete('edit')
     }
@@ -69,20 +71,24 @@ export function SettingsPage() {
   }
   // 알림(경고 · 운영 조치)에서 /my/settings?sheet=sanctions 로 들어오면 내역 창을 바로 열어요
   const sanctionsOpen = sheet === 'sanctions' || searchParams.get('sheet') === 'sanctions'
-  const closeSanctions = () => {
+  // 가계부 월세 · 관리비의 "내 집 정보에서 수정" 링크는 /my/settings?sheet=home 으로 와서 내 집 정보 창을 바로 열어요
+  const homeOpen = sheet === 'life' || searchParams.get('sheet') === 'home'
+  const closeSheetParam = () => {
     setSheet(null)
     if (!searchParams.has('sheet')) return
     const next = new URLSearchParams(searchParams)
     next.delete('sheet')
     setSearchParams(next, { replace: true })
   }
+  const closeSanctions = closeSheetParam
   const [toast, setToast] = useState('')
+  const [notiOpen, setNotiOpen] = useState(false)
   const name = user?.nickname ?? '자취생'
   // 받은 경고 · 정지가 있으면 계정 · 설정에 내역 줄을 보여 줌
   const sanctions = useMySanctions(user?.nickname)
   const close = () => setSheet(null)
   const openHome = () => setSheet('life')
-  const closeHome = close
+  const closeHome = closeSheetParam
   const notify = (text: string) => {
     setToast(text)
     setTimeout(() => setToast((t) => (t === text ? '' : t)), 1800)
@@ -156,16 +162,29 @@ export function SettingsPage() {
               </button>
             </li>
             <li>
-              <label className={styles.row}>
-                <span className={styles.ico}>🔔</span>
-                <span className={styles.grow}>
-                  알림 받기<small>{isMonthly ? '일정 · 월세 · 댓글 · 공지 · 문의 답변 알림 (끄면 모두 받지 않아요)' : '일정 · 댓글 · 공지 · 문의 답변 알림 (끄면 모두 받지 않아요)'}</small>
-                </span>
+              {/* 줄을 누르면 종류별 알림 목록이 펼쳐지고, 오른쪽 스위치는 전체 켜기 · 끄기 */}
+              <div className={styles.row}>
+                <button type="button" className={styles.expand} aria-expanded={notiOpen} aria-controls="noti-types" onClick={() => setNotiOpen((open) => !open)}>
+                  <span className={styles.ico}>🔔</span>
+                  <span className={styles.grow}>
+                    알림 받기<small>{notiOpen ? '받을 알림을 종류별로 골라요 · 오른쪽 스위치는 전체' : isMonthly ? '일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내 — 눌러서 종류별로 고르기' : '일정 · 댓글 · 공지 · 문의 답변 · 운영 안내 — 눌러서 종류별로 고르기'}</small>
+                  </span>
+                  <i className={notiOpen ? `${styles.chev} ${styles.chevOpen}` : styles.chev} aria-hidden="true" />
+                </button>
                 <NotiSwitch
                   onChange={(on) => notify(on ? '알림을 켰어요.' : '알림을 껐어요.')}
                   onError={(message) => notify(`알림 설정을 저장하지 못해 원래대로 돌렸어요. ${message}`)}
                 />
-              </label>
+              </div>
+              {notiOpen && (
+                <div id="noti-types">
+                  <NotiTypeSettings
+                    isMonthly={isMonthly}
+                    onChange={(label, on) => notify(`${label} 알림을 ${on ? '켰어요' : '껐어요'}.`)}
+                    onError={(message) => notify(`알림 설정을 저장하지 못해 원래대로 돌렸어요. ${message}`)}
+                  />
+                </div>
+              )}
             </li>
             {sanctions && (
               <li>
@@ -233,7 +252,7 @@ export function SettingsPage() {
         {salaryOpen && <SalaryInfo key={String(editSalary)} startEditing={editSalary} onOpenHome={() => { setSalaryOpen(false); openHome() }} />}
       </Modal>
 
-      <Modal open={sheet === 'life'} onClose={closeHome} title="내 집 정보">
+      <Modal open={homeOpen} onClose={closeHome} title="내 집 정보">
         <h3 className={styles.sheetTitle}>내 집 정보</h3>
         <LifeInfoForm
           onSaved={() => {

@@ -15,6 +15,7 @@
 일정 생성·수정이 거절되면 일정 화면의 [초안 복구](application.md#저장하지-못한-메모일정-복구)에서 제목·날짜·시간·카테고리를 다시 열어 저장할 수 있습니다. [일정 편집 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [일정 동기화](../../frontend/src/features/life/calendarSync.ts)
 
 - 2026-11-29 **남은 일정 기준 통일**: 끝내지 않은 일정(완료 · 기념일 제외, 날짜 무관)을 한 계산(`pendingEvents` · `splitPending`)으로 셉니다. 홈 '전체 일정' 카드는 남은 개수와 다음 일정, 지난 미완료 수를 보여 주고, 내 정보는 '이번 달 남은 일정'(완료 제외)을 셉니다. 둘 다 일정 화면의 새 **남은 일정** 목록(`?mode=pending`, 지난 것은 "지남" 표시, 쓰레기 배출 제외)을 엽니다. 그전에는 홈 카드가 몇 달 전 일정까지 계속 '남음'에 넣었고, 눌러서 가는 '전체' 목록은 완료 · 기념일 · 배출 일정까지 섞여 카드 숫자와 달랐습니다. 내 정보 칸은 완료한 일정도 셌습니다. [화면 계산](../../frontend/src/features/life/derive.ts) · [홈 카드](../../frontend/src/features/life/components/HomeWidgets.tsx) · [일정 목록](../../frontend/src/features/life/components/CalendarBoard.tsx)
+- 2026-12-03 사용자 요청으로 내 정보 **'이번 달 남은 일정'** 숫자는 이번 달 중 **날짜가 안 지났고(오늘 포함)** 끝내지 않은 일정만 셉니다(`remainingThisMonth`, 완료 · 기념일 제외). 지난 날짜의 미완료 일정은 이 숫자에서 빠지지만, 눌러서 여는 '남은 일정' 목록과 홈 카드에는 그대로 "지남"으로 남습니다. [내 정보 요약](../../frontend/src/features/life/components/MyInfo.tsx) · [테스트](../../frontend/tests/remaining-events.test.mjs)
 - 2026-11-29 **다가오는 기념일 카드**: 누르면 그 기념일 날짜의 일정(`?date=`)이 열립니다(그전에는 기념일 '추가' 칸이 열림. 기념일이 없을 때만 추가 칸). 매년 기념일이 시작한 해보다 앞선 해의 날짜를 보여 주던 문제(예: 2028년에 시작하는 기념일의 2027년 D-day)를 고쳐 달력과 같게 했고, "외 N개"는 1년 치 대신 30일 안의 개수입니다. [기념일 계산](../../frontend/src/features/life/derive.ts) · [카드](../../frontend/src/features/life/components/HomeAnnivCard.tsx)
 
 
@@ -39,6 +40,29 @@
 2026-12-02부터 내 정보의 스위치는 `PATCH /api/me/settings/notifications`에 불리언 `notiOn`을 보내고 저장한 값을 받습니다. 이전에는 생활 설정을 GET한 뒤 월세·납부일·계약 기간과 함께 PUT했습니다. 이제 서버는 회원 잠금과 세션 검증 후 `user_settings.noti_on`을 저장하며, 설정 행이 없는 회원은 같은 SQL에서 다른 항목을 DB 기본값으로 초기화합니다. [OpenAPI](../../backend/openapi.yaml#L320) · [설정 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java) · [저장소](../../backend/src/main/java/com/zip/backend/settings/SettingsRepository.java)
 
 스위치는 먼저 화면에 반영되며 실패하면 이전 값으로 되돌립니다. 저장에 성공하면 알림 목록과 배지를 갱신하고 앱을 열 때 `GET /api/me/home-info`의 `settings.notiOn`으로 복원합니다. [알림 설정 요청](../../frontend/src/features/life/settingsApi.ts) · [알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx) · [프론트 요청 테스트](../../frontend/tests/life-settings-noti.test.mjs)
+
+### 알림 종류별 받기
+
+2026-12-03 사용자 요청("알림 받기를 누르면 아래로 펼쳐지면서 무슨 알림을 받을지 고르게, 지금 어떤 경우에 알림이 오는지 싹 다 적어 두기")에 따라 종류별 스위치를 추가했습니다. 내 정보 › **알림 받기** 줄의 왼쪽을 누르면 목록이 펼쳐지고, 오른쪽 스위치는 지금처럼 전체 켜기 · 끄기입니다. 전체가 꺼져 있으면 종류별 스위치는 잠기고 아무 알림도 만들지 않습니다(2026-11-29 결정 유지). [화면 목록과 문구](../../frontend/src/features/life/notiTypes.ts) · [종류별 스위치](../../frontend/src/features/life/components/MyInfo.tsx) · [내 정보 화면](../../frontend/src/pages/my/SettingsPage.tsx)
+
+- 저장: `PATCH /api/me/settings/notifications`에 바꾼 종류만 `{"notiTypes":{"comment":false}}`로 보내고, 응답의 전체 `notiTypes`로 화면을 맞춥니다. `notiOn`과 같이 보내도 됩니다. 앱을 열 때는 내 집 정보 응답의 `settings.notiTypes`로 복원합니다. [API 계약](../../frontend/API.md#설정) · [컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java)
+- DB: Flyway `V12__notification_types.sql`이 `user_settings`에 `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation`(기본 1)을 추가했습니다([V12](database.md#알림-종류별-받기-칸-v12)).
+- 서버: 종류와 칸 이름은 [`NotificationKind`](../../backend/src/main/java/com/zip/backend/notification/NotificationKind.java)에 모았습니다. `NotificationService.send`는 `type`과 `link`로 종류를 정합니다(`COMMUNITY` → 댓글, `SYSTEM`은 `link`가 `notice` → 공지, `support` → 문의 답변, 그 밖 → 운영 안내). 일정 알림 동기화 · 월세 알림 스케줄러 · 공지 일괄 알림도 전체와 그 종류가 모두 켜졌을 때만 만듭니다.
+- 끈 뒤의 동작: 그 뒤로 새 알림만 만들지 않고 이미 받은 알림은 남습니다. 일정 알림은 전체를 끌 때와 같이 앞으로 올 안 읽은 알림을 정리하고, 다시 켜면 다시 만듭니다. 배지(안 읽은 수)는 이미 받은 알림까지 셉니다.
+- 검증(2026-12-03): 백엔드 설정 · 댓글 · 운영 조치 · 공지 · 월세 · 일정 테스트, 프론트 단위 테스트, Playwright [알림 받기 펼치기 · 저장](../../frontend/e2e/settings-notifications.spec.ts). 실제 서버 화면 확인은 로컬 DB에 V12를 적용한 뒤에 해야 합니다.
+
+**지금 알림이 오는 경우**(2026-12-03 코드 기준, 화면의 펼친 목록과 같음). 공통: 내가 한 일로는 나에게 오지 않고, 사이트를 열어 둔 동안 1분마다 · 다른 앱에서 돌아오면 바로 새로 받습니다. 휴대폰 푸시 · 메일 알림은 없습니다([휴대폰 푸시 보류](project-status.md)).
+
+| 스위치 | 언제 · 누구에게 | 만드는 곳 | 누르면 |
+| --- | --- | --- | --- |
+| 일정 · 기념일 (`event`) | 끝내지 않은 일정 · 기념일 3일 전 오전 9시(서울)부터, 매년 반복 기념일은 해마다. 알림함 · 홈을 열 때 만들어짐 | `LifeNotificationService` (`EVENT`) | 일정 화면 그 날짜 |
+| 월세 납부 (`rent`) | 월세 계약이고 이번 달 월세를 안 냈으면 납부일 3일 전 ~ 당일, 달마다 한 번. 서버가 1분마다 만듦 | `RentReminderService` (`RENT`) | 가계부 |
+| 댓글 · 답글 (`comment`) | 남이 내 글에 댓글 · 내 댓글에 답글 (운영자 댓글 포함) | `CommunityService` (`COMMUNITY`) | 동네생활 그 글 |
+| 새 공지 (`notice`) | 관리자가 공지를 쓰며 "알림 보내기"를 켠 경우, 알림을 켠 일반 회원 전원 | `NoticeRepository.notifyAll` (`SYSTEM`, `link: notice`) | 공지사항 |
+| 문의 답변 (`support`) | 관리자가 내 문의에 답변 | `SupportService` (`SYSTEM`, `link: support`) | 고객센터 그 문의 |
+| 운영 안내 (`moderation`) | 경고, 운영자가 내 글 · 댓글을 지우거나 신고로 숨김, 신고로 내 장소 리뷰 삭제 (정지는 알림 대신 로그인 화면 안내, 경고는 다음 접속 때 안내 창도 뜸) | `ModerationService` · `CommunityService` · `PlaceReviewService` (`SYSTEM`) | 받은 경고 · 정지 내역 창(숨긴 댓글은 그 글) |
+
+알림이 없는 것: 일반 고정 지출 · 관리비 · 대출 이자 납부일, 계약 만료, 동네 인증 만료, 내가 신고한 글의 처리 결과, 공감(좋아요), AI 사용 횟수. 예전 `TRASH`(쓰레기 배출) 알림은 2026-11-28에 없앴습니다.
 
 ### 알림 종류와 표시
 

@@ -24,7 +24,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 수입·기타 지출은 `/api/ledger/{income|spend}`에서 회원·월별로 조회합니다. 수입은 고정과 기타로 나누고, 등록·수정·삭제 시 서버에서 소유권과 입력값을 확인합니다. 저장 본문에는 분류명 `cat`을 보내고 수입에는 `incomeType`도 필수입니다. 연결한 메모가 있으면 거래 목록에서 `memoId`와 `memoTitle`을 받습니다. 고정 지출은 납부 상태를 포함한 별도의 월별 API를 사용합니다. [수입·지출 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 API 계약](../../frontend/API.md#5-가계부-수입--기타-지출-) · [가계부 요청 타입](../../frontend/src/features/life/ledgerApi.ts) · [계약 고정 지출](fixed-expenses.md)
 
-수입·기타 지출 목록은 연결 메모를 회원·기록 종류·문자열 기록 ID로 조인합니다. 수입은 같은 쿼리에서 자동 등록 월급 여부도 조회합니다. 목록은 문자열 ID와 월급 플래그를 포함하는 `LedgerRow`를 반환합니다. 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. 수입 조회에 앞서 월급 자동 등록을 동기화하고, 고정 수입 목록의 월급 표시 이름도 조회합니다. 회원이나 기록 종류가 다른 메모와 숫자 표기가 비슷한 메모 키를 구분하는지 통합 테스트에서 확인합니다. [목록 SQL](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerRow.java) · [조인 키 제약](../../db/schema.sql) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
+수입·기타 지출 목록은 연결 메모를 회원·기록 종류·문자열 기록 ID로 조인합니다. 수입은 같은 쿼리에서 자동 등록 월급 여부도 조회합니다. 2026-12-03부터 수입 목록은 이번 달을 볼 때도 오늘이 아니라 그 달 끝까지 조회해, 수령일 전에 미리 등록한 이번 달 자동 월급("입금 예정")이 보입니다. 월별 수입 합계도 이번 달 끝까지 셉니다. 기타 지출은 그대로 오늘까지입니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 목록은 문자열 ID와 월급 플래그를 포함하는 `LedgerRow`를 반환합니다. 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. 수입 조회에 앞서 월급 자동 등록을 동기화하고, 고정 수입 목록의 월급 표시 이름도 조회합니다. 회원이나 기록 종류가 다른 메모와 숫자 표기가 비슷한 메모 키를 구분하는지 통합 테스트에서 확인합니다. [목록 SQL](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerRow.java) · [조인 키 제약](../../db/schema.sql) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
 분류의 표시 순서·사용자 추가·기본 분류 숨김은 회원별로 저장합니다. 분류 이름을 바꾸면 같은 회원과 분류 그룹의 기존 기록에도 반영합니다. 분류를 지우면 선택 목록에서 빠지며 기존 거래와 마지막 분류명은 보존합니다. 서버에 저장된 분류 설정이 없는 경우에만 기존 브라우저 설정을 가져옵니다. [회원별 분류 API](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoriesController.java) · [분류 계약](../../frontend/API.md#회원별-카테고리표시-순서)
 
@@ -56,7 +56,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L96) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L97)
 
-2026-11-29부터 [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)는 설정 시작월부터 이번 달까지의 `salary_records`와 직접 입력한 월급(고정 수입 · `월급` 분류)을 조회 두 번으로 모은 뒤 빠진 달만 등록합니다. 그전에는 달마다 조회를 1~2번 했고, 수입 화면이 1분마다 다시 불러 기간이 길수록 쿼리가 늘었습니다. 회원 잠금 · 생성 키 연결 · 중복 방지 규칙은 그대로입니다. [월급 조회 비용](database.md)
+2026-11-29부터 [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)(2026-12-03부터 이번 달은 수령일 전이라도 등록)는 설정 시작월부터 이번 달까지의 `salary_records`와 직접 입력한 월급(고정 수입 · `월급` 분류)을 조회 두 번으로 모은 뒤 빠진 달만 등록합니다. 그전에는 달마다 조회를 1~2번 했고, 수입 화면이 1분마다 다시 불러 기간이 길수록 쿼리가 늘었습니다. 회원 잠금 · 생성 키 연결 · 중복 방지 규칙은 그대로입니다. [월급 조회 비용](database.md)
 
 2026-11-29 확인(인기 검색어 PR): [OpenAPI](../../backend/openapi.yaml) · [공용 API 문서](../../frontend/API.md) · [스키마](../../db/schema.sql)의 이번 변경(커뮤니티 `GET /api/posts/mine` · `GET · POST /api/posts/search-terms`, 인기 검색어 표 `post_search_terms`)을 대조했습니다. 가계부 · 메모 · 월급 API와 표에는 영향이 없습니다. 같은 날 수입 정보 창에 내 집 정보 링크 · 주소 안내를 더했지만 월급 저장 요청과 동기화 규칙은 그대로입니다([수입 정보 연결](fixed-expenses.md#월급-자동-등록)).
 
@@ -102,3 +102,5 @@ AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **수
 [초안 이어쓰기 검증 결과](project-status.md#검증된-부분) · [서버 모드에서 추가로 확인할 범위](project-status.md#검증해야-될-부분)
 
 2026-12-02 확인: 가계부 수입 · 기타 지출 화면은 도넛 · 합계 칸 대신 분류별 "세부내역" 목록(CategoryBreakdown)을 보여 주고, 메모 화면은 브랜드 표면에 맞춰 이모지를 빼고 고정 메모를 "고정" 글자로 표시합니다. 화면 표시만 바뀌었고 가계부 · 메모 API, 저장 트랜잭션, 생성 키, 폴더 동기화에는 영향이 없습니다. 같은 변경의 `schema.sql` · API 문서 변경(V9 알림 · 파일 · 월세 인덱스, V10 운영 조치 알림 링크, V11 리뷰 신고 작성자, `/api/me/moderated-content`, 글 목록 `thumbnail`)도 가계부 · 메모 테이블과 계약을 바꾸지 않습니다. [기록 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [메모 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [세부내역](application.md)
+
+2026-12-03 확인: 가계부 월급 줄의 "수정" 버튼이 줄 아래 "수입 정보에서 수정" 링크로 바뀌고 월세 줄의 "내 집 정보에서 수정"이 줄 아래로 옮겨졌지만, 연결 메모 표시 · 메모 열기 링크 · 메모 초안 · 생성 키 · 저장 트랜잭션은 그대로입니다. 받기 전 이번 달 월급을 설정 변경으로 지울 때(0원)는 월급 기록과 수입 행만 지우고, 일반 기록 삭제와 같이 연결 메모는 남깁니다. [가계부 수입 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [월별 고정 지출](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)

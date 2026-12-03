@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS `withdrawal_logs` (
 -- 2. 마이페이지 · 생활 관리
 -- ----------------------------------------------------------------------------
 
--- 사용자 설정: 내 정보 화면의 설정값(월세·월세 납부일·입주한 달·계약 끝나는 달·알림 수신). 사용자 한 명당 한 줄. 이름(닉네임)과 동네는 users 에 있습니다.
+-- 사용자 설정: 내 정보 화면의 설정값(월세·월세 납부일·입주한 달·계약 끝나는 달·알림 수신 · 종류별 알림). 사용자 한 명당 한 줄. 이름(닉네임)과 동네는 users 에 있습니다.
 CREATE TABLE IF NOT EXISTS `user_settings` (
   `user_id` BIGINT UNSIGNED NOT NULL COMMENT '사용자 아이디',
   `rent_amount` DECIMAL(14,4) UNSIGNED NOT NULL DEFAULT 0 COMMENT '월세 금액 — 만원 단위 (55 = 55만원)',
@@ -180,6 +180,12 @@ CREATE TABLE IF NOT EXISTS `user_settings` (
   `move_in_ym` CHAR(7) NULL COMMENT '입주한 달 — 오른쪽 패널의 "거주 N개월" 계산 (예: 2026-02)',
   `contract_end_ym` CHAR(7) NULL COMMENT '계약 끝나는 달 — "계약 N개월 남음" 계산',
   `noti_on` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '알림 수신 여부 — 끄면 빨간 점·알림을 숨김',
+  `noti_event` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '일정 · 기념일 알림 받기 (V12)',
+  `noti_rent` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '월세 납부 알림 받기 (V12)',
+  `noti_comment` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '내 글 댓글 · 내 댓글 답글 알림 받기 (V12)',
+  `noti_notice` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '새 공지 알림 받기 (V12)',
+  `noti_support` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '문의 답변 알림 받기 (V12)',
+  `noti_moderation` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '경고 · 운영자 삭제 · 숨김 알림 받기 (V12)',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '설정 수정 일시',
   `home_memo_ids` JSON NULL COMMENT '홈 메모 ID 문자열 배열 — NULL은 자동, 최대 3개, 배열 순서로 표시',
   `map_categories` JSON NULL COMMENT '지도에 표시할 장소 분류 이름 배열 — NULL은 기본 4개',

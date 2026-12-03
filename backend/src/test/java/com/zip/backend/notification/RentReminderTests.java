@@ -69,7 +69,9 @@ class RentReminderTests {
         jdbc.update("UPDATE rent_payments SET paid_at=NULL");
         jdbc.update("UPDATE user_settings SET noti_on=FALSE");
         assertIneligible(now);
-        jdbc.update("UPDATE user_settings SET noti_on=TRUE, contract_end_ym='2027-01'");
+        jdbc.update("UPDATE user_settings SET noti_on=TRUE, noti_rent=FALSE");
+        assertIneligible(now);
+        jdbc.update("UPDATE user_settings SET noti_rent=TRUE, contract_end_ym='2027-01'");
         assertIneligible(now);
         jdbc.update("UPDATE user_settings SET contract_end_ym=NULL");
         jdbc.update("UPDATE home_contracts SET contract_kind='jeonse'");

@@ -61,7 +61,8 @@ public class LedgerService {
         if (selected.isAfter(YearMonth.from(now))) throw bad("미래 월은 조회할 수 없어요.");
         String selectedIncomeType = in ? type(incomeType) : null;
         if (in) salary.sync(userId, timeZone);
-        var through = selected.atEndOfMonth().isAfter(now) ? now : selected.atEndOfMonth();
+        // 수입은 이번 달 수령일 전에 미리 넣은 자동 월급(입금 예정)도 보이게 그 달 끝까지 (2026-12-03)
+        var through = in || !selected.atEndOfMonth().isAfter(now) ? selected.atEndOfMonth() : now;
         var args = new ArrayList<Object>(List.of(kind, userId, java.sql.Date.valueOf(selected.atDay(1)), java.sql.Date.valueOf(through)));
         if (in) args.add(selectedIncomeType);
         boolean fixed = "FIXED".equals(selectedIncomeType);
@@ -202,10 +203,11 @@ public class LedgerService {
         var from = YearMonth.from(now).minusMonths(11).atDay(1);
         salary.sync(user, timeZone);
         Map<String, Long> result = new LinkedHashMap<>();
+        // 이번 달 합계에는 입금 예정인 자동 월급도 넣음 (2026-12-03)
         jdbc.query("SELECT income_date,amount FROM incomes WHERE user_id=? AND income_date>=? AND income_date<=?", rs -> {
             String month = rs.getDate("income_date").toLocalDate().toString().substring(0, 7);
             result.merge(month, rs.getLong("amount"), Long::sum);
-        }, user, java.sql.Date.valueOf(from), java.sql.Date.valueOf(now));
+        }, user, java.sql.Date.valueOf(from), java.sql.Date.valueOf(YearMonth.from(now).atEndOfMonth()));
         return result;
     }
 }

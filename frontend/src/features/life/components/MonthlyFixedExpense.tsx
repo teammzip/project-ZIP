@@ -20,6 +20,9 @@ import { MonthlyBillActions } from './MonthlyBillActions'
 import { LifeInfoForm } from './MyInfo'
 import { returnedMemoDraft } from '../ledgerMemoNavigation'
 
+/** 내 정보 화면에서 내 집 정보 창을 바로 열어요 (SettingsPage 의 ?sheet=home) */
+const HOME_INFO_PATH = '/my/settings?sheet=home'
+
 export function MonthlyFixedExpense() {
   const userId = useAuthStore((s) => s.user?.id)
   const sessionKey = useAuthStore((s) => s.sessionKey)
@@ -64,14 +67,14 @@ export function MonthlyFixedExpense() {
         {!sessionKey || !userId ? <p>로그인 후 조회해 주세요.</p> : !ready ? <p role="status">등록 주소와 현재 위치의 시간대를 확인하고 있어요.</p> : query.isPending ? <p role="status">선택한 월을 불러오는 중이에요.</p> : null}
         {ready && query.isError && <div role="alert"><p className={common.formError}>{getErrorMessage(query.error, '월별 내역을 불러오지 못했어요.')}</p><Button variant="line" onClick={() => void query.refetch()}>다시 조회</Button></div>}
         {data && <>
-          <p className={common.note}>{data.contractKind === 'monthly' ? '월세 계약 · 월세와 공통 고정 지출' : data.contractKind === 'jeonse' ? '전세 계약 · 대출 이자와 공통 고정 지출' : '계약 미등록 · 공통 고정 지출'} · <a href="/my/settings">내 집 정보 확인</a></p>
+          <p className={common.note}>{data.contractKind === 'monthly' ? '월세 계약 · 월세와 공통 고정 지출' : data.contractKind === 'jeonse' ? '전세 계약 · 대출 이자와 공통 고정 지출' : '계약 미등록 · 공통 고정 지출'} · <a href={HOME_INFO_PATH}>내 집 정보 확인</a></p>
           {!data.contractPeriod?.outside && (data.contractPeriod?.from || data.contractPeriod?.through) && <p className={common.note}>
             등록된 계약 기간 {data.contractPeriod.from ?? '시작 미정'} ~ {data.contractPeriod.through ?? '종료 미정'}
           </p>}
           {/* 세부내역: 총액 + 납부 상태 한 줄 + 분류별 비율 · 막대 (합계 칸 · 도넛 대신, 2026-12-02 시안) */}
           <CategoryBreakdown label="고정 지출 세부내역" items={categories} accent={BREAKDOWN_ACCENT.fixed} meta={total > 0 ? `납부 완료 ${won(paid)} · 미납·예정 ${won(total - paid)}` : undefined} />
           {data.contractPeriod?.outside && <p className={common.note} role="status">
-            선택한 {month}은 등록된 계약 기간({data.contractPeriod.from ?? '시작 미정'} ~ {data.contractPeriod.through ?? '종료 미정'}) 밖이므로 계약 비용의 자동 등록 대상에서 제외돼요. 월세·대출 이자의 예정 금액도 생성하지 않으며, 이미 저장된 내역은 표시해요. 계약 기간은 <a href="/my/settings" className={common.link}>내 집 정보</a>에서 확인해 주세요.
+            선택한 {month}은 등록된 계약 기간({data.contractPeriod.from ?? '시작 미정'} ~ {data.contractPeriod.through ?? '종료 미정'}) 밖이므로 계약 비용의 자동 등록 대상에서 제외돼요. 월세·대출 이자의 예정 금액도 생성하지 않으며, 이미 저장된 내역은 표시해요. 계약 기간은 <a href={HOME_INFO_PATH} className={common.link}>내 집 정보</a>에서 확인해 주세요.
           </p>}
           {data.contractPeriod?.currentOutside && <p className={common.formError} role="status">현재 날짜가 계약 기간 밖이므로 고정 지출을 직접 등록하거나 수정할 수 없어요. 내 집 정보의 계약 기간을 확인해 주세요.</p>}
           {items.length > 0 && <h3 className={styles.recordsHead}>항목</h3>}
@@ -85,6 +88,8 @@ export function MonthlyFixedExpense() {
                 <small>{bill.paid ? '납부 완료' : isMonthlyContractCost || bill.snapshot ? '미납' : '미납·예정'}{!bill.active ? ' · 해지' : ''} · 납부 기한: {bill.dueDate ?? '미등록'}</small>
                 {!isMonthlyContractCost && bill.paidAt && <small>납부: {formatLocalTime(bill.paidAt, data.timeZone)}</small>}
                 {bill.memoId && <a href={`/my/memo?id=${encodeURIComponent(bill.memoId)}`} className={common.link}>메모 열기{bill.memoTitle?.trim() ? ` · ${bill.memoTitle}` : ''}</a>}
+                {/* 2026-12-03: 메뉴를 열지 않아도 보이게 줄 아래 작은 링크로 (월급 줄의 "수입 정보에서 수정"과 같은 모양) */}
+                {!(bill.homeManaged && bill.active) && (housingIds.has(bill.id) || bill.homeManaged) && <a href={HOME_INFO_PATH} className={common.link}>내 집 정보에서 수정</a>}
               </div>
               <div className={styles.moneyAmt}>{won(bill.amount)}</div>
               <details className={styles.fixedExpenseActions} key={`menu:${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`}>
@@ -101,9 +106,7 @@ export function MonthlyFixedExpense() {
                 owner={userId} sessionKey={sessionKey} month={month} timeZone={timeZone} housing={housingIds.has(bill.id)} />
               {bill.homeManaged && bill.active ? (
                 <Button variant="line" onClick={() => setContractEditor('editing')}>계약 관리비 수정</Button>
-              ) : housingIds.has(bill.id) || bill.homeManaged ? (
-                <a href="/my/settings" className={common.link}>내 집 정보에서 확인</a>
-              ) : contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid ? <span>납부 완료 · 수정 불가</span> : (
+              ) : housingIds.has(bill.id) || bill.homeManaged ? null : contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid ? <span>납부 완료 · 수정 불가</span> : (
                 <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} month={month} timeZone={timeZone} bill={bill} />
               )}
                 </div>

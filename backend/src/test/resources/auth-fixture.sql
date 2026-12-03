@@ -30,7 +30,9 @@ CREATE TABLE user_personal_info (
 CREATE TABLE user_settings (
     user_id BIGINT PRIMARY KEY, rent_amount DECIMAL(14,4) DEFAULT 0 NOT NULL,
     rent_day INT DEFAULT 15 NOT NULL, move_in_ym CHAR(7), contract_end_ym CHAR(7),
-    noti_on BOOLEAN DEFAULT TRUE NOT NULL, home_address VARCHAR(200),
+    noti_on BOOLEAN DEFAULT TRUE NOT NULL, noti_event BOOLEAN DEFAULT TRUE NOT NULL, noti_rent BOOLEAN DEFAULT TRUE NOT NULL,
+    noti_comment BOOLEAN DEFAULT TRUE NOT NULL, noti_notice BOOLEAN DEFAULT TRUE NOT NULL, noti_support BOOLEAN DEFAULT TRUE NOT NULL,
+    noti_moderation BOOLEAN DEFAULT TRUE NOT NULL, home_address VARCHAR(200),
     region_name VARCHAR(200), region_source VARCHAR(10), region_lat DECIMAL(9,6), region_lon DECIMAL(9,6),
     home_memo_ids VARCHAR(500), map_categories VARCHAR(500), map_keywords VARCHAR(500), ledger_category_settings VARCHAR(500),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,

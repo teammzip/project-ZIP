@@ -1024,6 +1024,66 @@
     },
     {
       "table": "user_settings",
+      "column": "noti_event",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_settings",
+      "column": "noti_rent",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_settings",
+      "column": "noti_comment",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_settings",
+      "column": "noti_notice",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_settings",
+      "column": "noti_support",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_settings",
+      "column": "noti_moderation",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_settings",
       "column": "updated_at",
       "type": "datetime",
       "nullable": "NO",

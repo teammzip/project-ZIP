@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AmountInput, Button, Card } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
@@ -27,7 +27,6 @@ export function ServerMoneyLog({ kind, incomeType = 'fixed' }: { kind: LedgerKin
 }
 
 function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: 'fixed' | 'other' }) {
-  const navigate = useNavigate()
   const user = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
   const { choice, resolving } = useBillingTimeZone()
   const preferred = choice?.source === 'device' ? undefined : choice?.timeZone
@@ -44,6 +43,8 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
     gcTime: 0, staleTime: 0, refetchInterval: 60_000, retry: false,
   })
   const rows = query.data ?? []
+  // 이번 달 자동 월급은 수령일 전에도 미리 들어오므로(2026-12-03) 오늘보다 뒤 날짜 수입은 "입금 예정"으로 표시
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(query.dataUpdatedAt || 0)
   const total = rows.reduce((sum, row) => sum + row.amount, 0)
   const totals = new Map<string, number>()
   rows.forEach((row) => totals.set(row.cat, (totals.get(row.cat) ?? 0) + row.amount))
@@ -68,19 +69,22 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
         {/* 세부내역: 총액 + 분류별 비율 · 막대 (도넛 · 합계 칸 대신, 2026-12-02 시안) */}
         <CategoryBreakdown label={`${title} 세부내역`} items={groups} accent={kind === 'spend' ? BREAKDOWN_ACCENT.spend : BREAKDOWN_ACCENT.income} meta={rows.length ? `기록 ${rows.length}건` : undefined} />
         {rows.length > 0 && <h3 className={styles.recordsHead}>기록</h3>}
-        <ul className={styles.fixedExpenseList} aria-label={`선택 월 ${title}`}>{rows.map((row) => <li key={row.id} className={`${styles.moneyRow} ${styles.fixedExpenseRow}`}>
+        <ul className={styles.fixedExpenseList} aria-label={`선택 월 ${title}`}>{rows.map((row) => {
+          // 월급은 가계부에서 고치지 않고 수입 정보 창(수정 모드)에서 고침
+          const salaryRow = row.salaryManaged || (row.salaryCategory ?? (kind === 'income' && incomeType === 'fixed' && row.cat === '월급'))
+          return <li key={row.id} className={`${styles.moneyRow} ${styles.fixedExpenseRow}`}>
           <div className={styles.moneyDate}><b>{Number(row.date.slice(8))}</b><small>{Number(row.date.slice(5, 7))}월</small></div>
           <div className={styles.moneyInfo}>
             <span className={`${common.dotChip} ${common.dotChipSmall}`} style={{ '--c': groups.find((group) => group.name === row.cat)?.color } as CSSProperties}>{row.cat}</span>
-            <small>{kind === 'income' ? '수입일' : '지출일'}: {row.date}</small>
+            <small>{kind === 'income' ? '수입일' : '지출일'}: {row.date}{kind === 'income' && row.date > today ? ' · 입금 예정' : ''}</small>
+            {/* 2026-12-03: 수정 버튼 대신 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶 */}
+            {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보에서 수정</Link>}
           </div><div className={styles.moneyAmt}>{won(row.amount)}</div>
           <details className={styles.fixedExpenseActions}><summary aria-label={`${row.cat} 기록 설정`} title="기록 설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" /><circle cx="15" cy="17" r="3" /></svg></summary><div className={styles.fixedExpenseActionList}>
-            {row.salaryManaged || (row.salaryCategory ?? (kind === 'income' && incomeType === 'fixed' && row.cat === '월급'))
-              ? <Button variant="line" onClick={() => navigate(`${incomeSettingsPath}&edit=income`)}>수정</Button>
-              : <Button variant="line" onClick={() => { setEditing(row); setFormVersion((value) => value + 1) }}>수정</Button>}
-            <DeleteRecord kind={kind} row={row} clearsSalary={row.salaryManaged || (row.salaryCategory ?? (kind === 'income' && incomeType === 'fixed' && row.cat === '월급'))} />
+            {!salaryRow && <Button variant="line" onClick={() => { setEditing(row); setFormVersion((value) => value + 1) }}>수정</Button>}
+            <DeleteRecord kind={kind} row={row} clearsSalary={salaryRow} />
           </div></details>
-        </li>)}</ul>
+        </li>})}</ul>
         {!rows.length && <p className={common.empty}>이 달에는 기록이 없어요.</p>}
       </>}
     </Card>

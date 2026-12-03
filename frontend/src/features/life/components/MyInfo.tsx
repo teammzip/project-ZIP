@@ -8,10 +8,10 @@ import { useAuthStore } from '@/features/auth'
 import type { ContractKind, HousingSurvey } from '@/features/onboarding/store'
 import { useHousingContract } from '@/features/onboarding/useHousingContract'
 import { useHousingSurveyStore } from '@/features/onboarding/store'
-import { monthKeyOf, todayStr, won } from '@/lib/date'
+import { fmt, monthKeyOf, todayStr, won } from '@/lib/date'
 import { useToday } from '@/lib/useToday'
 import common from '@/styles/common.module.css'
-import { pendingEvents, spendBreakdown, sumAmount } from '../derive'
+import { remainingThisMonth, spendBreakdown, sumAmount } from '../derive'
 import { useLifeStore } from '../store'
 import styles from './myinfo.module.css'
 import { billPaidInMonth, billPaidRate } from '../payments'
@@ -19,7 +19,8 @@ import { validateLifeInfo } from '../validateLifeInfo'
 import { isMockApi } from '@/features/auth/api'
 import { getErrorMessage } from '@/lib/apiClient'
 import { saveHomeInfo, useHomeInfo, type SurveyLoanDraft } from '../homeApi'
-import { saveNotiOn } from '../settingsApi'
+import { saveNotiOn, saveNotiType } from '../settingsApi'
+import { NOTI_COMMON_RULES, NOTI_KINDS, withDefaults, type NotiKind, type NotiTypes } from '../notiTypes'
 import { MyReviews } from '@/features/map/components/MyReviews'
 import { AddressSearch } from '@/features/onboarding/AddressSearch'
 import { incomeSummaryOptions, ledgerSpendOptions, monthlyBillsOptions } from '../ledgerQueries'
@@ -82,11 +83,12 @@ function BudgetSummaryView({ income, expense, isJeonse }: { income: string; expe
 export function LifeStats({ postCount }: { postCount: { count: number | undefined; isError: boolean } }) {
   // 일정은 서버 모드에서도 calendarSync 가 서버 일정을 이 저장소에 채워서 그대로 셈
   const events = useLifeStore((s) => s.events)
-  const month = monthKeyOf(useToday())
+  const now = useToday()
+  const month = monthKeyOf(now), today = fmt(now)
   const postCountLabel = postCount.isError ? '조회 실패' : postCount.count === undefined ? '—' : `${postCount.count}개`
   const items = [
-    // 끝내지 않은 이번 달 일정만 (완료 · 기념일 제외). 누르면 일정 화면의 '남은 일정' 목록
-    { to: '/my/calendar?mode=pending', label: '이번 달 남은 일정', value: `${pendingEvents(events).filter((e) => e.date.startsWith(month)).length}개` },
+    // 이번 달 중 오늘 이후(오늘 포함)이고 끝내지 않은 일정만 (완료 · 기념일 · 이미 지난 날짜 제외, 2026-12-03). 누르면 일정 화면의 '남은 일정' 목록
+    { to: '/my/calendar?mode=pending', label: '이번 달 남은 일정', value: `${remainingThisMonth(events, today).length}개` },
     { to: '/my/budget/expense', label: '고정 지출 납부', value: isMockApi ? <LocalBillPaidRate month={month} /> : <ServerBillPaidRate /> },
     { to: '/my/settings/posts', label: '내가 쓴 글', value: postCountLabel },
   ]
@@ -292,6 +294,70 @@ export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: L
       <Button type="submit" block loading={pending}>저장</Button>
       </fieldset>
     </form>
+  )
+}
+
+/** 알림 받기를 펼친 목록: 종류마다 언제 오는지 · 누르면 어디로 가는지와 스위치.
+ * 전체 알림이 꺼져 있으면 스위치를 잠그고, 전세 · 계약 없음이면 월세 줄에 "월세 계약일 때만"을 붙여요.
+ * NotiSwitch 처럼 먼저 바꾸고 저장이 실패하면 되돌려요. */
+export function NotiTypeSettings({ isMonthly, onChange, onError }: { isMonthly: boolean; onChange?: (label: string, on: boolean) => void; onError?: (message: string) => void }) {
+  const notiOn = useLifeStore((s) => s.settings.notiOn)
+  const types = withDefaults(useLifeStore((s) => s.settings.notiTypes))
+  const [saving, setSaving] = useState<NotiKind | null>(null)
+  const queryClient = useQueryClient()
+  const setTypes = (next: NotiTypes) => useLifeStore.getState().saveSettings({ ...useLifeStore.getState().settings, notiTypes: next })
+
+  const change = async (kind: NotiKind, label: string, on: boolean) => {
+    const before = withDefaults(useLifeStore.getState().settings.notiTypes)
+    setTypes({ ...before, [kind]: on })
+    if (isMockApi) return onChange?.(label, on)
+    const sessionKey = useAuthStore.getState().sessionKey
+    setSaving(kind)
+    try {
+      const saved = await saveNotiType(kind, on)
+      if (useAuthStore.getState().sessionKey !== sessionKey) return // 그사이 로그아웃 · 계정 전환
+      if (saved) setTypes(withDefaults(saved))
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] }) // 일정 알림을 끄면 서버가 앞으로 올 안 읽은 일정 알림을 정리함
+      onChange?.(label, on)
+    } catch (err) {
+      if (useAuthStore.getState().sessionKey !== sessionKey) return
+      setTypes(before)
+      onError?.(getErrorMessage(err))
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  return (
+    <div className={styles.notiTypes}>
+      {!notiOn && <p className={common.note} role="status">알림 받기가 꺼져 있어서 아래 알림이 모두 오지 않아요. 위 스위치를 켜면 켜 둔 종류만 와요.</p>}
+      <ul aria-label="알림 종류별 받기">
+        {NOTI_KINDS.map((kind) => (
+          <li key={kind.key}>
+            <label className={styles.notiType}>
+              <span aria-hidden="true">{kind.ico}</span>
+              <span className={styles.notiTypeText}>
+                <b>{kind.label}{kind.monthlyOnly && !isMonthly && <em> · 월세 계약일 때만</em>}</b>
+                <small>{kind.when}</small>
+                <small>누르면: {kind.opens}</small>
+              </span>
+              <input
+                type="checkbox"
+                className={styles.switch}
+                checked={types[kind.key]}
+                aria-label={`${kind.label} 알림 받기`}
+                aria-busy={saving === kind.key}
+                disabled={!notiOn || saving !== null}
+                onChange={(e) => void change(kind.key, kind.label, e.target.checked)}
+              />
+            </label>
+          </li>
+        ))}
+      </ul>
+      <ul className={styles.notiRules} aria-label="모든 알림에 공통인 규칙">
+        {NOTI_COMMON_RULES.map((rule) => <li key={rule}>{rule}</li>)}
+      </ul>
+    </div>
   )
 }
 

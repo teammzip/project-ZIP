@@ -7,6 +7,8 @@
 - 신규 행은 미납으로 생성하며, 기존 월의 기록과 납부 상태·시각은 보존합니다. 화면에서 월세·계약 별도 관리비는 `미납` 또는 `납부 완료`로 표시합니다. 관리비 포함 계약은 관리비를 따로 만들지 않습니다. [월별 기록 처리](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 - 미래 월과 계약 밖 월에는 새 계약 비용을 자동 등록하지 않습니다. 이미 저장된 월별 기록의 조회는 별도입니다. 과거 계약월 보충은 양 끝 날짜가 있는 월세 계약에 적용하며, 전세 대출 이자와 날짜가 부족한 계약은 현재 월 규칙을 따릅니다. [자동 등록 조건](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [전세 대출](home-info.md)
 
+2026-12-03부터 월별 고정 지출의 월세 · 계약 관리비 줄은 "내 집 정보에서 수정" 링크로 내 정보의 내 집 정보 창을 바로 엽니다(`/my/settings?sheet=home`, [내 집 정보 창 바로 열기](home-info.md#주소와-회원-설정)). 가계부에서 월세 금액을 직접 고칠 수 없는 규칙은 그대로입니다. [월별 고정 지출](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
+
 ### 전세 대출 카드 배치
 
 2026-12-02부터 서버·모의 모드에서 **전세 대출 이자** 카드는 전세 계약의 **월별 고정 지출** 요약 바로 위에 표시됩니다. 서버 모드의 넓은 화면에서는 두 카드를 왼쪽에 쌓고 **고정 지출 기록하기**를 오른쪽에 배치합니다. 좁은 화면에서는 대출 카드, 월별 요약, 기록 폼 순서로 한 열에 배치합니다. [서버 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [모의 화면](../../frontend/src/features/life/components/FixedExpense.tsx#L49) · [대출 저장 경로](home-info.md)
@@ -78,11 +80,15 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 ## 월급 자동 등록
 
-서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 수령일이 된 월급을 가계부 고정 수입에 등록하고 월별 수입 합계에 포함합니다. 설정 저장과 가계부 수입 조회 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면은 저장 후 가계부 조회를 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 수입 조회와 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 이번 달까지의 월급을(2026-12-03부터 이번 달은 수령일 전이라도, 아래 참고) 가계부 고정 수입에 등록하고 월별 수입 합계에 포함합니다. 설정 저장과 가계부 수입 조회 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면은 저장 후 가계부 조회를 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 수입 조회와 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+
+2026-12-03부터 가계부 고정 수입의 월급 줄은 기록 설정 메뉴에 "수정" 버튼이 없고, 줄 아래 작은 **"수입 정보에서 수정"** 링크가 내 정보의 수입 정보 창을 수정 모드로 엽니다(`/my/settings?section=income&edit=income`). 메뉴에는 기록 삭제만 남습니다. 월별 고정 지출의 월세 · 계약 관리비 줄의 "내 집 정보에서 수정"도 같은 날 메뉴 안에서 줄 아래로 옮겼습니다(계약 관리비가 켜진 줄은 메뉴의 "계약 관리비 수정" 그대로). [가계부 수입](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [월별 고정 지출](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 
 가계부에서 자동 등록 월급을 직접 수정하면 대상 거래의 메모를 읽기 전에 `409`를 반환합니다. 일반 수입의 수정과 소유권 확인은 [가계부 저장 트랜잭션](ledger-memos.md#가계부-저장-트랜잭션)을 참고하세요.
 
 자동 등록에서 새 수입을 회원·월별 기록에 연결하는 과정은 [가계부·월급 등록의 생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 참고하세요.
+
+**2026-12-03 변경 — 이번 달 월급은 바로 등록**(사용자 요청 "날짜 봐서 들어가는 것 말고 월세 · 전세 기록처럼 바로 들어가게"): 그전에는 수령일이 지나야 그달 월급을 넣어서, 12월 3일에 25일 월급을 저장하면 25일까지 가계부에 아무것도 없었습니다. 이제 저장 · 동기화 때 이번 달까지 기록하고, 이번 달 수령일이 아직이면 그 수령일 날짜로 미리 넣습니다. 가계부 수입 목록은 선택한 달 끝까지, 월별 수입 합계는 이번 달 끝까지 보여 주고, 화면은 오늘보다 뒤 날짜 수입에 "· 입금 예정"을 붙입니다. 받기 전(수령일이 오늘보다 뒤)인 이번 달 기록은 설정을 바꾸면 새 금액 · 수령일로 바뀌고, 0원(중단)으로 저장하면 지워집니다. 수령일이 지난 기록은 예전처럼 그대로 둡니다. 시작월은 여전히 저장한 달이라 지난달은 채우지 않습니다. 가계부에서 월급 줄을 지우면 그 달에 "지운 달" 표시(`salary_records.income_id = NULL`)가 남고 월급 설정도 꺼져 저절로 다시 생기지 않는데, 같은 날 실제로 "지운 뒤 수입 정보를 다시 저장해도 가계부 · 총수입에 안 들어오는" 일이 있어서, 수입 정보를 다시 저장하면 **이번 달**의 지운 달 표시만 지우고 이번 달 월급을 다시 넣게 했습니다(지난 달 표시는 그대로). [테스트 `savingAgainAfterDeletingThisMonthFromLedgerRecordsItAgain`](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) [월급 서비스 `refreshUpcoming`](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [입금 예정 표시](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [테스트 `currentMonthSalaryIsRecordedRightAwayAndFollowsChangesUntilPayday`](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
 2026-11-29부터 수입 정보와 내 집 정보 창이 서로 링크로 오가고, 내 집 주소(시간대)가 없으면 수입 정보가 "내 집 정보에서 주소 입력하기" 안내를 보여 줍니다(그전에는 저장 버튼만 꺼져 있었음). 설정의 '수입 정보' 줄에는 저장한 금액 · 받는 날이 보입니다. 월급 등록 규칙은 그대로입니다. [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) · [내 집 정보 연결](home-info.md)
 

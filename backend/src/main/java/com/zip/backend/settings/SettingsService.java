@@ -2,6 +2,7 @@ package com.zip.backend.settings;
 
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.common.ApiException;
+import com.zip.backend.notification.NotificationKind;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Locale;
@@ -21,13 +22,18 @@ public class SettingsService {
     }
 
     @Transactional(readOnly = true)
-    public SettingsResponse get(long userId) { return response(repository.read(userId)); }
+    public SettingsResponse get(long userId) { return response(userId, repository.read(userId)); }
 
+    /** 알림 받기 저장: 전체(on, null 이면 그대로)와 종류별(바꾼 것만) */
     @Transactional
-    public void saveNotificationPreference(long userId, long sessionId, boolean on) {
+    public NotificationPreference saveNotificationPreference(long userId, long sessionId, Boolean on, Map<NotificationKind, Boolean> types) {
         lockActiveUser(userId, sessionId);
-        repository.saveNotificationPreference(userId, on);
+        if (on != null) repository.saveNotificationPreference(userId, on);
+        repository.saveNotificationTypes(userId, types);
+        return new NotificationPreference(repository.read(userId).on(), repository.notificationTypes(userId));
     }
+
+    public record NotificationPreference(boolean notiOn, Map<String, Boolean> notiTypes) {}
 
     @Transactional
     public SettingsResponse put(long userId, long sessionId, SettingsInput input) {
@@ -82,13 +88,13 @@ public class SettingsService {
         return settings.regionId() == null ? "" : repository.region(settings.regionId()).fullName();
     }
 
-    private SettingsResponse response(SettingsRepository.Settings settings) {
+    private SettingsResponse response(long userId, SettingsRepository.Settings settings) {
         var location = settings.location();
         var region = location == null ? null : new SettingsResponse.RegionLocation(location.name(),
             location.source().toLowerCase(Locale.ROOT),
             location.lat() == null ? null : new SettingsResponse.Point(location.lat(), location.lon()));
         return new SettingsResponse(settings.rent(), settings.day(), settings.moveIn(), settings.end(), settings.on(),
-            settings.home(), settings.regionId(), displayName(settings), region);
+            settings.home(), settings.regionId(), displayName(settings), region, repository.notificationTypes(userId));
     }
 
     private SettingsRepository.Location location(Object raw) {

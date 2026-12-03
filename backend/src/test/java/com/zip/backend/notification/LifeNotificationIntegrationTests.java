@@ -111,6 +111,16 @@ class LifeNotificationIntegrationTests {
         assertEquals(1, rows("RENT"), "숨긴 알림도 같은 달의 발송 이력에 남음");
     }
 
+    /** 일정 알림만 꺼도(V12) 앞으로의 안 읽은 일정 알림을 정리하고, 다시 켜면 다시 만들어요 */
+    @Test void turningOffEventKindRemovesUpcomingEventNotifications() throws Exception {
+        jdbc.update("INSERT INTO events (id, user_id, title, event_date) VALUES (40, 1, '관리비 확인', ?)", tomorrow);
+        assertEquals(List.of("관리비 확인"), titles());
+        jdbc.update("UPDATE user_settings SET noti_event = FALSE WHERE user_id = 1");
+        assertEquals(List.of(), titles());
+        jdbc.update("UPDATE user_settings SET noti_event = TRUE WHERE user_id = 1");
+        assertEquals(List.of("관리비 확인"), titles());
+    }
+
     /** 쓰레기 배출 알림은 2026-11-28 에 없앴지만, 그 전에 만들어진 알림은 알림함에 그대로 보이고 생활 알림 정리가 건드리지 않음 */
     @Test void trashReminderRowsAreLeftAlone() throws Exception {
         jdbc.update("INSERT INTO notifications (user_id, noti_type, title, body, link_view, ref_id, notify_at) VALUES (1, 'TRASH', '오늘은 쓰레기 배출일이에요', '생활쓰레기', NULL, 2, TIMESTAMP '2020-01-01 07:00:00')");
