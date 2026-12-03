@@ -113,7 +113,7 @@ public class HousingOnboardingService {
             home.put("loan", Map.of("principal", previousLoan.principal(), "annualRate", previousLoan.annualRate(),
                 "paymentDay", previousLoan.paymentDay(), "startDate", previousLoan.startDate()));
         }
-        homes.save(user, session, HomeInfoInput.parse(home));
+        homes.save(user, session, new HomeInfoRequest(home).validated());
         if (draft != null) jdbc.update("UPDATE users SET housing_loan_draft=? WHERE id=?", json.writeValueAsString(draft), user);
     }
 

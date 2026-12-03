@@ -131,6 +131,26 @@ class SettingsIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM user_settings", Integer.class));
     }
 
+    @Test void invalidCombinedNotificationPatchPreservesBothSettings() throws Exception {
+        String token = login("tester01");
+        patchNotifications(token, """
+            {"notiOn":true,"notiTypes":{"comment":false}}
+            """).andExpect(status().isOk());
+        var before = jdbc.queryForMap("SELECT * FROM user_settings WHERE user_id = 1");
+
+        patchNotifications(token, """
+            {"notiOn":false,"notiTypes":{"notice":false,"comment":null}}
+            """).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("알림 종류마다 true 또는 false만 보내 주세요."));
+        patchNotifications(token, "{\"notiOn\":false,\"notiTypes\":null}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("notiTypes에 바꿀 알림 종류를 보내 주세요."));
+        patchNotifications(token, "null").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("요청 JSON 형식을 확인해 주세요."));
+
+        assertEquals(before, jdbc.queryForMap("SELECT * FROM user_settings WHERE user_id = 1"));
+    }
+
     private org.springframework.test.web.servlet.ResultActions patchNotifications(String token, String body) throws Exception {
         return mvc.perform(patch("/api/me/settings/notifications").header("Authorization", "Bearer " + token)
             .contentType("application/json").content(body));

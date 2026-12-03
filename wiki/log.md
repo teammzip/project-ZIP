@@ -1015,6 +1015,12 @@
 - 제품 결정 "B"에 따라 운영 조치 알림이 여는 받은 경고 · 정지 내역 창에 "운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰" 칸을 추가했습니다. 서버는 `GET /api/me/moderated-content`(최근 50개)로 신고 숨김 · 운영자 삭제만 돌려주고 본인 삭제는 뺍니다. [운영자가 숨기거나 지운 내 글](topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰) · [API](../frontend/API.md#11-관리자--이용-정지-)
 - 운영자가 지운 리뷰는 줄이 없어져 작성자를 알 수 없어서 Flyway `V11__place_review_report_author.sql`로 `place_review_reports.target_user_id`를 추가했습니다. V11 전에 신고됐고 이미 지워진 리뷰는 목록에 나오지 않습니다. [V11](topics/database.md#장소-리뷰-신고의-작성자-v11)
 
+
+## [2026-12-03] record | 내 집 정보·대출 저장 요청 DTO 적용
+
+- `39508f9` 기준으로 계약 전체 저장과 대출 전용 저장을 각각 DTO로 받고, 첫 주거 설문의 계약 저장에도 같은 검증을 적용했습니다. OpenAPI와 프론트 요청 타입을 대조해 필드와 응답 형식을 확인했습니다. [저장 요청 DTO](topics/home-info.md#내-집-정보대출-저장-요청-dto)
+- 관련 백엔드 65개, 격리 MySQL 12개, 프론트 33개가 통과했습니다. DTO 변경 파일과 관련 주제 문서를 로컬 `origin/dev` 기준 Second Brain 규칙으로 대조한 결과 문서 누락 후보는 0개입니다. [검증 범위](topics/project-status.md#검증된-부분)
+
 ## [2026-12-03] record | 커뮤니티 사진 준비 중 게시 누락 수정
 
 - 사진 읽기가 끝나기 전에 완료를 누르면 첨부 없이 저장되는 경로를 Chromium에서 재현했습니다. 사진 준비와 실패 선택이 해소될 때까지 게시를 막고, 실제 Spring·격리 MySQL에서 합성 사진을 글쓰기 화면으로 게시해 새로고침 후 목록과 상세에 로드되는 것을 확인했습니다. [재현 조건과 검증 범위](topics/community-operations.md#사진-준비-중-게시-방지)
@@ -1054,3 +1060,33 @@
 ## [2026-12-03] revert | 월급 등록 규칙을 PR #189 동작으로
 
 - 팀 확인("원래 의도한 규칙")에 따라 같은 날 바꾼 월급 동작 두 가지(이번 달 월급 수령일 전 미리 등록 · 입금 예정 표시, 가계부에서 지운 달을 다시 저장하면 다시 등록)를 PR #189 코드로 되돌렸습니다. `SalaryService` · `LedgerService` · `SalaryIntegrationTests` · 수입 정보 안내 문구는 PR #189 그대로, 가계부 월급 줄의 "수입 정보에서 수정" 링크는 유지. 내 집 정보 쪽 코드는 원래 바뀐 것이 없습니다. [월급 자동 등록](topics/fixed-expenses.md#월급-자동-등록)
+
+## [2026-12-03] record | 월급 설정 저장 요청 DTO 적용
+
+- `39508f9` 기준으로 마이페이지 월급 저장 요청을 `SalarySaveRequest`로 받습니다. OpenAPI 및 프론트 요청과 대조하고, 설문이 수령일 없이 저장한 초안에도 같은 금액 범위 검증을 적용했습니다. [저장 요청 계약](topics/fixed-expenses.md#월급-설정-저장-요청-dto)
+- 관련 H2 백엔드 42개와 프론트 23개가 통과했습니다. 잘못된 입력이 설정이나 수입을 생성하지 않고, 0원으로 자동 등록을 중지할 때 이미 기록된 고정 수입이 보존됨을 확인했습니다. [검증 범위](topics/project-status.md#검증된-부분)
+
+## [2026-12-03] record | DTO 호환성 검사 범위 재확인
+
+- `39508f9` 기준 작업 트리에서 월별 고정 지출 메모와 내 집 주소·대출, 월급 수령일의 생략·`null` 규칙을 검증하는 HTTP 통합 테스트를 대조했습니다. 입력 조합을 순회하는 `MalformedInputTests`는 정상 요청의 성공과 변경 입력의 `5xx` 부재를 확인합니다. 특정 입력의 `400`, 오류 메시지, 저장값 보존은 기능별 테스트에서 확인해야 합니다. [입력 조합 검사](../backend/src/test/java/com/zip/backend/MalformedInputTests.java#L128) · [고정 지출 메모](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java#L202) · [내 집 정보](../backend/src/test/java/com/zip/backend/HomeInfoTests.java#L126) · [월급 설정](../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L42)
+- `dev` PR 워크플로는 백엔드·프론트·격리 MySQL·브라우저 검사를 실행합니다. OpenAPI를 전체 HTTP 계약과 자동 비교하는 작업은 현재 워크플로에 없습니다. 기존 기록의 댓글 `reported`·`parentId` 및 AI 대화 생성 `200`·`201` 차이를 현재 코드와 문서에서 다시 확인했습니다. [자동 테스트 설정](../.github/workflows/test.yml) · [API 계약 대조 기록](topics/application.md#dto와-별도로-검토할-최적화)
+- 로컬 전체 백엔드 테스트 415개 중 414개와 프론트 테스트 284개가 통과했습니다. 외부 OCR 테스트 1개는 건너뛰었습니다. 프론트 타입 검사·빌드가 통과했고 린트는 기존 `SalaryInfo.tsx` 경고 1개를 출력했습니다. 이번 재실행 범위는 백엔드 `test`와 프론트 단위 테스트·빌드·린트입니다. [구현·검증 현황](topics/project-status.md#검증된-부분)
+
+## [2026-12-03] record | 우리 동네 쓰레기 배출표 응답 DTO 적용
+
+- `39508f9` 기준으로 배출표 응답과 장소·품목별 중첩 응답을 타입으로 정의했습니다. 회원 주소를 다시 확인하는 조건을 내 집 주소 안내에 적고 OpenAPI와 프론트 API 설명을 실제 응답과 대조했습니다. [배출표 응답 계약](topics/trash-schedules.md#배출표-응답-dto) · [내 집 주소 안내](topics/home-info.md#주소와-회원-설정)
+- DTO 적용 전후 동일한 테스트에서 JSON 필드·`null`·빈 배열·시각 형식과 주소 조회 순서를 확인했습니다. [로컬 검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-03] record | 가계부 메모 초안 준비 요청 DTO 적용
+
+- `39508f9` 기준으로 기존 메모 ID 우선 처리와 초안 키 재사용을 요청 DTO에 반영했습니다. 프론트 요청을 경로별로 정리하고, 초안 준비·폐기의 키 검증을 공유했습니다. [초안 준비 요청 계약](topics/ledger-memos.md#가계부-메모-초안-준비-요청-dto)
+- H2에서 요청 경로와 폴더 생성 롤백을, 격리 MySQL에서 같은 키를 보낸 두 동시 요청의 ID 재사용을 비교했습니다. [검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-04] record | 종류별 알림 설정 요청 DTO 적용
+
+- `backend`를 종류별 알림 기능이 포함된 `dev`의 `ce0a1bd`까지 fast-forward한 뒤 기존 작업 트리를 복원했습니다. `CHANGELOG.md`와 작업 로그의 충돌에서는 양쪽 기록을 보존했습니다.
+- 종류별 알림 설정 PATCH의 JSON 검증을 요청 DTO로 분리하고 프론트 요청·응답 타입과 OpenAPI 설명을 대조했습니다. 전체와 종류별 변경을 함께 보내면 검증이 성공한 본문만 저장 서비스로 전달합니다. [알림 설정 요청 DTO](topics/calendar-notifications.md#알림-설정-요청-dto) · [검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-04] record | DTO 커밋 전 문서 대조
+
+- `ce0a1bd` 기준 로컬 DTO 다섯 건을 변경 이력·OpenAPI·프론트 API·위키와 대조했습니다. 최신 병합 기준을 현황에 적고 이동한 OpenAPI 근거 링크를 갱신했습니다. [변경 이력](../CHANGELOG.md#백엔드) · [구현·검증 현황](topics/project-status.md)

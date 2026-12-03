@@ -189,19 +189,26 @@ class CalendarIntegrationTests {
         jdbc.update("UPDATE users SET address = '서울 용산구' WHERE id = 2");
         jdbc.update("""
             INSERT INTO trash_schedules (region_id, place, general_days, general_time, food_days, food_time, recycle_days, recycle_time) VALUES
-              (2, '내 집 혹은 내 점포 앞', '일,월,수', '18:00:00', '일,월,수', '18:00:00', '목', '20:00:00'),
+              (2, '내 집 혹은 내 점포 앞', '일,월,수', '18:00:00', '일,월,수', '18:30:15', '목', '20:00:00'),
               (2, '마을 내 생활 폐기물 배출장', '월', '00:00:00', '', NULL, '', NULL),
               (3, '집 앞', '', NULL, '', NULL, '화', '19:00:00')""");
         call(me, get("/api/trash-schedules/me"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.items.length()").value(2))
-            .andExpect(jsonPath("$.items[0].place").value("내 집 혹은 내 점포 앞"))
-            .andExpect(jsonPath("$.items[0].general.days.length()").value(3)).andExpect(jsonPath("$.items[0].general.days[0]").value(0)).andExpect(jsonPath("$.items[0].general.days[2]").value(3))
-            .andExpect(jsonPath("$.items[0].general.startTime").value("18:00"))
-            .andExpect(jsonPath("$.items[0].recycle.days[0]").value(4)).andExpect(jsonPath("$.items[0].recycle.startTime").value("20:00"))
-            .andExpect(jsonPath("$.items[1].place").value("마을 내 생활 폐기물 배출장"))
-            .andExpect(jsonPath("$.items[1].general.startTime").value("00:00"))
-            .andExpect(jsonPath("$.items[1].food").isEmpty()).andExpect(jsonPath("$.items[1].recycle").isEmpty());
-        call(other, get("/api/trash-schedules/me"), null).andExpect(jsonPath("$.items.length()").value(1));
+            .andExpect(content().json("""
+                { "regionName": "서울특별시 마포구", "items": [
+                    { "place": "내 집 혹은 내 점포 앞", "general": { "days": [0, 1, 3], "startTime": "18:00" },
+                      "food": { "days": [0, 1, 3], "startTime": "18:30:15" },
+                      "recycle": { "days": [4], "startTime": "20:00" } },
+                    { "place": "마을 내 생활 폐기물 배출장", "general": { "days": [1], "startTime": "00:00" },
+                      "food": null, "recycle": null }
+                ] }
+                """, JsonCompareMode.STRICT));
+        call(other, get("/api/trash-schedules/me"), null).andExpect(status().isOk())
+            .andExpect(content().json("""
+                { "regionName": "서울특별시 용산구", "items": [
+                    { "place": "집 앞", "general": null, "food": null,
+                      "recycle": { "days": [2], "startTime": "19:00" } }
+                ] }
+                """, JsonCompareMode.STRICT));
     }
 
     @Test void myTrashScheduleUsesHomeBeforeMemberAddressAndDoesNotSaveEvents() throws Exception {
@@ -231,15 +238,18 @@ class CalendarIntegrationTests {
 
     @Test void myTrashScheduleDistinguishesMissingRegionFromMissingSchedule() throws Exception {
         call(me, get("/api/trash-schedules/me"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.regionName").isEmpty()).andExpect(jsonPath("$.items.length()").value(0));
+            .andExpect(content().json("""
+                { "regionName": null, "items": [] }
+                """, JsonCompareMode.STRICT));
         jdbc.update("UPDATE users SET address = '서울 마포구' WHERE id = 1");
         call(me, get("/api/trash-schedules/me"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.regionName").value("서울특별시 마포구"))
-            .andExpect(jsonPath("$.items.length()").value(0));
+            .andExpect(content().json("""
+                { "regionName": "서울특별시 마포구", "items": [] }
+                """, JsonCompareMode.STRICT));
     }
 
     @Test void myTrashScheduleFallsBackToMemberAddressWhenHomeAddressDoesNotMatch() throws Exception {
-        // 내 집 주소에 시군구가 빠져 동네를 못 찾으면 회원 주소로 다시 찾음 (쓰레기 배출 알림과 같은 규칙)
+        // 내 집 주소에 시군구가 빠져 동네를 못 찾으면 회원 주소로 다시 찾음
         jdbc.update("INSERT INTO user_settings (user_id, home_address, noti_on) VALUES (1, '용산 한강대로 405', FALSE)");
         jdbc.update("UPDATE users SET address = '서울 마포구 합정동' WHERE id = 1");
         call(me, get("/api/trash-schedules/me"), null).andExpect(status().isOk())

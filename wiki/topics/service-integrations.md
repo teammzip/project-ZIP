@@ -32,7 +32,7 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 DTO 적용 전후에 H2의 AI 대화·월별 고정 지출 통합 테스트 31개를 실행해 통과했습니다. 대화 목록의 `null` 필드, 카드 없는 메시지의 키 생략, 지출 요약과 고지서 등록 링크의 카드 구조를 HTTP 응답으로 확인했습니다. [AI 대화 통합 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
-OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1217) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
+OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1239) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
 ## AI 사진 대화
 

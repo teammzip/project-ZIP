@@ -33,6 +33,40 @@ class SalaryIntegrationTests {
     }
     @Autowired tools.jackson.databind.json.JsonMapper json;
     SalaryService at(String instant) { return new SalaryService(jdbc,authRepository,Clock.fixed(Instant.parse(instant),ZoneOffset.UTC),json); }
+
+    private org.springframework.test.web.servlet.ResultActions saveSalary(String body) throws Exception {
+        return mvc.perform(put("/api/me/salary").param("timeZone", "UTC")
+            .header("Authorization", "Bearer " + token).contentType("application/json").content(body));
+    }
+
+    @Test void salaryRequestDistinguishesMissingFieldsFromInvalidValues() throws Exception {
+        for (String body : java.util.List.of(
+            """
+            {"amount":1200,"incomePeriod":"monthly"}
+            """,
+            """
+            {"amount":1200,"incomePeriod":"monthly","paymentDay":25,"extra":true}
+            """)) {
+            saveSalary(body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("월급 금액과 수령일을 확인해 주세요."));
+        }
+        for (String body : java.util.List.of(
+            """
+            {"amount":1200,"incomePeriod":"monthly","paymentDay":null}
+            """,
+            """
+            {"amount":1200,"incomePeriod":"monthly","paymentDay":"25"}
+            """,
+            """
+            {"amount":"1200","incomePeriod":"monthly","paymentDay":25}
+            """)) {
+            saveSalary(body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("금액은 원 단위 정수여야 해요."));
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM salary_settings WHERE user_id=?", Integer.class, owner));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?", Integer.class, owner));
+    }
+
     @Test void firstManualSalarySetsMonthlyIncomeAndFurtherRegistrationIsRejected() throws Exception {
         String date=LocalDate.now(ZoneOffset.UTC).toString();
         String body="{\"amount\":1000,\"date\":\""+date+"\",\"cat\":\"월급\",\"memo\":\"\",\"incomeType\":\"fixed\"}";
@@ -83,6 +117,12 @@ class SalaryIntegrationTests {
         mvc.perform(put("/api/me/salary").param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
             .content("{\"amount\":3000000,\"incomePeriod\":\"monthly\",\"paymentDay\":1}")).andExpect(status().isOk());
         assertEquals(2500000L,jdbc.queryForObject("SELECT amount FROM incomes",Long.class));
+        saveSalary("""
+            {"amount":0.0,"incomePeriod":"monthly","paymentDay":1.0}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.monthlyAmount").value(0));
+        at(YearMonth.now(ZoneOffset.UTC).plusMonths(1).atDay(5) + "T12:00:00Z").sync(owner, "UTC");
+        assertEquals(2500000L, jdbc.queryForObject("SELECT SUM(amount) FROM incomes WHERE user_id=?", Long.class, owner));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=?", Integer.class, owner));
         mvc.perform(delete("/api/ledger/income/"+id).header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
         mvc.perform(get("/api/me/salary").header("Authorization","Bearer "+token))
             .andExpect(status().isOk()).andExpect(jsonPath("$.startMonth").value(""));

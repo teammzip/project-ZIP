@@ -193,7 +193,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 
 생활 설정 전체 저장의 PUT은 `rent`·`rentDay`·`moveIn`·`contractEnd`·`notiOn`이 필수이고, 선택 주소·동네 필드는 생략하면 유지해요. 월세는 만원 단위 소수점 4자리까지 지원해요. [설정 API 안내](../backend/IMPLEMENTATION.md#생활-설정-api-확인)
 
-**알림 받기**는 로그인 회원의 알림 설정만 PATCH 한 번으로 저장해요. 본문은 `notiOn`(전체 켜기 · 끄기)과 `notiTypes`(종류별, 2026-12-03 V12) 중 하나 이상이에요. `notiTypes`에는 바꿀 종류만 `{"notiTypes":{"comment":false}}`처럼 보내고, 보내지 않은 종류는 그대로예요. 종류는 `event`(일정 · 기념일) · `rent`(월세 납부) · `comment`(댓글 · 답글) · `notice`(새 공지) · `support`(문의 답변) · `moderation`(경고 · 운영자 삭제 · 숨김)이에요. 누락 · `null` · 문자열 · 빈 `notiTypes` · 모르는 종류 · 추가 필드는 `400`이에요. 성공하면 `200`과 저장된 `notiOn` · 전체 `notiTypes`를 받고 알림 목록과 배지를 갱신해요. 저장에 실패하면 스위치를 되돌려요. 앱을 열 때는 내 집 정보 응답의 `settings.notiOn` · `settings.notiTypes`로 복원해요. `notiOn`이 `false`면 종류별 값과 관계없이 아무 알림도 만들지 않아요. 화면은 내 정보 › 알림 받기 줄을 누르면 종류별 스위치와 언제 오는지를 펼쳐 보여 줘요(`features/life/notiTypes.ts`).
+**알림 받기**는 로그인 회원의 알림 설정만 PATCH 한 번으로 저장해요. 본문은 `notiOn`(전체 켜기 · 끄기)과 `notiTypes`(종류별, 2026-12-03 V12) 중 하나 이상이에요. `notiTypes`에는 바꿀 종류만 `{"notiTypes":{"comment":false}}`처럼 보내고, 생략한 설정과 종류는 그대로예요. 종류는 `event`(일정 · 기념일) · `rent`(월세 납부) · `comment`(댓글 · 답글) · `notice`(새 공지) · `support`(문의 답변) · `moderation`(경고 · 운영자 삭제 · 숨김)이에요. 두 필드를 모두 생략하거나 명시적 `null` · 문자열 · 빈 `notiTypes` · 모르는 종류 · 추가 필드를 보내면 `400`이고, 요청 전체를 저장하지 않아요. 성공하면 `200`과 저장된 `notiOn` · 전체 `notiTypes`를 받고 알림 목록과 배지를 갱신해요. 저장에 실패하면 스위치를 되돌려요. 앱을 열 때는 내 집 정보 응답의 `settings.notiOn` · `settings.notiTypes`로 복원해요. `notiOn`이 `false`면 종류별 값과 관계없이 아무 알림도 만들지 않아요. 화면은 내 정보 › 알림 받기 줄을 누르면 종류별 스위치와 언제 오는지를 펼쳐 보여 줘요(`features/life/notiTypes.ts`).
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
@@ -272,7 +272,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 | POST | `/api/events` | `{ date, time, title, category, anniv, yearly }` | `event` |
 | PATCH | `/api/events/{id}` | `{ date, time, title, category, anniv, yearly, done }` 중 바꿀 것 (완료 표시도 여기로. 예전 `/done` 경로는 2026-11-28에 지움) | `event` |
 | DELETE | `/api/events/{id}` | — | — |
-| GET | `/api/trash-schedules/me` | — | `{ regionName, items }`. 내 집 주소가 비어 있으면 회원 주소를 사용해 시·군·구를 찾아요. 지역을 찾지 못하면 `regionName: null`, 배출표가 없으면 `items: []`예요. `items`는 위 배출표와 같은 형식이에요. |
+| GET | `/api/trash-schedules/me` | — | `200`과 `{ regionName, items }`. 내 집 주소로 시·군·구를 먼저 찾고, 주소가 비었거나 지역을 찾지 못하면 회원 주소로 다시 찾아요. 지역을 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보내요. 로그인하지 않으면 `401`이에요. |
 | GET | `/api/event-categories` | — | `200`과 `[EventCategory, …]` |
 | POST | `/api/event-categories` | `{ name }` | `201`과 생성한 `EventCategory` |
 | PATCH | `/api/event-categories/{id}` | `{ name }` | `204` (연결된 일정·항목에서도 바뀐 분류명을 사용) |
@@ -305,7 +305,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
   - 기념일은 "남은 일" 수에 안 들어가고, 홈 요약 카드 **다가오는 기념일**(오늘 포함 가장 가까운 것, D-day)과 알림(3일 전부터)에 쓰여요.
   - ✅ DB 칸은 `events.is_anniversary` · `repeat_yearly`예요 (`anniv` → `is_anniversary`, `yearly` → `repeat_yearly`로 매핑. `db/migrations/20261031_02_event_anniversaries.sql` 참고).
 - 일정 화면의 **우리 동네 배출표 보기**는 기본적으로 접혀 있어요. 펼칠 때 `/api/trash-schedules/me`에서 장소별 품목·요일·시작 시각을 읽어 와요. 배출일 알림은 2026-11-28 에 없앴어요(배출 요일은 이 배출표로 봐요).
-  - `days` 0=일 ~ 6=토, `general`(생활쓰레기) · `food`(음식물) · `recycle`(재활용). DB 는 원본 CSV 한 줄과 같은 모양(`general_days` · `general_time` …)
+  - `items`의 각 항목에는 `place`, `general`(생활쓰레기), `food`(음식물), `recycle`(재활용)이 항상 있어요. 종류별 값은 `{ days, startTime }`이고, 배출 정보가 없는 종류는 `null`이에요. `days`는 0(일)부터 6(토)까지의 숫자 배열이에요.
   - `startTime`은 배출 시작 시각(종료 시각은 저장하지 않음), `place`는 배출장소예요. 같은 동네에 장소 · 요일이 다른 줄이 여럿일 수 있어요. 데이터는 전국생활쓰레기배출정보표준데이터(공공데이터포털)를 `db/tools/trash_import.py`로 바꿔 넣어요. 마을 단위 장소는 `마을 내 생활 폐기물 배출장` 한 문구로 합쳐져 있어요.
   - 시작 시각 `00:00`은 실제 자정 배출과 "시간 제한 없음"이 섞여 있어요(원본 데이터 한계).
 
@@ -746,12 +746,14 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 | POST | `/api/memos` | `{ title, body, color, pinned, checklist, items, folderId }` (전부 선택) | `201`과 `memo` |
 | PATCH | `/api/memos/{id}` | 바꾼 칸만 (`items`는 배열 통째로), 가계부 초안 확정은 `complete: true` | `200`과 `memo` |
 | DELETE | `/api/memos/{id}` | — | — |
-| POST | `/api/memos/ledger-draft` | `{ kind, label, key, incomeType?, memoId? }` | `200`과 `{ id }` |
+| POST | `/api/memos/ledger-draft` | 기존 메모를 열면 `{ kind, label, memoId }`, 초안을 준비하면 `{ kind, label, key, incomeType? }` | `200`과 `{ id }` (문자열 ID) |
 | DELETE | `/api/memos/ledger-draft/{key}` | — | `204`, 본인의 거래에 연결하기 전인 메모만 폐기 |
 | GET | `/api/memo-folders` | — | `[{ id, name }]` 본인 폴더만 |
 | POST | `/api/memo-folders` | `{ name }` 1~40자, 회원당 100개, 중복 이름 불가 | `{ id, name }` |
 | PATCH | `/api/memo-folders/{id}` | `{ name }` | `{ id, name }` |
 | DELETE | `/api/memo-folders/{id}` | — | 204, 메모는 미분류로 보존 |
+
+가계부 메모를 열 때 `memoId`가 `null`이 아니면 서버는 그 ID의 소유자와 가계부 종류를 확인하고 `key`는 읽지 않아요. `memoId`를 생략하거나 `null`로 보내면 32자리 16진수 `key`로 같은 회원·가계부 종류의 메모를 재사용하거나 새로 만들어요. `incomeType`은 새 수입 초안의 폴더를 정할 때만 사용하고, 생략하거나 `null`이면 `fixed`예요.
 
 메모 응답의 `folderId`는 문자열 또는 null(미분류)입니다. PATCH에서 생략/null은 기존 폴더 유지, 빈 문자열 `""`은 미분류로 이동합니다. 폴더별 개수·전체·고정·미분류 조회와 폴더 선택은 기존 메모 목록을 기준으로 표시하며 가계부 연결은 유지합니다. DB 변경: `db/migrations/20261122_06_memo_folders.sql`.
 

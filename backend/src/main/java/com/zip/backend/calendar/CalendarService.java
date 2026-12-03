@@ -8,9 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
@@ -227,33 +225,26 @@ public class CalendarService {
 
     // ---------- 쓰레기 배출표 ----------
 
-    public record MyTrashSchedule(String regionName, List<Map<String, Object>> items) {}
-
-    public MyTrashSchedule myTrashSchedule(long userId) {
+    public TrashScheduleResponse myTrashSchedule(long userId) {
         var addresses = repository.trashAddresses(userId);
-        if (addresses.home() == null && addresses.address() == null) return new MyTrashSchedule(null, List.of());
+        if (addresses.home() == null && addresses.address() == null) return new TrashScheduleResponse(null, List.of());
         var districts = auth.districts();
-        // 내 집 주소로 못 찾으면(직접 입력이라 시군구가 빠지는 등) 회원 주소로 다시 찾음 — 쓰레기 배출 알림과 같은 규칙
+        // 내 집 주소로 시군구를 못 찾으면 회원 주소로 다시 찾음
         return RegionMatcher.matchFirst(districts, addresses.home(), addresses.address())
             .flatMap(regionId -> districts.stream().filter(district -> district.id().equals(regionId)).findFirst())
-            .map(district -> new MyTrashSchedule(district.displayName(), trashSchedules(district.id())))
-            .orElseGet(() -> new MyTrashSchedule(null, List.of()));
+            .map(district -> new TrashScheduleResponse(district.displayName(), trashSchedules(district.id())))
+            .orElseGet(() -> new TrashScheduleResponse(null, List.of()));
     }
 
-    private List<Map<String, Object>> trashSchedules(String regionId) {
-        // [{ place, general: { days: [1,3,5], startTime: "18:00" } | null, food, recycle }]
-        return repository.trashSchedules(id(regionId, "동네")).stream().<Map<String, Object>>map(t -> {
-            var row = new LinkedHashMap<String, Object>();
-            row.put("place", t.place());
-            row.put("general", trashKind(t.general()));
-            row.put("food", trashKind(t.food()));
-            row.put("recycle", trashKind(t.recycle()));
-            return row;
-        }).toList();
+    private List<TrashScheduleResponse.Item> trashSchedules(String regionId) {
+        return repository.trashSchedules(id(regionId, "동네")).stream()
+            .map(row -> new TrashScheduleResponse.Item(
+                row.place(), trashKind(row.general()), trashKind(row.food()), trashKind(row.recycle())))
+            .toList();
     }
 
-    private static Map<String, Object> trashKind(CalendarRepository.TrashKind kind) {
-        return kind == null ? null : Map.of("days", kind.days(), "startTime", kind.startTime());
+    private static TrashScheduleResponse.Kind trashKind(CalendarRepository.TrashKind kind) {
+        return kind == null ? null : new TrashScheduleResponse.Kind(kind.days(), kind.startTime());
     }
 
     // ---------- 공통 ----------
