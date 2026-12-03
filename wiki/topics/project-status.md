@@ -175,3 +175,5 @@ PR #186은 관리비 행의 설정을 열어야 편집 버튼이 보이는지, �
 DB 적용은 [Flyway 등록·확인 절차](../../db/migrations/README.md)와 [전국 지역·배출표·주변 동네 적용 기록](../../db/README.md#전국-지역--쓰레기-배출표--주변-동네)을 대조했습니다. 특정 로컬 DB의 `V4` 등록과 참조 데이터 확인 기록은 있습니다. 발표·팀원·운영 대상 DB의 후속 적용 여부는 대상별 이력이나 검증 결과가 필요합니다. [KAN-250](https://teamzip1234.atlassian.net/browse/KAN-250) · [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211) · [KAN-504](https://teamzip1234.atlassian.net/browse/KAN-504) · [KAN-505](https://teamzip1234.atlassian.net/browse/KAN-505) · [KAN-506](https://teamzip1234.atlassian.net/browse/KAN-506)
 
 별도 로컬 MySQL에서 [V4 백업 복원, V5~V8 적용, 데이터 보존과 재실행](database.md#v4-백업-복원과-v5v8-격리-검증)을 확인했습니다. 기존 로컬 `zip`에 대한 적용 확인은 KAN-211에 남아 있습니다. [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
+
+2026-12-03 되돌림: 월급 "이번 달 수령일 전 미리 등록(입금 예정)"과 "지운 달 다시 저장 시 재등록"은 팀 확인("의도한 규칙")에 따라 같은 날 PR #189 동작으로 되돌렸습니다. 수령일이 지난 월급을 잘못 넣었을 때 고칠 방법이 없는 점, 월세 · 관리비도 기한이 지난 미납 기록은 내 집 정보를 고쳐도 안 바뀌는 점은 남은 결정 거리입니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월급 자동 등록](fixed-expenses.md#월급-자동-등록)

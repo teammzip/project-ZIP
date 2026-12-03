@@ -43,8 +43,6 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
     gcTime: 0, staleTime: 0, refetchInterval: 60_000, retry: false,
   })
   const rows = query.data ?? []
-  // 이번 달 자동 월급은 수령일 전에도 미리 들어오므로(2026-12-03) 오늘보다 뒤 날짜 수입은 "입금 예정"으로 표시
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(query.dataUpdatedAt || 0)
   const total = rows.reduce((sum, row) => sum + row.amount, 0)
   const totals = new Map<string, number>()
   rows.forEach((row) => totals.set(row.cat, (totals.get(row.cat) ?? 0) + row.amount))
@@ -76,7 +74,7 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
           <div className={styles.moneyDate}><b>{Number(row.date.slice(8))}</b><small>{Number(row.date.slice(5, 7))}월</small></div>
           <div className={styles.moneyInfo}>
             <span className={`${common.dotChip} ${common.dotChipSmall}`} style={{ '--c': groups.find((group) => group.name === row.cat)?.color } as CSSProperties}>{row.cat}</span>
-            <small>{kind === 'income' ? '수입일' : '지출일'}: {row.date}{kind === 'income' && row.date > today ? ' · 입금 예정' : ''}</small>
+            <small>{kind === 'income' ? '수입일' : '지출일'}: {row.date}</small>
             {/* 2026-12-03: 수정 버튼 대신 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶 */}
             {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보에서 수정</Link>}
           </div><div className={styles.moneyAmt}>{won(row.amount)}</div>

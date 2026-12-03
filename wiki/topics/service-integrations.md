@@ -125,3 +125,5 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 2026-12-02 확인: 같은 변경의 API 문서 · `openapi.yaml` · `schema.sql` 수정(`/api/me/moderated-content`, 글 목록 `thumbnail`, V9~V11 인덱스 · 알림 링크 · 리뷰 신고 작성자)은 AI 대화 · Gemini · OCR · 날씨 연동의 요청 · 응답과 설정에 영향이 없습니다. [API 계약](../../frontend/API.md) · [스키마](../../db/schema.sql)
 
 2026-12-03 확인: 같은 날 API 문서 · `openapi.yaml` · `schema.sql` 변경(알림 종류별 받기 `notiTypes`, `user_settings` 알림 칸 6개 V12, 가계부 수입 조회 범위)은 AI 대화 · Gemini · OCR · 날씨 연동의 요청 · 응답과 설정에 영향이 없습니다. 알림 종류에 AI 관련 알림은 없습니다([알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)).
+
+2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)

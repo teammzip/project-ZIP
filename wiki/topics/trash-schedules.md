@@ -32,3 +32,5 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 2026-12-02 확인: 일정 화면은 큰 달력 위 필터에 "쓰레기 배출"을 따로 두어 배출일 표시를 켜고 끌 수 있습니다(화면 필터만, 배출일 알림 생성 · 저장에는 영향 없음). 앱 안 알림의 이동 주소(`linkTo`)에 `sanctions`(받은 경고 · 정지 내역 창)가 추가됐지만, 알림함에 남은 예전 `TRASH` 알림의 표시 · 이동과 90일 정리 규칙은 그대로입니다. [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [알림 이동](../../frontend/src/features/life/notifications.ts) · [알림 조회](calendar-notifications.md#알림-목록-조회-부하-줄이기)
 
 2026-12-03 확인: [내 정보](../../frontend/src/features/life/components/MyInfo.tsx)에 종류별 알림 스위치와 "이번 달 남은 일정" 새 기준(이번 달 · 날짜 안 지남 · 끝내지 않음)이 들어가고, [가짜 API 알림](../../frontend/src/features/life/notifications.ts)이 종류 스위치를 따르게 됐습니다. 쓰레기 배출 알림은 2026-11-28에 없앤 그대로라 종류별 스위치에도 없고, 배출표 조회 · 주소 검색 · 접힌 배출표는 그대로입니다. 남은 일정 숫자는 원래처럼 배출 일정을 세지 않습니다.
+
+2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)

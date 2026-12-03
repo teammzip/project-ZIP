@@ -267,4 +267,4 @@ flowchart LR
 
 관련 흐름은 [내 집 정보와 대출](home-info.md), [지도 장소 식별자](map-place-ids.md), [배출표 조회](trash-schedules.md)에서 확인할 수 있습니다.
 
-2026-12-03 확인: 같은 날 알림 종류별 받기로 [알림 생성 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) · 일정 · 월세 알림 · 공지 일괄 알림이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 종류 스위치를 함께 확인합니다([알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)). 월급은 이번 달 것을 저장하자마자 등록하고 가계부 수입 목록 · 월별 합계가 그 달 끝까지 셉니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 화면은 내 정보에 종류별 스위치 · `?sheet=home`, 가계부 월급 · 월세 줄 아래 수정 링크, "이번 달 남은 일정" 숫자 기준을 바꿨습니다. 응답 DTO · 레이어 구조 · 공통 오류 처리 방식은 그대로입니다.
+2026-12-03 확인: 같은 날 알림 종류별 받기로 [알림 생성 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) · 일정 · 월세 알림 · 공지 일괄 알림이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 종류 스위치를 함께 확인합니다([알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)). 월급 등록 규칙은 같은 날 바꿨다가 PR #189 동작으로 되돌렸습니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 화면은 내 정보에 종류별 스위치 · `?sheet=home`, 가계부 월급 · 월세 줄 아래 수정 링크, "이번 달 남은 일정" 숫자 기준을 바꿨습니다. 응답 DTO · 레이어 구조 · 공통 오류 처리 방식은 그대로입니다.

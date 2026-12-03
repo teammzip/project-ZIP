@@ -30,11 +30,12 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-03
-- jgkim7848-lab — 월급을 저장하면 이번 달 월급을 수령일 전이라도 바로 고정 수입에 넣습니다(수령일 날짜). 받기 전인 이번 달 기록은 설정을 바꾸면 따라 바뀌고 0원이면 지워지며, 가계부 수입 목록은 그 달 끝까지 · 월별 합계는 이번 달 끝까지 셉니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
-- jgkim7848-lab — 가계부에서 이번 달 월급을 지운 뒤 수입 정보를 다시 저장해도 가계부 · 총수입에 안 들어오던 문제를 고쳤습니다. 다시 저장하면 이번 달의 "지운 달" 표시를 지우고 이번 달 월급을 넣습니다(지난 달은 그대로). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- jgkim7848-lab — 월급을 저장하면 이번 달 월급을 수령일 전이라도 바로 고정 수입에 넣습니다(수령일 날짜). 받기 전인 이번 달 기록은 설정을 바꾸면 따라 바뀌고 0원이면 지워지며, 가계부 수입 목록은 그 달 끝까지 · 월별 합계는 이번 달 끝까지 셉니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록) **→ 같은 날 PR #189 동작으로 되돌림**([월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록))
+- jgkim7848-lab — 가계부에서 이번 달 월급을 지운 뒤 수입 정보를 다시 저장해도 가계부 · 총수입에 안 들어오던 문제를 고쳤습니다. 다시 저장하면 이번 달의 "지운 달" 표시를 지우고 이번 달 월급을 넣습니다(지난 달은 그대로). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록) **→ 같은 날 PR #189 동작으로 되돌림**([월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록))
 - jgkim7848-lab — 닉네임을 바꾸면 예전 글 · 댓글 · 목록 · 내가 쓴 글에도 새 닉네임이 보이는지 테스트를 추가했습니다(글 · 댓글은 조회할 때 회원 닉네임을 붙여 읽음). [닉네임 표시](wiki/topics/community-operations.md#닉네임-변경과-글--댓글-표시)
 - jgkim7848-lab — 알림을 종류별(일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내)로 끌 수 있게 `PATCH /api/me/settings/notifications`가 `notiTypes`를 받고, 설정 · 내 집 정보 응답에 `notiTypes`를 넣었습니다. 일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 조치 알림을 만드는 곳이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 그 종류 스위치를 함께 확인합니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
 - jgkim7848-lab — 오늘 변경 전체 점검: 백엔드 416(1개 건너뜀) · 프론트 단위 288 · 타입 검사 · 빌드 · Playwright 13 · DB 정적 검사 8 · 위키 문서 동기화 검사 통과, 민감정보 없음. 걸린 위키 5곳(`application` · `ledger-memos` · `map-place-ids` · `service-integrations` · `trash-schedules`)에 바뀐 내용 · 확인 기록을 남겼습니다. [위키 작업 로그](wiki/log.md)
+- jgkim7848-lab — 같은 날 바꾼 월급 동작(이번 달 월급을 수령일 전에 미리 등록, 가계부에서 지운 달을 수입 정보 재저장 시 다시 등록, 수입 목록 · 합계를 그 달 끝까지)을 팀 확인에 따라 PR #189 동작으로 되돌렸습니다(`SalaryService` · `LedgerService` · 테스트). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
 
 ### 2026-12-02
 - 곽성미 — 회원이 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰를 보는 `GET /api/me/moderated-content`를 추가하고, 장소 리뷰 신고에 리뷰 작성자를 남깁니다. [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)
@@ -275,10 +276,11 @@
 ### 2026-12-03
 - jgkim7848-lab — 커뮤니티 오른쪽 칸 이름을 "인기 검색어"에서 "추천 검색어"로 바꿨습니다(집계 규칙 · API는 그대로). [커뮤니티 운영](wiki/topics/community-operations.md)
 - jgkim7848-lab — 가계부 월급 줄은 "수정" 버튼 대신 줄 아래 "수입 정보에서 수정" 링크로 수입 정보 창(수정 모드)을 열고, 월세 · 관리비의 "내 집 정보에서 수정"도 메뉴에서 줄 아래로 옮겼습니다. 내 정보 "이번 달 남은 일정"은 날짜가 안 지난 끝내지 않은 일정만 셉니다. [월급 줄 링크](wiki/topics/fixed-expenses.md#월급-자동-등록) · [남은 일정 숫자](wiki/topics/calendar-notifications.md)
-- jgkim7848-lab — 가계부 수입에서 오늘보다 뒤 날짜 기록(미리 넣은 이번 달 월급)에 "· 입금 예정"을 붙이고 수입 정보 안내 문구를 새 규칙으로 바꿨습니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- jgkim7848-lab — 가계부 수입에서 오늘보다 뒤 날짜 기록(미리 넣은 이번 달 월급)에 "· 입금 예정"을 붙이고 수입 정보 안내 문구를 새 규칙으로 바꿨습니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록) **→ 같은 날 PR #189 동작으로 되돌림**([월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록))
 - jgkim7848-lab — 가계부 월세 · 관리비의 "내 집 정보에서 수정" 링크가 내 집 정보 창을 바로 엽니다(`/my/settings?sheet=home`). 닉네임을 바꾸면 커뮤니티 목록 · 글을 다시 받아 새 닉네임이 바로 보입니다. [내 집 정보 창 바로 열기](wiki/topics/home-info.md#주소와-회원-설정) · [닉네임 표시](wiki/topics/community-operations.md#닉네임-변경과-글--댓글-표시)
 - Codex — 동네생활 사진 준비 중에 게시를 막고, 첨부 실패 시 다시 고르거나 사진 선택을 취소할 수 있게 했습니다. [사진 준비 중 게시 방지](wiki/topics/community-operations.md#사진-준비-중-게시-방지)
 - jgkim7848-lab — 내 정보 "알림 받기"를 누르면 아래로 펼쳐지며 종류별 스위치(일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내)와 각 알림이 언제 오는지 목록이 나옵니다. 전체 스위치가 꺼져 있으면 종류별 스위치는 잠깁니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
+- jgkim7848-lab — 월급 되돌림에 맞춰 가계부 수입의 "· 입금 예정" 표시와 수입 정보 안내 문구를 PR #189 상태로 되돌렸습니다("수입 정보에서 수정" 링크는 유지). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
 
 ### 2026-12-02
 - 곽성미 — 받은 경고 · 정지 내역 창에 "운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰" 칸을 추가했습니다(서버 모드). [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)
