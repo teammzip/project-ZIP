@@ -27,11 +27,9 @@ class SalaryIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     String token;
     long owner;
-    long session;
     @BeforeEach void seed() {
         token=auth.socialLogin("GOOGLE","salary-user","salary@example.com","월급검증").accessToken();
         owner=jdbc.queryForObject("SELECT user_id FROM auth_sessions ORDER BY id LIMIT 1",Long.class);
-        session=jdbc.queryForObject("SELECT id FROM auth_sessions ORDER BY id LIMIT 1",Long.class);
     }
     @Autowired tools.jackson.databind.json.JsonMapper json;
     SalaryService at(String instant) { return new SalaryService(jdbc,authRepository,Clock.fixed(Instant.parse(instant),ZoneOffset.UTC),json); }
@@ -107,52 +105,6 @@ class SalaryIntegrationTests {
         assertEquals(12000001L,jdbc.queryForObject("SELECT SUM(amount) FROM incomes",Long.class));
         assertEquals(1000001L,jdbc.queryForObject("SELECT amount FROM incomes WHERE income_date='2026-12-31'",Long.class));
     }
-    /** 2026-12-03: 수령일 전이라도 저장한 달 월급을 바로 "입금 예정"으로 넣고, 받기 전에는 설정을 바꾸면 그 기록도 바뀜 */
-    @Test void currentMonthSalaryIsRecordedRightAwayAndFollowsChangesUntilPayday() throws Exception {
-        var service=at("2026-12-03T03:00:00Z");
-        var settings=new java.util.HashMap<String,Object>(java.util.Map.of("amount",555555,"incomePeriod","monthly","paymentDay",25));
-        service.save(owner,session,"Asia/Seoul",settings);
-        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
-        assertEquals("2026-12-25",jdbc.queryForObject("SELECT income_date FROM incomes",java.sql.Date.class).toString());
-        assertEquals(555555L,jdbc.queryForObject("SELECT amount FROM incomes",Long.class));
-        // 수령일 전에 금액 · 날짜를 바꾸면 예정 기록도 같이 바뀜 (새로 하나 더 생기지 않음)
-        settings.put("amount",600000); settings.put("paymentDay",20);
-        service.save(owner,session,"Asia/Seoul",settings);
-        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
-        assertEquals("2026-12-20",jdbc.queryForObject("SELECT income_date FROM incomes",java.sql.Date.class).toString());
-        assertEquals(600000L,jdbc.queryForObject("SELECT amount FROM incomes",Long.class));
-        // 0원(중단)이면 받기 전 예정 기록은 지움
-        settings.put("amount",0);
-        service.save(owner,session,"Asia/Seoul",settings);
-        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
-        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records",Integer.class));
-        // 수령일이 지난 기록은 설정을 바꿔도 그대로
-        settings.put("amount",700000); settings.put("paymentDay",1);
-        service.save(owner,session,"Asia/Seoul",settings);
-        settings.put("amount",800000);
-        service.save(owner,session,"Asia/Seoul",settings);
-        assertEquals(700000L,jdbc.queryForObject("SELECT amount FROM incomes",Long.class));
-    }
-
-    /** 2026-12-03 실제 사례: 가계부에서 이번 달 월급을 지운 뒤 수입 정보를 다시 저장하면 이번 달 월급이 다시 들어가야 함 */
-    @Test void savingAgainAfterDeletingThisMonthFromLedgerRecordsItAgain() throws Exception {
-        var service=at("2026-12-03T03:00:00Z");
-        var settings=new java.util.HashMap<String,Object>(java.util.Map.of("amount",555555,"incomePeriod","monthly","paymentDay",25));
-        service.save(owner,session,"Asia/Seoul",settings);
-        long id=jdbc.queryForObject("SELECT id FROM incomes",Long.class);
-        // 가계부 "기록 삭제"(SalaryService.clearForLedgerDeletion)와 같은 결과: 지운 달 표시 · 설정 꺼짐 · 수입 삭제
-        jdbc.update("UPDATE salary_records SET income_id=NULL WHERE user_id=? AND income_id=?",owner,id);
-        jdbc.update("DELETE FROM salary_settings WHERE user_id=?",owner);
-        jdbc.update("DELETE FROM incomes WHERE id=?",id);
-        service.sync(owner,"Asia/Seoul");
-        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class), "지운 달은 저절로 다시 생기지 않음");
-        settings.put("amount",777777); settings.put("paymentDay",2);
-        service.save(owner,session,"Asia/Seoul",settings);
-        assertEquals(777777L,jdbc.queryForObject("SELECT amount FROM incomes",Long.class));
-        assertEquals("2026-12-02",jdbc.queryForObject("SELECT income_date FROM incomes",java.sql.Date.class).toString());
-        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE income_id IS NOT NULL",Integer.class));
-    }
-
     @Test void futurePaydayIsExcludedAccordingToSelectedTimeZone() {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,1000000,'monthly',1,'2026-08')",owner);
         var service=at("2026-08-01T00:30:00Z");
@@ -170,13 +122,10 @@ class SalaryIntegrationTests {
         assertEquals(4000000L,jdbc.queryForObject("SELECT SUM(amount) FROM incomes",Long.class));
         assertEquals("2027-02-28",jdbc.queryForObject("SELECT MAX(income_date) FROM incomes",java.sql.Date.class).toString());
         at("2027-03-01T00:30:00Z").sync(owner,"America/Los_Angeles");
-        assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class), "LA 는 아직 2월");
         at("2027-03-01T00:30:00Z").sync(owner,"Asia/Seoul");
         at("2027-03-01T00:30:00Z").sync(owner,"UTC");
-        // 3월이 된 시간대에서는 3월 월급을 수령일(31일) 전에 바로 "입금 예정"으로 한 번만 넣음 (2026-12-03)
-        assertEquals(5,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
-        assertEquals(5,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records",Integer.class));
-        assertEquals("2027-03-31",jdbc.queryForObject("SELECT MAX(income_date) FROM incomes",java.sql.Date.class).toString());
+        assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
+        assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records",Integer.class));
     }
     @Test void invalidAmountsDaysPeriodsAndOtherUsersAreIsolated() throws Exception {
         for(String body:new String[]{"{\"amount\":12,\"incomePeriod\":\"annual\",\"paymentDay\":0}","{\"amount\":11,\"incomePeriod\":\"annual\",\"paymentDay\":25}","{\"amount\":-1,\"incomePeriod\":\"monthly\",\"paymentDay\":25}","{\"amount\":1.5,\"incomePeriod\":\"monthly\",\"paymentDay\":25}","{\"amount\":12,\"incomePeriod\":\"weekly\",\"paymentDay\":25}"})

@@ -77,7 +77,7 @@ function SalaryForm({ settings, timeZone, resolving, startEditing, onOpenHome }:
       {!resolving && !timeZone && <p className={common.note} role="note">월급 받는 날을 계산하려면 내 집 주소(시간대)가 필요해요. {onOpenHome ? <button type="button" className={common.link} onClick={onOpenHome}>내 집 정보에서 주소 입력하기 ›</button> : '내 정보 › 내 집 정보에서 주소를 먼저 입력해 주세요.'}</p>}
       <div className={common.actions}><Button type="submit" disabled={busy || resolving || !timeZone || !amount}>{busy ? '저장 중' : '저장'}</Button><Button variant="line" disabled={busy} onClick={() => setEditing(false)}>취소</Button></div>
     </form>}
-    <p className={common.note}>저장하면 이번 달 월급부터 바로 고정 수입에 등록해요(수령일 전이면 "입금 예정"). 수령일 전에는 설정을 바꾸면 이번 달 월급도 같이 바뀌어요. 31일이 없는 달은 말일로 처리해요. 연 수입은 12로 나누고 남는 원 단위 금액은 12월에 더해요. 수령일이 지난 월급은 유지하며, 변경한 설정은 그다음 월급부터 적용해요. 0원으로 저장하면 자동 등록을 중단하고 아직 받기 전인 이번 달 월급도 지워요.</p>
+    <p className={common.note}>설정한 달부터 수령일이 지난 월급을 고정 수입에 자동 등록해요. 31일이 없는 달은 말일로 처리해요. 연 수입은 12로 나누고 남는 원 단위 금액은 12월에 더해요. 이미 등록된 월급은 유지하며, 변경한 설정은 아직 등록되지 않은 월급부터 적용해요. 0원으로 저장하면 자동 등록을 중단해요.</p>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
   </div>
 }

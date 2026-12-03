@@ -430,7 +430,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 { "id": "77", "date": "2026-10-20", "cat": "식비", "amount": 8500, "memo": "점심 제육덮밥",
   "salaryCategory": false, "salaryManaged": false }
 ```
-거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`가 포함됩니다. 수입 목록은 선택한 달 끝까지 돌려주므로, 수령일 전에 미리 등록한 이번 달 자동 월급(`salaryManaged: true`, `date`가 오늘 뒤)도 포함됩니다(2026-12-03). 월급 설정 `PUT`은 이번 달 월급을 바로 등록하고, 받기 전인 이번 달 기록은 새 금액 · 수령일로 바꾸거나 0원이면 지웁니다. 연결 메모가 있으면 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
+거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`가 포함됩니다. 연결 메모가 있으면 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
 
 ---
 
