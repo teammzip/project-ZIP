@@ -1,7 +1,6 @@
 package com.zip.backend.memo;
 
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -54,10 +53,10 @@ public class MemoController {
 
     /** 홈 메모 위젯에 보일 메모 · 순서 ({ ids: null } = 자동) */
     @GetMapping("/api/me/home-memos")
-    public Map<String, Object> home(@AuthenticationPrincipal Jwt jwt) { return memos.homeMemos(userId(jwt)); }
+    public HomeMemosResponse home(@AuthenticationPrincipal Jwt jwt) { return memos.homeMemos(userId(jwt)); }
 
     @PutMapping("/api/me/home-memos")
-    public Map<String, Object> saveHome(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) MemoService.HomeInput input) {
+    public HomeMemosResponse saveHome(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) MemoService.HomeInput input) {
         return memos.saveHomeMemos(userId(jwt), input);
     }
 }

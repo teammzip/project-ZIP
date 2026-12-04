@@ -11,6 +11,8 @@
 
 ## 배출표 응답 DTO
 
+동네 인증과 배출표는 시·군·구 단위로 지역을 정리하지만, 배출표는 회원의 저장된 주소를 기준으로 조회합니다. 인증 응답과 공개 지역 목록은 [동네 응답 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)에서 확인합니다.
+
 `GET /api/trash-schedules/me`는 `TrashScheduleResponse`를 반환합니다. `items`의 각 장소에는 `place`, `general`, `food`, `recycle`이 있고, 종류별 값은 요일 숫자 배열 `days`와 시작 시각 문자열 `startTime`입니다. 배출 정보가 없는 종류도 키는 포함하고 값은 `null`입니다. 시·군·구를 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보냅니다. [배출표 DTO](../../backend/src/main/java/com/zip/backend/calendar/TrashScheduleResponse.java) · [OpenAPI 배출표 스키마](../../backend/openapi.yaml#L2654) · [배출표 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L186)
 
 ## 배출일 알림

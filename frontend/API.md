@@ -198,31 +198,33 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
 | GET | `/api/me/settings` | — | `settings` |
-| PUT | `/api/me/settings` | `settings` | `settings` |
+| PUT | `/api/me/settings` | `SettingsSaveRequest` (아래 예시와 규칙 참고) | `settings` |
 | PATCH | `/api/me/settings/notifications` | `{ notiOn?: boolean, notiTypes?: { event?, rent?, comment?, notice?, support?, moderation?: boolean } }` (하나 이상) | `{ notiOn: boolean, notiTypes: { event, rent, comment, notice, support, moderation } }` |
-| GET | `/api/regions` | — | `[{ id, name, parentId, level }]` |
-| GET | `/api/regions/{id}/neighbors` | — | `[{ id, name }]` |
-| POST | `/api/me/region-verify` | `{ lat, lon }` | `{ region: { id, name }, verifiedAt, expiresAt }` (지금 위치의 동네로 인증) |
+| GET | `/api/regions` | — | `[{ id, name, parentId, level }]`. ID는 문자열이며 시 · 도의 `parentId`는 `null` |
+| GET | `/api/regions/{id}/neighbors` | — | `[{ id, name }]`. 이웃이 없으면 `[]`, 지역 ID가 잘못됐거나 없으면 `404` |
+| POST | `/api/me/region-verify` | `{ lat, lon }` | `{ region: { id, name, fullName }, dong, verifiedAt, expiresAt }`. 행정동을 찾지 못하면 `dong: ""` |
 
 ```json
 { "regionId": "2", "regionName": "서울 마포구", "homeAddress": "서울 마포구 합정동 123-4",
   "rent": 55, "rentDay": 15, "moveIn": "2026-02", "contractEnd": "2027-02", "notiOn": true,
-  "regionLocation": { "region": "서울 마포구", "source": "verified", "point": { "lat": 37.5663, "lon": 126.9019 } } }
+  "regionLocation": { "region": "서울 마포구", "source": "manual", "point": { "lat": 37.5663, "lon": 126.9019 } } }
 ```
 | 키 | DB | 프론트 (`LifeSettings`) |
 |---|---|---|
 | `regionId` · `regionName` | `users.region_id` + `user_settings.region_name` | `region` ('서울 마포구') |
-| `homeAddress` | `user_settings.home_address` | `homeAddresses[로그인 회원 ID]`에서 본인 값만 전송 |
+| `homeAddress` | `user_settings.home_address` | `homeAddresses[로그인 회원 ID]`에 회원별로 표시할 상세주소 |
 | `regionLocation` | `user_settings.region_name/region_source/region_lat/region_lon` | `{ region, source, point? }` (`source`: survey · verified · manual, 없으면 `null`). 프론트 `RegionLocation`의 `userId`는 보내지 않고 서버가 토큰으로 정해요 |
 | `rent` | `user_settings.rent_amount` (**만원**) | `rent` |
 | `rentDay` | `rent_day` (1~31) | `rentDay` |
 | `moveIn` · `contractEnd` | `move_in_ym` · `contract_end_ym` | 같음 |
 | `notiOn` | `noti_on` | 같음 |
-| `notiTypes` (응답만, 2026-12-03) | `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation` | 같음. PUT 에 그대로 돌려보내도 되지만 저장하지 않아요 (PATCH `/api/me/settings/notifications`로만 바꿈) |
+| `notiTypes` | `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation` | 응답 값. GET 응답을 그대로 PUT할 수 있으며, 종류별 변경은 전용 `PATCH /api/me/settings/notifications`로 저장해요 |
 
-- DB NULL은 homeAddress 빈 문자열, regionLocation `null`로 줘요. `backend/openapi.yaml`의 `Settings` · `RegionLocation`과 같아요.
+- PUT 필수 항목은 `rent`, `rentDay`, `moveIn`, `contractEnd`, `notiOn`이에요. 월세·납부일·좌표는 JSON 숫자, 알림 받기는 불리언으로 보내요. 알 수 없는 요청 키는 `400`이에요.
+- 주소·동네 입력을 생략하면 저장된 값을 사용해요. `homeAddress: null`이나 빈 문자열은 주소를 비워요. `regionLocation: null`만 보내면 동네 선택을 해제하고, 유효한 동네 ID나 이름을 함께 보내면 그 동네를 수동 설정으로 저장할 수 있어요.
+- DB NULL은 응답의 `homeAddress`에 빈 문자열, `regionLocation`에 `null`로 줘요. OpenAPI에서 요청은 `SettingsSaveRequest`, 응답은 `Settings`예요.
 - 프론트 저장 모델로 변환할 때 regionLocation과 point의 null은 생략으로 바꾸고, regionLocation에 로그인 회원의 userId를 붙여요. 서버 요청에는 userId와 다른 회원의 homeAddresses를 보내지 않아요.
-- verified 출처는 서버의 실제 인증 기록으로 검사하며 요청 값만으로 인증을 부여하지 않아요. 동네 식별자와 표시명이 다른 동네를 가리키면 400으로 거절해요.
+- `verified` 출처는 저장된 위치와 동네 ID가 같은 경우에 유지할 수 있어요. 동네 식별자와 표시명이 다른 동네를 가리키면 `400`으로 거절해요. 좌표를 보내면 `lat`과 `lon`을 한 쌍으로 넣어요. 소수점은 6자리까지 허용해요.
 - 회원 주소 `users.address`, 실제 집 주소 `home_address`, 현재 동네 `region_name`, 설문 주소 스냅샷은 용도가 달라요. GPS 인증 좌표는 집 좌표로 덮어쓰지 않아요.
 - 닉네임은 설정이 아니라 `PATCH /api/auth/me`로 바꿔요.
 - 설정 행이 없는 회원은 기본값으로 조회해요. 첫 알림 저장 때는 다른 항목의 DB 기본값과 함께 설정 행을 만들어요.
@@ -493,7 +495,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 | GET | `/api/posts/search-terms` | — | `{ terms: [string] }` 인기 검색어: 최근 7일 많이 검색한 순 최대 8개. 지금 공개 글로 검색되는 말만, 서버가 5분 기억. 화면은 8개가 안 되면 기본 단어로 채움 (2026-11-29) |
 | POST | `/api/posts/search-terms` | `{ term }` | `204` 확정한 검색어 한 번 세기 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기 — 타이핑 중간 글자는 안 보냄). 1~40자, 정리(공백 · 소문자) 뒤 셈. 누가 검색했는지는 저장 안 함, 같은 회원 같은 말은 하루 한 번 · 회원당 하루 30개까지 |
 | GET | `/api/posts/popular` | — | `[post]` (내 동네 공개 글, 조회 수순 최대 3개, 목록 요약 모양) |
-| GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. 내 동네(`users.region_id`, 주거 설문 · 내 정보 주소로 정해짐)와 이웃 동네(`region_neighbors`, 같은 시 · 도 먼저 · 이름 순). `scope=near` 글 목록과 같은 기준. 동네가 없으면 `region: null` |
+| GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. `scope=near` 글 목록과 같은 지역 관계를 사용하고 같은 시 · 도를 먼저 표시합니다. 상위 시 · 도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `region: null, neighbors: []` |
 | POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |
 | GET | `/api/posts/{id}` | — | `post` (댓글 포함) |
 | POST | `/api/posts` | `{ category, title, body, attachmentIds }` | `post` |
@@ -739,7 +741,8 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 - 메모장: 왼쪽 목록(고정 먼저 → 최근 수정 순, 검색) | 오른쪽 쓰기. 제목 · 글, 또는 **체크리스트**(줄마다 체크, Enter로 다음 줄), **📌 고정**, **색 6가지**, 삭제(확인 창). 쓰는 대로 자동 저장.
 - 홈 위젯: **고른 메모 최대 3개를 쪽지로** 나란히 + **빠른 메모**(한 줄 적고 Enter → 새 메모). 체크리스트 쪽지는 **위젯에서 바로 체크** → `PATCH`로 `items` 전체를 보내요.
   - "메모 고르기"에서 체크한 순서대로 보여요. 안 고르면 자동(고정 → 최근 수정 순 3개). 쪽지를 꾹 눌러 끌면 자리가 바뀌어요.
-  - 홈에 보일 메모 · 순서: `GET · PUT /api/me/home-memos` → `{ ids: ["5", "9"] }`, `{ ids: null }` = 자동. DB user_settings.home_memo_ids에 반영돼 있어요. 최대 3개, 본인 메모인지 서버가 검사해요.
+  - `GET · PUT /api/me/home-memos`는 항상 `ids`를 반환해요. `{ "ids": null }`은 고정 메모 우선·최근 수정 순으로 최대 3개 자동 표시, `{ "ids": [] }`는 표시할 메모 없음, `{ "ids": ["5", "9"] }`는 문자열 ID를 나열한 순서로 표시해요. GET에서는 삭제된 ID가 빠져요.
+  - PUT에서 본문이나 `ids`를 생략하거나 `null`을 보내면 자동 표시로 되돌려요. 직접 고른 목록은 중복 없이 본인 메모 최대 3개까지 저장돼요. [홈 메모 설정 계약](../wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto)
 - 홈에서 메모를 누르면 `/my/memo?id=5`로 그 메모를 열어요.
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |

@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
@@ -118,14 +119,18 @@ class CommunityIntegrationTests {
         jdbc.update("INSERT INTO regions (id, parent_id, name, level) VALUES (20, NULL, '경기도', 1), (21, 20, '고양시', 2)");
         jdbc.update("INSERT INTO region_neighbors VALUES (2, 21), (21, 2)");
         call(login("mapo01"), get("/api/posts/neighbors"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.region.id").value("2")).andExpect(jsonPath("$.region.name").value("마포구"))
-            .andExpect(jsonPath("$.region.sido").value("서울특별시"))
-            .andExpect(jsonPath("$.neighbors.length()").value(2))
-            .andExpect(jsonPath("$.neighbors[0].name").value("용산구")).andExpect(jsonPath("$.neighbors[0].sido").value("서울특별시"))
-            .andExpect(jsonPath("$.neighbors[1].name").value("고양시")).andExpect(jsonPath("$.neighbors[1].sido").value("경기도"));
+            .andExpect(content().json("""
+                {"region":{"id":"2","name":"마포구","sido":"서울특별시"},
+                 "neighbors":[{"id":"3","name":"용산구","sido":"서울특별시"},{"id":"21","name":"고양시","sido":"경기도"}]}
+                """, JsonCompareMode.STRICT));
         // 동네가 없으면 region 은 null, 이웃도 없음
         call(login("nowhere1"), get("/api/posts/neighbors"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.region").isEmpty()).andExpect(jsonPath("$.neighbors.length()").value(0));
+            .andExpect(content().json("{\"region\":null,\"neighbors\":[]}", JsonCompareMode.STRICT));
+        jdbc.update("UPDATE users SET region_id = 1 WHERE id = 3");
+        call(login("nowhere1"), get("/api/posts/neighbors"), null).andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"region":{"id":"1","name":"서울특별시","sido":null},"neighbors":[]}
+                """, JsonCompareMode.STRICT));
         mvc.perform(get("/api/posts/neighbors")).andExpect(status().isUnauthorized());
     }
 

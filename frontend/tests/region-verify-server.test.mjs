@@ -55,3 +55,43 @@ test('서버 동네 이름은 시 · 도를 붙여 짧게 쓰고, 전체 이름�
   assert.equal(serverRegionName({ name: '중구' }), '중구')
   assert.equal(serverRegionName(null), '')
 })
+
+test('인증 직후 회원 상태에 전체 동네 이름을 보존한다', async () => {
+  const component = {}
+  const button = Symbol('Button')
+  const data = {
+    region: { id: '8', name: '중구', fullName: '부산광역시 중구' },
+    dong: '중앙동', verifiedAt: at, expiresAt: '2026-12-26T04:44:28Z',
+  }
+  let user = { id: 'member-a' }
+  let selectedRegion
+  const authStore = { getState: () => ({ user, updateUser: (updated) => { user = updated } }) }
+  const jsx = (type, props) => ({ type, props })
+  const modules = {
+    react: { useEffect: () => {}, useRef: (current) => ({ current }), useState: (initial) => [initial, () => {}] },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: Symbol('Fragment') },
+    '@/features/auth/store/authStore': { useAuthStore: authStore },
+    '@/features/auth/api': { isMockApi: false },
+    '@/components/ui': { Button: button, Modal: Symbol('Modal') },
+    '@/lib/apiClient': { apiClient: { post: async () => ({ data }) } },
+    '../derive': { useRegionVerify: () => ({ region: '', verified: false }) },
+    '../locateRegion': { ...locate, locatePoint: async () => ({ latitude: 35.1, longitude: 129.0 }) },
+    '../store': { useLifeStore: (select) => select({ verifyRegion: (name) => { selectedRegion = name } }) },
+    './verify.module.css': { default: {} },
+  }
+  const { outputText } = ts.transpileModule(source('../src/features/life/components/RegionVerify.tsx'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  })
+  vm.runInNewContext(outputText, { exports: component, require: (name) => modules[name] })
+  function findButton(node) {
+    if (node?.type === button) return node
+    const children = node?.props?.children
+    return (Array.isArray(children) ? children : [children]).flatMap((child) => child?.props ? [findButton(child)] : []).find(Boolean)
+  }
+  const dialog = component.RegionVerifyDialog({ open: true, onClose: () => {} })
+  await findButton(dialog).props.onClick()
+  assert.equal(user.region.fullName, '부산광역시 중구')
+  assert.equal(user.regionVerifiedAt, at)
+  assert.equal(serverRegionName(user.region), '부산 중구')
+  assert.equal(selectedRegion, '부산 중구 중앙동')
+})

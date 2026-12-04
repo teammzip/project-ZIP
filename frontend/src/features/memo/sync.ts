@@ -12,6 +12,8 @@ import type { Memo, MemoItem } from './types'
 
 type ServerMemo = Omit<Memo, 'id' | 'createdAt' | 'updatedAt'> & { id: string; items: MemoItem[]; createdAt: string; updatedAt: string }
 
+type HomeMemosResponse = { ids: string[] | null }
+
 const toMemo = (m: ServerMemo): Memo => ({
   id: Number(m.id),
   title: m.title,
@@ -83,7 +85,9 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     write: (list, home, localOf) => {
       writing = true
       try {
-        const homeIds = homeDirty ? useMemoStore.getState().homeIds : home.ids ? home.ids.map((s) => Number(localOf(Number(s)))) : null
+        const homeIds = homeDirty
+          ? useMemoStore.getState().homeIds
+          : home.ids?.map((id) => Number(localOf(Number(id)))) ?? null
         useMemoStore.setState({ memos: list, homeIds })
       } finally {
         writing = false
@@ -92,7 +96,7 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     },
     subscribe: (listener) => useMemoStore.subscribe((now, before) => now.memos !== before.memos && listener(now.memos, before.memos)),
     fetch: async () => {
-      const [list, home] = await Promise.all([apiClient.get<ServerMemo[]>('/memos'), apiClient.get<{ ids: string[] | null }>('/me/home-memos')])
+      const [list, home] = await Promise.all([apiClient.get<ServerMemo[]>('/memos'), apiClient.get<HomeMemosResponse>('/me/home-memos')])
       return { items: list.data.map(toMemo), extra: home.data }
     },
     create: async (m) => Number((await apiClient.post<ServerMemo>('/memos', fields(m))).data.id),
@@ -146,7 +150,7 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     if (!isCurrentSession()) return
     if (ids?.some((id) => memos.isNew(id))) return memos.schedulePull(RETRY_DELAYS[0]) // 아직 서버에 없는 메모가 있으면 나중에
     try {
-      await apiClient.put('/me/home-memos', { ids: ids ? ids.map((id: SyncId) => String(memos.serverId(id))) : null })
+      await apiClient.put<HomeMemosResponse>('/me/home-memos', { ids: ids?.map((id) => String(memos.serverId(id))) ?? null })
       if (useMemoStore.getState().homeIds === ids) homeDirty = false
     } catch (error) {
       memos.failed(error, () => (homeDirty = false))

@@ -6,6 +6,7 @@ import { fmt, monthDay } from '@/lib/date'
 import { VERIFY_DAYS, useRegionVerify } from '../derive'
 import { apiClient, getErrorMessage } from '@/lib/apiClient'
 import { locateNeighborhood, locatePoint, normRegion } from '../locateRegion'
+import type { RegionVerificationResponse } from '../regionVerification'
 import { useLifeStore } from '../store'
 import styles from './verify.module.css'
 
@@ -43,11 +44,11 @@ export function RegionVerifyDialog({ open, onClose, onVerified }: Props) {
       try {
         const coords = await locatePoint()
         if (attempt !== request.current.id || userId !== useAuthStore.getState().user?.id) return
-        const { data } = await apiClient.post<{ region: { id: string; name: string; fullName: string }; dong: string; verifiedAt: string }>(
+        const { data } = await apiClient.post<RegionVerificationResponse>(
           '/me/region-verify', { lat: coords.latitude, lon: coords.longitude })
         if (attempt !== request.current.id || userId !== useAuthStore.getState().user?.id) return
         const user = useAuthStore.getState().user
-        if (user) useAuthStore.getState().updateUser({ ...user, region: { id: data.region.id, name: data.region.name }, regionVerifiedAt: data.verifiedAt })
+        if (user) useAuthStore.getState().updateUser({ ...user, region: data.region, regionVerifiedAt: data.verifiedAt })
         // 날씨 · 지도 · 커뮤니티가 쓰는 생활 설정의 동네도 인증한 동네로
         const label = normRegion(`${data.region.fullName} ${data.dong}`)
         verifyRegion(label, { lat: coords.latitude, lon: coords.longitude })

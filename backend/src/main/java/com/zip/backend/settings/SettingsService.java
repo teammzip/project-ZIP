@@ -8,7 +8,6 @@ import java.time.Clock;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,27 +38,28 @@ public class SettingsService {
     public SettingsResponse put(long userId, long sessionId, SettingsInput input) {
         lockActiveUser(userId, sessionId);
         var previous = repository.read(userId);
-        var fields = input.fields();
-        String id = fields.containsKey("regionId") ? SettingsInput.id(fields.get("regionId")) : previous.regionId();
+        var change = input.region();
+        boolean idProvided = change.idProvided();
+        String id = idProvided ? change.id() : previous.regionId();
         var location = previous.location();
-        String name = fields.containsKey("regionName") ? SettingsInput.text(fields.get("regionName"), "regionName", 200, true) : null;
-        if (fields.containsKey("regionLocation")) {
-            location = location(fields.get("regionLocation"));
+        String name = change.name();
+        if (change.locationProvided()) {
+            location = change.location();
             if (location == null) {
                 // Echoing a GET of legacy registry-only data is valid: explicit ID/name becomes MANUAL.
                 // Null without an explicit selection clears the neighborhood altogether.
-                if (!fields.containsKey("regionId") && (name == null || name.isEmpty())) id = null;
+                if (!idProvided && (name == null || name.isEmpty())) id = null;
             } else {
                 if (name != null && !name.equals(location.name())) throw SettingsInput.bad("regionName과 regionLocation.region이 달라요.");
                 name = location.name();
             }
         }
         // Setting a different free-text neighborhood drops the old registry reference unless an ID was supplied.
-        if (name != null && !fields.containsKey("regionId") && !name.equals(displayName(previous))) id = null;
+        if (name != null && !idProvided && !name.equals(displayName(previous))) id = null;
         if (id != null) {
             var region = repository.region(id);
             if (name != null && !java.util.List.of(region.name(), region.fullName(), region.shortName()).contains(name)) throw SettingsInput.bad("동네 ID와 이름이 다른 동네를 가리켜요.");
-            if (fields.containsKey("regionId") && (name == null || name.isEmpty())) name = region.fullName();
+            if (idProvided && (name == null || name.isEmpty())) name = region.fullName();
         }
         if (name != null) {
             if (name.isEmpty()) { id = null; location = null; }
@@ -72,7 +72,7 @@ public class SettingsService {
             throw SettingsInput.bad("동네 ID를 바꾸려면 다시 인증해야 해요.");
         }
         boolean reset = !Objects.equals(id, previous.regionId()) || !sameLocation(location, previous.location());
-        String home = fields.containsKey("homeAddress") ? SettingsInput.text(fields.get("homeAddress"), "homeAddress", 200, true) : previous.home();
+        String home = input.homeAddress() == null ? previous.home() : input.homeAddress();
         repository.save(userId, new SettingsRepository.Settings(input.rent(), input.rentDay(), input.moveIn(), input.contractEnd(),
             input.notiOn(), home, id, location), reset);
         return get(userId);
@@ -95,26 +95,6 @@ public class SettingsService {
             location.lat() == null ? null : new SettingsResponse.Point(location.lat(), location.lon()));
         return new SettingsResponse(settings.rent(), settings.day(), settings.moveIn(), settings.end(), settings.on(),
             settings.home(), settings.regionId(), displayName(settings), region, repository.notificationTypes(userId));
-    }
-
-    private SettingsRepository.Location location(Object raw) {
-        if (raw == null) return null;
-        if (!(raw instanceof Map<?, ?> fields) || !Set.of("region", "source", "point").containsAll(fields.keySet())) throw SettingsInput.bad("regionLocation 형식을 확인해 주세요.");
-        String name = SettingsInput.text(fields.get("region"), "region", 200, false);
-        String source = SettingsInput.text(fields.get("source"), "source", 10, false);
-        if (name.isEmpty() || !Set.of("manual", "survey", "verified").contains(source)) throw SettingsInput.bad("동네 이름과 출처를 확인해 주세요.");
-        BigDecimal lat = null, lon = null;
-        if (fields.get("point") != null) {
-            if (!(fields.get("point") instanceof Map<?, ?> point) || !point.keySet().equals(Set.of("lat", "lon"))) throw SettingsInput.bad("좌표는 lat·lon 한 쌍으로 보내 주세요.");
-            lat = coordinate(point.get("lat"), "lat", 90); lon = coordinate(point.get("lon"), "lon", 180);
-        }
-        return new SettingsRepository.Location(name, source.toUpperCase(Locale.ROOT), lat, lon);
-    }
-
-    private BigDecimal coordinate(Object raw, String key, int max) {
-        BigDecimal value = SettingsInput.number(raw, key);
-        if (value.abs().compareTo(BigDecimal.valueOf(max)) > 0 || value.stripTrailingZeros().scale() > 6) throw SettingsInput.bad("좌표 범위 또는 소수점 6자리 제한을 확인해 주세요.");
-        return value;
     }
 
     private boolean sameLocation(SettingsRepository.Location a, SettingsRepository.Location b) {

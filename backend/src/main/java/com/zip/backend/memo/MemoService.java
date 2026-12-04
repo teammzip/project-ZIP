@@ -132,19 +132,19 @@ public class MemoService {
     }
 
     /** 홈 메모: { ids: [...] } 또는 { ids: null } = 자동. 지운 메모는 빼고 돌려줘요 */
-    public Map<String, Object> homeMemos(long userId) {
+    public HomeMemosResponse homeMemos(long userId) {
         var saved = repository.homeMemoIds(userId).map(this::parseIds);
-        if (saved.isEmpty()) return nullIds();
+        if (saved.isEmpty()) return new HomeMemosResponse(null);
         var owned = repository.ownedIds(userId, saved.get());
-        return Map.of("ids", saved.get().stream().filter(owned::contains).map(String::valueOf).toList());
+        return new HomeMemosResponse(saved.get().stream().filter(owned::contains).map(String::valueOf).toList());
     }
 
     @Transactional
-    public Map<String, Object> saveHomeMemos(long userId, HomeInput input) {
+    public HomeMemosResponse saveHomeMemos(long userId, HomeInput input) {
         repository.lockUser(userId); // 두 기기가 처음 동시에 저장해도 설정 행은 하나
         if (input == null || input.ids() == null) {
             repository.saveHomeMemoIds(userId, null);
-            return nullIds();
+            return new HomeMemosResponse(null);
         }
         if (input.ids().size() > HOME_MAX) throw new ApiException(400, "홈에는 메모를 " + HOME_MAX + "개까지 보여 줄 수 있어요.");
         var ids = new LinkedHashSet<Long>();
@@ -152,8 +152,9 @@ public class MemoService {
         if (ids.size() != input.ids().size()) throw new ApiException(400, "같은 메모를 두 번 고를 수 없어요.");
         var list = List.copyOf(ids);
         if (repository.ownedIds(userId, list).size() != list.size()) throw new ApiException(400, "내 메모만 홈에 보여 줄 수 있어요.");
-        repository.saveHomeMemoIds(userId, json.writeValueAsString(list.stream().map(String::valueOf).toList()));
-        return Map.of("ids", list.stream().map(String::valueOf).toList());
+        var savedIds = list.stream().map(String::valueOf).toList();
+        repository.saveHomeMemoIds(userId, json.writeValueAsString(savedIds));
+        return new HomeMemosResponse(savedIds);
     }
 
     /** 보낸 칸만 검사해서 바꿈 */
@@ -205,12 +206,6 @@ public class MemoService {
         } catch (RuntimeException broken) {
             return List.of(); // 잘못 저장된 값이면 없는 것으로
         }
-    }
-
-    private static Map<String, Object> nullIds() {
-        var result = new LinkedHashMap<String, Object>();
-        result.put("ids", null);
-        return result;
     }
 
     private static long id(String value) {

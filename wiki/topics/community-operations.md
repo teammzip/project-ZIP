@@ -18,6 +18,12 @@
 - 커뮤니티 화면은 동네 인증 뒤에만 열립니다. 서버 모드에서는 서버(DB)의 회원 동네와 인증 시각(`regionVerifiedAt`, 30일 유효)으로 판정합니다. 이 브라우저에 인증한 동네 이름이 없으면(다른 기기에서 인증했거나 브라우저 데이터를 지움) 로그인 응답의 회원 동네 이름(`region.fullName`을 `서울 중구`처럼 줄인 이름, 없으면 `region.name`)을 씁니다. 날씨·지도도 같은 동네를 씁니다([홈 날씨 위치](service-integrations.md#홈-날씨-위치)). 2026-11-26 전에는 브라우저의 동네 이름이 비면 서버에 인증이 있어도 다시 인증하라는 안내가 떴습니다. [입구](../../frontend/src/features/life/components/RegionAccessGate.tsx) · [인증 판정](../../frontend/src/features/life/derive.ts) · [판정 규칙](../../frontend/src/features/life/regionVerification.ts) · [판정 테스트](../../frontend/tests/region-verify-server.test.mjs)
 - 댓글·답글 알림(`COMMUNITY`)은 홈 알림 칸에서 안 읽은 것만 보입니다(2026-11-28). 같은 날 [알림 API 문서](../../frontend/API.md)의 알림 종류 설명에서 쓰레기 배출일을 뺐지만, 커뮤니티 표와 API는 바뀌지 않았습니다. [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx)
 
+### 행정구역·주변 동네·동네 인증 응답 DTO
+
+2026-12-04 적용. 공개 행정구역 목록은 문자열 ID와 상위 ID를 응답하고 시·도에는 `parentId: null`을 보냅니다. 공개 이웃 조회는 각 지역의 ID와 이름을 반환하며 유효한 지역의 이웃이 없으면 `[]`, 지역 ID가 잘못됐거나 존재하지 않으면 `404`를 반환합니다. 회원의 주변 동네 안내는 같은 시·도 이웃을 먼저 반환하고, 상위 시·도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `{ region: null, neighbors: [] }`를 반환합니다. [공개 조회 DTO](../../backend/src/main/java/com/zip/backend/region/RegionResponse.java) · [회원 주변 동네 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityNeighborsResponse.java)
+
+동네 인증은 `region`의 ID·이름·전체 이름, `dong`, 인증 시각, 30일 뒤 만료 시각을 반환합니다. 행정동 이름을 받지 못하면 `dong: ""`를 보냅니다. 인증 화면은 받은 동네 전체 이름을 회원 상태에 함께 저장하고, 생활 설정에는 행정동까지 붙인 이름을 저장합니다. [인증 DTO](../../backend/src/main/java/com/zip/backend/region/RegionVerificationResponse.java) · [인증 화면](../../frontend/src/features/life/components/RegionVerify.tsx) · [인증 API 계약](../../frontend/API.md#동네-인증)
+
 ### 본인 게시글 수
 
 설정의 ‘내가 쓴 글’은 `GET /api/posts/my-count`가 반환한 `{ count }`를 사용합니다. 서버는 토큰으로 식별한 회원의 공개 게시글을 동네 범위와 관계없이 집계합니다. 모의 모드에서는 브라우저의 `zip-posts`에서 본인 글을 집계합니다. [게시글 집계 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [모의 모드의 브라우저 저장](../../frontend/API.md#브라우저-저장-localstorage) · [프론트 조회](../../frontend/src/features/community/useCommunity.ts) · [서버 집계](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)

@@ -4,6 +4,8 @@
 
 ## 일정 저장과 반복 기념일
 
+커뮤니티의 [행정구역·동네 인증 경로](community-operations.md#행정구역주변-동네동네-인증-응답-dto)와 달력에서 사용하는 일정·배출표 경로는 공용 OpenAPI의 서로 다른 절에 정의합니다. [일정 OpenAPI](../../backend/openapi.yaml#L444)
+
 - 완료 표시는 일반 수정 `PATCH /api/events/{id}`의 `done`으로 저장합니다. 완료로 바뀔 때만 `done_at`을 적고, 해제하면 지웁니다. 화면이 쓰지 않던 완료 전용 `PATCH /api/events/{id}/done`은 2026-11-28에 지웠습니다. [일정 API](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [완료 표시 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
 - 일정 화면에 할 일을 함께 표시합니다. 서버 모드에서는 일정·카테고리·항목 버튼을 각각 `/api/events`, `/api/event-categories`, `/api/event-presets`에서 회원별로 관리합니다. 일반 일정은 완료할 때 완료 시각을 저장하고, 완료를 해제하면 시각을 지웁니다. [일정 컨트롤러](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
@@ -52,6 +54,7 @@
 2026-12-03 사용자 요청("알림 받기를 누르면 아래로 펼쳐지면서 무슨 알림을 받을지 고르게, 지금 어떤 경우에 알림이 오는지 싹 다 적어 두기")에 따라 종류별 스위치를 추가했습니다. 내 정보 › **알림 받기** 줄의 왼쪽을 누르면 목록이 펼쳐지고, 오른쪽 스위치는 지금처럼 전체 켜기 · 끄기입니다. 전체가 꺼져 있으면 종류별 스위치는 잠기고 아무 알림도 만들지 않습니다(2026-11-29 결정 유지). [화면 목록과 문구](../../frontend/src/features/life/notiTypes.ts) · [종류별 스위치](../../frontend/src/features/life/components/MyInfo.tsx) · [내 정보 화면](../../frontend/src/pages/my/SettingsPage.tsx)
 
 - 저장: `PATCH /api/me/settings/notifications`에 바꾼 종류만 `{"notiTypes":{"comment":false}}`로 보내고, 응답의 전체 `notiTypes`로 화면을 맞춥니다. `notiOn`과 같이 보내도 됩니다. 앱을 열 때는 내 집 정보 응답의 `settings.notiTypes`로 복원합니다. [API 계약](../../frontend/API.md#설정) · [컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java)
+- [생활 설정 전체 저장](home-info.md#생활-설정-전체-저장-요청-dto)은 `notiOn`을 검증해 저장하고, 호환 입력으로 허용하는 `notiTypes`는 건너뜁니다.
 - DB: Flyway `V12__notification_types.sql`이 `user_settings`에 `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation`(기본 1)을 추가했습니다([V12](database.md#알림-종류별-받기-칸-v12)).
 - 서버: 종류와 칸 이름은 [`NotificationKind`](../../backend/src/main/java/com/zip/backend/notification/NotificationKind.java)에 모았습니다. `NotificationService.send`는 `type`과 `link`로 종류를 정합니다(`COMMUNITY` → 댓글, `SYSTEM`은 `link`가 `notice` → 공지, `support` → 문의 답변, 그 밖 → 운영 안내). 일정 알림 동기화 · 월세 알림 스케줄러 · 공지 일괄 알림도 전체와 그 종류가 모두 켜졌을 때만 만듭니다.
 - 끈 뒤의 동작: 그 뒤로 새 알림만 만들지 않고 이미 받은 알림은 남습니다. 일정 알림은 전체를 끌 때와 같이 앞으로 올 안 읽은 알림을 정리하고, 다시 켜면 다시 만듭니다. 배지(안 읽은 수)는 이미 받은 알림까지 셉니다.

@@ -30,6 +30,9 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-04
+- Codex — 홈 메모 설정의 조회·저장에 공통 응답 DTO를 적용하고 자동 표시와 빈 선택의 계약을 명시했습니다. [홈 메모 설정 응답 DTO](wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto)
+- Codex — 생활 설정 전체 저장에 요청 DTO를 적용하고, 값 생략·초기화와 기존 동네 인증 위치의 보존 규칙을 요청 계약에 명시했습니다. [생활 설정 요청 DTO](wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
+- Codex — 행정구역 목록과 주변 동네 조회, 동네 인증에 응답 DTO를 적용하고 기존 JSON 계약을 OpenAPI에 명시했습니다. [동네 응답 DTO](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
 - Codex — 앱·MySQL 상태를 분리한 Actuator와 월세 알림·계약 자동 등록·데이터 정리의 Micrometer 지표를 추가했습니다. [운영 감시](wiki/topics/project-status.md#백엔드-운영-감시-적용-순서)
 - Codex — 일정 분류와 프리셋에서 필요한 항목만 조회하고, 분류 등록 응답에 INSERT의 생성 키를 사용합니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
 - Codex — 월별 고정 지출 조회에 자동 등록할 내역 또는 시간대 저장이 필요한지 표시합니다. [자동 등록 호출 줄이기](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
@@ -285,6 +288,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-04
+- Codex — 동네 인증 성공 직후 회원 상태에 시·도를 포함한 전체 동네 이름을 저장합니다. [동네 인증 응답](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
 - Codex — 가계부·홈·내 정보에서 자동 등록이 필요 없는 월별 고정 지출 재조회를 GET 한 번으로 줄였습니다. [재조회 정책](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
 - Codex — 가계부 수입 저장·삭제와 월급 설정 저장 후 같은 회원·세션에서 영향받는 수입 목록과 합계만 갱신합니다. [수입 변경 후 캐시 갱신](wiki/topics/ledger-memos.md#수입-변경-후-캐시-갱신)
 

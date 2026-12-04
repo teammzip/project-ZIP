@@ -14,6 +14,8 @@
 
 ## 가계부 기록과 회원별 분류
 
+[가계부 API](../../frontend/API.md#5-가계부-수입--기타-지출-)는 인증 토큰의 회원을 기준으로 수입·지출을 조회합니다. [동네 인증](community-operations.md#행정구역주변-동네동네-인증-응답-dto)의 행정구역과 인증 시각은 커뮤니티와 위치 기능에서 사용합니다.
+
 [실제 서버 브라우저 검사](project-status.md#실제-서버-브라우저-검사)는 두 회원이 각자 입력한 기타 지출을 조회하고, 두 번째 회원이 첫 번째 회원의 기록을 수정하면 실제 API가 `404`를 응답하는지 확인합니다. Spring 재시작 후 새 브라우저 세션으로 로그인해 수정한 금액을 다시 조회합니다. [가계부 시나리오](../../frontend/e2e-real/ledger.spec.ts)
 
 가계부에서 계약 조건을 변경할 때는 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)의 공통 편집 폼을 사용합니다. 전세 대출 조건은 [월별 고정 지출 위에 있는 대출 카드](fixed-expenses.md#전세-대출-카드-배치)에서 확인합니다.
@@ -86,7 +88,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 가계부에서 연 초안은 편집 내용을 같은 탭의 `sessionStorage`에 보관합니다. 같은 계정과 초안으로 다시 열면 그 내용을 복원하며, 탭을 완전히 닫거나 다른 기기에서 열 때는 서버에 반영된 내용까지 확인할 수 있습니다. **임시 입력 지우기**를 선택하면 그 키의 `draft:` 또는 `saved:` 메모를 삭제합니다. 이미 가계부 거래 ID로 연결한 메모는 이 삭제 대상에서 빠집니다. [편집 입력과 폐기](../../frontend/src/features/life/ledgerMemoNavigation.ts#L72) · [편집 복구](../../frontend/src/pages/my/MemoPage.tsx#L71) · [초안 삭제 범위](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L27)
 
-일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. 홈 위젯은 회원이 지정한 본인 메모 최대 3개의 순서를 사용합니다. `ids: null`은 자동 선택, `ids: []`는 선택 항목 없음입니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
+일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. 홈 위젯에는 [홈 메모 설정](#홈-메모-설정-응답-dto)이 적용됩니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
 
 ### 가계부 메모 초안 준비 요청 DTO
 
@@ -114,6 +116,12 @@ AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **수
 2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`는 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 응답은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2070) · [Memo 스키마](../../backend/openapi.yaml#L3163) · [프론트 메모 API](../../frontend/API.md#12-메모-)
 
 `id`와 값이 있는 `folderId`는 문자열입니다. `folderId`와 `ledgerContext`는 각각 값이 없으면 `null`을 보냅니다. `createdAt`과 `updatedAt`은 ISO 8601 문자열이고, `draft`는 가계부 초안 확정 후 `false`가 됩니다. `items`는 저장된 체크리스트 JSON을 읽어 돌려주므로 항목 순서와 기존 객체의 속성을 보존합니다. [프론트 메모 동기화](../../frontend/src/features/memo/sync.ts) · [메모 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
+
+### 홈 메모 설정 응답 DTO
+
+2026-12-04부터 `GET · PUT /api/me/home-memos`가 공통 `HomeMemosResponse`로 `ids`를 항상 반환합니다. `null`이면 고정 메모 우선·최근 수정 순으로 최대 3개를 자동 표시하고, `[]`이면 표시할 메모가 없습니다. 직접 고른 메모는 문자열 ID 배열 순서대로 표시하며, 삭제된 메모는 조회 시 제외합니다. 직접 고른 메모가 모두 삭제돼도 조회 응답은 `[]`입니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/HomeMemosResponse.java) · [홈 위젯](../../frontend/src/features/memo/components/MemoWidget.tsx) · [동기화](../../frontend/src/features/memo/sync.ts)
+
+저장 요청에서 본문이나 `ids`를 생략하거나 `null`로 보내면 자동 표시를 저장합니다. 직접 고른 경우 서비스는 최대 3개인지, 중복 없이 모두 본인 메모인지 확인하고 회원 잠금 안에서 `user_settings.home_memo_ids`에 저장합니다. [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [OpenAPI](../../backend/openapi.yaml) · [프론트 API](../../frontend/API.md#12-메모-) · [검증 결과](project-status.md#검증된-부분)
 
 ## 확인된 폴더 문제
 

@@ -327,14 +327,15 @@ paths:
     put:
       tags: [설정 · 동네]
       summary: 생활 설정 저장 (동네를 바꾸면 동네 인증이 풀림)
-      description: rent/rentDay/moveIn/contractEnd/notiOn은 필수. 선택 주소·동네 필드는 생략하면 유지. regionLocation의 null만 보내면 동네 선택 해제. ID나 이름도 명시하면 해당 동네를 manual 출처로 선택. 설정 저장으로 새 동네 인증을 부여하지 않음.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/Settings' }
+            schema: { $ref: '#/components/schemas/SettingsSaveRequest' }
       responses:
         '200': { description: 저장된 설정, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/me/settings/notifications:
     patch:
       tags: [설정 · 동네]
@@ -404,13 +405,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  type: object
-                  properties:
-                    id: { type: string }
-                    name: { type: string, example: 마포구 }
-                    parentId: { type: string, nullable: true }
-                    level: { type: integer }
+                items: { $ref: '#/components/schemas/RegionResponse' }
   /api/regions/{id}/neighbors:
     get:
       tags: [설정 · 동네]
@@ -420,6 +415,7 @@ paths:
         - $ref: '#/components/parameters/Id'
       responses:
         '200': { description: 주변 동네, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RegionRef' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/me/region-verify:
     post:
       tags: [설정 · 동네]
@@ -439,12 +435,11 @@ paths:
           description: 인증 완료
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  region: { $ref: '#/components/schemas/RegionRef' }
-                  verifiedAt: { type: string, format: date-time }
-                  expiresAt: { type: string, format: date-time }
+              schema: { $ref: '#/components/schemas/RegionVerificationResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: 회원당 한 시간 인증 시도 한도 초과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: 동네 인증 서비스 이용 불가, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ───────────────────────── 3. 일정 · 쓰레기 배출 ─────────────────────────
   /api/events:
@@ -1089,14 +1084,11 @@ paths:
       summary: '"주변 동네" 탭 안내 — 내 동네와 이웃 동네 (글 목록 scope=near 와 같은 기준)'
       responses:
         '200':
-          description: 내 동네(인증 전이면 null)와 이웃 동네
+          description: 회원에 연결된 동네와 이웃 동네. 연결된 동네가 없으면 region은 null이고 neighbors는 빈 배열입니다.
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  region: { allOf: [{ $ref: '#/components/schemas/RegionBrief' }], nullable: true }
-                  neighbors: { type: array, items: { $ref: '#/components/schemas/RegionBrief' } }
+              schema: { $ref: '#/components/schemas/CommunityNeighborsResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/posts/popular:
     get:
       tags: [커뮤니티 · 첨부 · 신고]
@@ -2124,17 +2116,20 @@ paths:
   /api/me/home-memos:
     get:
       tags: [메모]
-      summary: 홈 메모 위젯에 보일 메모 · 순서 (null = 자동)
+      summary: 홈 메모 위젯에 보일 메모와 순서
       responses:
-        '200': { description: 메모 id, content: { application/json: { schema: { $ref: '#/components/schemas/HomeMemos' } } } }
+        '200': { description: 홈 메모 설정, content: { application/json: { schema: { $ref: '#/components/schemas/HomeMemos' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     put:
       tags: [메모]
       summary: 홈 메모 위젯 설정 (최대 3개)
       requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/HomeMemos' } } }
+        description: 본문이나 ids를 생략하거나 null로 보내면 자동 표시로 되돌립니다.
+        content: { application/json: { schema: { $ref: '#/components/schemas/HomeMemosSaveRequest' } } }
       responses:
         '200': { description: 저장된 설정, content: { application/json: { schema: { $ref: '#/components/schemas/HomeMemos' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ───────────────────────── 13. 고객센터 ─────────────────────────
   /api/support/inquiries:
@@ -2324,11 +2319,34 @@ components:
       required: [body]
       properties:
         body: { type: string, maxLength: 100 }
-    RegionRef:
+    RegionResponse:
       type: object
+      required: [id, name, parentId, level]
       properties:
         id: { type: string, example: '2' }
         name: { type: string, example: 마포구 }
+        parentId: { type: string, nullable: true, description: '시 · 도는 null, 시 · 군 · 구는 상위 시 · 도 ID' }
+        level: { type: integer, description: '1은 시 · 도, 2는 시 · 군 · 구' }
+    RegionRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, example: '2' }
+        name: { type: string, example: 마포구 }
+    RegionVerificationResponse:
+      type: object
+      required: [region, dong, verifiedAt, expiresAt]
+      properties:
+        region:
+          type: object
+          required: [id, name, fullName]
+          properties:
+            id: { type: string, example: '2' }
+            name: { type: string, example: 마포구 }
+            fullName: { type: string, example: 서울특별시 마포구 }
+        dong: { type: string, description: 행정동 이름이 없으면 빈 문자열, example: 합정동 }
+        verifiedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, description: 인증 시각부터 30일 뒤 }
     EmailPurpose:
       type: string
       enum: [SIGNUP, FIND_ID, RESET_PASSWORD]
@@ -2420,6 +2438,25 @@ components:
         termsVersion: { type: string, minLength: 1 }
 
     # 설정
+    SettingsSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [rent, rentDay, moveIn, contractEnd, notiOn]
+      description: |
+        사용자 ID는 토큰으로 결정합니다. 주소·동네 필드를 생략하면 기존 값을 사용합니다.
+        regionLocation만 null로 보내면 동네 선택을 해제합니다. ID 또는 동네 이름을 함께 보내 선택한 동네는 manual 출처로 저장합니다.
+        동네 ID와 표시명은 같은 동네를 가리켜야 합니다. verified 출처로는 기존 인증 위치만 그대로 유지할 수 있습니다.
+      properties:
+        rent: { type: number, minimum: 0, maximum: 9999999999.9999, multipleOf: 0.0001, description: 월세는 만원 단위 }
+        rentDay: { type: integer, minimum: 1, maximum: 31 }
+        moveIn: { type: string, description: YYYY-MM 또는 미설정 빈 문자열, example: '2026-02' }
+        contractEnd: { type: string, description: 'YYYY-MM 또는 미설정 빈 문자열. 둘 다 설정하면 입주월 이상', example: '2027-02' }
+        notiOn: { type: boolean }
+        homeAddress: { type: string, nullable: true, maxLength: 200, description: '생략하면 유지, null 또는 빈 문자열이면 비움' }
+        regionId: { type: string, nullable: true, pattern: '^[1-9][0-9]*$', description: '양의 정수 문자열. null은 기존 행정구역 ID를 해제', example: '2' }
+        regionName: { type: string, nullable: true, maxLength: 200, description: 'null 또는 빈 문자열은 빈 이름으로 처리하며, 명시한 ID나 위치와 함께 최종 선택을 결정' }
+        regionLocation: { $ref: '#/components/schemas/RegionLocation' }
+        notiTypes: { description: GET 응답을 그대로 PUT하는 호환 입력입니다. 받은 값은 저장에 사용하지 않습니다. }
     Settings:
       type: object
       required: [rent, rentDay, moveIn, contractEnd, notiOn]
@@ -2433,7 +2470,7 @@ components:
         moveIn: { type: string, example: '2026-02', description: 'YYYY-MM 또는 미설정 빈 문자열' }
         contractEnd: { type: string, example: '2027-02', description: 'YYYY-MM 또는 미설정 빈 문자열. 둘 다 설정하면 입주월 이상' }
         notiOn: { type: boolean }
-        notiTypes: { allOf: [{ $ref: '#/components/schemas/NotificationTypes' }], description: '응답에만 있음(2026-12-03 V12). PUT에 그대로 돌려보내도 저장하지 않음 — PATCH /api/me/settings/notifications로 변경' }
+        notiTypes: { allOf: [{ $ref: '#/components/schemas/NotificationTypes' }], description: 종류별 알림 설정은 전용 PATCH로 변경합니다. }
         regionLocation: { $ref: '#/components/schemas/RegionLocation' }
     NotificationTypes:
       type: object
@@ -2475,6 +2512,7 @@ components:
     RegionLocation:
       type: object
       nullable: true
+      additionalProperties: false
       description: '날씨 · 지도가 함께 쓰는 현재 동네와 좌표. DB user_settings.region_name · region_source · region_lat · region_lon. 소유자(userId)는 서버가 토큰으로 정해요. DB NULL 이면 null'
       required: [region, source]
       properties:
@@ -2483,11 +2521,12 @@ components:
         point:
           type: object
           nullable: true
+          additionalProperties: false
           description: 'lat · lon 은 둘 다 있거나 둘 다 없어야 해요. 인증 GPS · 설문 중심점이며 집 좌표(home)를 덮어쓰지 않아요'
           required: [lat, lon]
           properties:
-            lat: { type: number, minimum: -90, maximum: 90, example: 37.5663 }
-            lon: { type: number, minimum: -180, maximum: 180, example: 126.9019 }
+            lat: { type: number, minimum: -90, maximum: 90, multipleOf: 0.000001, example: 37.5663 }
+            lon: { type: number, minimum: -180, maximum: 180, multipleOf: 0.000001, example: 126.9019 }
     HomeInfoInput:
       type: object
       additionalProperties: false
@@ -3227,8 +3266,25 @@ components:
             incomeType: { type: string, nullable: true, enum: [fixed, other, null], default: fixed, description: 새 수입 초안의 폴더 선택에만 사용 }
     HomeMemos:
       type: object
+      required: [ids]
       properties:
-        ids: { type: array, maxItems: 3, items: { type: string }, nullable: true, description: 'null = 자동 (고정 → 최근 수정 3개)' }
+        ids:
+          type: array
+          maxItems: 3
+          items: { type: string }
+          nullable: true
+          description: 'null은 자동 표시, []는 표시할 메모 없음, 배열은 선택한 메모 ID 순서입니다. 조회에서 삭제된 메모는 빠집니다.'
+    HomeMemosSaveRequest:
+      type: object
+      nullable: true
+      properties:
+        ids:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          items: { type: string }
+          nullable: true
+          description: '생략 또는 null은 자동 표시, []는 표시할 메모 없음, 배열은 본인 메모의 ID를 표시할 순서입니다.'
 
     # 고객센터
     InquiryCategory:
@@ -3242,12 +3298,26 @@ components:
         email: { type: string, nullable: true }
         nickname: { type: string }
         birth: { type: string, format: date, nullable: true }
+    CommunityNeighborsResponse:
+      type: object
+      required: [region, neighbors]
+      properties:
+        region:
+          type: object
+          nullable: true
+          required: [id, name, sido]
+          properties:
+            id: { type: string }
+            name: { type: string, example: 마포구 }
+            sido: { type: string, nullable: true, example: 서울특별시 }
+        neighbors: { type: array, items: { $ref: '#/components/schemas/RegionBrief' } }
     RegionBrief:
       type: object
+      required: [id, name, sido]
       properties:
         id: { type: string }
         name: { type: string, example: 마포구 }
-        sido: { type: string, example: 서울특별시 }
+        sido: { type: string, nullable: true, example: 서울특별시 }
     PlaceList:
       type: object
       properties:

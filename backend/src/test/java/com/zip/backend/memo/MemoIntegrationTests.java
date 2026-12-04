@@ -160,21 +160,38 @@ class MemoIntegrationTests {
     @Test void homeMemosKeepOrderAndOnlyMine() throws Exception {
         String a = create(me, "{\"body\":\"가\"}"), b = create(me, "{\"body\":\"나\"}"), c = create(me, "{\"body\":\"다\"}"), d = create(me, "{\"body\":\"라\"}");
         String theirs = create(other, "{\"body\":\"남의 것\"}");
-        call(me, get("/api/me/home-memos"), null).andExpect(status().isOk()).andExpect(jsonPath("$.ids").isEmpty());
-
-        call(me, put("/api/me/home-memos"), "{\"ids\":[\"" + c + "\",\"" + a + "\"]}").andExpect(status().isOk());
-        call(me, get("/api/me/home-memos"), null).andExpect(jsonPath("$.ids[0]").value(c)).andExpect(jsonPath("$.ids[1]").value(a));
+        String ordered = "{\"ids\":[\"" + c + "\",\"" + a + "\"]}";
+        call(me, put("/api/me/home-memos"), ordered).andExpect(status().isOk())
+            .andExpect(content().json(ordered, JsonCompareMode.STRICT));
 
         call(me, put("/api/me/home-memos"), "{\"ids\":[\"" + a + "\",\"" + b + "\",\"" + c + "\",\"" + d + "\"]}").andExpect(status().isBadRequest());
         call(me, put("/api/me/home-memos"), "{\"ids\":[\"" + a + "\",\"" + a + "\"]}").andExpect(status().isBadRequest());
         call(me, put("/api/me/home-memos"), "{\"ids\":[\"" + theirs + "\"]}").andExpect(status().isBadRequest());
+        call(me, get("/api/me/home-memos"), null).andExpect(status().isOk())
+            .andExpect(content().json(ordered, JsonCompareMode.STRICT));
 
-        // 지운 메모는 빠져서 보임
         call(me, delete("/api/memos/{id}", c), null).andExpect(status().isNoContent());
-        call(me, get("/api/me/home-memos"), null).andExpect(jsonPath("$.ids.length()").value(1)).andExpect(jsonPath("$.ids[0]").value(a));
+        call(me, get("/api/me/home-memos"), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"ids\":[\"" + a + "\"]}", JsonCompareMode.STRICT));
+        call(me, delete("/api/memos/{id}", a), null).andExpect(status().isNoContent());
+        call(me, get("/api/me/home-memos"), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"ids\":[]}", JsonCompareMode.STRICT));
+        call(other, get("/api/me/home-memos"), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"ids\":null}", JsonCompareMode.STRICT));
+    }
 
-        // null = 자동
-        call(me, put("/api/me/home-memos"), "{\"ids\":null}").andExpect(status().isOk());
-        call(me, get("/api/me/home-memos"), null).andExpect(jsonPath("$.ids").isEmpty());
+    @Test void homeMemosDistinguishAutomaticAndEmptySelection() throws Exception {
+        String auto = "{\"ids\":null}";
+        String none = "{\"ids\":[]}";
+        call(null, get("/api/me/home-memos"), null).andExpect(status().isUnauthorized());
+        call(null, put("/api/me/home-memos"), none).andExpect(status().isUnauthorized());
+        call(me, get("/api/me/home-memos"), null).andExpect(status().isOk()).andExpect(content().json(auto, JsonCompareMode.STRICT));
+
+        for (String reset : new String[]{auto, "{}", "null", null}) {
+            call(me, put("/api/me/home-memos"), none).andExpect(status().isOk()).andExpect(content().json(none, JsonCompareMode.STRICT));
+            call(me, get("/api/me/home-memos"), null).andExpect(status().isOk()).andExpect(content().json(none, JsonCompareMode.STRICT));
+            call(me, put("/api/me/home-memos"), reset).andExpect(status().isOk()).andExpect(content().json(auto, JsonCompareMode.STRICT));
+            call(me, get("/api/me/home-memos"), null).andExpect(status().isOk()).andExpect(content().json(auto, JsonCompareMode.STRICT));
+        }
     }
 }

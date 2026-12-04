@@ -1,6 +1,5 @@
 package com.zip.backend.region;
 
-import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,7 +14,7 @@ public class RegionVerifyController {
     public RegionVerifyController(RegionVerifyService service) { this.service = service; }
 
     @PostMapping("/api/me/region-verify")
-    public Map<String, Object> verify(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) RegionVerifyService.VerifyInput input) {
+    public RegionVerificationResponse verify(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) RegionVerifyService.VerifyInput input) {
         return service.verify(Long.parseLong(jwt.getSubject()), input);
     }
 }
