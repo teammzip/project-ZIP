@@ -8,6 +8,9 @@
 | 기존 DB 갱신 | Flyway를 처음 적용할 때 백업 복원본과 적용 상태를 확인하고 `V4`를 한 번 등록합니다. 이후 `flywayMigrate`로 새 버전을 적용합니다. [Flyway 등록과 이력 확인](../../db/migrations/README.md#flyway로-적용하기) |
 | 백엔드 자동 테스트 | [백엔드 안내](../../backend/README.md)의 기본 Gradle 테스트는 MySQL 호환 모드의 H2를 사용합니다. |
 | MySQL 검증 | 실제 MySQL의 스키마·데이터 검증 방법은 [DB 검증 안내](../../db/tests/README.md)를 참고합니다. 고정 지출 검증 작업은 [백엔드 안내](../../backend/README.md)에 있습니다. |
+| 운영 DB 연결 상태 | 관리 포트의 Actuator 준비 상태에서 MySQL 연결을 확인합니다. 스키마 버전과 적용 이력은 [Flyway 이력](#마이그레이션-정합성-점검)에서 확인합니다. [운영 감시](project-status.md#백엔드-운영-감시-적용-순서) |
+
+서버 모드의 관리자 등록 여부는 해당 환경의 `users.role = 'ADMIN'`으로 조회합니다. 2026-12-03 로컬 MySQL `zip_test`에서 등록된 관리자는 0명이었습니다. 관리자 데모 계정은 `VITE_USE_MOCK=true`인 프론트 모의 모드에서 사용할 수 있습니다. [관리자 생성 절차](../../db/README.md#운영-db-새로-만들기-첫-배포--qa용-새-db) · [모의 모드 적용 코드](../../frontend/src/features/auth/api/index.ts)
 
 ## 백엔드 데이터 접근 방식 검토
 
@@ -58,11 +61,14 @@
 
 ### project-ZIP 현재 도입 의견
 
-운영 코드의 기본 방식은 `JdbcTemplate`이며, 단순 CRUD의 첫 사례로 [메모 폴더](#신규-기능에-적용할-계획)에 Spring Data JPA를 적용했습니다. MyBatis와 QueryDSL 검토는 `c3ed411`의 정적 비교 기준입니다.
+2026-12-04 `backend`의 `1157ade`와 작업 트리를 확인했습니다. `JdbcTemplate`을 참조하는 백엔드 Java 파일은 39개입니다. JPA 엔티티와 저장소는 메모 폴더 한 곳이며, MyBatis·QueryDSL·jOOQ는 Gradle 의존성과 백엔드 실행 코드에서 확인되지 않았습니다. **현재 권장 조합은 `JdbcTemplate`과 Spring Data JPA입니다.** [백엔드 빌드](../../backend/build.gradle) · [메모 폴더 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoFolderRepository.java)
 
-- **JPA**의 구체적인 이점은 생성 키 처리와 필드 바인딩을 줄이는 것입니다. 현재 `GeneratedKeyHolder`를 직접 생성하는 Java 파일은 13개이며, 공지와 문의 저장에서도 이 패턴이 보입니다. 반면 로그인 실패 횟수 보존과 월별 납부의 잠금·반복 요청 동작은 전환 시 별도 검증이 필요합니다. 신규 단순 CRUD에서 이점을 확인하는 범위가 적합합니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [문의 저장소](../../backend/src/main/java/com/zip/backend/support/SupportRepository.java) · [로그인 트랜잭션](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [월별 납부](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java)
-- **MyBatis**의 비교 후보는 제재 집계와 검색·정렬을 합치는 관리자 회원 조회입니다. 관리자 회원 목록·단건과 작성자 조회는 `MEMBER_SQL`과 행 매핑을 공유합니다. 목록은 제재 상태·횟수와 검색을 적용한 뒤 `LIMIT`·`OFFSET`으로 자르고, 게시글·신고 작성자 조회는 닉네임을 `IN` 조건에 바인딩합니다. 관리자 회원 조회의 같은 시각 파라미터를 여러 번 바인딩하는 부분은 이름 있는 JDBC 파라미터로 먼저 비교할 수 있습니다. [관리자 회원 조회](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
-- **QueryDSL JPA**를 적용하려면 엔티티 매핑부터 추가해야 합니다. 확인한 게시글·지도·일정 조회는 각각 다른 결과와 필터를 사용하며, 같은 엔티티의 검색 조건을 여러 조회에서 반복 조합해야 할 필요는 현재 코드에서 뚜렷하게 확인되지 않았습니다. [게시글 검색](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [지도 검색](../../backend/src/main/java/com/zip/backend/map/MapRepository.java) · [일정 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java)
+- **Spring Data JPA는 신규 단순 CRUD에 적용할 후보입니다.** `GeneratedKeyHolder`를 직접 생성하는 Java 파일은 15개로 생성 키와 필드 바인딩을 줄일 여지가 있습니다. 현재 메모 폴더는 JPA로 회원별 CRUD를 처리하고, 폴더 삭제 시 JDBC로 연결 메모를 먼저 미분류 처리합니다. 가계부 초안의 폴더 생성·JDBC 삽입도 같은 서비스 트랜잭션에 있습니다. 기존 MySQL 8.0.46 테스트는 접근 범위, 이름 중복, 삭제 후 메모 보존과 동시 초안 생성에서 폴더·메모 재사용을 확인합니다. 로그인 잠금·납부·대량 SQL은 기존 JDBC 경로를 사용합니다. [메모 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [가계부 메모 초안](ledger-memos.md#가계부-메모-초안의-생성-키)
+- **MyBatis는 Java 17에서 SQL 매퍼가 필요해질 때 비교합니다.** 제재 집계와 검색·정렬을 합치는 관리자 회원 목록, 단건, 작성자 조회는 `MEMBER_SQL`과 행 매핑을 이미 공유합니다. 예를 들어 같은 시각을 여섯 번 순서대로 바인딩하는 부분은 이름 있는 JDBC 파라미터로 먼저 줄일 수 있습니다. SQL·매핑이 여러 기능에 반복될 경우 MyBatis가 유력해집니다. [관리자 회원 조회](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [MyBatis 호환 범위](https://mybatis.org/spring-boot-starter/mybatis-spring-boot-autoconfigure/)
+- **QueryDSL JPA는 보류합니다.** 현재 JPA로 매핑한 메모 폴더는 회원별 조회와 수정 중심입니다. 게시글·지도·일정의 동적 조회에 적용하면 별도 엔티티와 Q 타입 생성이 필요합니다. 신규 JPA 도메인에 검색 조건을 재사용할 곳이 늘면 `Specification`과 비교합니다. 테이블 기준의 QueryDSL SQL은 jOOQ와 조회 역할이 겹치므로 같은 후보 쿼리로 비교합니다. [게시글 검색](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [지도 검색](../../backend/src/main/java/com/zip/backend/map/MapRepository.java) · [일정 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [Spring Data의 QueryDSL 연동](https://docs.spring.io/spring-data/jpa/reference/repositories/core-extensions.html) · [QueryDSL 지원 모듈](https://openfeign.github.io/querydsl/)
+- **jOOQ는 복잡한 SQL 조회의 우선 비교 후보입니다.** 게시글 검색은 `REGEXP_REPLACE` 본문 전처리, 검색어별 `LIKE`, 공백 처리, 여러 관련도 정렬 분기를 SQL과 파라미터 배열에 함께 붙입니다. jOOQ는 조건·정렬식과 스키마에서 생성한 테이블·컬럼 타입을 Java에서 재사용할 수 있습니다. 현재 빌드와 CI는 Java 17이며 Spring Boot 4.1이 관리하는 jOOQ 3.21 계열의 오픈소스판은 Java 21이 필요합니다. Java 17은 오픈소스 3.19 계열 또는 에디션별 지원 범위가 있어 런타임·코드 생성기·Spring 연동의 별도 확인이 필요합니다. [게시글 검색 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [Gradle 설정](../../backend/build.gradle) · [CI 설정](../../.github/workflows/test.yml) · [Boot jOOQ 설정](https://docs.spring.io/spring-boot/4.1/reference/data/sql.html#data.sql.jooq) · [jOOQ JDK 지원](https://www.jooq.org/download/support-matrix-jdk) · [jOOQ 코드 생성](https://www.jooq.org/doc/latest/manual/code-generation/)
+
+Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게시글 검색 한 경로에서 jOOQ와 현재 JDBC를 먼저 비교합니다. Flyway를 적용한 격리 MySQL에서 필요한 테이블 타입을 생성하고 공개 범위, 검색 결과와 관련도, 정렬과 `hasNext`, SQL 실행 횟수와 실행 계획을 대조합니다. jOOQ의 채택 여부는 코드 생성 비용과 다음 조건을 추가할 때의 수정 범위까지 보고 정합니다. 이번 검토에서 비교 구현과 성능 측정은 수행하지 않았습니다. [게시글 검색 계약](community-operations.md#검색-정렬과-관련도) · [MySQL 검증 절차](../../db/tests/README.md#testcontainers-통합-검사) · [jOOQ 동적 SQL](https://www.jooq.org/doc/latest/manual/sql-building/dynamic-sql/)
 
 ### 신규 기능에 적용할 계획
 

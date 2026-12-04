@@ -40,6 +40,8 @@
 
 ### 글 사진 크게 보기
 
+2026-12-03 `39508f9`에서 합성 PNG 2장을 실제 Spring 파일 API로 업로드하고 격리 MySQL에 글을 만들었습니다. 목록에서 첫 사진이 로드되고 사진 없는 글에는 썸네일이 표시되지 않았습니다. 상세에서 두 사진이 순서대로 로드됐으며 크게 보기의 버튼·방향키, 390px 화면의 터치 입력, 닫기·초점 복귀, 저장한 파일명과 다운로드 성공을 확인했습니다. H2 커뮤니티·관리자 통합 테스트 25개와 프론트 사진 테스트 4개도 통과했습니다. [목록 화면](../../frontend/src/features/community/components/CommunityBoard.tsx#L382) · [상세 사진](../../frontend/src/features/community/components/PostEditor.tsx#L560) · [파일 응답](../../backend/src/main/java/com/zip/backend/files/ProfileFileController.java#L29) · [프론트 사진 테스트](../../frontend/tests/community-photo-viewer.test.mjs)
+
 2026-12-02부터 글 상세의 사진을 누르면 화면 가득 크게 보기(라이트박스)가 열립니다. 그전에는 사진이 `<a download>`로 감싸져 있어 누르면 파일이 내려받아졌습니다. 이 글의 사진끼리 본문에 보이는 순서대로 ‹ › 버튼 · 방향키 · 옆으로 밀기(50px 이상)로 넘기고, Esc · ✕ · 사진 밖 빈 곳을 누르면 닫히며, 창 안의 "원본 저장"으로 파일을 내려받습니다. 초점 가두기 · Esc · 배경 스크롤 막기 · 닫은 뒤 초점 되돌리기는 공용 `Modal`을 그대로 써서, 글 상세가 다른 창 안에 있어도 맨 위 창만 닫힙니다. 사진이 아닌 예전 첨부는 내려받기 링크 그대로입니다. 지도 리뷰의 사진 보기(`PlaceReviews.tsx`의 `PhotoViewer`)는 창 크기 안에서 보여 주는 단순한 모양이라 합치지 않고 커뮤니티 전용 부품으로 두었습니다. [크게 보기](../../frontend/src/features/community/components/PhotoLightbox.tsx) · [글 본문](../../frontend/src/features/community/components/PostEditor.tsx) · [테스트](../../frontend/tests/community-photo-viewer.test.mjs)
 
 ## 게시글 검색과 Elasticsearch 도입 검토
@@ -238,6 +240,8 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ## 문의·공지·회원 제재
 
+앱 관리자 계정은 커뮤니티 관리 API의 권한을 갖습니다. 내부 헬스 체크와 지표를 읽으려면 [별도 수집기 계정](../../backend/README.md#백엔드-운영-감시)이 필요합니다.
+
 | 기능 | 운영 규칙 |
 | --- | --- |
 | 고객센터 | 회원은 본인 문의와 답변을 봅니다. 관리자는 문의당 한 번 답변할 수 있고, 먼저 등록된 답변을 동시 요청이 덮어쓰지 않습니다. 답변 시 회원에게 알림을 보냅니다. [문의 서비스](../../backend/src/main/java/com/zip/backend/support/SupportService.java) · [문의 저장](../../backend/src/main/java/com/zip/backend/support/SupportRepository.java) |
@@ -252,6 +256,8 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 2026-12-02부터 링크가 비어 눌러도 아무 데도 가지 않던 운영 조치 알림에 이동 화면을 붙였습니다. 운영자가 지운 글, 신고로 숨긴 글, 신고로 지운 장소 리뷰, 경고 알림은 `link: sanctions`이고 화면은 내 정보의 **받은 경고 · 정지 내역** 창(`/my/settings?sheet=sanctions`)을 엽니다. 대상이 없어져 열 곳이 없고, 그 창에 운영 정책 안내와 고객센터 이의 안내가 있기 때문입니다. 신고로 숨긴 댓글은 운영자가 지운 댓글과 같이 아직 보이는 글(`link: community`, `refId` = 글 번호)로 갑니다. 예전 알림은 Flyway `V10__sanction_notification_links.sql`이 제목으로 골라 `sanctions`로 바꾸고, 경고 알림은 같은 회원 · 같은 사유(`사유: …`)의 가장 최근 경고 번호를 `ref_id`로 잇습니다. 처음에는 내역 창이 경고 · 정지만 보여 줘 지운 글 · 리뷰를 확인할 수 없었고, 2026-12-02 제품 결정 "B"(내역 창에 운영 조치 기록도 보여 줌)에 따라 아래 [운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰](#운영자가-숨기거나-지운-내-글--댓글--리뷰) 칸을 추가했습니다.
 
 경고 알림의 `ref_id`는 경고 번호(`user_sanctions.id`)입니다. 경고 안내 창의 "확인했어요"(`POST /api/me/warnings/seen`)는 같은 경고의 알림을 읽음으로 바꾸고, 알림 읽음(`PATCH /api/notifications/read`, 전부 읽음 포함)은 읽은 경고 알림의 경고에 `seen_at`을 남겨 안내 창이 다시 뜨지 않게 합니다. 화면도 경고 알림을 읽으면 로그인 정보의 `unseenWarnings`에서 그 경고를 빼고, 안내 창을 확인하면 알림 목록을 다시 받습니다. [회원 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [알림 저장소](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [알림 이동](../../frontend/src/features/life/notifications.ts) · [내역 창 열기](../../frontend/src/pages/my/SettingsPage.tsx) · [경고 안내 창](../../frontend/src/features/moderation/components/WarnNotice.tsx) · [서버 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java) · [화면 테스트](../../frontend/tests/notification-links.test.mjs)
+
+2026-12-03 로컬 작업본을 격리 MySQL 8.0.46·Spring·독립 헤드리스 Chromium에서 확인했습니다. 합성 작성자·신고 회원·관리자로 글 숨김·직접 삭제, 댓글 숨김과 장소 리뷰 삭제를 실행했습니다. 글·리뷰 알림은 조치 내역으로, 댓글 알림은 원래 글로 이동했습니다. 경고창 확인과 경고 알림 읽기는 각각 DB의 `user_sanctions.seen_at`과 `notifications.read_at`을 함께 채웠습니다. 신고 회원은 작성자의 알림과 조치 내역을 볼 수 없었고, 작성자 알림 ID로 읽음 요청을 보내도 두 값은 바뀌지 않았습니다. 별도 폐기용 MySQL 통합 검사 12개로 V10 예전 알림 링크와 V11 리뷰 신고 작성자 보강도 확인했습니다. [알림 화면](../../frontend/src/features/life/components/NotiCenter.tsx) · [경고 확인](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [MySQL 통합 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 ### 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰
 

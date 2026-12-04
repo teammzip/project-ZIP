@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-04
+- Codex — 앱·MySQL 상태를 분리한 Actuator와 월세 알림·계약 자동 등록·데이터 정리의 Micrometer 지표를 추가했습니다. [운영 감시](wiki/topics/project-status.md#백엔드-운영-감시-적용-순서)
 - Codex — 일정 분류와 프리셋에서 필요한 항목만 조회하고, 분류 등록 응답에 INSERT의 생성 키를 사용합니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
 - Codex — 월별 고정 지출 조회에 자동 등록할 내역 또는 시간대 저장이 필요한지 표시합니다. [자동 등록 호출 줄이기](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
 - Codex — 최근 12개월 수입 합계를 DB에서 월별로 집계해 서버가 받는 결과를 최대 12행으로 줄였습니다. [수입 합계](wiki/topics/ledger-memos.md#최근-12개월-수입-합계)

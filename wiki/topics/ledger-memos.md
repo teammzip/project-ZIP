@@ -82,6 +82,10 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 일반 메모의 등록·수정 요청이 서버에서 거절되면 메모 화면의 [초안 복구](application.md#저장하지-못한-메모일정-복구)에서 제목·본문·체크리스트·폴더를 확인하고 다시 저장할 수 있습니다. [메모 편집 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [메모 동기화](../../frontend/src/features/memo/sync.ts)
 
+2026-12-04 확인. 일반 메모의 네트워크 오류와 `5xx`는 페이지가 열려 있는 동안 재시도합니다. 동기화 이력이 있는 브라우저에서 서버 반영 전 새로고침하거나 탭을 닫으면 대기 중이던 저장 요청을 다시 읽지 못합니다. 서버 목록을 다시 받으면 기존 메모는 마지막 저장본을 표시하고, 서버가 생성하지 못한 새 메모는 목록에서 빠질 수 있습니다. [재시도와 서버 목록 병합](../../frontend/src/lib/listSync.ts#L140)
+
+가계부에서 연 초안은 편집 내용을 같은 탭의 `sessionStorage`에 보관합니다. 같은 계정과 초안으로 다시 열면 그 내용을 복원하며, 탭을 완전히 닫거나 다른 기기에서 열 때는 서버에 반영된 내용까지 확인할 수 있습니다. **임시 입력 지우기**를 선택하면 그 키의 `draft:` 또는 `saved:` 메모를 삭제합니다. 이미 가계부 거래 ID로 연결한 메모는 이 삭제 대상에서 빠집니다. [편집 입력과 폐기](../../frontend/src/features/life/ledgerMemoNavigation.ts#L72) · [편집 복구](../../frontend/src/pages/my/MemoPage.tsx#L71) · [초안 삭제 범위](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L27)
+
 일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. 홈 위젯은 회원이 지정한 본인 메모 최대 3개의 순서를 사용합니다. `ids: null`은 자동 선택, `ids: []`는 선택 항목 없음입니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
 
 ### 가계부 메모 초안 준비 요청 DTO

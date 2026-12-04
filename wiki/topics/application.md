@@ -16,6 +16,8 @@ ZIP의 프론트엔드는 React·TypeScript·Vite로 구성됩니다. 실제 서
 
 ## 시스템 구성
 
+내부 상태·지표 경로는 별도 관리 포트에서만 수집기 인증을 받습니다. 일반 API 포트의 `/actuator` 경로는 접근을 거부합니다. [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시)
+
 2026-11-29 로컬 `backend`의 `55e4d47` 기준입니다. 운영 구성에서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공합니다. 백엔드는 한 인스턴스로 운영하는 것을 전제로 합니다. 예약 작업 3개는 백엔드 프로세스에서 실행되며, 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. 지도 타일과 기본 주소 검색·날씨는 브라우저에서 호출합니다. 서버의 수기 신고서 인식은 OCR.space를 사용합니다. 배포 방식과 팀 DB 적용 상태는 [구현·검증 현황](project-status.md)에서 확인합니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [프론트 운영 빌드](../../frontend/README.md#운영-빌드) · [DB 관계도](../../db/README.md#관계도-erd) · [문서 인식 흐름](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 ```mermaid
@@ -185,7 +187,7 @@ flowchart LR
 | `GET /api/me/settings` | 월세·계약 기간·알림 설정·집 주소·동네를 반환합니다. 내 집 화면은 `GET /api/me/home-info`의 `settings`를 통해 같은 서버 읽기 로직을 사용합니다. HTTP 경로를 통합해도 이 내부 읽기 기능은 내 집 정보에 필요합니다. [생활 설정 읽기](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L24) · [내 집 정보의 공통 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L189) |
 | `PUT /api/me/settings` | 월세·납부일·계약월·`notiOn`을 함께 받고 선택한 주소·동네를 저장할 수 있습니다. 주거 화면은 전용 API를 사용하며 내 집 정보 저장은 기존 DB의 `noti_on`을 유지합니다. 화면의 알림 스위치는 브라우저 설정을 바꾸고 서버 월세 알림은 DB 값을 읽으므로, 이 경로를 통합할 때 서버 알림 설정과 주소·동네 편집의 저장 경로를 확인해야 합니다. [생활 설정 API](../../frontend/API.md#설정) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L87) · [알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx#L294) · [월세 알림](../../backend/src/main/java/com/zip/backend/notification/RentReminderService.java#L45) · [Postman](../../backend/postman/life-settings.postman_collection.json) |
 
-`GET /api/files/content/{key}`는 응답에 담긴 URL로 브라우저가 사진을 불러올 때 사용합니다. OAuth 로그인 시작과 `/login/oauth2/code/{provider}` 콜백은 Spring Security에서 처리합니다. [파일 URL 생성](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java#L135) · [리뷰 사진 표시](../../frontend/src/features/map/components/PlaceReviews.tsx#L233) · [OAuth 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java#L99) · [소셜 콜백 배포 안내](../../backend/README.md#운영-배포-설정)
+`GET /api/files/content/{key}`는 응답에 담긴 URL로 브라우저가 사진을 불러올 때 사용합니다. OAuth 로그인 시작과 `/login/oauth2/code/{provider}` 콜백은 Spring Security에서 처리합니다. [파일 URL 생성](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java#L135) · [리뷰 사진 표시](../../frontend/src/features/map/components/PlaceReviews.tsx#L233) · [OAuth 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java#L101) · [소셜 콜백 배포 안내](../../backend/README.md#운영-배포-설정)
 
 ### 적용 시 확인할 작업 단위
 
@@ -249,7 +251,7 @@ flowchart LR
 
 시작 화면은 `LazyMotion`(`domAnimation`, `strict`)으로 감싸고 섹션들은 `motion.*` 대신 `m.*`를 씁니다. 나타나기·스크롤 연출·사라지기만 받아 시작 화면 JS가 182KB → 136KB로 줄었습니다. `strict`라서 이 화면 안에서 `motion.div`를 쓰면 바로 오류가 납니다. `layout`·`drag`가 필요해지면 `domMax`로 바꿉니다. [시작 화면](../../frontend/src/pages/start/StartPage.tsx) · [섹션](../../frontend/src/features/brand/components)
 
-같은 날 가짜 API 모드의 첫 주거 설문도 서버 모드와 맞췄습니다. 인증 API에 가짜 모드 전용 `finishOnboarding`을 두어, 설문을 저장하거나 건너뛸 때만 "처음 로그인 아님"을 저장합니다([인증 API 타입](../../frontend/src/features/auth/types.ts)). 오래된 데이터 정리 예약 작업은 실패하면 스택까지 로그에 남깁니다([정리 예약 작업](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)).
+같은 날 가짜 API 모드의 첫 주거 설문도 서버 모드와 맞췄습니다. 인증 API에 가짜 모드 전용 `finishOnboarding`을 두어, 설문을 저장하거나 건너뛸 때만 "처음 로그인 아님"을 저장합니다([인증 API 타입](../../frontend/src/features/auth/types.ts)). 오래된 데이터 정리 예약 작업은 실패하면 스택까지 로그에 남깁니다([정리 예약 작업](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)). 2026-12-04부터 실행 결과는 [예약 작업 지표](project-status.md#백엔드-운영-감시-적용-순서)에서도 확인할 수 있습니다.
 
 ### 브랜드 표면 (마이페이지 일정 · 메모 · 가계부)
 

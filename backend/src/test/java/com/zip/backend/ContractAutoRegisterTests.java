@@ -3,6 +3,8 @@ package com.zip.backend;
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.bills.*;
 import com.zip.backend.common.ApiException;
+import com.zip.backend.maintenance.ScheduledJobMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -42,7 +44,11 @@ class ContractAutoRegisterTests {
         assertEquals(List.of(1L),repository.autoCandidates("Asia/Seoul",month));
         assertEquals(List.of(),repository.autoCandidates("America/Los_Angeles",month));
 
-        new ContractExpenseScheduler(repository,at(instant.toString()),Clock.fixed(instant,ZoneOffset.UTC)).registerCurrentMonths();
+        var clock = Clock.fixed(instant, ZoneOffset.UTC);
+        var registry = new SimpleMeterRegistry();
+        new ContractExpenseScheduler(repository, at(instant.toString()), clock, new ScheduledJobMetrics(registry, clock))
+            .registerCurrentMonths();
+        registry.close();
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM rent_payments WHERE user_id=1 AND period_ym='2026-11'",Integer.class));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments WHERE bill_item_id=20 AND period_ym='2026-11'",Integer.class));
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM rent_payments WHERE user_id=3",Integer.class));
