@@ -93,6 +93,133 @@
 
 이 조건에서 두 후보는 순위를 일부 개선했고 현행의 p95가 가장 낮았습니다. 운영 반영 판단에는 실제 검색어 분포를 반영한 품질 평가와 운영 규모의 부하 검증이 남아 있습니다. 시제품에서는 삭제·숨김 인덱스 지연을 재현했습니다. 지속적인 인덱스 동기화와 장애 시 MySQL 대체는 후속 검증 대상입니다.
 
+### 2026-12-05 검색 재검증과 도입 판단
+
+`593353f` 기반 작업 트리의 Spring API와 격리 MySQL 9.6.0에서 독립 30개와 복합어 공백 별도 10개를 재실행했습니다. 독립 평가의 관련도순은 적합한 글이 있는 18개에서 1위 0개, 상위 5개 13개, 결과가 있으나 적합한 글을 놓친 검색 5개였습니다. 별도 사례는 1위 4/5, 상위 5개 5/5를 유지했고, 독립 평가의 올바른 교정 제안도 4/8로 유지됐습니다. API 요청 369회에서 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건이었고, 정렬 생략은 120개 조합에서 관련도순과 일치했습니다. H2 커뮤니티 통합 테스트 26개와 인기 검색어 단위 테스트 4개도 통과했습니다. [독립 평가 사례](../../db/tests/community-search/independent-v1.json) · [복합어 공백 비교 기준](../../db/tests/community-search/multiword-spacing-results-v1.json) · [재실행 코드](../../db/tests/community-search/run.cjs)
+
+운영 도입은 보류하고 최신 MySQL 관련도순을 기준으로 게시글 검색 시제품을 비교하는 편을 제안합니다. 우선 `단수 언제 끝나요`와 `급수 중단 종료 공지`처럼 표현이 달라 후보가 빠지는 사례와 적합 글이 잡담 뒤에 놓이는 사례를 분리해 채점합니다. Nori의 형태소 분석과 사용자 사전, BM25와 제목·구문 가중치에 더해 여러 단어로 된 동의어는 검색 규칙을 별도로 관리합니다. 현재 MySQL에 제한적인 표현 보완을 추가하는 방식과 `FULLTEXT`·`ngram`도 함께 비교하고, `쌀`처럼 짧은 검색어와 기호가 포함된 검색어를 회귀에 넣습니다. [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer) · [순위 점수](https://www.elastic.co/docs/solutions/search/ranking) · [여러 단어 동의어 규칙](https://www.elastic.co/docs/reference/text-analysis/analysis-synonym-graph-tokenfilter) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html)
+
+새 비교에서는 `regionId`를 지정한 둘러보기와 서식 표시 줄을 제외한 본문을 포함합니다. 엔진별 상위 적중·누락과 MySQL 재조회를 포함한 HTTP API p95를 같은 데이터와 부하에서 비교합니다. 품질 개선으로 얻는 이점과 추가 인덱스 운영 비용을 판단하기 전에 성능 목표를 정하고, 색인 반영이 지연돼도 범위 밖·숨김·삭제 글 반환이 0건인지와 장애 시 대체 경로를 확인합니다. 2026-11-25의 엔진 비교와 11-27의 띄어쓰기 성능 수치는 데이터와 코드가 다른 실험입니다. 재검증에서 남긴 최신 코드의 부하와 검색 후보 비교는 [후속 실험](#표현-차이와-순위를-고정한-검색-엔진-비교)에서 확인합니다. [현재 검색 경로](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L144) · [동네 선택과 공개 게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L72) · [색인 반영 시점](https://www.elastic.co/docs/manage-data/data-store/near-real-time-search)
+
+### 표현 차이와 순위를 고정한 검색 엔진 비교
+
+2026-12-05 · `593353f`의 동네 게시글 검색 API를 기준으로 실행했습니다. 검색 호출 전에 검색어 30개와 검색 의도·동네·카테고리·적합 글·부분 적합 글·게시 시각을 고정했습니다. 조사·활용·띄어쓰기 6개, 다른 표현 6개, 기대 글이 더 오래되거나 더 최신인 순위 사례 각 5개, 한 글자·기호·서식·검색 결과 없음 등을 포함한 대조 8개입니다. 30개 중 완전히 적합한 글이 있는 검색은 26개입니다. 상위 5개는 적합 2점, 부분 적합 1점, 그 외 0점으로 채점합니다. [사전 고정 사례와 부하](../../db/tests/community-search/engine-comparison-v1.json)
+
+품질 채점 전에 범위 대조표의 `near`에 우리 동네에서 이웃 동네로 이동한 게시글 406을 추가했습니다. 이동한 이후에도 `near`에 속합니다. 이 ID 한 곳을 원래대로 되돌린 파일의 SHA-256은 최초 고정본 `d93a1f83914b2c4c525c97af3cf5601b53c8f883a96ef2e1c0ef8f44fd73bd09`와 같습니다. [동네 범위 계약](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L72)
+
+- 현행 MySQL은 기본 관련도순의 `LIKE` 경로를 사용했습니다. MySQL `ngram`은 서식 줄을 제외한 본문과 제목을 보조 테이블에 두고, 토큰 크기 2 및 기본 불용어의 `FULLTEXT` 자연어 모드로 조회했습니다. Elasticsearch는 기본 Nori와 `combined_fields`의 제목 가중치 3 및 분석된 단어의 AND 조건을 사용했습니다. Nori에 동의어와 사용자 사전은 설정하지 않았습니다. Elasticsearch 후보의 현재 동네·카테고리·공개 상태를 MySQL에서 확인하고, 통과한 글의 제목과 본문도 MySQL에서 가져옵니다. [현행 검색 경로](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L144) · [실험용 조회 코드](../../db/tests/community-search/engine-comparison-repository.java.txt) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer) · [필드 통합 쿼리](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-combined-fields-query)
+- Windows에서 JDK 17 `JAVA_HOME`을 설정하고 백엔드 `bootJar`를 만든 뒤 `node db/tests/community-search/compare-engines.cjs`로 재실행합니다. MySQL 설치 위치가 다르면 `ZIP_SEARCH_MYSQL_HOME`, Nori가 설치된 Elasticsearch 디렉터리 위치가 다르면 `ZIP_SEARCH_ES_HOME`, 비교할 JAR 경로가 다르면 `ZIP_SEARCH_JAR`로 지정합니다. 실행기는 고정 사례의 SHA-256을 확인한 후 로컬 전용 포트에서 각 서비스를 실행하고 `db/private/engine-comparison-*`에 전체 결과를 씁니다. [재실행 코드](../../db/tests/community-search/compare-engines.cjs)
+
+#### 품질과 순위
+
+| 검색 품질 | 현행 MySQL | MySQL ngram | Elasticsearch Nori |
+| --- | ---: | ---: | ---: |
+| 전체 1위 적중 | 5/26 | 8/26 | 8/26 |
+| 전체 상위 5개 적중 | 17/26 | 22/26 | 19/26 |
+| nDCG@5 | 0.6448 | 0.7685 | 0.7019 |
+| 조사·활용·띄어쓰기 상위 5개 | 3/6 | 6/6 | 5/6 |
+| 다른 표현 상위 5개 | 0/6 | 3/6 | 0/6 |
+| 정답 글이 오래된 순위 사례 1위 | 0/5 | 2/5 | 3/5 |
+| 정답 글이 최신인 순위 사례 1위 | 2/5 | 2/5 | 1/5 |
+| 답이 없는 검색의 오탐 | 0/4 | 1/4 | 0/4 |
+
+방식별 검색 결과 ID, 1위와 상위 5개 적중, 주요 검색어의 Nori 분석 토큰을 결과 파일에 보관했습니다. [검색어별 결과와 지표](../../db/tests/community-search/engine-comparison-results-v1.json)
+
+`줄눈 보수 순서`와 `작은도서관 회원 등록`의 오래된 적합 글은 모두 현행 2위에서 두 후보의 1위로 올랐습니다. Nori에서 `음식물 카드 분실`도 2위에서 1위로 올랐고, 적합 글이 최신인 `이불 수거 신청`은 1위에서 2위로 내려갔습니다. Nori는 `벽지를 말리는 방법`과 `쓰고 남은 실리콘 보관`에서 누락을 줄였고, 다른 표현으로 적은 여섯 사례에서는 적합 글을 반환하지 못했습니다.
+
+`ngram`은 `아이 의자 빌리는 곳`, `현관 열쇠 복사 가격`, `세면대 물이 안 내려가요`의 적합 글을 2위에 올렸습니다. `쌀`에서는 결과가 0건이었습니다. `우주선 정비 자격증`에서는 `정비`나 `자격증` 일부가 겹치는 생활 게시글 두 건을 반환했습니다. Nori는 `A_7%`를 `a`와 `7`로 분석했고, 정확한 쿠폰 글 앞에 일반 관람번호 글을 놓았습니다. 세 방식 모두 서식 줄만 일치하는 `가운데 크게`를 반환하지 않았고, 실제로 쓴 `[사진 한 장]`은 1위로 반환했습니다. [ngram 토큰과 자연어 검색](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [Nori 구두점 처리](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer)
+
+#### 동네·공개 범위와 더 보기
+
+작성자의 삭제와 운영자의 신고 숨김은 실제 API로 반영했습니다. 동네·카테고리 변경은 격리 DB에 적용하고 Elasticsearch 색인은 이전 상태로 유지했습니다. MySQL 재조회는 색인에 남은 숨김·삭제·이전 지역·이전 카테고리 후보를 걸렀습니다. 색인의 지역 조건 때문에 새 동네의 단독 범위에서 이동한 공개 글 한 건이 일시적으로 빠졌고, 색인 갱신 후 해당 글을 확인했습니다.
+
+별도의 검색은 처음 Elasticsearch 후보 64건이 모두 숨김 상태이며 공개 글은 21건인 조건입니다. 세 방식에서 첫 페이지 20건과 다음 페이지 1건을 중복 없이 반환했고, 이후 페이지는 0건이었습니다. Elasticsearch에서 MySQL이 걸러낸 후보 뒤를 이어 조회하고 **공개 글 기준**으로 `hasNext`를 계산하는 경로를 검증했습니다. 품질 90건, 범위 28건, 부하 준비 576건과 측정 6,912건에서 지역 범위 밖·다른 카테고리·숨김·삭제 글 반환은 총 0건입니다. [검증 코드](../../db/tests/community-search/compare-engines.cjs) · [범위 확인 결과](../../db/tests/community-search/engine-comparison-results-v1.json)
+
+#### 같은 부하의 API 응답 시간
+
+Windows 단일 호스트에서 MySQL 9.6.0과 Elasticsearch·Nori 9.5.7에 합성 게시글 10,153건을 준비했습니다. 9,000건은 결과가 많은 네 검색어에 분산했습니다. 동시 요청 4개, 방식·조건별 준비 24회, 측정 288회를 사용했고 여섯 라운드에서 방식의 실행 순서를 바꿨습니다. 로그인 요청은 별도로 처리했고 측정에는 실제 `/api/posts` 응답, Nori의 인덱스 왕복 및 MySQL 검증·본문 조회가 포함됩니다. 표는 p95의 밀리초 값입니다. 측정 6,912건의 오류는 0건입니다. [고정 부하 조건](../../db/tests/community-search/engine-comparison-v1.json) · [p50·p95·p99와 페이지 크기](../../db/tests/community-search/engine-comparison-results-v1.json)
+
+| API 조건 | 현행 MySQL | MySQL ngram | Elasticsearch Nori |
+| --- | ---: | ---: | ---: |
+| 결과가 많은 `here` 첫 페이지 | 48.97 | 52.57 | 33.02 |
+| 결과가 많은 `here` 더 보기 | 44.52 | 46.48 | 25.29 |
+| 결과가 많은 `near` 첫 페이지 | 88.73 | 55.32 | 19.85 |
+| 결과가 많은 `near` 더 보기 | 76.64 | 52.94 | 19.90 |
+| 결과가 많은 `all` 첫 페이지 | 98.72 | 62.44 | 16.96 |
+| 결과가 많은 `all` 더 보기 | 96.62 | 61.29 | 16.82 |
+| 결과가 적은 `all` 첫 페이지 | 89.56 | 8.70 | 12.77 |
+| 결과가 없는 `all` 첫 페이지 | 88.12 | 6.93 | 9.43 |
+
+현행을 운영 기준으로 유지하고, 넓은 범위 검색의 지연이 우선 문제일 때 Nori 시제품을 다음 후보로 검토합니다. 결과가 많은 여섯 조건에서 Nori의 p95가 가장 낮았고 `all` 첫 페이지는 현행 대비 약 83% 줄었습니다. `ngram`은 상위 5개 적중이 가장 높고 결과가 적거나 없는 두 조건에서 가장 빨랐습니다. 한 글자 누락과 관련 없는 결과가 재현됐고 `here`의 p95는 현행보다 높았습니다. 다른 표현 누락은 `빌리다`와 `대여` 같은 제한된 표현 사전과 기호·한 글자의 원문 일치를 별도 검증할 필요가 있습니다. 새로운 판정 사례를 먼저 고정한 뒤 품질을 다시 확인하고, 운영 규모와 검색·쓰기 혼합 부하에서 응답 시간 및 인덱스 갱신 지연·장애 시 MySQL 대체를 검증한 후 운영 전환을 판단합니다. 이번 결과는 단일 호스트의 읽기 부하에서 확인한 수치입니다. [결과와 실행 환경](../../db/tests/community-search/engine-comparison-results-v1.json)
+
+### 표현·기호·한 글자를 보완한 Nori 평가
+
+2026-12-05 · `593353f` 기준 Spring API, 격리 MySQL 9.6.0과 Elasticsearch·Nori 9.5.7에서 현행 MySQL 관련도순, 기본 Nori, 보완 Nori를 비교합니다. 앞선 평가의 누락을 바탕으로 만든 표현 확장 규칙과 새 평가의 검색어 31개, 기대 글·부분 적합 글·검색 의도·범위·게시 시각을 실행 전에 고정했습니다. 새 평가의 사례에는 규칙을 만든 검색어를 그대로 재사용하지 않았습니다. 같은 표현 관계의 새 사례 8개와 사전에 없는 표현 2개, 표현을 펼쳐도 결과가 없어야 하는 2개, 기호 9개, 한글 한 글자 6개, 일반 검색·본문 서식 대조 4개입니다. [사전 고정 규칙](../../db/tests/community-search/nori-refinement-rules-v1.json) · [새 고정 평가](../../db/tests/community-search/nori-refinement-holdout-v1.json)
+
+- 표현 확장은 세면대나 아기 의자처럼 지정한 문맥에서만 적용합니다. 원문과 변형문을 각각 동일한 Nori 제목·본문 검색에 넣고 두 점수 중 큰 값을 씁니다. 변형문의 가중치는 0.85이며, `주말`, `동문`, `심야` 같은 나머지 조건을 그대로 검색합니다. [표현 보완 규칙](../../db/tests/community-search/nori-refinement-rules-v1.json) · [Elasticsearch 필드 통합 쿼리](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-combined-fields-query)
+- 기호를 포함한 코드는 제목·본문에서 추출한 `keyword` 토큰과 대소문자 차이를 접어 정확히 비교합니다. `?`, `*`, `\`도 문자 그대로 비교하며 여러 단어와 함께 입력하면 코드와 남은 검색어를 모두 요구합니다. 한글 한 글자는 기존 Nori 후보를 유지하면서 원문에 단독으로 등장한 음절을 추가하고, 제목의 일치에 더 높은 점수를 줍니다. 본문 색인은 기존처럼 서식 표시 줄을 제외합니다. [보완 조회 코드](../../db/tests/community-search/nori-refinement-repository.java.txt) · [Elasticsearch keyword 필드](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/keyword)
+- 기존 비교와 같은 Windows·JDK 17 준비에서 `node db/tests/community-search/compare-engines.cjs --nori-refinement`로 재실행합니다. 실행기는 고정 파일의 SHA-256을 검사합니다. 후보는 격리 실행용으로 컴파일되며 이 평가는 운영 배포 및 부하 측정 범위와 별개입니다. [격리 실행과 채점 코드](../../db/tests/community-search/compare-engines.cjs)
+
+#### 새 고정 사례의 품질
+
+세 방식의 데이터는 동일한 합성 게시글 160건입니다. 이 중 62건은 품질 사례용이며 나머지는 공개 범위와 페이지 확인용입니다. 적합한 글이 있는 검색어는 24개, 결과가 없어야 하는 검색어는 7개입니다.
+
+| 품질 지표 | 현행 MySQL | 기본 Nori | 보완 Nori |
+| --- | ---: | ---: | ---: |
+| 적합 글 1위 | 6/24 | 5/24 | 15/24 |
+| 적합 글 상위 5개 | 14/24 | 12/24 | 22/24 |
+| nDCG@5 | 0.5707 | 0.4741 | 0.8647 |
+| 규칙에 포함된 표현의 상위 5개 | 0/8 | 0/8 | 8/8 |
+| 규칙에 없는 표현의 상위 5개 | 0/2 | 0/2 | 0/2 |
+| 기호 검색 적합 글 1위 | 4/6 | 0/6 | 6/6 |
+| 한 글자 검색 적합 글 상위 5개 | 5/5 | 4/5 | 5/5 |
+| 답이 없는 검색에서 글을 반환 | 1/7 | 3/7 | 0/7 |
+
+- `세면대 물이 안 내려가면`에서 배수관 점검 글은 기본 Nori에서 누락됐고 보완 후 1위입니다. 규칙에 포함된 새 사례 8개 중 4개는 적합 글이 1위, 4개는 단순 문의·후기 뒤의 2위였습니다. `헌 신발 가져가는 데`와 `곰팡이 냄새 잡는 법`에서는 문의 글만 나왔습니다. [검색별 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
+- `Q_4%`는 `Q_4%0`과 구분됐고, `R?5`와 `단축키 M*3`에서는 기호가 일치하는 글이 1위였습니다. 답이 없는 기호 검색 3개는 모두 0건입니다. `새`는 기본 Nori에서 0건이었고 보완 후 구조 안내가 2위에 들어왔습니다. 원문이 같은 ‘새 관리사무소’가 1위여서 한 글자의 뜻을 구분하는 문제는 남았습니다. 기본 Nori가 적합 글을 반환한 12개에서 첫 적합 글 순위는 유지되거나 올랐습니다. 일반 검색·서식 대조 4개의 반환 ID와 순서는 기본 Nori와 같습니다. [검색별 결과와 분석 토큰](../../db/tests/community-search/nori-refinement-results-v1.json)
+
+#### 공개 범위와 적용 판단
+
+품질 검색 93건과 범위·페이지 검색 35건에서 지역 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건입니다. 표현 확장, 기호 원문, 한 글자 원문의 세 경로에서 대조 글을 먼저 공개 상태로 반환한 뒤, 숨김·삭제를 반영하고 색인을 지연시켜 API에서 0건임을 확인했습니다. 64건의 오래된 후보를 걸러내고 공개 글 21건을 `20건 → 1건`으로 반환했습니다. 색인의 동네가 뒤처져 선택 범위에서 공개 글이 잠시 누락되는 현상은 기본 Nori와 보완 Nori에서 모두 재현됐습니다. 색인 갱신 후 해당 글을 확인했습니다. [공개 범위와 페이지 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
+
+첫 공개 범위 사전 확인에서 `현관용`이 검색어에서는 `관용`, 대조 글의 본문 문맥에서는 `현관`으로 분석됐습니다. 표현 확장 후보가 공개 상태에서 실제로 검색되는 대조를 만들기 위해 범위 대조 글의 제목에 확장 문구를 배치했습니다. 품질 채점 31개와 보완 규칙은 최초 고정본을 사용했습니다. [범위 대조 글 생성](../../db/tests/community-search/compare-engines.cjs)
+
+보완 Nori는 품질 검증을 이어갈 후보입니다. 일반 표현의 범위, 한 글자의 여러 의미, 문의보다 절차 안내를 우선하는 순위 기준은 새 사례로 추가 검증할 수 있습니다. 공개 범위 위반이 한 건이라도 나오면 전환을 보류합니다. 속도와 장애 시 동작은 [혼합 부하 후속 검증](#보완-nori-혼합-부하와-색인-지연장애-검증)에서 확인합니다. [비교 기준과 전체 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
+
+### 보완 Nori 혼합 부하와 색인 지연·장애 검증
+
+2026-12-05 · `593353f`의 Spring API와 Windows 단일 호스트의 격리 MySQL 9.6.0, Elasticsearch·Nori 9.5.7에서 실행했습니다. 합성 게시글 10,160건으로 시작해 읽기 작업자 4명과 쓰기 작업자 1명을 동시에 실행하고, 두 엔진의 순서를 교차한 4라운드에서 같은 검색·등록·수정·삭제 일정을 사용했습니다. 보완 Nori는 실험용 반영 작업자가 변경을 100ms 간격으로 모아 색인에 쓰고, 색인의 주기 갱신은 1초로 설정했습니다. Elasticsearch 검색에는 장애 주입용 로컬 프록시가 포함됩니다. [고정 부하와 장애 조건](../../db/tests/community-search/nori-mixed-workload-v1.json) · [실험 코드](../../db/tests/community-search/run-nori-mixed.cjs) · [색인 갱신 설정](https://www.elastic.co/docs/reference/elasticsearch/index-settings/index-modules)
+
+Windows에서 기존 비교와 같은 환경을 준비한 뒤 `node db/tests/community-search/compare-engines.cjs --nori-mixed`로 재실행합니다. 실험 시제품의 Elasticsearch 후보 조회에는 후보 페이지 전체에 걸친 300ms 예산을 설정했습니다. 연결 오류, 타임아웃, HTTP 오류, 불완전한 검색 응답이 발생하면 현행 MySQL 관련도순에서 해당 페이지를 다시 읽습니다. Spring API 전체 응답에는 MySQL 대체 처리 시간도 포함됩니다. [재실행 코드](../../db/tests/community-search/compare-engines.cjs) · [실험용 조회와 대체 처리](../../db/tests/community-search/engine-comparison-repository.java.txt) · [Java HTTP 비동기 응답](https://docs.oracle.com/en/java/javase/17/docs/api/java.net.http/java/net/http/HttpClient.html)
+
+#### 혼합 부하의 API 응답 시간
+
+방식별 검색 1,152건과 등록·수정·삭제 각 48건을 측정했습니다. 아래 수치는 HTTP API 왕복의 밀리초입니다. 두 방식 모두 측정 중 API 오류와 MySQL 대체가 0건입니다. 사전 실행에서는 Nori 초기 준비 요청이 300ms를 넘겨 MySQL로 대체됐습니다. 준비 구간에서도 대체 횟수를 기록하도록 바꿔 재실행했고, 아래에 사용한 실행의 준비 구간에서는 두 방식 모두 48건에서 오류나 대체가 없었습니다. [라운드별·조건별 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+| 측정 항목 | 현행 MySQL 관련도순 | 보완 Nori |
+| --- | ---: | ---: |
+| 전체 검색 p50 / p95 / p99 | 34.69 / 68.07 / 75.98 | 10.74 / 17.41 / 21.61 |
+| 공통 다건 검색 `here` 첫 페이지 / 더 보기 p95 | 37.57 / 37.17 | 18.48 / 18.30 |
+| 공통 다건 검색 `near` 첫 페이지 / 더 보기 p95 | 68.17 / 64.74 | 18.73 / 19.25 |
+| 공통 다건 검색 `all` 첫 페이지 / 더 보기 p95 | 82.40 / 75.88 | 17.42 / 16.57 |
+| 글 등록 / 수정 / 삭제 p95 | 20.96 / 21.67 / 16.00 | 72.86 / 16.68 / 12.86 |
+
+전체 검색 p95는 약 74% 낮았습니다. 고정 표현 확장 두 사례와 기호 `Q_4%`는 현행 MySQL의 p95가 더 낮았고, 공통 `here` 검색의 p99도 현행이 더 낮았습니다. 두 모드에서 각각 333건·685건의 검색 요청이 실제 쓰기 요청과 시간상 겹쳤습니다. 등록 p95는 보완 Nori를 뒤에 실행한 두 라운드에서만 높았으며, 등록은 색인 갱신을 기다리지 않습니다. 등록 지연의 원인과 운영 부하에서의 재현 여부는 확인이 남았습니다. [측정 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+#### 색인 지연과 공개 범위
+
+마지막 MySQL 변경 응답 후 색인 전송을 1.2초 보류하고, 전송 뒤에는 주기 갱신을 사용했습니다. 다섯 번의 반복에서 MySQL은 첫 확인 요청부터 등록·제목 수정·동네 이동을 모두 검색했습니다. Nori가 처음 반환한 시간의 중앙값은 각각 1.95초·1.94초·1.82초였습니다. 이 시간에는 의도적으로 넣은 지연이 포함됩니다. 동네 이동은 격리 DB에서 지역값을 변경했고, 숨김·삭제는 실제 신고 처리·글 삭제 API를 사용했습니다. [변경별 확인 시간](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+수정 전 `도토리 출입증`으로 검색하면 다섯 번 모두 예전 색인 후보가 선택돼 수정된 `단풍 출입증` 글이 반환됐습니다. 색인 갱신 후에는 수정 전 검색어에서 빠졌습니다. 현재 동네·카테고리·공개 상태는 MySQL 재조회로 검증하지만, 후보의 본문·제목 버전까지 비교하는 경로는 아직 필요합니다. 혼합 부하·지연·장애 검증을 포함한 검색 API 2,671건에서 지역 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건입니다. [실험용 후보 재조회](../../db/tests/community-search/engine-comparison-repository.java.txt) · [지연·범위 근거](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+#### 장애 시 MySQL 대체와 복구
+
+로컬 프록시에서 HTTP 503, 연결 재설정, 헤더 전 대기, 본문 전송 중 대기, 일부 샤드 실패, 다음 후보 배치에서의 대기의 여섯 조건을 주입했습니다. 24건 모두 HTTP 200으로 해당 MySQL 페이지 전체와 같은 응답을 반환했습니다. 타임아웃 조건의 최장 API 응답은 363.18ms였습니다. 첫 후보 64건에 공개 글 5건과 숨김 글 59건을 섞어도 다음 배치 장애 시 현재 MySQL에서 전체 페이지를 다시 읽어 20건·1건·0건과 `hasNext`를 올바르게 반환했습니다. Nori 표현 확장으로만 찾던 사례 한 개는 MySQL 대체 중 결과가 없었고, 연결 복구 직후 다시 반환됐습니다. [장애별 시간·페이지·대체 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+색인 쓰기에 503을 두 번 주입한 동안 격리 작업자가 신규 등록, 같은 글의 최종 수정, 삭제를 보관했습니다. 재시도 후 신규·최종 수정 글이 검색됐고 이전 버전은 검색되지 않았으며 삭제된 색인 문서는 404였습니다. 이 결과는 실행 중인 실험용 메모리 대기열이 재시도한 범위입니다. 프로세스 재기동 뒤에도 남는 변경 기록, 운영과 유사한 지속 장애 부하에서의 MySQL 대체 용량, 등록 응답 지연, 수정 전 색인 후보 제어를 확인할 때까지 운영 검색은 MySQL 관련도순을 유지하는 편이 적합합니다. [재시도 검증 코드](../../db/tests/community-search/run-nori-mixed.cjs) · [복구 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+기존 `--nori-refinement` 평가도 다시 실행해 고정 검색어 31개의 반환 ID·순서·점수와 공개 범위·페이지 결과가 기존 기록과 동일함을 확인했습니다. [기존 평가 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
+
 ### 최신순과 제목 일치 우선 정렬 비교
 
 2026-11-26 로컬 실행 · `8f2c998` 작업 트리 · 격리 MySQL 9.6.0과 Spring HTTP API. 두 방식 모두 기존 제목·본문 `LIKE`와 공개 상태·지역·카테고리 조건을 사용했습니다. 시제품은 검색어가 제목에 연속으로 포함된 글을 먼저 배치하고, 각 그룹에서 작성 시각과 ID 내림차순을 유지했습니다. [현행 검색 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L115) · [LIKE 검색어 이스케이프](../../backend/src/main/java/com/zip/backend/common/Sql.java#L25)

@@ -1,0 +1,133 @@
+    private static final java.net.http.HttpClient COMPARISON_HTTP = java.net.http.HttpClient.newBuilder()
+        .connectTimeout(java.time.Duration.ofSeconds(4)).build();
+    private static final tools.jackson.databind.json.JsonMapper COMPARISON_JSON =
+        tools.jackson.databind.json.JsonMapper.builder().build();
+    private static final long COMPARISON_BUDGET_MS = Long.getLong("zip.search.comparison.budget-ms", 0);
+
+    private static final class ComparisonUnavailable extends IllegalStateException {
+        ComparisonUnavailable(String reason, Throwable cause) { super(reason, cause); }
+    }
+
+    private static String comparisonMode() {
+        var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attributes instanceof org.springframework.web.context.request.ServletRequestAttributes request) {
+            return request.getRequest().getHeader("X-Zip-Search-Experiment");
+        }
+        return null;
+    }
+
+    private List<PostRow> comparisonPosts(String mode, long viewerId, List<Long> regions, String category,
+        String keyword, int limit, int offset) {
+        var sql = new StringBuilder(POST_SQL);
+        if ("ngram".equals(mode)) sql.append(" JOIN search_benchmark_text s ON s.post_id = p.id");
+        sql.append(" WHERE p.status = 'VISIBLE'");
+        var args = new ArrayList<Object>(List.of(viewerId, viewerId));
+        if (regions != null) {
+            sql.append(" AND p.region_id IN (").append(Sql.marks(regions)).append(")");
+            args.addAll(regions);
+        }
+        if (category != null) {
+            sql.append(" AND p.category = ?");
+            args.add(category);
+        }
+        if ("ngram".equals(mode)) {
+            var score = "MATCH(s.title, s.body) AGAINST (? IN NATURAL LANGUAGE MODE)";
+            sql.append(" AND ").append(score).append(" > 0 ORDER BY ").append(score)
+                .append(" DESC, p.created_at DESC, p.id DESC LIMIT ? OFFSET ?");
+            args.addAll(List.of(keyword, keyword, limit, offset));
+            return jdbc.query(sql.toString(), CommunityRepository::post, args.toArray());
+        }
+
+        var filter = new ArrayList<Map<String, Object>>();
+        if (regions != null) filter.add(Map.of("terms", Map.of("region_id", regions)));
+        if (category != null) filter.add(Map.of("term", Map.of("category", category)));
+        var match = "nori-refined".equals(mode) ? refinedNori(keyword) : combinedNori(keyword, 1);
+        var query = new LinkedHashMap<String, Object>();
+        query.put("query", Map.of("bool", Map.of("must", match, "filter", filter)));
+        int batch = 64;
+        query.put("size", batch);
+        query.put("_source", false);
+        query.put("track_total_hits", false);
+        query.put("sort", List.of("_score", Map.of("created_at", "desc"), Map.of("post_id", "desc")));
+
+        var page = new ArrayList<PostRow>();
+        int visible = 0;
+        String hydrate = sql + " AND p.id IN (";
+        long deadline = COMPARISON_BUDGET_MS > 0
+            ? System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(COMPARISON_BUDGET_MS) : 0;
+        while (page.size() < limit) {
+            var hits = comparisonHits(query, deadline);
+            if (hits.isEmpty()) break;
+            var ids = new ArrayList<Long>();
+            for (var hit : hits) ids.add(Long.valueOf(hit.path("_id").asString()));
+            var hydrateArgs = new ArrayList<>(args);
+            hydrateArgs.addAll(ids);
+            var found = jdbc.query(hydrate + Sql.marks(ids) + ")", CommunityRepository::post, hydrateArgs.toArray())
+                .stream().collect(Collectors.toMap(PostRow::id, row -> row));
+            for (Long id : ids) {
+                var post = found.get(id);
+                if (post != null && visible++ >= offset) page.add(post);
+                if (page.size() == limit) break;
+            }
+            if (ids.size() < batch) break;
+            query.put("search_after", hits.get(hits.size() - 1).path("sort"));
+        }
+        return page;
+    }
+
+    private static Map<String, Object> combinedNori(String keyword, double boost) {
+        return Map.of("combined_fields", Map.of("query", keyword, "fields", List.of("title^3", "body"), "operator", "and", "boost", boost));
+    }
+
+    private static tools.jackson.databind.JsonNode comparisonHits(Map<String, Object> query, long deadline) {
+        try {
+            var uri = java.net.URI.create(System.getProperty("zip.search.comparison.url") + "/posts-comparison/_search");
+            long remaining = deadline == 0 ? java.util.concurrent.TimeUnit.SECONDS.toNanos(4) : deadline - System.nanoTime();
+            if (remaining <= 0) throw new ComparisonUnavailable("timeout", null);
+            var request = java.net.http.HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofNanos(remaining))
+                .header("Content-Type", "application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(COMPARISON_JSON.writeValueAsString(query))).build();
+            var handler = java.net.http.HttpResponse.BodyHandlers.ofString();
+            var response = deadline == 0 ? COMPARISON_HTTP.send(request, handler) : comparisonResponse(request, handler, deadline);
+            if (response.statusCode() != 200) throw new ComparisonUnavailable("http-" + response.statusCode(), null);
+            var data = COMPARISON_JSON.readTree(response.body());
+            if (data == null || !data.path("timed_out").isBoolean() || data.path("timed_out").asBoolean()
+                || !data.path("_shards").path("failed").isIntegralNumber() || data.path("_shards").path("failed").asInt() != 0
+                || !data.path("hits").path("hits").isArray()) {
+                throw new ComparisonUnavailable("incomplete", null);
+            }
+            return data.path("hits").path("hits");
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Elasticsearch request interrupted", error);
+        } catch (java.net.http.HttpTimeoutException error) {
+            throw new ComparisonUnavailable("timeout", error);
+        } catch (java.io.IOException error) {
+            throw new ComparisonUnavailable("io", error);
+        }
+    }
+
+    private static java.net.http.HttpResponse<String> comparisonResponse(java.net.http.HttpRequest request,
+        java.net.http.HttpResponse.BodyHandler<String> handler, long deadline) throws InterruptedException {
+        var response = COMPARISON_HTTP.sendAsync(request, handler);
+        try {
+            return response.get(Math.max(1, deadline - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+        } catch (java.util.concurrent.TimeoutException error) {
+            response.cancel(true);
+            throw new ComparisonUnavailable("timeout", error);
+        } catch (java.util.concurrent.ExecutionException error) {
+            Throwable cause = error.getCause();
+            throw new ComparisonUnavailable(cause instanceof java.net.http.HttpTimeoutException ? "timeout" : "io", cause);
+        } catch (InterruptedException error) {
+            response.cancel(true);
+            throw error;
+        }
+    }
+
+    private static void markComparisonFallback(ComparisonUnavailable failure) {
+        var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attributes instanceof org.springframework.web.context.request.ServletRequestAttributes request
+            && request.getResponse() != null) {
+            request.getResponse().setHeader("X-Zip-Search-Fallback", failure.getMessage());
+        }
+    }

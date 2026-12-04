@@ -1,0 +1,34 @@
+{
+  "version": "nori-mixed-workload-v1",
+  "frozenOn": "2026-12-05",
+  "roundOrders": [["like", "nori-refined"], ["nori-refined", "like"], ["nori-refined", "like"], ["like", "nori-refined"]],
+  "wavesPerRound": 12,
+  "warmupWavesPerMode": 2,
+  "searchWorkers": 4,
+  "readsPerScenarioPerWave": 2,
+  "syncPollMs": 100,
+  "indexRefreshInterval": "1s",
+  "upstreamBudgetMs": 300,
+  "faultHoldMs": 1500,
+  "faultProbesPerCase": 4,
+  "lagHoldMs": 1200,
+  "lagTrials": 5,
+  "lagPollMs": 50,
+  "commonScopes": ["here", "near", "all"],
+  "commonPages": [0, 1],
+  "specialQueries": [
+    ["wording-here", "A04"], ["wording-near", "A05"], ["symbol-here", "L01"],
+    ["symbol-near", "L02"], ["single-hangul-all", "H03"], ["no-match-all", "H06"]
+  ],
+  "delayedQueries": {
+    "created": "솔방울 우편함", "editedOld": "도토리 출입증", "editedNew": "단풍 출입증",
+    "moved": "노을 보관함", "hidden": "나비 우편함", "deleted": "참새 출입증"
+  },
+  "recoveryQueries": {
+    "new": "매듭 보관함", "firstEdit": "자갈 출입증", "latestEdit": "조약돌 출입증", "deleted": "구름 우편함"
+  },
+  "faults": {
+    "http-503": "http-503", "connection-reset": "io", "timeout-before-headers": "timeout",
+    "timeout-mid-body": "timeout", "partial-shards": "incomplete", "timeout-on-later-batch": "timeout"
+  }
+}

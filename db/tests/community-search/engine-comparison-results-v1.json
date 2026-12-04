@@ -1,0 +1,833 @@
+{
+  "fixture": "engine-comparison-v1",
+  "fixtureSha256": "9c850f20fc1eb11121d2db0e0616e8ec6b9a550b9fa065b0192fc3ee227501c5",
+  "gitBase": "593353f4959ecf20f83c8c4c1d543fd0ed02cfe7",
+  "jarSha256": "32eeed1d44a1290019e5511429566fe5799dbb349730b30edb3e37638f302242",
+  "environment": {
+    "platform": "win32",
+    "logicalProcessors": 16,
+    "mysql": "9.6.0",
+    "tokenSize": 2,
+    "stopwordEnabled": true,
+    "mysqlBufferPoolMiB": 128,
+    "elasticsearch": "9.5.7",
+    "elasticHeapMiB": 512,
+    "noriPlugin": "9.5.7",
+    "elasticPrimaryStoreBytes": 978742
+  },
+  "runnerSha256": "080a27a9baccb660ad9d387a163cefebb0d6c34cda4a4092c7c8765e0c4b69db",
+  "adapterSha256": "1ac435a7425d848d3c4cbe875a8b409e0c2078364fb5d4278cbd8a61c7446c43",
+  "engineSettings": {
+    "like": "현재 MySQL 관련도순",
+    "ngram": {
+      "tokenSize": 2,
+      "mode": "NATURAL LANGUAGE MODE",
+      "stopwords": "MySQL defaults"
+    },
+    "nori": {
+      "analyzer": "nori",
+      "query": "combined_fields",
+      "fields": [
+        "title^3",
+        "body"
+      ],
+      "operator": "and",
+      "synonyms": false,
+      "userDictionary": false
+    },
+    "candidateTieBreak": [
+      "created_at DESC",
+      "id DESC"
+    ]
+  },
+  "posts": 10153,
+  "quality": {
+    "total": {
+      "like": {
+        "positive": 26,
+        "negative": 4,
+        "hitAt1": 5,
+        "hitAt5": 17,
+        "ndcgAt5": 0.6448,
+        "positiveEmpty": 1,
+        "positiveNoRelevantReturned": 9,
+        "negativeNonEmpty": 0
+      },
+      "ngram": {
+        "positive": 26,
+        "negative": 4,
+        "hitAt1": 8,
+        "hitAt5": 22,
+        "ndcgAt5": 0.7685,
+        "positiveEmpty": 1,
+        "positiveNoRelevantReturned": 4,
+        "negativeNonEmpty": 1
+      },
+      "nori": {
+        "positive": 26,
+        "negative": 4,
+        "hitAt1": 8,
+        "hitAt5": 19,
+        "ndcgAt5": 0.7019,
+        "positiveEmpty": 1,
+        "positiveNoRelevantReturned": 7,
+        "negativeNonEmpty": 0
+      }
+    },
+    "form-spacing": {
+      "like": {
+        "positive": 6,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 3,
+        "ndcgAt5": 0.5361,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 3,
+        "negativeNonEmpty": 0
+      },
+      "ngram": {
+        "positive": 6,
+        "negative": 0,
+        "hitAt1": 2,
+        "hitAt5": 6,
+        "ndcgAt5": 0.8645,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 6,
+        "negative": 0,
+        "hitAt1": 2,
+        "hitAt5": 5,
+        "ndcgAt5": 0.7776,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 1,
+        "negativeNonEmpty": 0
+      }
+    },
+    "alternate-wording": {
+      "like": {
+        "positive": 6,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": 0.2295,
+        "positiveEmpty": 1,
+        "positiveNoRelevantReturned": 6,
+        "negativeNonEmpty": 0
+      },
+      "ngram": {
+        "positive": 6,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 3,
+        "ndcgAt5": 0.5361,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 3,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 6,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": 0.2295,
+        "positiveEmpty": 1,
+        "positiveNoRelevantReturned": 6,
+        "negativeNonEmpty": 0
+      }
+    },
+    "ranking-older": {
+      "like": {
+        "positive": 5,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 5,
+        "ndcgAt5": 0.7967,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "ngram": {
+        "positive": 5,
+        "negative": 0,
+        "hitAt1": 2,
+        "hitAt5": 5,
+        "ndcgAt5": 0.878,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 5,
+        "negative": 0,
+        "hitAt1": 3,
+        "hitAt5": 5,
+        "ndcgAt5": 0.9187,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      }
+    },
+    "ranking-newer": {
+      "like": {
+        "positive": 5,
+        "negative": 0,
+        "hitAt1": 2,
+        "hitAt5": 5,
+        "ndcgAt5": 0.878,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "ngram": {
+        "positive": 5,
+        "negative": 0,
+        "hitAt1": 2,
+        "hitAt5": 5,
+        "ndcgAt5": 0.878,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 5,
+        "negative": 0,
+        "hitAt1": 1,
+        "hitAt5": 5,
+        "ndcgAt5": 0.8374,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      }
+    },
+    "control": {
+      "like": {
+        "positive": 4,
+        "negative": 4,
+        "hitAt1": 3,
+        "hitAt5": 4,
+        "ndcgAt5": 0.9492,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "ngram": {
+        "positive": 4,
+        "negative": 4,
+        "hitAt1": 2,
+        "hitAt5": 3,
+        "ndcgAt5": 0.6992,
+        "positiveEmpty": 1,
+        "positiveNoRelevantReturned": 1,
+        "negativeNonEmpty": 1
+      },
+      "nori": {
+        "positive": 4,
+        "negative": 4,
+        "hitAt1": 2,
+        "hitAt5": 4,
+        "ndcgAt5": 0.8569,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      }
+    }
+  },
+  "scope": {
+    "staleElasticDocuments": [
+      [
+        404,
+        100002,
+        "FREE"
+      ],
+      [
+        405,
+        100002,
+        "FREE"
+      ],
+      [
+        406,
+        100002,
+        "FREE"
+      ],
+      [
+        407,
+        100002,
+        "FREE"
+      ]
+    ],
+    "staleInFirstCandidateBatch": 64,
+    "like": {
+      "here": {
+        "returned": [
+          401
+        ],
+        "missing": []
+      },
+      "near": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "all": {
+        "returned": [
+          406,
+          403,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "selectedHere": {
+        "returned": [
+          406,
+          402
+        ],
+        "missing": []
+      },
+      "selectedNear": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "pagination": {
+        "returned": [
+          520,
+          519,
+          518,
+          517,
+          516,
+          515,
+          514,
+          513,
+          512,
+          511,
+          510,
+          509,
+          508,
+          507,
+          506,
+          505,
+          504,
+          503,
+          502,
+          501,
+          500
+        ],
+        "pageSizes": [
+          20,
+          1
+        ],
+        "afterLast": 0
+      }
+    },
+    "ngram": {
+      "here": {
+        "returned": [
+          401
+        ],
+        "missing": []
+      },
+      "near": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "all": {
+        "returned": [
+          406,
+          403,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "selectedHere": {
+        "returned": [
+          406,
+          402
+        ],
+        "missing": []
+      },
+      "selectedNear": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "pagination": {
+        "returned": [
+          520,
+          519,
+          518,
+          517,
+          516,
+          515,
+          514,
+          513,
+          512,
+          511,
+          510,
+          509,
+          508,
+          507,
+          506,
+          505,
+          504,
+          503,
+          502,
+          501,
+          500
+        ],
+        "pageSizes": [
+          20,
+          1
+        ],
+        "afterLast": 0
+      }
+    },
+    "nori": {
+      "here": {
+        "returned": [
+          401
+        ],
+        "missing": []
+      },
+      "near": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "all": {
+        "returned": [
+          406,
+          403,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "selectedHere": {
+        "returned": [
+          402
+        ],
+        "missing": [
+          406
+        ]
+      },
+      "selectedNear": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "pagination": {
+        "returned": [
+          520,
+          519,
+          518,
+          517,
+          516,
+          515,
+          514,
+          513,
+          512,
+          511,
+          510,
+          509,
+          508,
+          507,
+          506,
+          505,
+          504,
+          503,
+          502,
+          501,
+          500
+        ],
+        "pageSizes": [
+          20,
+          1
+        ],
+        "afterLast": 0
+      }
+    },
+    "refreshedSelectedHere": [
+      406,
+      402
+    ]
+  },
+  "latency": {
+    "common-here-p0": {
+      "like": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 39.49,
+        "p95": 48.97,
+        "p99": 57.05,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "ngram": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 41.07,
+        "p95": 52.57,
+        "p99": 68.4,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "nori": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 22.97,
+        "p95": 33.02,
+        "p99": 42.18,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      }
+    },
+    "common-here-p1": {
+      "like": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 36.99,
+        "p95": 44.52,
+        "p99": 50.22,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "ngram": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 39.2,
+        "p95": 46.48,
+        "p99": 66.31,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "nori": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 16.85,
+        "p95": 25.29,
+        "p99": 39.33,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      }
+    },
+    "common-near-p0": {
+      "like": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 71.27,
+        "p95": 88.73,
+        "p99": 119.72,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "ngram": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 49.49,
+        "p95": 55.32,
+        "p99": 57.74,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "nori": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 15.96,
+        "p95": 19.85,
+        "p99": 34.12,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      }
+    },
+    "common-near-p1": {
+      "like": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 68.1,
+        "p95": 76.64,
+        "p99": 82.42,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "ngram": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 46.58,
+        "p95": 52.94,
+        "p99": 62.21,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "nori": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 15.58,
+        "p95": 19.9,
+        "p99": 26.85,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      }
+    },
+    "common-all-p0": {
+      "like": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 87.14,
+        "p95": 98.72,
+        "p99": 106.13,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "ngram": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 52.09,
+        "p95": 62.44,
+        "p99": 72.3,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "nori": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 13.63,
+        "p95": 16.96,
+        "p99": 23.44,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      }
+    },
+    "common-all-p1": {
+      "like": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 86.3,
+        "p95": 96.62,
+        "p99": 101.58,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "ngram": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 52.37,
+        "p95": 61.29,
+        "p99": 65.43,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      },
+      "nori": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 13.88,
+        "p95": 16.82,
+        "p99": 26.52,
+        "emptyPages": 0,
+        "fullPagesWithNext": 288
+      }
+    },
+    "rare-all-p0": {
+      "like": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 69.38,
+        "p95": 89.56,
+        "p99": 98.21,
+        "emptyPages": 0,
+        "fullPagesWithNext": 0
+      },
+      "ngram": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 6.15,
+        "p95": 8.7,
+        "p99": 10.76,
+        "emptyPages": 0,
+        "fullPagesWithNext": 0
+      },
+      "nori": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 10.55,
+        "p95": 12.77,
+        "p99": 15.46,
+        "emptyPages": 0,
+        "fullPagesWithNext": 0
+      }
+    },
+    "nomatch-all-p0": {
+      "like": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 77.62,
+        "p95": 88.12,
+        "p99": 91.16,
+        "emptyPages": 288,
+        "fullPagesWithNext": 0
+      },
+      "ngram": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 4.67,
+        "p95": 6.93,
+        "p99": 9.14,
+        "emptyPages": 288,
+        "fullPagesWithNext": 0
+      },
+      "nori": {
+        "requests": 288,
+        "errors": 0,
+        "p50": 7.73,
+        "p95": 9.43,
+        "p99": 10.35,
+        "emptyPages": 288,
+        "fullPagesWithNext": 0
+      }
+    }
+  },
+  "violations": [],
+  "searchRequests": {
+    "quality": 90,
+    "scope": 28,
+    "loadWarmup": 576,
+    "loadMeasured": 6912
+  },
+  "noriTokens": {
+    "분리해서 말린 뒤": [
+      "분리",
+      "말리",
+      "뒤"
+    ],
+    "어린이 보호구역 표지": [
+      "어린이",
+      "보호",
+      "구역",
+      "표지"
+    ],
+    "방문손잡이 교체": [
+      "방문",
+      "손",
+      "잡이",
+      "교체"
+    ],
+    "벽지를 말리는 방법": [
+      "벽지",
+      "말리",
+      "방법"
+    ],
+    "쓰고 남은 실리콘 보관": [
+      "쓸",
+      "남",
+      "실리콘",
+      "보관"
+    ],
+    "재활용 정거장 운영": [
+      "활용",
+      "정거",
+      "장",
+      "운영"
+    ],
+    "장판 탄 자국 메우는 법": [
+      "장판",
+      "타",
+      "자국",
+      "메우",
+      "법"
+    ],
+    "아이 의자 빌리는 곳": [
+      "의자",
+      "빌리",
+      "곳"
+    ],
+    "현관 열쇠 복사 가격": [
+      "현관",
+      "열",
+      "쇠",
+      "복사",
+      "가격"
+    ],
+    "길 잃은 강아지 어디 신고": [
+      "길",
+      "잃",
+      "강아지",
+      "어디",
+      "신고"
+    ],
+    "세면대 물이 안 내려가요": [
+      "세면",
+      "대",
+      "물",
+      "내려가"
+    ],
+    "비 많이 오면 운동장 열어요": [
+      "비",
+      "오",
+      "운동",
+      "장",
+      "열"
+    ],
+    "A_7%": [
+      "a",
+      "7"
+    ],
+    "쌀": [
+      "쌀"
+    ]
+  },
+  "rows": [
+    {"id":"E01","query":"분리해서 말린 뒤","group":"form-spacing","relevant":[101],"partial":[102],"results":{"like":{"rank":null,"returned":1,"top5":[102],"top5Grades":[1]},"ngram":{"rank":2,"returned":2,"top5":[102,101],"top5Grades":[1,2]},"nori":{"rank":null,"returned":1,"top5":[102],"top5Grades":[1]}}},
+    {"id":"E02","query":"어린이 보호구역 표지","group":"form-spacing","relevant":[103],"partial":[104],"results":{"like":{"rank":2,"returned":2,"top5":[104,103],"top5Grades":[1,2]},"ngram":{"rank":1,"returned":3,"top5":[103,104,119],"top5Grades":[2,1,0]},"nori":{"rank":2,"returned":2,"top5":[104,103],"top5Grades":[1,2]}}},
+    {"id":"E03","query":"방문손잡이 교체","group":"form-spacing","relevant":[105],"partial":[106],"results":{"like":{"rank":2,"returned":2,"top5":[106,105],"top5Grades":[1,2]},"ngram":{"rank":1,"returned":3,"top5":[105,106,212],"top5Grades":[2,1,0]},"nori":{"rank":1,"returned":2,"top5":[105,106],"top5Grades":[2,1]}}},
+    {"id":"E04","query":"벽지를 말리는 방법","group":"form-spacing","relevant":[107],"partial":[108],"results":{"like":{"rank":null,"returned":1,"top5":[108],"top5Grades":[1]},"ngram":{"rank":2,"returned":6,"top5":[108,107,207,201,114],"top5Grades":[1,2,0,0,0]},"nori":{"rank":2,"returned":2,"top5":[108,107],"top5Grades":[1,2]}}},
+    {"id":"E05","query":"쓰고 남은 실리콘 보관","group":"form-spacing","relevant":[109],"partial":[110],"results":{"like":{"rank":null,"returned":1,"top5":[110],"top5Grades":[1]},"ngram":{"rank":2,"returned":3,"top5":[110,109,301],"top5Grades":[1,2,0]},"nori":{"rank":1,"returned":2,"top5":[109,110],"top5Grades":[2,1]}}},
+    {"id":"E06","query":"재활용 정거장 운영","group":"form-spacing","relevant":[111],"partial":[112],"results":{"like":{"rank":2,"returned":2,"top5":[112,111],"top5Grades":[1,2]},"ngram":{"rank":2,"returned":3,"top5":[112,111,124],"top5Grades":[1,2,0]},"nori":{"rank":2,"returned":2,"top5":[112,111],"top5Grades":[1,2]}}},
+    {"id":"E07","query":"장판 탄 자국 메우는 법","group":"alternate-wording","relevant":[113],"partial":[114],"results":{"like":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"ngram":{"rank":null,"returned":2,"top5":[114,106],"top5Grades":[1,0]},"nori":{"rank":null,"returned":0,"top5":[],"top5Grades":[]}}},
+    {"id":"E08","query":"아이 의자 빌리는 곳","group":"alternate-wording","relevant":[115],"partial":[116],"results":{"like":{"rank":null,"returned":1,"top5":[116],"top5Grades":[1]},"ngram":{"rank":2,"returned":2,"top5":[116,115],"top5Grades":[1,2]},"nori":{"rank":null,"returned":1,"top5":[116],"top5Grades":[1]}}},
+    {"id":"E09","query":"현관 열쇠 복사 가격","group":"alternate-wording","relevant":[117],"partial":[118],"results":{"like":{"rank":null,"returned":1,"top5":[118],"top5Grades":[1]},"ngram":{"rank":2,"returned":3,"top5":[118,117,213],"top5Grades":[1,2,0]},"nori":{"rank":null,"returned":1,"top5":[118],"top5Grades":[1]}}},
+    {"id":"E10","query":"길 잃은 강아지 어디 신고","group":"alternate-wording","relevant":[119],"partial":[120],"results":{"like":{"rank":null,"returned":1,"top5":[120],"top5Grades":[1]},"ngram":{"rank":null,"returned":2,"top5":[120,204],"top5Grades":[1,0]},"nori":{"rank":null,"returned":1,"top5":[120],"top5Grades":[1]}}},
+    {"id":"E11","query":"세면대 물이 안 내려가요","group":"alternate-wording","relevant":[121],"partial":[122],"results":{"like":{"rank":null,"returned":1,"top5":[122],"top5Grades":[1]},"ngram":{"rank":2,"returned":3,"top5":[122,121,114],"top5Grades":[1,2,0]},"nori":{"rank":null,"returned":1,"top5":[122],"top5Grades":[1]}}},
+    {"id":"E12","query":"비 많이 오면 운동장 열어요","group":"alternate-wording","relevant":[123],"partial":[124],"results":{"like":{"rank":null,"returned":1,"top5":[124],"top5Grades":[1]},"ngram":{"rank":null,"returned":4,"top5":[124,120,116,214],"top5Grades":[1,0,0,0]},"nori":{"rank":null,"returned":1,"top5":[124],"top5Grades":[1]}}},
+    {"id":"R01","query":"줄눈 보수 순서","group":"ranking-older","relevant":[201],"partial":[202],"results":{"like":{"rank":2,"returned":2,"top5":[202,201],"top5Grades":[1,2]},"ngram":{"rank":1,"returned":6,"top5":[201,202,113,106,102],"top5Grades":[2,1,0,0,0]},"nori":{"rank":1,"returned":2,"top5":[201,202],"top5Grades":[2,1]}}},
+    {"id":"R02","query":"토요일 공구 대여","group":"ranking-older","relevant":[203],"partial":[204],"results":{"like":{"rank":2,"returned":2,"top5":[204,203],"top5Grades":[1,2]},"ngram":{"rank":2,"returned":3,"top5":[204,203,115],"top5Grades":[1,2,0]},"nori":{"rank":2,"returned":2,"top5":[204,203],"top5Grades":[1,2]}}},
+    {"id":"R03","query":"음식물 카드 분실","group":"ranking-older","relevant":[205],"partial":[206],"results":{"like":{"rank":2,"returned":2,"top5":[206,205],"top5Grades":[1,2]},"ngram":{"rank":2,"returned":2,"top5":[206,205],"top5Grades":[1,2]},"nori":{"rank":1,"returned":2,"top5":[205,206],"top5Grades":[2,1]}}},
+    {"id":"R04","query":"창틀 물구멍 막힘","group":"ranking-older","relevant":[207],"partial":[208],"results":{"like":{"rank":2,"returned":2,"top5":[208,207],"top5Grades":[1,2]},"ngram":{"rank":2,"returned":2,"top5":[208,207],"top5Grades":[1,2]},"nori":{"rank":2,"returned":2,"top5":[208,207],"top5Grades":[1,2]}}},
+    {"id":"R05","query":"작은도서관 회원 등록","group":"ranking-older","relevant":[209],"partial":[210],"results":{"like":{"rank":2,"returned":2,"top5":[210,209],"top5Grades":[1,2]},"ngram":{"rank":1,"returned":2,"top5":[209,210],"top5Grades":[2,1]},"nori":{"rank":1,"returned":2,"top5":[209,210],"top5Grades":[2,1]}}},
+    {"id":"R06","query":"온수 수압 점검","group":"ranking-newer","relevant":[211],"partial":[212],"results":{"like":{"rank":2,"returned":2,"top5":[212,211],"top5Grades":[1,2]},"ngram":{"rank":2,"returned":2,"top5":[212,211],"top5Grades":[1,2]},"nori":{"rank":2,"returned":2,"top5":[212,211],"top5Grades":[1,2]}}},
+    {"id":"R07","query":"공용 세탁실 예약","group":"ranking-newer","relevant":[213],"partial":[214],"results":{"like":{"rank":2,"returned":2,"top5":[214,213],"top5Grades":[1,2]},"ngram":{"rank":2,"returned":2,"top5":[214,213],"top5Grades":[1,2]},"nori":{"rank":2,"returned":2,"top5":[214,213],"top5Grades":[1,2]}}},
+    {"id":"R08","query":"이불 수거 신청","group":"ranking-newer","relevant":[215],"partial":[216],"results":{"like":{"rank":1,"returned":2,"top5":[215,216],"top5Grades":[2,1]},"ngram":{"rank":1,"returned":2,"top5":[215,216],"top5Grades":[2,1]},"nori":{"rank":2,"returned":2,"top5":[216,215],"top5Grades":[1,2]}}},
+    {"id":"R09","query":"택배 오배송 처리","group":"ranking-newer","relevant":[217],"partial":[218],"results":{"like":{"rank":1,"returned":2,"top5":[217,218],"top5Grades":[2,1]},"ngram":{"rank":1,"returned":2,"top5":[217,218],"top5Grades":[2,1]},"nori":{"rank":1,"returned":2,"top5":[217,218],"top5Grades":[2,1]}}},
+    {"id":"R10","query":"자전거 공기 주입","group":"ranking-newer","relevant":[219],"partial":[220],"results":{"like":{"rank":2,"returned":2,"top5":[220,219],"top5Grades":[1,2]},"ngram":{"rank":2,"returned":2,"top5":[220,219],"top5Grades":[1,2]},"nori":{"rank":2,"returned":2,"top5":[220,219],"top5Grades":[1,2]}}},
+    {"id":"C01","query":"쌀","group":"control","relevant":[301],"partial":[],"results":{"like":{"rank":1,"returned":1,"top5":[301],"top5Grades":[2]},"ngram":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"nori":{"rank":1,"returned":1,"top5":[301],"top5Grades":[2]}}},
+    {"id":"C02","query":"A_7%","group":"control","relevant":[302],"partial":[],"results":{"like":{"rank":1,"returned":1,"top5":[302],"top5Grades":[2]},"ngram":{"rank":1,"returned":1,"top5":[302],"top5Grades":[2]},"nori":{"rank":2,"returned":2,"top5":[303,302],"top5Grades":[0,2]}}},
+    {"id":"C03","query":"자동 잠금 설정","group":"control","relevant":[304],"partial":[305],"results":{"like":{"rank":2,"returned":2,"top5":[305,304],"top5Grades":[1,2]},"ngram":{"rank":2,"returned":3,"top5":[305,304,105],"top5Grades":[1,2,0]},"nori":{"rank":2,"returned":2,"top5":[305,304],"top5Grades":[1,2]}}},
+    {"id":"C04","query":"사진 한 장","group":"control","relevant":[307],"partial":[],"results":{"like":{"rank":1,"returned":1,"top5":[307],"top5Grades":[2]},"ngram":{"rank":1,"returned":1,"top5":[307],"top5Grades":[2]},"nori":{"rank":1,"returned":1,"top5":[307],"top5Grades":[2]}}},
+    {"id":"C05","query":"가운데 크게","group":"control","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"ngram":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"top5":[],"top5Grades":[]}}},
+    {"id":"C06","query":"딸기꼭지교환소","group":"control","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"ngram":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"top5":[],"top5Grades":[]}}},
+    {"id":"C07","query":"우주선 정비 자격증","group":"control","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"ngram":{"rank":null,"returned":2,"top5":[311,310],"top5Grades":[0,0]},"nori":{"rank":null,"returned":0,"top5":[],"top5Grades":[]}}},
+    {"id":"C08","query":"출입 금지 표찰","group":"control","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"ngram":{"rank":null,"returned":0,"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"top5":[],"top5Grades":[]}}}
+  ]
+}
