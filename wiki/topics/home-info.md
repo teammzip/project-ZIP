@@ -59,7 +59,15 @@
 
 같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [OpenAPI](../../backend/openapi.yaml#L352) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
 
+## 생활 설정 전체 저장 요청 DTO
+
+2026-12-04부터 `PUT /api/me/settings`는 `SettingsRequest`로 필수 항목, 원래 JSON 자료형, 선택 필드 생략 여부를 검증하고 서비스에 `SettingsInput`을 전달합니다. 월세는 만원 단위 숫자, 납부일은 정수값, 계약월 두 개는 연월 또는 빈 문자열, 알림 받기는 불리언입니다. 좌표를 보내면 위도·경도를 한 쌍으로 보내며 소수점은 최대 6자리입니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/settings/SettingsInput.java) · [OpenAPI](../../backend/openapi.yaml#L321)
+
+주소·동네를 생략하면 이전 설정을 읽어 사용합니다. `homeAddress: null`은 집 주소를 비우고 `regionLocation: null`만 보내면 동네 선택을 해제합니다. 저장 서비스는 회원 잠금 안에서 요청한 지역 ID와 이름이 일치하는지, `verified` 위치가 기존 위치·ID와 같은지 검사합니다. `notiTypes`를 담은 GET 응답도 그대로 PUT할 수 있으며, 종류별 변경은 전용 PATCH에서 저장합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L38) · [생활 설정 API](../../frontend/API.md#설정) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
+
 ## 주소와 회원 설정
+
+동네 인증 응답의 `region.fullName`은 인증 직후 회원 상태에 적용됩니다. 내 집 정보에서 저장하는 상세주소의 입력·조회 계약은 [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15), 인증 결과는 [동네 응답 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)에서 확인할 수 있습니다.
 
 2026-12-03부터 내 정보 화면은 `/my/settings?sheet=home`으로 들어오면 내 집 정보 창을 바로 엽니다(`?sheet=sanctions`와 같은 방식, 닫으면 주소에서 `sheet`를 뺌). 가계부 월별 고정 지출의 월세 · 관리비 줄 "내 집 정보에서 수정", 계약 형태 안내의 "내 집 정보 확인", 계약 기간 밖 안내 링크가 이 주소를 씁니다. 그전에는 `/my/settings`로만 가서 창을 다시 눌러야 했습니다(2026-12-03 사용자 요청). 내 집 정보 창에서 "수입 정보 ›"를 누르면 `sheet`를 빼고 수입 정보 창을 엽니다. [내 정보 화면](../../frontend/src/pages/my/SettingsPage.tsx) · [가계부 링크](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [브라우저 테스트](../../frontend/e2e/settings-notifications.spec.ts)
 

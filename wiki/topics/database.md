@@ -80,6 +80,8 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 ## 전국 데이터
 
+행정구역과 이웃 API는 `regions`와 `region_neighbors`의 숫자 ID를 DTO에서 문자열로 반환합니다. 상위 행이 없는 시·도의 `parent_id`는 응답의 `parentId: null`에 대응합니다. [행정구역 응답 계약](community-operations.md#행정구역주변-동네동네-인증-응답-dto)
+
 전국 배출표와 이웃 지역 데이터는 별도 데이터 마이그레이션으로 들어갑니다. 로컬 DB에 어떤 데이터가 있는지는 적용 이력으로 확인합니다. [DB 안내](../../db/README.md) · [배출표 조회](trash-schedules.md) · [앱 실행 모드](application.md)
 
 2026-11-28 쓰레기 배출일 알림을 없앤 뒤 `trash_schedules`는 일정 화면의 배출표 조회(`GET /api/trash-schedules/me`)만 씁니다. 표 구조는 그대로이고 [스키마](../../db/schema.sql)의 설명 주석만 고쳤습니다. `notifications.noti_type`의 `TRASH` 값은 예전 알림 때문에 남겼습니다. 오래된 알림 정리는 이제 종류와 상관없이 90일 지난 알림을 지웁니다. [서버 설정](../../backend/src/main/resources/application.properties)에서는 `zip.trash.reminder.*`를 지웠습니다. [배출일 알림](trash-schedules.md#배출일-알림)

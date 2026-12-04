@@ -357,6 +357,27 @@ test('홈 메모 순서는 새 메모가 서버 번호를 받은 뒤 서버 번�
   assert.deepEqual(t.server.home, [String(created.id), '1'])
 })
 
+test('홈 메모 동기화에서 자동 표시와 선택 없음이 구분된다', async () => {
+  const t = setup({ server: [memo(1, '있던 메모')] })
+  t.start()
+  await t.settle()
+  assert.equal(t.store.getState().homeIds, null)
+
+  t.store.setState({ homeIds: [] })
+  await t.runTimers()
+  assert.deepEqual(t.server.home, [])
+  t.refresh()
+  await t.runTimers()
+  assert.deepEqual(plain(t.store.getState().homeIds), [])
+
+  t.store.setState({ homeIds: null })
+  await t.runTimers()
+  assert.equal(t.server.home, null)
+  t.refresh()
+  await t.runTimers()
+  assert.equal(t.store.getState().homeIds, null)
+})
+
 test('이 기기 기록 초기화는 서버 메모를 지우지 않고 다시 받아 온다', async () => {
   const t = setup({ server: [memo(1, '서버 메모')], local: [memo(1, '서버 메모')] })
   t.start()

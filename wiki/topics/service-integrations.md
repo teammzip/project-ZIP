@@ -112,6 +112,8 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 
 ## 홈 날씨 위치
 
+2026-12-04부터 동네 인증 화면은 카카오 행정구역 조회 뒤 받은 `region.fullName`을 회원 상태에도 보존합니다. 브라우저 생활 설정의 자세한 동네 이름을 사용할 수 없을 때 날씨와 지도는 이 이름으로 같은 이름의 구를 구분할 수 있습니다. [동네 인증 응답](community-operations.md#행정구역주변-동네동네-인증-응답-dto) · [서버 동네 이름 선택](../../frontend/src/features/life/regionVerification.ts)
+
 홈 날씨는 주거 설문 주소를 우선하고, 주소를 해석할 때 지번 등 세부 주소를 줄여 다시 찾습니다. [날씨 위치 선택](../../frontend/src/features/weather/useWeatherLocation.ts) · [주소 후보](../../frontend/src/features/weather/addressRegion.ts)
 
 설문 주소가 없으면 날씨와 홈·동네 지도는 같은 우리 동네를 씁니다. 순서는 이 브라우저에서 직접 인증·변경한 동네 → 서버(DB)에 남은 동네 인증(다른 기기에서 인증한 경우, 서버 회원 응답의 `region.fullName`을 `서울 중구`처럼 줄여 사용) → 설문 주소 → 가입 주소 → 서버의 회원 동네입니다. 서버 인증은 이 브라우저의 설문 선택보다 앞섭니다. 서버에는 인증 좌표가 없어서 다른 기기에서 인증한 동네는 이름으로 위치를 찾습니다(2026-11-26). [동네 선택](../../frontend/src/features/life/neighborhood.ts) · [기준 위치](../../frontend/src/features/life/useNeighborhoodLocation.ts) · [선택 순서 테스트](../../frontend/tests/neighborhood-location.test.mjs)

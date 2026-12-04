@@ -67,6 +67,8 @@ $testPassword = Read-Host "Test password" -AsSecureString
 
 GET·PUT `/api/me/settings`는 Bearer Token이 필요하며 토큰 회원의 `user_settings`를 조회·저장합니다. 설정 행이 없을 때 GET은 행을 만들지 않고 `rent=0`, `rentDay=15`, `notiOn=true`와 미설정 주소·연월에 빈 문자열을 반환합니다. 첫 저장 시 행을 생성합니다.
 
+PUT은 [`SettingsRequest`](src/main/java/com/zip/backend/settings/SettingsRequest.java)에서 필수 항목과 JSON 자료형, 주소·동네 필드의 생략 여부를 검증합니다. 저장 서비스는 회원 잠금 안에서 기존 설정, 동네 ID와 이름의 일치 여부, 인증 위치를 확인합니다. [생활 설정 저장 규칙](../wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
+
 `PATCH /api/me/settings/notifications`는 같은 회원의 알림 받기만 저장합니다. 본문은 `notiOn`(전체)과 `notiTypes`(종류별, 보낸 종류만 · 2026-12-03 V12) 중 하나 이상이고, 성공하면 `200`과 `{ notiOn, notiTypes }`(종류별은 여섯 가지 전체)를 반환합니다. 설정 행이 없으면 다른 항목을 DB 기본값으로 초기화하며, 기존 행에서는 `noti_on`과 보낸 종류의 `noti_*` 칸만 수정합니다. 종류와 칸 이름은 [`NotificationKind`](src/main/java/com/zip/backend/notification/NotificationKind.java)에 모여 있고, 알림을 만드는 곳마다 전체와 그 종류가 모두 켜져 있을 때만 만듭니다. GET 응답과 내 집 정보 응답의 `settings`에도 `notiTypes`가 있으며, PUT `/api/me/settings`에 그대로 돌려보내도 무시합니다. [프론트 설정 계약](../frontend/API.md#설정)
 
 [`NotificationPreferenceRequest`](src/main/java/com/zip/backend/settings/NotificationPreferenceRequest.java)는 생략 여부와 원래 JSON 자료형을 보존한 뒤 허용된 키와 불리언을 확인합니다. 컨트롤러는 전체 스위치의 변경값과 `NotificationKind`로 검증한 종류별 변경분을 저장 서비스에 전달합니다.
@@ -300,7 +302,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | POST `/api/memos` | `{ title, body, color, pinned, checklist, items }` (전부 선택) → 201. 회원당 1,000개까지 |
 | PATCH `/api/memos/{id}` | 보낸 칸만 바꿈 (`items` 는 통째로). 남의 메모 · 없는 메모 404 |
 | DELETE `/api/memos/{id}` | 204 |
-| GET · PUT `/api/me/home-memos` | `{ ids: ["5","9"] }` 홈 위젯 메모 · 순서, `{ ids: null }` = 자동. 최대 3개 · 중복 안 됨 · 내 메모만(400). 지운 메모는 GET 에서 빠져요 |
+| GET · PUT `/api/me/home-memos` | `HomeMemosResponse`에 `ids`를 항상 포함해요. 자동 표시 `null`, 선택 없음 `[]`, 직접 선택한 문자열 ID 배열을 구분해요. [홈 메모 설정 계약](../wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto) |
 
 - 길이: 제목 60자 한 줄, 글 5,000자, 체크 항목 한 줄 100자 · 200개. 색: 노랑 · 분홍 · 하늘 · 초록 · 보라 · 흰색.
 - `items` · `home_memo_ids` 는 JSON 글자로 저장하고 읽어요 (따옴표 · 역슬래시 포함 확인).

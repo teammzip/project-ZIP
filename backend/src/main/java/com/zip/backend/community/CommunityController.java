@@ -54,7 +54,7 @@ public class CommunityController {
 
     /** "주변 동네" 탭 안내: 내 동네와 이웃 동네 이름 (글 목록 scope=near 와 같은 기준) */
     @GetMapping("/api/posts/neighbors")
-    public Map<String, Object> neighbors(@AuthenticationPrincipal Jwt jwt) { return community.neighbors(userId(jwt)); }
+    public CommunityNeighborsResponse neighbors(@AuthenticationPrincipal Jwt jwt) { return community.neighbors(userId(jwt)); }
 
     @GetMapping("/api/posts/popular")
     public List<PostResponse> popularPosts(@AuthenticationPrincipal Jwt jwt) { return community.popularPosts(userId(jwt)); }
