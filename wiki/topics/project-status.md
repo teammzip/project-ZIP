@@ -207,3 +207,12 @@ DB 적용은 [Flyway 등록·확인 절차](../../db/migrations/README.md)와 [�
 별도 로컬 MySQL에서 [V4 백업 복원, V5~V8 적용, 데이터 보존과 재실행](database.md#v4-백업-복원과-v5v8-격리-검증)을 확인했습니다. 기존 로컬 `zip`에 대한 적용 확인은 KAN-211에 남아 있습니다. [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
 
 2026-12-03 되돌림: 월급 "이번 달 수령일 전 미리 등록(입금 예정)"과 "지운 달 다시 저장 시 재등록"은 팀 확인("의도한 규칙")에 따라 같은 날 PR #189 동작으로 되돌렸습니다. 수령일이 지난 월급을 잘못 넣었을 때 고칠 방법이 없는 점, 월세 · 관리비도 기한이 지난 미납 기록은 내 집 정보를 고쳐도 안 바뀌는 점은 남은 결정 거리입니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
+
+#### 2026-12-04 Git과 Jira 대조
+
+[변경 기록](../../CHANGELOG.md), [화면 API](../../frontend/API.md), [OpenAPI](../../backend/openapi.yaml), [DB 마이그레이션](database.md#마이그레이션-정합성-점검)을 GitHub `dev`의 `c300308` 기준으로 확인했습니다. 해당 커밋의 프론트·백엔드·MySQL·DB 정적·실제 브라우저 검사 다섯 작업이 통과했습니다. [dev 커밋](https://github.com/teammzip/project-ZIP/commit/c300308d01cf04131df7028748cb8e2fb6d99ac5) · [Tests](https://github.com/teammzip/project-ZIP/actions/runs/47259370684)
+
+- Jira 344건에서 에픽 5건과 설명이 없는 샘플 항목 3건을 제외한 실무 항목은 336건입니다. [전세 대출 카드 배치](https://teamzip1234.atlassian.net/browse/KAN-507?focusedCommentId=10017)의 구현과 [PR #186](https://github.com/teammzip/project-ZIP/pull/186) 병합을 완료 처리해 326건이 완료됐고 10건이 남았습니다. 팀 배포 화면 검증은 [출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10025)에 남겼습니다.
+- 마이페이지·가계부 개편, 숨김 콘텐츠 조회, 첨부 누락 방지, 종류별 알림과 월급 규칙의 최신 병합 근거를 [프론트 에픽](https://teamzip1234.atlassian.net/browse/KAN-168?focusedCommentId=10020)에 기록했습니다. `V9`~`V12`, 내 집 정보·월급·메모·알림·배출표 DTO, 수입·고정 지출·일정 조회 개선의 근거는 [백엔드 에픽](https://teamzip1234.atlassian.net/browse/KAN-169?focusedCommentId=10022)에 기록했습니다.
+- 12월 3일의 [실제 로컬 zip 점검](database.md#2026-12-03-v12-적용-뒤-점검)에서 `V4`~`V12` 적용 이력과 사후 무결성 검사를 확인했습니다. 실제 `zip`의 `V5`~`V8` 직전 백업과 적용 직후 데이터 대조가 남아 있습니다. `V9` 인덱스 5개·알림 조회·계약 자동 등록 개선은 병합됐고, 사진 캐시 정책과 운영 환경 응답 시간 확인이 남았습니다. 알림 저장은 전용 `PATCH`로 바뀌었으며 범용 `GET/PUT /api/me/settings`는 서버에 남아 있어 유지 여부를 검토합니다. [DB 이력](https://teamzip1234.atlassian.net/browse/KAN-211?focusedCommentId=10018) · [성능](https://teamzip1234.atlassian.net/browse/KAN-501?focusedCommentId=10021) · [생활 설정](https://teamzip1234.atlassian.net/browse/KAN-503?focusedCommentId=10023)
+- 팀 스테이징의 공개 HTTPS·SMTP·OAuth, DB·업로드 복원, 운영 키와 월말·연말 테스트가 남았습니다. 백엔드 상태 점검과 예약 작업 지표는 [PR #194](https://github.com/teammzip/project-ZIP/pull/194)에서 리뷰 중입니다. [배포 검증 순서](#검증해야-될-부분)
