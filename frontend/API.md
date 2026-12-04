@@ -366,11 +366,13 @@ AI 대화에서 사진을 등록할 때는 아래 [고지서 인식 후 확인 �
 
 #### 계약별 고정 지출 서버 조회 (2026-11-18)
 
-`GET /api/bills/monthly`는 `contractKind`(`monthly`·`jeonse`·`null`), `managementIncluded`, `contractPeriod`와 `housingItems`(월세·대출 이자)를 함께 반환합니다. 화면은 `items`와 `housingItems`를 합산합니다. `paid`는 등록된 납부 처리 상태이고, `snapshot: false`는 아직 저장되지 않은 예정 금액입니다.
+`GET /api/bills/monthly`는 `contractKind`(`monthly`·`jeonse`·`null`), `managementIncluded`, `contractPeriod`, `housingItems`(월세·대출 이자)와 `autoRegistrationRequired`(불리언)를 반환합니다. 화면은 `items`와 `housingItems`를 합산합니다. `paid`는 등록된 납부 처리 상태이고, `snapshot: false`는 아직 저장되지 않은 예정 금액입니다. `autoRegistrationRequired`는 누락된 계약 비용이 있거나 현재 월의 계약 시간대를 저장해야 하면 `true`입니다.
 
 #### 계약 고정 지출 자동 등록
 
-POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한 월의 계약 비용을 자동 등록한다(204). 월을 생략하면 현재 월을 사용하고 미래 월은 400이다. 시작월과 종료월이 모두 있는 월세 계약은 입주월부터 종료월까지 선택한 현재·과거 월의 누락된 월세와 별도 관리비를 계약 금액으로 미납 등록한다. 기존 금액·납부 기한·납부 여부는 보존한다. 전세 이자와 기간이 일부만 등록된 계약의 자동 등록은 현재 월에 적용한다. 가계부와 홈 지출 합계는 선택 월을 자동 등록한 후 조회한다. 계약 관리비는 `homeManaged: true`이며 월별 API로 수정·삭제·해지를 요청하면 `409`다. 계약 조건은 [내 집 정보 폼](#내-집-정보-서버-연결-2026-11-15)에서 수정한다.
+POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한 월의 계약 비용을 자동 등록한다(204). 월을 생략하면 현재 월을 사용하고 미래 월은 400이다. 시작월과 종료월이 모두 있는 월세 계약은 입주월부터 종료월까지 선택한 현재·과거 월의 누락된 월세와 별도 관리비를 계약 금액으로 미납 등록한다. 기존 금액·납부 기한·납부 여부는 보존한다. 전세 이자와 기간이 일부만 등록된 계약의 자동 등록은 현재 월에 적용한다. 계약 관리비는 `homeManaged: true`이며 월별 API로 수정·삭제·해지를 요청하면 `409`다. 계약 조건은 [내 집 정보 폼](#내-집-정보-서버-연결-2026-11-15)에서 수정한다.
+
+가계부·홈·내 정보는 목록을 먼저 조회한다. `autoRegistrationRequired`가 `false`면 그 결과를 사용하고, `true`거나 구버전 서버가 필드를 보내지 않으면 같은 월·시간대로 자동 등록한 뒤 목록을 다시 읽는다. 자동 등록이 실패하면 조회 오류로 표시한다. 월 예산과 수기 신고서가 청구 목록을 읽는 경로는 GET만 호출한다.
 
 #### 고지서 인식 후 확인 등록 (기존 즉시 등록 흐름 대체)
 

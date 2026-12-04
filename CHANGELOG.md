@@ -30,6 +30,9 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-04
+- Codex — 일정 분류와 프리셋에서 필요한 항목만 조회하고, 분류 등록 응답에 INSERT의 생성 키를 사용합니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
+- Codex — 월별 고정 지출 조회에 자동 등록할 내역 또는 시간대 저장이 필요한지 표시합니다. [자동 등록 호출 줄이기](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
+- Codex — 최근 12개월 수입 합계를 DB에서 월별로 집계해 서버가 받는 결과를 최대 12행으로 줄였습니다. [수입 합계](wiki/topics/ledger-memos.md#최근-12개월-수입-합계)
 - Codex — 종류별 알림 설정 PATCH에 요청 DTO를 적용했습니다. 생략한 값은 보존하고 명시적 `null`과 잘못된 종류를 저장 전에 거절합니다. [알림 설정 요청 DTO](wiki/topics/calendar-notifications.md#알림-설정-요청-dto)
 
 ### 2026-12-03
@@ -279,6 +282,10 @@
 ## 프론트엔드
 
 `frontend/` — React 앱
+
+### 2026-12-04
+- Codex — 가계부·홈·내 정보에서 자동 등록이 필요 없는 월별 고정 지출 재조회를 GET 한 번으로 줄였습니다. [재조회 정책](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
+- Codex — 가계부 수입 저장·삭제와 월급 설정 저장 후 같은 회원·세션에서 영향받는 수입 목록과 합계만 갱신합니다. [수입 변경 후 캐시 갱신](wiki/topics/ledger-memos.md#수입-변경-후-캐시-갱신)
 
 ### 2026-12-03
 - jgkim7848-lab — 커뮤니티 오른쪽 칸 이름을 "인기 검색어"에서 "추천 검색어"로 바꿨습니다(집계 규칙 · API는 그대로). [커뮤니티 운영](wiki/topics/community-operations.md)

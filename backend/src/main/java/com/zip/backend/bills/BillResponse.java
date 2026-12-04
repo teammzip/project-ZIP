@@ -12,7 +12,7 @@ public record BillResponse(
 ) {
     public record Monthly(
         String month, String currentMonth, String timeZone, String periodFrom, String periodThrough, String queriedAt,
-        String contractKind, boolean managementIncluded, ContractPeriod contractPeriod,
+        String contractKind, boolean managementIncluded, ContractPeriod contractPeriod, boolean autoRegistrationRequired,
         List<HousingItem> housingItems, List<BillResponse> items
     ) {}
 

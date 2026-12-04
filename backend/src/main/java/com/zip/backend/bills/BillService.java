@@ -46,8 +46,9 @@ public class BillService {
         boolean canRegister=housing!=null && housing.canRegister(month,current,effective);
         var rows=repository.list(userId,month);
         boolean managementRecorded = BillRepository.managementRecorded(housing, rows);
-        boolean contractCoversManagement = canRegister && (housing.included() || rows.stream().map(BillRepository.Row::item)
-            .anyMatch(item -> housing.linksManagement(item) && item.active() && item.defaultAmount() > 0));
+        boolean separateContractManagement = canRegister && !housing.included() && rows.stream().map(BillRepository.Row::item)
+            .anyMatch(item -> housing.linksManagement(item) && item.active() && item.defaultAmount() > 0);
+        boolean contractCoversManagement = canRegister && (housing.included() || separateContractManagement);
         var shown = rows.stream()
             .filter(row -> row.payment()!=null || row.item().terminationDate()==null || asOf.atZone(zone).toLocalDate().isBefore(row.item().terminationDate()))
             .filter(row -> row.item().homeContractKind()==null || (housing!=null && row.item().homeContractKind().equals(housing.kind())))
@@ -77,10 +78,14 @@ public class BillService {
             }).toList();
         var contractPeriod = new BillResponse.ContractPeriod(housing == null ? null : housing.moveIn(),
             housing == null ? null : housing.end(), outside, housing != null && !housing.includes(current));
+        var housingItems = housingItems(userId, month, current, asOf, housing, canRegister, rows);
+        boolean timeZoneChanged = housing != null && month.equals(current) && !zone.getId().equals(housing.billingTimeZone());
+        boolean autoRegistrationRequired = timeZoneChanged || (separateContractManagement && !managementRecorded)
+            || housingItems.stream().anyMatch(item -> !item.snapshot());
         return new BillResponse.Monthly(month.toString(), current.toString(), zone.getId(),
             start.atZone(zone).toOffsetDateTime().toString(), through.atZone(zone).toOffsetDateTime().toString(),
             asOf.atZone(zone).toOffsetDateTime().toString(), housing == null ? null : housing.kind(),
-            housing != null && housing.included(), contractPeriod, housingItems(userId, month, current, asOf, housing, canRegister, rows), items);
+            housing != null && housing.included(), contractPeriod, autoRegistrationRequired, housingItems, items);
     }
 
     private List<BillResponse.HousingItem> housingItems(long user, YearMonth month, YearMonth current, Instant asOf,

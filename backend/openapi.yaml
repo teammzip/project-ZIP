@@ -745,6 +745,7 @@ paths:
     get:
       tags: [월세 · 고정 지출]
       summary: 선택 월의 고정 지출 및 계약 비용 조회
+      description: 조회는 읽기 전용입니다. autoRegistrationRequired가 true이면 같은 월과 시간대로 자동 등록을 요청할 수 있습니다.
       responses:
         '200': { description: 월별 고정 지출, content: { application/json: { schema: { $ref: '#/components/schemas/MonthlyBills' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -2755,7 +2756,7 @@ components:
         memoId: { $ref: '#/components/schemas/RecordId' }
     MonthlyBills:
       type: object
-      required: [month, currentMonth, timeZone, periodFrom, periodThrough, queriedAt, contractKind, managementIncluded, contractPeriod, housingItems, items]
+      required: [month, currentMonth, timeZone, periodFrom, periodThrough, queriedAt, contractKind, managementIncluded, contractPeriod, autoRegistrationRequired, housingItems, items]
       properties:
         month: { $ref: '#/components/schemas/Month' }
         currentMonth: { $ref: '#/components/schemas/Month' }
@@ -2765,6 +2766,7 @@ components:
         queriedAt: { type: string, description: 오프셋이 있는 ISO 8601 일시 (초는 생략될 수 있음) }
         contractKind: { type: string, nullable: true, enum: [monthly, jeonse, null] }
         managementIncluded: { type: boolean }
+        autoRegistrationRequired: { type: boolean, description: 자동 등록할 계약 비용이 있거나 현재 월의 계약 시간대를 저장해야 하는지 여부 }
         contractPeriod:
           type: object
           required: [from, through, outside, currentOutside]

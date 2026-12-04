@@ -2,8 +2,12 @@ package com.zip.backend;
 
 import com.zip.backend.auth.AuthService;
 import com.zip.backend.auth.AuthRepository;
+import com.zip.backend.ledger.LedgerCategoryService;
+import com.zip.backend.ledger.LedgerService;
 import com.zip.backend.ledger.SalaryService;
+import com.zip.backend.memo.LedgerMemoWriter;
 import java.time.*;
+import java.util.Map;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +29,8 @@ class SalaryIntegrationTests {
     @Autowired AuthService auth;
     @Autowired AuthRepository authRepository;
     @Autowired JdbcTemplate jdbc;
+    @Autowired LedgerCategoryService categories;
+    @Autowired LedgerMemoWriter memos;
     String token;
     long owner;
     @BeforeEach void seed() {
@@ -152,6 +158,38 @@ class SalaryIntegrationTests {
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
         service.sync(owner,"UTC");
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
+    }
+    @Test void incomeSummaryFollowsTheRequestedYearBoundaryAndSyncsOnlyEligibleSalary() {
+        long category = jdbc.queryForObject(
+            "SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='용돈'", Long.class);
+        jdbc.update("""
+            INSERT INTO incomes (user_id, category_id, amount, income_date, income_type) VALUES
+            (?, ?, 99, '2024-12-31', 'OTHER'),
+            (?, ?, 100, '2025-01-01', 'OTHER'),
+            (?, ?, 200, '2025-02-01', 'FIXED'),
+            (?, ?, 300, '2025-12-31', 'FIXED'),
+            (?, ?, 400, '2025-12-31', 'OTHER'),
+            (?, ?, 700, '2026-01-01', 'OTHER'),
+            (?, ?, 800, '2026-01-02', 'OTHER')
+            """, owner, category, owner, category, owner, category, owner, category,
+            owner, category, owner, category, owner, category);
+        jdbc.update("""
+            INSERT INTO salary_settings (user_id, amount, income_period, payment_day, start_month)
+            VALUES (?, 2500, 'monthly', 1, '2025-11')
+            """, owner);
+        jdbc.update("INSERT INTO salary_records (user_id, period_ym, income_id) VALUES (?, '2025-12', NULL)", owner);
+
+        var clock = Clock.fixed(Instant.parse("2026-01-01T00:30:00Z"), ZoneOffset.UTC);
+        var ledger = new LedgerService(jdbc, authRepository, clock, memos,
+            new SalaryService(jdbc, authRepository, clock, json), categories);
+
+        assertEquals(Map.of("2025-01", 100L, "2025-02", 200L, "2025-11", 2500L, "2025-12", 700L),
+            ledger.summary(owner, "America/Los_Angeles"));
+        var expected = Map.of("2025-02", 200L, "2025-11", 2500L, "2025-12", 700L, "2026-01", 3200L);
+        assertEquals(expected, ledger.summary(owner, "UTC"));
+        assertEquals(expected, ledger.summary(owner, "UTC"));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE income_id IS NOT NULL", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE income_id IS NULL", Integer.class));
     }
     @Test void freshServiceCatchesUpMissedMonthsAndKeepsRecordsAcrossYearAndZoneChanges() {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,1000000,'monthly',31,'2026-11')",owner);

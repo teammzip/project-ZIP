@@ -62,6 +62,8 @@ class ContractAutoRegisterTests {
         var past=now.monthly(1,YearMonth.of(2026,10),"Asia/Seoul");
         assertEquals(1,past.housingItems().size());
         assertEquals(1,past.items().size());
+        assertTrue(current.autoRegistrationRequired());
+        assertTrue(past.autoRegistrationRequired());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM rent_payments",Integer.class));
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
         now.autoRegister(1,10,"Asia/Seoul");
@@ -90,6 +92,8 @@ class ContractAutoRegisterTests {
         settlement.payment(1,10,"20",last.toString(),zone,Map.of("paid",true));
         jdbc.update("UPDATE user_settings SET rent_amount=60 WHERE user_id=1");
         jdbc.update("UPDATE bill_items SET default_amount=70000 WHERE id=20");
+        assertTrue(now.monthly(1,missing,"UTC").autoRegistrationRequired());
+        assertFalse(now.monthly(1,first.minusMonths(1),"UTC").autoRegistrationRequired());
         now.autoRegister(1,10,zone,first);
         now.autoRegister(1,10,zone,last);
         now.autoRegister(1,10,"UTC",missing);
@@ -98,6 +102,7 @@ class ContractAutoRegisterTests {
         now.autoRegister(1,10,zone,last.plusMonths(1));
 
         assertEquals(zone,repository.savedZone(1));
+        assertFalse(now.monthly(1,missing,"UTC").autoRegistrationRequired());
         assertEquals(600000L,repository.rent(1,missing).amount());
         assertEquals(70000L,repository.payment(20,missing).amount());
         assertEquals("2026-10-15",repository.payment(20,missing).dueDate().toString());
@@ -117,17 +122,54 @@ class ContractAutoRegisterTests {
     }
 
     @Test void saveMonthIncludesEarlierJeonseInterestOnlyIfTheLoanAlreadyStarted() {
-        jdbc.update("UPDATE home_contracts SET contract_kind='jeonse',management_included=true,payment_effective_from='2026-11-18' WHERE user_id=1");
+        jdbc.update("UPDATE home_contracts SET contract_kind='jeonse',management_included=true,payment_effective_from='2026-11-18',billing_time_zone='Asia/Seoul' WHERE user_id=1");
         jdbc.update("INSERT INTO housing_loans(id,user_id,principal,annual_rate,payment_day,start_date) VALUES ('effective-loan',1,100000000,3.6,15,'2026-11-16')");
         var now=at("2026-11-18T03:00:00Z");
         now.autoRegister(1,10,"Asia/Seoul");
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM loan_interest_charges",Integer.class));
         assertTrue(now.monthly(1,YearMonth.of(2026,11),"Asia/Seoul").housingItems().isEmpty());
+        assertFalse(now.monthly(1,YearMonth.of(2026,11),"Asia/Seoul").autoRegistrationRequired());
         jdbc.update("UPDATE housing_loans SET start_date='2026-11-01' WHERE user_id=1");
         assertEquals(1,now.monthly(1,YearMonth.of(2026,11),"Asia/Seoul").housingItems().size());
+        assertTrue(now.monthly(1,YearMonth.of(2026,11),"Asia/Seoul").autoRegistrationRequired());
         now.autoRegister(1,10,"Asia/Seoul");
         now.autoRegister(1,10,"Asia/Seoul");
         assertEquals("2026-11-15",jdbc.queryForObject("SELECT charge_date FROM loan_interest_charges",java.sql.Date.class).toString());
+        assertFalse(now.monthly(1,YearMonth.of(2026,11),"Asia/Seoul").autoRegistrationRequired());
+    }
+
+    @Test void newMonthAndChangedTimeZoneAreCheckedUsingTheRequestedTimeZone() {
+        var november = YearMonth.of(2026, 11);
+        var december = november.plusMonths(1);
+        service.autoRegister(1, 10, "America/Los_Angeles");
+        assertFalse(service.monthly(1, november, "America/Los_Angeles").autoRegistrationRequired());
+        assertFalse(service.monthly(1, november, "Asia/Seoul").autoRegistrationRequired());
+        assertTrue(service.monthly(1, december, "Asia/Seoul").autoRegistrationRequired());
+        assertEquals("America/Los_Angeles", repository.savedZone(1));
+        service.autoRegister(1, 10, "Asia/Seoul", december);
+        assertFalse(service.monthly(1, december, "Asia/Seoul").autoRegistrationRequired());
+
+        var later = at("2026-12-02T01:00:00Z");
+        assertTrue(later.monthly(1, december, "UTC").autoRegistrationRequired());
+        later.autoRegister(1, 10, "UTC", december);
+        assertFalse(later.monthly(1, december, "UTC").autoRegistrationRequired());
+        assertEquals("UTC", repository.savedZone(1));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM rent_payments", Integer.class));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+    }
+
+    @Test void onlyMissingActiveContractManagementNeedsRegistration() {
+        var month = YearMonth.of(2026, 12);
+        jdbc.update("UPDATE user_settings SET rent_amount=0 WHERE user_id=1");
+        jdbc.update("UPDATE home_contracts SET billing_time_zone='Asia/Seoul' WHERE user_id=1");
+        var before = service.monthly(1, month, "Asia/Seoul");
+        assertTrue(before.housingItems().isEmpty());
+        assertTrue(before.autoRegistrationRequired());
+        jdbc.update("UPDATE bill_items SET is_active=false WHERE id=20");
+        assertFalse(service.monthly(1, month, "Asia/Seoul").autoRegistrationRequired());
+        jdbc.update("UPDATE bill_items SET is_active=true WHERE id=20");
+        service.autoRegister(1, 10, "Asia/Seoul", month);
+        assertFalse(service.monthly(1, month, "Asia/Seoul").autoRegistrationRequired());
     }
     @Test void localMonthRegistersRentAndManagementExactlyOnceAndPreservesAmounts() {
         service.autoRegister(1,10,"Asia/Seoul"); service.autoRegister(1,10,"Asia/Seoul");
@@ -145,12 +187,14 @@ class ContractAutoRegisterTests {
 
     @Test void existingManualRentAndManagementPreventContractCopiesInThatMonth() {
         var month = YearMonth.of(2026, 12);
+        jdbc.update("UPDATE home_contracts SET billing_time_zone='Asia/Seoul' WHERE user_id=1");
         jdbc.update("INSERT INTO bill_items(id,user_id,name,tag,created_at) VALUES (21,1,'월세','기타','2026-01-01'),(22,1,'단지 청구서','관리비','2026-01-01')");
         jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,paid_at) VALUES (21,'2026-12',550000,NULL),(22,'2026-12',49000,'2026-11-30 00:00:00')");
 
         var before = service.monthly(1, month, "Asia/Seoul");
         assertTrue(before.housingItems().isEmpty());
         assertEquals(List.of("21", "22"), before.items().stream().map(BillResponse::id).toList());
+        assertFalse(before.autoRegistrationRequired());
         service.autoRegister(1, 10, "Asia/Seoul");
         service.autoRegister(1, 10, "Asia/Seoul");
         assertNull(repository.rent(1, month));
@@ -213,6 +257,7 @@ class ContractAutoRegisterTests {
         assertEquals(409,assertThrows(ApiException.class,()->service.updateMonthly(1,10,20,YearMonth.of(2026,12),"Asia/Seoul",update)).status());
         assertEquals(409,assertThrows(ApiException.class,()->service.deleteMonthly(1,10,20,"2026-12","Asia/Seoul")).status());
         jdbc.update("UPDATE bill_payments SET deleted_at=CURRENT_TIMESTAMP WHERE bill_item_id=20");
+        assertFalse(service.monthly(1, YearMonth.of(2026,12), "Asia/Seoul").autoRegistrationRequired());
         service.autoRegister(1,10,"Asia/Seoul");
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments WHERE deleted_at IS NOT NULL",Integer.class));
     }

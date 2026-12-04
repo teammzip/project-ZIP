@@ -7,6 +7,7 @@ import { isMockApi } from '@/lib/apiMode'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
 import { getSalary, saveSalary, type SalarySettings } from '../salaryApi'
+import { invalidateSalaryIncome, salarySettingsKey } from '../ledgerQueries'
 import { useBillingTimeZone } from '../useBillingTimeZone'
 import common from '@/styles/common.module.css'
 import styles from './SalaryInfo.module.css'
@@ -15,7 +16,7 @@ import styles from './SalaryInfo.module.css'
 export function useSalarySummary() {
   const owner = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
   const storedSurvey = useHousingSurveyStore((s) => s.survey)
-  const query = useQuery({ queryKey: ['salary-settings', owner, sessionKey], queryFn: ({ signal }) => getSalary(signal), enabled: !isMockApi && !!owner && !!sessionKey, staleTime: 0, retry: false })
+  const query = useQuery({ queryKey: salarySettingsKey(owner, sessionKey), queryFn: ({ signal }) => getSalary(signal), enabled: !isMockApi && !!owner && !!sessionKey, staleTime: 0, retry: false })
   if (isMockApi) {
     const survey = owner && storedSurvey?.userId === owner ? storedSurvey : null
     return survey?.income ? `${survey.incomePeriod === 'annual' ? '연' : '월'} 수입 ${won(survey.income)}` : '월 수입 · 연 수입 · 매월 받는 날짜'
@@ -33,7 +34,7 @@ export function SalaryInfo({ startEditing = false, onOpenHome }: { startEditing?
   const storedSurvey = useHousingSurveyStore((s) => s.survey)
   const survey = owner && storedSurvey?.userId === owner ? storedSurvey : null
   const { choice, resolving } = useBillingTimeZone()
-  const query = useQuery({ queryKey: ['salary-settings', owner, sessionKey], queryFn: ({ signal }) => getSalary(signal), enabled: !isMockApi && !!owner && !!sessionKey, staleTime: 0, retry: false })
+  const query = useQuery({ queryKey: salarySettingsKey(owner, sessionKey), queryFn: ({ signal }) => getSalary(signal), enabled: !isMockApi && !!owner && !!sessionKey, staleTime: 0, retry: false })
   return <section aria-label="수입 정보"><h4>수입 정보</h4>
     {isMockApi ? <><p>{survey ? `${survey.incomePeriod === 'annual' ? '연 수입' : '월 수입'} ${won(survey.income)}` : '등록된 수입 정보가 없어요.'}</p><p className={common.note}>수입 정보 수정과 월급 자동 등록은 서버 연결 모드에서 사용할 수 있어요.</p></> : query.isError ? <div role="alert"><p>{getErrorMessage(query.error, '수입 정보를 불러오지 못했어요.')}</p><Button onClick={() => void query.refetch()}>다시 조회</Button></div> : query.data ? <SalaryForm key={`${owner}:${sessionKey}`} settings={query.data} timeZone={choice?.timeZone} resolving={resolving} startEditing={startEditing} onOpenHome={onOpenHome} /> : <p role="status">불러오는 중이에요.</p>}
     {onOpenHome && <p className={common.note}>월세 · 관리비 · 대출 같은 고정 지출은 <button type="button" className={common.link} onClick={onOpenHome}>내 집 정보 ›</button>에서 바꿔요.</p>}
@@ -41,6 +42,7 @@ export function SalaryInfo({ startEditing = false, onOpenHome }: { startEditing?
 }
 
 function SalaryForm({ settings, timeZone, resolving, startEditing, onOpenHome }: { settings: SalarySettings; timeZone?: string; resolving: boolean; startEditing: boolean; onOpenHome?: () => void }) {
+  const owner = useAuthStore((state) => state.user?.id), sessionKey = useAuthStore((state) => state.sessionKey)
   const draft = settings.draft
   const [editing, setEditing] = useState(startEditing)
   const [amount, setAmount] = useState(String(draft?.amount ?? settings.amount))
@@ -63,7 +65,7 @@ function SalaryForm({ settings, timeZone, resolving, startEditing, onOpenHome }:
       pending.current = true; setBusy(true); setError(''); setNotice('')
       try {
         await saveSalary({ amount: Number(amount), incomePeriod: period, paymentDay: Number(day) }, timeZone)
-        await Promise.all([client.invalidateQueries({ queryKey: ['salary-settings'] }), client.invalidateQueries({ queryKey: ['ledger'] })])
+        await invalidateSalaryIncome(client, owner, sessionKey)
         setEditing(false); setNotice('월급 정보를 저장했어요.')
       } catch (cause) { setError(getErrorMessage(cause, '월급 정보를 저장하지 못했어요.')) }
       finally { pending.current = false; setBusy(false) }

@@ -14,6 +14,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -101,6 +102,10 @@ class LedgerIntegrationTests {
         mvc.perform(get("/api/ledger/income-summary").param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$['"+month+"']").value(2000));
         mvc.perform(get("/api/ledger/income").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+other)).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/ledger/income").param("month",YearMonth.parse(month).minusMonths(1).toString()).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(jsonPath("$.length()").value(0));
+    }
+    @Test void incomeSummaryOmitsMonthsWithoutRecords() throws Exception {
+        mvc.perform(get("/api/ledger/income-summary").param("timeZone", "UTC").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(content().json("{}", JsonCompareMode.STRICT));
     }
     @Test void monthlyListKeepsMemoReferencesAndSalaryFlagsScopedToEachRecord() throws Exception {
         long owner = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, "ledger@example.com");

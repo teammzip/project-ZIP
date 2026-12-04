@@ -1,6 +1,7 @@
 package com.zip.backend.calendar;
 
 import static org.hamcrest.Matchers.aMapWithSize;
+import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -66,6 +67,28 @@ class CalendarIntegrationTests {
         call(me, get("/api/event-categories"), null).andExpect(jsonPath("$.length()").value(6));
         assertEquals(30, jdbc.queryForObject("SELECT COUNT(*) FROM event_presets WHERE user_id = 1 AND is_custom = FALSE", Integer.class));
         call(me, get("/api/event-presets"), null).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test void categoryAndPresetListsKeepTheirOwnItemsInStoredOrder() throws Exception {
+        call(me, post("/api/event-presets"), "{\"title\":\"먼저 만든 항목\",\"category\":\"청소·빨래\"}").andExpect(status().isCreated());
+        call(me, post("/api/event-presets"), "{\"title\":\"환기하기\",\"category\":\"집 관리\"}").andExpect(status().isCreated());
+        call(me, post("/api/event-presets"), "{\"title\":\"창문 닦기\",\"category\":\"집 관리\"}").andExpect(status().isCreated());
+        call(other, post("/api/event-presets"), "{\"title\":\"다른 회원의 항목\",\"category\":\"집 관리\"}").andExpect(status().isCreated());
+        jdbc.update("UPDATE event_presets SET sort_order = 2 WHERE user_id = 1 AND title = '에어컨 필터 청소'");
+        jdbc.update("UPDATE event_presets SET sort_order = 0 WHERE user_id = 1 AND title = '창문 닦기'");
+
+        var existingDefault = jdbc.queryForObject("SELECT id FROM event_presets WHERE user_id = 1 AND title = '배수구 청소'", Long.class);
+        call(me, post("/api/event-presets"), "{\"title\":\"배수구 청소\",\"category\":\"집 관리\"}")
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(existingDefault.toString()));
+
+        call(me, get("/api/event-categories"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].items", contains("배수구 청소", "에어컨 필터 청소", "전구 교체", "소모품 재고 확인", "생필품 주문", "곰팡이 점검")))
+            .andExpect(jsonPath("$[1].items.length()").value(6))
+            .andExpect(jsonPath("$[-1].items.length()").value(0));
+        call(me, get("/api/event-presets"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].title", contains("창문 닦기", "환기하기", "먼저 만든 항목")));
+        call(other, get("/api/event-presets"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].title", contains("다른 회원의 항목")));
     }
 
     @Test void eventsCreateUpdateDoneAndDelete() throws Exception {

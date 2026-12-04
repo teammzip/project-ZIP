@@ -7,8 +7,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -71,6 +73,55 @@ class MySqlIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired com.zip.backend.bills.BillRepository bills;
+
+    @Test
+    void calendarCategoryAndPresetListsKeepDefaultsSeparateOnMySql() throws Exception {
+        String token = login("mysqlcal");
+        var created = call(token, post("/api/event-categories"), "{\"name\":\"  반려동물  \"}").andExpect(status().isCreated());
+        String categoryId = id(created);
+        created.andExpect(content().json("""
+            {"id":"%s","name":"반려동물","ico":"🏷️","system":false,"items":[]}
+            """.formatted(categoryId), JsonCompareMode.STRICT));
+        String presetId = id(call(token, post("/api/event-presets"), "{\"title\":\"산책\",\"category\":\"반려동물\"}")
+            .andExpect(status().isCreated()));
+
+        call(token, get("/api/event-categories"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].items[0]").value("에어컨 필터 청소"))
+            .andExpect(jsonPath("$[5].id").value(categoryId)).andExpect(jsonPath("$[5].items").isEmpty())
+            .andExpect(jsonPath("$[6].system").value(true));
+        call(token, get("/api/event-presets"), null).andExpect(status().isOk())
+            .andExpect(content().json("""
+                [{"id":"%s","title":"산책","category":"반려동물"}]
+                """.formatted(presetId), JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void incomeSummaryReturnsOnlyTheMembersInRangeMonthsWithLongTotals() throws Exception {
+        String token = login("mysqlsum1");
+        login("mysqlsum2");
+        long owner = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlsum1'", Long.class);
+        long other = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlsum2'", Long.class);
+        long category = jdbc.queryForObject("SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='용돈'", Long.class);
+        var today = LocalDate.now(ZoneOffset.UTC);
+        var currentMonth = YearMonth.from(today);
+        var firstMonth = currentMonth.minusMonths(11);
+        var start = firstMonth.atDay(1);
+
+        jdbc.update("""
+            INSERT INTO incomes (user_id, category_id, amount, income_date, income_type) VALUES
+            (?, ?, 99, ?, 'OTHER'), (?, ?, 1234, ?, 'OTHER'),
+            (?, ?, 900000000, ?, 'FIXED'), (?, ?, 900000000, ?, 'OTHER'), (?, ?, 900000000, ?, 'OTHER'),
+            (?, ?, 88, ?, 'OTHER'), (?, ?, 77, ?, 'OTHER')
+            """, owner, category, start.minusDays(1), owner, category, start,
+            owner, category, today, owner, category, today, owner, category, today,
+            owner, category, today.plusDays(1), other, category, today);
+
+        call(token, get("/api/ledger/income-summary").param("timeZone", "UTC"), null)
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"%s":1234,"%s":2700000000}
+                """.formatted(firstMonth, currentMonth), JsonCompareMode.STRICT));
+    }
 
     @Test
     void freshDatabaseInstallsSchemaAndDataAndCanMigrateAgain() throws SQLException {
@@ -346,8 +397,15 @@ class MySqlIntegrationTests {
         jdbc.update("INSERT INTO user_settings (user_id, rent_amount, rent_day) VALUES (?, 55, 15) ON DUPLICATE KEY UPDATE rent_amount = 55, rent_day = 15", userId);
         jdbc.update("INSERT INTO home_contracts (user_id, contract_kind, billing_time_zone) VALUES (?, 'monthly', 'Asia/Seoul')", userId);
         assertThat(bills.autoCandidates("Asia/Seoul", month)).contains(userId);
-        jdbc.update("INSERT INTO rent_payments (user_id, period_ym, amount, due_date) VALUES (?, ?, 550000, ?)", userId, month.toString(),
-            java.sql.Date.valueOf(month.atDay(15)));
+        call(owner, get("/api/bills/monthly").param("month", month.toString()).param("timeZone", "Asia/Seoul"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.autoRegistrationRequired").value(true))
+            .andExpect(jsonPath("$.housingItems[0].snapshot").value(false));
+        assertThat(bills.rent(userId, month)).isNull();
+        call(owner, post("/api/bills/monthly/auto-register").param("month", month.toString()).param("timeZone", "Asia/Seoul"), null)
+            .andExpect(status().isNoContent());
+        call(owner, get("/api/bills/monthly").param("month", month.toString()).param("timeZone", "Asia/Seoul"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.autoRegistrationRequired").value(false))
+            .andExpect(jsonPath("$.housingItems[0].snapshot").value(true));
         assertThat(bills.autoCandidates("Asia/Seoul", month)).doesNotContain(userId);
     }
 
