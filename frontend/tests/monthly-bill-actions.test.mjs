@@ -12,6 +12,8 @@ const compile = (file) => ts.transpileModule(readFileSync(new URL(file, import.m
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText
 const code = compile('../src/features/life/components/MonthlyBillActions.tsx')
+const period = {}
+vm.runInNewContext(compile('../src/features/life/monthlyPeriod.ts'), { exports: period, Date, Intl })
 const ledgerQueries = {}
 vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
   exports: ledgerQueries, require: (name) => name === '@tanstack/react-query' ? { queryOptions } : {},
@@ -19,10 +21,10 @@ vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
 
 function setup(overrides = {}, fail = false, client) {
   const state = [], pending = { current: false }, calls = [], invalidations = []
-  let index = 0
+  let index = 0, menuOpen = true, now = Date.parse('2026-11-30T14:59:59Z')
   const exports = {}
-  vm.runInNewContext(code, { exports, Date, Intl, window: { confirm: () => true }, require: (name) => {
-    if (name === 'react') return { useEffect: () => {}, useRef: () => pending, useState: (initial) => {
+  vm.runInNewContext(code, { exports, Date: { now: () => now }, window: { confirm: () => true }, require: (name) => {
+    if (name === 'react') return { useRef: () => pending, useState: (initial) => {
       const slot = index++; if (!(slot in state)) state[slot] = typeof initial === 'function' ? initial() : initial
       return [state[slot], (value) => { state[slot] = value }]
     } }
@@ -37,11 +39,13 @@ function setup(overrides = {}, fail = false, client) {
       terminateMonthlyBill: async (...args) => { calls.push(['termination', ...args]) },
     }
     if (name === '../ledgerQueries') return ledgerQueries
+    if (name === '../monthlyPeriod') return period
+    if (name === '../useBillFormToday') return { useBillFormToday: (zone, active) => active ? period.dateInZone(now, zone) : undefined }
     if (name.endsWith('.css')) return { default: {} }
     return require(name)
   } })
   const bill = { id: '20', name: '통신', snapshot: true, paid: false, active: true, ...overrides }
-  const tree = () => { index = 0; return exports.MonthlyBillActions({ bill, owner: 'u1', sessionKey: 's1', month: '2026-11', timeZone: 'Asia/Seoul', housing: !!overrides.housing }) }
+  const tree = () => { index = 0; return exports.MonthlyBillActions({ bill, owner: 'u1', sessionKey: 's1', month: '2026-11', timeZone: 'Asia/Seoul', housing: !!overrides.housing, menuOpen }) }
   function find(predicate, node) {
     if (Array.isArray(node)) { for (const value of node) { const found = find(predicate, value); if (found) return found } }
     else if (node && typeof node === 'object') {
@@ -49,7 +53,8 @@ function setup(overrides = {}, fail = false, client) {
       return find(predicate, node.props?.children)
     }
   }
-  return { tree, find: (predicate) => find(predicate, tree()), calls, invalidations, bill }
+  return { tree, find: (predicate) => find(predicate, tree()), calls, invalidations, bill,
+    setMenuOpen: (open) => { menuOpen = open }, advance: (date) => { now = Date.parse(date) } }
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 
@@ -127,4 +132,21 @@ test('사용자가 입력한 해지 적용일을 전송하고 계약 비용은 �
   for (const value of [{ homeManaged: true }, { housing: true }, { active: false }, { terminationDate: '2099-12-01' }]) {
     assert.equal(setup(value).find((node) => node.props?.children === '정기 지출 해지'), undefined)
   }
+})
+
+test('해지 폼의 숨겨진 입력을 보존하고 다시 연 뒤 새 날짜로 검증한다', () => {
+  const s = setup()
+  s.find((node) => node.props?.children === '정기 지출 해지').props.onClick()
+  const dateInput = () => s.find((node) => node.type === 'input')
+  assert.equal(dateInput().props.min, '2026-11-30')
+  dateInput().props.onChange({ target: { value: '2026-11-30' } })
+  s.setMenuOpen(false)
+  assert.equal(dateInput().props.min, undefined)
+  s.advance('2026-11-30T15:00:00Z')
+  s.setMenuOpen(true)
+  assert.equal(dateInput().props.value, '2026-11-30')
+  assert.equal(dateInput().props.min, '2026-12-01')
+  s.find((node) => node.type === 'form').props.onSubmit({ preventDefault() {} })
+  assert.equal(s.calls.length, 0)
+  assert.match(s.find((node) => node.props?.role === 'alert').props.children, /오늘 이후/)
 })

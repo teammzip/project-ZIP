@@ -1,7 +1,6 @@
 package com.zip.backend.settings;
 
 import com.zip.backend.auth.AuthRepository;
-import com.zip.backend.auth.AuthRequests;
 import com.zip.backend.auth.AuthService;
 import com.zip.backend.auth.UserResponse;
 import com.zip.backend.common.ApiException;
@@ -55,7 +54,7 @@ public class HousingOnboardingService {
 
     private void saveAnswers(long user, long session, HousingOnboardingRequest.Save answers) {
         String address = answers.address();
-        if (address != null) auth.updateMe(user, session, AuthRequests.UpdateMe.from(Map.of("address", address)));
+        if (address != null) auth.saveOnboardingAddress(user, address);
         String birth = answers.birth();
         if (birth != null) {
             ProfileBirth.save(jdbc, user, ProfileBirth.parse(birth, clock));

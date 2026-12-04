@@ -89,6 +89,25 @@ export function invalidateMonthlyBillsMonth(client: QueryClient, owner: string |
   })
 }
 
+export function reportBillOptionsKey(owner: string | undefined, sessionKey: string | null) {
+  return ['report-bill-options', owner, sessionKey] as const
+}
+
+export function reportBillMemoKey(sessionKey: string | null, month: string, billId: string) {
+  return ['report-bill-memo', sessionKey, month, billId] as const
+}
+
+export function invalidateDeletedMonthlyBill(client: QueryClient, owner: string | undefined, sessionKey: string | null, month: string, billId: string) {
+  return Promise.all([
+    invalidateMonthlyBillsMonth(client, owner, sessionKey, month),
+    client.invalidateQueries({
+      queryKey: reportBillOptionsKey(owner, sessionKey),
+      predicate: ({ queryKey }) => queryKey.at(-1) === month,
+    }),
+    client.invalidateQueries({ queryKey: reportBillMemoKey(sessionKey, month, billId) }),
+  ])
+}
+
 function spendMonthKey(owner: string | undefined, sessionKey: string | null, month: string) {
   return ['ledger', owner, sessionKey, 'spend', month] as const
 }

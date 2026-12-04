@@ -74,6 +74,12 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 가계부 가져오기와 AI 대화의 고지서 확정은 직접 등록과 같은 월별 등록 서비스를 사용합니다. 관리비는 선택한 등록 월의 기록으로 중복 확인하며, 중복으로 거부된 경우에는 청구와 등록 결과를 저장하지 않습니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록) · [문서 확정 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [AI 확정 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
+### 사진 등록 재시도
+
+2026-12-05 적용. 가계부에서 미리보기 저장이 실패하면 차감한 인식 사용량을 되돌립니다. 두 등록 경로에서 확정 도중 문제가 생기면 청구, 사진·문서 중복 키와 등록 결과를 롤백합니다. 같은 사진을 다시 읽거나 유효한 초안을 다시 확정할 수 있습니다. 미확정 초안 만료 시 화면에 선택한 사진을 보관해 다시 읽을 수 있게 합니다. 이미 성공한 사진·문서의 중복 업로드는 `409`입니다. [가계부 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 사진 화면](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [가계부 등록 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+
+서버가 저장한 뒤 응답을 받지 못했다면 같은 확인 요청을 다시 보냅니다. 가계부 가져오기는 초안 유효 시간 안에 저장한 청구 ID와 월을 반환합니다. AI 대화는 초안에 저장한 답변 ID로 같은 결정의 응답을 다시 읽습니다. 청구와 대화 메시지는 한 번만 생성하며, 완료된 결정과 다른 요청은 `409`입니다. 답변 ID를 저장하기 전에 처리된 AI 초안에는 기존 처리 규칙을 적용합니다. [결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [저장된 답변 조회](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [답변 조회 SQL](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java)
+
 ### 공개 고지서 양식 검증
 
 2026-11-29 `55e4d47` 기준으로 공개 견본과 신원이 가려진 공개 자료 5장을 Spring의 AI 대화 고지서와 가계부 고지서 미리보기로 보내 실제 Gemini 응답을 확인했습니다. 테스트 회원과 DB는 격리 H2에 두었습니다. 전기·관리비·가스의 정답은 인쇄된 최종 금액과 전체 납부 날짜를 사용했습니다. 빈 양식은 참빛영동도시가스와 부산시 상수도 고지서에서 금액과 날짜가 비어 있는지 검사했습니다. [한전 견본 수록 자료 15쪽](https://wonsolar.co.kr/wp-content/uploads/2023/01/20230111_093134.pdf#page=15) · [국무조정실 공개 관리비 고지서 4쪽](https://www.opm.go.kr/opm/news/press-release.do?articleNo=144847&attachNo=126131&mode=download#page=4) · [예스코 고지서 특허 공개 도면 10](https://patentimages.storage.googleapis.com/93/b9/6f/30764b741869e0/KR101979158B1.pdf#page=17) · [참빛영동도시가스 고지서 안내](https://www.cydgas.co.kr/charge/charge04.do) · [부산시 상수도 납부 안내서](https://www.busan.go.kr/water/wtrateguide)
@@ -88,7 +94,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 ### 수기 신고서 OCR.space 검증
 
-AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 생성하는 단계입니다. OCR.space에 사진을 보내는 동작은 AI의 별도 수기 신고서 화면에서 등록된 고지서를 선택하고 사진을 올린 뒤 **글자 읽기**를 눌러 실행합니다. 편집 단위는 메모 제목과 본문입니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 생성하는 단계입니다. OCR.space에 사진을 보내는 동작은 AI의 별도 수기 신고서 화면에서 등록된 고지서를 선택하고 사진을 올린 뒤 **글자 읽기**를 눌러 실행합니다. 편집 단위는 메모 제목과 본문입니다. 가계부에서 고지서를 삭제하면 [신고서 캐시도 해당 월을 기준으로 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
 
 등록이 성공하면 AI 대화는 **고정 지출에서 확인**, 가계부 가져오기는 미납 등록 안내를 표시하며 두 경로에서 [수기 신고서 작성 여부](ledger-memos.md#수기-신고서-초안)를 묻습니다. AI 대화는 등록 응답의 `reply.card.data.bill`에서 월과 고지서 ID를 가져옵니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [AI 고지서 클라이언트 응답](../../frontend/src/features/ai/api.ts) · [가계부 등록 완료 화면](../../frontend/src/features/documents/BillDocumentImport.tsx)
 

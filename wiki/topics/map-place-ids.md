@@ -30,7 +30,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 지도 장소 분류는 아이콘을 `icon`으로 반환합니다. [지도 API 계약](../../frontend/API.md#9-지도-)
 
-저장된 AI 대화를 읽을 때 `toMsg`는 `LINK` 카드의 `to`가 `"/map"`이고 `nearbyKeyword`가 문자열이면 지도 검색어로 전달합니다. `9281a5b`에서 고지서 등록 결정 응답의 `"/my/budget/expense"` 카드에 전용 타입을 적용했습니다. 이 카드는 등록된 청구의 ID와 월을 신고서 화면에 전달하는 데 사용됩니다. [AI 메시지의 링크 처리](../../frontend/src/features/ai/api.ts) · [고지서 링크 카드](service-integrations.md#ai-대화-고지서-응답-dto)
+저장된 AI 대화를 읽을 때 `toMsg`는 `LINK` 카드의 `to`가 `"/map"`이고 `nearbyKeyword`가 문자열이면 지도 검색어로 전달합니다. `9281a5b`에서 고지서 등록 결정 응답의 `"/my/budget/expense"` 카드에 전용 타입을 적용했습니다. 이 카드는 등록된 청구의 ID와 월을 신고서 화면에 전달하는 데 사용됩니다. 고지서 확인을 재전송했을 때도 [같은 등록 결과의 카드](service-integrations.md#사진-등록-재시도)를 사용합니다. [AI 메시지의 링크 처리](../../frontend/src/features/ai/api.ts) · [고지서 링크 카드](service-integrations.md#ai-대화-고지서-응답-dto)
 
 2026-11-27에 지도·장소 리뷰의 `Map` 응답 11곳을 `record`로 바꿨습니다. 응답 JSON은 그대로입니다. [DTO 적용 검토](application.md#dto-적용-검토)
 

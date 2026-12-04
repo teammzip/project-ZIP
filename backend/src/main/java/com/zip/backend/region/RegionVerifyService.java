@@ -10,7 +10,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,14 +58,13 @@ public class RegionVerifyService {
             long region = rs.getLong(1);
             Long regionId = rs.wasNull() ? null : region;
             Timestamp at = rs.getTimestamp(2);
-            boolean valid = regionId != null && at != null && at.toInstant().plus(VALID).isAfter(now);
-            return new Status(regionId, valid ? at.toInstant() : null);
+            return new Status(regionId, validVerifiedAt(regionId != null, at == null ? null : at.toInstant(), now));
         }, userId).stream().findFirst().orElse(new Status(null, null));
     }
 
-    /** 인증한 지 30일 안이면 그 시각, 아니면 비어 있음 */
-    public Optional<Instant> verifiedAt(long userId) {
-        return Optional.ofNullable(status(userId).verifiedAt());
+    /** 인증한 지 30일 안이면 그 시각, 아니면 null */
+    public static Instant validVerifiedAt(boolean hasRegion, Instant verifiedAt, Instant now) {
+        return hasRegion && verifiedAt != null && verifiedAt.plus(VALID).isAfter(now) ? verifiedAt : null;
     }
 
     /** 카카오 호출은 DB 연결을 잡지 않은 채로 하고, 동네 저장만 트랜잭션으로 묶어요 */

@@ -364,7 +364,7 @@ AI 대화에서 사진을 등록할 때는 아래 [고지서 인식 후 확인 �
 - 미래 월/잘못된 입력 400, 미로그인 401, 중복 409, 불명확한 사진 422, AI 일일 제한 429, 제공자 실패 502, AI 설정 없음 503.
 - AI 사진은 사용자의 버튼 클릭 시 Google Gemini로 전송되며 기존 AI 대화와 일일 사용량을 공유한다. 등록 후 화면에서 수정 가능하다.
 - 실제 모드 월별 고정 지출 화면에 연결. 일반 AI 채팅·기타 지출은 이 기능 범위 밖이다.
-- DELETE /api/bills/monthly/{id}?month=YYYY-MM&timeZone=IANA: 등록된 선택 월 기록 삭제(204). 삭제 재요청 204, 미등록/타인 404. 다른 월 및 고지서 중복 인식 정보 보존.
+- DELETE /api/bills/monthly/{id}?month=YYYY-MM&timeZone=IANA: 등록된 선택 월 기록과 연결 메모를 함께 삭제(204). 삭제 재요청 204, 미등록/타인 404. 다른 월 및 고지서 중복 인식 정보 보존.
 
 #### 계약별 고정 지출 서버 조회 (2026-11-18)
 
@@ -384,7 +384,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 - `POST /api/ai/conversations/{id}/bill-photo/{draftId}/decision`에 `{ "register": true }`를 보내 가계부 고정 지출에 등록하고, `false`를 보내 취소합니다. 응답 `200`은 `{ registered, reply }`입니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드(`data: { to: "/my/budget/expense", bill }`)를 반환합니다. 취소는 `registered: false`를 반환하며 `card`를 생략합니다.
 - `reply`는 대화 메시지와 같은 `id`, `role`, `text`, `createdAt`, 선택 `card`를 사용합니다. 앱의 등록 확인 문구는 `reply.text`를 사용합니다.
 
-이미 처리한 결과, 중복 사진·고지서와 주거비 등록 충돌은 `409`, 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다. 등록 성공 뒤 **작성하기**를 선택하면 `reply.card.data.bill`의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
+같은 초안에 같은 결정을 재전송하면 기존 `reply`를 돌려줍니다. 기존 결정과 다른 요청, 중복 사진·고지서 또는 주거비 등록 충돌은 `409`, 미확정 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. 저장 도중 실패하면 청구와 사진·문서 중복 확인 키를 롤백합니다. 미확정 초안이 만료되면 같은 사진을 다시 읽을 수 있습니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다. 등록 성공 뒤 **작성하기**를 선택하면 `reply.card.data.bill`의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
 #### 계약 기간 및 수정일부터 미납·예정 변경 반영
 
@@ -410,7 +410,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 
 `POST /api/documents/bills/preview?month=YYYY-MM&timeZone=Asia/Seoul`에 `photo`(JPG·PNG, 최대 2MB)를 multipart로 보냅니다. `draftId`, `kind`, `amount`, `dueDate`, `issuer`, `billingMonth`를 반환합니다. 판독할 수 없는 값은 빈 분류 또는 `null`로 반환합니다. `kind`는 `ELECTRICITY`, `GAS`, `WATER`, `MANAGEMENT` 중 하나를 확인 화면에서 선택합니다.
 
-`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 납부 기한과 계약 기간 제약이 적용되며 중복 사진·고지서 또는 [주거비 등록 충돌](../wiki/topics/fixed-expenses.md#주거비-중복-등록)은 `409`입니다. 초안은 해당 회원만 30분 동안 확정할 수 있으며 성공한 초안을 재요청하면 같은 결과를 반환합니다. 등록 성공 뒤 **작성하기**를 선택하면 응답의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [OpenAPI](../backend/openapi.yaml) · [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
+`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 납부 기한과 계약 기간 제약이 적용되며 중복 사진·고지서 또는 [주거비 등록 충돌](../wiki/topics/fixed-expenses.md#주거비-중복-등록)은 `409`입니다. 초안은 해당 회원이 30분 동안 확정할 수 있으며 유효 시간 안에 성공한 초안을 재요청하면 같은 결과를 반환합니다. 미리보기 저장 실패 시 인식 사용량을 되돌리고, 확정 저장 실패 시 청구와 중복 확인 키를 롤백합니다. 인식 결과가 만료된 경우 같은 사진을 다시 읽을 수 있습니다. 등록 성공 뒤 **작성하기**를 선택하면 응답의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [OpenAPI](../backend/openapi.yaml) · [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
 ---
 

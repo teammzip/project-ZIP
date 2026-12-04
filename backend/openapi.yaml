@@ -571,7 +571,7 @@ paths:
     post:
       tags: [월세 · 고정 지출]
       summary: 전기·가스·수도·관리비 고지서 사진 읽기
-      description: Gemini로 인식한 미리보기를 반환합니다. 빈 분류나 null인 항목은 확인 화면에서 보완합니다.
+      description: Gemini로 인식한 미리보기를 반환합니다. 빈 분류나 null인 항목은 확인 화면에서 보완합니다. 미리보기 저장이 실패하면 사용량을 반환하며 같은 사진으로 다시 요청할 수 있습니다.
       parameters:
         - $ref: '#/components/parameters/QueryMonth'
         - $ref: '#/components/parameters/TimeZone'
@@ -602,7 +602,7 @@ paths:
     post:
       tags: [월세 · 고정 지출]
       summary: 확인한 고지서를 월별 미납 항목으로 등록
-      description: 직접 등록과 같은 주거비 제한을 적용합니다. 월세·전세 계약 비용과 중복 관리비는 등록할 수 없습니다.
+      description: 직접 등록과 같은 주거비 제한을 적용합니다. 월세·전세 계약 비용과 중복 관리비는 등록할 수 없습니다. 저장에 실패하면 청구·중복 확인 키·초안의 등록 결과를 함께 롤백합니다.
       parameters:
         - $ref: '#/components/parameters/DocumentDraftId'
       requestBody:
@@ -787,7 +787,8 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [월세 · 고정 지출]
-      summary: 선택 월의 미납 청구 삭제
+      summary: 선택 월의 미납 청구와 연결 메모 삭제
+      description: 선택 월의 청구를 삭제 표시하고 같은 월에 연결된 회원 메모를 함께 삭제합니다. 두 변경은 같은 트랜잭션에서 처리합니다.
       responses:
         '204': { description: 삭제 처리 완료 }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -1384,6 +1385,7 @@ paths:
     post:
       tags: [AI]
       summary: 인식 결과 등록 / 취소
+      description: 같은 초안에 같은 등록·취소 결정을 재전송하면 저장된 답변을 반환합니다. 저장에 실패한 초안은 유효 시간 안에 재시도할 수 있습니다.
       parameters:
         - { name: conversationId, in: path, required: true, schema: { type: integer, format: int64 } }
         - { name: draftId, in: path, required: true, schema: { type: string } }
@@ -1392,12 +1394,12 @@ paths:
         content: { application/json: { schema: { type: object, required: [register], properties: { register: { type: boolean } } } } }
       responses:
         '200':
-          description: 처리 결과
+          description: 새 결정의 처리 결과 또는 같은 결정의 저장된 결과
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BillPhotoDecisionResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: 이미 처리한 인식 결과 또는 중복 사진·고지서나 주거비 등록 충돌, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 기존 결정과 다른 요청, 중복 사진·고지서 또는 주거비 등록 충돌, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: 인식 결과 만료, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ───────────────────────── 9. 지도 ─────────────────────────

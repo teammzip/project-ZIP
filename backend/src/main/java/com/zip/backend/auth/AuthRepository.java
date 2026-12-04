@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,20 +18,11 @@ public class AuthRepository {
 
     public AuthRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    public List<String> personalBirth(long userId) {
-        return jdbc.query("SELECT birth_date FROM user_personal_info WHERE user_id = ?", (rs, row) -> {
-            var birth = rs.getDate("birth_date");
-            return birth == null ? "" : birth.toLocalDate().toString();
-        }, userId);
-    }
-
-    public record Account(long id, String username, String passwordHash, String email,
-        String nickname, String address, String provider, String role, String status,
-        Instant lastLoginAt, String regionId, String regionName, int loginFailures, Instant loginFailureSince) {}
+    public record Account(long id, String passwordHash, String role, String status,
+        int loginFailures, Instant loginFailureSince) {}
 
     private static final String ACCOUNT_SQL = """
-        SELECT u.*, r.name AS region_name FROM users u
-        LEFT JOIN regions r ON r.id = u.region_id
+        SELECT u.id, u.password_hash, u.role, u.status, u.login_failures, u.login_failure_since FROM users u
         """;
 
     private static Instant instant(ResultSet rs, String key) throws SQLException {
@@ -39,11 +31,8 @@ public class AuthRepository {
     }
 
     private Account account(ResultSet rs, int row) throws SQLException {
-        return new Account(rs.getLong("id"), rs.getString("login_id"), rs.getString("password_hash"),
-            rs.getString("email"), rs.getString("nickname"), rs.getString("address"),
-            rs.getString("signup_provider"), rs.getString("role"), rs.getString("status"),
-            instant(rs, "last_login_at"), rs.getString("region_id"), rs.getString("region_name"),
-            rs.getInt("login_failures"), instant(rs, "login_failure_since"));
+        return new Account(rs.getLong("id"), rs.getString("password_hash"), rs.getString("role"),
+            rs.getString("status"), rs.getInt("login_failures"), instant(rs, "login_failure_since"));
     }
 
     public Optional<Account> findForLogin(String loginId) {
@@ -124,15 +113,56 @@ public class AuthRepository {
             userId, Timestamp.from(now), Timestamp.from(now)).stream().findFirst();
     }
 
-    /** 내 정보의 조치 횟수 (해제 · 만료돼도 횟수는 남음) */
-    public record SanctionCounts(long warns, long bans) {}
+    record Member(long id, String username, String email, String nickname, String address, String provider,
+        String role, String status, boolean firstLogin, Instant agreedAt, boolean hasPersonalInfo, LocalDate birth,
+        String regionId, String regionName, String regionFullName, Instant regionVerifiedAt,
+        long warnCount, long banCount, Profile profile) {}
 
-    public SanctionCounts sanctionCounts(long userId) {
-        return jdbc.queryForObject("""
-            SELECT COALESCE(SUM(CASE WHEN sanction_type = 'WARNING' THEN 1 ELSE 0 END), 0),
-                   COALESCE(SUM(CASE WHEN sanction_type IN ('SUSPEND', 'BAN') THEN 1 ELSE 0 END), 0)
+    private static final String AGREEMENT_DATE = """
+        SELECT MAX(a.agreed_at) FROM user_term_agreements a
+        JOIN terms_documents t ON t.id = a.terms_id WHERE a.user_id = %s
+        HAVING COUNT(DISTINCT t.doc_type) = 3
+        """;
+
+    private static final String PROFILE_COLUMNS = """
+        COALESCE(p.bio, '') AS bio, f.id AS avatar_file_id, f.storage_url, p.avatar_emoji, p.avatar_color
+        """;
+    private static final String PROFILE_AVATAR_JOIN = """
+        LEFT JOIN uploaded_files f ON f.id = p.avatar_file_id AND f.user_id = p.user_id AND f.deleted_at IS NULL
+        """;
+
+    // The joins return one member row. Unseen warnings are read separately because there can be several.
+    private static final String MEMBER_SQL = """
+        SELECT u.id, u.login_id, u.email, u.nickname, u.address, u.signup_provider, u.role, u.status,
+               u.housing_survey_status, u.region_id, u.region_verified_at, r.name AS region_name,
+               parent.name AS province_name, i.user_id AS personal_info_user_id, i.birth_date,
+               (%s) AS agreed_at, counts.warn_count, counts.ban_count, %s
+        FROM users u
+        LEFT JOIN regions r ON r.id = u.region_id
+        LEFT JOIN regions parent ON parent.id = r.parent_id
+        LEFT JOIN user_personal_info i ON i.user_id = u.id
+        LEFT JOIN user_profiles p ON p.user_id = u.id
+        %s
+        CROSS JOIN (
+            SELECT COALESCE(SUM(CASE WHEN sanction_type = 'WARNING' THEN 1 ELSE 0 END), 0) AS warn_count,
+                   COALESCE(SUM(CASE WHEN sanction_type IN ('SUSPEND', 'BAN') THEN 1 ELSE 0 END), 0) AS ban_count
             FROM user_sanctions WHERE user_id = ?
-            """, (rs, row) -> new SanctionCounts(rs.getLong(1), rs.getLong(2)), userId);
+        ) counts
+        WHERE u.id = ?
+        """.formatted(AGREEMENT_DATE.formatted("u.id"), PROFILE_COLUMNS, PROFILE_AVATAR_JOIN);
+
+    Optional<Member> member(long userId) {
+        return jdbc.query(MEMBER_SQL, (rs, row) -> {
+            String name = rs.getString("region_name");
+            String parent = rs.getString("province_name");
+            return new Member(rs.getLong("id"), rs.getString("login_id"), rs.getString("email"),
+                rs.getString("nickname"), rs.getString("address"), rs.getString("signup_provider"),
+                rs.getString("role"), rs.getString("status"), "PENDING".equals(rs.getString("housing_survey_status")),
+                instant(rs, "agreed_at"), rs.getObject("personal_info_user_id") != null,
+                rs.getObject("birth_date", LocalDate.class), rs.getString("region_id"), name,
+                parent == null ? name : parent + " " + name, instant(rs, "region_verified_at"),
+                rs.getLong("warn_count"), rs.getLong("ban_count"), profile(rs, row));
+        }, userId, userId).stream().findFirst();
     }
 
     public record Warning(long id, String reason, Instant at) {}
@@ -200,18 +230,15 @@ public class AuthRepository {
 
     public record Profile(String bio, String avatarFileId, String avatarUrl, String avatarEmoji, String avatarColor) {}
 
-    public Profile profile(long userId) {
-        return jdbc.query("""
-            SELECT p.bio, f.id AS avatar_file_id, f.storage_url, p.avatar_emoji, p.avatar_color
-            FROM user_profiles p LEFT JOIN uploaded_files f ON f.id = p.avatar_file_id
-            AND f.user_id = p.user_id AND f.deleted_at IS NULL WHERE p.user_id = ?
-            """, (rs, row) -> new Profile(rs.getString("bio"), rs.getString("avatar_file_id"),
-                rs.getString("storage_url"), rs.getString("avatar_emoji"), rs.getString("avatar_color")), userId)
-            .stream().findFirst().orElse(new Profile("", null, null, null, null));
+    private Profile profile(ResultSet rs, int row) throws SQLException {
+        return new Profile(rs.getString("bio"), rs.getString("avatar_file_id"), rs.getString("storage_url"),
+            rs.getString("avatar_emoji"), rs.getString("avatar_color"));
     }
 
     public void updateProfile(long userId, ProfilePatch patch) {
-        var previous = profile(userId);
+        var stored = jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM user_profiles p " + PROFILE_AVATAR_JOIN
+            + " WHERE p.user_id = ?", this::profile, userId).stream().findFirst();
+        var previous = stored.orElse(new Profile("", null, null, null, null));
         String fileId = patch.has("avatarFileId") ? patch.value("avatarFileId") : previous.avatarFileId();
         if (fileId != null && jdbc.queryForList("""
             SELECT id FROM uploaded_files WHERE id = ? AND user_id = ? AND deleted_at IS NULL
@@ -222,7 +249,7 @@ public class AuthRepository {
         String bio = patch.has("bio") ? patch.value("bio") : previous.bio();
         String emoji = patch.has("avatarEmoji") ? patch.value("avatarEmoji") : previous.avatarEmoji();
         String color = patch.has("avatarColor") ? patch.value("avatarColor") : previous.avatarColor();
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM user_profiles WHERE user_id = ?", Long.class, userId) == 0) {
+        if (stored.isEmpty()) {
             jdbc.update("INSERT INTO user_profiles (user_id, bio, avatar_file_id, avatar_emoji, avatar_color) VALUES (?, ?, ?, ?, ?)",
                 userId, bio, fileId, emoji, color);
         } else {
@@ -231,25 +258,9 @@ public class AuthRepository {
         }
     }
 
-    /**
-     * 회원 동네의 전체 이름("서울특별시 중구"). 날씨 · 지도가 같은 이름의 다른 구(서울 · 부산 · 대구 중구)와 헷갈리지 않게 시 · 도를 붙인다.
-     * 로그인 조회(FOR UPDATE)에 합치면 같은 시 · 도 행까지 잠겨 로그인끼리 기다리게 되므로 잠그지 않는 별도 조회로 둔다.
-     */
-    public String regionFullName(String regionId) {
-        return jdbc.query("SELECT r.name, p.name AS parent_name FROM regions r LEFT JOIN regions p ON p.id = r.parent_id WHERE r.id = ?",
-            (rs, row) -> {
-                String name = rs.getString("name"), parent = rs.getString("parent_name");
-                return parent == null ? name : parent + " " + name;
-            }, regionId).stream().findFirst().orElse(null);
-    }
-
     public Instant agreedAt(long userId) {
-        List<Instant> dates = jdbc.query("""
-            SELECT MAX(a.agreed_at) AS agreed_at FROM user_term_agreements a
-            JOIN terms_documents t ON t.id = a.terms_id WHERE a.user_id = ?
-            HAVING COUNT(DISTINCT t.doc_type) = 3
-            """, (rs, row) -> instant(rs, "agreed_at"), userId);
-        return dates.isEmpty() ? null : dates.get(0);
+        return jdbc.queryForObject("SELECT (" + AGREEMENT_DATE.formatted("?") + ") AS agreed_at",
+            (rs, row) -> instant(rs, "agreed_at"), userId);
     }
 
     public record CurrentTerm(long id, String docType, String version) {}
@@ -274,8 +285,10 @@ public class AuthRepository {
         jdbc.update("UPDATE users SET address = ?, age_confirmed_at = ? WHERE id = ?", address, Timestamp.from(now), userId);
     }
 
-    public void updateAddress(long userId, String address) {
-        jdbc.update("UPDATE users SET address = ? WHERE id = ?", address, userId);
+    void updateAddress(long userId, String address, String regionId) {
+        Long region = regionId == null ? null : Long.valueOf(regionId);
+        jdbc.update("UPDATE users SET address = ?, " + REGION_ASSIGNMENTS + " WHERE id = ?",
+            address, region, region, region, userId);
     }
 
     /** All 구·군 with their 시·도 name, for matching an address to users.region_id. */
@@ -284,10 +297,16 @@ public class AuthRepository {
             (rs, row) -> new RegionMatcher.District(rs.getString("id"), rs.getString("name"), rs.getString("parent_name")));
     }
 
+    private static final String REGION_ASSIGNMENTS = """
+        region_verified_at = CASE WHEN region_id = ? OR (region_id IS NULL AND ? IS NULL)
+            THEN region_verified_at ELSE NULL END,
+        region_id = ?
+        """;
+
     /** A different neighborhood drops the old neighborhood verification. */
     public void updateRegion(long userId, String regionId) {
-        jdbc.update("UPDATE users SET region_id = ?, region_verified_at = NULL WHERE id = ?",
-            regionId == null ? null : Long.valueOf(regionId), userId);
+        Long region = regionId == null ? null : Long.valueOf(regionId);
+        jdbc.update("UPDATE users SET " + REGION_ASSIGNMENTS + " WHERE id = ?", region, region, region, userId);
     }
 
     public void revokeSession(long sessionId, long userId, Instant now) {

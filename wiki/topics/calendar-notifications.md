@@ -4,7 +4,7 @@
 
 ## 일정 저장과 반복 기념일
 
-커뮤니티의 [행정구역·동네 인증 경로](community-operations.md#행정구역주변-동네동네-인증-응답-dto)와 달력에서 사용하는 일정·배출표 경로는 공용 OpenAPI의 서로 다른 절에 정의합니다. [일정 OpenAPI](../../backend/openapi.yaml#L444)
+커뮤니티의 [행정구역·동네 인증 경로](community-operations.md#행정구역주변-동네동네-인증-응답-dto)와 달력에서 사용하는 일정·배출표 경로는 공용 OpenAPI의 서로 다른 절에 정의합니다. 고정 지출 삭제와 연결 메모 처리는 [월별 청구 경로](fixed-expenses.md#삭제-후-월별-캐시-갱신)에 정의합니다. [일정 OpenAPI](../../backend/openapi.yaml#L444)
 
 - 완료 표시는 일반 수정 `PATCH /api/events/{id}`의 `done`으로 저장합니다. 완료로 바뀔 때만 `done_at`을 적고, 해제하면 지웁니다. 화면이 쓰지 않던 완료 전용 `PATCH /api/events/{id}/done`은 2026-11-28에 지웠습니다. [일정 API](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [완료 표시 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 

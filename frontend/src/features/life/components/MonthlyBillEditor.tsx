@@ -4,22 +4,18 @@ import { AmountInput, Button } from '@/components/ui'
 import { getErrorMessage } from '@/lib/apiClient'
 import { deleteMonthlyBill, registerMonthlyBill, updateMonthlyBill, type ServerBill } from '../billsApi'
 import { useLedgerCategorySettings } from '../ledgerCategories'
+import { invalidateDeletedMonthlyBill } from '../ledgerQueries'
+import { dateInZone } from '../monthlyPeriod'
+import { useBillFormToday } from '../useBillFormToday'
 import { LedgerCategoryDialog } from './LedgerCategoryDialog'
 import { cx } from '@/lib/cx'
 import common from '@/styles/common.module.css'
 import styles from './life.module.css'
-import { useAuthStore } from '@/features/auth'
 import { returnedMemoDraft, openLedgerMemo, clearMemoDraft, discardMemoDraft, rememberLedgerValues } from '../ledgerMemoNavigation'
 
-function localDate(timeZone: string) {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
-  return ['year', 'month', 'day'].map((part) => parts.find((value) => value.type === part)?.value).join('-')
-}
-
-type Props = { month: string; timeZone: string; bill?: ServerBill }
-export function MonthlyBillEditor({ month, timeZone, bill }: Props) {
+type Props = { owner: string | undefined; sessionKey: string | null; month: string; timeZone: string; bill?: ServerBill; menuOpen?: boolean }
+export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, menuOpen = true }: Props) {
   const client = useQueryClient()
-  const owner = useAuthStore((state) => state.user?.id)
   const [resume, setResume] = useState(() => {
     const draft = returnedMemoDraft(owner, 'bill')
     return draft?.recordId === bill?.id && draft?.month === month ? draft : undefined
@@ -38,16 +34,9 @@ export function MonthlyBillEditor({ month, timeZone, bill }: Props) {
   const pending = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [today, setToday] = useState(() => localDate(timeZone))
-  useEffect(() => rememberLedgerValues(resume, { amount, dueDate, tag, memo }), [resume, amount, dueDate, tag, memo])
-  useEffect(() => {
-    const refresh = () => setToday(localDate(timeZone))
-    const timer = setInterval(refresh, 60000)
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => { clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh) }
-  }, [timeZone])
   const keepingDeadline = !!bill?.snapshot && dueDate === bill.dueDate
+  const today = useBillFormToday(timeZone, menuOpen && editing && !keepingDeadline)
+  useEffect(() => rememberLedgerValues(resume, { amount, dueDate, tag, memo }), [resume, amount, dueDate, tag, memo])
   const run = async (task: () => Promise<ServerBill>) => {
     if (pending.current) return
     pending.current = true
@@ -65,7 +54,7 @@ export function MonthlyBillEditor({ month, timeZone, bill }: Props) {
   }
   const save = () => {
     if (categoryUnavailable) return
-    if (dueDate && dueDate < localDate(timeZone) && !keepingDeadline) { setError('납부 기한은 오늘 이후로 입력해 주세요.'); return }
+    if (dueDate && !keepingDeadline && dueDate < dateInZone(Date.now(), timeZone)) { setError('납부 기한은 오늘 이후로 입력해 주세요.'); return }
     if (!/^\d+$/.test(amount) || !Number.isSafeInteger(Number(amount)) || !dueDate || (!bill && !selectedTag)) {
       setError('분류·원 단위 정수 금액·납부 기한을 확인해 주세요.'); return
     }
@@ -73,12 +62,13 @@ export function MonthlyBillEditor({ month, timeZone, bill }: Props) {
     else void run(() => registerMonthlyBill(month, timeZone, { ...(bill ? { name: bill.name } : {}), tag: bill?.tag ?? selectedTag, amount: Number(amount), dueDate, memo, ...(memoId ? { memoId } : {}) }))
   }
   const remove = async () => {
-    if (pending.current || !bill?.snapshot || bill.paid || !window.confirm(`${month} 기록만 삭제할까요? 다른 달의 기록과 정기 지출은 유지됩니다. 반복 지출을 중단하려면 정기 지출 해지를 이용해 주세요.`)) return
+    if (pending.current || !bill?.snapshot || bill.paid || !window.confirm(`${month} 기록을 삭제할까요? 연결된 메모도 함께 삭제됩니다. 다른 달의 기록과 정기 지출은 유지됩니다.`)) return
     pending.current = true
     setBusy(true); setError(''); setNotice('')
     try {
       await deleteMonthlyBill(bill.id, month, timeZone)
-      await client.invalidateQueries({ queryKey: ['monthly-bills'] })
+      window.dispatchEvent(new Event('zip-memos-refresh'))
+      await invalidateDeletedMonthlyBill(client, owner, sessionKey, month, bill.id)
     } catch (e) { setError(getErrorMessage(e, '삭제하지 못했어요. 다시 시도해 주세요.')) }
     finally { pending.current = false; setBusy(false) }
   }
@@ -98,7 +88,7 @@ export function MonthlyBillEditor({ month, timeZone, bill }: Props) {
       </>}
       {bill && <label className={styles.quickField}>금액(원)<input type="number" min="0" max="9007199254740991" step="1" required value={amount} disabled={busy} onChange={(e) => setAmount(e.target.value)} /></label>}
       <div className={styles.quickFields}>
-        <label className={styles.quickField}><span>납부 기한</span><input className={styles.quickDate} type="date" min={keepingDeadline ? undefined : today} max="9999-12-31" required value={dueDate} disabled={busy} onChange={(e) => setDueDate(e.target.value)} /></label>
+        <label className={styles.quickField}><span>납부 기한</span><input className={styles.quickDate} type="date" min={today} max="9999-12-31" required value={dueDate} disabled={busy} onChange={(e) => setDueDate(e.target.value)} /></label>
         <button type="button" className={styles.quickField} disabled={busy} aria-label="메모 작성" onClick={() => {
           if (!owner) return
           openLedgerMemo({ key: resume?.key, owner, kind: 'bill', recordId: bill?.id, month, label: `고정 지출 · ${month} · ${bill?.name ?? selectedTag}`, values: { amount, dueDate, tag: selectedTag, memo }, memoId, memoTitle })

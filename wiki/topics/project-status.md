@@ -77,6 +77,14 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 ## 검증된 부분
 
+2026-12-05 [회원 응답 조회 최적화](application.md#회원-응답-조회-최적화)를 적용했습니다. 백엔드 `test` 440개가 통과했고 환경 설정이 필요한 실제 OCR 테스트 1개는 건너뛰었습니다. 미확인 경고가 여러 건일 때도 응답용 SQL은 2회였습니다. 격리 MySQL 9.6의 새 스키마와 합성 회원으로 로그인 잠금 SQL, 통합 조회의 회원 한 행·선택 필드·동의 시각·제재 횟수, 주소 변경 시 같은 구의 인증 보존과 다른 구의 초기화를 확인했습니다. [회원 응답 통합 테스트](../../backend/src/test/java/com/zip/backend/AuthIntegrationTests.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
+
+2026-12-05 [고정 지출과 연결 메모 삭제](fixed-expenses.md#삭제-후-월별-캐시-갱신) 및 [고지서 등록 재시도](service-integrations.md#사진-등록-재시도) 변경 후 관련 H2 통합 테스트 40개와 프론트 전체 테스트 303개, 빌드와 변경 코드 린트가 통과했습니다. 메모 삭제에 실패하면 청구 삭제와 메모 요약 정리를 롤백하고, 고지서 확정 마지막 단계에 장애가 나면 청구·중복 키·등록 결과를 롤백한 뒤 재시도할 수 있음을 확인했습니다. AI 확정을 반복하면 같은 답변이 반환되며 중복 메시지를 만들지 않습니다. [삭제 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java) · [AI 확정 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [가계부 등록과 신고서 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java)
+
+2026-12-05 [고정 지출 삭제 후 월별 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용했습니다. 실제 TanStack Query 캐시로 선택 월의 활성 조회만 다시 요청하고, 같은 월의 비활성 캐시는 무효화하며, 다른 월·회원·세션과 다른 고지서 상세는 보존하는 것을 확인했습니다. 관련 프론트 테스트 40개, 전체 프론트 테스트 300개, 빌드와 변경 코드 린트가 통과했습니다. H2 삭제 통합 테스트 3개에서 선택 월의 삭제, 다른 월·고지서 인식 키 보존, 납부 완료·미등록·미래 월·권한 제한을 확인했습니다. [캐시 검증](../../frontend/tests/monthly-bill-editor.test.mjs) · [삭제 API 검증](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java)
+
+2026-12-04 [고정 지출 폼 날짜 갱신](fixed-expenses.md#고정-지출-폼-날짜-갱신) 변경 후 고정 지출·날짜 관련 프론트 테스트 36개와 전체 프론트 테스트 300개, 빌드 및 변경 코드 린트가 통과했습니다. 접힌 행의 구독 정리, 자정과 시간대 변경, 포커스·탭 복귀, 입력 보존, 과거 납부 기한 유지와 제출 검증을 확인했습니다. [시계 테스트](../../frontend/tests/monthly-period.test.mjs) · [등록·수정 테스트](../../frontend/tests/monthly-bill-editor.test.mjs) · [해지 테스트](../../frontend/tests/monthly-bill-actions.test.mjs)
+
 2026-12-04 [홈 메모 설정 응답 DTO](ledger-memos.md#홈-메모-설정-응답-dto)를 적용했습니다. 메모 통합 테스트 7개가 적용 전후 모두 통과했고, 적용 후 가계부·생활 설정을 포함한 서버 통합 테스트 48개도 통과했습니다. 홈 설정의 자동 표시와 빈 배열, 문자열 ID 순서, 삭제 항목 제외, 회원 분리와 기존 저장 요청 호환성을 확인했습니다. 프론트 테스트 296개와 OpenAPI 요청·응답 검사를 통과했습니다. [서버 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [프론트 동기화 테스트](../../frontend/tests/memo-sync.test.mjs)
 
 2026-12-04 `backend`의 `0ad5ce3` 기준 작업에서 [생활 설정 전체 저장 요청 DTO](home-info.md#생활-설정-전체-저장-요청-dto)를 적용했습니다. 생활 설정·내 집 정보 통합 테스트 35개가 적용 전후 통과했습니다. GET 응답을 그대로 PUT할 때 인증 위치와 종류별 알림이 유지되고, 선택 필드 생략과 `null`이 구분되며, 잘못된 JSON과 좌표가 설정을 쓰기 전에 거절되는지 확인했습니다. 백엔드 기본 검사 435개 중 434개가 통과했고 기존 실서비스 OCR 검사 1개는 건너뛰었습니다. 격리 MySQL 8.0.46 회귀 테스트 14개, 프론트 테스트 295개와 OpenAPI 요청·응답 검사도 통과했습니다. [생활 설정 통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java)

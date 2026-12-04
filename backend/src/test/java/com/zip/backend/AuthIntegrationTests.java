@@ -1,11 +1,18 @@
 package com.zip.backend;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.zip.backend.auth.AuthService;
 import com.zip.backend.auth.TokenService;
+import com.zip.backend.auth.UserResponse;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -28,6 +35,7 @@ class AuthIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
+    @Autowired AuthService auth;
     @Autowired TokenService tokens;
     @Autowired JwtDecoder decoder;
     @Autowired JsonMapper json;
@@ -161,6 +169,79 @@ class AuthIntegrationTests {
 
         jdbc.update("UPDATE user_personal_info SET birth_date=? WHERE user_id=1", java.sql.Date.valueOf("2000-02-29"));
         mvc.perform(me).andExpect(jsonPath("$.birth").value("2000-02-29"));
+    }
+
+    @Test void memberResponseUsesTwoSelectsForMultipleWarningsAndAgreementRows() {
+        var started = java.sql.Timestamp.from(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).minusSeconds(60));
+        var earlier = java.sql.Timestamp.from(started.toInstant().minusSeconds(60));
+        jdbc.update("UPDATE users SET region_id = 2, region_verified_at = ? WHERE id = 1", started);
+        jdbc.update("INSERT INTO user_personal_info (user_id, birth_date) VALUES (1, '2000-02-29')");
+        jdbc.update("INSERT INTO user_profiles (user_id, bio, avatar_emoji) VALUES (1, '소개', '🐱')");
+        jdbc.update("INSERT INTO users (id, nickname) VALUES (2, '다른회원')");
+        jdbc.update("UPDATE user_term_agreements SET agreed_at = ? WHERE user_id = 1", earlier);
+        jdbc.update("""
+            INSERT INTO user_term_agreements (user_id, terms_id, agreed_at)
+            SELECT 1, id, ? FROM terms_documents WHERE version = '2099-01-01' AND doc_type = 'SERVICE'
+            """, started);
+        jdbc.update("""
+            INSERT INTO user_sanctions (id, user_id, sanction_type, reason, starts_at, ends_at, revoked_at, seen_at)
+            VALUES (11, 1, 'WARNING', '두 번째', ?, NULL, NULL, NULL),
+                   (12, 1, 'WARNING', '세 번째', ?, NULL, NULL, NULL),
+                   (13, 1, 'WARNING', NULL, ?, NULL, NULL, NULL),
+                   (14, 1, 'WARNING', '읽은 경고', ?, NULL, NULL, ?),
+                   (15, 1, 'WARNING', '해제한 경고', ?, NULL, ?, NULL),
+                   (16, 1, 'SUSPEND', '만료한 정지', ?, ?, NULL, NULL),
+                   (17, 1, 'BAN', '해제한 정지', ?, NULL, ?, NULL),
+                   (18, 2, 'WARNING', '다른 회원 경고', ?, NULL, NULL, NULL)
+            """, started, started, earlier, started, started, started, started, earlier, started, earlier, started, started);
+
+        Logger logger = (Logger) LoggerFactory.getLogger(JdbcTemplate.class);
+        var originalLevel = logger.getLevel();
+        var statements = new ListAppender<ILoggingEvent>();
+        statements.start();
+        logger.addAppender(statements);
+        logger.setLevel(Level.DEBUG);
+        UserResponse member;
+        try {
+            member = auth.me(1);
+        } finally {
+            logger.setLevel(originalLevel);
+            logger.detachAppender(statements);
+            statements.stop();
+        }
+        var sql = statements.list.stream()
+            .map(ILoggingEvent::getFormattedMessage)
+            .filter(message -> message.startsWith("Executing prepared SQL statement"))
+            .toList();
+        assertEquals(2, sql.size(), sql.toString());
+
+        assertEquals(5, member.warnCount());
+        assertEquals(2, member.banCount());
+        assertEquals(java.util.List.of("13", "11", "12"), member.unseenWarnings().stream().map(UserResponse.Warning::id).toList());
+        assertEquals("", member.unseenWarnings().get(0).reason());
+        assertEquals(started.toInstant().toString(), member.agreedAt());
+        assertEquals(started.toInstant().toString(), member.regionVerifiedAt());
+        assertEquals("서울특별시 마포구", member.region().fullName());
+        assertEquals("2000-02-29", member.birth().asString());
+        assertEquals("소개", member.bio());
+        assertEquals("🐱", member.avatarEmoji());
+    }
+
+    @Test void successfulLoginReturnsActiveAfterExpiredSuspensionIsCleared() throws Exception {
+        var expired = java.sql.Timestamp.from(Instant.now().minusSeconds(60));
+        jdbc.update("UPDATE users SET status = 'SUSPENDED' WHERE id = 1");
+        jdbc.update("""
+            INSERT INTO user_sanctions (user_id, sanction_type, starts_at, ends_at)
+            VALUES (1, 'SUSPEND', ?, ?)
+            """, java.sql.Timestamp.from(expired.toInstant().minusSeconds(60)), expired);
+
+        var login = loginResponse(false);
+        var user = json.readTree(login.getContentAsString()).path("user");
+        assertEquals("ACTIVE", user.path("status").asString());
+        assertEquals(1, user.path("banCount").asInt());
+        var me = mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + accessToken(login)))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals(user, json.readTree(me.getContentAsString()));
     }
 
     @Test void firstLoginAndEmailLogin() throws Exception {
