@@ -128,4 +128,19 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 
 2026-12-03 확인: 같은 날 API 문서 · `openapi.yaml` · `schema.sql` 변경(알림 종류별 받기 `notiTypes`, `user_settings` 알림 칸 6개 V12, 가계부 수입 조회 범위)은 AI 대화 · Gemini · OCR · 날씨 연동의 요청 · 응답과 설정에 영향이 없습니다. 알림 종류에 AI 관련 알림은 없습니다([알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)).
 
+운영 감시의 앱 생존·DB 준비 상태는 SMTP와 외부 API에 연결하지 않습니다. 실제 SMTP와 소셜 로그인은 배포 환경에서 별도로 점검합니다. [백엔드 운영 감시](project-status.md#백엔드-운영-감시-적용-순서) · [환경별 검증 항목](project-status.md#검증해야-될-부분)
+
+## 운영 비용과 외부 서비스 요금
+
+2026-12-04 원격 `dev`의 `ce0a1bd`와 공급자 공개 요금표를 대조했습니다. 저장소는 Spring 서버와 MySQL의 실행 요건을 정의하며 운영 클라우드 업체와 배포 사양은 확인되지 않았습니다. Jira에도 운영 환경 적용 증거와 서비스별 청구액은 확인되지 않았습니다. 사용량이 적고 외부 API 무료 한도를 유지하며 유료 클라우드로 배포한다면 서버와 DB 호스팅이 주요 고정비로 예상됩니다. [배포 현황](../../README.md#지금-상태) · [백엔드 운영 설정](../../backend/README.md#운영-배포-설정) · [Jira 출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10001)
+
+| 항목 | 공개 요금과 ZIP의 사용 범위 |
+| --- | --- |
+| 서버·DB 호스팅 | 비교용으로 AWS Lightsail의 공인 IPv4 포함 Linux 2GB·4GB 인스턴스는 월 $12·$24입니다. 별도 관리형 DB, 백업 등은 선택한 구성에 따라 비용이 추가됩니다. 이 가격은 ZIP의 배포 사양이나 실제 청구액을 나타내지 않습니다. [AWS 요금](https://aws.amazon.com/lightsail/pricing/) |
+| Gemini API | AI 대화와 고지서 분석의 기본 모델은 `gemini-3.1-flash-lite`입니다. 표준 유료 호출의 텍스트·이미지 입력은 100만 토큰당 $0.25, 사고 토큰을 포함한 출력은 $1.50입니다. 요청당 입력 1,000·출력 500토큰으로 월 1만 건을 가정하면 $10입니다. 회원별 일일 기본 30회는 앱 전체의 예산 상한을 설정하지 않습니다. [서버 설정](../../backend/src/main/resources/application.properties) · [Google 요금](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite) |
+| OCR.space | 수기 신고서에 사용하는 Engine 3의 무료 한도는 월 1,000건입니다. 코드가 호출하는 주소는 무료 엔드포인트입니다. 별도 PRO 엔드포인트를 쓰는 PRO 구독의 공개가는 월 $30입니다. [OCR 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요금](https://ocr.space/ocrapi#ocrengine) |
+| 카카오 로컬·Open-Meteo | 카카오 유료 추가 쿼터의 장소 검색은 건당 2원, 주소와 좌표 변환은 건당 0.5원입니다. 카카오 무료 쿼터 적용은 앱 설정에 따릅니다. Open-Meteo 공개 무료 API는 비상업용이며 상업용 고객 API에는 요금제가 적용됩니다. [카카오 쿼터](https://developers.kakao.com/docs/ko/getting-started/quota) · [Open-Meteo 요금](https://open-meteo.com/en/pricing) |
+
+실제 비용 순위는 같은 기간의 운영 호스팅 청구액과 각 외부 서비스의 프로젝트별 사용료를 대조해 확정합니다. Gemini는 Cloud Billing 보고서에서 프로젝트와 서비스로 조회할 수 있습니다. [Gemini 비용 보고서](https://aistudio.google.com/docs/billing#evaluate-spend)
+
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)

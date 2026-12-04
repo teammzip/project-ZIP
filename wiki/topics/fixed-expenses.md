@@ -27,6 +27,8 @@
 
 ## 월세 알림
 
+월세 알림과 계약 비용 자동 등록의 실행 상태는 [백엔드 운영 감시](project-status.md#백엔드-운영-감시-적용-순서)에서 작업별로 확인할 수 있습니다.
+
 알림을 켠 월세 계약은 저장된 납부 시간대의 납부 3일 전부터 당일까지 미납 월세에 대해 서버 스케줄러가 월 1회 알립니다. 기존 날짜형 월세 링크도 같은 달의 가계부로 연결되며, 기존 알림이 있으면 신규 알림이 중복 생성되지 않습니다. [월세 알림 서비스](../../backend/src/main/java/com/zip/backend/notification/RentReminderService.java) · [중복 판정](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [화면 링크](../../frontend/src/features/life/notifications.ts)
 
 월세 알림 목록의 `link: "budget"`과 문자열 `refId`(납부 대상 `YYYYMM`)는 기존 형식대로 월별 고정 지출 화면에서 사용합니다. [알림 목록 DTO 계약](calendar-notifications.md#알림-목록-응답-dto-검토)
@@ -116,6 +118,10 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 ## 검증 결과
 
 [실제 서버 브라우저 검사](project-status.md#실제-서버-브라우저-검사)에서 운영 빌드로 지난달과 이번 달의 월세·별도 관리비를 조회하고 납부 상태를 바꿉니다. Spring 재시작과 동시 자동 등록 재요청 뒤 두 월의 금액·건수·납부 상태가 보존되는지 확인합니다. [월별 검증 시나리오](../../frontend/e2e-real/ledger.spec.ts)
+
+2026-12-03 로컬 작업본을 격리 MySQL 8.0.46·Spring·독립 헤드리스 Chromium에서 합성 회원 두 명으로 확인했습니다. 입주월과 계약 종료월에 월세·별도 관리비를 각각 한 건씩 저장했고, 입주 전 월에 생성된 기록이 없으며 미래 월의 조회·등록은 400을 반환했습니다. 31일 납부일을 30일로 보정했고, 같은 달의 동시 자동 등록과 서버 재시작 후에도 금액·건수와 납부 이력을 보존했습니다. 다른 회원의 관리비 납부 요청은 404를 반환했습니다. 계약 변경 시 11월에 납부한 월세 552,300원·관리비 50,100원은 보존하고 12월 미납액만 570,900원·56,700원으로 갱신했습니다. [월별 저장](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [계약 변경](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java)
+
+실제 스케줄러가 이번 달 미납 알림을 생성했고, 알림 설정을 끈 회원에게는 생성하지 않았습니다. 계약 수정 뒤 같은 알림의 금액·기한이 갱신됐고, Spring 재시작 후 다시 실행된 스케줄러가 중복 알림을 만들지 않았습니다. 알림을 누르면 해당 월 가계부에서 회원의 월세·관리비를 확인할 수 있었고, 월세 납부 시 그 달의 안 읽은 알림만 목록에서 숨겨졌습니다. 납부 취소 후 DB의 `paid_at` 판정이 다시 미납으로 돌아왔습니다. 기존 실제 가계부 브라우저 시나리오와 별도로 확인했으며, 월세·계약·납부 관련 메모리 H2 테스트 47개도 통과했습니다. [알림 스케줄러](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java) · [알림 갱신](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java)
 
 PR #132의 격리 MySQL·WebKit 검증에서 계약월 월세·별도 관리비 합계, 납부 기록 보존, 월세 알림 중복 방지와 링크 이동을 확인했습니다. 서버 재기동과 시간대 경계를 한 번에 확인하는 배포 환경 시나리오는 [구현·검증 현황](project-status.md#검증해야-될-부분)에 남겨 두었습니다. [변경 기록](../../CHANGELOG.md#백엔드) · [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java) · [월세 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/RentReminderTests.java)
 

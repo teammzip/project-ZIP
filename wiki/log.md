@@ -1015,6 +1015,19 @@
 - 제품 결정 "B"에 따라 운영 조치 알림이 여는 받은 경고 · 정지 내역 창에 "운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰" 칸을 추가했습니다. 서버는 `GET /api/me/moderated-content`(최근 50개)로 신고 숨김 · 운영자 삭제만 돌려주고 본인 삭제는 뺍니다. [운영자가 숨기거나 지운 내 글](topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰) · [API](../frontend/API.md#11-관리자--이용-정지-)
 - 운영자가 지운 리뷰는 줄이 없어져 작성자를 알 수 없어서 Flyway `V11__place_review_report_author.sql`로 `place_review_reports.target_user_id`를 추가했습니다. V11 전에 신고됐고 이미 지워진 리뷰는 목록에 나오지 않습니다. [V11](topics/database.md#장소-리뷰-신고의-작성자-v11)
 
+## [2026-12-03] record | PR 188 dev 반영 및 검사 결과 확인
+
+- 로컬 `backend`가 원격 `dev` `39508f9`에 이미 빠른 병합되어 있는 것을 확인했습니다. 원격 `backend` `71aa4ee`와의 파일 차이는 PR #188의 95개이며, 화면·운영 조치·알림 변경과 Flyway V9~V11을 포함합니다. [PR #188](https://github.com/teammzip/project-ZIP/pull/188) · [구현·검증 현황](topics/project-status.md#검증된-부분)
+
+## [2026-12-03] record | 남은 DTO와 코드 최적화 재검토
+
+- `39508f9`의 HTTP 경계를 확인했습니다. 내 집 정보·대출과 월급 설정의 저장 본문은 `Map`으로 받은 뒤 각 입력 검증을 적용합니다. 가계부 메모 초안은 기존 `memoId` 열기와 `key` 재사용·생성의 검증 순서를 보존해야 합니다. 배출표 중첩 항목과 행정구역 응답에도 이름이 정해진 필드가 있습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)
+- 수입 저장·삭제는 전체 `ledger` 캐시를 갱신하고, 수입 합계는 최근 12개월의 거래 행을 읽어 자바에서 월별로 합칩니다. 일반 수입은 영향받는 월·합계로 갱신을 좁히고 월급 변경은 별도로 다루는 방안을 검토합니다. 합계는 현재 시간대의 오늘까지 포함하고 기록이 없는 월은 생략하는 규칙을 보존하면서 SQL 집계를 검토합니다. [수입 갱신](../frontend/src/features/life/components/ServerMoneyLog.tsx#L121) · [수입 합계](../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200)
+- 고정 지출 공통 조회는 재조회마다 자동 등록 POST와 목록 GET을 실행합니다. 해지 폼의 날짜 갱신과 일정 분류의 프리셋 재계산도 검토 대상으로 확인했습니다. PR #184의 네 가지 변경과 PR #188의 알림 목록 잠금 축소·월세 알림 정리 시점 변경은 `dev`에 병합됐습니다. 알림 목록의 남은 동기화 비용은 현재 실행 경로를 기준으로 측정할 수 있습니다. [월별 조회](../frontend/src/features/life/billsApi.ts#L26) · [최적화 후보](topics/application.md#dto와-별도로-검토할-최적화) · [알림 조회의 현행 동작](topics/calendar-notifications.md#알림-목록-조회-부하-줄이기) · [PR #184](https://github.com/teammzip/project-ZIP/pull/184) · [PR #188](https://github.com/teammzip/project-ZIP/pull/188)
+
+## [2026-12-03] record | 커뮤니티 썸네일과 상세 사진 재검증
+
+- 격리 Spring·MySQL과 헤드리스 Chromium에서 합성 사진의 파일 응답부터 목록, 상세, 크게 보기와 다운로드까지 확인했습니다. [사진 표시와 검증 결과](topics/community-operations.md#글-사진-크게-보기)
 
 ## [2026-12-03] record | 내 집 정보·대출 저장 요청 DTO 적용
 
@@ -1072,24 +1085,55 @@
 - `dev` PR 워크플로는 백엔드·프론트·격리 MySQL·브라우저 검사를 실행합니다. OpenAPI를 전체 HTTP 계약과 자동 비교하는 작업은 현재 워크플로에 없습니다. 기존 기록의 댓글 `reported`·`parentId` 및 AI 대화 생성 `200`·`201` 차이를 현재 코드와 문서에서 다시 확인했습니다. [자동 테스트 설정](../.github/workflows/test.yml) · [API 계약 대조 기록](topics/application.md#dto와-별도로-검토할-최적화)
 - 로컬 전체 백엔드 테스트 415개 중 414개와 프론트 테스트 284개가 통과했습니다. 외부 OCR 테스트 1개는 건너뛰었습니다. 프론트 타입 검사·빌드가 통과했고 린트는 기존 `SalaryInfo.tsx` 경고 1개를 출력했습니다. 이번 재실행 범위는 백엔드 `test`와 프론트 단위 테스트·빌드·린트입니다. [구현·검증 현황](topics/project-status.md#검증된-부분)
 
+## [2026-12-03] record | ZIP 관리자 계정 확인
+
+- 로컬 MySQL의 관리자 등록 여부를 읽기 전용으로 조회하고 모의 관리자 계정의 적용 조건을 확인했습니다. [DB와 검증](topics/database.md)
+
+## [2026-12-03] record | 남은 DTO와 최적화 후보의 실행 경로 확인
+
+- 로컬 `backend`의 `39508f9`와 작업 트리에서 내 집 정보·대출 및 월급 저장 DTO 적용을 확인했습니다. 남은 후보에 커뮤니티 주변 동네 안내, 홈 메모 표시 설정 응답, 고정 지출 납부·해지 요청을 반영했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)
+- 수입 저장·삭제의 갱신 키, 수입 합계의 기간 처리, 고정 지출 재조회의 자동 등록 경로를 코드와 대조했습니다. 코드 수정과 운영 시간 측정은 이번 확인 범위에 포함하지 않았습니다. [최적화 후보](topics/application.md#dto와-별도로-검토할-최적화) · [구현·검증 현황](topics/project-status.md#개선-우선순위-검토)
+
 ## [2026-12-03] record | 우리 동네 쓰레기 배출표 응답 DTO 적용
 
 - `39508f9` 기준으로 배출표 응답과 장소·품목별 중첩 응답을 타입으로 정의했습니다. 회원 주소를 다시 확인하는 조건을 내 집 주소 안내에 적고 OpenAPI와 프론트 API 설명을 실제 응답과 대조했습니다. [배출표 응답 계약](topics/trash-schedules.md#배출표-응답-dto) · [내 집 주소 안내](topics/home-info.md#주소와-회원-설정)
 - DTO 적용 전후 동일한 테스트에서 JSON 필드·`null`·빈 배열·시각 형식과 주소 조회 순서를 확인했습니다. [로컬 검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-03] record | 합성 계정으로 운영 조치 알림과 월세 DB 검증
+
+- 빈 DB에 Flyway를 적용한 임시 MySQL 8.0.46, Spring, 새 헤드리스 Chromium 세션으로 실제 API·화면·DB를 확인했습니다. 운영 조치 알림의 화면 이동·읽음·계정 분리와 월세·별도 관리비의 금액·납부 상태·예약 알림을 검증했습니다. 검증용 브라우저 시나리오 3개, MySQL 통합 검사 12개, 관련 H2 검사 47개가 통과했습니다. [운영 조치 알림](topics/community-operations.md#운영-조치-알림의-이동-화면) · [계약 고정 지출과 월세 알림](topics/fixed-expenses.md#검증-결과)
 
 ## [2026-12-03] record | 가계부 메모 초안 준비 요청 DTO 적용
 
 - `39508f9` 기준으로 기존 메모 ID 우선 처리와 초안 키 재사용을 요청 DTO에 반영했습니다. 프론트 요청을 경로별로 정리하고, 초안 준비·폐기의 키 검증을 공유했습니다. [초안 준비 요청 계약](topics/ledger-memos.md#가계부-메모-초안-준비-요청-dto)
 - H2에서 요청 경로와 폴더 생성 롤백을, 격리 MySQL에서 같은 키를 보낸 두 동시 요청의 ID 재사용을 비교했습니다. [검증 결과](topics/project-status.md#검증된-부분)
 
+## [2026-12-04] record | 메모 저장 장애 후 복구 범위 확인
+
+- `0086d2c` 기준 작업 트리에서 일반 메모의 일시 오류 재시도와 재진입 시 서버 미반영 입력의 유실 가능성, 가계부 초안의 동일 탭 복구 및 명시적 폐기 범위를 대조했습니다. 기존 메모 관련 프론트 테스트 22개와 임시 `503`·동기화 재시작 재현 2개가 통과했습니다. [폴더와 메모 동기화](topics/ledger-memos.md#폴더와-메모-동기화)
+
+## [2026-12-04] record | GitHub dev와 로컬 backend의 DTO·최적화 후보 비교
+
+- GitHub `dev`의 `ce0a1bd`와 로컬 `backend`의 `0086d2c` 및 작업 트리를 대조했습니다. 로컬에 적용한 DTO 네 건을 후속 후보에서 제외하고, `dev`에 추가된 종류별 알림 설정 요청과 생활 설정의 HTTP 입력 경계를 기록했습니다. [브랜치 비교](https://github.com/teammzip/project-ZIP/compare/0086d2c...ce0a1bd) · [후속 DTO 후보](topics/application.md#후속-dto-후보)
+- 수입 저장·삭제의 캐시 갱신, 수입 월별 합계의 집계 위치, 월별 고정 지출의 연속 요청을 확인했습니다. [개선 우선순위](topics/project-status.md#개선-우선순위-검토) · [DTO 외 최적화 경로](topics/application.md#dto와-별도로-검토할-최적화)
+
 ## [2026-12-04] record | 종류별 알림 설정 요청 DTO 적용
 
 - `backend`를 종류별 알림 기능이 포함된 `dev`의 `ce0a1bd`까지 fast-forward한 뒤 기존 작업 트리를 복원했습니다. `CHANGELOG.md`와 작업 로그의 충돌에서는 양쪽 기록을 보존했습니다.
 - 종류별 알림 설정 PATCH의 JSON 검증을 요청 DTO로 분리하고 프론트 요청·응답 타입과 OpenAPI 설명을 대조했습니다. 전체와 종류별 변경을 함께 보내면 검증이 성공한 본문만 저장 서비스로 전달합니다. [알림 설정 요청 DTO](topics/calendar-notifications.md#알림-설정-요청-dto) · [검증 결과](topics/project-status.md#검증된-부분)
 
+## [2026-12-04] record | 운영 비용과 외부 API 공개 요금 확인
+
+- 원격 `dev`의 `ce0a1bd`, Jira 배포 기록, 공급자 요금표를 대조했습니다. 서버·DB 호스팅과 사용량에 따라 달라지는 API 비용의 예시를 기록했습니다. 실제 운영 계정의 청구액과 모델별 토큰 사용량은 확인되지 않았습니다. [운영 비용과 외부 서비스 요금](topics/service-integrations.md#운영-비용과-외부-서비스-요금)
+
 ## [2026-12-04] record | DTO 커밋 전 문서 대조
 
 - `ce0a1bd` 기준 로컬 DTO 다섯 건을 변경 이력·OpenAPI·프론트 API·위키와 대조했습니다. 최신 병합 기준을 현황에 적고 이동한 OpenAPI 근거 링크를 갱신했습니다. [변경 이력](../CHANGELOG.md#백엔드) · [구현·검증 현황](topics/project-status.md)
+
+## [2026-12-04] record | PR #192 병합 이후 개선 기술 재점검
+
+- 원격 `dev`의 `04ba45a`, `backend`의 `1157ade`와 로컬 작업 트리를 대조했습니다. [개선 우선순위](topics/project-status.md#개선-우선순위-검토)를 예약 작업 상태 감시, 일시 장애 뒤 저장 복구, 스테이징 복원·성능 측정, API 계약 자동 검사, AI 재시도 순으로 갱신했습니다.
+- PR #192의 Tests 작업 5개가 통과했고, 로컬 DB 정적 검사 8개와 메모·일정 동기화 검사 24개를 다시 실행해 통과했습니다. 이 점검에서 팀 배포의 복원과 운영 성능은 측정하지 않았습니다. [PR 검사](https://github.com/teammzip/project-ZIP/actions/runs/47195211494) · [환경별 미검증 항목](topics/project-status.md#검증해야-될-부분)
 
 ## [2026-12-04] record | 수입 변경 후 캐시 갱신 범위 축소
 
@@ -1101,6 +1145,10 @@
 - `backend`의 `1157ade` 기준으로 최근 12개월 수입 조회를 연·월별 SQL 집계로 바꿨습니다. 날짜 필터는 회원·수입일 인덱스를 사용할 수 있게 유지하고, 요청 시간대의 오늘, 빈 달 생략, 월급 동기화 규칙을 대조했습니다. [수입 합계](topics/ledger-memos.md#최근-12개월-수입-합계) · [DB 쿼리](topics/database.md#가계부-수입-합계의-쿼리) · [검증 결과](topics/project-status.md#검증된-부분)
 - H2 422개 통과·기존 OCR 1개 건너뜀, MySQL 8.0.46 통합 13개, 관련 프론트 17개가 통과했습니다. 격리 H2에서 기간 내 합성 거래 12,000행의 총액이 일치하고, 결과가 월별 합계 12행으로 줄어드는 것을 확인했습니다. [검증 결과](topics/project-status.md#검증된-부분) · [로컬 실행 계획](topics/database.md#가계부-수입-합계의-쿼리)
 
+## [2026-12-04] record | 백엔드 운영 감시 도입 시점과 적용 순서
+
+- Spring Boot 의존성, JWT 경로 규칙, 예약 작업 세 개와 Jira 출시 검증 기록을 대조했습니다. 헬스 체크와 예약 작업 지표는 현재 코드에서 도입을 시작할 수 있고, 운영 활성화에 필요한 내부 수집 경로와 경보 검증은 배포 환경에서 확인할 항목으로 기록했습니다. [백엔드 운영 감시 적용 순서](topics/project-status.md#백엔드-운영-감시-적용-순서)
+
 ## [2026-12-04] record | 월별 고정 지출 재조회에서 자동 등록 호출 줄이기
 
 - `backend`의 `1157ade` 기준 작업에서 월별 조회 응답에 `autoRegistrationRequired`를 추가했습니다. 목록에서 이미 읽는 월별 기록과 계약 시간대로 필요 여부를 판정하고, 프론트는 필요한 경우에만 같은 월·시간대로 자동 등록을 요청합니다. 공용 API 문서, 월별 캐시 갱신, 월 예산·수기 신고서의 읽기 전용 조회를 대조했습니다. [재조회 규칙](topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기) · [검증 결과](topics/project-status.md#검증된-부분)
@@ -1110,3 +1158,13 @@
 
 - `backend`의 `1157ade` 기준 작업에서 기본 프리셋의 분류 ID·제목만 읽어 한 번에 묶고, 직접 만든 프리셋 조회는 SQL에서 해당 유형을 고르도록 바꿨습니다. 분류 등록은 INSERT의 ID와 저장값으로 `201` 응답을 조립합니다. 기존 API 계약과 일정 화면의 동기화 경로를 대조했습니다. [일정 분류·프리셋 조회](topics/calendar-notifications.md#일정-분류프리셋-조회-최적화) · [변경 기록](../CHANGELOG.md#백엔드)
 - 공유 빌드 결과 파일 충돌로 중단된 백엔드 검증은 분리한 작업 사본에서 다시 실행했습니다. 일정·알림 H2 18개, MySQL 8.0.46 통합 14개, 프론트 전체 테스트 294개가 통과했습니다. [검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-04] record | 백엔드 운영 감시 구현
+
+- Actuator로 앱 생존과 DB 준비 상태를 분리하고, 별도 관리 포트와 수집기 인증을 설정했습니다. 세 예약 작업은 완전 성공 시각과 실행 결과별 횟수·시간을 Micrometer에 기록합니다. [운영 감시](topics/project-status.md#백엔드-운영-감시-적용-순서) · [활성화 안내](../backend/README.md#백엔드-운영-감시)
+- 실제 HTTP 통합 테스트에서 H2 연결 실패를 주입해 생존 `200`, 준비 `503`과 복구 뒤 `200`을 확인했습니다. 앱 포트와 회원 토큰의 접근 차단, 별도 포트의 수집기 인증, Prometheus 지표와 부분 실패 뒤 마지막 성공 시각 보존을 확인했습니다. [관리 HTTP 검사](../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java) · [예약 작업 검사](../backend/src/test/java/com/zip/backend/notification/ScheduledMonitoringTests.java)
+- 기본 백엔드 테스트 431개와 격리 MySQL 8.0.46 회귀 테스트 14개가 통과했습니다. 기존 외부 OCR 검사 1개는 건너뛰었습니다. [검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-04] record | jOOQ를 포함한 데이터 접근 방식 재검토
+
+- `backend`의 `1157ade`와 작업 트리에서 메모 폴더 JPA와 JDBC의 병행 경로, 관리자 회원 조회의 SQL 재사용, 커뮤니티 검색의 파라미터·정렬 조합을 확인했습니다. 현재 조합과 Java 17에서의 jOOQ 버전 제약, 향후 비교할 조회를 [현재 도입 의견](topics/database.md#project-zip-현재-도입-의견)에 기록했습니다. 비교 구현과 성능 측정은 수행하지 않았습니다.
