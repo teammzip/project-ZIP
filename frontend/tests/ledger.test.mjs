@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryObserver, queryOptions } from '@tanstack/react-query'
 
 const require = createRequire(import.meta.url)
+const jsxRuntime = require('react/jsx-runtime')
 const compile = (file) => ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText
 
 test('가계부 API는 조회 시간대·유형을 전달하고 등록·수정·삭제 경로를 구분한다', async () => {
@@ -70,26 +71,34 @@ test('기타 지출 날짜를 옮기면 해당 회원·세션에서 이동 전�
   } finally { client.clear() }
 })
 
-function view(result = {}, user = '1', kind = 'spend') {
-  const exports = {}, options = [], buttons = [], navigations = []
+function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, client, ledgerApi, category = '식비' } = {}) {
+  const exports = {}, options = [], buttons = [], navigations = [], submits = []
+  const track = (create) => (type, props, key) => {
+    if (type === 'form' && props.onSubmit) submits.push(props.onSubmit)
+    return create(type, props, key)
+  }
   const card = ({ title, actions, children }) => React.createElement('section', null, React.createElement('h2', null, title), actions, children)
   const load = (name) => {
     if (name === 'react') return { useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}], useRef: () => ({ current: false }), useEffect() {} }
+    if (name === 'react/jsx-runtime') return { ...jsxRuntime, jsx: track(jsxRuntime.jsx), jsxs: track(jsxRuntime.jsxs) }
     if (name === 'react-router-dom') return {
       Link: ({ to, children }) => React.createElement('a', { href: to }, children),
       useNavigate: () => (to) => navigations.push(to),
     }
-    if (name === '@tanstack/react-query') return { useQuery: (config) => { options.push(config); return { ...result, refetch() {} } }, useQueryClient: () => ({ invalidateQueries() {} }) }
+    if (name === '@tanstack/react-query') return {
+      useQuery: (config) => { options.push(config); return { ...result, refetch() {} } },
+      useQueryClient: () => client ?? { invalidateQueries() {} },
+    }
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: user ? { id: user } : null, sessionKey: user ? 'session' : null }) }
     if (name === '../useBillingTimeZone') return { useBillingTimeZone: () => ({ choice: { source: 'address', timeZone: 'Asia/Seoul' }, resolving: false }) }
     if (name === '../useLocalMonth') return { useLocalMonth: () => ({ currentMonth: '2026-11', timeZone: 'Asia/Seoul' }) }
     if (name === '../monthlyPeriod') return { selectedMonth: (_, month) => month }
-    if (name === '../ledgerCategories') return { useLedgerCategorySettings: () => ({ categories: [{ name: '식비' }], loading: false, failed: false }) }
+    if (name === '../ledgerCategories') return { useLedgerCategorySettings: () => ({ categories: [{ name: category }], loading: false, failed: false }) }
     if (name === './LedgerCategoryDialog') return { LedgerCategoryDialog: () => null }
-    if (name === '../ledgerApi') return { getLedger() {} }
+    if (name === '../ledgerApi') return ledgerApi ?? {}
     if (name === '../ledgerQueries') return ledgerQueries()
     if (name === '../salaryApi') return { getSalary() {} }
-    if (name === '../ledgerMemoNavigation') return { returnedMemoDraft: () => undefined, rememberLedgerValues() {} }
+    if (name === '../ledgerMemoNavigation') return { returnedMemoDraft: () => draft, rememberLedgerValues() {}, clearMemoDraft() {} }
     if (name === '@/components/ui') return {
       Card: card,
       // block 은 진짜 <button> 에 넘기지 않으려고 꺼내기만 함 (_ = 일부러 안 씀)
@@ -110,8 +119,8 @@ function view(result = {}, user = '1', kind = 'spend') {
     }
     return require(name)
   }
-  vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, require: load })
-  return { html: () => renderToStaticMarkup(exports.ServerMoneyLog({ kind })), options, buttons, navigations }
+  vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, window: { confirm: () => true }, require: load })
+  return { html: () => renderToStaticMarkup(exports.ServerMoneyLog({ kind, incomeType })), options, buttons, navigations, submits }
 }
 
 test('서버 월별 기록의 합계·설정 메뉴와 입력 폼을 표시한다', () => {
@@ -155,4 +164,123 @@ test('기존에 직접 등록한 고정 월급도 수입 정보 편집으로 연
   assert.equal(ui.buttons.find((button) => button.children === '수정'), undefined)
   assert.match(html, /수입 정보에서 수정/)
   assert.match(html, /기록 삭제/)
+})
+
+test('다른 달로 수입을 옮기면 같은 세션의 해당 유형·두 달과 집계 범위가 겹치는 합계만 재조회한다', async () => {
+  const { ledgerIncomeOptions, incomeSummaryOptions, ledgerSpendOptions, salarySettingsKey } = ledgerQueries()
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })
+  const requests = [], subscriptions = []
+  const month = (value, zone = 'Asia/Seoul', incomeType = 'other', session = 'session', owner = '1') =>
+    ledgerIncomeOptions(owner, session, incomeType, value, zone, true).queryKey
+  const summary = (value, zone = 'Asia/Seoul', session = 'session', owner = '1') =>
+    incomeSummaryOptions(owner, session, zone, value, true).queryKey
+  const affected = [month('2025-12'), month('2026-01', 'UTC'), summary('2026-11'), summary('2026-12', 'UTC')]
+  const inactive = month('2026-01')
+  const unaffected = [
+    month('2026-02'), month('2026-01', 'UTC', 'fixed'), month('2026-01', 'UTC', 'other', 'old-session'),
+    summary('2025-11'), summary('2027-01'), summary('2026-11', 'UTC', 'old-session'), summary('2026-11', 'UTC', 'session', '2'),
+    ledgerSpendOptions('1', 'session', '2026-01', 'UTC', true).queryKey, salarySettingsKey('1', 'session'),
+  ]
+  const row = { id: '42', date: '2025-12-31', cat: '식비', amount: 1200, memo: '' }
+  const saves = []
+  try {
+    client.setQueryData(inactive, [])
+    for (const queryKey of [...affected, ...unaffected]) {
+      client.setQueryData(queryKey, [])
+      const observer = new QueryObserver(client, {
+        queryKey, staleTime: Infinity,
+        queryFn: async () => { requests.push([...queryKey]); return [] },
+      })
+      subscriptions.push(observer.subscribe(() => {}))
+    }
+    const ui = view({ data: [row], isPending: false }, '1', 'income', {
+      incomeType: 'other', client, draft: { row, recordId: row.id, values: { date: '2026-01-01', amount: '1300' } },
+      ledgerApi: { saveLedger: async (...args) => saves.push(args) },
+    })
+    ui.html()
+    await ui.submits[0]({ preventDefault() {} })
+    assert.equal(saves.length, 1)
+    assert.equal(saves[0][2].incomeType, 'other')
+    assert.equal(saves[0][3], row.id)
+    assert.deepEqual(new Set(requests.map((key) => JSON.stringify(key))), new Set(affected.map((key) => JSON.stringify(key))))
+    assert.equal(requests.length, affected.length)
+    assert.equal(client.getQueryState(inactive).isInvalidated, true)
+    for (const key of unaffected) assert.equal(client.getQueryState(key).isInvalidated, false)
+  } finally {
+    subscriptions.forEach((unsubscribe) => unsubscribe())
+    client.clear()
+  }
+})
+
+test('일반 수입을 등록하거나 삭제하면 그 달과 합계만 무효화하고 실패하면 모두 유지한다', async () => {
+  const { ledgerIncomeOptions, incomeSummaryOptions, salarySettingsKey } = ledgerQueries()
+  const row = { id: '42', date: '2026-11-01', cat: '식비', amount: 1200, memo: '' }
+  const affected = [
+    ledgerIncomeOptions('1', 'session', 'fixed', '2026-11', 'Asia/Seoul', true).queryKey,
+    incomeSummaryOptions('1', 'session', 'Asia/Seoul', '2026-11', true).queryKey,
+  ]
+  const unaffected = [
+    ledgerIncomeOptions('1', 'session', 'fixed', '2026-10', 'Asia/Seoul', true).queryKey,
+    salarySettingsKey('1', 'session'),
+  ]
+  for (const remove of [false, true]) {
+    for (const fails of [false, true]) {
+      const client = new QueryClient()
+      const calls = []
+      const mutate = async (...args) => {
+        calls.push(args)
+        if (fails) throw new Error('요청 실패')
+      }
+      try {
+        for (const key of [...affected, ...unaffected]) client.setQueryData(key, [])
+        const ui = view({ data: [row], isPending: false }, '1', 'income', {
+          client, draft: { values: { date: row.date, amount: '1200' } },
+          ledgerApi: { saveLedger: mutate, deleteLedger: mutate },
+        })
+        ui.html()
+        if (remove) await ui.buttons.find((button) => button.children === '기록 삭제').onClick()
+        else await ui.submits[0]({ preventDefault() {} })
+        assert.equal(calls.length, 1)
+        if (remove) assert.deepEqual(calls[0], ['income', row.id])
+        else assert.equal(calls[0][3], undefined)
+        for (const key of affected) assert.equal(client.getQueryState(key).isInvalidated, !fails)
+        for (const key of unaffected) assert.equal(client.getQueryState(key).isInvalidated, false)
+      } finally { client.clear() }
+    }
+  }
+})
+
+test('첫 월급 등록은 고정 수입·합계·월급 설정을, 월급 삭제는 삭제 월·합계·월급 설정을 무효화한다', async () => {
+  const { ledgerIncomeOptions, incomeSummaryOptions, ledgerSpendOptions, salarySettingsKey } = ledgerQueries()
+  const row = { id: '42', date: '2026-11-01', cat: '월급', amount: 1200, memo: '', salaryManaged: true }
+  const previousMonth = ledgerIncomeOptions('1', 'session', 'fixed', '2026-10', 'Asia/Seoul', true).queryKey
+  const affected = [
+    ledgerIncomeOptions('1', 'session', 'fixed', '2026-11', 'Asia/Seoul', true).queryKey,
+    incomeSummaryOptions('1', 'session', 'Asia/Seoul', '2026-11', true).queryKey,
+    salarySettingsKey('1', 'session'),
+  ]
+  const unaffected = [
+    ledgerIncomeOptions('1', 'session', 'other', '2026-11', 'Asia/Seoul', true).queryKey,
+    ledgerSpendOptions('1', 'session', '2026-11', 'Asia/Seoul', true).queryKey,
+    salarySettingsKey('1', 'old-session'), salarySettingsKey('2', 'session'),
+  ]
+  for (const remove of [false, true]) {
+    const client = new QueryClient()
+    const calls = []
+    const mutate = async (...args) => { calls.push(args) }
+    try {
+      for (const key of [previousMonth, ...affected, ...unaffected]) client.setQueryData(key, [])
+      const ui = view({ data: [row], isPending: false }, '1', 'income', {
+        client, draft: { values: { date: row.date, amount: '1200' } }, category: '월급',
+        ledgerApi: { saveLedger: mutate, deleteLedger: mutate },
+      })
+      ui.html()
+      if (remove) await ui.buttons.find((button) => button.children === '기록 삭제').onClick()
+      else await ui.submits[0]({ preventDefault() {} })
+      assert.equal(calls.length, 1)
+      for (const key of affected) assert.equal(client.getQueryState(key).isInvalidated, true)
+      assert.equal(client.getQueryState(previousMonth).isInvalidated, !remove)
+      for (const key of unaffected) assert.equal(client.getQueryState(key).isInvalidated, false)
+    } finally { client.clear() }
+  }
 })

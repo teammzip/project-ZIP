@@ -92,7 +92,8 @@ class BillMonthlyTests {
         String token=authService.socialLogin("GOOGLE","monthly-view","monthly-view@example.com","조회테스트").accessToken();
         String month=YearMonth.now(ZoneOffset.UTC).toString();
         mvc.perform(get("/api/bills/monthly").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.month").value(month)).andExpect(jsonPath("$.items.length()").value(0));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.month").value(month)).andExpect(jsonPath("$.items.length()").value(0))
+            .andExpect(jsonPath("$.autoRegistrationRequired").value(false));
         for(String invalid:List.of("2026-13","2026-5","0000-01","9999-12")) mvc.perform(get("/api/bills/monthly").param("month",invalid).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isBadRequest());
         mvc.perform(get("/api/bills/monthly").param("month",month).param("timeZone","invalid-zone").header("Authorization","Bearer "+token)).andExpect(status().isBadRequest());
     }

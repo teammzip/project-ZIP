@@ -37,3 +37,7 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 2026-12-03 확인: [내 정보](../../frontend/src/features/life/components/MyInfo.tsx)에 종류별 알림 스위치와 "이번 달 남은 일정" 새 기준(이번 달 · 날짜 안 지남 · 끝내지 않음)이 들어가고, [가짜 API 알림](../../frontend/src/features/life/notifications.ts)이 종류 스위치를 따르게 됐습니다. 쓰레기 배출 알림은 2026-11-28에 없앤 그대로라 종류별 스위치에도 없고, 배출표 조회 · 주소 검색 · 접힌 배출표는 그대로입니다. 남은 일정 숫자는 원래처럼 배출 일정을 세지 않습니다.
 
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
+
+2026-12-04 공용 API 문서를 대조했습니다. 내 집 정보 저장 후 배출표는 주소 기준으로 다시 조회하고, 지출 카드는 [월별 고정 지출 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)에서 계약 비용 등록 여부를 확인합니다. [배출표 조회 API](../../frontend/API.md#3-일정--쓰레기-배출-)
+
+일정 화면을 열 때 일정 분류와 프리셋은 [일정 목록 API](calendar-notifications.md#일정-분류프리셋-조회-최적화)에서 읽습니다. 배출표는 카드가 펼쳐졌을 때 `GET /api/trash-schedules/me`로 회원 주소에 해당하는 자료를 조회합니다. [배출표 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)

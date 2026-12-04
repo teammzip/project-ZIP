@@ -202,9 +202,17 @@ public class LedgerService {
         var from = YearMonth.from(now).minusMonths(11).atDay(1);
         salary.sync(user, timeZone);
         Map<String, Long> result = new LinkedHashMap<>();
-        jdbc.query("SELECT income_date,amount FROM incomes WHERE user_id=? AND income_date>=? AND income_date<=?", rs -> {
-            String month = rs.getDate("income_date").toLocalDate().toString().substring(0, 7);
-            result.merge(month, rs.getLong("amount"), Long::sum);
+        jdbc.query("""
+            SELECT EXTRACT(YEAR FROM income_date) AS income_year,
+                   EXTRACT(MONTH FROM income_date) AS income_month,
+                   SUM(amount) AS total_amount
+            FROM incomes
+            WHERE user_id = ? AND income_date BETWEEN ? AND ?
+            GROUP BY income_year, income_month
+            ORDER BY income_year, income_month
+            """, rs -> {
+            var month = YearMonth.of(rs.getInt("income_year"), rs.getInt("income_month"));
+            result.put(month.toString(), rs.getLong("total_amount"));
         }, user, java.sql.Date.valueOf(from), java.sql.Date.valueOf(now));
         return result;
     }

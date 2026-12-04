@@ -92,6 +92,8 @@ AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 
 
 등록이 성공하면 AI 대화는 **고정 지출에서 확인**, 가계부 가져오기는 미납 등록 안내를 표시하며 두 경로에서 [수기 신고서 작성 여부](ledger-memos.md#수기-신고서-초안)를 묻습니다. AI 대화는 등록 응답의 `reply.card.data.bill`에서 월과 고지서 ID를 가져옵니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [AI 고지서 클라이언트 응답](../../frontend/src/features/ai/api.ts) · [가계부 등록 완료 화면](../../frontend/src/features/documents/BillDocumentImport.tsx)
 
+**고정 지출에서 확인**으로 이동하면 가계부의 [월별 고정 지출 재조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)를 사용합니다. 수기 신고서는 [읽기 전용 고지서 목록](ledger-memos.md#가계부-기록과-회원별-분류)을 읽습니다.
+
 2026-11-29 `b6c0a31` 기준 로컬 작업 트리에서 실제 OCR.space Engine 3을 ZIP의 신고서 미리보기 API로 호출했습니다. 손글씨 획으로 만든 합성 양식과 이를 작게 줄이고 기울인 JPEG 모두 `가스`, `48,570`, `2026-11-29`를 반환했습니다. 인식 본문을 확인하고 저장한 뒤 다시 수정했을 때, 임시 H2의 월별 고정 지출과 메모 목록에서 같은 메모 ID와 수정 내용을 확인했습니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안)
 
 빈 이미지에서 OCR.space가 인식 성공과 함께 `*[No text detected]*`를 반환하는 경우를 확인했습니다. 클라이언트에서 이 문구 전체를 빈 결과로 바꿉니다. 실제 호출을 다시 실행해 빈 이미지는 `422`를 반환하고 초안과 일일 사용량을 늘리지 않으며, 두 정상 이미지의 인식값과 메모 등록·수정은 통과했음을 확인했습니다. 일반 인식 결과의 줄바꿈은 보존합니다. [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [공급자 응답 회귀 테스트](../../backend/src/test/java/com/zip/backend/documents/OcrSpaceClientTests.java) · [신고서 API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)

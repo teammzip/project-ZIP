@@ -33,6 +33,12 @@
 
 두 목록은 `200`, 등록은 `201`, 프리셋 수정은 `200`으로 응답하며, 분류 이름 변경과 두 삭제는 `204`로 처리합니다. 등록하려는 프리셋이 같은 분류에 이미 있으면 기존 항목을 반환합니다. [OpenAPI](../../backend/openapi.yaml#L510) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
+#### 일정 분류·프리셋 조회 최적화
+
+2026-12-04 적용. 분류 목록은 DB에서 회원의 기본 프리셋의 분류 ID와 제목만 읽고, 한 번 순회해 분류별 `items`를 묶습니다. 기본 항목은 저장된 순서와 ID 순서로 넣고, 해당 항목이 없는 분류에는 `[]`를 보냅니다. 분류 목록은 기존 저장 순서를 따르고 미분류는 마지막에 표시합니다. 직접 만든 프리셋 목록은 DB에서 해당 유형만 골라 분류 이름과 함께 읽고, 분류 ID·저장 순서·ID 순으로 반환합니다. [저장소 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [응답 조립](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
+
+새 분류는 INSERT에서 받은 문자열 ID와 저장한 이름, 기본 아이콘 `🏷️`, `system: false`, `items: []`로 바로 응답합니다. 초기 기본값 준비와 중복 이름 확인은 등록 경로에서 처리합니다. 회원 초기화가 필요 없는 등록에서는 전체 목록을 다시 조립하기 위해 실행되던 SQL 4회가 줄어듭니다. [분류 등록 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [조회·등록 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
+
 ## 알림 생성과 읽음 상태
 
 ### 알림 받기 저장
@@ -93,6 +99,8 @@
 - 메모리 표시(회원별 "오늘 이미 맞춤")로 읽기까지 건너뛰는 방법은 쓰지 않았습니다. 일정 · 알림 설정이 바뀌는 모든 경로에서 표시를 지워야 하고, 서버가 여러 대이거나 DB를 직접 고치면 틀어지기 때문입니다. 남은 비용은 회원별 인덱스 조회 세 번입니다.
 - 낸 달 · 기록이 없어진 달의 월세 알림 정리는 목록 조회에서 빼고 월세 납부 처리(`PUT /api/bills/monthly/rent:…/payment`, 납부로 바꿀 때)와 내 집 정보 저장(`PUT /api/me/home-info`) 때 같은 트랜잭션에서 합니다. 월세 기록이 바뀌는 곳은 이 두 경로뿐입니다(`rent_payments`의 UPDATE · DELETE 확인). [월세 알림](fixed-expenses.md#월세-알림)
 - 검증: 기존 일정 알림 테스트(직접 DB를 바꾼 뒤의 갱신 · 삭제 포함)가 그대로 통과하고, 월세 정리 테스트는 납부 API를 거치도록 바꿨습니다. [일정 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java)
+
+월세 알림에서 가계부로 이동하면 고정 지출 화면이 현재 기록을 조회합니다. 이 화면의 자동 등록 호출 조건은 [월별 고정 지출 재조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기), 알림 생성 조건은 [월세 알림](fixed-expenses.md#월세-알림)을 따릅니다.
 
 ### 알림 목록 응답 DTO 검토
 

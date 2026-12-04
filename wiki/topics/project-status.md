@@ -1,6 +1,6 @@
 # 구현·검증 현황
 
-2026-12-04 확인 · 로컬 `backend`와 확인한 `origin/dev`는 PR #191 병합 커밋 `ce0a1bd`에 있습니다. `origin/backend`는 PR #189에 포함된 사진 첨부 수정 커밋 `0086d2c`에 있고, 아래 DTO 검증 기록은 로컬 작업 트리를 기준으로 합니다. [PR #189](https://github.com/teammzip/project-ZIP/pull/189) · [PR #191](https://github.com/teammzip/project-ZIP/pull/191)
+2026-12-04 확인. GitHub `dev`는 PR #192 병합 커밋 `04ba45a`, 로컬 및 원격 `backend`는 같은 PR의 변경 커밋 `1157ade`입니다. PR의 Tests 작업 5개가 통과했습니다. 수입 조회·월급 저장의 캐시 갱신 범위를 좁히는 프론트 변경은 로컬 작업 트리에 있습니다. [PR #192](https://github.com/teammzip/project-ZIP/pull/192) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47195211494) · [수입 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts)
 
 ## 구현된 부분
 
@@ -68,6 +68,13 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능에-적용할-계획), [마이그레이션 이력 관리](database.md#마이그레이션-정합성-점검), [프론트 조회 캐시](application.md#서버-데이터와-브라우저-저장), [백엔드 조회·동기화 비용](application.md#dto와-별도로-검토할-최적화)을 참고합니다.
 
 ## 검증된 부분
+
+
+2026-12-04 `backend`의 `1157ade` 기준 작업에서 [월별 고정 지출의 자동 등록 호출](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)을 줄였습니다. H2 425개 중 424개가 통과했고 기존 실서비스 OCR 1개는 건너뛰었습니다. MySQL 8.0.46 통합 테스트 13개와 프론트 전체 테스트 294개·타입 검사·운영 빌드가 통과했습니다. 월 경계와 시간대 저장, 과거 월 보충, 수동 기록·삭제된 관리비 처리, 자동 등록 실패 후 재시도를 확인했습니다. 격리 MySQL에서 첫 GET이 DB를 바꾸지 않고 `true`를 응답하며 POST가 저장한 뒤 다음 GET이 `false`를 응답하는지 검사했습니다. [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java) · [MySQL API 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L374) · [프론트 요청 횟수 검증](../../frontend/tests/contract-auto-register.test.mjs)
+
+2026-12-04 `backend`의 `1157ade` 기준 작업에서 최근 12개월 수입 합계를 DB 집계로 전환했습니다. 변경 전후 가계부·월급 H2 테스트 35개가 통과했습니다. 변경 후 H2 전체 423개 중 422개가 통과했고 기존 실서비스 OCR 테스트 1개는 건너뛰었습니다. MySQL 8.0.46 통합 테스트 13개와 관련 프론트 테스트 17개도 통과했습니다. 연말·시간대 경계, 다른 회원과 기간 밖 기록 제외, 빈 달, 자동 월급의 수령일·삭제·중복 방지, 32비트 범위를 넘는 합계를 확인했습니다. [수입 합계](ledger-memos.md#최근-12개월-수입-합계) · [H2 연말 검증](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L162) · [MySQL API 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L78) · [로컬 실행 계획](database.md#가계부-수입-합계의-쿼리)
+
+2026-12-04 `backend`의 `1157ade` 기준 작업에서 수입 저장·삭제 후 갱신을 좁혔습니다. 실제 TanStack Query 캐시와 가계부 저장·삭제 핸들러를 연결해 이전·새 월, 시간대, 최근 12개월 경계, 회원·세션·수입 유형 분리, 실패 시 갱신 방지를 검사했습니다. 첫 월급 등록과 삭제가 월급 설정을 갱신하는 범위도 확인했습니다. 프론트 전체 테스트 292개와 타입 검사·운영 빌드가 통과했습니다. [수입 변경 후 캐시 갱신](ledger-memos.md#수입-변경-후-캐시-갱신) · [가계부 캐시 검증](../../frontend/tests/ledger.test.mjs)
 
 2026-12-04 `ce0a1bd` 기준으로 종류별 알림 설정 요청에 DTO를 적용했습니다. 알림 설정 통합 테스트 14개가 적용 전후 모두 통과했습니다. 전체 스위치와 일부 종류를 함께 보낼 때 잘못된 값이 있으면 저장 행 전체가 유지되는지 확인했습니다. 백엔드 H2 421개 중 420개 통과·기존 OCR 1개 건너뜀, 격리 MySQL 8.0.46의 전체 알림·내 집 정보 동시 최초 저장 1개, 프론트 단위 289개·빌드, 모의 서버로 실행한 Chromium 화면 시나리오 2개, OpenAPI 요청·응답과 Second Brain 문서 검사가 통과했습니다. [알림 설정 요청 DTO](calendar-notifications.md#알림-설정-요청-dto) · [알림 설정 통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java#L134) · [MySQL 동시 저장](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L224)
 

@@ -22,6 +22,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 월별 고정 지출 화면에서 고지서 납부 상태를 바꾼 뒤에는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)에 따라 선택한 달의 청구와 메모 링크를 다시 읽습니다.
 
+월 예산과 수기 신고서에서는 고정 지출 목록을 읽기 전용으로 조회합니다. 고정 지출 화면에서 누락된 계약 비용을 보충하는 조건은 [자동 등록 호출](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)을 참고하세요. [월 예산](../../frontend/src/features/life/monthlyBudget.ts) · [수기 신고서 고지서 선택](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+
 수입·기타 지출은 `/api/ledger/{income|spend}`에서 회원·월별로 조회합니다. 수입은 고정과 기타로 나누고, 등록·수정·삭제 시 서버에서 소유권과 입력값을 확인합니다. 저장 본문에는 분류명 `cat`을 보내고 수입에는 `incomeType`도 필수입니다. 연결한 메모가 있으면 거래 목록에서 `memoId`와 `memoTitle`을 받습니다. 고정 지출은 납부 상태를 포함한 별도의 월별 API를 사용합니다. [수입·지출 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 API 계약](../../frontend/API.md#5-가계부-수입--기타-지출-) · [가계부 요청 타입](../../frontend/src/features/life/ledgerApi.ts) · [계약 고정 지출](fixed-expenses.md)
 
 수입·기타 지출 목록은 연결 메모를 회원·기록 종류·문자열 기록 ID로 조인합니다. 수입은 같은 쿼리에서 자동 등록 월급 여부도 조회합니다. 수입 · 기타 지출 목록과 월별 수입 합계는 이번 달을 볼 때 오늘까지 조회합니다(2026-12-03에 수입만 그 달 끝까지로 바꿨다가 같은 날 되돌림, [월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 목록은 문자열 ID와 월급 플래그를 포함하는 `LedgerRow`를 반환합니다. 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. 수입 조회에 앞서 월급 자동 등록을 동기화하고, 고정 수입 목록의 월급 표시 이름도 조회합니다. 회원이나 기록 종류가 다른 메모와 숫자 표기가 비슷한 메모 키를 구분하는지 통합 테스트에서 확인합니다. [목록 SQL](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerRow.java) · [조인 키 제약](../../db/schema.sql) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
@@ -47,6 +49,16 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 ```powershell
 .\gradlew.bat test --tests 'com.zip.backend.LedgerIntegrationTests'
 ```
+
+### 최근 12개월 수입 합계
+
+2026-12-04부터 `GET /api/ledger/income-summary`는 DB가 회원과 수입일로 범위를 자른 뒤 연·월별 `SUM(amount)`를 계산합니다. Java가 받는 집계 결과는 최대 12행입니다. 요청 시간대의 이번 달을 포함해 11개월 전 첫날부터 오늘까지의 고정·기타 수입을 더합니다. 수입이 없는 달은 생략하고, 조회 범위에 거래가 없으면 `{}`를 반환합니다. 집계 전에 월급 자동 등록을 동기화해 수령일이 지난 월급을 포함하고, 사용자가 삭제한 월급은 재등록 규칙에 따라 제외합니다. [집계 구현](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200) · [월급 규칙](fixed-expenses.md#월급-자동-등록) · [수입일 인덱스](database.md#가계부-수입-합계의-쿼리)
+
+### 수입 변경 후 캐시 갱신
+
+2026-12-04 적용. 일반 수입을 등록·삭제하거나 같은 달에서 수정하면 거래 날짜가 속한 월을, 날짜를 다른 달로 옮기면 이전 월과 새 월을 무효화합니다. 같은 회원·세션·수입 유형의 해당 월을 시간대별로 갱신합니다. 홈과 내 정보가 공유하는 수입 합계는 집계 월과 이전 11개월 중 변경 월이 포함되는 캐시를 갱신합니다. 대상의 활성 조회는 다시 요청하고 남아 있는 비활성 캐시는 무효화합니다. 요청이 실패하면 무효화하지 않습니다. [공통 캐시 키와 갱신 조건](../../frontend/src/features/life/ledgerQueries.ts) · [가계부 저장·삭제](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [캐시 회귀 테스트](../../frontend/tests/ledger.test.mjs)
+
+첫 월급을 가계부에 등록하거나 내 정보에서 월급 설정을 저장하면 자동 등록의 영향을 반영하기 위해 같은 회원·세션의 고정 수입 목록, 수입 합계, 월급 설정을 갱신합니다. 가계부에서 월급을 삭제하면 삭제 월과 해당 월을 포함하는 합계 및 월급 설정을 갱신합니다. 월급 연동이 변해도 기타 수입 목록과 지출 조회는 갱신 대상에서 빠집니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
 ### 가계부·월급 등록의 생성 키
 
