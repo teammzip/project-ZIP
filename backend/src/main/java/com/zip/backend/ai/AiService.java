@@ -103,6 +103,11 @@ public class AiService {
         return repository.messages(conversationId).stream().map(this::view).toList();
     }
 
+    public AiMessageResponse reply(long userId, long conversationId, long replyId) {
+        return repository.reply(userId, conversationId, replyId).map(this::view)
+            .orElseThrow(() -> new ApiException(404, "대화 답변을 찾을 수 없어요."));
+    }
+
     /** A question for the AI. Nothing is saved unless the AI answers, and a failed call does not use up a daily question. */
     public AiMessageResponse.Exchange ask(long userId, long conversationId, String text, String topic) {
         return ask(userId, conversationId, clean(text), topic, null);

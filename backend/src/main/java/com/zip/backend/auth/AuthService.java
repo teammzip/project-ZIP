@@ -1,6 +1,7 @@
 package com.zip.backend.auth;
 
 import com.zip.backend.common.ApiException;
+import com.zip.backend.region.RegionVerifyService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -9,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.NullNode;
@@ -22,7 +24,6 @@ public class AuthService {
     private final Clock clock;
     private final String dummyHash;
     private final com.zip.backend.files.ProfileFileService files;
-    private final com.zip.backend.region.RegionVerifyService regionVerify;
     private static final DateTimeFormatter LIFTS_AT = DateTimeFormatter.ofPattern("M월 d일 HH:mm").withZone(ZoneId.of("Asia/Seoul"));
     private static final Duration LOGIN_FAILURE_WINDOW = Duration.ofMinutes(15);
     private static final int LOGIN_FAILURE_LIMIT = 5;
@@ -43,13 +44,12 @@ public class AuthService {
     }
 
     public AuthService(AuthRepository repository, PasswordEncoder passwords, AuthSessions sessions, Clock clock,
-        com.zip.backend.files.ProfileFileService files, com.zip.backend.region.RegionVerifyService regionVerify) {
+        com.zip.backend.files.ProfileFileService files) {
         this.repository = repository;
         this.passwords = passwords;
         this.sessions = sessions;
         this.clock = clock;
         this.files = files;
-        this.regionVerify = regionVerify;
         this.dummyHash = passwords.encode("unused-account-timing-pad");
     }
 
@@ -75,7 +75,7 @@ public class AuthService {
         if (locked) throw new LockedLogin(since);
         if (user.loginFailures() > 0) repository.clearLoginFailures(user.id());
         var session = sessions.create(user.id(), Boolean.TRUE.equals(request.remember()), now);
-        var response = new AuthSessions.Login(session, userResponse(user));
+        var response = new AuthSessions.Login(session, userResponse(user.id()));
         repository.recordLogin(user.id(), now);
         return response;
     }
@@ -115,7 +115,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public UserResponse me(long userId) {
-        return userResponse(repository.findById(userId).orElseThrow(() -> new ApiException(401, "로그인 정보가 없어요.")));
+        return userResponse(userId);
     }
 
     /**
@@ -128,7 +128,6 @@ public class AuthService {
         repository.lockUser(userId);
         var now = clock.instant();
         if (!repository.sessionActive(sessionId, userId, now)) throw new ApiException(401, "로그인이 만료됐어요.");
-        var user = repository.findById(userId).orElseThrow(() -> new ApiException(401, "로그인 정보가 없어요."));
         // Agreement fields = the one-time first consent. An address alone (e.g. after neighborhood verification)
         // is a plain address change that a user who already consented may make at any time.
         boolean consent = request.agreeTerms() != null || request.agreePrivacy() != null
@@ -144,10 +143,7 @@ public class AuthService {
         }
         if (addressOnly) {
             if (repository.agreedAt(userId) == null) throw new ApiException(400, "먼저 약관에 동의해 주세요.");
-            String address = request.address().strip();
-            if (address.isEmpty()) throw new ApiException(400, "주소를 입력해 주세요.");
-            if (address.length() > 200) throw new ApiException(400, "주소는 200자 이내로 입력해 주세요.");
-            repository.updateAddress(userId, address);
+            saveAddress(userId, request.address());
         }
         if (consent) {
             if (repository.agreedAt(userId) != null) throw new ApiException(400, "이미 약관에 동의했어요.");
@@ -164,14 +160,27 @@ public class AuthService {
             if (!complete) throw new ApiException(400, "약관이 바뀌었어요. 화면을 새로고침해 주세요.", "TERMS_VERSION");
             repository.saveConsent(userId, address, now);
             for (var term : terms) repository.recordAgreement(userId, term.id(), now);
+            if (address != null) repository.updateRegion(userId, districtId(address));
         }
         if (nickname != null) repository.updateNickname(userId, nickname);
-        if (addressOnly || (consent && request.address() != null && !request.address().isBlank())) {
-            // users.region_id follows the address' 구·군 (null when none is found), used by the map and community.
-            String regionId = RegionMatcher.match(request.address(), repository.districts()).orElse(null);
-            if (!java.util.Objects.equals(regionId, user.regionId())) repository.updateRegion(userId, regionId);
-        }
-        return userResponse(repository.findById(userId).orElseThrow(() -> new ApiException(401, "로그인 정보가 없어요.")));
+        return userResponse(userId);
+    }
+
+    /** The housing survey checks consent and the session while holding the member row lock. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void saveOnboardingAddress(long userId, String address) {
+        saveAddress(userId, address);
+    }
+
+    private void saveAddress(long userId, String rawAddress) {
+        String address = rawAddress.strip();
+        if (address.isEmpty()) throw new ApiException(400, "주소를 입력해 주세요.");
+        if (address.length() > 200) throw new ApiException(400, "주소는 200자 이내로 입력해 주세요.");
+        repository.updateAddress(userId, address, districtId(address));
+    }
+
+    private String districtId(String address) {
+        return RegionMatcher.match(address, repository.districts()).orElse(null);
     }
 
     /** 로그인 거절: 언제 풀리는지 · 사유를 같이 알려 줌 (예: 이용이 정지된 계정이에요. (11월 20일 18:00 해제) 사유: 욕설) */
@@ -184,31 +193,26 @@ public class AuthService {
         return new ApiException(403, detail.toString(), "SUSPENDED");
     }
 
-    private UserResponse userResponse(AuthRepository.Account user) {
-        var personalBirth = repository.personalBirth(user.id());
+    private UserResponse userResponse(long userId) {
+        var user = repository.member(userId).orElseThrow(() -> new ApiException(401, "로그인 정보가 없어요."));
         JsonNode birth = null;
         // No personal-info row omits the field. A row with no date reports an explicit null.
-        if (!personalBirth.isEmpty()) {
-            String date = personalBirth.get(0);
-            birth = date.isEmpty() ? NullNode.getInstance() : StringNode.valueOf(date);
+        if (user.hasPersonalInfo()) {
+            birth = user.birth() == null ? NullNode.getInstance() : StringNode.valueOf(user.birth().toString());
         }
-        boolean firstLogin = "PENDING".equals(repository.housingSurveyStatus(user.id()));
-        var agreedAt = repository.agreedAt(user.id());
-        // 동네 전체 이름(fullName)은 다른 기기에서 인증한 회원의 날씨 · 지도 위치를 찾을 때 씀
         var region = user.regionId() == null ? null
-            : new UserResponse.Region(user.regionId(), user.regionName(), repository.regionFullName(user.regionId()));
-        var counts = repository.sanctionCounts(user.id());
-        var warnings = repository.unseenWarnings(user.id()).stream()
+            : new UserResponse.Region(user.regionId(), user.regionName(), user.regionFullName());
+        var warnings = repository.unseenWarnings(userId).stream()
             .map(w -> new UserResponse.Warning(Long.toString(w.id()), w.reason() == null ? "" : w.reason(), w.at().toString()))
             .toList();
-        // 동네 인증 (30일 유지). 지났거나 동네가 바뀌었으면 null
-        String regionVerifiedAt = regionVerify.verifiedAt(user.id()).map(Object::toString).orElse(null);
-        var profile = repository.profile(user.id());
+        var verifiedAt = RegionVerifyService.validVerifiedAt(region != null, user.regionVerifiedAt(), clock.instant());
+        var agreedAt = user.agreedAt();
+        var profile = user.profile();
         return new UserResponse(Long.toString(user.id()), user.username(), user.email() == null ? "" : user.email(),
             user.nickname(), birth, user.address() == null ? "" : user.address(), user.provider().toLowerCase(Locale.ROOT),
-            user.role(), user.status(), firstLogin, agreedAt == null ? null : agreedAt.toString(), region,
-            counts.warns(), counts.bans(), warnings, regionVerifiedAt, profile.bio(), profile.avatarFileId(),
-            profile.avatarUrl(), profile.avatarEmoji(), profile.avatarColor());
+            user.role(), user.status(), user.firstLogin(), agreedAt == null ? null : agreedAt.toString(), region,
+            user.warnCount(), user.banCount(), warnings, verifiedAt == null ? null : verifiedAt.toString(),
+            profile.bio(), profile.avatarFileId(), profile.avatarUrl(), profile.avatarEmoji(), profile.avatarColor());
     }
 
     @Transactional

@@ -29,6 +29,10 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-05
+- Codex — 내 정보 응답에 쓰는 DB 조회를 8~9회에서 2회로 줄이고, 로그인·가입·회원 수정·첫 주거 설문 완료에 같은 조회를 적용했습니다. [회원 응답 조회 최적화](wiki/topics/application.md#회원-응답-조회-최적화)
+- Codex — 선택 월 고정 지출을 삭제할 때 연결 메모를 함께 지우고, 고지서 등록 실패 후 같은 사진이나 확인 요청을 다시 사용할 수 있게 했습니다. [월별 삭제](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신) · [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
+
 ### 2026-12-04
 - Codex — 홈 메모 설정의 조회·저장에 공통 응답 DTO를 적용하고 자동 표시와 빈 선택의 계약을 명시했습니다. [홈 메모 설정 응답 DTO](wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto)
 - Codex — 생활 설정 전체 저장에 요청 DTO를 적용하고, 값 생략·초기화와 기존 동네 인증 위치의 보존 규칙을 요청 계약에 명시했습니다. [생활 설정 요청 DTO](wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
@@ -287,7 +291,12 @@
 
 `frontend/` — React 앱
 
+### 2026-12-05
+- Codex — 고정 지출 삭제에 연결 메모 안내와 목록 갱신을 추가하고, 초안이 만료되면 선택한 사진으로 다시 읽을 수 있게 했습니다. [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
+- Codex — 고정 지출 기록을 삭제하면 선택 월의 고정 지출·신고서 목록과 삭제한 고지서의 신고서 상세를 갱신합니다. [삭제 후 월별 캐시 갱신](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신)
+
 ### 2026-12-04
+- Codex — 고정 지출 등록·수정·해지에서 날짜를 쓰는 폼만 오늘을 갱신하고, 행 설정을 접을 때 타이머와 리스너를 정리합니다. [날짜 갱신](wiki/topics/fixed-expenses.md#고정-지출-폼-날짜-갱신)
 - Codex — 동네 인증 성공 직후 회원 상태에 시·도를 포함한 전체 동네 이름을 저장합니다. [동네 인증 응답](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
 - Codex — 가계부·홈·내 정보에서 자동 등록이 필요 없는 월별 고정 지출 재조회를 GET 한 번으로 줄였습니다. [재조회 정책](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
 - Codex — 가계부 수입 저장·삭제와 월급 설정 저장 후 같은 회원·세션에서 영향받는 수입 목록과 합계만 갱신합니다. [수입 변경 후 캐시 갱신](wiki/topics/ledger-memos.md#수입-변경-후-캐시-갱신)

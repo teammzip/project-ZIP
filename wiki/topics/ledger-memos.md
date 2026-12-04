@@ -4,7 +4,7 @@
 
 수입·기타 지출·고정 지출에서 메모를 열면, 가계부 입력값과 돌아갈 주소를 현재 탭의 `sessionStorage`에 보관합니다. 초안 키와 회원 ID가 모두 맞을 때 해당 초안을 읽습니다. 이어쓰기를 선택하면 메모 편집이 끝나기 전에는 메모 화면으로, 메모를 저장한 뒤에는 원래 가계부 입력 화면으로 돌아갑니다. [임시 입력과 복귀 경로](../../frontend/src/features/life/ledgerMemoNavigation.ts) · [이어쓰기 화면](../../frontend/src/features/life/components/LedgerMemoResumeDialog.tsx)
 
-서버 모드에서 메모 화면은 `POST /api/memos/ledger-draft`로 편집할 메모를 준비합니다. 같은 회원·가계부 종류·초안 키로 다시 열면 기존 메모를 사용합니다. 메모 화면에서 저장하면 공통 메모 동기화 코드가 최신 입력에 `complete: true`를 넣어 `PATCH /api/memos/{id}`를 보냅니다. 새 메모는 `draft:<키>`에서 `saved:<키>`로 전환되고 응답은 `draft: false`입니다. 이후 원래 가계부 화면에서 입력을 이어갈 수 있습니다. 가계부 저장이 성공하면 임시 입력을 지웁니다. [메모 화면](../../frontend/src/pages/my/MemoPage.tsx) · [초안 준비와 폐기](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java) · [메모 확정](../../frontend/src/features/memo/sync.ts) · [서버의 메모 상태 변경](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [수입·지출 저장](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [고정 지출 저장](../../frontend/src/features/life/components/MonthlyBillEditor.tsx)
+서버 모드에서 메모 화면은 `POST /api/memos/ledger-draft`로 편집할 메모를 준비합니다. 같은 회원·가계부 종류·초안 키로 다시 열면 기존 메모를 사용합니다. 메모 화면에서 저장하면 공통 메모 동기화 코드가 최신 입력에 `complete: true`를 넣어 `PATCH /api/memos/{id}`를 보냅니다. 새 메모는 `draft:<키>`에서 `saved:<키>`로 전환되고 응답은 `draft: false`입니다. 이후 원래 가계부 화면에서 입력을 이어갈 수 있습니다. 가계부 저장이 성공하면 임시 입력을 지웁니다. 월별 고정 지출 행의 설정을 접었다 다시 열어도 편집 값은 유지하며 [납부 기한 제한](fixed-expenses.md#고정-지출-폼-날짜-갱신)은 열 때 다시 계산합니다. [메모 화면](../../frontend/src/pages/my/MemoPage.tsx) · [초안 준비와 폐기](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java) · [메모 확정](../../frontend/src/features/memo/sync.ts) · [서버의 메모 상태 변경](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [수입·지출 저장](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [고정 지출 저장](../../frontend/src/features/life/components/MonthlyBillEditor.tsx)
 
 수입·기타 지출 저장 요청에 `memoId`가 있으면 `LedgerService`가 같은 회원과 가계부 종류의 메모를 찾아 임시 키를 거래 ID로 바꿉니다. 메모 ID·제목·본문을 보존하고 본문의 처음 100자를 거래에 미리보기로 저장합니다. 연결 실패 시 해당 요청에서 실행한 거래 쓰기와 연결 변경을 롤백합니다. 앞서 메모 화면에서 성공한 별도 저장은 유지됩니다. 초안 폐기는 본인의 `draft:<키>` 또는 `saved:<키>` 메모에만 적용됩니다. [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [메모 연결](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [초안 폐기](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
@@ -22,7 +22,7 @@
 
 AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래 목록과 별도로 월별 고정 지출에서 조회합니다. [고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto) · [월별 고정 지출](fixed-expenses.md#가계부에서-고지서-등록)
 
-월별 고정 지출 화면에서 고지서 납부 상태를 바꾼 뒤에는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)에 따라 선택한 달의 청구와 메모 링크를 다시 읽습니다.
+월별 고정 지출 화면에서 고지서 납부 상태를 바꾼 뒤에는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)에 따라 선택한 달의 청구와 메모 링크를 다시 읽습니다. 고지서 삭제 시에는 [선택 월에 연결한 메모를 함께 삭제](fixed-expenses.md#삭제-후-월별-캐시-갱신)하고 메모 목록과 홈 메모를 갱신합니다.
 
 월 예산과 수기 신고서에서는 고정 지출 목록을 읽기 전용으로 조회합니다. 고정 지출 화면에서 누락된 계약 비용을 보충하는 조건은 [자동 등록 호출](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)을 참고하세요. [월 예산](../../frontend/src/features/life/monthlyBudget.ts) · [수기 신고서 고지서 선택](../../frontend/src/features/documents/ReportDocumentImport.tsx)
 
@@ -40,7 +40,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 2026-11-30부터 수입·기타 지출 수정에서 거래 ID와 회원 ID로 기존 메모를 조회해 소유권과 메모 값을 함께 확인합니다. 성공한 수정 한 건의 대상 거래 SELECT가 두 번에서 한 번으로 줄었습니다. 결과가 없으면 기존과 같은 `404`를 반환하고, 결과 한 행의 메모가 SQL `NULL`이면 정상 수정합니다. 빈 메모로 수정했을 때 연결 메모를 갱신하는 동작과 자동 등록 월급의 직접 수정 제한도 유지합니다. [수정 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L146) · [메모·소유권 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
-2026-11-26 [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)에는 회원 응답용 동네 전체 이름 조회만 추가됐고, 가계부 저장이 쓰는 회원 잠금은 바뀌지 않았습니다. 백엔드 전체 356개 테스트가 통과했습니다.
+2026-11-26 [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)에는 회원 응답용 동네 전체 이름 조회만 추가됐고, 가계부 저장이 쓰는 회원 잠금은 바뀌지 않았습니다. 백엔드 전체 356개 테스트가 통과했습니다. 2026-12-05 [회원 응답 조회 최적화](application.md#회원-응답-조회-최적화)에서도 가계부는 같은 회원 잠금을 사용합니다.
 
 `LedgerCategoryService`는 회원별 분류 설정과 월급 표시 이름을 읽고, 거래 저장 시 분류 ID를 찾아 반환합니다. 여러 회원이 같은 새 분류를 저장할 때는 분류 종류·이름의 유일 키와 삽입 후 잠금 조회를 사용합니다. 격리 MySQL 9.6의 `REPEATABLE READ`에서 기존 스냅샷에는 다른 트랜잭션이 생성한 분류가 보이지 않는 경우에도 잠금 조회는 해당 ID를 반환하는 것을 확인했습니다. [분류 서비스](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoryService.java) · [분류 유일 키](../../db/schema.sql)
 
@@ -68,7 +68,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 첫 주거 설문의 월급 값은 회원 ID로 월급 설정 또는 초안에 저장하고, 설문의 계약 값은 내 집 정보와 같은 회원별 저장 경로를 사용합니다. 설문의 계약 값과 가계부의 계약 관리비 편집은 [내 집 정보 저장 DTO의 검증](home-info.md#내-집-정보대출-저장-요청-dto)을 공유합니다. 마이페이지와 설문의 [월급 설정 저장](fixed-expenses.md#월급-설정-저장-요청-dto)은 같은 금액 검증 규칙을 따르며, 저장된 월급은 아래 월별 동기화 규칙에 따라 고정 수입으로 들어갑니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java#L63) · [설문 월급 초안과 확정](fixed-expenses.md#월급-설정-응답-dto) · [수입 행과 월급 연결 제약](../../db/schema.sql#L440)
 
-회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L96) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L97)
+회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L85) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L97)
 
 2026-11-29부터 [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)는 설정 시작월부터 이번 달까지의 `salary_records`와 직접 입력한 월급(고정 수입 · `월급` 분류)을 조회 두 번으로 모은 뒤 빠진 달만 등록합니다. 그전에는 달마다 조회를 1~2번 했고, 수입 화면이 1분마다 다시 불러 기간이 길수록 쿼리가 늘었습니다. 회원 잠금 · 생성 키 연결 · 중복 방지 규칙은 그대로입니다. [월급 조회 비용](database.md)
 

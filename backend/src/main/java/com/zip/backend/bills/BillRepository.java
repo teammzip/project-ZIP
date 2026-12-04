@@ -90,9 +90,10 @@ public class BillRepository {
             id, month.toString(), amount, paidAt == null ? null : Timestamp.from(paidAt.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)));
     }
 
-    public void deleteMonthly(long id, YearMonth month, Instant now) {
-        jdbc.update("UPDATE bill_payments SET deleted_at=? WHERE bill_item_id=? AND period_ym=? AND deleted_at IS NULL",
+    public void deleteMonthly(long userId, long id, YearMonth month, Instant now) {
+        int deleted = jdbc.update("UPDATE bill_payments SET deleted_at=?, memo=NULL WHERE bill_item_id=? AND period_ym=? AND deleted_at IS NULL",
             Timestamp.from(now.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)), id, month.toString());
+        if (deleted != 0) memos.deleteLinked(userId, "bill", id + ":" + month);
     }
 
     public void deactivate(long userId, long id) {

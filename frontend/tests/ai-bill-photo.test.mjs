@@ -4,9 +4,10 @@ import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
+import { AxiosError } from 'axios'
 
 const require = createRequire(import.meta.url)
-function setup(fail = false, shrinkPhoto = async (file) => file) {
+function setup(fail = false, shrinkPhoto = async (file) => file, decisionError) {
   const exports = {}, values = [], calls = [], exchanges = []
   let index = 0, invalidations = 0
   const auth = { user: { id: 'owner' }, sessionKey: 'session' }
@@ -27,6 +28,7 @@ function setup(fail = false, shrinkPhoto = async (file) => file) {
       calls.push(args)
       if (fail) throw new Error('사진 인식 실패')
       if (!args[0].endsWith('/decision')) return { data: { draftId: 'draft-1', reply: { text: '전기 42000원, 납부 기한 2026-12-05를 가계부에 등록할까요?' } } }
+      if (decisionError) { const error = decisionError; decisionError = undefined; throw error }
       const reply = args[1].register ? {
         text: '등록했어요.',
         card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '42', month: '2026-11' } } },
@@ -108,6 +110,31 @@ test('등록 안 함은 취소 API를 호출하고 가계부를 갱신하지 않
   assert.equal(ui.calls[1][1].register, false)
   assert.equal(ui.invalidations(), 0)
   assert.ok(!ui.nodes().some((n) => n.type === 'bill-report-prompt'))
+})
+
+test('등록 응답이 끊기면 동일한 확인 요청을 다시 보낸다', async () => {
+  const ui = setup(false, undefined, new Error('연결 실패'))
+  ui.open(); ui.pick(new File(['bill'], 'bill.png', { type: 'image/png' })); await ui.submit()
+  const register = () => ui.nodes().find((n) => n.type === 'button' && n.props.children === '가계부에 등록').props.onClick()
+  register()
+  await new Promise(setImmediate)
+  assert.equal(ui.invalidations(), 0)
+  register()
+  await new Promise(setImmediate)
+  assert.equal(ui.calls[2][0], ui.calls[1][0])
+  assert.equal(ui.invalidations(), 1)
+})
+
+test('초안이 만료되면 사진 선택 없이 같은 사진으로 다시 읽을 수 있다', async () => {
+  const ui = setup(false, undefined, new AxiosError('만료', undefined, undefined, undefined, { status: 410 }))
+  ui.open(); ui.pick(new File(['bill'], 'bill.png', { type: 'image/png' })); await ui.submit()
+  ui.nodes().find((n) => n.type === 'button' && n.props.children === '가계부에 등록').props.onClick()
+  await new Promise(setImmediate)
+  assert.equal(ui.invalidations(), 0)
+  assert.equal(ui.nodes().find((n) => n.props?.type === 'submit').props.disabled, false)
+  await ui.submit()
+  assert.equal(ui.calls[2][0], ui.calls[0][0])
+  assert.equal(ui.calls[2][1].get('photo').name, 'bill.png')
 })
 
 test('모바일 후면 카메라 촬영 입력과 저장된 사진 선택을 함께 제공한다', () => {

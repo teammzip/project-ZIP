@@ -42,9 +42,18 @@ class BillMonthlyDeleteTests {
     @Test void deletionHidesRecordAndPreservesHistoryAndIdentity() throws Exception {
         var previous=YearMonth.parse(month).minusMonths(1).toString();
         jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (?,?,30000)",id,previous);
+        String memoId = attachMemo();
+        jdbc.update("INSERT INTO memos(user_id,title,body,items,ledger_source,ledger_key) VALUES (?,'이전 달','이전 달 메모','[]','bill',?)", user, id + ":" + previous);
+        mvc.perform(put("/api/me/home-memos").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content("{\"ids\":[\"" + memoId + "\"]}")).andExpect(status().isOk());
         for(int i=0;i<2;i++) mvc.perform(delete("/api/bills/monthly/"+id).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
         mvc.perform(get("/api/bills/monthly").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(get("/api/memos").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].body").value("이전 달 메모"));
+        mvc.perform(get("/api/me/home-memos").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.ids").isEmpty());
         assertNotNull(jdbc.queryForObject("SELECT deleted_at FROM bill_payments WHERE bill_item_id=? AND period_ym=?",java.sql.Timestamp.class,id,month));
+        assertNull(jdbc.queryForObject("SELECT memo FROM bill_payments WHERE bill_item_id=? AND period_ym=?", String.class, id, month));
         assertEquals(30000L,jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=? AND period_ym=? AND deleted_at IS NULL",Long.class,id,previous));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_document_keys WHERE user_id=?",Integer.class,user));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_imports WHERE user_id=?",Integer.class,user));
@@ -52,12 +61,14 @@ class BillMonthlyDeleteTests {
         assertEquals(404,assertThrows(ApiException.class,()->service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",update)).status());
     }
     @Test void paidRecordCannotBeDeletedUntilPaymentIsCancelled() throws Exception {
+        String memoId = attachMemo();
         jdbc.update("UPDATE bill_payments SET paid_at=CURRENT_TIMESTAMP WHERE bill_item_id=? AND period_ym=?",id,month);
         var paidAt=jdbc.queryForObject("SELECT paid_at FROM bill_payments WHERE bill_item_id=? AND period_ym=?",java.sql.Timestamp.class,id,month);
         mvc.perform(delete("/api/bills/monthly/"+id).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isConflict());
         assertEquals(paidAt,jdbc.queryForObject("SELECT paid_at FROM bill_payments WHERE bill_item_id=? AND period_ym=?",java.sql.Timestamp.class,id,month));
         assertNull(jdbc.queryForObject("SELECT deleted_at FROM bill_payments WHERE bill_item_id=? AND period_ym=?",java.sql.Timestamp.class,id,month));
         assertEquals(40000L,jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=? AND period_ym=?",Long.class,id,month));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM memos WHERE id=?", Integer.class, Long.parseLong(memoId)));
         mvc.perform(put("/api/bills/monthly/"+id+"/payment").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json").content("{\"paid\":false}")).andExpect(status().isNoContent());
         mvc.perform(delete("/api/bills/monthly/"+id).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
         assertNotNull(jdbc.queryForObject("SELECT deleted_at FROM bill_payments WHERE bill_item_id=? AND period_ym=?",java.sql.Timestamp.class,id,month));
@@ -69,5 +80,28 @@ class BillMonthlyDeleteTests {
         String other=auth.socialLogin("GOOGLE","other-delete","other-delete@example.com","다른사용자").accessToken();
         mvc.perform(delete("/api/bills/monthly/"+id).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+other)).andExpect(status().isNotFound());
         assertNull(jdbc.queryForObject("SELECT deleted_at FROM bill_payments WHERE bill_item_id=? AND period_ym=?",java.sql.Timestamp.class,id,month));
+    }
+
+    @Test void memoDeletionFailureRollsBackBillDeletion() throws Exception {
+        String memoId = attachMemo();
+        jdbc.execute("CREATE TABLE bill_delete_test_guard (memo_id BIGINT REFERENCES memos(id))");
+        try {
+            jdbc.update("INSERT INTO bill_delete_test_guard(memo_id) VALUES (?)", Long.parseLong(memoId));
+            mvc.perform(delete("/api/bills/monthly/" + id).param("month", month).param("timeZone", "UTC")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isConflict());
+            assertNull(jdbc.queryForObject("SELECT deleted_at FROM bill_payments WHERE bill_item_id=? AND period_ym=?", java.sql.Timestamp.class, id, month));
+            assertEquals("삭제 검증 메모", jdbc.queryForObject("SELECT memo FROM bill_payments WHERE bill_item_id=? AND period_ym=?", String.class, id, month));
+        } finally {
+            jdbc.execute("DROP TABLE bill_delete_test_guard");
+        }
+        mvc.perform(delete("/api/bills/monthly/" + id).param("month", month).param("timeZone", "UTC")
+            .header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM memos WHERE id=?", Integer.class, Long.parseLong(memoId)));
+    }
+
+    private String attachMemo() {
+        var input = BillInput.monthlyUpdate(Map.of("amount", 40000,
+            "dueDate", LocalDate.now(ZoneOffset.UTC).plusDays(10).toString(), "memo", "삭제 검증 메모"));
+        return service.updateMonthly(user, session, id, YearMonth.parse(month), "UTC", input).memoId();
     }
 }

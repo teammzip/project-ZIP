@@ -68,6 +68,18 @@
 
 2026-12-02 적용. 가계부·홈·내 정보가 회원·세션·시간대·월로 구분한 월별 고정 지출 조회 옵션을 공유합니다. 납부 완료·취소에 성공하면 저장 요청의 회원·세션·월에 해당하는 시간대별 캐시를 무효화합니다. 일치하는 활성 조회는 [월별 목록을 갱신](#재조회에서-자동-등록-호출-줄이기)하고, 일치하는 비활성 캐시는 다시 사용할 때 최신 값을 요청합니다. 월세는 알림도 갱신합니다. 해지 성공 후에는 적용일 이후 여러 달이 영향을 받으므로 월별 고정 지출 전체를 무효화합니다. [공통 조회와 월별 캐시 조건](../../frontend/src/features/life/ledgerQueries.ts) · [납부·해지 동작](../../frontend/src/features/life/components/MonthlyBillActions.tsx) · [서버 납부·해지 범위](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [캐시 통합 테스트](../../frontend/tests/monthly-bill-actions.test.mjs)
 
+### 삭제 후 월별 캐시 갱신
+
+2026-12-05 적용. **이번 달 기록 삭제**의 기준은 화면에서 선택한 월입니다. 삭제에 성공하면 가계부·홈·내 정보가 공유하는 조회와 수기 신고서의 고지서 목록 중 같은 회원·세션·월에 해당하는 시간대별 캐시를 무효화합니다. 해당 세션에서 삭제한 고지서의 신고서 상세도 무효화합니다. 일치하는 활성 조회는 바로 다시 요청하고 비활성 캐시는 다음에 사용할 때 조회합니다. 삭제를 취소하거나 서버 요청이 실패하면 갱신하지 않습니다. [삭제 요청과 갱신](../../frontend/src/features/life/components/MonthlyBillEditor.tsx) · [월별 캐시 조건](../../frontend/src/features/life/ledgerQueries.ts) · [서버 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L272) · [캐시 테스트](../../frontend/tests/monthly-bill-editor.test.mjs)
+
+월별 삭제는 청구에 삭제 시각을 기록하고 청구 행의 메모 요약을 비우며, `memos`에서 같은 회원·고정 지출 ID·월에 연결된 메모를 삭제합니다. 두 작업을 같은 트랜잭션으로 처리하고, 삭제 성공 후 메모 목록과 홈 메모를 갱신합니다. 수기 신고서에서 삭제된 월·고지서를 조회하거나 저장하면 `404`입니다. 월별 삭제 후에도 이전에 성공한 사진·문서의 중복 확인 키는 보존합니다. [월별 삭제](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java#L93) · [거래 연결 메모 삭제](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [수기 신고서 조회 조건](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java#L66) · [삭제·롤백 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java)
+
+### 고정 지출 폼 날짜 갱신
+
+2026-12-04 적용. 서버 모드에서 행의 설정 메뉴와 등록·수정 또는 해지 폼이 열린 동안에만 해당 폼의 날짜를 갱신합니다. 목록 옆 신규 기록 폼은 표시되는 동안 갱신합니다. 기존 납부 기한을 그대로 두는 수정은 최소 날짜 제한을 적용하지 않아 날짜 감시도 생략합니다. [행 설정 메뉴](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [등록·수정 폼](../../frontend/src/features/life/components/MonthlyBillEditor.tsx) · [해지 폼](../../frontend/src/features/life/components/MonthlyBillActions.tsx)
+
+폼을 열 때 선택한 시간대의 오늘을 읽고, 열려 있는 동안 분 경계와 창 포커스·탭 표시 변경에 날짜를 다시 확인합니다. 메뉴를 접거나 폼을 닫으면 타이머와 리스너를 정리합니다. 메뉴를 다시 펼치면 편집 중인 값은 유지하고 최소 날짜만 현재 기준으로 표시합니다. 등록·수정·해지를 제출할 때도 현재 날짜를 직접 확인합니다. [날짜 감시 훅](../../frontend/src/features/life/useBillFormToday.ts) · [날짜 경계 테스트](../../frontend/tests/monthly-period.test.mjs)
+
 ### 월별 등록·수정 요청 DTO
 
 2026-12-02 적용. `POST /api/bills/monthly`는 `MonthlyBillRequest.Create`로 `tag`, `amount`, `dueDate`와 선택 `name`, `memo`, `memoId`를 받습니다. 이름을 생략하면 분류를 사용합니다. `PATCH /api/bills/monthly/{id}`는 `MonthlyBillRequest.Update`로 `amount`, `dueDate`와 선택 `memo`, `memoId`를 받습니다. 두 요청은 정의되지 않은 필드를 거부하고 검증한 `MonthlyCreate` 또는 `MonthlyDetails`를 서비스에 전달합니다. 가계부와 AI 대화의 사진 고지서 확정도 같은 등록 검증을 거칩니다. [월별 API](../../backend/src/main/java/com/zip/backend/bills/BillController.java) · [HTTP 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/MonthlyBillRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [사진 고지서](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
@@ -82,7 +94,7 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 가져오기로 등록을 완료하면 응답의 `id`와 `month`를 사용해 [수기 신고서 작성 여부](ledger-memos.md#수기-신고서-초안)를 묻습니다. [가져오기 응답](../../frontend/src/features/documents/api.ts)
 
-확정 등록은 월별 등록의 금액·납부 기한·계약 기간 검사, [주거비 중복 등록 제한](#주거비-중복-등록), 사진·고지서 해시를 사용합니다. 청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않으며 같은 초안으로 재시도하면 저장한 결과를 돌려줍니다. [월별 등록 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+확정 등록은 월별 등록의 금액·납부 기한·계약 기간 검사, [주거비 중복 등록 제한](#주거비-중복-등록), 사진·고지서 해시를 사용합니다. 청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않습니다. 저장이 실패한 경우와 응답을 다시 받는 조건은 [사진 등록 재시도](service-integrations.md#사진-등록-재시도)를 참고하세요. [월별 등록 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 등록된 일반 고정 지출 행의 설정에서 **AI에서 수기 신고서 등록**을 열면 해당 항목과 월을 선택한 상태로 시작합니다. 저장 후 월별 목록의 `memoId`와 `memoTitle`을 사용해 **메모 열기**를 표시합니다. **AI에서 수기 신고서 열기**도 같은 메모를 불러옵니다. [수기 신고서 저장과 수정](ledger-memos.md#수기-신고서-초안) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 

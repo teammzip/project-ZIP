@@ -61,7 +61,10 @@ public class DocumentImportService {
             throw new ApiException(409, "이미 등록한 사진이에요. 등록된 내역을 확인해 주세요.");
         }
         if (!gemini.enabled()) throw new ApiException(503, "고지서 인식 설정이 필요해요. 직접 등록을 이용해 주세요.", "AI_DISABLED");
-        var root = useAnalysis(user, () -> readBillJson(photo));
+        return useAnalysis(user, () -> createBillPreview(user, session, timeZone, photoHash, readBillJson(photo)));
+    }
+
+    private BillPreview createBillPreview(long user, long session, String timeZone, String photoHash, JsonNode root) {
         String kind = root.path("kind").asText("");
         if ("UNSUPPORTED".equals(kind)) throw new ApiException(422, "전기·가스·수도·관리비 고지서 한 장을 올려 주세요.");
         if (!BILL_NAMES.containsKey(kind)) kind = "";

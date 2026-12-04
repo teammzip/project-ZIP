@@ -9,6 +9,7 @@ import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
 import common from '@/styles/common.module.css'
 import { monthlyBillsOptions } from '../ledgerQueries'
+import type { ServerBill } from '../billsApi'
 import { useLocalMonth } from '../useLocalMonth'
 import { useBillingTimeZone } from '../useBillingTimeZone'
 import { formatLocalTime, selectedMonth, validSelectableMonth } from '../monthlyPeriod'
@@ -92,25 +93,9 @@ export function MonthlyFixedExpense() {
                 {!(bill.homeManaged && bill.active) && (housingIds.has(bill.id) || bill.homeManaged) && <a href={HOME_INFO_PATH} className={common.link}>내 집 정보에서 수정</a>}
               </div>
               <div className={styles.moneyAmt}>{won(bill.amount)}</div>
-              <details className={styles.fixedExpenseActions} key={`menu:${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`}>
-                <summary aria-label={`${bill.name} 고정 지출 설정`} title="고정 지출 설정">
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 7h16M4 17h16" />
-                    <circle cx="9" cy="7" r="3" />
-                    <circle cx="15" cy="17" r="3" />
-                  </svg>
-                </summary>
-                <div className={styles.fixedExpenseActionList}>
-              {bill.snapshot && !housingIds.has(bill.id) && <a href={`/ai?report=1&month=${month}&bill=${encodeURIComponent(bill.id)}`} className={common.link}>AI에서 수기 신고서 {bill.memoId ? '열기' : '등록'}</a>}
-              <MonthlyBillActions key={`actions:${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} bill={bill}
-                owner={userId} sessionKey={sessionKey} month={month} timeZone={timeZone} housing={housingIds.has(bill.id)} />
-              {bill.homeManaged && bill.active ? (
-                <Button variant="line" onClick={() => setContractEditor('editing')}>계약 관리비 수정</Button>
-              ) : housingIds.has(bill.id) || bill.homeManaged ? null : contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid ? <span>납부 완료 · 수정 불가</span> : (
-                <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`} month={month} timeZone={timeZone} bill={bill} />
-              )}
-                </div>
-              </details>
+              <MonthlyBillMenu key={`${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`}
+                bill={bill} owner={userId} sessionKey={sessionKey} month={month} timeZone={timeZone}
+                housing={housingIds.has(bill.id)} contractBlocked={contractBlocked} onEditContract={() => setContractEditor('editing')} />
             </li>
             })}
           </ul> : <p className={common.empty}>이 달에는 고정 지출 기록이 없어요. 첫 고정 지출을 기록해 보세요.</p>}
@@ -133,10 +118,36 @@ export function MonthlyFixedExpense() {
       <div className={common.stack}>
         {!!sessionKey && !!userId && <BillDocumentImport key={`${userId}:${sessionKey}`} month={month} currentMonth={currentMonth}
           timeZone={timeZone} canImport={canRecord} onRegistered={choose} />}
-        {canRecord && !!sessionKey && !!userId ? <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}`} month={month} timeZone={timeZone} />
+        {canRecord && !!sessionKey && !!userId ? <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}`}
+          owner={userId} sessionKey={sessionKey} month={month} timeZone={timeZone} />
           : <p className={common.note}>현재 날짜와 조회 월이 모두 계약 기간 안이어야 직접 기록할 수 있어요.</p>}
       </div>
       <p className={common.note}>선택한 달의 고정 지출을 기록해요. 등록된 기록만 수정할 수 있어요.</p>
     </Card>
   </div>
+}
+
+function MonthlyBillMenu({ bill, owner, sessionKey, month, timeZone, housing, contractBlocked, onEditContract }: {
+  bill: ServerBill; owner: string | undefined; sessionKey: string | null; month: string; timeZone: string
+  housing: boolean; contractBlocked: boolean; onEditContract: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  return <details className={styles.fixedExpenseActions} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary aria-label={`${bill.name} 고정 지출 설정`} title="고정 지출 설정">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M4 7h16M4 17h16" />
+        <circle cx="9" cy="7" r="3" />
+        <circle cx="15" cy="17" r="3" />
+      </svg>
+    </summary>
+    <div className={styles.fixedExpenseActionList}>
+      {bill.snapshot && !housing && <a href={`/ai?report=1&month=${month}&bill=${encodeURIComponent(bill.id)}`} className={common.link}>AI에서 수기 신고서 {bill.memoId ? '열기' : '등록'}</a>}
+      <MonthlyBillActions bill={bill} owner={owner} sessionKey={sessionKey} month={month} timeZone={timeZone} housing={housing} menuOpen={open} />
+      {bill.homeManaged && bill.active ? (
+        <Button variant="line" onClick={onEditContract}>계약 관리비 수정</Button>
+      ) : housing || bill.homeManaged ? null : contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid ? <span>납부 완료 · 수정 불가</span> : (
+        <MonthlyBillEditor owner={owner} sessionKey={sessionKey} month={month} timeZone={timeZone} bill={bill} menuOpen={open} />
+      )}
+    </div>
+  </details>
 }

@@ -20,11 +20,11 @@ vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
 function setup(search = new URLSearchParams()) {
   let selection = null, currentMonth = '2026-05', queryOptions, clockZone = 'Asia/Seoul'
   let resolution = { choice: { timeZone: 'Asia/Seoul', source: 'address' }, resolving: false }
-  let result = { data: undefined, isPending: true }
+  let result = { data: undefined, isPending: true }, menuOpen = false
   const exports = {}
   const card = ({ title, actions, children }) => React.createElement('section', null, React.createElement('h2', null, title), actions, children)
   const load = (name) => {
-    if (name === 'react') return { useState: () => [selection, (value) => { selection = value }] }
+    if (name === 'react') return { useState: (initial) => initial === false ? [menuOpen, (value) => { menuOpen = value }] : [selection, (value) => { selection = value }] }
     if (name === 'react-router-dom') return { useSearchParams: () => [search, (value) => { search = value }] }
     if (name === '@tanstack/react-query') return { useQuery: (options) => { queryOptions = options; return { ...result, refetch: () => {} } } }
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: { id: 'a' }, sessionKey: 'test-session' }) }
@@ -56,7 +56,16 @@ function setup(search = new URLSearchParams()) {
     const [, summary] = tree().props.children[0].props.children
     return summary.props.actions.props.children
   }
-  return { picker, tree, options: () => { tree(); return queryOptions }, setMonth: (value) => { currentMonth = value },
+  const rowMenu = () => {
+    const find = (node) => {
+      if (Array.isArray(node)) return node.map(find).find(Boolean)
+      if (!node?.props) return undefined
+      return node.type?.name === 'MonthlyBillMenu' ? node : find(node.props.children)
+    }
+    const menu = find(tree())
+    return menu.type(menu.props)
+  }
+  return { picker, tree, rowMenu, options: () => { tree(); return queryOptions }, setMonth: (value) => { currentMonth = value },
     result: (value) => { result = value }, resolution: (value) => { resolution = value }, zone: (value) => { clockZone = value }, html: () => renderToStaticMarkup(tree()) }
 }
 test('현재 월을 보고 있으면 새달로 전환하고 과거 선택은 유지한다', () => {
@@ -187,4 +196,25 @@ test('조회 월이 계약 안이어도 현재 날짜가 계약 밖이면 등록
     timeZone: 'Asia/Seoul', periodFrom: '2026-04-01T00:00:00+09:00', periodThrough: '2026-04-30T23:59:59+09:00', queriedAt: '2026-05-18T00:00:00+09:00' } })
   assert.ok(s.html().includes('현재 날짜가 계약 기간 밖이므로 고정 지출을 직접 등록하거나 수정할 수 없어요'))
   assert.ok(s.html().includes('계약 기간 밖 · 수정 불가'))
+})
+
+test('행 설정 메뉴의 펼침 상태를 등록·수정과 해지 폼에 전달한다', () => {
+  const s = setup()
+  s.result({ data: { timeZone: 'Asia/Seoul', periodFrom: '2026-05-01T00:00:00+09:00',
+    periodThrough: '2026-05-18T00:00:00+09:00', queriedAt: '2026-05-18T00:00:00+09:00',
+    items: [{ id: '1', name: '전기', tag: '공과금', amount: 30000, snapshot: true, active: true }] } })
+  const menu = s.rowMenu()
+  const forms = menu.props.children[1].props.children.filter((item) => item?.props?.bill)
+  for (const { props } of forms) {
+    assert.equal(props.owner, s.options().queryKey[1])
+    assert.equal(props.sessionKey, s.options().queryKey[2])
+  }
+  const scopes = () => s.rowMenu().props.children[1].props.children
+    .filter((item) => item?.props?.bill)
+    .map((item) => item.props.menuOpen)
+  assert.deepEqual(Array.from(scopes()), [false, false])
+  menu.props.onToggle({ currentTarget: { open: true } })
+  assert.deepEqual(Array.from(scopes()), [true, true])
+  menu.props.onToggle({ currentTarget: { open: false } })
+  assert.deepEqual(Array.from(scopes()), [false, false])
 })

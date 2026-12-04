@@ -277,7 +277,7 @@ public class BillService {
         var payment = repository.payment(id, month);
         if (payment == null) throw new ApiException(404, "선택한 월에 등록된 기록이 없어요.");
         if (payment.paidAt() != null) throw new ApiException(409, "납부 완료 기록은 삭제할 수 없어요. 납부 취소 후 이번 달 기록을 삭제해 주세요.");
-        if (payment.deletedAt() == null) repository.deleteMonthly(id, month, clock.instant());
+        if (payment.deletedAt() == null) repository.deleteMonthly(userId, id, month, clock.instant());
     }
 
     @Transactional

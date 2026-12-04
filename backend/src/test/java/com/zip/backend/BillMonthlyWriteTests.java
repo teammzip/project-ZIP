@@ -251,18 +251,42 @@ class BillMonthlyWriteTests {
         var id=analyze(photo());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
         assertEquals("PENDING",jdbc.queryForObject("SELECT state FROM bill_photo_drafts WHERE id=?",String.class,id));
-        decide(id,true).andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(2)))
+        String registered = decide(id,true).andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(2)))
             .andExpect(jsonPath("$.registered").value(true)).andExpect(jsonPath("$.reply.role").value("ASSISTANT"))
             .andExpect(jsonPath("$.reply.card.type").value("LINK"))
             .andExpect(jsonPath("$.reply.card.data.to").value("/my/budget/expense"))
             .andExpect(jsonPath("$.reply.card.data.bill.id").isString())
             .andExpect(jsonPath("$.reply.card.data.bill.amount").value(42000))
             .andExpect(jsonPath("$.reply.card.data.bill.paidAt").hasJsonPath())
-            .andExpect(jsonPath("$.reply.card.data.bill.paidAt").isEmpty());
-        decide(id,true).andExpect(status().isConflict());
+            .andExpect(jsonPath("$.reply.card.data.bill.paidAt").isEmpty()).andReturn().getResponse().getContentAsString();
+        jdbc.update("UPDATE bill_photo_drafts SET expires_at=? WHERE id=?", java.sql.Timestamp.from(Instant.now().minusSeconds(1)), id);
+        decide(id,true).andExpect(status().isOk()).andExpect(content().json(registered));
+        decide(id,false).andExpect(status().isConflict());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
+        assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?",Integer.class,conversationId));
         mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(photo()).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isConflict());
         verify(gemini,times(1)).billImage(any(),anyString(),anyString(),anyString());
+    }
+    @Test void failedAiDecisionRollsBackBillHashesAndMessagesBeforeRetry() throws Exception {
+        String due = YearMonth.parse(month).atEndOfMonth().toString();
+        when(gemini.billImage(any(), anyString(), anyString(), anyString())).thenReturn("""
+            {"readable":true,"name":"사진전기","tag":"공과금","amount":42000,"dueDate":"%s",
+             "issuer":"가상전력","billingMonth":"%s","billReference":"SAMPLE-RETRY"}
+            """.formatted(due, month));
+        String draft = analyze(photo(), 42000, due);
+        jdbc.execute("ALTER TABLE bill_photo_drafts ADD CONSTRAINT test_ai_decision_guard CHECK (state = 'PENDING')");
+        try {
+            decide(draft, true).andExpect(status().isConflict());
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_imports", Integer.class));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_document_keys", Integer.class));
+            assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?", Integer.class, conversationId));
+        } finally {
+            jdbc.execute("ALTER TABLE bill_photo_drafts DROP CONSTRAINT test_ai_decision_guard");
+        }
+        decide(draft, true).andExpect(status().isOk()).andExpect(jsonPath("$.registered").value(true));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_document_keys", Integer.class));
     }
     @Test void aiConfirmationCannotRegisterExistingManagementForTheSameMonth() throws Exception {
         var selected = YearMonth.parse(month);
