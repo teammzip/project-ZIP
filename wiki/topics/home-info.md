@@ -87,4 +87,8 @@
 
 2026-12-02 확인: 내 집 정보를 저장하면 서버가 안 읽은 월세 알림의 금액 · 납부일을 바로 다시 쓰고, 전세 전환 등으로 없어진 달의 알림은 정리합니다(`NotificationService.refreshRent`). 월세를 낸 달의 안 읽은 알림 정리도 알림 목록 조회 대신 납부 처리 때 합니다. 고정 지출 화면(서버 · 모의)은 합계 칸 · 도넛 대신 "고정 지출 세부내역" 목록을 보여 주며, 계약 관리비 · 전세 대출 이자 카드 배치와 내 집 정보 연결은 그대로입니다. 내 정보 화면은 `?sheet=sanctions`로 받은 경고 · 정지 내역 창을 바로 엽니다. 내 집 정보 저장 계약 · DTO에는 영향이 없습니다. [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [납부 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [월세 알림](fixed-expenses.md#월세-알림) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [세부내역](application.md)
 
+2026-12-03 확인: [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) 안내 문구를 월급 규칙 되돌림에 맞춰 PR #189 문구로 돌렸습니다. 수입 정보 ↔ 내 집 정보 창 연결 · 주소(시간대) 안내, 내 집 정보 저장 규칙([API 문서](../../frontend/API.md))은 바뀌지 않았습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
+
+2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 문장 추가뿐이고, 내 집 정보 API · 월세 자동 기록 규칙은 그대로입니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+
 2026-12-03 확인: [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) 안내 문구를 월급 규칙 되돌림에 맞춰 PR #189 문구로 돌렸습니다. 수입 정보 ↔ 내 집 정보 창 연결 · 주소(시간대) 안내, 내 집 정보 저장 규칙([API 문서](../../frontend/API.md))은 바뀌지 않았습니다. 2026-12-04부터 수입 정보의 저장 성공 후에는 [월급 관련 캐시](ledger-memos.md#수입-변경-후-캐시-갱신)를 갱신합니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)

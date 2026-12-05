@@ -224,6 +224,8 @@ DB 적용은 [Flyway 등록·확인 절차](../../db/migrations/README.md)와 [�
 
 2026-12-03 되돌림: 월급 "이번 달 수령일 전 미리 등록(입금 예정)"과 "지운 달 다시 저장 시 재등록"은 팀 확인("의도한 규칙")에 따라 같은 날 PR #189 동작으로 되돌렸습니다. 수령일이 지난 월급을 잘못 넣었을 때 고칠 방법이 없는 점, 월세 · 관리비도 기한이 지난 미납 기록은 내 집 정보를 고쳐도 안 바뀌는 점은 남은 결정 거리입니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
+2026-12-05: 가계부 월급 줄 금액 수정을 허용했습니다(그 달 금액 · 메모만, 가장 최근 월급이면 수입 정보 금액도 같이 바뀜). 검증: 백엔드 417(1개 건너뜀) · 프론트 288 · 타입 검사. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+
 #### 2026-12-04 Git과 Jira 대조
 
 [변경 기록](../../CHANGELOG.md), [화면 API](../../frontend/API.md), [OpenAPI](../../backend/openapi.yaml), [DB 마이그레이션](database.md#마이그레이션-정합성-점검)을 GitHub `dev`의 `c300308` 기준으로 확인했습니다. 해당 커밋의 프론트·백엔드·MySQL·DB 정적·실제 브라우저 검사 다섯 작업이 통과했습니다. [dev 커밋](https://github.com/teammzip/project-ZIP/commit/c300308d01cf04131df7028748cb8e2fb6d99ac5) · [Tests](https://github.com/teammzip/project-ZIP/actions/runs/47259370684)

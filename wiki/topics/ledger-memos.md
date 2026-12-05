@@ -134,4 +134,6 @@ AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **수
 
 2026-12-02 확인: 가계부 수입 · 기타 지출 화면은 도넛 · 합계 칸 대신 분류별 "세부내역" 목록(CategoryBreakdown)을 보여 주고, 메모 화면은 브랜드 표면에 맞춰 이모지를 빼고 고정 메모를 "고정" 글자로 표시합니다. 화면 표시만 바뀌었고 가계부 · 메모 API, 저장 트랜잭션, 생성 키, 폴더 동기화에는 영향이 없습니다. 같은 변경의 `schema.sql` · API 문서 변경(V9 알림 · 파일 · 월세 인덱스, V10 운영 조치 알림 링크, V11 리뷰 신고 작성자, `/api/me/moderated-content`, 글 목록 `thumbnail`)도 가계부 · 메모 테이블과 계약을 바꾸지 않습니다. [기록 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [메모 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [세부내역](application.md)
 
+2026-12-05 확인: 가계부 월급 줄도 "수정"으로 그 달 금액 · 메모를 고칠 수 있게 됐습니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 메모 연결 · 초안 · 저장 트랜잭션은 일반 수입 수정과 같은 경로를 씁니다.
+
 2026-12-03 확인: 가계부 월급 줄의 "수정" 버튼이 줄 아래 "수입 정보에서 수정" 링크로 바뀌고 월세 줄의 "내 집 정보에서 수정"이 줄 아래로 옮겨졌지만, 연결 메모 표시 · 메모 열기 링크 · 메모 초안 · 생성 키 · 저장 트랜잭션은 그대로입니다. 같은 날 넣었던 "받기 전 이번 달 월급 미리 등록"은 되돌려서 설정 변경으로 월급 수입 행을 지우는 경로는 없습니다. [가계부 수입 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [월별 고정 지출](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)

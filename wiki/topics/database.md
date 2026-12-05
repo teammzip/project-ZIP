@@ -174,3 +174,5 @@ V12(알림 종류별 칸)를 로컬 실제 DB `zip`에 적용한 뒤 사용자 �
 `250b8d9`에서 DB 정적 검사 7개와 격리 MySQL 9.6의 72단계·265개 검사를 통과했습니다. 신규 설치, 전체·증분 업그레이드, 기존 데이터와 구조 비교를 확인했습니다. 기념일은 구형 값 보존, 잘못된 값·상충 값 차단, 값이 일치할 때 구형 컬럼 제거와 재실행을 확인했습니다. 팀 배포 DB의 데이터와 적용 상태는 [검증해야 될 부분](project-status.md#검증해야-될-부분)에 기록했습니다. [검증 근거](../raw/index.md#2026-11-24--작업과-검증-이력-보완)
 
 2026-12-03 되돌림 확인: 같은 날 바꾼 월급 동작을 PR #189 코드로 되돌렸습니다([월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)). 표 · 칸 변경은 없고, `salary_records`의 지운 달 표시(`income_id = NULL`)는 다시 원래처럼 그 달 재생성을 막습니다(수입 정보를 다시 저장해도 지우지 않음). 가계부 수입 조회 · 월별 합계 범위는 오늘까지로 돌아왔습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
+
+2026-12-05 확인: [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)이 월급 줄의 금액 · 메모 수정을 허용하도록 바뀌었지만 DB 구조 · `salary_records` 연결은 그대로입니다(수정은 `incomes` 행의 `amount` · `memo`, 가장 최근 월급이면 `salary_settings.amount`도 바꿈). [월급 줄 수정](fixed-expenses.md#월급-자동-등록)

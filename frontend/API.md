@@ -434,7 +434,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 { "id": "77", "date": "2026-10-20", "cat": "식비", "amount": 8500, "memo": "점심 제육덮밥",
   "salaryCategory": false, "salaryManaged": false }
 ```
-거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`가 포함됩니다. 연결 메모가 있으면 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
+거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`가 포함됩니다. 월급 줄(`salaryManaged` 또는 `월급` 분류 고정 수입)의 `PUT`은 금액 · 메모만 바꿀 수 있어요(날짜가 다르면 `400`, 분류를 바꾸면 `409`, 가장 최근 월급 줄이면 `/api/me/salary` 금액도 같이 바뀜, 2026-12-05). 연결 메모가 있으면 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
 
 ---
 
