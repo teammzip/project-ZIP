@@ -1,17 +1,31 @@
 package com.zip.backend.memo;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.WebRequest;
+import tools.jackson.databind.json.JsonMapper;
 
 /** 메모 (frontend/API.md 12장). 로그인 회원의 메모만 */
 @RestController
 public class MemoController {
     private final MemoService memos;
+    private final JsonMapper json;
 
-    public MemoController(MemoService memos) { this.memos = memos; }
+    public MemoController(MemoService memos, JsonMapper json) {
+        this.memos = memos;
+        this.json = json;
+    }
 
     private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
@@ -30,8 +44,23 @@ public class MemoController {
     public void deleteFolder(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { memos.deleteFolder(userId(jwt), id); }
 
     @GetMapping("/api/memos")
-    public List<MemoResponse> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String q) {
-        return memos.list(userId(jwt), q);
+    public List<MemoResponse> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String q,
+        WebRequest request, HttpServletResponse response) {
+        long member = userId(jwt);
+        var list = memos.list(member, q);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        return request.checkNotModified(listTag(member, list)) ? null : list;
+    }
+
+    private String listTag(long userId, List<MemoResponse> list) {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            digest.update((userId + ":").getBytes(StandardCharsets.UTF_8));
+            json.writeValue(new DigestOutputStream(OutputStream.nullOutputStream(), digest), list);
+            return "W/\"" + HexFormat.of().formatHex(digest.digest()) + "\"";
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     @PostMapping("/api/memos")

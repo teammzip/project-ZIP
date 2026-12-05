@@ -11,6 +11,8 @@
 
 ## 배출표 응답 DTO
 
+주소별 배출표는 기존 JSON 응답을 사용합니다. 공용 API의 조건부 조회는 [메모 목록](ledger-memos.md#메모-목록의-조건부-조회)에 적용됩니다.
+
 동네 인증과 배출표는 시·군·구 단위로 지역을 정리하지만, 배출표는 회원의 저장된 주소를 기준으로 조회합니다. 인증 응답과 공개 지역 목록은 [동네 응답 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)에서 확인합니다.
 
 `GET /api/trash-schedules/me`는 `TrashScheduleResponse`를 반환합니다. `items`의 각 장소에는 `place`, `general`, `food`, `recycle`이 있고, 종류별 값은 요일 숫자 배열 `days`와 시작 시각 문자열 `startTime`입니다. 배출 정보가 없는 종류도 키는 포함하고 값은 `null`입니다. 시·군·구를 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보냅니다. [배출표 DTO](../../backend/src/main/java/com/zip/backend/calendar/TrashScheduleResponse.java) · [OpenAPI 배출표 스키마](../../backend/openapi.yaml#L2654) · [배출표 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L186)
@@ -42,4 +44,4 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 
 2026-12-04 공용 API 문서를 대조했습니다. 내 집 정보 저장 후 배출표는 주소 기준으로 다시 조회합니다. [납부·해지 요청](fixed-expenses.md#납부해지-요청-dto)은 월별 고정 지출이 처리합니다. 지출 카드는 [월별 고정 지출 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)에서 계약 비용 등록 여부를 확인하고, 청구를 삭제하면 [선택 월을 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [배출표 조회 API](../../frontend/API.md#3-일정--쓰레기-배출-)
 
-일정 화면을 열 때 일정 분류와 프리셋은 [일정 목록 API](calendar-notifications.md#일정-분류프리셋-조회-최적화)에서 읽습니다. 배출표는 카드가 펼쳐졌을 때 `GET /api/trash-schedules/me`로 회원 주소에 해당하는 자료를 조회합니다. [배출표 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
+일정 화면을 열 때 일정 분류와 프리셋은 [회원의 초기화 상태에 따라 조회](calendar-notifications.md#일정-분류프리셋-조회-최적화)합니다. 일정 저장 후 알림 반영은 [일정 알림 목록](calendar-notifications.md#알림-목록-조회-부하-줄이기)에서 처리합니다. 배출표는 카드가 펼쳐졌을 때 `GET /api/trash-schedules/me`로 회원 주소에 해당하는 자료를 조회합니다. [배출표 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)

@@ -1,10 +1,17 @@
 package com.zip.backend.notification;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zip.backend.calendar.CalendarService;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -16,9 +23,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 일정 알림을 동기화하고 다른 종류의 알림은 각자의 생성 경로를 따른다. */
 @SpringBootTest
@@ -29,12 +40,18 @@ class LifeNotificationIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
+    @Autowired LifeNotificationService life;
+    @Autowired CalendarService calendar;
+    @Autowired TransactionTemplate transactions;
+    @Autowired PlatformTransactionManager transactionManager;
+    @MockitoSpyBean NotificationRepository notifications;
     String token;
     // 3일 전 오전 9시부터 보이므로, 테스트 시각과 상관없이 보이게 오늘 · 내일 날짜로 확인
     final LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
     final LocalDate tomorrow = today.plusDays(1);
 
     @BeforeEach void seed() throws Exception {
+        life.onEventChanged(new CalendarService.EventChanged(1)); // The SQL fixture recreates this member.
         jdbc.update("INSERT INTO users (id, login_id, password_hash, nickname, region_id, role) VALUES (1, 'mapo01', ?, '마포주민', 2, 'USER')", passwords.encode("abcd123!"));
         jdbc.update("INSERT INTO user_settings (user_id) VALUES (1)");
         String response = mvc.perform(post("/api/auth/login").contentType("application/json")
@@ -48,6 +65,18 @@ class LifeNotificationIntegrationTests {
 
     private List<String> titles() throws Exception {
         return JsonPath.read(notis().andReturn().getResponse().getContentAsString(), "$.items[*].title");
+    }
+
+    private ResultActions changeEvent(MockHttpServletRequestBuilder request, String body) throws Exception {
+        request.header("Authorization", "Bearer " + token);
+        if (body != null) request.contentType("application/json").content(body);
+        return mvc.perform(request);
+    }
+
+    private String createEvent(String title) throws Exception {
+        return JsonPath.read(changeEvent(post("/api/events"), """
+            {"title":"%s","date":"%s"}
+            """.formatted(title, tomorrow)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
     }
 
     private int rows(String type) {
@@ -76,19 +105,80 @@ class LifeNotificationIntegrationTests {
     }
 
     @Test void changedOrDoneEventsUpdateTheirUnreadNotification() throws Exception {
-        jdbc.update("INSERT INTO events (id, user_id, title, event_date) VALUES (20, 1, '택배 반품', ?)", tomorrow);
-        jdbc.update("INSERT INTO events (id, user_id, title, event_date) VALUES (21, 1, '분리수거', ?)", tomorrow);
+        assertEquals(List.of(), titles()); // Prime the check before creating any events.
+        String delivery = createEvent("택배 반품");
+        String recycle = createEvent("분리수거");
         assertEquals(2, titles().size());
 
-        jdbc.update("UPDATE events SET title = '택배 반품 (편의점)' WHERE id = 20");
-        jdbc.update("UPDATE events SET is_done = TRUE WHERE id = 21");
+        changeEvent(patch("/api/events/{id}", delivery), "{\"title\":\"택배 반품 (편의점)\"}").andExpect(status().isOk());
+        changeEvent(patch("/api/events/{id}", recycle), "{\"done\":true}").andExpect(status().isOk());
         assertEquals(List.of("택배 반품 (편의점)"), titles());
 
         // 날짜를 옮기면 옛 날짜 알림은 지우고 새 날짜로
-        jdbc.update("UPDATE events SET event_date = ? WHERE id = 20", today);
+        changeEvent(patch("/api/events/{id}", delivery), "{\"date\":\"" + today + "\"}").andExpect(status().isOk());
         notis().andExpect(jsonPath("$.items[0].link").value("calendar:" + today)).andExpect(jsonPath("$.items.length()").value(1));
-        jdbc.update("DELETE FROM events WHERE id = 20");
+        changeEvent(delete("/api/events/{id}", delivery), null).andExpect(status().isNoContent());
         assertEquals(List.of(), titles());
+    }
+
+    @Test void repeatPollsReuseTheCheckAndStillReadTheLatestNotifications() throws Exception {
+        notis().andExpect(jsonPath("$.unreadCount").value(0));
+        notifications.insert(1, "SYSTEM", "새 공지", null, "notice", null, Instant.now().minusSeconds(1));
+        notis().andExpect(jsonPath("$.unreadCount").value(1)).andExpect(jsonPath("$.items[0].title").value("새 공지"));
+        assertEquals(List.of("새 공지"), titles());
+        verify(notifications).lifeRows(1, List.of(LifeNotificationService.EVENT));
+        verify(notifications, times(3)).wantsNotifications(1, NotificationKind.EVENT);
+    }
+
+    @Test void rollingBackAnEventWriteKeepsTheExistingCheck() throws Exception {
+        assertEquals(List.of(), titles());
+        transactions.executeWithoutResult(status -> {
+            calendar.createEvent(1, new CalendarService.EventInput(today.toString(), null, "취소한 일정", null, null, null, null, null));
+            status.setRollbackOnly();
+        });
+        assertEquals(List.of(), titles());
+        verify(notifications).lifeRows(1, List.of(LifeNotificationService.EVENT));
+    }
+
+    @Test void switchingToTheNextKoreanDayPlansYearlyEventsAndShowsThemAtNine() {
+        Clock clock = mock(Clock.class);
+        var sync = new LifeNotificationService(jdbc, notifications, clock, transactions);
+        var list = new NotificationService(notifications, clock, sync, transactionManager);
+        jdbc.update("INSERT INTO events (user_id, title, event_date, is_anniversary, repeat_yearly) VALUES (1, '기념일', ?, TRUE, TRUE)",
+            LocalDate.of(2020, 1, 4));
+
+        when(clock.instant()).thenReturn(Instant.parse("2026-12-31T14:59:00Z"));
+        assertEquals(List.of(), list.list(1, "all").items());
+        assertEquals(0, rows("EVENT"));
+        when(clock.instant()).thenReturn(Instant.parse("2026-12-31T15:00:00Z"));
+        assertEquals(List.of(), list.list(1, "all").items());
+        assertEquals(1, rows("EVENT"));
+
+        when(clock.instant()).thenReturn(Instant.parse("2026-12-31T23:59:00Z"));
+        assertEquals(0, list.list(1, "unread").unreadCount());
+        when(clock.instant()).thenReturn(Instant.parse("2027-01-01T00:00:00Z"));
+        var result = list.list(1, "unread");
+        assertEquals(1, result.unreadCount());
+        assertEquals("calendar:2027-01-04", result.items().get(0).link());
+        assertEquals("2027-01-01T00:00:00Z", result.items().get(0).notifyAt());
+        assertEquals(1, rows("EVENT"));
+        verify(notifications, times(4)).lifeRows(1, List.of(LifeNotificationService.EVENT));
+    }
+
+    @Test void rechecksDirectDatabaseChangesWhenTheFiveMinutesExpire() {
+        var start = Instant.parse("2026-12-05T01:00:00Z");
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(start);
+        var sync = new LifeNotificationService(jdbc, notifications, clock, transactions);
+        sync.sync(1);
+        jdbc.update("INSERT INTO events (user_id, title, event_date) VALUES (1, '직접 등록한 일정', ?)", LocalDate.of(2026, 12, 5));
+
+        when(clock.instant()).thenReturn(start.plusSeconds(299));
+        sync.sync(1);
+        assertEquals(0, rows("EVENT"));
+        when(clock.instant()).thenReturn(start.plusSeconds(300));
+        sync.sync(1);
+        assertEquals(1, rows("EVENT"));
     }
 
     @Test void listingDoesNotGenerateRentAndHidesAnUnreadReminderAfterPayment() throws Exception {

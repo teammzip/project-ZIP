@@ -23,6 +23,7 @@
 - SQL을 그대로 제어하면서 동적 필터와 결과 매핑을 여러 조회에서 반복하게 되면 MyBatis가 후보입니다. 커뮤니티 글 목록은 현재 동네·카테고리·제목과 본문 검색 조건을 조합하므로 조건이 늘어날 때 비교할 수 있습니다. QueryDSL JPA는 엔티티 기반 검색의 조건 조합이 많아질 때 검토합니다. 도입 검토에는 Spring Data JPA의 `Specification`과의 비교, Gradle의 Jakarta Q 타입 생성 설정 확인을 포함합니다. [커뮤니티 저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [MyBatis 동적 SQL](https://mybatis.org/mybatis-3/dynamic-sql.html) · [JPA Specification](https://docs.spring.io/spring-data/jpa/reference/jpa/specifications.html) · [Spring Data의 QueryDSL 연동](https://docs.spring.io/spring-data/jpa/reference/repositories/core-extensions.html)
 - 2026-11-28 미호출 API 7개 삭제(홈 꿀팁 3·관리자 일괄 정지·신고 ID 처리·일정 검색·지역 번호 배출표)로 홈 꿀팁 조회(`is_home_tip = 1`)와 일정 제목 `LIKE` 검색 SQL이 없어졌습니다. 그래서 `posts.is_home_tip`과 `idx_posts_home_tip` 인덱스를 쓰는 조회도 없습니다. 컬럼과 인덱스는 마이그레이션이 필요해 남겼고, 지울 때는 `db/migrations`에 새 파일을 추가하고 `schema.sql`과 함께 격리 MySQL에서 검증합니다. [커뮤니티 저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [일정 저장소](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java)
 - 2026-12-04 일정 프리셋 조회는 `event_presets`를 회원 ID와 `is_custom`으로 필터링합니다. 기본 프리셋은 분류 ID와 제목만 읽고, 직접 만든 프리셋은 응답에 필요한 분류 이름을 조인합니다. [프리셋 SQL](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [일정 목록 조립](calendar-notifications.md#일정-분류프리셋-조회-최적화)
+- 2026-12-05 일정 목록의 초기화 확인은 `event_categories`에서 회원 ID로 `EXISTS`를 조회합니다. 분류가 이미 있는 회원은 이 조회와 목록 읽기를 같은 읽기 전용 트랜잭션에서 처리합니다. 최초 초기화 때만 회원 잠금을 먼저 얻는 별도 트랜잭션을 사용합니다. [분류 존재 확인](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [일정 목록의 트랜잭션](calendar-notifications.md#일정-분류프리셋-조회-최적화)
 - 2026-11-28 커뮤니티 글 목록에 `regionId`(다른 동네 둘러보기의 기준 동네)가 추가됐습니다. 새 SQL 조건을 만들지 않고, 동네 목록을 정하는 단계에서 내 동네 대신 고른 동네(`here`) 또는 그 동네와 이웃(`near`)을 넘겨 기존 `searchPosts`의 동네 `IN` 조건을 그대로 씁니다. 동네 번호 확인은 `regionExists` 한 번입니다. 그래서 위 MyBatis 비교 기준(조합하는 조건 수)은 늘지 않았습니다. [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [커뮤니티 저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)
 
 도입 여부를 정할 때는 같은 입력과 데이터로 API 결과, SQL 실행 횟수·실행 계획·응답 시간을 비교합니다. 쓰기 경로까지 전환한다면 대상 MySQL에서 회원별 접근 범위, 동시 요청, 롤백 및 중복 처리를 확인합니다. 정적 검토에서 실제 MySQL의 전환 전후 성능이나 회귀 테스트는 실행하지 않았습니다. [프로젝트 검증 현황](project-status.md#검증해야-될-부분) · [백엔드 검증 방법](../../backend/README.md)
@@ -136,6 +137,8 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 2026-12-04부터 수입 합계의 `WHERE`는 `user_id`와 원본 `income_date`의 날짜 범위로 회원·기간을 좁힙니다. 기존 `idx_incomes_user_id_income_date`를 사용할 수 있고, 연·월 추출은 집계에서 실행합니다. 기존 `v_monthly_income`은 달 전체를 합산합니다. [가계부 수입 합계](ledger-memos.md#최근-12개월-수입-합계)는 요청 시간대의 오늘까지 계산하므로 원본 날짜를 먼저 거릅니다. [수입 테이블과 인덱스](../../db/schema.sql#L449) · [기존 월별 뷰](../../db/schema.sql#L934) · [서비스 쿼리](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200)
 
 격리 H2 MySQL 호환 모드에서 같은 회원·기간의 합성 거래 12,000행을 월별 합계 12행으로 줄이고 총액 12,000,000원이 일치함을 확인했습니다. 같은 달의 다른 회원과 기간 밖 거래도 넣었으며, `EXPLAIN`에서 회원·수입일 인덱스를 사용했습니다. 이 결과는 로컬 쿼리와 전송 행 수를 보여 줍니다. [성능 검증 범위](project-status.md#개선-우선순위-검토)
+
+수입 조회에서 월급 기록을 채우는 조건은 [기타 수입 조회와 월급 동기화](ledger-memos.md#기타-수입-조회와-월급-동기화)를 참고합니다. 기존 수입 목록의 월급 연결 조인과 월별 합계 SQL은 유지합니다.
 
 ## 장소 리뷰 신고의 작성자 (V11)
 

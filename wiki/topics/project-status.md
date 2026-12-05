@@ -69,6 +69,8 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능에-적용할-계획), [마이그레이션 이력 관리](database.md#마이그레이션-정합성-점검), [프론트 조회 캐시](application.md#서버-데이터와-브라우저-저장), [백엔드 조회·동기화 비용](application.md#dto와-별도로-검토할-최적화)을 참고합니다.
 
+2026-12-05 로컬 `backend`의 `c97a2f4`와 미커밋 작업을 다시 대조해 [남은 DTO 적용 후보](application.md#후속-dto-후보)와 [조회·전송 최적화 후보](application.md#dto와-별도로-검토할-최적화)를 갱신했습니다. 우선 비교할 지표는 고정 수입·수입 합계의 월급 동기화 조회·잠금 횟수, 메모 편집 시 전송 필드, 수기 신고서 저장 후 재조회한 월입니다. 이 검토는 코드 경로 확인입니다.
+
 ### 백엔드 운영 감시 적용 순서
 
 2026-12-04 `backend`의 `1157ade` 기준 작업에 Actuator와 Micrometer를 추가했습니다. 관리 HTTP 포트는 기본으로 꺼져 있습니다. 활성화하면 기본 바인딩은 루프백이고, 백엔드 회원 세션과 별도의 수집기 인증을 사용합니다. 생존 상태는 앱만, 준비 상태는 앱과 MySQL 연결을 확인합니다. [활성화와 접속 확인](../../backend/README.md#백엔드-운영-감시) · [Gradle 설정](../../backend/build.gradle) · [서버 설정](../../backend/src/main/resources/application.properties) · [관리 포트 인증](../../backend/src/main/java/com/zip/backend/maintenance/ManagementSecurityConfiguration.java)
@@ -78,6 +80,12 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 - 팀 스테이징 실제 배포·복원 리허설에서 내부 수집 경로를 연결하고 DB 장애와 복구 시 경보 발생·해제를 확인합니다. [관리 HTTP 통합 테스트](../../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java) · [Jira 출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10001)
 
 ## 검증된 부분
+
+2026-12-05 [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)를 적용했습니다. 관련 H2·서버 테스트 54개(외부 OCR 호출 1개 제외), 격리 MySQL 통합 테스트 18개, 프론트 테스트 312개와 타입 검사·린트, OpenAPI 계약 대조를 통과했습니다. 합성 메모 조회에서 목록이 같으면 12KB가 넘던 JSON 본문이 0바이트였습니다. 같은 초의 편집과 회원 분리, 폴더 해제, 고정 지출 연결 메모 삭제, 늦은 조회와 미전송 편집 보존을 확인했습니다. [메모 API 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [고정 지출 삭제 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java) · [프론트 동기화 테스트](../../frontend/tests/memo-sync.test.mjs)
+
+2026-12-05 [알림 목록의 일정 계산](calendar-notifications.md#알림-목록-조회-부하-줄이기)을 줄였습니다. H2 테스트 45개, 격리 MySQL 8.0.46 통합 테스트 18개, 프론트 관련 테스트 19개가 통과했습니다. 반복 목록 요청 3회에서 일정 알림 비교는 1회였고 설정과 알림 목록은 요청마다 확인했습니다. 일정 등록·수정·완료·삭제, 롤백, 한국 자정과 오전 9시, 5분 후 직접 DB 변경 반영을 확인했습니다. MySQL에서 두 동시 요청은 같은 일정 알림 ID를 받았고 DB에는 한 건이 남았습니다. [H2 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java) · [MySQL 동시 조회](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+2026-12-05 [일정 분류·프리셋 조회의 회원 잠금](calendar-notifications.md#일정-분류프리셋-조회-최적화)을 최초 초기화 경로로 줄였습니다. 관련 H2 테스트 25개, 격리 MySQL 8.0.46 통합 테스트 17개, 프론트 일정 동기화 테스트 8개가 통과했습니다. MySQL에서 회원 행이 잠긴 동안 두 목록이 반환됐습니다. 신규 회원에서는 프리셋 저장이 커밋되기 전에 두 목록 요청이 잠금을 기다리는 것을 확인한 뒤, 커밋 후 기본 분류 5개와 미분류, 기본 항목 30개, 방금 저장된 사용자 프리셋을 확인했습니다. [MySQL 동시성 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [프론트 일정 동기화 테스트](../../frontend/tests/calendar-sync.test.mjs)
 
 2026-12-05 [내 개인 정보 수정 요청 DTO](application.md#내-개인-정보-수정-요청-dto)의 HTTP 계약 테스트 6개가 적용 전후에 통과했습니다. 적용 후 관련 H2 테스트 55개와 프론트 테스트 12개, 프론트 타입 검사와 OpenAPI 대조가 통과했습니다. 누락·명시적 `null`·다른 JSON 타입 거절, 빈 문자열로 생년월일을 지운 뒤 공통 회원 응답의 `null`, 최초 주거 설문 날짜 보존을 확인했습니다. [개인 정보 HTTP 테스트](../../backend/src/test/java/com/zip/backend/ProfileInfoTests.java) · [프론트 요청 테스트](../../frontend/tests/profile-info.test.mjs)
 
@@ -108,6 +116,8 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 2026-12-04 `backend`의 `1157ade` 기준 작업에서 [월별 고정 지출의 자동 등록 호출](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)을 줄였습니다. H2 425개 중 424개가 통과했고 기존 실서비스 OCR 1개는 건너뛰었습니다. MySQL 8.0.46 통합 테스트 13개와 프론트 전체 테스트 294개·타입 검사·운영 빌드가 통과했습니다. 월 경계와 시간대 저장, 과거 월 보충, 수동 기록·삭제된 관리비 처리, 자동 등록 실패 후 재시도를 확인했습니다. 격리 MySQL에서 첫 GET이 DB를 바꾸지 않고 `true`를 응답하며 POST가 저장한 뒤 다음 GET이 `false`를 응답하는지 검사했습니다. [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java) · [MySQL API 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L374) · [프론트 요청 횟수 검증](../../frontend/tests/contract-auto-register.test.mjs)
 
 2026-12-04 `backend`의 `1157ade` 기준 작업에서 최근 12개월 수입 합계를 DB 집계로 전환했습니다. 변경 전후 가계부·월급 H2 테스트 35개가 통과했습니다. 변경 후 H2 전체 423개 중 422개가 통과했고 기존 실서비스 OCR 테스트 1개는 건너뛰었습니다. MySQL 8.0.46 통합 테스트 13개와 관련 프론트 테스트 17개도 통과했습니다. 연말·시간대 경계, 다른 회원과 기간 밖 기록 제외, 빈 달, 자동 월급의 수령일·삭제·중복 방지, 32비트 범위를 넘는 합계를 확인했습니다. [수입 합계](ledger-memos.md#최근-12개월-수입-합계) · [H2 연말 검증](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L162) · [MySQL API 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L78) · [로컬 실행 계획](database.md#가계부-수입-합계의-쿼리)
+
+2026-12-05 [기타 수입 조회의 월급 동기화 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)을 검증했습니다. 변경 전에는 기타 수입을 조회하면 수령일이 지난 월급이 생성됐고, 변경 후에는 기타 수입의 JSON은 같고 월급 기록 생성은 고정 수입 조회 시 수행됐습니다. 반복 조회의 월급 중복 방지와 수입 합계 반영을 확인했습니다. 관련 H2 테스트 43개, 격리 MySQL 8.0.46 통합 테스트 14개, 프론트 테스트 20개가 통과했습니다. [월급 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L112) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [프론트 수입 캐시 검증](../../frontend/tests/ledger.test.mjs)
 
 2026-12-04 `backend`의 `1157ade` 기준 작업에서 수입 저장·삭제 후 갱신을 좁혔습니다. 실제 TanStack Query 캐시와 가계부 저장·삭제 핸들러를 연결해 이전·새 월, 시간대, 최근 12개월 경계, 회원·세션·수입 유형 분리, 실패 시 갱신 방지를 검사했습니다. 첫 월급 등록과 삭제가 월급 설정을 갱신하는 범위도 확인했습니다. 프론트 전체 테스트 292개와 타입 검사·운영 빌드가 통과했습니다. [수입 변경 후 캐시 갱신](ledger-memos.md#수입-변경-후-캐시-갱신) · [가계부 캐시 검증](../../frontend/tests/ledger.test.mjs)
 

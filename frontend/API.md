@@ -753,7 +753,7 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
-| GET | `/api/memos?q=` | — | `[memo]` (고정 먼저, 그다음 최근 수정 순) |
+| GET | `/api/memos?q=` | 선택 헤더 `If-None-Match` | `200`과 `[memo]` (고정 먼저, 최근 수정 순), 목록이 같으면 본문 없는 `304` |
 | POST | `/api/memos` | `{ title, body, color, pinned, checklist, items, folderId }` (전부 선택) | `201`과 `memo` |
 | PATCH | `/api/memos/{id}` | 바꾼 칸만 (`items`는 배열 통째로), 가계부 초안 확정은 `complete: true` | `200`과 `memo` |
 | DELETE | `/api/memos/{id}` | — | — |
@@ -763,6 +763,8 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 | POST | `/api/memo-folders` | `{ name }` 1~40자, 회원당 100개, 중복 이름 불가 | `{ id, name }` |
 | PATCH | `/api/memo-folders/{id}` | `{ name }` | `{ id, name }` |
 | DELETE | `/api/memo-folders/{id}` | — | 204, 메모는 미분류로 보존 |
+
+서버 모드 동기화는 메모 목록의 `ETag`와 마지막 서버 목록을 로그인 세션의 메모리에 보관합니다. 창 포커스 복귀나 새로고침 이벤트에서 `If-None-Match`로 확인하고 `304`이면 기존 서버 목록 위에 아직 저장되지 않은 편집을 반영합니다. 홈 메모 설정은 매번 별도로 조회합니다. [메모 목록 동기화](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
 
 가계부 메모를 열 때 `memoId`가 `null`이 아니면 서버는 그 ID의 소유자와 가계부 종류를 확인하고 `key`는 읽지 않아요. `memoId`를 생략하거나 `null`로 보내면 32자리 16진수 `key`로 같은 회원·가계부 종류의 메모를 재사용하거나 새로 만들어요. `incomeType`은 새 수입 초안의 폴더를 정할 때만 사용하고, 생략하거나 `null`이면 `fixed`예요.
 

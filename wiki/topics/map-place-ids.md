@@ -14,6 +14,8 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 ## 장소 검색과 저장 리스트
 
+장소 목록과 저장 리스트는 지도 API를 사용합니다. 공용 API에 추가한 조건부 조회는 [메모 목록](ledger-memos.md#메모-목록의-조건부-조회)에서 사용합니다.
+
 홈 지도에서 **현 위치**로 동네를 인증하면 화면의 검색 기준 위치를 다시 정합니다. 이때 회원 동네의 전체 이름은 [동네 인증 응답](community-operations.md#행정구역주변-동네동네-인증-응답-dto), 장소 결과의 키는 아래 장소 API 규칙을 따릅니다.
 
 2026-11-28부터 저장 창에서 리스트의 이름과 색을 바꿀 수 있습니다(`PATCH /api/me/place-lists/{listId}`). 담긴 장소는 그대로입니다. 빈 이름과 다른 리스트와 같은 이름은 화면에서 먼저 막고, 서버의 409도 같은 안내를 보여 줍니다. 다른 기기에서 먼저 지운 리스트(404)는 안내한 뒤 목록을 다시 불러옵니다. [저장 창](../../frontend/src/features/map/components/SaveSheet.tsx) · [저장 리스트 OpenAPI](../../backend/openapi.yaml#L1717) · [검증](../../frontend/tests/map-place-list-edit.test.mjs)

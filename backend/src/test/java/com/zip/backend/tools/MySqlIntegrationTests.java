@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zip.backend.calendar.CalendarService;
+import com.zip.backend.common.Sql;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -35,6 +37,7 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
@@ -73,6 +76,8 @@ class MySqlIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired com.zip.backend.bills.BillRepository bills;
+    @Autowired CalendarService calendar;
+    @Autowired TransactionTemplate transactions;
 
     @Test
     void calendarCategoryAndPresetListsKeepDefaultsSeparateOnMySql() throws Exception {
@@ -93,6 +98,119 @@ class MySqlIntegrationTests {
             .andExpect(content().json("""
                 [{"id":"%s","title":"산책","category":"반려동물"}]
                 """.formatted(presetId), JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void initializedCalendarListsFinishWhileTheMemberRowIsLocked() throws Exception {
+        String token = login("mysqlcalr");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = ?", Long.class, "mysqlcalr");
+        String preset = id(call(token, post("/api/event-presets"), "{\"title\":\"환기하기\",\"category\":\"집 관리\"}")
+            .andExpect(status().isCreated()));
+
+        var pool = Executors.newSingleThreadExecutor();
+        try (var connection = jdbc.getDataSource().getConnection(); var lock = connection.prepareStatement(Sql.LOCK_USER)) {
+            connection.setAutoCommit(false);
+            lock.setLong(1, user);
+            try (var rows = lock.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                var lists = pool.submit(() -> {
+                    call(token, get("/api/event-categories"), null).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.length()").value(6)).andExpect(jsonPath("$[0].items.length()").value(6));
+                    return call(token, get("/api/event-presets"), null).andExpect(status().isOk())
+                        .andExpect(jsonPath("$[0].id").value(preset));
+                });
+                lists.get(5, TimeUnit.SECONDS);
+            } finally {
+                connection.rollback();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void firstCalendarListsSeeDefaultsCommittedByAConcurrentPresetSave() throws Exception {
+        String token = login("mysqlcalf");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = ?", Long.class, "mysqlcalf");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_categories WHERE user_id = ?", Integer.class, user)).isZero();
+        var initialized = new CountDownLatch(1);
+        var commit = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(3);
+        try {
+            var save = pool.submit(() -> transactions.execute(status -> {
+                var preset = calendar.createPreset(user, new CalendarService.PresetInput("환기하기", "집 관리"));
+                initialized.countDown();
+                try {
+                    if (!commit.await(15, TimeUnit.SECONDS)) throw new IllegalStateException("Calendar lists did not reach the lock");
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                return preset;
+            }));
+            assertThat(initialized.await(10, TimeUnit.SECONDS)).isTrue();
+            var categories = pool.submit(() -> call(token, get("/api/event-categories"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].items.length()").value(6))
+                .andExpect(jsonPath("$[5].name").value("미분류")));
+            var presets = pool.submit(() -> call(token, get("/api/event-presets"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)));
+
+            // Wait until both requests have attempted the row lock before letting the save commit.
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            int waiters;
+            do {
+                waiters = jdbc.queryForObject("""
+                    SELECT COUNT(DISTINCT w.REQUESTING_ENGINE_LOCK_ID) FROM performance_schema.data_lock_waits w
+                    JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
+                    WHERE l.OBJECT_SCHEMA = DATABASE() AND l.OBJECT_NAME = 'users' AND l.LOCK_DATA = ?
+                    """, Integer.class, Long.toString(user));
+                if (waiters == 2) break;
+                Thread.sleep(25);
+            } while (System.nanoTime() < deadline);
+            assertThat(waiters).isEqualTo(2);
+
+            commit.countDown();
+            var saved = save.get(10, TimeUnit.SECONDS);
+            categories.get(10, TimeUnit.SECONDS);
+            presets.get(10, TimeUnit.SECONDS).andExpect(jsonPath("$[0].id").value(saved.id()));
+        } finally {
+            commit.countDown();
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_categories WHERE user_id = ?", Integer.class, user)).isEqualTo(6);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_presets WHERE user_id = ? AND is_custom = 0", Integer.class, user)).isEqualTo(30);
+    }
+
+    @Test
+    void concurrentNotificationPollsReconcileTheSameEventOnce() throws Exception {
+        String token = login("mysqlevt");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = ?", Long.class, "mysqlevt");
+        call(token, get("/api/notifications"), null).andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(0));
+        var seoulToday = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        String event = id(call(token, post("/api/events"), """
+            {"title":"새 일정","date":"%s"}
+            """.formatted(seoulToday.plusDays(1))).andExpect(status().isCreated()));
+
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<String> poll = () -> {
+                if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Notification polling did not start");
+                var response = call(token, get("/api/notifications"), null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.unreadCount").value(1)).andExpect(jsonPath("$.items[0].refId").value(event));
+                return JsonPath.read(response.andReturn().getResponse().getContentAsString(), "$.items[0].id");
+            };
+            var first = pool.submit(poll);
+            var second = pool.submit(poll);
+            start.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(second.get(10, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND noti_type = 'EVENT'", Integer.class, user)).isEqualTo(1);
+        call(token, patch("/api/events/{id}", event), "{\"title\":\"변경한 일정\"}").andExpect(status().isOk());
+        call(token, get("/api/notifications"), null).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].title").value("변경한 일정"));
     }
 
     @Test
@@ -231,10 +349,15 @@ class MySqlIntegrationTests {
         String memo = id(call(owner, post("/api/memos"), """
             {"body":"관리비 확인","folderId":"%s"}
             """.formatted(folder)).andExpect(status().isCreated()).andExpect(jsonPath("$.folderId").value(folder)));
+        String tag = call(owner, get("/api/memos"), null).andExpect(status().isOk()).andExpect(header().exists("ETag"))
+            .andReturn().getResponse().getHeader("ETag");
+        call(owner, get("/api/memos").header("If-None-Match", tag), null)
+            .andExpect(status().isNotModified()).andExpect(content().string(""));
         call(owner, delete("/api/memo-folders/{id}", folder), null).andExpect(status().isNoContent());
         call(owner, get("/api/memo-folders"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(anotherFolder));
-        call(owner, get("/api/memos"), null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+        call(owner, get("/api/memos").header("If-None-Match", tag), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].id").value(memo)).andExpect(jsonPath("$[0].folderId").isEmpty())
             .andExpect(jsonPath("$[0].body").value("관리비 확인"));
         assertThat(jdbc.queryForObject("SELECT folder_id FROM memos WHERE id = ?", Long.class, Long.parseLong(memo))).isNull();

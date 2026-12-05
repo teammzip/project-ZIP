@@ -299,7 +299,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 | API | 현재 동작 |
 |---|---|
-| GET `/api/memos?q=` | 내 메모: 고정 먼저, 그다음 최근 수정 순. `q` 는 제목 · 글에서 찾아요 |
+| GET `/api/memos?q=` | 고정 우선·최근 수정 순. `q`는 제목·본문에서 검색하고 현재 목록의 `ETag`를 반환해요. `If-None-Match`가 일치하면 본문 없이 `304`로 응답해요. [조건부 조회](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회) |
 | POST `/api/memos` | `{ title, body, color, pinned, checklist, items }` (전부 선택) → 201. 회원당 1,000개까지 |
 | PATCH `/api/memos/{id}` | 보낸 칸만 바꿈 (`items` 는 통째로). 남의 메모 · 없는 메모 404 |
 | DELETE `/api/memos/{id}` | 204 |

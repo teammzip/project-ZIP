@@ -76,6 +76,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 ## 가계부 고지서와 수기 신고서 OCR
 
+수기 신고서를 수정하면 같은 메모 ID의 내용이 바뀌며 다음 메모 동기화에서 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
+
 서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. AI 수기 신고서는 OCR.space의 `POST /parse/image`에 1MB 이하 JPG·PNG 한 장과 `OCREngine=3`을 보내 `ParsedResults[].ParsedText`를 읽습니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 미리보기에는 원본을 표시합니다. API 키는 서버의 `OCR_SPACE_API_KEY`로 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. OCR.space 호출 제한과 실패, 빈 인식 결과는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요청·응답](https://ocr.space/ocrapi)
 
 문서 확인 요청은 30분 동안 회원·문서 종류에 속한 초안으로 승인합니다. 이미지와 OCR 본문은 ZIP의 임시 테이블에 저장하지 않습니다. 테이블에는 만료 시각, 고지서 중복 검사 해시와 시간대, 저장 결과 식별자를 남깁니다. 만료 행은 해당 회원이 다시 문서를 읽을 때 정리되며 회원 삭제 시 연관 행도 삭제됩니다. 확인한 본문은 고지서에 연결된 메모로 저장하며 가계부 고지서 행에 일부를 반영합니다. Gemini 대화 기록에는 본문을 추가하지 않습니다. OCR.space는 사진과 인식 결과를 처리 후 삭제하며 서버의 API 접근 IP 로그를 한 달간 보관한다고 안내합니다. [초안 저장](../../backend/src/main/java/com/zip/backend/documents/DocumentImportDrafts.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안) · [처리방침 동기화](../../db/flyway/V8__ocr_space_privacy.sql) · [공급자 처리방침](https://ocr.space/privacypolicy)

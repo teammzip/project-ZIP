@@ -94,6 +94,8 @@
 
 ## 가계부에서 고지서 등록
 
+고지서에 연결한 메모를 작성·수정하거나 선택 월의 고지서와 함께 삭제하면 다음 메모 조회에 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
+
 AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며, 등록된 청구는 `reply.card.data.bill`에서 확인할 수 있습니다. [AI 대화 고지서 응답 DTO](service-integrations.md#ai-대화-고지서-응답-dto)
 
 가계부 › 지출 › 고정 지출의 **고지서 가져오기**에서 전기·가스·수도·관리비 사진을 읽고 항목 이름, 종류, 최종 납부액, 납부 기한을 수정할 수 있습니다. 발행처와 청구 연월은 원본을 대조할 때 표시합니다. 기본 등록 월은 조회 월이며 과거 또는 현재 청구 연월을 선택할 수 있습니다. 확인 후 등록하면 해당 월로 이동하고 미납 항목을 표시합니다. [가져오기 화면](../../frontend/src/features/documents/BillDocumentImport.tsx) · [API 계약](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
@@ -108,7 +110,7 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 ## 월급 자동 등록
 
-서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 이번 달까지의 월급 중 수령일이 지난 것을 가계부 고정 수입에 등록하고 [월별 수입 합계](ledger-memos.md#최근-12개월-수입-합계)에 포함합니다. 설정 저장과 가계부 수입 조회 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면의 저장은 여러 달에 영향을 줄 수 있어 [월급 관련 캐시](ledger-memos.md#수입-변경-후-캐시-갱신)를 함께 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 수입 조회와 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 이번 달까지의 월급 중 수령일이 지난 것을 가계부 고정 수입에 등록하고 [월별 수입 합계](ledger-memos.md#최근-12개월-수입-합계)에 포함합니다. 설정 저장과 [고정 수입 목록·수입 합계 조회](ledger-memos.md#기타-수입-조회와-월급-동기화) 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면의 저장은 여러 달에 영향을 줄 수 있어 [월급 관련 캐시](ledger-memos.md#수입-변경-후-캐시-갱신)를 함께 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
 2026-12-03부터 가계부 고정 수입의 월급 줄은 기록 설정 메뉴에 "수정" 버튼이 없고, 줄 아래 작은 **"수입 정보에서 수정"** 링크가 내 정보의 수입 정보 창을 수정 모드로 엽니다(`/my/settings?section=income&edit=income`). 메뉴에는 기록 삭제만 남습니다. 월별 고정 지출의 월세 · 계약 관리비 줄의 "내 집 정보에서 수정"도 같은 날 메뉴 안에서 줄 아래로 옮겼습니다(계약 관리비가 켜진 줄은 메뉴의 "계약 관리비 수정" 그대로). [가계부 수입](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [월별 고정 지출](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 

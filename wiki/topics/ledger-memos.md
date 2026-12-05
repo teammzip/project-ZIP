@@ -28,7 +28,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 수입·기타 지출은 `/api/ledger/{income|spend}`에서 회원·월별로 조회합니다. 수입은 고정과 기타로 나누고, 등록·수정·삭제 시 서버에서 소유권과 입력값을 확인합니다. 저장 본문에는 분류명 `cat`을 보내고 수입에는 `incomeType`도 필수입니다. 연결한 메모가 있으면 거래 목록에서 `memoId`와 `memoTitle`을 받습니다. 고정 지출은 납부 상태를 포함한 별도의 월별 API를 사용합니다. [수입·지출 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 API 계약](../../frontend/API.md#5-가계부-수입--기타-지출-) · [가계부 요청 타입](../../frontend/src/features/life/ledgerApi.ts) · [계약 고정 지출](fixed-expenses.md)
 
-수입·기타 지출 목록은 연결 메모를 회원·기록 종류·문자열 기록 ID로 조인합니다. 수입은 같은 쿼리에서 자동 등록 월급 여부도 조회합니다. 수입 · 기타 지출 목록과 월별 수입 합계는 이번 달을 볼 때 오늘까지 조회합니다(2026-12-03에 수입만 그 달 끝까지로 바꿨다가 같은 날 되돌림, [월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 목록은 문자열 ID와 월급 플래그를 포함하는 `LedgerRow`를 반환합니다. 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. 수입 조회에 앞서 월급 자동 등록을 동기화하고, 고정 수입 목록의 월급 표시 이름도 조회합니다. 회원이나 기록 종류가 다른 메모와 숫자 표기가 비슷한 메모 키를 구분하는지 통합 테스트에서 확인합니다. [목록 SQL](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerRow.java) · [조인 키 제약](../../db/schema.sql) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
+수입·기타 지출 목록은 연결 메모를 회원·기록 종류·문자열 기록 ID로 조인합니다. 수입은 같은 쿼리에서 자동 등록 월급 여부도 조회합니다. 수입 · 기타 지출 목록과 월별 수입 합계는 이번 달을 볼 때 오늘까지 조회합니다(2026-12-03에 수입만 그 달 끝까지로 바꿨다가 같은 날 되돌림, [월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 목록은 문자열 ID와 월급 플래그를 포함하는 `LedgerRow`를 반환합니다. 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. 고정 수입 목록은 [월급 자동 등록을 동기화](#기타-수입-조회와-월급-동기화)하고 월급 표시 이름을 조회합니다. 회원이나 기록 종류가 다른 메모와 숫자 표기가 비슷한 메모 키를 구분하는지 통합 테스트에서 확인합니다. [목록 SQL](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerRow.java) · [조인 키 제약](../../db/schema.sql) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
 분류의 표시 순서·사용자 추가·기본 분류 숨김은 회원별로 저장합니다. 분류 이름을 바꾸면 같은 회원과 분류 그룹의 기존 기록에도 반영합니다. 분류를 지우면 선택 목록에서 빠지며 기존 거래와 마지막 분류명은 보존합니다. 서버에 저장된 분류 설정이 없는 경우에만 기존 브라우저 설정을 가져옵니다. [회원별 분류 API](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoriesController.java) · [분류 계약](../../frontend/API.md#회원별-카테고리표시-순서)
 
@@ -51,6 +51,10 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 ```powershell
 .\gradlew.bat test --tests 'com.zip.backend.LedgerIntegrationTests'
 ```
+
+### 기타 수입 조회와 월급 동기화
+
+2026-12-05부터 `GET /api/ledger/income?incomeType=other`는 월급 동기화 없이 해당 회원의 기타 수입 목록을 읽습니다. 이 요청에서 월급 동기화에 쓰던 회원 행 잠금과 월급 설정 조회를 생략합니다. 월급 기록은 고정 수입으로 저장되며, 고정 수입 목록(`incomeType=fixed` 또는 생략), [최근 12개월 수입 합계](#최근-12개월-수입-합계), 월급 설정 저장에서 수령일을 기준으로 동기화합니다. 기타 수입 화면만 열려 있으면 다음 월급 동기화 요청이 올 때 기록을 채웁니다. 목록의 응답 필드와 수입 유형별 프론트 캐시를 유지합니다. [수입 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L57) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [프론트 수입 조회](../../frontend/src/features/life/ledgerQueries.ts#L18)
 
 ### 최근 12개월 수입 합계
 
@@ -78,9 +82,11 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ## 폴더와 메모 동기화
 
-서버 모드에서 폴더 목록은 회원·세션별로 조회합니다. 폴더를 삭제하면 메모는 유지되고 미분류로 이동합니다. 가계부 초안은 수입·기타 지출·고정 지출에 맞는 폴더에 연결합니다. 메모 본문은 포커스 복귀 때 다시 읽으며, 확정 저장은 진행 중인 자동 저장이 끝나기를 기다립니다. [폴더 조회](../../frontend/src/features/memo/folders.ts) · [폴더 마이그레이션](../../db/migrations/20261122_07_memo_folders.sql) · [메모 동기화](../../frontend/src/features/memo/sync.ts)
+서버 모드에서 폴더 목록은 회원·세션별로 조회합니다. 폴더를 삭제하면 메모는 유지되고 미분류로 이동합니다. 가계부 초안은 수입·기타 지출·고정 지출에 맞는 폴더에 연결합니다. 포커스 복귀 때는 [메모 목록의 변경 여부](#메모-목록의-조건부-조회)를 확인하고, 확정 저장은 진행 중인 자동 저장이 끝나기를 기다립니다. [폴더 조회](../../frontend/src/features/memo/folders.ts) · [폴더 마이그레이션](../../db/migrations/20261122_07_memo_folders.sql) · [메모 동기화](../../frontend/src/features/memo/sync.ts)
 
 2026-11-28 폴더 기본 저장·조회를 Spring Data JPA로 전환했습니다. 수정·삭제는 폴더 ID와 회원 ID를 함께 검사합니다. 폴더 삭제 시 연결 메모의 `folder_id`를 해제하는 JDBC 작업과 폴더 삭제는 같은 트랜잭션에서 실행합니다. 이름 중복은 `409`로 반환합니다. [JPA 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoFolderRepository.java) · [폴더 삭제 경로](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [API 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
+
+2026-12-05부터 서버 모드의 폴더 삭제는 대기 중인 메모 저장을 먼저 시도한 뒤 서버에 삭제를 보냅니다. 응답을 받으면 화면에서 미분류로 바꾸고 목록을 확인합니다. 미분류 표시만으로 각 메모를 다시 저장하던 요청은 생략하며, 일시 오류로 남은 본문 편집은 미분류 상태로 재시도합니다. [폴더 삭제 화면](../../frontend/src/features/memo/folders.ts)
 
 `mysqlTest`에서도 두 회원의 폴더 접근 분리, 폴더 등록과 이름 변경 시 중복 거절, 삭제 후 메모와 미분류 상태를 검사합니다. [실제 MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [실행 방법](../../backend/README.md#테스트)
 
@@ -115,9 +121,15 @@ AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **수
 
 ### 메모 응답 DTO
 
-2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`는 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 응답은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2070) · [Memo 스키마](../../backend/openapi.yaml#L3163) · [프론트 메모 API](../../frontend/API.md#12-메모-)
+2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`의 `200`은 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 본문은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2024) · [프론트 메모 API](../../frontend/API.md#12-메모-)
 
 `id`와 값이 있는 `folderId`는 문자열입니다. `folderId`와 `ledgerContext`는 각각 값이 없으면 `null`을 보냅니다. `createdAt`과 `updatedAt`은 ISO 8601 문자열이고, `draft`는 가계부 초안 확정 후 `false`가 됩니다. `items`는 저장된 체크리스트 JSON을 읽어 돌려주므로 항목 순서와 기존 객체의 속성을 보존합니다. [프론트 메모 동기화](../../frontend/src/features/memo/sync.ts) · [메모 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
+
+### 메모 목록의 조건부 조회
+
+2026-12-05부터 `GET /api/memos`는 회원 ID와 정렬된 목록의 응답 내용으로 `ETag`를 만듭니다. 첫 요청이나 지난 태그와 값이 다르면 `200`과 전체 목록, `If-None-Match`가 현재 태그와 일치하면 본문 없는 `304`를 반환합니다. 목록 내용 전체를 비교하므로 같은 초에 한 수정, 체크리스트 변경, 폴더 해제, 가계부 연결 메모 삭제도 다음 조회에서 반영됩니다. 서버는 요청마다 DB 목록을 읽고 응답 값으로 해시를 계산합니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [응답 계약](../../backend/openapi.yaml#L2024)
+
+프론트는 마지막 서버 목록과 태그를 로그인 세션의 메모리에 두고 포커스 복귀·갱신 때 사용합니다. `304`에도 미전송 편집과 서버 사본을 병합하고 [홈 메모 설정](#홈-메모-설정-응답-dto)은 별도로 읽습니다. 중복 조회는 진행 중인 요청 뒤 한 번 더 확인하고, 진행 중에 저장·삭제가 끝났다면 그 조회 결과를 건너뛰고 다시 확인합니다. 홈 메모 순서도 먼저 시작한 조회가 늦게 도착해 방금 저장한 값을 덮지 않습니다. [메모 동기화](../../frontend/src/features/memo/sync.ts) · [공통 목록 병합](../../frontend/src/lib/listSync.ts) · [검증 결과](project-status.md#검증된-부분)
 
 ### 홈 메모 설정 응답 DTO
 

@@ -13,6 +13,7 @@ import type { Memo, MemoItem } from './types'
 type ServerMemo = Omit<Memo, 'id' | 'createdAt' | 'updatedAt'> & { id: string; items: MemoItem[]; createdAt: string; updatedAt: string }
 
 type HomeMemosResponse = { ids: string[] | null }
+type MemoSyncExtra = { home: HomeMemosResponse; homeWriteVersion: number }
 
 const toMemo = (m: ServerMemo): Memo => ({
   id: Number(m.id),
@@ -34,6 +35,7 @@ const fields = (m: Memo) => ({ title: m.title, body: m.body, color: m.color, pin
 /** 화면에서 "이 기기 기록 초기화"처럼 서버에 보내면 안 되는 변경: 보내지 않고, 끝나면 서버 값을 다시 받음 */
 let externalChange: { mute: boolean; after: (() => void) | null } = { mute: false, after: null }
 let settleWrites: (() => Promise<void>) | null = null
+let removeMemoFolder: ((id: string) => void) | null = null
 let saveLedgerMemo: ((id: number) => Promise<Memo>) | null = null
 let retryMemoSave: ((item: Memo, target: SyncId | null) => Promise<void>) | null = null
 export const memoRecovery = createSaveRecovery<Memo>('zip-memo-save-drafts')
@@ -57,6 +59,7 @@ export async function completeLedgerMemo(id: number): Promise<Memo> {
 }
 
 export async function settleMemoWrites() { await settleWrites?.() }
+export function applyDeletedMemoFolder(id: string) { removeMemoFolder?.(id) }
 export function withoutMemoSync(apply: () => void) {
   externalChange.mute = true
   try {
@@ -76,18 +79,21 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     return auth.user?.id === userId && auth.sessionKey === sessionKey
   }
   let homeDirty = false
+  let homeWriteVersion = 0
   let homeTimer: ReturnType<typeof setTimeout> | null = null
   let writing = false
-  const memos = startListSync<Memo, { ids: string[] | null }>({
+  // Store the last server response in this login's sync instance, separate from optimistic edits.
+  let snapshot: { tag: string; items: Memo[] } | undefined
+  const memos = startListSync<Memo, MemoSyncExtra>({
     name: 'zip-memos',
     userId,
     read: () => useMemoStore.getState().memos,
-    write: (list, home, localOf) => {
+    write: (list, extra, localOf) => {
       writing = true
       try {
-        const homeIds = homeDirty
+        const homeIds = homeDirty || extra.homeWriteVersion !== homeWriteVersion
           ? useMemoStore.getState().homeIds
-          : home.ids?.map((id) => Number(localOf(Number(id)))) ?? null
+          : extra.home.ids?.map((id) => Number(localOf(Number(id)))) ?? null
         useMemoStore.setState({ memos: list, homeIds })
       } finally {
         writing = false
@@ -96,8 +102,21 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     },
     subscribe: (listener) => useMemoStore.subscribe((now, before) => now.memos !== before.memos && listener(now.memos, before.memos)),
     fetch: async () => {
-      const [list, home] = await Promise.all([apiClient.get<ServerMemo[]>('/memos'), apiClient.get<HomeMemosResponse>('/me/home-memos')])
-      return { items: list.data.map(toMemo), extra: home.data }
+      const previous = snapshot
+      const version = homeWriteVersion
+      const [list, home] = await Promise.all([
+        apiClient.get<ServerMemo[]>('/memos', previous ? {
+          headers: { 'If-None-Match': previous.tag },
+          validateStatus: (status) => status === 200 || status === 304,
+        } : undefined),
+        apiClient.get<HomeMemosResponse>('/me/home-memos'),
+      ])
+      const extra = { home: home.data, homeWriteVersion: version }
+      if (list.status === 304 && previous) return { items: previous.items, extra }
+      const items = list.data.map(toMemo)
+      const tag = list.headers.etag
+      snapshot = typeof tag === 'string' && tag ? { tag, items } : undefined
+      return { items, extra }
     },
     create: async (m) => Number((await apiClient.post<ServerMemo>('/memos', fields(m))).data.id),
     update: (sid, m) => apiClient.patch(`/memos/${sid}`, fields(m)),
@@ -143,6 +162,16 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
   }
   settleWrites = settle
 
+  const unlinkFolder = (id: string) => {
+    memos.applyServerChange(() => {
+      useMemoStore.setState(({ memos }) => ({
+        memos: memos.map((memo) => memo.folderId === id ? { ...memo, folderId: null } : memo),
+      }))
+    })
+    memos.schedulePull(0)
+  }
+  removeMemoFolder = unlinkFolder
+
   const saveHome = async () => {
     homeTimer = null
     const ids = useMemoStore.getState().homeIds
@@ -151,6 +180,8 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     if (ids?.some((id) => memos.isNew(id))) return memos.schedulePull(RETRY_DELAYS[0]) // 아직 서버에 없는 메모가 있으면 나중에
     try {
       await apiClient.put<HomeMemosResponse>('/me/home-memos', { ids: ids?.map((id) => String(memos.serverId(id))) ?? null })
+      if (!isCurrentSession()) return
+      homeWriteVersion++
       if (useMemoStore.getState().homeIds === ids) homeDirty = false
     } catch (error) {
       memos.failed(error, () => (homeDirty = false))
@@ -191,6 +222,7 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     flush()
     memos.stop()
     if (settleWrites === settle) settleWrites = null
+    if (removeMemoFolder === unlinkFolder) removeMemoFolder = null
     if (saveLedgerMemo === complete) saveLedgerMemo = null
     if (retryMemoSave === memos.retrySave) retryMemoSave = null
     unsubscribeHome()

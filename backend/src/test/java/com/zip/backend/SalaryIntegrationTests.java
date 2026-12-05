@@ -15,6 +15,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -107,6 +108,40 @@ class SalaryIntegrationTests {
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records",Integer.class));
     }
+
+    @Test void otherIncomeReadsLeaveDueSalaryForTheFixedIncomeList() throws Exception {
+        var month = YearMonth.now(ZoneOffset.UTC).minusMonths(1);
+        var otherIncomeDate = month.atDay(2);
+        long category = jdbc.queryForObject("SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='용돈'", Long.class);
+        jdbc.update("INSERT INTO incomes(user_id, category_id, amount, income_date, income_type) VALUES (?, ?, 700, ?, 'OTHER')",
+            owner, category, otherIncomeDate);
+        long otherIncomeId = jdbc.queryForObject("SELECT id FROM incomes WHERE user_id=? AND income_type='OTHER'", Long.class, owner);
+        jdbc.update("INSERT INTO salary_settings(user_id, amount, income_period, payment_day, start_month) VALUES (?, 2500, 'monthly', 1, ?)",
+            owner, month.toString());
+        String otherIncome = """
+            [{"id":"%s","amount":700,"date":"%s","cat":"용돈","memo":"","salaryCategory":false,"salaryManaged":false}]
+            """.formatted(otherIncomeId, otherIncomeDate);
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(get("/api/ledger/income").param("timeZone", "UTC").param("month", month.toString())
+                .param("incomeType", "other").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(content().json(otherIncome, JsonCompareMode.STRICT));
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=?", Integer.class, owner));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=? AND income_type='FIXED'", Integer.class, owner));
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(get("/api/ledger/income").param("timeZone", "UTC").param("month", month.toString())
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].amount").value(2500)).andExpect(jsonPath("$[0].salaryManaged").value(true));
+        }
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND period_ym=?", Integer.class,
+            owner, month.toString()));
+        mvc.perform(get("/api/ledger/income-summary").param("timeZone", "UTC").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$['" + month + "']").value(3200));
+    }
+
     @Test void salarySettingsCreateOneFixedIncomeAndProtectItFromLedgerEdits() throws Exception {
         for(int i=0;i<2;i++) mvc.perform(put("/api/me/salary").param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
             .content("{\"amount\":2500000,\"incomePeriod\":\"monthly\",\"paymentDay\":1}")).andExpect(status().isOk()).andExpect(jsonPath("$.monthlyAmount").value(2500000));

@@ -2027,8 +2027,20 @@ paths:
       summary: 메모 목록 (고정 먼저, 최근 수정 순)
       parameters:
         - { name: q, in: query, schema: { type: string } }
+        - name: If-None-Match
+          in: header
+          description: 같은 회원의 이전 메모 목록 응답에서 받은 ETag
+          schema: { type: string }
       responses:
-        '200': { description: 메모, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Memo' } } } } }
+        '200':
+          description: 메모 목록
+          headers:
+            ETag: { description: 현재 메모 목록의 변경 확인 값, schema: { type: string } }
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Memo' } } } }
+        '304':
+          description: 이전 ETag와 현재 목록이 일치해 본문을 보내지 않음
+          headers:
+            ETag: { description: 현재 메모 목록의 변경 확인 값, schema: { type: string } }
     post:
       tags: [메모]
       summary: 메모 쓰기 (빠른 메모는 body 만)

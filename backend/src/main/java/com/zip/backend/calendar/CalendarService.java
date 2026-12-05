@@ -12,10 +12,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 일정 · 일정 카테고리 · 항목 버튼 (frontend/API.md 3장). 내 것만 보고 고칠 수 있어요.
@@ -36,17 +40,26 @@ public class CalendarService {
     private final CalendarRepository repository;
     private final AuthRepository auth;
     private final Clock clock;
+    private final ApplicationEventPublisher changes;
+    private final TransactionTemplate transaction;
+    private final TransactionTemplate readOnly;
 
-    public CalendarService(CalendarRepository repository, AuthRepository auth, Clock clock) {
+    public CalendarService(CalendarRepository repository, AuthRepository auth, Clock clock, PlatformTransactionManager transactions,
+                           ApplicationEventPublisher changes) {
         this.repository = repository;
         this.auth = auth;
         this.clock = clock;
+        this.changes = changes;
+        this.transaction = new TransactionTemplate(transactions);
+        this.readOnly = new TransactionTemplate(transactions);
+        this.readOnly.setReadOnly(true);
     }
 
     /** 일정 입력: 만들 때 빈 칸은 기본값, 고칠 때는 보낸 칸만 바뀜. category: 이름, "" = 분류 없음 */
     public record EventInput(String date, String time, String title, String category, Boolean anniv, Boolean yearly, Boolean done, String source) {}
     public record NameInput(String name) {}
     public record PresetInput(String title, String category) {}
+    public record EventChanged(long userId) {}
 
     // ---------- 일정 ----------
 
@@ -70,6 +83,7 @@ public class CalendarService {
         var blank = new CalendarRepository.EventRow(0, null, null, null, null, false, "USER", false, false);
         var values = values(userId, blank, input, true);
         long id = repository.insertEvent(userId, values, now());
+        changes.publishEvent(new EventChanged(userId));
         return event(repository.event(userId, id).orElseThrow());
     }
 
@@ -79,12 +93,14 @@ public class CalendarService {
         var before = repository.event(userId, id).orElseThrow(() -> notFound("일정"));
         if (input == null) throw new ApiException(400, "바꿀 내용을 보내 주세요.");
         repository.updateEvent(userId, id, values(userId, before, input, false), now());
+        changes.publishEvent(new EventChanged(userId));
         return event(repository.event(userId, id).orElseThrow());
     }
 
     @Transactional
     public void deleteEvent(long userId, String eventId) {
         if (repository.deleteEvent(userId, id(eventId, "일정")) == 0) throw notFound("일정");
+        changes.publishEvent(new EventChanged(userId));
     }
 
     /** 보낸 칸만 검사해서 바꿈 */
@@ -128,9 +144,11 @@ public class CalendarService {
 
     // ---------- 카테고리 ----------
 
-    @Transactional
     public List<CalendarCategoryResponse> categories(long userId) {
-        repository.ensureDefaults(userId);
+        return readWithDefaults(userId, () -> categoryList(userId));
+    }
+
+    private List<CalendarCategoryResponse> categoryList(long userId) {
         var itemsByCategory = new HashMap<Long, List<String>>();
         for (var preset : repository.defaultPresets(userId)) {
             itemsByCategory.computeIfAbsent(preset.categoryId(), key -> new ArrayList<>()).add(preset.title());
@@ -179,10 +197,19 @@ public class CalendarService {
 
     // ---------- 항목 버튼 (직접 만든 것) ----------
 
-    @Transactional
     public List<CalendarPresetResponse> presets(long userId) {
-        repository.ensureDefaults(userId);
-        return repository.customPresets(userId).stream().map(CalendarService::preset).toList();
+        return readWithDefaults(userId, () -> repository.customPresets(userId).stream().map(CalendarService::preset).toList());
+    }
+
+    private <T> List<T> readWithDefaults(long userId, Supplier<List<T>> load) {
+        var existing = readOnly.execute(status -> repository.hasCategories(userId) ? load.get() : null);
+        if (existing != null) return existing;
+
+        // MySQL REPEATABLE READ에서 먼저 잠근 뒤 읽어야 대기 중 커밋된 기본값을 볼 수 있어요.
+        return transaction.execute(status -> {
+            repository.ensureDefaults(userId);
+            return load.get();
+        });
     }
 
     /** 같은 카테고리에 같은 이름이 이미 있으면 새로 만들지 않고 그것을 돌려줘요 */

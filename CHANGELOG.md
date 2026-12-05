@@ -30,6 +30,10 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-05
+- Codex — 메모 목록의 현재 값이 `If-None-Match`와 일치하면 본문 없는 `304`를 반환합니다. [메모 목록의 조건부 조회](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+- Codex — 알림 목록에서 최근에 비교한 일정과 알림의 재계산을 줄이고, 일정 저장·알림 설정·한국 날짜가 바뀌면 다시 확인합니다. [일정 알림 계산](wiki/topics/calendar-notifications.md#알림-목록-조회-부하-줄이기)
+- Codex — 일정 분류와 프리셋 목록의 회원 잠금을 기본값 초기화가 필요한 요청으로 줄였습니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
+- Codex — 기타 수입 목록 조회에서 월급 자동 등록 동기화를 생략해 회원 잠금과 월급 설정 조회를 줄였습니다. [기타 수입 조회](wiki/topics/ledger-memos.md#기타-수입-조회와-월급-동기화)
 - Codex — AI 대화 카드의 저장 요청을 종류별 DTO로 검증하고 이전 대화의 카드와 고지서 등록 결과 복원을 보완했습니다. [카드 저장 계약](wiki/topics/service-integrations.md#ai-대화-카드-저장-요청-dto)
 - Codex — 내 개인 정보 수정에 요청 DTO를 적용하고 생년월일 삭제 요청을 OpenAPI와 프론트 타입에 명시했습니다 (검증: 관련 H2 55개 · 프론트 12개). [개인 정보 수정 계약](wiki/topics/application.md#내-개인-정보-수정-요청-dto)
 - Codex — 관리자 요약 통계에 응답 DTO를 적용하고 SQL 열 이름으로 집계값을 연결했습니다 (검증: 관련 H2 62개 · 프론트 4개). [관리자 요약 통계 계약](wiki/topics/community-operations.md#관리자-요약-통계-응답-dto)
@@ -296,6 +300,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-05
+- Codex — 메모 동기화에서 서버 사본을 재사용하고 늦은 조회의 덮어쓰기를 막았습니다. 폴더를 삭제할 때 이미 해제된 메모의 재저장도 줄였습니다. [메모 동기화](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
 - Codex — 고정 지출 삭제에 연결 메모 안내와 목록 갱신을 추가하고, 초안이 만료되면 선택한 사진으로 다시 읽을 수 있게 했습니다. [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
 - Codex — 고정 지출 기록을 삭제하면 선택 월의 고정 지출·신고서 목록과 삭제한 고지서의 신고서 상세를 갱신합니다. [삭제 후 월별 캐시 갱신](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신)
 

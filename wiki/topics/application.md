@@ -114,6 +114,8 @@ flowchart LR
 
 #### 후속 DTO 후보
 
+2026-12-05 로컬 `backend`의 `c97a2f4`와 작업 트리를 점검했습니다. `PATCH /api/auth/me`는 프로필 꾸미기와 소셜 동의·주소 수정을 본문 키로 분기하며, 프론트의 단일 타입은 두 종류의 필드를 섞을 수 있습니다. 기존 필드 생략·명시적 `null` 처리와 오류 상태를 보존하면서 요청 경계와 프론트 타입에 허용 조합을 명시할 후보입니다. 공감 등록·해제는 같은 `liked`·`likes` 응답 DTO를 공유할 수 있습니다. 인기 검색어 기록은 `term` 검증과 `204` 응답을 보존하는 작은 후보입니다. [프로필 분기](../../backend/src/main/java/com/zip/backend/auth/AuthController.java#L47) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts#L73) · [커뮤니티 요청과 응답](../../backend/src/main/java/com/zip/backend/community/CommunityController.java)
+
 2026-12-04 로컬 `backend`의 `2b576e5`와 GitHub `dev`의 `c300308`을 대조했습니다. 두 커밋의 파일 내용은 같습니다. 내 집 정보·대출 저장, 월급 설정 저장, 배출표 응답, 가계부 메모 초안 준비, 종류별 알림 설정 DTO가 반영되어 있습니다. [커밋 비교](https://github.com/teammzip/project-ZIP/compare/2b576e5...c300308)
 
 고정 지출의 월별 등록·수정과 [납부·해지 요청 DTO](fixed-expenses.md#납부해지-요청-dto), [관리자 요약 통계 응답 DTO](community-operations.md#관리자-요약-통계-응답-dto)를 적용했습니다.
@@ -156,15 +158,17 @@ flowchart LR
 - 고정 지출 등록·수정의 계약·시간대 조회는 [한 번으로 통합했습니다](fixed-expenses.md#저장-시-계약시간대-조회). 관리비 등록의 중복 확인도 월별 기록과 판정에 필요한 열만 읽도록 좁혔습니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록)
 - 가계부 메모의 새 초안과 기본 폴더는 INSERT 생성 키를 사용합니다. 기존 초안·폴더를 찾는 조회, 회원 잠금, 개수 제한을 유지합니다. [가계부 메모 초안의 생성 키](ledger-memos.md#가계부-메모-초안의-생성-키)
 - 내 정보의 [회원 응답 조회](#회원-응답-조회-최적화)를 8~9회에서 2회로 줄였습니다. 로그인·가입·수정·설문 완료도 같은 조회를 사용합니다.
-- 서버 알림은 60초마다 갱신합니다. 월세 알림 정리는 납부·내 집 정보 저장 시에 하며, 일정 알림은 조회마다 변경 필요 여부를 계산하고 쓸 내용이 있을 때만 잠급니다. 일정 계획 조회와 목록·미읽음 수의 SQL 비용을 측정한 뒤 일정·설정 변경과 날짜 경계에 맞춰 동기화하는 방안을 검토합니다. 반복 일정, 읽음·삭제 보존, 중복 방지와 표시 시각을 함께 확인합니다. [알림 조회 부하](calendar-notifications.md#알림-목록-조회-부하-줄이기) · [일정 알림 동기화](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java#L64)
+- 서버 알림은 60초마다 갱신합니다. 일정 알림의 최근 비교는 회원별로 재사용하고, 일정 저장·알림 설정·한국 날짜가 바뀌면 다음 조회에서 다시 비교합니다. 월세 알림 정리는 납부·내 집 정보 저장 시에 처리합니다. [알림 조회 부하](calendar-notifications.md#알림-목록-조회-부하-줄이기)
 - 관리자 회원 목록의 20페이지 선조회는 [서버 페이지네이션](community-operations.md#관리자-회원-목록의-서버-페이지네이션)으로 전환했습니다. 로그인 세션을 전환하면 관리자 화면을 새로 열어 검색 조건과 선택을 초기화합니다. [관리자 진입 화면](../../frontend/src/pages/admin/AdminPage.tsx)
 - 최근 12개월 수입 합계는 [DB 월별 집계](ledger-memos.md#최근-12개월-수입-합계)로 전환했습니다. 홈과 내 정보는 같은 합계 API와 캐시를 공유합니다.
 - 월별 고정 지출 공통 조회는 서버가 등록이 필요하다고 판단한 경우에만 후속 요청을 합니다. 가계부·홈·내 정보의 조회 주기와 납부 후 월별 캐시 조건은 공통 조회 옵션에서 정합니다. [재조회에서 자동 등록 호출 줄이기](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기) · [공통 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts#L74)
-- 일정 분류·프리셋 목록은 DB에서 같은 회원의 필요한 항목만 읽습니다. 기본 항목은 분류별로 한 번 묶고, 분류 등록은 INSERT의 생성 키와 저장값으로 응답합니다. [일정 분류·프리셋 조회 최적화](calendar-notifications.md#일정-분류프리셋-조회-최적화)
+- 일정 분류·프리셋 목록은 같은 회원의 필요한 항목만 읽고, 초기화된 회원은 잠금 없이 조회합니다. 기본 항목은 분류별로 한 번 묶고, 분류 등록은 INSERT의 생성 키와 저장값으로 응답합니다. [일정 분류·프리셋 조회 최적화](calendar-notifications.md#일정-분류프리셋-조회-최적화)
 - 고정 지출 기록 삭제에 [선택 월 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용했습니다. 금액·납부일 수정과 해지는 여러 달에 영향을 줄 수 있어 갱신 범위도 여러 달입니다. [서버 수정 전파와 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
-- 일정 분류·프리셋 조회는 초기화된 회원도 `ensureDefaults`에서 회원 행을 잠근 다음 분류를 확인합니다. 기본값을 준비한 회원의 읽기 경로에서 잠금을 피할 수 있는지 검토합니다. 최초 동시 조회·등록은 잠근 뒤 다시 확인하고, MySQL에서 대기 중이던 요청이 앞 트랜잭션의 결과를 보는지와 기존 회원의 분류를 보존하는지 검증합니다. [기본값 초기화](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java#L30)
-- 가계부 수입 목록과 최근 12개월 합계는 읽기 전에 각각 월급 동기화를 호출합니다. 자동 월급은 고정 수입에만 저장되므로 기타 수입 목록에서 동기화를 생략하는 방안을 먼저 검토합니다. 고정 수입 목록과 합계는 자동 반영을 유지합니다. 이후 미도래·이미 반영된 달의 실행 비용을 측정하고, 중복 등록·삭제한 월의 재생성 방지·시간대 경계·동시 저장을 대조합니다. [수입 목록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L57) · [수입 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200) · [고정 수입 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L133)
-- 메모는 창 포커스 복귀나 새로고침 이벤트에서 전체 본문·체크리스트와 홈 선택 설정을 다시 받습니다. 합성 메모 건수별로 응답 크기와 포커스 재조회 빈도를 확인하고, 변화가 없는 경우 본문 재전송을 줄이는 방안을 검토합니다. 다른 기기에서 삭제한 메모와 연결 메모 삭제를 반영하고, 기기의 미전송 초안과 충돌하지 않는지 검증합니다. [메모 동기화 요청](../../frontend/src/features/memo/sync.ts#L97) · [메모 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L63)
+- [기타 수입 목록에서 월급 동기화를 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)했습니다. 고정 수입 목록과 수입 합계의 미도래·이미 반영된 달은 동기화 비용을 측정할 후보입니다. 최적화할 경우 중복 등록, 삭제한 월의 재생성 방지, 시간대 경계, 동시 저장을 대조합니다. [고정 수입 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L133)
+- 메모는 포커스 복귀나 갱신 때 [조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)로 목록이 같은지 확인해 본문·체크리스트 재전송을 줄입니다. 홈 설정은 매번 조회하며, 공통 목록 엔진은 오래된 응답보다 진행 중에 끝난 저장·삭제를 우선합니다.
+- 메모 자동 저장의 `PATCH`는 고정이나 폴더만 바꿔도 본문·체크리스트를 함께 전송합니다. 마지막으로 저장한 값과 비교해 편집한 필드만 보내는 후보입니다. 작성 중인 재편집, 빈 본문·빈 체크리스트, 폴더 해제, 여러 기기의 편집 병합을 확인합니다. [메모 저장 요청](../../frontend/src/features/memo/sync.ts#L122)
+- 수기 신고서의 고지서 선택은 같은 월별 고정 지출 GET을 별도 키로 읽고, 신고서 저장은 고정 지출과 고지서 선택 캐시 전체를 무효화합니다. 저장 후 갱신을 같은 회원·세션·월에 한정하고, 자동 등록을 실행하는 일반 화면과 읽기 전용 신고서의 차이를 보존하면서 조회 사본 공유를 검토합니다. [신고서 고지서 조회](../../frontend/src/features/documents/ReportDocumentImport.tsx#L27) · [저장 후 갱신](../../frontend/src/features/documents/ReportDocumentImport.tsx#L117) · [월별 공통 조회](../../frontend/src/features/life/ledgerQueries.ts#L75)
+- AI에서 대화를 열면 저장된 메시지 배열 전체를 시간순으로 읽습니다. 긴 대화가 많은 경우 최근 메시지를 먼저 보여 주고 ID 커서로 이전 메시지를 추가하는 후보입니다. 답변 생성에 쓰는 최근 문맥 조회와는 별도입니다. [대화 메시지 조회](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java#L77)
 - OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 11월 29일 기준 댓글 응답 스키마에는 서버가 보내는 `reported`·`parentId`가 없고, 서버는 최상위 댓글의 `parentId`를 `null`로 보냅니다. AI 대화 목록 스키마에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 허용이 빠져 있고, 대화 생성 상태는 문서가 `200`, 서버가 `201`입니다. 일정 조회는 브라우저 호출에 맞춰 문서를 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [OpenAPI](../../backend/openapi.yaml) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L36) · [AI 대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L40)
 
 ## 화면에서 호출하지 않는 API

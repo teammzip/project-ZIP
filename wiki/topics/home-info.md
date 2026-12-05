@@ -67,6 +67,8 @@
 
 ## 주소와 회원 설정
 
+홈 메모 선택은 주거 정보와 별도의 API로 조회합니다. 메모 목록이 같아도 선택한 메모와 표시 순서는 다시 확인합니다. [홈 메모 동기화](ledger-memos.md#메모-목록의-조건부-조회)
+
 동네 인증 응답의 `region.fullName`은 인증 직후 회원 상태에 적용됩니다. 내 집 정보에서 저장하는 상세주소의 입력·조회 계약은 [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15), 인증 결과는 [동네 응답 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)에서 확인할 수 있습니다.
 
 2026-12-03부터 내 정보 화면은 `/my/settings?sheet=home`으로 들어오면 내 집 정보 창을 바로 엽니다(`?sheet=sanctions`와 같은 방식, 닫으면 주소에서 `sheet`를 뺌). 가계부 월별 고정 지출의 월세 · 관리비 줄 "내 집 정보에서 수정", 계약 형태 안내의 "내 집 정보 확인", 계약 기간 밖 안내 링크가 이 주소를 씁니다. 그전에는 `/my/settings`로만 가서 창을 다시 눌러야 했습니다(2026-12-03 사용자 요청). 내 집 정보 창에서 "수입 정보 ›"를 누르면 `sheet`를 빼고 수입 정보 창을 엽니다. [내 정보 화면](../../frontend/src/pages/my/SettingsPage.tsx) · [가계부 링크](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [브라우저 테스트](../../frontend/e2e/settings-notifications.spec.ts)
