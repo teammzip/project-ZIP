@@ -1,37 +1,28 @@
-/* 홈 메모 위젯: 노란 머리줄 + 쪽지 3장 + 빠른 메모 */
+/* 홈 메모 위젯: 흰 판 머리줄 + 쪽지 3장(회색 바탕 · 색 점) + 빠른 메모 */
 .widget {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   background: #fff;
-  box-shadow: 0 10px 30px rgba(31, 36, 48, .08);
+  box-shadow: 0 1px 3px rgb(22 35 58 / 0.05);
 }
 .head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 14px 18px;
-  background: linear-gradient(135deg, #ffd84d, #ffc43a);
-}
-.ico {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, .55);
-  font-size: 16px;
+  padding: 26px 24px 6px 28px;
 }
 .head h2 {
-  font-size: 17px;
+  font-size: 21px;
+  letter-spacing: -0.03em;
   font-weight: 800;
-  color: #3d2f00;
+  color: var(--b-ink, var(--color-text));
 }
 .head small {
   font-size: 13px;
-  font-weight: 700;
-  color: rgba(61, 47, 0, .6);
+  font-weight: 600;
+  color: var(--b-faint, var(--color-muted));
 }
 .open {
   font: inherit;
@@ -39,10 +30,10 @@
   margin-left: 6px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .6);
-  font-size: 13px;
-  font-weight: 700;
-  color: #3d2f00;
+  background: var(--b-soft, #f2f4f6);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--b-sub, var(--color-muted));
   text-decoration: none;
 }
 /* 머리줄 오른쪽으로 붙임 (메모 고르기 · 전체 보기) */
@@ -50,7 +41,7 @@
   margin-left: auto;
 }
 .open:hover {
-  background: #fff;
+  color: var(--b-ink, var(--color-text));
 }
 /* 쪽지 3장: 고른 메모를 색깔 스티커처럼 나란히 보여 줌 */
 .grid {
@@ -58,17 +49,15 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  padding: 16px 18px 6px;
+  padding: 16px 24px 6px;
 }
 .note {
   display: flex;
   flex-direction: column;
   min-height: 190px;
-  padding: 10px 12px 12px;
-  border-left: 4px solid var(--memo-line, #f2d24b);
-  border-radius: 6px 14px 14px 6px;
-  background: var(--memo-bg, #fff6c7);
-  box-shadow: 0 4px 10px rgba(31, 36, 48, .08);
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--b-soft, #f6f7f9);
 }
 /* 꾹 눌러서 옆 쪽지와 자리 바꾸기 */
 .note {
@@ -81,11 +70,11 @@
   z-index: 10;
   cursor: grabbing;
   opacity: .93;
-  box-shadow: 0 14px 30px rgba(31, 36, 48, .28);
+  box-shadow: 0 14px 30px rgba(31, 36, 48, .18);
   transition: none;
 }
 .note.drop {
-  outline: 2px dashed #ffc43a;
+  outline: 2px dashed var(--b-blue, #2f6fe4);
   outline-offset: 2px;
 }
 .noteHead {
@@ -95,15 +84,38 @@
   text-align: left;
 }
 .noteHead b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   overflow: hidden;
   font-size: 14px;
-  font-weight: 800;
-  text-overflow: ellipsis;
+  font-weight: 700;
+  color: var(--b-ink, var(--color-text));
   white-space: nowrap;
 }
+/* 제목 앞 메모 색 점 */
+.noteHead b::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--memo-line, #f2d24b);
+}
+.pin {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--b-sub, var(--color-muted));
+}
 .noteHead time {
+  padding-left: 13px;
   font-size: 11px;
-  color: rgba(31, 36, 48, .5);
+  color: var(--b-faint, rgba(31, 36, 48, .5));
 }
 .text {
   display: -webkit-box;
@@ -111,7 +123,7 @@
   margin-top: 8px;
   font-size: 13px;
   line-height: 1.6;
-  color: #3f4555;
+  color: var(--b-sub, #3f4555);
   white-space: pre-line;
   cursor: pointer;
   -webkit-box-orient: vertical;
@@ -149,10 +161,10 @@
   margin-top: auto;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .75);
+  background: #fff;
   font-size: 11px;
-  font-weight: 700;
-  color: #5b6172;
+  font-weight: 600;
+  color: var(--b-sub, #5b6172);
 }
 /* 비어 있는 칸: 눌러서 메모 고르기 */
 .emptyNote {
@@ -161,7 +173,7 @@
   align-content: center;
   gap: 6px;
   min-height: 190px;
-  border: 2px dashed var(--color-line);
+  border: 1.5px dashed var(--b-line, var(--color-line));
   border-radius: 14px;
   font-size: 13px;
   color: var(--color-muted);
@@ -171,8 +183,8 @@
   line-height: 1;
 }
 .emptyNote:hover {
-  border-color: #ffc43a;
-  color: #3d2f00;
+  border-color: var(--b-blue, #2f6fe4);
+  color: var(--b-blue, #2f6fe4);
 }
 /* 메모 고르기 창 */
 .pickList {
@@ -217,14 +229,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 8px 18px 16px;
-  padding: 6px 6px 6px 14px;
-  border: 1px solid var(--color-line);
+  margin: 8px 24px 24px;
+  padding: 5px 5px 5px 16px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--color-bg);
+  background: var(--b-soft, #f2f4f6);
 }
 .add:focus-within {
-  border-color: #ffc43a;
+  border-color: var(--b-blue, #2f6fe4);
   background: #fff;
 }
 .add input {
@@ -242,13 +254,13 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: #ffc43a;
-  font-size: 20px;
+  background: var(--b-blue, #2f6fe4);
+  font-size: 18px;
   font-weight: 700;
-  color: #3d2f00;
+  color: #fff;
 }
 
 .open:disabled {

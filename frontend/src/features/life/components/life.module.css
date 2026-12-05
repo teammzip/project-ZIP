@@ -232,16 +232,18 @@
 }
 
 /* ---------- 수입 · 기타 지출 ---------- */
+/* 기록 줄: 선 없이, 올리면 옅은 회색 (일정 · 알림 목록과 같은 모양) */
 .moneyRow {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--color-line);
+  padding: 10px 10px;
+  border-radius: 14px;
+  transition: background 0.12s;
 }
 
-.moneyRow:last-child {
-  border-bottom: 0;
+.moneyRow:hover {
+  background: var(--b-soft, #f4f6fa);
 }
 
 /* 날짜: 회색 상자 없이 큰 숫자 + 작은 월 (가계부 목록) */
@@ -277,6 +279,14 @@
   min-width: 0;
 }
 
+/* 날짜 · 납부 줄: 좁은 화면에서 날짜 중간이 꺾이지 않게 한 줄 (넘치면 말줄임) */
+.moneyInfo > small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .moneyInfo b {
   max-width: 100%;
   overflow: hidden;
@@ -288,6 +298,8 @@
 .moneyAmt {
   font-size: 15px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--b-ink, inherit);
   white-space: nowrap;
 }
 
@@ -299,6 +311,18 @@
   margin: 14px 0 6px;
 }
 
+/* 일정 목록 검색: 달력 위 검색과 같은 회색 바탕 */
+input.search {
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--b-soft, #f4f6fa);
+}
+
+input.search:focus {
+  border-color: var(--b-blue, var(--color-primary));
+  background: #fff;
+}
+
 .evList {
   display: grid;
 }
@@ -307,12 +331,57 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--b-line, var(--color-line));
+  padding: 12px 10px;
+  border-radius: 14px;
+  transition: background 0.12s;
+}
+
+.ev:hover {
+  background: var(--b-soft, #f4f6fa);
+}
+
+/* 완료 · 납부 체크: 둥근 칸, 켜면 파랗게 채우고 흰 체크 (일정 목록 · 고정 지출 체크리스트) */
+.ev input[type='checkbox'],
+.paymentCard input[type='checkbox'] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid var(--b-line, #d1d6db);
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.ev input[type='checkbox']:checked,
+.paymentCard input[type='checkbox']:checked {
+  border-color: var(--b-blue, var(--color-primary));
+  background: var(--b-blue, var(--color-primary));
+}
+
+.ev input[type='checkbox']:checked::after,
+.paymentCard input[type='checkbox']:checked::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.ev input[type='checkbox']:focus-visible,
+.paymentCard input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--b-blue, var(--color-primary));
+  outline-offset: 2px;
 }
 
 .evWhen {
-  min-width: 62px;
+  min-width: 48px;
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -381,13 +450,41 @@
   gap: 6px;
 }
 
-/* ---------- 알림 ---------- */
-.notiBtn:hover {
-  background: #fafbfe;
+/* ---------- 알림 (2026-12-05 깔끔하게: 선 없는 줄 · 둥근 아이콘 · 안 읽음은 굵은 제목 + 파란 점) ---------- */
+button.notiBtn {
+  gap: 14px;
+  padding: 12px 10px;
+  border-bottom: 0;
+  border-radius: 14px;
+  transition: background 0.12s;
 }
 
-.unread {
-  background: #f5f9ff;
+button.notiBtn:hover {
+  background: var(--b-soft, #f4f6fa);
+}
+
+button.notiBtn > :first-child {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--b-soft, #f4f6fa);
+  font-size: 20px;
+}
+
+button.notiBtn b {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--b-sub, var(--color-muted));
+}
+
+button.notiBtn small {
+  font-size: 13px;
+  color: var(--b-faint, var(--color-muted));
+}
+
+button.notiBtn.unread b {
+  font-weight: 700;
+  color: var(--b-ink, var(--color-text));
 }
 
 .udot {
@@ -395,7 +492,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-pink);
+  background: var(--b-blue, var(--color-primary));
 }
 
 /* 안 읽은 알림을 꾹 눌러 위쪽 '읽음' 칸으로 끌어다 놓기 (NotiCenter.tsx NotiItem) */
@@ -482,10 +579,10 @@
   flex: none;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #ece9ff;
-  color: var(--color-purple);
+  background: var(--b-soft, #f4f6fa);
+  color: var(--b-sub, var(--color-muted));
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .addToggle {
@@ -577,71 +674,58 @@
 
 /* 수입 · 지출 빠른 기록 (MoneyLog.tsx): 금액 크게 · 종류 칩 · 날짜 · 메모 칸 · 꽉 찬 기록하기
  * 모바일: 그래프 아래 "+ ○○ 기록하기" → 그 자리에 펼침(.quickInline) / PC: 오른쪽 카드(.quickPanel) */
-.quickOpen {
-  display: block;
-  width: 100%;
-  margin: 14px 0 6px;
-  padding: 14px 0;
-  border: 1.5px solid var(--color-primary);
-  border-radius: 14px;
-  background: #eaf3ff;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--color-primary);
-}
-
+/* 가계부 기록 폼 (2026-12-05 리디자인): 금액(큰 글자 · 쉼표) → 카테고리(아이콘 칩 + 톱니 관리) → 날짜 · 메모 → 기록하기 */
 .quick {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
   margin: 14px 0 6px;
   padding: 16px;
-  border: 1.5px solid var(--color-primary);
+  border: 1px solid var(--b-line, var(--color-line));
+  border-radius: 16px;
+  background: #fff;
+}
+
+/* 입력 이름(금액 · 카테고리): 작은 회색 글자 */
+.quickLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--b-faint, var(--color-muted));
+}
+
+.quickAmount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--b-line, var(--color-line));
   border-radius: 14px;
   background: #fff;
 }
 
-.quickHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.quickAmount:focus-within {
+  border-color: var(--b-blue, var(--color-primary));
+  box-shadow: 0 0 0 3px rgb(48 113 229 / 0.12);
 }
 
-.quickX {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--color-bg);
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.quickTitle {
-  font-size: 15px;
-}
-
-.quickAmount {
+.quickAmountRow {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--b-line, var(--color-line));
-}
-
-.quickAmount:focus-within {
-  border-bottom-color: var(--b-ink, var(--color-text));
 }
 
 .quickAmount input {
   flex: 1;
+  width: 100%;
   min-width: 0;
+  padding: 0;
   border: 0;
   outline: 0;
   background: none;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--b-ink, var(--color-text));
 }
@@ -650,39 +734,86 @@
   color: var(--b-ghost, #c9cdd6);
 }
 
-.quickAmount span {
-  font-size: 18px;
+.quickAmountRow > span {
+  font-size: 17px;
   font-weight: 700;
   color: var(--b-faint, var(--color-muted));
 }
 
-.quickCats {
+.quickCatHead {
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: -6px;
 }
 
-.quickCats::-webkit-scrollbar {
-  display: none;
+/* 카테고리 관리: 톱니 아이콘 버튼 */
+.quickGear {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--b-line, var(--color-line));
+  border-radius: 10px;
+  background: #fff;
+  color: var(--b-faint, var(--color-muted));
+}
+
+.quickGear:hover:not(:disabled) {
+  border-color: var(--b-blue, var(--color-primary));
+  color: var(--b-blue, var(--color-primary));
+}
+
+.quickGear:focus-visible {
+  outline: 2px solid var(--b-blue, var(--color-primary));
+  outline-offset: 2px;
+}
+
+/* 분류 칩: 회색 테두리 + 아이콘, 고른 것만 파랑 */
+.quickCats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .quickCat {
-  flex: none;
-  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 12px;
   border: 1px solid var(--b-line, var(--color-line));
   border-radius: 999px;
   background: #fff;
   font-size: 13px;
   font-weight: 600;
-  color: var(--b-sub, #4b5263);
+  color: #4a5568;
+}
+
+.quickCat svg {
+  flex: none;
+  color: var(--b-faint, var(--color-muted));
+}
+
+.quickCat:hover:not(:disabled) {
+  border-color: #c9d6ee;
 }
 
 .quickCat.on {
-  border-color: var(--b-ink, var(--color-text));
-  background: var(--b-ink, var(--color-text));
-  color: #fff;
+  border-color: var(--b-blue, var(--color-primary));
+  background: #eef4fd;
+  color: var(--b-blue, var(--color-primary));
   font-weight: 700;
+}
+
+.quickCat.on svg {
+  color: inherit;
+}
+
+.quickCat:focus-visible {
+  outline: 2px solid var(--b-blue, var(--color-primary));
+  outline-offset: 2px;
 }
 
 .quickFields {
@@ -691,10 +822,11 @@
   gap: 8px;
 }
 
+/* 날짜 · 메모 · 이름 칸: 같은 모양 (작은 이름 + 값) */
 .quickField {
   position: relative;
   display: grid;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   padding: 10px 14px;
   border: 1px solid var(--b-line, var(--color-line));
@@ -703,14 +835,16 @@
   text-align: left;
 }
 
-.quickField:focus-within {
-  border-color: var(--b-ink, var(--color-text));
-  background: #fff;
+.quickField:focus-within,
+.quickField:focus-visible {
+  border-color: var(--b-blue, var(--color-primary));
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(48 113 229 / 0.12);
 }
 
 .quickField span {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--b-faint, var(--color-muted));
 }
 
@@ -718,9 +852,10 @@
 .quickField input:not(.quickDate) {
   overflow: hidden;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--b-ink, var(--color-text));
 }
 
 .quickField input:not(.quickDate) {
@@ -733,7 +868,7 @@
 }
 
 .quickAdd {
-  color: var(--b-blue, var(--color-primary));
+  color: var(--b-blue, var(--color-primary)) !important;
 }
 
 /* 날짜를 직접 입력하거나 달력 아이콘으로 선택할 수 있는 기본 입력 */
@@ -742,50 +877,22 @@
   min-width: 0;
   padding: 0;
   border: 0;
+  outline: 0;
   background: transparent;
-  color: var(--color-text);
   font: inherit;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
+  color: var(--b-ink, var(--color-text));
   color-scheme: light;
 }
 
-.quickSaved {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-teal);
-}
-
-.quickSavedOut {
-  margin-bottom: 6px;
-  text-align: center;
-}
-
-/* PC 오른쪽 카드 안: 테두리 · 바깥 여백 없이 */
+/* 오른쪽 칸 · 모바일 기록 창 안: 테두리 · 바깥 여백 없이 */
 .quickPanel {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.quickPanel .quickAmount input {
-  font-size: 40px;
-}
-
-@media (min-width: 901px) {
-  .quickOpen,
-  .quickInline,
-  .quickSavedOut {
-    display: none;
-  }
-}
-
-@media (max-width: 900px) {
-  .fullForm {
-    display: none;
-  }
-}
 .monthlyEditor { display: grid; gap: 10px; }
 .fixedExpenseList { list-style: none; padding: 0; margin: 0; }
 .fixedExpenseRow { position: relative; flex-wrap: wrap; padding-right: 36px; }
@@ -814,4 +921,20 @@
   font-size: 15px;
   font-weight: 800;
   color: var(--b-ink, var(--color-text));
+}
+
+/* 좁은 화면 기록 줄: 날짜 · 금액이 한 줄에 들어가게 조금 작게 */
+@media (max-width: 480px) {
+  .moneyRow {
+    gap: 10px;
+    padding: 10px 6px;
+  }
+
+  .moneyInfo > small {
+    font-size: 12px;
+  }
+
+  .moneyAmt {
+    font-size: 14px;
+  }
 }

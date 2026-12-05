@@ -36,9 +36,6 @@ export function MemoWidget() {
   return (
     <section className={styles.widget} aria-labelledby="memo-widget-title">
       <header className={styles.head}>
-        <span className={styles.ico} aria-hidden="true">
-          📝
-        </span>
         <h2 id="memo-widget-title">메모</h2>
         <small>{memos.length}개</small>
         <button type="button" className={cx(styles.open, styles.pick)} onClick={() => setPicking(true)} disabled={!memos.length}>
@@ -60,7 +57,6 @@ export function MemoWidget() {
       </NoteGrid>
 
       <form className={styles.add} onSubmit={submit}>
-        <span aria-hidden="true">✏️</span>
         <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="빠른 메모 남기기" aria-label="빠른 메모" />
         <button type="submit" aria-label="메모 저장">
           ＋
@@ -173,7 +169,7 @@ function NoteBody({ memo: m, onOpen }: { memo: Memo; onOpen: () => void }) {
     <>
       <button type="button" className={styles.noteHead} onClick={onOpen}>
         <b>
-          {m.pinned && '📌 '}
+          {m.pinned && <em className={styles.pin}>고정</em>}
           {titleOf(m)}
         </b>
         <time>{whenText(m.updatedAt, now)}</time>

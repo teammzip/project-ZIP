@@ -8,75 +8,98 @@
 }
 
 .stat {
+  --tone: var(--b-blue, #2f6fe4);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   min-height: 128px;
-  padding: 16px;
+  padding: 18px 20px;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  color: #fff;
+  /* 카드 색을 옅게 깐 바탕 · 숫자도 카드 색 (2026-12-05: 요약은 눈에 띄게) */
+  background: color-mix(in srgb, var(--tone) 8%, #fff);
+  box-shadow: 0 1px 3px rgb(22 35 58 / 0.05);
+  color: var(--b-ink, var(--color-text));
   text-align: left;
   transition: transform 0.12s, box-shadow 0.12s;
 }
 
-.stat::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: 0.18;
-  background: repeating-radial-gradient(circle at 80% 120%, #fff 0 2px, transparent 2px 14px);
-  pointer-events: none;
-}
-
 .stat:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 20px rgb(22 35 58 / 0.08);
 }
 
 .stat:focus-visible {
-  outline: 3px solid var(--color-text);
+  outline: 2px solid var(--tone);
   outline-offset: 2px;
 }
 
+/* 카드마다 색: 옅은 바탕 · 아이콘 칸 · 숫자 · 막대 */
 .teal {
-  background: var(--color-teal);
+  --tone: #14a8c4;
 }
 
 .sky {
-  background: #45aaf2;
+  --tone: #2f6fe4;
 }
 
 .pink {
-  background: var(--color-pink);
+  --tone: #f04452;
 }
 
 .purple {
-  background: var(--color-purple);
+  --tone: #7b5cf0;
 }
 
 .statLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 14px;
-  font-weight: 600;
-  opacity: 0.95;
+  font-weight: 700;
+  color: var(--b-ink, var(--color-text));
+}
+
+/* 이름 앞 아이콘 칸: 카드 색 바탕 + 흰 선 아이콘 */
+.statIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--tone);
+  color: #fff;
+}
+
+.statIcon svg {
+  width: 17px;
+  height: 17px;
 }
 
 .statValue {
-  margin-top: 8px;
-  font-size: 26px;
+  margin-top: 12px;
+  font-size: 28px;
   font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--tone);
 }
 
 .statValue small {
   margin-left: 2px;
   font-size: 14px;
   font-weight: 600;
+  color: var(--b-sub, var(--color-muted));
 }
 
-.valueSm {
-  font-size: 20px;
-  line-height: 1.3;
+/* 안내 문구(불러오는 중 · 설정 필요 등): 숫자보다 작게, 진한 글자 */
+.statValue.valueSm {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--b-ink, var(--color-text));
 }
 
 .statBar {
@@ -86,22 +109,22 @@
   margin-top: 12px;
   overflow: hidden;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.35);
+  background: color-mix(in srgb, var(--tone) 18%, #fff);
 }
 
 .statBar > i {
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: #fff;
+  background: var(--tone);
 }
 
 .statSub {
   max-width: 100%;
   margin-top: 8px;
   overflow: hidden;
-  font-size: 12px;
-  opacity: 0.95;
+  font-size: 13px;
+  color: var(--b-faint, var(--color-muted));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -229,18 +252,21 @@
   font-size: 18px;
 }
 
+/* 범례: 도넛 옆에 알맞은 폭으로 (넓은 화면에서 이름과 금액이 양 끝으로 벌어지지 않게) */
 .legend {
   display: grid;
-  flex: 1;
+  flex: 0 1 300px;
   gap: 10px;
-  min-width: 150px;
-  font-size: 13px;
+  min-width: 180px;
+  font-size: 14px;
 }
 
 .legend li {
   display: flex;
   align-items: center;
   gap: 8px;
+  color: var(--b-ink, var(--color-text));
+  white-space: nowrap;
 }
 
 .legend li::before {
@@ -253,7 +279,9 @@
 
 .legend li span {
   margin-left: auto;
-  color: var(--color-muted);
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--b-faint, var(--color-muted));
 }
 
 @media (max-width: 900px) {
@@ -264,11 +292,41 @@
   /* 전체 일정·오늘 할 일이 첫 줄, 오늘 날씨·사진 상담이 둘째 줄을 반씩 씀.
    * 두 줄 카드가 같은 크기가 되도록 줄 높이를 고정 (글이 많은 날씨·사진 카드는 안쪽을 촘촘히 맞춤) */
   .statGrid {
-    grid-auto-rows: 136px;
+    grid-auto-rows: 1fr;
   }
 
   .stat {
     min-height: 0;
     padding: 12px 14px;
+  }
+
+  .statIcon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+
+  .statIcon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .statLabel {
+    gap: 7px;
+    font-size: 13px;
+  }
+
+  .statValue {
+    margin-top: 8px;
+    font-size: 24px;
+  }
+
+  .statValue.valueSm {
+    font-size: 14px;
+  }
+
+  /* 좁은 화면: 범례는 도넛 아래 한 줄씩 (이름이 꺾이지 않게) */
+  .legend {
+    flex-basis: 100%;
   }
 }

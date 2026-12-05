@@ -132,7 +132,7 @@ AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **수
 
 [초안 이어쓰기 검증 결과](project-status.md#검증된-부분) · [서버 모드에서 추가로 확인할 범위](project-status.md#검증해야-될-부분)
 
-2026-12-02 확인: 가계부 수입 · 기타 지출 화면은 도넛 · 합계 칸 대신 분류별 "세부내역" 목록(CategoryBreakdown)을 보여 주고, 메모 화면은 브랜드 표면에 맞춰 이모지를 빼고 고정 메모를 "고정" 글자로 표시합니다. 화면 표시만 바뀌었고 가계부 · 메모 API, 저장 트랜잭션, 생성 키, 폴더 동기화에는 영향이 없습니다. 같은 변경의 `schema.sql` · API 문서 변경(V9 알림 · 파일 · 월세 인덱스, V10 운영 조치 알림 링크, V11 리뷰 신고 작성자, `/api/me/moderated-content`, 글 목록 `thumbnail`)도 가계부 · 메모 테이블과 계약을 바꾸지 않습니다. [기록 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [메모 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [세부내역](application.md)
+2026-12-02 확인: 가계부 수입 · 기타 지출 화면은 도넛 · 합계 칸 대신 "카테고리 비중" 도넛 · 범례(CategoryBreakdown)을 보여 주고, 메모 화면은 브랜드 표면에 맞춰 이모지를 빼고 고정 메모를 "고정" 글자로 표시합니다. 화면 표시만 바뀌었고 가계부 · 메모 API, 저장 트랜잭션, 생성 키, 폴더 동기화에는 영향이 없습니다. 같은 변경의 `schema.sql` · API 문서 변경(V9 알림 · 파일 · 월세 인덱스, V10 운영 조치 알림 링크, V11 리뷰 신고 작성자, `/api/me/moderated-content`, 글 목록 `thumbnail`)도 가계부 · 메모 테이블과 계약을 바꾸지 않습니다. [기록 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [메모 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [세부내역](application.md)
 
 2026-12-05 확인: 가계부 월급 줄도 "수정"으로 그 달 금액 · 메모를 고칠 수 있게 됐습니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 메모 연결 · 초안 · 저장 트랜잭션은 일반 수입 수정과 같은 경로를 씁니다.
 
