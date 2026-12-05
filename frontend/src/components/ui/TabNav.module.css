@@ -60,12 +60,13 @@
   padding: var(--pill-tab-pad, 9px 18px);
   border-radius: 10px;
   font-size: var(--pill-size, inherit);
-  font-weight: 800;
+  font-weight: var(--pill-weight, 800);
   letter-spacing: var(--pill-spacing, normal);
   color: var(--pill-color, var(--color-muted));
 }
 
 .pill .on {
+  font-weight: var(--pill-on-weight, 800);
   background: var(--pill-on-bg, #fff);
   color: var(--pill-on-color, var(--color-text));
   box-shadow: var(--pill-on-shadow, 0 1px 3px rgba(0, 0, 0, 0.12));

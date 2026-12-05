@@ -267,7 +267,7 @@ function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCa
     const first = new Date(y, m, 1)
     start = new Date(y, m, 1 - first.getDay())
     count = Math.ceil((first.getDay() + new Date(y, m + 1, 0).getDate()) / 7) * 7
-    title = `${y}.${pad(m + 1)}`
+    title = `${y}년 ${m + 1}월`
   }
   const dates = Array.from({ length: count }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
   const trash = showTrash ? trashEventsBetween(fmt(dates[0]), fmt(dates[dates.length - 1])) : []
@@ -420,7 +420,7 @@ function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, 
   const monthEnd = `${viewMonth.y}-${pad(viewMonth.m + 1)}-${pad(lastDay)}`
   const [from, to] =
     effective === 'today' ? [today, today] : effective === 'week' ? [week.start, week.end] : effective === 'day' ? [selected, selected] : [monthStart, monthEnd]
-  // 남은 일정: 날짜와 상관없이 끝내지 않은 일정 (기념일 · 쓰레기 배출 제외). 지난 것부터 위에, "지남" 표시 — 홈 '전체 일정' · 내 정보 카드와 같은 기준(pendingEvents)
+  // 남은 일정: 날짜와 상관없이 끝내지 않은 일정 (기념일 · 쓰레기 배출 제외). 지난 것부터 위에, "지남" 표시 — 내 정보 카드와 같은 기준(pendingEvents). 홈 첫 카드는 2026-12-05부터 '이번 주 일정'(이번 주 할 일 기준)
   const mine = effective === 'pending' ? pendingEvents(events) : effective === 'all' ? events : events.filter((ev) => ev.date >= from && ev.date <= to)
   let items: Array<CalEvent | TrashEvent> = effective === 'pending' ? mine : [...mine, ...trashEventsBetween(from, to)]
   if (query) items = items.filter((ev) => ev.title.toLowerCase().includes(query.toLowerCase()))

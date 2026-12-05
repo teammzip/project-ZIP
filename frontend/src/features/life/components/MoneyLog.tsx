@@ -1,10 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { AmountInput, Button, Card } from '@/components/ui'
-import { cssVar } from '@/lib/cssVar'
+import { AmountInput, Button } from '@/components/ui'
 import { cx } from '@/lib/cx'
-import { monthKeyOf, monthLabel, todayStr, won } from '@/lib/date'
-import { useToday } from '@/lib/useToday'
+import { todayStr, won } from '@/lib/date'
 import common from '@/styles/common.module.css'
 import { FIXED_INCOME_CATS } from '../data/catalog'
 import { useLedgerCategories } from '../ledgerCategories'
@@ -12,9 +10,15 @@ import { LedgerCategoryDialog } from './LedgerCategoryDialog'
 import { useCategoryDrag } from '../useCategoryDrag'
 import { useLifeStore } from '../store'
 import type { IncomeType, MoneyRecord } from '../types'
-import { BREAKDOWN_ACCENT } from '../breakdown'
+import { BREAKDOWN_COLORS } from '../breakdown'
+import { useLedgerMonth } from '../ledgerMonth'
+import { groupByDate } from '../ledgerSummary'
+import { showLedgerToast } from '../ledgerToast'
 import { CategoryBreakdown } from './CategoryBreakdown'
+import { CategoryIcon, LedgerIcon } from './LedgerIcons'
+import { LedgerDay, LedgerHistory, LedgerItem, LedgerPanelHead, LedgerSplit } from './LedgerLayout'
 import styles from './life.module.css'
+import ledger from './ledger.module.css'
 import { isMockApi } from '@/features/auth/api'
 import { ServerMoneyLog } from './ServerMoneyLog'
 import { useAuthStore } from '@/features/auth'
@@ -23,34 +27,26 @@ import { useMemoStore } from '@/features/memo'
 
 type Kind = 'income' | 'spend'
 
-const TEXT: Record<Kind, { title: string; topLabel: string; formTitle: string; quickTitle: string; catLabel: string; memoPh: string; empty: string; note: string; max: number }> = {
+const TEXT: Record<Kind, { title: string; catLabel: string; memoPh: string; note: string; max: number }> = {
   income: {
     title: '수입',
-    topLabel: '',
-    formTitle: '수입 기록하기',
-    quickTitle: '💰 얼마 받았어요?',
     catLabel: '수입 종류',
     memoPh: '예) 주말 카페 알바, 중고거래',
-    empty: '이 달에는 수입 기록이 없어요. 첫 수입을 기록해 보세요.',
-    note: '쓴 돈은 "지출" 탭에 있어요.',
+    note: '쓴 돈은 "지출 내역" 탭에 있어요.',
     max: 999999999,
   },
   spend: {
     title: '기타 지출',
-    topLabel: '가장 많이 쓴 곳',
-    formTitle: '지출 기록하기',
-    quickTitle: '💸 얼마 썼어요?',
     catLabel: '분류',
     memoPh: '예) 점심 김밥, 세제',
-    empty: '이 달에는 기록이 없어요. 첫 지출을 기록해 보세요.',
     note: '정기적으로 나가는 비용은 "고정 지출"에 따로 있어요.',
     max: 99999999,
   },
 }
 
-/** 수입 · 기타 지출 기록: 월별 보기, 분류별 합계, 기록 추가 · 삭제 (두 화면이 모양이 같아서 하나로 씀)
- * - PC: 왼쪽 목록 · 그래프, 오른쪽 기록하기 폼
- * - 모바일: 합계 · 그래프 아래 "+ ○○ 기록하기" → 누르면 그 자리에 빠른 기록(금액 크게 · 종류 칩 · 날짜 · 메모는 작게) → 아래 목록 */
+/** 수입 · 기타 지출 기록: 고른 달(가계부 머리)의 카테고리 분석 · 기록 폼 · 날짜별 거래 내역 (두 화면이 모양이 같아서 하나로 씀)
+ * - PC: 왼쪽 분석 60% · 오른쪽 기록 폼 40%, 아래 거래 내역
+ * - 모바일: 분석 → "＋ ○○ 기록" 버튼(아래에서 올라오는 창) → 거래 내역 */
 export function MoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?: IncomeType }) {
   return isMockApi ? <LocalMoneyLog kind={kind} incomeType={incomeType} /> : <ServerMoneyLog key={`${kind}:${incomeType}`} kind={kind} incomeType={incomeType} />
 }
@@ -58,15 +54,15 @@ function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?
   const owner = useAuthStore((state) => state.user?.id)
   const [resume, setResume] = useState(() => returnedMemoDraft(owner, kind, kind === 'income' ? incomeType : undefined))
   const memos = useMemoStore((state) => state.memos)
+  const { month: monthKey, choose } = useLedgerMonth()
   const incomeTitle = incomeType === 'fixed' ? '고정 수입' : '기타 수입'
   const t = kind === 'income' ? {
     ...TEXT.income,
     title: incomeTitle,
-    formTitle: `${incomeTitle} 기록하기`,
     memoPh: incomeType === 'fixed' ? '예) 월급, 예금 이자' : '예) 주말 카페 알바, 부모님 용돈',
-    empty: `이 달에는 ${incomeTitle} 기록이 없어요. 첫 수입을 기록해 보세요.`,
     note: incomeType === 'fixed' ? '월급·이자 등 정기적으로 들어오는 수입을 받은 날짜에 기록해요.' : '부수입·용돈 등 일정하지 않은 수입을 기록해요.',
   } : TEXT.spend
+  const formTitle = `${t.title} 기록`
   const scope = kind === 'income' ? incomeType === 'fixed' ? 'fixed-income' : 'other-income' : 'spend'
   const cats = useLedgerCategories(scope)
   const categoryDrag = useCategoryDrag(scope)
@@ -82,182 +78,103 @@ function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?
   const visibleRecords = kind === 'income' ? records.filter((r: MoneyRecord) =>
     (r.incomeType ?? (FIXED_INCOME_CATS.some((c) => c.name === r.cat) ? 'fixed' : 'other')) === incomeType,
   ) : records
-  const thisMonth = monthKeyOf(useToday())
-  const [monthKey, setMonthKey] = useState(resume?.month ?? thisMonth)
   const [form, setForm] = useState({ date: resume?.values.date ?? todayStr(), cat: resume?.values.cat ?? cats[0]?.name ?? '', amount: resume?.values.amount ?? '', memo: resume?.values.memo ?? '' })
   const selectedCat = cats.some((item) => item.name === form.cat) ? form.cat : cats[0]?.name ?? ''
-  const [quickOpen, setQuickOpen] = useState(!!resume)
-  const [saved, setSaved] = useState('')
+  const [sheet, setSheet] = useState(!!resume)
   useEffect(() => rememberLedgerValues(resume, form), [resume, form])
 
-  // 월 선택: 기록이 있는 달 + 이번 달 (최근 달이 위로)
-  const months = [...new Set([thisMonth, ...visibleRecords.map((r) => r.date.slice(0, 7))])].sort().reverse()
   const rows = visibleRecords
     .filter((r) => r.date.slice(0, 7) === monthKey)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
   const byCat: Record<string, number> = Object.create(null)
   for (const r of rows) byCat[r.cat] = (byCat[r.cat] ?? 0) + r.amount
-  // 분류별 합계 (큰 분류부터) — 세부내역 목록에 씀
-  const catRows = Object.keys(byCat).map((name) => cats.find((cat) => cat.name === name) ?? { name, color: 'var(--color-muted)' }).sort((a, b) => byCat[b.name] - byCat[a.name])
+  // 목록에 없는 분류(예전 기록 등)는 회색 하나로 겹치지 않게 팔레트 색을 차례로 줌 — 도넛 · 기록 아이콘이 같은 색
+  const unknownCats = Object.keys(byCat).filter((name) => !cats.some((cat) => cat.name === name))
+  const catColorOf = (name: string) => cats.find((cat) => cat.name === name)?.color ?? BREAKDOWN_COLORS[Math.max(0, unknownCats.indexOf(name)) % BREAKDOWN_COLORS.length]
+  const sign = kind === 'income' ? '+' : '−'
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (kind === 'income' && incomeType === 'fixed' && selectedCat === '월급') { setSaved('월급은 계정·설정의 수입 정보에서 관리해 주세요.'); return }
+    if (kind === 'income' && incomeType === 'fixed' && selectedCat === '월급') { showLedgerToast('월급은 계정·설정의 수입 정보에서 관리해 주세요.', 'error'); return }
     const amount = Math.round(Number(form.amount))
     if (!selectedCat || !form.date || !(amount > 0)) return
     add({ date: form.date, cat: selectedCat, amount, memo: form.memo.trim(), ...(resume?.memoId ? { memoId: resume.memoId, memoTitle: resume.memoTitle } : {}), ...(kind === 'income' ? { incomeType } : {}) })
     clearMemoDraft(resume); setResume(undefined)
-    setMonthKey(form.date.slice(0, 7)) // 기록한 날짜의 달로 이동해서 바로 보이게
+    choose(form.date.slice(0, 7)) // 기록한 날짜의 달로 이동해서 바로 보이게 (미래 달은 이동하지 않음)
     setForm((f) => ({ ...f, amount: '', memo: '' }))
-    setQuickOpen(false)
-    setSaved(`✅ ${selectedCat} ${won(amount)} 기록했어요`)
+    setSheet(false)
+    showLedgerToast(`${selectedCat} ${won(amount)} 기록했어요`)
   }
 
-  /** 빠른 기록 폼 (panel = PC 오른쪽 카드 안, 아니면 모바일 그래프 아래 펼침) */
-  const quickForm = (panel: boolean) => (
-    <form className={cx(styles.quick, panel ? styles.quickPanel : styles.quickInline)} onSubmit={submit} aria-label={t.formTitle}>
-      {!panel && (
-        <div className={styles.quickHead}>
-          <b className={styles.quickTitle}>{t.quickTitle}</b>
-          <button type="button" className={styles.quickX} onClick={() => setQuickOpen(false)} aria-label="기록 닫기">
-            ✕
-          </button>
-        </div>
-      )}
+  const recordForm = (
+    <form className={cx(styles.quick, styles.quickPanel)} onSubmit={submit} aria-label={formTitle}>
       <label className={styles.quickAmount}>
-        <AmountInput
-          value={form.amount}
-          max={t.max}
-          onValueChange={(amount) => {
-            setForm({ ...form, amount })
-            setSaved('')
-          }}
-          placeholder="0"
-          aria-label="금액 (원)"
-        />
-        <span>원</span>
+        <span className={styles.quickLabel}>금액</span>
+        <span className={styles.quickAmountRow}>
+          <AmountInput value={form.amount} max={t.max} onValueChange={(amount) => setForm({ ...form, amount })} placeholder="0" aria-label="금액 (원)" />
+          <span>원</span>
+        </span>
       </label>
+      <div className={styles.quickCatHead}>
+        <span className={styles.quickLabel}>카테고리</span>
+        <button type="button" className={styles.quickGear} aria-label="카테고리 관리" title="카테고리 관리" onClick={() => setAddingCategory(true)}><LedgerIcon name="gear" size={18} /></button>
+      </div>
       <div className={styles.quickCats} role="radiogroup" aria-label={t.catLabel}>
         {cats.map((c) => (
-          <button
-            key={c.name}
-            {...categoryDrag(c.name)}
-            type="button"
-            role="radio"
-            aria-checked={selectedCat === c.name}
+          <button key={c.name} {...categoryDrag(c.name)} type="button" role="radio" aria-checked={selectedCat === c.name}
             className={cx(styles.quickCat, styles.draggableCategory, selectedCat === c.name && styles.on)}
-            style={cssVar({ '--c': c.color })}
-            onClick={() => setForm({ ...form, cat: c.name })}
-          >
-            {c.name}
+            onClick={() => setForm({ ...form, cat: c.name })}>
+            <CategoryIcon name={c.name} size={16} />{c.name}
           </button>
         ))}
       </div>
-      <Button variant="line" onClick={() => setAddingCategory(true)}>카테고리 관리</Button>
       {/* 날짜 · 메모: 입력칸 모양 두 칸 나란히 */}
       <div className={styles.quickFields}>
         <label className={styles.quickField}>
           <span>날짜</span>
-          <input
-            type="date"
-            className={styles.quickDate}
-            value={form.date}
-            required
-            onChange={(e) => {
-              setForm((f) => ({ ...f, date: e.target.value }))
-              setSaved('')
-            }}
-            aria-label="날짜"
-          />
+          <input type="date" className={styles.quickDate} value={form.date} required onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} aria-label="날짜" />
         </label>
-          <button type="button" className={styles.quickField} onClick={() => {
-            if (!owner) return
-            openLedgerMemo({ key: resume?.key, owner, kind, incomeType: kind === 'income' ? incomeType : undefined, month: form.date.slice(0, 7), label: `${t.title} · ${form.date} · ${selectedCat}`, values: { ...form, cat: selectedCat }, memoId: resume?.memoId, memoTitle: resume?.memoTitle })
-          }}>
-            <span>메모 (선택)</span>
-            <b className={styles.quickAdd}>{resume?.memoId ? resume.memoTitle || '제목 없는 메모' : '메모 작성'}</b>
-          </button>
+        <button type="button" className={styles.quickField} onClick={() => {
+          if (!owner) return
+          openLedgerMemo({ key: resume?.key, owner, kind, incomeType: kind === 'income' ? incomeType : undefined, month: form.date.slice(0, 7), label: `${t.title} · ${form.date} · ${selectedCat}`, values: { ...form, cat: selectedCat }, memoId: resume?.memoId, memoTitle: resume?.memoTitle })
+        }}>
+          <span>메모 (선택)</span>
+          <b className={styles.quickAdd}>{resume?.memoId ? resume.memoTitle || '제목 없는 메모' : '메모 작성'}</b>
+        </button>
       </div>
-      <Button type="submit" block disabled={!selectedCat || !(Number(form.amount) > 0)}>
+      <Button type="submit" block disabled={!selectedCat || !form.date || !(Number(form.amount) > 0)}>
         기록하기
       </Button>
-      {panel && saved && (
-        <p className={styles.quickSaved} role="status">
-          {saved}
-        </p>
-      )}
     </form>
   )
 
-  return (
-    <div className={common.layout}>
-      {addingCategory && <LedgerCategoryDialog scope={scope} onClose={() => setAddingCategory(false)} onAdded={(cat) => setForm((value) => ({ ...value, cat }))} onRenamed={(oldName, newName) => { if (selectedCat === oldName) setForm((value) => ({ ...value, cat: newName })) }} />}
-      <Card
-        title={`${Number(monthKey.slice(5))}월 ${t.title}`}
-        actions={
-          <select className={common.select} value={monthKey} onChange={(e) => setMonthKey(e.target.value)} aria-label="월 선택">
-            {months.map((k) => (
-              <option key={k} value={k}>
-                {monthLabel(k)}
-              </option>
-            ))}
-          </select>
-        }
-      >
-        {/* 세부내역: 총액 + 분류별 비율 · 막대 (합계 칸 · 도넛 대신, 2026-12-02 시안) */}
-        <CategoryBreakdown
-          label={`${t.title} 세부내역`}
-          items={catRows.map((c) => ({ name: c.name, amount: byCat[c.name], color: c.color }))}
-          accent={kind === 'income' ? BREAKDOWN_ACCENT.income : BREAKDOWN_ACCENT.spend}
-          meta={rows.length ? `기록 ${rows.length}건` : undefined}
-        />
-
-        {/* 모바일: 세부내역 아래 "+ ○○ 기록하기" → 누르면 그 자리에 빠른 기록 */}
-        {quickOpen ? (
-          quickForm(false)
-        ) : (
-          <>
-            <button type="button" className={styles.quickOpen} onClick={() => setQuickOpen(true)}>
-              ＋ {t.formTitle}
-            </button>
-            {saved && (
-              <p className={cx(styles.quickSaved, styles.quickSavedOut)} role="status">
-                {saved}
-              </p>
-            )}
-          </>
-        )}
-
-        {rows.length > 0 && <h3 className={styles.recordsHead}>기록</h3>}
-        <ul className={styles.fixedExpenseList} aria-label={`선택 월 ${t.title}`}>{rows.map((r) => {
-          const name = (r.memoId ? memos.find((memo) => String(memo.id) === r.memoId)?.title || r.memoTitle : undefined) || r.memo || r.cat
-          return (
-            <li key={r.id} className={`${styles.moneyRow} ${styles.fixedExpenseRow}`}>
-              <div className={styles.moneyDate}>
-                <b>{Number(r.date.slice(8))}</b>
-                <small>{Number(r.date.slice(5, 7))}월</small>
-              </div>
-              <div className={styles.moneyInfo}>
-                <span className={`${common.dotChip} ${common.dotChipSmall}`} style={cssVar({ '--c': cats.find((category) => category.name === r.cat)?.color ?? 'var(--color-muted)' })}>{r.cat}</span>
-                <small>{kind === 'income' ? '수입일' : '지출일'}: {r.date}</small>
-              </div>
-              <div className={styles.moneyAmt}>
-                {won(r.amount)}
-              </div>
+  return <>
+    {addingCategory && <LedgerCategoryDialog scope={scope} onClose={() => setAddingCategory(false)} onAdded={(cat) => setForm((value) => ({ ...value, cat }))} onRenamed={(oldName, newName) => { if (selectedCat === oldName) setForm((value) => ({ ...value, cat: newName })) }} />}
+    <LedgerSplit
+      sheetOpen={sheet}
+      onSheetOpenChange={setSheet}
+      analysis={<>
+        <LedgerPanelHead title="카테고리 분석" sub={`${Number(monthKey.slice(5))}월 ${t.title}`} />
+        <CategoryBreakdown label={`${t.title} 카테고리 비중`} items={Object.keys(byCat).map((name) => ({ name, amount: byCat[name], color: catColorOf(name) }))} count={rows.length} />
+      </>}
+      formTitle={formTitle}
+      form={<>{recordForm}<p className={ledger.formNote}>{t.note}</p></>}
+    >
+      <LedgerHistory count={rows.length}>
+        {rows.length ? <ul className={ledger.days} aria-label={`선택 월 ${t.title}`}>{groupByDate(rows, (r) => r.date).map((day) =>
+          <LedgerDay key={day.date ?? 'none'} date={day.date} total={day.total} sign={sign}>{day.items.map((r) => {
+            const memoTitle = r.memoId ? memos.find((memo) => String(memo.id) === r.memoId)?.title || r.memoTitle : undefined
+            const name = memoTitle || r.memo || r.cat
+            return <LedgerItem key={r.id} category={r.cat} color={catColorOf(r.cat)} title={name} type={kind === 'income' ? '수입' : '지출'} date={r.date} amount={r.amount} sign={sign}
+              details={r.memoId ? <a href={`/my/memo?id=${encodeURIComponent(r.memoId)}`} className={common.link}>메모 열기</a> : undefined}>
               <details className={styles.fixedExpenseActions}>
-                <summary aria-label={`${r.cat} 기록 설정`} title="기록 설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" /><circle cx="15" cy="17" r="3" /></svg></summary>
-                <div className={styles.fixedExpenseActionList}><Button variant="line" onClick={() => { if (window.confirm('이 기록을 삭제할까요?')) remove(r.id) }} aria-label={`${name} 기록 삭제`}>삭제</Button></div>
+                <summary aria-label={`${r.cat} 기록 설정`} title="기록 설정"><LedgerIcon name="more" size={18} /></summary>
+                <div className={styles.fixedExpenseActionList}><Button variant="line" onClick={() => { if (window.confirm('이 기록을 삭제할까요?')) { remove(r.id); showLedgerToast(`${r.cat} 기록을 삭제했어요`) } }} aria-label={`${name} 기록 삭제`}>삭제</Button></div>
               </details>
-            </li>
-          )
-        })}</ul>
-        {!rows.length && <p className={common.empty}>{t.empty}</p>}
-      </Card>
-
-      <Card title={t.formTitle} className={styles.fullForm}>
-        {quickForm(true)}
-        <p className={common.note}>{t.note}</p>
-      </Card>
-    </div>
-  )
+            </LedgerItem>
+          })}</LedgerDay>)}</ul>
+          : <p className={ledger.state}>이 달에는 {t.title} 기록이 없어요. 첫 기록을 남겨 보세요.</p>}
+      </LedgerHistory>
+    </LedgerSplit>
+  </>
 }

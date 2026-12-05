@@ -11,7 +11,7 @@
 
 ### 전세 대출 카드 배치
 
-2026-12-02부터 서버·모의 모드에서 **전세 대출 이자** 카드는 전세 계약의 **월별 고정 지출** 요약 바로 위에 표시됩니다. 서버 모드의 넓은 화면에서는 두 카드를 왼쪽에 쌓고 **고정 지출 기록하기**를 오른쪽에 배치합니다. 좁은 화면에서는 대출 카드, 월별 요약, 기록 폼 순서로 한 열에 배치합니다. [서버 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [모의 화면](../../frontend/src/features/life/components/FixedExpense.tsx#L49) · [대출 저장 경로](home-info.md)
+2026-12-05부터 서버·모의 모드에서 **전세 대출 이자** 카드는 전세 계약일 때 고정 지출 칩 아래, 카테고리 분석(왼쪽 60%) · **고정 지출 기록**(오른쪽 40%) 칸 바로 위에 전체 폭으로 표시됩니다. 좁은 화면(900px 이하)에서는 대출 카드, 카테고리 분석, **＋ 고정 지출 기록** 버튼(누르면 아래에서 올라오는 기록 창), 고정 지출 내역 순서로 한 열에 배치합니다. 조회 월은 가계부 머리의 월 선택(주소 `?month=`)을 따릅니다. 2026-12-02~12-04에는 넓은 화면에서 대출 카드와 월별 요약을 왼쪽에 쌓고 기록 폼을 오른쪽에 두었습니다. [가계부 화면 리디자인](application.md#가계부-화면-2026-12-05-리디자인) · [서버 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [모의 화면](../../frontend/src/features/life/components/FixedExpense.tsx) · [대출 저장 경로](home-info.md)
 
 ### 주거비 중복 등록
 

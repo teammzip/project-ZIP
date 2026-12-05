@@ -1,12 +1,14 @@
 /* 모양은 변수로 바꿀 수 있어요 (기본값 = 예전 회색 알약). 브랜드 화면은 글자 탭 + 밑줄 (styles/surface.module.css) */
 .seg {
   display: inline-flex;
+  width: var(--seg-width, auto);
   gap: var(--seg-gap, 0);
   padding: var(--seg-pad, 3px);
   border-radius: var(--radius-sm);
   background: var(--seg-bg, #f1f2f7);
   max-width: 100%;
   overflow-x: var(--seg-overflow, visible);
+  flex-wrap: var(--seg-row-wrap, nowrap);
   scrollbar-width: none;
 }
 
@@ -15,6 +17,7 @@
 }
 
 .seg button {
+  background: var(--seg-btn-bg, transparent);
   padding: var(--seg-btn-pad, 5px 10px);
   border-radius: var(--seg-btn-radius, 6px);
   font-size: var(--seg-size, 12px);

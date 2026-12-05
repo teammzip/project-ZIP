@@ -1,0 +1,96 @@
+/* 가계부 카테고리 관리 창: 한 줄 = 손잡이 · 이름 · 수정 · 삭제 (끌어서 순서 바꾸기, 2026-12-05) */
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 4px;
+  border: 1px solid #e5e9f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+/* 끄는 동안 다른 줄이 부드럽게 밀려남 (끄는 줄은 손가락을 바로 따라감) */
+.moving {
+  transition: transform 0.15s ease;
+}
+
+.lifted {
+  z-index: 2;
+  border-color: #3071e5;
+  box-shadow: 0 8px 20px rgb(23 36 58 / 0.14);
+  transition: none;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  color: #17243a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grip,
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: #8490a3;
+}
+
+/* 손잡이: 끌기 전용 — 화면 스크롤 대신 끌기로 (터치) */
+.grip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.lifted .grip {
+  cursor: grabbing;
+}
+
+.grip:hover,
+.icon:hover {
+  background: #f4f6fa;
+  color: #17243a;
+}
+
+.danger:hover {
+  background: #fdeeee;
+  color: #ef7777;
+}
+
+.grip:focus-visible,
+.icon:focus-visible {
+  outline: 2px solid #3071e5;
+  outline-offset: 1px;
+}
+
+.grip:disabled,
+.icon:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* 화면 읽기 프로그램 전용 안내 (옮긴 결과) */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

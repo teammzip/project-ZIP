@@ -6,6 +6,7 @@ import { RegionVerifyDialog, useRegionVerify } from '@/features/life'
 import { cx } from '@/lib/cx'
 import common from '@/styles/common.module.css'
 import home from '@/features/life/components/home.module.css'
+import { StatIcon } from '@/features/life/components/StatIcon'
 import { fetchForecast, koreaTime, probabilityText, temperatureText, upcomingHours, weatherDescription } from './api'
 import styles from './WeatherCard.module.css'
 import { useWeatherLocation } from './useWeatherLocation'
@@ -43,7 +44,7 @@ export function WeatherCard() {
 
   return <>
     <button ref={trigger} type="button" className={cx(home.stat, styles.card)} onClick={() => setOpen(true)} aria-label="오늘 날씨 자세히 보기" aria-haspopup="dialog">
-      <span className={home.statLabel}>오늘 날씨</span>
+      <span className={home.statLabel}><StatIcon name="weather" />오늘 날씨</span>
       {region && data ? <>
         <span className={home.statValue}><span aria-hidden="true">{condition.icon}</span> {temperatureText(data.current.temperature_2m)}<small>{condition.text}</small></span>
         <span className={styles.region}>{region}</span>

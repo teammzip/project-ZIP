@@ -17,87 +17,87 @@ vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
   exports: ledgerQueries, require: (name) => name === '@tanstack/react-query' ? { queryOptions } : {},
 })
 
-function setup(search = new URLSearchParams()) {
-  let selection = null, currentMonth = '2026-05', queryOptions, clockZone = 'Asia/Seoul'
-  let resolution = { choice: { timeZone: 'Asia/Seoul', source: 'address' }, resolving: false }
+const summary = {}
+vm.runInNewContext(compile('../src/features/life/ledgerSummary.ts'), { exports: summary, Date })
+
+// 2026-12-05 가계부 리디자인: 고른 달 · 시간대 · 조회 가능 여부는 가계부 머리(LedgerShell)가 내려 줌.
+// 여기서는 그 값을 직접 바꿔 가며 고정 지출 화면이 따르는지 확인 (월 고르기 규칙 자체는 ledger-summary.test.mjs)
+function setup() {
+  const clock = { month: '2026-05', currentMonth: '2026-05', timeZone: 'Asia/Seoul', ready: true, choice: { timeZone: 'Asia/Seoul', source: 'address' }, chosen: [] }
+  let queryOptions
   let result = { data: undefined, isPending: true }, menuOpen = false
   const exports = {}
   const card = ({ title, actions, children }) => React.createElement('section', null, React.createElement('h2', null, title), actions, children)
+  const real = {
+    '../breakdown': '../src/features/life/breakdown.ts',
+    './CategoryBreakdown': '../src/features/life/components/CategoryBreakdown.tsx',
+    './LedgerLayout': '../src/features/life/components/LedgerLayout.tsx',
+  }
   const load = (name) => {
-    if (name === 'react') return { useState: (initial) => initial === false ? [menuOpen, (value) => { menuOpen = value }] : [selection, (value) => { selection = value }] }
-    if (name === 'react-router-dom') return { useSearchParams: () => [search, (value) => { search = value }] }
+    if (name === 'react') return { useState: (initial) => initial === false ? [menuOpen, (value) => { menuOpen = value }] : [typeof initial === 'function' ? initial() : initial, () => {}] }
     if (name === '@tanstack/react-query') return { useQuery: (options) => { queryOptions = options; return { ...result, refetch: () => {} } } }
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: { id: 'a' }, sessionKey: 'test-session' }) }
-    if (name === '@/features/documents/BillDocumentImport') return { BillDocumentImport: () => React.createElement('button', null, '고지서 가져오기') }
+    if (name === '@/features/documents/BillDocumentImport') return { BillDocumentImport: ({ onRegistered }) => React.createElement('button', { onClick: () => onRegistered('2026-03') }, '고지서 가져오기') }
     if (name === '@/features/loan') return { LoanInterestCard: () => React.createElement('p', null, '전세 대출 이자 설정') }
-    if (name === '../useLocalMonth') return { useLocalMonth: () => ({ currentMonth, timeZone: clockZone }) }
-    if (name === '../useBillingTimeZone') return { useBillingTimeZone: () => resolution }
+    if (name === '../ledgerMonth') return { useLedgerMonth: () => ({ ...clock, choose: (month) => clock.chosen.push(month) }) }
+    if (name === '../ledgerSummary') return summary
     if (name === '../monthlyPeriod') return period
     if (name === '../ledgerMemoNavigation') return { returnedMemoDraft: () => undefined }
     if (name === '../ledgerQueries') return ledgerQueries
     if (name === './MonthlyBillEditor') return { MonthlyBillEditor: () => null }
     if (name === './MonthlyBillActions') return { MonthlyBillActions: () => null }
     if (name === './MyInfo') return { LifeInfoForm: () => null }
+    if (name === './LedgerIcons') return { CategoryIcon: () => null, LedgerIcon: () => null }
     if (name === '@/components/ui') return { Card: card, Modal: () => null, Button: ({ children, ...props }) => React.createElement('button', props, children) }
     if (name === '@/lib/apiClient') return { getErrorMessage: () => '조회 실패' }
     if (name === '@/lib/date') return { won: (amount) => amount.toLocaleString('ko-KR') + '원' }
+    if (name === '@/lib/useMediaQuery') return { useMediaQuery: () => false }
+    if (name === '@/lib/cx') return { cx: (...values) => values.filter(Boolean).join(' ') }
     if (name.endsWith('.css')) return { default: {} }
-    // 2026-12-02 가계부 세부내역 (도넛 대신): 실제 모듈을 같은 가짜 의존성으로 불러옴
-    if (name === '../breakdown' || name === './CategoryBreakdown') {
+    if (name in real) {
       const mod = {}
-      vm.runInNewContext(compile(name === '../breakdown' ? '../src/features/life/breakdown.ts' : '../src/features/life/components/CategoryBreakdown.tsx'), { exports: mod, require: load })
+      vm.runInNewContext(compile(real[name]), { exports: mod, Date, require: load })
       return mod
     }
     return require(name)
   }
   vm.runInNewContext(compile('../src/features/life/components/MonthlyFixedExpense.tsx'), { exports, URLSearchParams, require: load })
   const tree = () => exports.MonthlyFixedExpense()
-  const picker = () => {
-    const [, summary] = tree().props.children[0].props.children
-    return summary.props.actions.props.children
+  // LedgerSplit 의 분석 · 폼 · 목록 칸(props)까지 훑어서 행 설정 메뉴를 찾음
+  const find = (node, match) => {
+    if (Array.isArray(node)) return node.map((item) => find(item, match)).find(Boolean)
+    if (!node?.props) return undefined
+    if (match(node)) return node
+    return [node.props.children, node.props.analysis, node.props.form, node.props.before].map((item) => find(item, match)).find(Boolean)
   }
   const rowMenu = () => {
-    const find = (node) => {
-      if (Array.isArray(node)) return node.map(find).find(Boolean)
-      if (!node?.props) return undefined
-      return node.type?.name === 'MonthlyBillMenu' ? node : find(node.props.children)
-    }
-    const menu = find(tree())
+    const menu = find(tree(), (node) => node.type?.name === 'MonthlyBillMenu')
     return menu.type(menu.props)
   }
-  return { picker, tree, rowMenu, options: () => { tree(); return queryOptions }, setMonth: (value) => { currentMonth = value },
-    result: (value) => { result = value }, resolution: (value) => { resolution = value }, zone: (value) => { clockZone = value }, html: () => renderToStaticMarkup(tree()) }
+  return { tree, rowMenu, find, clock, options: () => { tree(); return queryOptions },
+    result: (value) => { result = value }, html: () => renderToStaticMarkup(tree()) }
 }
-test('현재 월을 보고 있으면 새달로 전환하고 과거 선택은 유지한다', () => {
-  const s = setup()
-  assert.equal(s.picker().props.value, '2026-05')
-  assert.equal(s.picker().props.max, '2026-05')
-  s.setMonth('2026-06')
-  assert.equal(s.picker().props.value, '2026-06')
-  s.picker().props.onChange({ target: { value: '2026-04' } })
-  s.setMonth('2026-07')
-  assert.equal(s.picker().props.value, '2026-04')
-  assert.equal(s.options().refetchInterval, false)
-  s.picker().props.onChange({ target: { value: '2026-08' } })
-  assert.equal(s.picker().props.value, '2026-04')
-})
-test('조회는 회원·세션·시간대·월로 구분하고 현재 월은 갱신한다', () => {
+test('조회는 회원·세션·시간대·고른 달로 구분하고 이번 달만 1분마다 갱신한다', () => {
   const s = setup(), key = s.options().queryKey
   assert.equal(key.at(-2), 'Asia/Seoul')
   assert.equal(key.at(-1), '2026-05')
   assert.equal(s.options().refetchInterval, 60000)
   assert.equal(s.options().enabled, true)
-})
-test('월세 알림이 지정한 과거 월을 열고 조회 월을 직접 바꿀 수 있다', () => {
-  const s = setup(new URLSearchParams('month=2026-03'))
+  s.clock.month = '2026-03'
   assert.equal(s.options().queryKey.at(-1), '2026-03')
-  s.picker().props.onChange({ target: { value: '2026-04' } })
-  assert.equal(s.options().queryKey.at(-1), '2026-04')
+  assert.equal(s.options().refetchInterval, false)
+})
+test('고지서를 다른 달로 등록하면 머리의 월 선택을 그 달로 옮긴다', () => {
+  const s = setup()
+  s.result({ data: { timeZone: 'Asia/Seoul', periodFrom: '2026-05-01T00:00:00+09:00', periodThrough: '2026-05-18T00:00:00+09:00', queriedAt: '2026-05-18T00:00:00+09:00', items: [], housingItems: [] } })
+  const importer = s.find(s.tree(), (node) => node.type?.name === 'BillDocumentImport')
+  importer.props.onRegistered('2026-03')
+  assert.deepEqual(s.clock.chosen, ['2026-03'])
 })
 test('고정 지출은 요약 목록과 기록 폼으로 나뉘고 월별 조회라는 화면명을 쓰지 않는다', () => {
   const html = setup().html()
   assert.ok(html.includes('5월 고정 지출'))
-  assert.ok(html.includes('고정 지출 기록하기'))
+  assert.ok(html.includes('고정 지출 기록'))
   assert.ok(!html.includes('고정 지출 월별 조회'))
   assert.ok(!html.includes('type="file"'))
 })
@@ -116,16 +116,13 @@ test('미납·예정을 합계에 포함하고 로딩·실패·빈 목록을 구
 })
 test('우선순위 시간대가 확정되고 월 계산이 맞춰지기 전에는 조회하지 않는다', () => {
   const s = setup()
-  s.resolution({ choice: undefined, resolving: true })
+  s.clock.ready = false
   assert.equal(s.options().enabled, false)
   assert.ok(s.html().includes('등록 주소와 현재 위치의 시간대를 확인'))
-  s.resolution({ choice: { timeZone: 'America/New_York', source: 'location' }, resolving: false })
-  assert.equal(s.options().enabled, false)
-  s.zone('America/New_York')
+  s.clock.ready = true
   assert.equal(s.options().enabled, true)
   assert.ok(s.html().includes('선택한 월을 불러오는 중'))
 })
-
 
 test('서버 계약 항목을 합계에 포함하고 계약 형태와 내 집 정보 안내를 표시한다', () => {
   const s = setup()

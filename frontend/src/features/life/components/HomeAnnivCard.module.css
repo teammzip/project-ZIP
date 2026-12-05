@@ -1,4 +1,4 @@
-/* 홈: 다가오는 기념일 카드 (색 바탕 · 무늬는 요약 카드 .stat .pink 를 그대로 씀) */
+/* 홈: 다가오는 기념일 카드 (흰 카드 · 빨간 점은 요약 카드 .stat .pink 를 그대로 씀) */
 .card {
   gap: 4px;
   text-decoration: none;

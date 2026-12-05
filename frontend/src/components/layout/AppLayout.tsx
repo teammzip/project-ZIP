@@ -125,10 +125,16 @@ function Header({ menuOpen, onToggleMenu, ...profile }: { menuOpen: boolean; onT
   const { badge: unread } = useNotis() // 알림 받기를 끄면 0 (빨간 점과 같은 기준)
   const now = useToday()
   const name = user?.nickname ?? '자취생'
+  // 홈은 "N월 현황" 옆에 알림 동그라미가 있어서 머리줄 종은 숨김 (같은 배지가 두 번 보이지 않게)
+  const onHome = useLocation().pathname === '/'
 
   return (
     <header className={styles.header}>
-      <div>
+      {/* 모바일: 맨 위 줄 왼쪽 로고 (날짜 · 인사는 아래 줄로) */}
+      <NavLink to="/" className={styles.mobLogo} aria-label="ZIP 홈">
+        <img src={logo} alt="ZIP" />
+      </NavLink>
+      <div className={styles.hello}>
         <p className={styles.date}>
           {now.getMonth() + 1}월 {now.getDate()}일 {DOW[now.getDay()]}요일
         </p>
@@ -138,10 +144,10 @@ function Header({ menuOpen, onToggleMenu, ...profile }: { menuOpen: boolean; onT
       </div>
       {/* 모바일: 알림 · 프로필(메뉴) · ☰ 전체 메뉴 */}
       <div className={styles.mobIcons}>
-        <NavLink to="/my/noti" className={({ isActive }) => cx(styles.mobIcon, isActive && styles.mobOn)} aria-label={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'} title="알림">
+        {!onHome && <NavLink to="/my/noti" className={({ isActive }) => cx(styles.mobIcon, isActive && styles.mobOn)} aria-label={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'} title="알림">
           <NavIcon name="bell" size={20} />
           {unread > 0 && <span className={styles.mobCount} aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
-        </NavLink>
+        </NavLink>}
         <ProfileButton {...profile} size={30} className={cx(styles.mobIcon, profile.profileOpen && styles.mobOn)} />
         <button
           type="button"

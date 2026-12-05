@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AmountInput, Button, Card } from '@/components/ui'
+import { AmountInput, Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
@@ -9,15 +9,18 @@ import { saveLedger, deleteLedger, type LedgerKind, type LedgerRow } from '../le
 import { invalidateLedgerIncomeMonths, invalidateLedgerSpendMonths, invalidateSalaryIncome, ledgerIncomeOptions, ledgerSpendOptions, salarySettingsKey } from '../ledgerQueries'
 import { getSalary } from '../salaryApi'
 import type { IncomeType } from '../types'
-import { useBillingTimeZone } from '../useBillingTimeZone'
-import { useLocalMonth } from '../useLocalMonth'
-import { selectedMonth } from '../monthlyPeriod'
+import { useLedgerMonth } from '../ledgerMonth'
+import { groupByDate } from '../ledgerSummary'
+import { showLedgerToast } from '../ledgerToast'
 import { useLedgerCategorySettings } from '../ledgerCategories'
-import { BREAKDOWN_ACCENT, BREAKDOWN_COLORS } from '../breakdown'
+import { BREAKDOWN_COLORS } from '../breakdown'
 import { CategoryBreakdown } from './CategoryBreakdown'
 import { LedgerCategoryDialog } from './LedgerCategoryDialog'
+import { CategoryIcon, LedgerIcon } from './LedgerIcons'
+import { LedgerDay, LedgerHistory, LedgerItem, LedgerPanelHead, LedgerSplit } from './LedgerLayout'
 import common from '@/styles/common.module.css'
 import styles from './life.module.css'
+import ledger from './ledger.module.css'
 import { returnedMemoDraft, openLedgerMemo, clearMemoDraft, discardMemoDraft, rememberLedgerValues } from '../ledgerMemoNavigation'
 
 const incomeSettingsPath = '/my/settings?section=income'
@@ -29,65 +32,64 @@ export function ServerMoneyLog({ kind, incomeType = 'fixed' }: { kind: LedgerKin
 
 function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: IncomeType }) {
   const user = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
-  const { choice, resolving } = useBillingTimeZone()
-  const preferred = choice?.source === 'device' ? undefined : choice?.timeZone
-  const { timeZone, currentMonth } = useLocalMonth(preferred)
-  const ready = !resolving && (!preferred || preferred === timeZone)
+  // 고른 달 · 시간대는 가계부 머리(LedgerShell)가 정함
+  const { month, timeZone, ready, choose } = useLedgerMonth()
   const [resume] = useState(() => returnedMemoDraft(user, kind, kind === 'income' ? incomeType : undefined))
-  const [selection, setSelection] = useState<string | null>(resume?.month ?? null)
-  const month = selectedMonth(selection, currentMonth)
   const title = kind === 'spend' ? '기타 지출' : incomeType === 'fixed' ? '고정 수입' : '기타 수입'
   const query = useQuery(kind === 'spend' ? ledgerSpendOptions(user, sessionKey, month, timeZone, ready)
     : ledgerIncomeOptions(user, sessionKey, incomeType, month, timeZone, ready))
   const rows = query.data ?? []
-  const total = rows.reduce((sum, row) => sum + row.amount, 0)
   const totals = new Map<string, number>()
   rows.forEach((row) => totals.set(row.cat, (totals.get(row.cat) ?? 0) + row.amount))
-  const colors = BREAKDOWN_COLORS
-  const { groups } = [...totals].sort((a, b) => b[1] - a[1]).reduce<{
-    percentage: number
-    groups: { name: string; amount: number; color: string; stop: string }[]
-  }>((previous, [name, amount], index) => {
-    const percentage = previous.percentage + (total ? amount / total * 100 : 0)
-    const color = colors[index % colors.length]
-    return {
-      percentage,
-      groups: [...previous.groups, { name, amount, color, stop: `${color} ${previous.percentage}% ${percentage}%` }],
-    }
-  }, { percentage: 0, groups: [] })
+  const groups = [...totals].sort((a, b) => b[1] - a[1]).map(([name, amount], index) => ({ name, amount, color: BREAKDOWN_COLORS[index % BREAKDOWN_COLORS.length] }))
   const [editing, setEditing] = useState<LedgerRow | undefined>(() => resume?.row as LedgerRow | undefined)
   const [formVersion, setFormVersion] = useState(0)
-  return <div className={common.layout}>
-    <Card title={`${Number(month.slice(5))}월 ${title}`} actions={<label className={styles.monthlyPicker}><input type="month" className={common.select} value={month} max={currentMonth} aria-label="월 선택" onChange={(event) => setSelection(event.target.value || null)} /></label>}>
-      {user && sessionKey && kind === 'income' && incomeType === 'fixed' && <Link to={incomeSettingsPath} className={common.link}>월·연 수입 설정</Link>}
-      {!user || !sessionKey ? <p>로그인 후 조회해 주세요.</p> : !ready || query.isPending ? <p role="status">불러오는 중이에요.</p> : query.isError ? <p role="alert">{getErrorMessage(query.error, '조회하지 못했어요.')} <Button onClick={() => void query.refetch()}>다시 조회</Button></p> : <>
-        {/* 세부내역: 총액 + 분류별 비율 · 막대 (도넛 · 합계 칸 대신, 2026-12-02 시안) */}
-        <CategoryBreakdown label={`${title} 세부내역`} items={groups} accent={kind === 'spend' ? BREAKDOWN_ACCENT.spend : BREAKDOWN_ACCENT.income} meta={rows.length ? `기록 ${rows.length}건` : undefined} />
-        {rows.length > 0 && <h3 className={styles.recordsHead}>기록</h3>}
-        <ul className={styles.fixedExpenseList} aria-label={`선택 월 ${title}`}>{rows.map((row) => {
-          // 월급 줄: 가계부 수정은 그 달 금액 · 메모만(2026-12-05), 다음 달부터 금액은 수입 정보 창(수정 모드)에서
+  // 모바일 기록 창: 메모를 쓰고 돌아왔으면 열린 채로
+  const [sheet, setSheet] = useState(!!resume)
+  const sign = kind === 'income' ? '+' : '−'
+  const typeLabel = kind === 'income' ? '수입' : '지출'
+  const formTitle = `${title} ${editing ? '수정' : '기록'}`
+  const signedIn = !!user && !!sessionKey
+  const state = !signedIn ? <p className={ledger.state}>로그인 후 조회해 주세요.</p>
+    : !ready || query.isPending ? <p className={ledger.state} role="status">불러오는 중이에요.</p>
+      : query.isError ? <p className={ledger.state} role="alert">{getErrorMessage(query.error, '조회하지 못했어요.')} <Button variant="line" onClick={() => void query.refetch()}>다시 조회</Button></p>
+        : null
+  return <LedgerSplit
+    sheetOpen={sheet}
+    onSheetOpenChange={setSheet}
+    analysis={<>
+      <LedgerPanelHead title="카테고리 분석" sub={`${Number(month.slice(5))}월 ${title}`}
+        action={signedIn && kind === 'income' && incomeType === 'fixed' ? <Link to={incomeSettingsPath} className={common.link}>월·연 수입 설정</Link> : undefined} />
+      {state ?? <CategoryBreakdown label={`${title} 카테고리 비중`} items={groups} count={rows.length} />}
+    </>}
+    formTitle={formTitle}
+    form={<>
+      {signedIn && ready && <LedgerForm key={`${user}:${sessionKey}:${kind}:${incomeType}:${timeZone}:${formVersion}`} kind={kind} incomeType={incomeType} timeZone={timeZone} row={editing}
+        onDone={(date) => { if (date) choose(date.slice(0, 7)); setEditing(undefined); setFormVersion((value) => value + 1); setSheet(false) }} />}
+      <p className={ledger.formNote}>{kind === 'spend' ? '정기적인 비용은 고정 지출에 기록해 주세요.' : '수입은 실제로 받은 날짜에 기록해 주세요.'}</p>
+    </>}
+  >
+    {!state && <LedgerHistory count={rows.length}>
+      {rows.length ? <ul className={ledger.days} aria-label={`선택 월 ${title}`}>{groupByDate(rows, (row) => row.date).map((day) =>
+        <LedgerDay key={day.date ?? 'none'} date={day.date} total={day.total} sign={sign}>{day.items.map((row) => {
+          // 월급 줄: 가계부 수정은 그 달 금액 · 메모만(2026-12-05, PR #200), 다음 달부터 금액은 수입 정보 창(수정 모드)에서
           const salaryRow = row.salaryManaged || (row.salaryCategory ?? (kind === 'income' && incomeType === 'fixed' && row.cat === '월급'))
-          return <li key={row.id} className={`${styles.moneyRow} ${styles.fixedExpenseRow}`}>
-          <div className={styles.moneyDate}><b>{Number(row.date.slice(8))}</b><small>{Number(row.date.slice(5, 7))}월</small></div>
-          <div className={styles.moneyInfo}>
-            <span className={`${common.dotChip} ${common.dotChipSmall}`} style={{ '--c': groups.find((group) => group.name === row.cat)?.color } as CSSProperties}>{row.cat}</span>
-            <small>{kind === 'income' ? '수입일' : '지출일'}: {row.date}</small>
-            {/* 2026-12-03: 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶(다음 달부터 금액) */}
-            {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보 설정</Link>}
-          </div><div className={styles.moneyAmt}>{won(row.amount)}</div>
-          <details className={styles.fixedExpenseActions}><summary aria-label={`${row.cat} 기록 설정`} title="기록 설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" /><circle cx="15" cy="17" r="3" /></svg></summary><div className={styles.fixedExpenseActionList}>
-            <Button variant="line" onClick={() => { setEditing(row); setFormVersion((value) => value + 1) }}>수정</Button>
-            <DeleteRecord kind={kind} incomeType={incomeType} row={row} clearsSalary={salaryRow} />
-          </div></details>
-        </li>})}</ul>
-        {!rows.length && <p className={common.empty}>이 달에는 기록이 없어요.</p>}
-      </>}
-    </Card>
-    <Card title={`${title} ${editing ? '수정' : '기록하기'}`}>
-      {!!user && !!sessionKey && ready && <LedgerForm key={`${user}:${sessionKey}:${kind}:${incomeType}:${timeZone}:${formVersion}`} kind={kind} incomeType={incomeType} timeZone={timeZone} row={editing} onDone={(date) => { if (date) setSelection(date.slice(0, 7)); setEditing(undefined); setFormVersion((value) => value + 1) }} />}
-      <p className={common.note}>{kind === 'spend' ? '정기적인 비용은 고정 지출에 기록해 주세요.' : '수입은 실제로 받은 날짜에 기록해 주세요.'}</p>
-    </Card>
-  </div>
+          return <LedgerItem key={row.id} category={row.cat} color={groups.find((group) => group.name === row.cat)?.color}
+            title={row.memoTitle?.trim() || row.memo?.trim() || row.cat} type={typeLabel} date={row.date} amount={row.amount} sign={sign}
+            details={<>
+              {row.memoId && <a href={`/my/memo?id=${encodeURIComponent(row.memoId)}`} className={common.link}>메모 열기</a>}
+              {/* 2026-12-03: 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶(다음 달부터 금액) */}
+              {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보 설정</Link>}
+            </>}>
+            <details className={styles.fixedExpenseActions}><summary aria-label={`${row.cat} 기록 설정`} title="기록 설정"><LedgerIcon name="more" size={18} /></summary><div className={styles.fixedExpenseActionList}>
+              <Button variant="line" onClick={() => { setEditing(row); setFormVersion((value) => value + 1); setSheet(true) }}>수정</Button>
+              <DeleteRecord kind={kind} incomeType={incomeType} row={row} clearsSalary={salaryRow} />
+            </div></details>
+          </LedgerItem>
+        })}</LedgerDay>)}</ul>
+        : <p className={ledger.state}>이 달에는 기록이 없어요. 첫 {title}을 기록해 보세요.</p>}
+    </LedgerHistory>}
+  </LedgerSplit>
 }
 
 function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerKind; incomeType: IncomeType; timeZone: string; row?: LedgerRow; onDone: (date?: string) => void }) {
@@ -120,6 +122,7 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
   // 이미 들어간 월급 줄 수정: 날짜 · 분류는 그대로, 그 달 금액 · 메모만(가장 최근 월급이면 서버가 수입 정보 금액도 맞춤)
   const salaryEdit = !!row && salaryCategory && row.cat === selectedCat && (row.salaryManaged || row.salaryCategory || row.cat === '월급')
   const salaryBlocked = salaryCategory && !salaryEdit && (salary.isPending || salaryRegistered || !!row)
+  const title = kind === 'spend' ? '기타 지출' : incomeType === 'fixed' ? '고정 수입' : '기타 수입'
   return <form className={`${styles.quick} ${styles.quickPanel}`} aria-label="수입·기타 지출 기록" onSubmit={async (event) => {
     event.preventDefault(); if (pending.current || categoriesUnavailable || !selectedCat || salaryBlocked) return
     pending.current = true; setBusy(true); setError('')
@@ -131,18 +134,23 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
       if (kind === 'spend') await invalidateLedgerSpendMonths(client, owner, sessionKey, date, row?.date ?? date)
       else if (salaryCategory) await invalidateSalaryIncome(client, owner, sessionKey)
       else await invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, date, row?.date ?? date)
+      showLedgerToast(`${selectedCat} ${won(Number(amount))} ${row ? '수정했어요' : '기록했어요'}`)
       onDone(date)
-    } catch (cause) { setError(getErrorMessage(cause, '저장하지 못했어요.')) }
+    } catch (cause) {
+      const message = getErrorMessage(cause, '저장하지 못했어요.')
+      setError(message); showLedgerToast(message, 'error')
+    }
     finally { pending.current = false; setBusy(false) }
   }}>
-    <label className={styles.quickAmount}><AmountInput value={amount} onValueChange={setAmount} max={kind === 'income' ? 999999999 : 99999999} placeholder="0" aria-label="금액 (원)" disabled={busy} /><span>원</span></label>
-    <div className={styles.quickCats} role="radiogroup" aria-label="분류">{cats.map((category) => <button type="button" key={category.name} role="radio" aria-checked={selectedCat === category.name} className={`${styles.quickCat} ${selectedCat === category.name ? styles.on : ''}`} disabled={busy || salaryEdit} onClick={() => setCat(category.name)}>{category.name}</button>)}</div>
-    {!salaryEdit && <Button variant="line" disabled={busy} onClick={() => setAdding(true)}>카테고리 관리</Button>}
-    <div className={styles.quickFields}><label className={styles.quickField}><span>날짜</span><input type="date" required value={date} disabled={busy || salaryEdit} onChange={(event) => setDate(event.target.value)} /></label>
+    <label className={styles.quickAmount}><span className={styles.quickLabel}>금액</span><span className={styles.quickAmountRow}><AmountInput value={amount} onValueChange={setAmount} max={kind === 'income' ? 999999999 : 99999999} placeholder="0" aria-label="금액 (원)" disabled={busy} /><span>원</span></span></label>
+    <div className={styles.quickCatHead}><span className={styles.quickLabel}>카테고리</span>
+      {!salaryEdit && <button type="button" className={styles.quickGear} aria-label="카테고리 관리" title="카테고리 관리" disabled={busy} onClick={() => setAdding(true)}><LedgerIcon name="gear" size={18} /></button>}</div>
+    <div className={styles.quickCats} role="radiogroup" aria-label="분류">{cats.map((category) => <button type="button" key={category.name} role="radio" aria-checked={selectedCat === category.name} className={`${styles.quickCat} ${selectedCat === category.name ? styles.on : ''}`} disabled={busy || salaryEdit} onClick={() => setCat(category.name)}><CategoryIcon name={category.name} size={16} />{category.name}</button>)}</div>
+    <div className={styles.quickFields}><label className={styles.quickField}><span>날짜</span><input type="date" className={styles.quickDate} required value={date} disabled={busy || salaryEdit} onChange={(event) => setDate(event.target.value)} /></label>
       <button type="button" className={styles.quickField} disabled={busy} onClick={() => {
         if (!owner) return
-        openLedgerMemo({ key: resume?.key, owner, kind, incomeType: kind === 'income' ? incomeType : undefined, recordId: row?.id, row, month: date.slice(0, 7), label: `${kind === 'spend' ? '기타 지출' : incomeType === 'fixed' ? '고정 수입' : '기타 수입'} · ${date} · ${selectedCat}`, values: { amount, date, cat: selectedCat }, memoId, memoTitle })
-      }}><span>메모 (선택)</span><b>{memoId ? memoTitle?.trim() || '제목 없는 메모' : '메모 작성'}</b></button></div>
+        openLedgerMemo({ key: resume?.key, owner, kind, incomeType: kind === 'income' ? incomeType : undefined, recordId: row?.id, row, month: date.slice(0, 7), label: `${title} · ${date} · ${selectedCat}`, values: { amount, date, cat: selectedCat }, memoId, memoTitle })
+      }}><span>메모 (선택)</span><b className={styles.quickAdd}>{memoId ? memoTitle?.trim() || '제목 없는 메모' : '메모 작성'}</b></button></div>
     {salaryEdit ? <p className={common.note}>가장 최근 월급이면 <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보</Link> 금액도 같이 바뀌어요. 지난 달 월급은 그 달만 바뀌어요.</p>
       : salaryCategory && <p className={common.note}>{salary.isPending ? '수입 정보를 확인하는 중이에요.' : salaryRegistered || row
       ? <>월급은 <Link to={incomeSettingsPath} className={common.link}>마이페이지 수입 정보</Link>에서 관리해 주세요.</>
@@ -152,7 +160,7 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
       try { if (resume) await discardMemoDraft(resume); onDone() }
       catch (cause) { setError(getErrorMessage(cause, '메모를 정리하지 못했어요. 다시 시도해 주세요.')) }
     }}>취소</Button>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert" className={common.formError}>{error}</p>}
     {adding && <LedgerCategoryDialog scope={scope} onClose={() => setAdding(false)} onAdded={setCat} onRenamed={(oldName, newName) => { if (selectedCat === oldName) setCat(newName) }} />}
   </form>
 }
@@ -171,8 +179,12 @@ function DeleteRecord({ kind, incomeType, row, clearsSalary }: { kind: LedgerKin
           : invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, row.date),
         ...(clearsSalary ? [client.invalidateQueries({ queryKey: salarySettingsKey(owner, sessionKey), exact: true })] : []),
       ])
+      showLedgerToast(`${row.cat} 기록을 삭제했어요`)
     }
-    catch (cause) { setError(getErrorMessage(cause, '삭제하지 못했어요.')) }
+    catch (cause) {
+      const message = getErrorMessage(cause, '삭제하지 못했어요.')
+      setError(message); showLedgerToast(message, 'error')
+    }
     finally { pending.current = false; setBusy(false) }
   }}>기록 삭제</Button>{error && <p role="alert">{error}</p>}</div>
 }

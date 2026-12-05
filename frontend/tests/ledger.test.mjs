@@ -72,7 +72,14 @@ test('기타 지출 날짜를 옮기면 해당 회원·세션에서 이동 전�
 })
 
 function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, client, ledgerApi, category = '식비' } = {}) {
-  const exports = {}, options = [], buttons = [], navigations = [], submits = []
+  const exports = {}, options = [], buttons = [], navigations = [], submits = [], toasts = [], chosen = []
+  // 실제 모듈을 같은 가짜 의존성으로 불러옴 (분석 · 날짜별 목록 · 화면 배치)
+  const real = {
+    '../breakdown': '../src/features/life/breakdown.ts',
+    './CategoryBreakdown': '../src/features/life/components/CategoryBreakdown.tsx',
+    '../ledgerSummary': '../src/features/life/ledgerSummary.ts',
+    './LedgerLayout': '../src/features/life/components/LedgerLayout.tsx',
+  }
   const track = (create) => (type, props, key) => {
     if (type === 'form' && props.onSubmit) submits.push(props.onSubmit)
     return create(type, props, key)
@@ -90,9 +97,12 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
       useQueryClient: () => client ?? { invalidateQueries() {} },
     }
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: user ? { id: user } : null, sessionKey: user ? 'session' : null }) }
-    if (name === '../useBillingTimeZone') return { useBillingTimeZone: () => ({ choice: { source: 'address', timeZone: 'Asia/Seoul' }, resolving: false }) }
-    if (name === '../useLocalMonth') return { useLocalMonth: () => ({ currentMonth: '2026-11', timeZone: 'Asia/Seoul' }) }
-    if (name === '../monthlyPeriod') return { selectedMonth: (_, month) => month }
+    // 2026-12-05 가계부 리디자인: 고른 달 · 시간대는 가계부 머리(LedgerShell)가 내려 줌
+    if (name === '../ledgerMonth') return { useLedgerMonth: () => ({ month: '2026-11', currentMonth: '2026-11', timeZone: 'Asia/Seoul', ready: true, choose: (month) => chosen.push(month) }) }
+    if (name === '../ledgerToast') return { showLedgerToast: (text, tone = 'success') => toasts.push({ text, tone }) }
+    if (name === './LedgerIcons') return { CategoryIcon: () => null, LedgerIcon: () => null }
+    if (name === '@/lib/useMediaQuery') return { useMediaQuery: () => false }
+    if (name === '@/lib/cx') return { cx: (...values) => values.filter(Boolean).join(' ') }
     if (name === '../ledgerCategories') return { useLedgerCategorySettings: () => ({ categories: [{ name: category }], loading: false, failed: false }) }
     if (name === './LedgerCategoryDialog') return { LedgerCategoryDialog: () => null }
     if (name === '../ledgerApi') return ledgerApi ?? {}
@@ -112,15 +122,15 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
     if (name === '@/lib/apiClient') return { getErrorMessage: () => '조회 실패' }
     if (name.endsWith('.css')) return { default: {} }
     // 2026-12-02 가계부 세부내역 (도넛 대신): 실제 모듈을 같은 가짜 의존성으로 불러옴
-    if (name === '../breakdown' || name === './CategoryBreakdown') {
+    if (name in real) {
       const mod = {}
-      vm.runInNewContext(compile(name === '../breakdown' ? '../src/features/life/breakdown.ts' : '../src/features/life/components/CategoryBreakdown.tsx'), { exports: mod, require: load })
+      vm.runInNewContext(compile(real[name]), { exports: mod, Date, require: load })
       return mod
     }
     return require(name)
   }
   vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, window: { confirm: () => true }, require: load })
-  return { html: () => renderToStaticMarkup(exports.ServerMoneyLog({ kind, incomeType })), options, buttons, navigations, submits }
+  return { html: () => renderToStaticMarkup(exports.ServerMoneyLog({ kind, incomeType })), options, buttons, navigations, submits, toasts, chosen }
 }
 
 test('서버 월별 기록의 합계·설정 메뉴와 입력 폼을 표시한다', () => {
@@ -131,6 +141,11 @@ test('서버 월별 기록의 합계·설정 메뉴와 입력 폼을 표시한�
   assert.match(html, /기록 설정/)
   assert.match(html, /수정/)
   assert.match(html, /기록 삭제/)
+  // 2026-12-05: 날짜별 묶음 머리 · 메모를 이름으로 · 지출은 − 금액
+  assert.match(html, /11월 19일 목요일/)
+  assert.match(html, />점심</)
+  assert.match(html, /−1200원/)
+  assert.match(html, /카테고리 관리/)
   assert.deepEqual(Array.from(ui.options[0].queryKey), ['ledger', '1', 'session', 'spend', '2026-11', 'Asia/Seoul'])
 })
 
@@ -202,6 +217,8 @@ test('다른 달로 수입을 옮기면 같은 세션의 해당 유형·두 달�
     assert.equal(saves.length, 1)
     assert.equal(saves[0][2].incomeType, 'other')
     assert.equal(saves[0][3], row.id)
+    // 저장한 날짜의 달로 머리의 월 선택을 옮김
+    assert.deepEqual(ui.chosen, ['2026-01'])
     assert.deepEqual(new Set(requests.map((key) => JSON.stringify(key))), new Set(affected.map((key) => JSON.stringify(key))))
     assert.equal(requests.length, affected.length)
     assert.equal(client.getQueryState(inactive).isInvalidated, true)
@@ -244,6 +261,7 @@ test('일반 수입을 등록하거나 삭제하면 그 달과 합계만 무효�
         if (remove) assert.deepEqual(calls[0], ['income', row.id])
         else assert.equal(calls[0][3], undefined)
         for (const key of affected) assert.equal(client.getQueryState(key).isInvalidated, !fails)
+        assert.equal(ui.toasts.at(-1)?.tone, fails ? 'error' : 'success')
         for (const key of unaffected) assert.equal(client.getQueryState(key).isInvalidated, false)
       } finally { client.clear() }
     }
