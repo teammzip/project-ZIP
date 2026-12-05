@@ -54,13 +54,19 @@
 
 계약에서 생긴 관리비의 등록·해지와 미납 기록 갱신은 고정 지출 모듈에서 처리합니다. 활성 계약 관리비 행의 수정 진입점, 적용 순서와 납부 이력 보존 기준은 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)를 참고하세요.
 
-월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L741) · [Bill 스키마](../../backend/openapi.yaml#L2716) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
+월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L728) · [Bill 스키마](../../backend/openapi.yaml#L2725) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
 화면은 현재 월의 목록을 1분마다 다시 받습니다. 2026-11-29부터 항목들의 연결 메모(`memoId`·`memoTitle`)는 `memoReferences`로 한 번에 읽습니다. 자동 등록은 저장된 시간대가 같으면 `home_contracts.billing_time_zone`을 다시 쓰지 않습니다. [메모 일괄 조회 · 시간대 저장](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [남은 성능 개선](project-status.md#구현해야-될-부분)
 
+### 납부·해지 요청 DTO
+
+2026-12-05 적용. `BillSettlementRequest.Payment`는 `paid` 한 필드만 받고, 실제 JSON 불리언 `true`와 `false`를 검증합니다. `BillSettlementRequest.Termination`은 `effectiveDate` 한 필드만 받고, `YYYY-MM-DD`로 표기한 실제 날짜를 검증합니다. 생략, `null`, 추가 필드와 타입이 다른 값은 `400`입니다. 해지일 생략과 명시적 `null`은 기존과 같이 각각 필수 필드 오류와 날짜 형식 오류로 응답합니다. 성공하면 두 API 모두 본문 없이 `204`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillSettlementRequest.java) · [OpenAPI](../../backend/openapi.yaml#L789) · [프론트 API](../../frontend/API.md#고정-지출-납부--해지-2026-11-19)
+
+컨트롤러는 검증한 `boolean`·`LocalDate`를 서비스에 넘깁니다. 요청 시간대의 미래 월 납부 제한과 오늘부터 가능한 해지일 조건, 회원·세션 확인, 반복 납부·해지, 월세 알림 정리는 서비스에서 처리합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [HTTP 계약 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java)
+
 ### 재조회에서 자동 등록 호출 줄이기
 
-2026-12-04 적용. 홈·가계부·내 정보의 공통 조회는 먼저 `GET /api/bills/monthly`를 요청합니다. 서버는 목록을 만드는 데 이미 읽은 계약·시간대·월별 기록을 바탕으로 `autoRegistrationRequired`를 반환합니다. 자동 등록할 월세·별도 관리비·전세 대출 이자가 있거나 이번 달의 계약 시간대를 저장해야 하면 `true`입니다. 수동 기록이 같은 비용을 대신하거나 월별 계약 관리비가 삭제 표시된 경우에는 그 비용을 다시 만들지 않습니다. [월별 조회 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [OpenAPI](../../backend/openapi.yaml#L741) · [프론트 API](../../frontend/API.md#계약-고정-지출-자동-등록)
+2026-12-04 적용. 홈·가계부·내 정보의 공통 조회는 먼저 `GET /api/bills/monthly`를 요청합니다. 서버는 목록을 만드는 데 이미 읽은 계약·시간대·월별 기록을 바탕으로 `autoRegistrationRequired`를 반환합니다. 자동 등록할 월세·별도 관리비·전세 대출 이자가 있거나 이번 달의 계약 시간대를 저장해야 하면 `true`입니다. 수동 기록이 같은 비용을 대신하거나 월별 계약 관리비가 삭제 표시된 경우에는 그 비용을 다시 만들지 않습니다. [월별 조회 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [OpenAPI](../../backend/openapi.yaml#L728) · [프론트 API](../../frontend/API.md#계약-고정-지출-자동-등록)
 
 값이 `false`면 GET 한 번으로 끝납니다. `true`이거나 구버전 서버에서 필드가 빠지면 같은 월·시간대로 자동 등록 POST를 보내고 성공 후 목록을 다시 GET합니다. POST는 회원 잠금 안에서 등록 조건을 다시 확인합니다. POST가 실패하면 조회 오류로 처리하며 다음 조회에서 필요 여부를 다시 확인합니다. 따라서 실행할 일이 있는 조회는 종전 2건에서 3건, 평소 재조회는 2건에서 1건으로 바뀝니다. 월 예산과 수기 신고서는 읽기 전용 조회를 사용합니다. [프론트 요청](../../frontend/src/features/life/billsApi.ts) · [요청 순서 테스트](../../frontend/tests/contract-auto-register.test.mjs) · [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java)
 
@@ -84,7 +90,7 @@
 
 2026-12-02 적용. `POST /api/bills/monthly`는 `MonthlyBillRequest.Create`로 `tag`, `amount`, `dueDate`와 선택 `name`, `memo`, `memoId`를 받습니다. 이름을 생략하면 분류를 사용합니다. `PATCH /api/bills/monthly/{id}`는 `MonthlyBillRequest.Update`로 `amount`, `dueDate`와 선택 `memo`, `memoId`를 받습니다. 두 요청은 정의되지 않은 필드를 거부하고 검증한 `MonthlyCreate` 또는 `MonthlyDetails`를 서비스에 전달합니다. 가계부와 AI 대화의 사진 고지서 확정도 같은 등록 검증을 거칩니다. [월별 API](../../backend/src/main/java/com/zip/backend/bills/BillController.java) · [HTTP 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/MonthlyBillRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [사진 고지서](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
 
-금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [요청 스키마](../../backend/openapi.yaml#L2736) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [요청 스키마](../../backend/openapi.yaml#L2745) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
 ## 가계부에서 고지서 등록
 

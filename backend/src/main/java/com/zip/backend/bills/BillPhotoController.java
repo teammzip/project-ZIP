@@ -1,5 +1,6 @@
 package com.zip.backend.bills;
 
+import com.zip.backend.ai.AiCardData;
 import com.zip.backend.ai.AiService;
 import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthRepository;
@@ -122,7 +123,7 @@ public class BillPhotoController {
             }
             String answer=decision.register()?"확인하신 고지서를 가계부 고정 지출에 등록했어요.":"가계부에 등록하지 않았어요.";
             var exchange=ai.record(user,conversationId,decision.register()?"가계부에 등록해 주세요.":"등록하지 않을게요.",answer,
-                bill==null?null:new AiService.CardInput("LINK",Map.of("to","/my/budget/expense","bill",bill)));
+                bill==null?null:new AiCardData.RegisteredBillLink(bill));
             long replyId = Long.parseLong(exchange.reply().id());
             inputJson.put("decisionReplyId", replyId);
             jdbc.update("UPDATE bill_photo_drafts SET state=?, input_json=? WHERE id=?", decidedState, json.writeValueAsString(inputJson), draftId);

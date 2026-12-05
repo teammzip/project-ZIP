@@ -62,6 +62,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 첫 월급을 가계부에 등록하거나 내 정보에서 월급 설정을 저장하면 자동 등록의 영향을 반영하기 위해 같은 회원·세션의 고정 수입 목록, 수입 합계, 월급 설정을 갱신합니다. 가계부에서 월급을 삭제하면 삭제 월과 해당 월을 포함하는 합계 및 월급 설정을 갱신합니다. 월급 연동이 변해도 기타 수입 목록과 지출 조회는 갱신 대상에서 빠집니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
+가계부의 고정 지출 탭에서 납부하거나 해지할 때는 [월별 고정 지출의 전용 요청](fixed-expenses.md#납부해지-요청-dto)을 사용합니다.
+
 ### 가계부·월급 등록의 생성 키
 
 2026-11-28 적용. 가계부 수입·기타 지출과 자동 월급의 신규 행은 `LedgerInsert`에서 JDBC `GeneratedKeyHolder`로 방금 삽입한 `AUTO_INCREMENT` ID를 받습니다. 가계부는 이 ID로 메모와 첫 수동 월급을 연결하며, 월급 자동 등록은 새 수입 행의 ID를 `salary_records.income_id`에 저장합니다. 새 행당 `SELECT MAX(id)` 조회가 한 번 줄어듭니다. [생성 키 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerInsert.java) · [가계부 신규 등록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L159) · [월급 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L164)

@@ -30,6 +30,10 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-05
+- Codex — AI 대화 카드의 저장 요청을 종류별 DTO로 검증하고 이전 대화의 카드와 고지서 등록 결과 복원을 보완했습니다. [카드 저장 계약](wiki/topics/service-integrations.md#ai-대화-카드-저장-요청-dto)
+- Codex — 내 개인 정보 수정에 요청 DTO를 적용하고 생년월일 삭제 요청을 OpenAPI와 프론트 타입에 명시했습니다 (검증: 관련 H2 55개 · 프론트 12개). [개인 정보 수정 계약](wiki/topics/application.md#내-개인-정보-수정-요청-dto)
+- Codex — 관리자 요약 통계에 응답 DTO를 적용하고 SQL 열 이름으로 집계값을 연결했습니다 (검증: 관련 H2 62개 · 프론트 4개). [관리자 요약 통계 계약](wiki/topics/community-operations.md#관리자-요약-통계-응답-dto)
+- Codex — 고정 지출 납부·해지 요청을 DTO로 검증하고 서비스에 납부 여부와 해지 날짜를 전달합니다 (검증: 관련 H2 74개 · 프론트 30개). [납부·해지 API 계약](wiki/topics/fixed-expenses.md#납부해지-요청-dto)
 - Codex — 내 정보 응답에 쓰는 DB 조회를 8~9회에서 2회로 줄이고, 로그인·가입·회원 수정·첫 주거 설문 완료에 같은 조회를 적용했습니다. [회원 응답 조회 최적화](wiki/topics/application.md#회원-응답-조회-최적화)
 - Codex — 선택 월 고정 지출을 삭제할 때 연결 메모를 함께 지우고, 고지서 등록 실패 후 같은 사진이나 확인 요청을 다시 사용할 수 있게 했습니다. [월별 삭제](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신) · [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
 

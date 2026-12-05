@@ -5,12 +5,11 @@ import com.zip.backend.common.ApiException;
 import com.zip.backend.notification.NotificationService;
 import java.sql.Timestamp;
 import java.time.*;
-import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Payment status only: never changes amounts, deadlines or contract terms. */
+/** Monthly payment status and scheduled termination of general fixed expenses. */
 @Service
 public class BillSettlementService {
     private final JdbcTemplate jdbc;
@@ -33,10 +32,8 @@ public class BillSettlementService {
         return month;
     }
     @Transactional
-    public void payment(long user,long session,String id,String value,String zone,Map<String,Object> body) {
-        if(!body.keySet().equals(java.util.Set.of("paid")) || !(body.get("paid") instanceof Boolean)) throw BillInput.bad("납부 여부 paid만 보내 주세요.");
+    public void payment(long user, long session, String id, String value, String zone, boolean paid) {
         var month=month(value,zone); lock(user,session);
-        boolean paid=(Boolean)body.get("paid");
         var at=Timestamp.from(clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         int count;
         if(id.equals("rent:"+month)) {
@@ -81,9 +78,7 @@ public class BillSettlementService {
     }
 
     @Transactional
-    public void terminate(long user,long session,long id,String zone,Map<String,Object> body) {
-        if(!body.keySet().equals(java.util.Set.of("effectiveDate"))) throw BillInput.bad("해지 적용일을 입력해 주세요.");
-        var date=BillInput.dueDate(body.get("effectiveDate"));
+    public void terminate(long user, long session, long id, String zone, LocalDate date) {
         LocalDate today;
         try { today=LocalDate.now(clock.withZone(ZoneId.of(zone))); }
         catch(DateTimeException | NullPointerException e) { throw BillInput.bad("올바른 지역 시간대를 보내 주세요."); }

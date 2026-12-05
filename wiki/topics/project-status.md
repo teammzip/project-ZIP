@@ -65,6 +65,8 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 동네·날씨 연동의 출시 조건은 [외부 API의 운영 조건](service-integrations.md#외부-api의-운영-조건)에서 확인합니다.
 
+2026-12-05 GitHub `dev`(`5b5ac11`)에는 DTO·Jira 문서 커밋이 병합되어 있습니다. `backend`의 `1fcb90f`에는 [회원 응답 조회](application.md#회원-응답-조회-최적화)와 고정 지출 갱신·고지서 재시도 변경이 있습니다. 실행 경로를 다시 확인한 [후속 DTO](application.md#후속-dto-후보)와 [최적화 후보](application.md#dto와-별도로-검토할-최적화)는 검토 상태입니다. [브랜치 비교](https://github.com/teammzip/project-ZIP/compare/5b5ac11...1fcb90f)
+
 DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능에-적용할-계획), [마이그레이션 이력 관리](database.md#마이그레이션-정합성-점검), [프론트 조회 캐시](application.md#서버-데이터와-브라우저-저장), [백엔드 조회·동기화 비용](application.md#dto와-별도로-검토할-최적화)을 참고합니다.
 
 ### 백엔드 운영 감시 적용 순서
@@ -76,6 +78,14 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 - 팀 스테이징 실제 배포·복원 리허설에서 내부 수집 경로를 연결하고 DB 장애와 복구 시 경보 발생·해제를 확인합니다. [관리 HTTP 통합 테스트](../../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java) · [Jira 출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10001)
 
 ## 검증된 부분
+
+2026-12-05 [내 개인 정보 수정 요청 DTO](application.md#내-개인-정보-수정-요청-dto)의 HTTP 계약 테스트 6개가 적용 전후에 통과했습니다. 적용 후 관련 H2 테스트 55개와 프론트 테스트 12개, 프론트 타입 검사와 OpenAPI 대조가 통과했습니다. 누락·명시적 `null`·다른 JSON 타입 거절, 빈 문자열로 생년월일을 지운 뒤 공통 회원 응답의 `null`, 최초 주거 설문 날짜 보존을 확인했습니다. [개인 정보 HTTP 테스트](../../backend/src/test/java/com/zip/backend/ProfileInfoTests.java) · [프론트 요청 테스트](../../frontend/tests/profile-info.test.mjs)
+
+2026-12-05 [AI 대화 카드 저장 요청 DTO](service-integrations.md#ai-대화-카드-저장-요청-dto) 적용 전 H2 테스트 42개, 적용 후 관련 H2 테스트 48개와 프론트 AI 테스트 37개가 통과했습니다. 올바른 카드 저장·조회, 잘못된 카드의 두 메시지 미저장, 이전 카드 읽기, 고지서 등록·재시도 응답, 프론트 복원을 확인했습니다. [AI HTTP 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [프론트 대화 복원 테스트](../../frontend/tests/ai-conversation-history.test.mjs)
+
+2026-12-05 [관리자 요약 통계 응답 DTO](community-operations.md#관리자-요약-통계-응답-dto)에서 기존 HTTP 응답과 DTO가 반환하는 여섯 집계값을 대조했습니다. `0` 응답, 활성 정지 회원 중복 제외, 만료·해제된 정지의 누적 집계, 게시글·댓글의 상태 필터를 고정하는 테스트를 추가했습니다. 통계 계약 테스트가 적용 전후 모두 통과했습니다. 적용 후 관리자·인증·알림 관련 H2 테스트 62개, 프론트 관련 테스트 4개와 타입 검사, OpenAPI 계약 대조가 통과했습니다. [통계 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java#L149) · [OpenAPI](../../backend/openapi.yaml#L1746)
+
+2026-12-05 [고정 지출 납부·해지 요청 DTO](fixed-expenses.md#납부해지-요청-dto) 적용 전후에 실제 HTTP 요청을 사용하는 MockMvc 테스트 3개가 통과했습니다. 적용 후 입력 오류·월별 지출·동시 납부·월세 알림 등 관련 H2 테스트 74개와 프론트 테스트 30개가 통과했습니다. OpenAPI의 두 요청 스키마 참조를 풀어 기존 경로, 응답과 다른 기능의 계약을 대조했습니다. [HTTP 계약 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java) · [월별 갱신 테스트](../../frontend/tests/monthly-bill-actions.test.mjs)
 
 2026-12-05 [회원 응답 조회 최적화](application.md#회원-응답-조회-최적화)를 적용했습니다. 백엔드 `test` 440개가 통과했고 환경 설정이 필요한 실제 OCR 테스트 1개는 건너뛰었습니다. 미확인 경고가 여러 건일 때도 응답용 SQL은 2회였습니다. 격리 MySQL 9.6의 새 스키마와 합성 회원으로 로그인 잠금 SQL, 통합 조회의 회원 한 행·선택 필드·동의 시각·제재 횟수, 주소 변경 시 같은 구의 인증 보존과 다른 구의 초기화를 확인했습니다. [회원 응답 통합 테스트](../../backend/src/test/java/com/zip/backend/AuthIntegrationTests.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
 

@@ -146,6 +146,43 @@ class ModerationIntegrationTests {
             .andExpect(content().json("[]", JsonCompareMode.STRICT));
     }
 
+    @Test void statsReturnsSixCountsWithExistingAggregationRules() throws Exception {
+        call(admin, get("/api/admin/stats"), null).andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"members":2,"suspended":0,"totalBans":0,"totalWarns":0,"posts":0,"comments":0}
+                """, JsonCompareMode.STRICT));
+
+        Instant now = Instant.now();
+        Timestamp past = Timestamp.from(now.minusSeconds(7200));
+        Timestamp ended = Timestamp.from(now.minusSeconds(3600));
+        Timestamp future = Timestamp.from(now.plusSeconds(7200));
+        Timestamp later = Timestamp.from(now.plusSeconds(14400));
+        jdbc.update("""
+            INSERT INTO user_sanctions (user_id, sanction_type, starts_at, ends_at, revoked_at) VALUES
+                (1, 'SUSPEND', ?, ?, NULL), (1, 'BAN', ?, NULL, NULL),
+                (2, 'SUSPEND', ?, ?, NULL), (2, 'BAN', ?, NULL, ?), (2, 'SUSPEND', ?, ?, NULL),
+                (1, 'WARNING', ?, NULL, NULL), (2, 'WARNING', ?, NULL, NULL), (2, 'WARNING', ?, NULL, NULL)
+            """, past, future, past, past, ended, past, ended, future, later, past, past, past);
+        jdbc.update("""
+            INSERT INTO posts (id, user_id, region_id, category, title, body, status) VALUES
+                (101, 1, 1, 'TALK', '글 1', '내용', 'VISIBLE'), (102, 2, 1, 'TALK', '글 2', '내용', 'VISIBLE'),
+                (103, 9, 1, 'TALK', '글 3', '내용', 'VISIBLE'), (104, 2, 1, 'TALK', '글 4', '내용', 'VISIBLE'),
+                (105, 1, 1, 'TALK', '글 5', '내용', 'HIDDEN'), (106, 2, 1, 'TALK', '글 6', '내용', 'DELETED')
+            """);
+        jdbc.update("""
+            INSERT INTO comments (post_id, user_id, body, status) VALUES
+                (101, 1, '댓글 1', 'VISIBLE'), (101, 2, '댓글 2', 'VISIBLE'), (102, 2, '댓글 3', 'VISIBLE'),
+                (102, 9, '댓글 4', 'VISIBLE'), (103, 1, '댓글 5', 'VISIBLE'), (104, 1, '댓글 6', 'VISIBLE'),
+                (101, 2, '댓글 7', 'HIDDEN'), (101, 1, '댓글 8', 'DELETED')
+            """);
+        jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES (2, 'POST', 101, 'SPAM')");
+
+        call(admin, get("/api/admin/stats"), null).andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"members":2,"suspended":1,"totalBans":5,"totalWarns":3,"posts":4,"comments":6}
+                """, JsonCompareMode.STRICT));
+    }
+
     @Test void warningIsShownOnceThenMarkedSeen() throws Exception {
         call(admin, post("/api/admin/members/1/sanctions"), "{\"type\":\"WARNING\",\"reason\":\"욕설\"}").andExpect(status().isOk())
             .andExpect(jsonPath("$.warns").value(1)).andExpect(jsonPath("$.status").value("ACTIVE"));

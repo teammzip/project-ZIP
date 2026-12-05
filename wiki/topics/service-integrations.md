@@ -34,6 +34,14 @@ DTO 적용 전후에 H2의 AI 대화·월별 고정 지출 통합 테스트 31�
 
 OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1239) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
+## AI 대화 카드 저장 요청 DTO
+
+2026-12-05에 `POST /api/ai/conversations/{id}/exchanges`의 카드 데이터를 종류별 `AiCardData`로 변환하도록 바꿨습니다. 지출 요약은 월·합계·고정 지출·분류별 목록·가장 큰 기타 지출을 확인합니다. 전월 지출과 수입은 선택이며 가장 큰 기타 지출이 없으면 `top: null`을 보냅니다. 링크는 AI 주제 추천, 주변 장소 검색, 앱 바로가기의 주소와 각 입력을 확인합니다. [서버 입력 DTO](../../backend/src/main/java/com/zip/backend/ai/AiExchangeRequest.java) · [API 계약](../../frontend/API.md#8-ai-)
+
+카드 생략이나 `card: null`은 카드 없이 질문과 답변을 저장합니다. 형식이 잘못됐거나 데이터 JSON 문자열이 4000자를 넘으면 `400`으로 두 메시지를 모두 거절합니다. 고지서 등록 성공의 `bill` 링크는 등록 결정에서만 생성합니다. 홈 대화와 AI 화면의 현재 카드 요청 형식을 유지합니다. [카드 데이터 타입](../../backend/src/main/java/com/zip/backend/ai/AiCardData.java) · [저장 트랜잭션](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [고지서 응답](#ai-대화-고지서-응답-dto)
+
+메시지를 읽을 때는 저장소의 카드 JSON을 그대로 반환합니다. 화면은 예전 지출 요약에 고정 지출 금액이 없으면 비율을 표시하지 않고, 월·합계·항목을 해석할 수 없으면 답변 텍스트를 보여 줍니다. 가계부 바로가기에 등록된 고지서 ID가 있을 때만 고지서 등록 결과로 복원합니다. [프론트 저장·복원](../../frontend/src/features/ai/api.ts) · [지출 요약 표시](../../frontend/src/features/ai/components/BudgetSummaryCard.tsx)
+
 ## AI 사진 대화
 
 2026-11-29에 AI 화면의 일반 사진을 글 없이도 보낼 수 있게 바꿨습니다. `POST /api/ai/conversations/{id}/messages`의 multipart는 2MB 이하 JPG·PNG `photo` 한 장과 선택 `text`·`topic`을 받습니다. Gemini에는 같은 대화방의 최근 메시지 최대 12개와 현재 사진을 보냅니다. 사진만 보냈을 때 관련 대화가 있으면 그 맥락을 참고하고, 새 대화라면 사진에서 확인할 수 있는 내용을 설명하도록 요청합니다. JSON 요청에는 기존대로 질문 텍스트가 필요합니다. [화면](../../frontend/src/features/ai/components/AiChat.tsx) · [사용 방법](../../frontend/src/features/ai/usageGuide.ts) · [프론트 요청](../../frontend/src/features/ai/api.ts) · [서버 요청](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [메시지 요청 OpenAPI](../../backend/openapi.yaml#L1263) · [Gemini 이미지 입력](https://aistudio.google.com/docs/image-understanding)
@@ -57,6 +65,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 2026-11-30 `7624758`을 기준으로 AI 대화의 고지서 인식·등록 결정 응답을 `BillPhotoResponse`와 `BillPhotoResponse.Decision`으로 정의했습니다. 인식 응답의 `draftId`는 UUID 문자열이며, `Preview`는 항목명·분류·원 단위 정수·납부 기한 문자열을 담습니다. `reply`는 공통 `AiMessageResponse`를 사용합니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드에 등록된 고정 지출과 링크를 보내며, 취소는 `registered: false`를 보내고 카드를 생략합니다. 프론트 확인 화면은 `reply.text`를 표시합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoResponse.java) · [프론트 타입](../../frontend/src/features/ai/api.ts) · [응답 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
 미리보기용 4개 추출값은 기존 `input_json` 형식으로 검증·저장합니다. 등록 결정은 초안과 세션의 소유자를 확인한 트랜잭션 안에서 등록 또는 취소를 처리합니다. [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [계약 검증](project-status.md#검증된-부분)
+
+고지서가 등록된 뒤 사용자가 납부하거나 해지하는 동작은 [월별 고정 지출의 전용 요청](fixed-expenses.md#납부해지-요청-dto)으로 처리합니다.
 
 ### 문서 처리 자동화 적용 검토
 

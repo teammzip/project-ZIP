@@ -3,7 +3,6 @@ package com.zip.backend.ai;
 import com.zip.backend.documents.DocumentPhoto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.util.List;
@@ -21,10 +20,6 @@ public class AiController {
     public record CreateRequest(@NotBlank @Size(max = 20) String entryPoint, @Size(max = 20) String topic) {}
 
     public record AskRequest(@NotBlank @Size(max = 2000) String text, @Size(max = 20) String topic) {}
-
-    public record Card(@NotBlank @Size(max = 20) String type, @NotNull Map<String, Object> data) {}
-
-    public record RecordRequest(@NotBlank @Size(max = 2000) String text, @NotBlank @Size(max = 4000) String reply, @Valid Card card) {}
 
     private final AiService ai;
 
@@ -63,8 +58,8 @@ public class AiController {
 
     /** Save an exchange the app answered itself (fixed topics, spend summary card, demo answer). */
     @PostMapping("/api/ai/conversations/{id}/exchanges")
-    public AiMessageResponse.Exchange record(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody RecordRequest request) {
-        var card = request.card() == null ? null : new AiService.CardInput(request.card().type(), request.card().data());
+    public AiMessageResponse.Exchange record(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody AiExchangeRequest request) {
+        var card = request.card() == null ? null : request.card().validatedData();
         return ai.record(userId(jwt), id, request.text(), request.reply(), card);
     }
 

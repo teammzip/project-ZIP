@@ -6,6 +6,9 @@ import java.util.List;
 public final class ModerationResponse {
     private ModerationResponse() {}
 
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record Stats(long members, long suspended, long totalBans, long totalWarns, long posts, long comments) {}
+
     public record MemberPage(List<Member> items, boolean hasNext) {}
 
     @JsonInclude(JsonInclude.Include.ALWAYS)

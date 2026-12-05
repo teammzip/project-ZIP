@@ -422,7 +422,7 @@ DTO 적용 전후에 H2의 문의·알림 통합 테스트 10개가 통과했습
 
 2026-11-29에 관리자 회원 목록은 `ModerationResponse.MemberPage`로 바꿨습니다. 50명씩 `items`·`hasNext`를 반환하고, 각 회원과 제재 등록·해제 결과는 같은 `Member`를 사용합니다. 문자열 ID·가입 방식과 아이디·가입일·정지 종료 시각이 없을 때의 명시적 `null`을 보존합니다. 검색·정렬·페이지 처리와 제재 저장 경로는 기존 서비스를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [관리자 화면 조회](../../frontend/src/features/moderation/adminModeration.ts)
 
-관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L1814) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
+관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L1798) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
 
 DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35개가 통과했습니다. 소셜 회원과 빈 페이지의 전체 JSON, 제재 이력의 `null`과 관리자·회원 본인별 응답 필드, 관리자 접근 제한을 확인했습니다. [회원 제재 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
@@ -430,7 +430,13 @@ DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35
 
 관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1793)
 
-첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 `/api/admin/stats`로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1812) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 [관리자 요약 통계](#관리자-요약-통계-응답-dto)로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1774) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+
+### 관리자 요약 통계 응답 DTO
+
+2026-12-05 적용. `GET /api/admin/stats`는 관리자에게 `ModerationResponse.Stats`를 반환합니다. 집계 SQL의 열 별칭을 읽어 `members`, `suspended`, `totalBans`, `totalWarns`, `posts`, `comments` 여섯 정수에 연결합니다. 집계 SQL은 한 문장으로 실행하며 결과가 없는 항목의 수는 `0`입니다. [집계 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1746)
+
+회원 수에서 관리자 계정을 제외합니다. 현재 정지는 적용 중인 기간·영구 정지의 회원을 중복 없이 세고, 누적 정지는 만료·해제 기록도 셉니다. 누적 경고는 경고 기록 수입니다. 게시글과 댓글은 각 테이블에서 상태가 `VISIBLE`인 행을 셉니다. 화면은 처리 대기 신고를 신고 목록에서 따로 집계합니다. OpenAPI도 현재 응답의 여섯 필드로 맞췄습니다. [프론트 통계 타입](../../frontend/src/features/moderation/adminModeration.ts#L25) · [관리자 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 공지 응답 DTO
 
@@ -440,4 +446,4 @@ DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과�
 
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
-2026-12-04 공용 API 문서를 대조했습니다. 커뮤니티와 관리자 응답은 각 전용 경로에서 정의하며, 자동 등록 필요 여부는 [월별 고정 지출 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)의 응답에 추가됐습니다. 고지서 등록 결정을 재시도하는 계약은 [AI 고지서 경로](service-integrations.md#사진-등록-재시도)에 정의합니다. [커뮤니티 API](../../frontend/API.md#7-커뮤니티--첨부--신고-)
+2026-12-04 공용 API 문서를 대조했습니다. 커뮤니티와 관리자 응답은 각 전용 경로에서 정의하며, 가계부의 고정 지출 [자동 등록 여부](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)와 [납부·해지 요청](fixed-expenses.md#납부해지-요청-dto)은 월별 고정 지출 경로에 정의합니다. 고지서 등록 결정을 재시도하는 계약은 [AI 고지서 경로](service-integrations.md#사진-등록-재시도)에 정의합니다. [커뮤니티 API](../../frontend/API.md#7-커뮤니티--첨부--신고-)

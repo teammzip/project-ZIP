@@ -30,21 +30,20 @@ class BillSettlementTests {
         jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,due_date) VALUES (20,'2026-11',45000,'2026-11-25')");
         service=new BillSettlementService(jdbc,repository,auth,clock,notifications);
     }
-    void paid(String id,boolean value) { service.payment(1,10,id,"2026-11","Asia/Seoul",Map.of("paid",value)); }
+    void paid(String id,boolean value) { service.payment(1,10,id,"2026-11","Asia/Seoul",value); }
     @Test void registeredPaymentIsIdempotentAndCancellationPreservesAmountAndDate() {
         paid("20",true);
         var first=repository.payment(20,YearMonth.of(2026,11));
         new BillSettlementService(jdbc,repository,auth,Clock.offset(clock,Duration.ofMinutes(10)),notifications)
-            .payment(1,10,"20","2026-11","Asia/Seoul",Map.of("paid",true));
+            .payment(1,10,"20","2026-11","Asia/Seoul",true);
         assertEquals(first.paidAt(),repository.payment(20,YearMonth.of(2026,11)).paidAt());
         paid("20",false); paid("20",false);
         var after=repository.payment(20,YearMonth.of(2026,11));
         assertNull(after.paidAt()); assertEquals(45000,after.amount()); assertEquals(LocalDate.of(2026,11,25),after.dueDate());
     }
-    @Test void rejectsOtherOwnerFutureMonthDeletedOrMissingRecordAndAmountPayload() {
-        assertEquals(404,assertThrows(ApiException.class,()->service.payment(2,11,"20","2026-11","UTC",Map.of("paid",true))).status());
-        assertEquals(400,assertThrows(ApiException.class,()->service.payment(1,10,"20","2026-12","UTC",Map.of("paid",true))).status());
-        assertEquals(400,assertThrows(ApiException.class,()->service.payment(1,10,"20","2026-11","UTC",Map.of("paid",true,"amount",1))).status());
+    @Test void rejectsOtherOwnerFutureMonthDeletedOrMissingRecord() {
+        assertEquals(404,assertThrows(ApiException.class,()->service.payment(2,11,"20","2026-11","UTC",true)).status());
+        assertEquals(400,assertThrows(ApiException.class,()->service.payment(1,10,"20","2026-12","UTC",true)).status());
         assertEquals(400,assertThrows(ApiException.class,()->paid("interest:2026-11",true)).status());
         jdbc.update("UPDATE bill_payments SET deleted_at=CURRENT_TIMESTAMP WHERE bill_item_id=20");
         assertEquals(404,assertThrows(ApiException.class,()->paid("20",true)).status());
@@ -68,9 +67,10 @@ class BillSettlementTests {
     }
     @Test void chosenTerminationDateCancelsOnlyUnpaidOnOrAfterThatDate() {
         jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,due_date,paid_at) VALUES (20,'2026-10',40000,'2026-10-25',NULL),(20,'2026-12',40000,'2026-12-25','2026-11-18 03:00:00'),(20,'2027-01',40000,'2027-01-25',NULL)");
-        service.terminate(1,10,20,"Asia/Seoul",Map.of("effectiveDate","2026-11-25"));
-        service.terminate(1,10,20,"Asia/Seoul",Map.of("effectiveDate","2026-11-25"));
-        assertEquals(LocalDate.of(2026,11,25),repository.find(1,20).terminationDate());
+        var effectiveDate = LocalDate.of(2026, 11, 25);
+        service.terminate(1,10,20,"Asia/Seoul",effectiveDate);
+        service.terminate(1,10,20,"Asia/Seoul",effectiveDate);
+        assertEquals(effectiveDate,repository.find(1,20).terminationDate());
         assertNotNull(repository.payment(20,YearMonth.of(2026,11)).deletedAt());
         assertNotNull(repository.payment(20,YearMonth.of(2027,1)).deletedAt());
         assertNull(repository.payment(20,YearMonth.of(2026,10)).deletedAt());
@@ -78,13 +78,14 @@ class BillSettlementTests {
         var update = BillInput.monthlyUpdate(Map.of("amount",45000,"dueDate","2026-11-26"));
         assertEquals(409,assertThrows(ApiException.class,()->new BillService(repository,auth,clock).updateMonthly(1,10,20,YearMonth.of(2026,11),"Asia/Seoul",update)).status());
         var december=Clock.fixed(Instant.parse("2026-12-26T03:00:00Z"),ZoneOffset.UTC);
-        new BillSettlementService(jdbc,repository,auth,december,notifications).payment(1,10,"20","2026-12","Asia/Seoul",Map.of("paid",false));
+        new BillSettlementService(jdbc,repository,auth,december,notifications).payment(1,10,"20","2026-12","Asia/Seoul",false);
         assertNotNull(repository.payment(20,YearMonth.of(2026,12)).deletedAt());
     }
     @Test void terminationProtectsOwnershipContractManagedAndPastDates() {
-        assertEquals(400,assertThrows(ApiException.class,()->service.terminate(1,10,20,"UTC",Map.of("effectiveDate","2026-11-18"))).status());
-        assertEquals(404,assertThrows(ApiException.class,()->service.terminate(2,11,20,"UTC",Map.of("effectiveDate","2026-12-01"))).status());
+        assertEquals(400,assertThrows(ApiException.class,()->service.terminate(1,10,20,"UTC",LocalDate.of(2026,11,18))).status());
+        var effectiveDate = LocalDate.of(2026, 12, 1);
+        assertEquals(404,assertThrows(ApiException.class,()->service.terminate(2,11,20,"UTC",effectiveDate)).status());
         jdbc.update("UPDATE bill_items SET home_contract_kind='monthly' WHERE id=20");
-        assertEquals(409,assertThrows(ApiException.class,()->service.terminate(1,10,20,"UTC",Map.of("effectiveDate","2026-12-01"))).status());
+        assertEquals(409,assertThrows(ApiException.class,()->service.terminate(1,10,20,"UTC",effectiveDate)).status());
     }
 }

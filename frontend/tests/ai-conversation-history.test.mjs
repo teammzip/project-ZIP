@@ -55,7 +55,40 @@ test('목록에서 고른 대화는 그 대화의 말풍선을 불러오고 지�
   assert.deepEqual(calls, ['/ai/conversations/9/messages'])
   assert.equal(JSON.stringify(msgs.map((m) => m.role)), JSON.stringify(['user', 'bot', 'bot']))
   assert.equal(msgs[1].card.total, 5)
+  assert.equal(msgs[1].card.fixed, undefined)
+  assert.equal(msgs[1].card.rows.length, 0)
   assert.equal(msgs[2].nearbyKeyword, '세탁소')
+})
+
+test('이전 대화에서 잘못된 지출 요약은 답변을 보존하고 고지서가 있는 링크만 등록 결과로 복원한다', async () => {
+  const api = load({ get: async () => ({ data: [
+    { role: 'ASSISTANT', text: '이전 요약', card: { type: 'SPEND_SUMMARY', data: { month: 11, total: 5, rows: [[5, '월세']] } } },
+    { role: 'ASSISTANT', text: '추천', card: { type: 'LINK', data: { to: '/ai', topicId: 'clean', keyword: '곰팡이' } } },
+    { role: 'ASSISTANT', text: '가계부 안내', card: { type: 'LINK', data: { to: '/my/budget/expense', label: '확인' } } },
+    { role: 'ASSISTANT', text: '고지서 등록', card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '42' } } } },
+  ] }) })
+  const msgs = await api.loadConversation('9')
+  assert.equal(msgs[0].text, '이전 요약')
+  assert.equal(msgs[0].card, undefined)
+  assert.equal(msgs[1].suggestion.topicId, 'clean')
+  assert.equal(msgs[1].suggestion.keyword, '곰팡이')
+  assert.equal(msgs[2].billRegistered, undefined)
+  assert.equal(msgs[3].billRegistered, true)
+})
+
+test('대화 저장은 현재 카드 모양과 카드 생략을 유지한다', async () => {
+  const calls = []
+  const api = load({ post: async (url, body) => calls.push([url, JSON.parse(JSON.stringify(body))]) })
+  const cards = [
+    { type: 'SPEND_SUMMARY', data: { month: 12, total: 0, fixed: 0, income: 0, rows: [], top: null } },
+    { type: 'LINK', data: { to: '/ai', topicId: 'clean', keyword: '곰팡이' } },
+    { type: 'LINK', data: { to: '/map', nearbyKeyword: '세탁소' } },
+    null, undefined,
+  ]
+  for (const card of cards) await api.recordExchange('9', '질문', '답변', card)
+  assert.deepEqual(calls, cards.map((card) => ['/ai/conversations/9/exchanges', {
+    text: '질문', reply: '답변', ...(card === undefined ? {} : { card }),
+  }]))
 })
 
 test('고른 대화를 못 불러오면 오류를 던져 화면이 안내하고, 모의 모드는 서버를 부르지 않는다', async () => {

@@ -5,8 +5,8 @@ import com.zip.backend.moderation.ModerationResponse.Member;
 import com.zip.backend.moderation.ModerationResponse.MemberPage;
 import com.zip.backend.moderation.ModerationResponse.ModeratedContent;
 import com.zip.backend.moderation.ModerationResponse.PersonalSanction;
+import com.zip.backend.moderation.ModerationResponse.Stats;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -26,7 +26,7 @@ public class ModerationController {
     public record MemberLookup(List<String> nicknames) {}
 
     @GetMapping("/api/admin/stats")
-    public Map<String, Object> stats() { return moderation.stats(); }
+    public Stats stats() { return moderation.stats(); }
 
     @GetMapping("/api/admin/members")
     public MemberPage members(@RequestParam(required = false) String q, @RequestParam(required = false) String status,

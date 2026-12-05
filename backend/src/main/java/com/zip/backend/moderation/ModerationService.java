@@ -6,6 +6,7 @@ import com.zip.backend.moderation.ModerationResponse.Member;
 import com.zip.backend.moderation.ModerationResponse.MemberPage;
 import com.zip.backend.moderation.ModerationResponse.ModeratedContent;
 import com.zip.backend.moderation.ModerationResponse.PersonalSanction;
+import com.zip.backend.moderation.ModerationResponse.Stats;
 import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
 import java.time.Duration;
@@ -13,7 +14,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
@@ -45,9 +45,8 @@ public class ModerationService {
         this.clock = clock;
     }
 
-    public Map<String, Object> stats() {
-        var s = repository.stats(clock.instant());
-        return Map.of("members", s[0], "suspended", s[1], "totalBans", s[2], "totalWarns", s[3], "posts", s[4], "comments", s[5]);
+    public Stats stats() {
+        return repository.stats(clock.instant());
     }
 
     public MemberPage members(String q, String status, Integer minBans, Integer minWarns, String sort, int page) {

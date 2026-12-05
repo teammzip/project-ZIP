@@ -63,6 +63,11 @@ class AiChatTests {
 
     private static String ask(String text) { return "{\"text\":\"" + text + "\"}"; }
 
+    private org.springframework.test.web.servlet.ResultActions record(String token, String id, String card) throws Exception {
+        return mvc.perform(post("/api/ai/conversations/" + id + "/exchanges").header("Authorization", token)
+            .contentType("application/json").content("{\"text\":\"질문\",\"reply\":\"답\",\"card\":" + card + "}"));
+    }
+
     @Test void anEmptyConversationKeepsNullFieldsInTheList() throws Exception {
         seedUser(1, "tester01");
         String token = login("tester01");
@@ -224,26 +229,93 @@ class AiChatTests {
         seedUser(1, "tester01");
         String token = login("tester01");
         String id = newConversation(token, "HOME_MODAL", "summary");
-        mvc.perform(post("/api/ai/conversations/" + id + "/exchanges").header("Authorization", token).contentType("application/json")
-            .content("{\"text\":\"이번 달 지출 요약해 줘\",\"reply\":\"이번 달 지출을 정리해 봤어요.\",\"card\":{\"type\":\"SPEND_SUMMARY\",\"data\":{\"month\":11,\"total\":120000,\"rows\":[[\"월세\",100000]]}}}"))
+        String card = """
+            {"type":"SPEND_SUMMARY","data":{"month":11,"total":120000,"fixed":100000,"income":150000,
+              "rows":[["월세",100000],["식비",20000]],"top":["식비",20000]}}
+            """;
+        record(token, id, card)
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.user.card").doesNotHaveJsonPath())
-            .andExpect(jsonPath("$.reply.card.type").value("SPEND_SUMMARY"))
-            .andExpect(jsonPath("$.reply.card.data.rows[0][1]").value(100000));
+            .andExpect(jsonPath("$.reply.card").value(org.hamcrest.Matchers.aMapWithSize(2)))
+            .andExpect(jsonPath("$.reply.card.data.prevTotal").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.reply.card.data.top[1]").value(20000));
         mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
-            .andExpect(jsonPath("$[1].card.type").value("SPEND_SUMMARY"))
-            .andExpect(jsonPath("$[1].card.data.total").value(120000))
-            .andExpect(jsonPath("$[1].card.data.rows[0][0]").value("월세"));
+            .andExpect(jsonPath("$[1].card.data.rows[0][0]").value("월세"))
+            .andExpect(jsonPath("$[1].card.data.income").value(150000));
+        record(token, id, """
+            {"type":"SPEND_SUMMARY","data":{"month":12,"total":0,"fixed":0,"prevTotal":120000,"rows":[],"top":null}}
+            """)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.reply.card.data.top").hasJsonPath())
+            .andExpect(jsonPath("$.reply.card.data.top").isEmpty())
+            .andExpect(jsonPath("$.reply.card.data.prevTotal").value(120000))
+            .andExpect(jsonPath("$.reply.card.data.income").doesNotHaveJsonPath());
         assertEquals(0, jdbc.queryForList("SELECT question_count FROM ai_usage_daily WHERE user_id = 1").size());
+        verifyNoInteractions(gemini);
     }
 
-    @Test void aBadCardTypeIsRejected() throws Exception {
+    @Test void linkVariantsAndAnExplicitNullCardKeepTheirWireShapes() throws Exception {
         seedUser(1, "tester01");
         String token = login("tester01");
         String id = newConversation(token, "HOME_MODAL", null);
-        mvc.perform(post("/api/ai/conversations/" + id + "/exchanges").header("Authorization", token).contentType("application/json")
-            .content("{\"text\":\"질문\",\"reply\":\"답\",\"card\":{\"type\":\"EVIL\",\"data\":{}}}")).andExpect(status().isBadRequest());
+        record(token, id, "null").andExpect(status().isOk()).andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath());
+        record(token, id, """
+            {"type":"LINK","data":{"to":"/ai","topicId":"clean","keyword":"곰팡이"}}
+            """).andExpect(status().isOk());
+        record(token, id, """
+            {"type":"LINK","data":{"to":"/map","nearbyKeyword":"세탁소"}}
+            """).andExpect(status().isOk());
+        record(token, id, """
+            {"type":"LINK","data":{"to":"/my/budget/expense","label":"가계부"}}
+            """).andExpect(status().isOk());
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
+            .andExpect(jsonPath("$[3].card.data.to").value("/ai"))
+            .andExpect(jsonPath("$[3].card.data.topicId").value("clean"))
+            .andExpect(jsonPath("$[3].card.data.keyword").value("곰팡이"))
+            .andExpect(jsonPath("$[5].card.data.to").value("/map"))
+            .andExpect(jsonPath("$[5].card.data.nearbyKeyword").value("세탁소"))
+            .andExpect(jsonPath("$[7].card.data.to").value("/my/budget/expense"))
+            .andExpect(jsonPath("$[7].card.data.label").value("가계부"))
+            .andExpect(jsonPath("$[7].card.data.bill").doesNotHaveJsonPath());
+    }
+
+    @Test void invalidCardsWriteNeitherMessageNorConversationTitle() throws Exception {
+        seedUser(1, "tester01");
+        String token = login("tester01");
+        String id = newConversation(token, "HOME_MODAL", null);
+        for (String card : List.of(
+            "{\"type\":\"OTHER\",\"data\":{}}", "{\"type\":\"LINK\",\"data\":[]}",
+            "{\"type\":\"LINK\",\"data\":{\"to\":\"/ai\",\"topicId\":\"clean\"}}",
+            "{\"type\":\"LINK\",\"data\":{\"to\":\"/map\",\"nearbyKeyword\":null}}",
+            "{\"type\":\"LINK\",\"data\":{\"to\":\"/my/budget/expense\",\"bill\":{\"id\":\"1\"}}}",
+            "{\"type\":\"LINK\",\"data\":{\"to\":\"//example.invalid\"}}",
+            "{\"type\":\"SPEND_SUMMARY\",\"data\":{\"month\":13,\"total\":0,\"fixed\":0,\"rows\":[],\"top\":null}}",
+            "{\"type\":\"SPEND_SUMMARY\",\"data\":{\"month\":1,\"total\":\"0\",\"fixed\":0,\"rows\":[],\"top\":null}}",
+            "{\"type\":\"SPEND_SUMMARY\",\"data\":{\"month\":1,\"total\":9007199254740992,\"fixed\":0,\"rows\":[],\"top\":null}}",
+            "{\"type\":\"SPEND_SUMMARY\",\"data\":{\"month\":1,\"total\":0,\"fixed\":0,\"rows\":[[0,\"월세\"]],\"top\":null}}",
+            "{\"type\":\"SPEND_SUMMARY\",\"data\":{\"month\":1,\"total\":0,\"fixed\":0,\"rows\":[]}}")) {
+            record(token, id, card).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("카드 내용을 확인해 주세요."));
+        }
+        record(token, id, "{\"type\":\"LINK\",\"data\":null}").andExpect(status().isBadRequest());
+        record(token, id, "{\"type\":\"LINK\",\"data\":{\"to\":\"/map\",\"nearbyKeyword\":\"" + "x".repeat(4000) + "\"}}")
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("카드 내용이 너무 길어요."));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages", Integer.class));
+        assertNull(jdbc.queryForObject("SELECT title FROM ai_conversations WHERE id = ?", String.class, Long.parseLong(id)));
+        verifyNoInteractions(gemini);
+    }
+
+    @Test void previouslyStoredCardDataIsReadWithoutApplyingNewRequestValidation() throws Exception {
+        seedUser(1, "tester01");
+        String token = login("tester01");
+        String id = newConversation(token, "HOME_MODAL", null);
+        jdbc.update("INSERT INTO ai_messages (conversation_id, role, content, card_type, card_data) VALUES (?, 'ASSISTANT', ?, 'SPEND_SUMMARY', ?)",
+            Long.parseLong(id), "이전에 저장한 답변", "{\"month\":11,\"total\":120000,\"rows\":[[\"월세\",100000]]}");
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].text").value("이전에 저장한 답변"))
+            .andExpect(jsonPath("$[0].card.data.total").value(120000))
+            .andExpect(jsonPath("$[0].card.data.fixed").doesNotHaveJsonPath());
     }
 
     @Test void nobodyElseCanSeeUseOrDeleteAConversation() throws Exception {
@@ -255,6 +327,7 @@ class AiChatTests {
         String id = newConversation(owner, "HOME_MODAL", null);
         mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", other)).andExpect(status().isNotFound());
         mvc.perform(post("/api/ai/conversations/" + id + "/messages").header("Authorization", other).contentType("application/json").content(ask("안녕"))).andExpect(status().isNotFound());
+        record(other, id, "{\"type\":\"LINK\",\"data\":{\"to\":\"/map\"}}").andExpect(status().isNotFound());
         mvc.perform(delete("/api/ai/conversations/" + id).header("Authorization", other)).andExpect(status().isNotFound());
         mvc.perform(get("/api/ai/conversations").header("Authorization", other)).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", owner)).andExpect(status().isOk());
