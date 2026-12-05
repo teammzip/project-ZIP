@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Button, Card } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { readMonthlyBills } from '@/features/life/billsApi'
+import { reportBillMemoKey, reportBillOptionsKey } from '@/features/life/ledgerQueries'
 import { selectedMonth } from '@/features/life/monthlyPeriod'
 import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
 import { useLocalMonth } from '@/features/life/useLocalMonth'
@@ -24,7 +25,7 @@ export function ReportDocumentImport({ initialMonth, initialBill }: { initialMon
   const month = selectedMonth(selected, currentMonth)
   const ready = !!owner && !!session && !resolving && (!preferredZone || timeZone === preferredZone)
   const bills = useQuery({
-    queryKey: ['report-bill-options', owner, session, timeZone, month],
+    queryKey: [...reportBillOptionsKey(owner, session), timeZone, month],
     queryFn: ({ signal }) => readMonthlyBills(month, timeZone, signal),
     enabled: ready, retry: false,
   })
@@ -55,7 +56,7 @@ function BillMemoEditor({ month, billId }: { month: string; billId: string }) {
   const session = useAuthStore((state) => state.sessionKey)
   const [version, setVersion] = useState(0)
   const memo = useQuery({
-    queryKey: ['report-bill-memo', session, month, billId, version],
+    queryKey: [...reportBillMemoKey(session, month, billId), version],
     queryFn: ({ signal }) => readBillReport(billId, month, signal),
     retry: false, staleTime: Infinity, gcTime: 0,
   })

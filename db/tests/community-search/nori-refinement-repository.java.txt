@@ -1,0 +1,83 @@
+    private static final Pattern REFINEMENT_TOKEN = Pattern.compile("[A-Za-z0-9_+%#?!*./\\x5C-]+");
+    private static final Pattern REFINEMENT_ALNUM = Pattern.compile("[A-Za-z0-9]");
+    private static final Pattern REFINEMENT_SIGN = Pattern.compile("[_+%#?!*./\\x5C-]");
+    private static final Pattern REFINEMENT_TRAILING_DOTS = Pattern.compile("[.]+$");
+    private static final Pattern REFINEMENT_HANGUL = Pattern.compile("[가-힣]");
+    private static final NoriRules REFINEMENT_RULES = readNoriRules();
+
+    private record NoriReplacement(Pattern input, String replacement) {}
+    private record NoriDomain(Pattern context, List<NoriReplacement> replacements) {}
+    private record NoriRules(double aliasBoost, List<NoriDomain> domains) {}
+
+    private static NoriRules readNoriRules() {
+        String path = System.getProperty("zip.search.comparison.rules");
+        if (path == null) return new NoriRules(0.85, List.of());
+        try {
+            var config = COMPARISON_JSON.readTree(java.nio.file.Files.readString(java.nio.file.Path.of(path)));
+            var domains = new ArrayList<NoriDomain>();
+            for (var domain : config.path("domains")) {
+                var replacements = new ArrayList<NoriReplacement>();
+                for (var replacement : domain.path("replace")) {
+                    replacements.add(new NoriReplacement(Pattern.compile(replacement.get(0).asString()), replacement.get(1).asString()));
+                }
+                domains.add(new NoriDomain(Pattern.compile(domain.path("when").asString()), replacements));
+            }
+            return new NoriRules(config.path("aliasBoost").asDouble(), domains);
+        } catch (java.io.IOException error) {
+            throw new IllegalStateException("Failed to read Nori refinement rules", error);
+        }
+    }
+
+    private static Map<String, Object> refinedNori(String keyword) {
+        if (REFINEMENT_HANGUL.matcher(keyword).matches()) {
+            return Map.of("bool", Map.of("minimum_should_match", 1, "should", List.of(
+                combinedNori(keyword, 1), literalInFields(keyword, 3, 1))));
+        }
+
+        var literals = new java.util.LinkedHashSet<String>();
+        var tokens = REFINEMENT_TOKEN.matcher(keyword);
+        var remainder = new StringBuilder();
+        while (tokens.find()) {
+            String token = REFINEMENT_TRAILING_DOTS.matcher(tokens.group()).replaceFirst("");
+            boolean standaloneSign = tokens.group().equals(keyword) && !REFINEMENT_ALNUM.matcher(token).find();
+            boolean code = REFINEMENT_ALNUM.matcher(token).find() && REFINEMENT_SIGN.matcher(token).find();
+            if (!token.isEmpty() && (code || standaloneSign)) {
+                literals.add(token.toLowerCase(java.util.Locale.ROOT));
+                tokens.appendReplacement(remainder, " ");
+            }
+        }
+        tokens.appendTail(remainder);
+        if (literals.isEmpty()) return noriWithAliases(keyword);
+
+        var must = new ArrayList<Map<String, Object>>();
+        for (String literal : literals) must.add(literalInFields(literal, 3, 1));
+        String text = remainder.toString().strip();
+        if (!text.isEmpty()) must.add(noriWithAliases(text));
+        return Map.of("bool", Map.of("must", must));
+    }
+
+    private static Map<String, Object> noriWithAliases(String keyword) {
+        var variants = new java.util.LinkedHashSet<String>();
+        for (var domain : REFINEMENT_RULES.domains()) {
+            if (!domain.context().matcher(keyword).find()) continue;
+            String rewritten = keyword;
+            for (var replacement : domain.replacements()) {
+                rewritten = replacement.input().matcher(rewritten).replaceAll(java.util.regex.Matcher.quoteReplacement(replacement.replacement()));
+            }
+            if (!keyword.equals(rewritten)) variants.add(rewritten);
+        }
+        var original = combinedNori(keyword, 1);
+        if (variants.isEmpty()) return original;
+        var queries = new ArrayList<Map<String, Object>>(List.of(original));
+        for (String variant : variants) queries.add(combinedNori(variant, REFINEMENT_RULES.aliasBoost()));
+        return Map.of("dis_max", Map.of("queries", queries));
+    }
+
+    private static Map<String, Object> literalInFields(String literal, int titleBoost, int bodyBoost) {
+        return Map.of("dis_max", Map.of("queries", List.of(
+            literalInField("title_literal", literal, titleBoost), literalInField("body_literal", literal, bodyBoost))));
+    }
+
+    private static Map<String, Object> literalInField(String field, String literal, int boost) {
+        return Map.of("constant_score", Map.of("filter", Map.of("term", Map.of(field, literal)), "boost", boost));
+    }

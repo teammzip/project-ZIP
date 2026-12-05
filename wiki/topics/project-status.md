@@ -1,6 +1,6 @@
 # 구현·검증 현황
 
-2026-12-02 확인 · 전세 대출 카드 배치 PR #186이 `dev` `496f969`에 병합됐습니다. 원격 `dev`와 `backend` `9ab2e11`의 파일 트리가 일치합니다. [위키 색인](../index.md) · [Git 확인 범위](../raw/index.md#2026-12-02--pr-179186-이력-추가) · [PR #186](https://github.com/teammzip/project-ZIP/pull/186)
+2026-12-04 확인. GitHub `dev`는 PR #192 병합 커밋 `04ba45a`, 로컬 및 원격 `backend`는 같은 PR의 변경 커밋 `1157ade`입니다. PR의 Tests 작업 5개가 통과했습니다. 수입 조회·월급 저장의 캐시 갱신 범위를 좁히는 프론트 변경은 로컬 작업 트리에 있습니다. [PR #192](https://github.com/teammzip/project-ZIP/pull/192) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47195211494) · [수입 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts)
 
 ## 구현된 부분
 
@@ -55,19 +55,63 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 ### 개선 우선순위 검토
 
-2026-11-28 · 로컬 `backend`의 `b20bc2c`를 다시 점검했습니다. Flyway, 메모 폴더 Spring Data JPA, 홈·가계부 기타 지출의 TanStack Query 캐시 공유와 월별 갱신이 반영돼 있습니다. 아래 순서는 검토 의견입니다. 팀 배포 DB와 실제 브라우저 동작은 별도 확인이 필요합니다. [Flyway 이력](database.md#마이그레이션-정합성-점검) · [JPA 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoFolderRepository.java) · [지출 조회 옵션](application.md#서버-데이터와-브라우저-저장)
+2026-12-04 `dev`의 PR #192와 로컬 변경을 대조했습니다. Flyway V1~V12, 메모 폴더 Spring Data JPA, Testcontainers MySQL 및 실제 Spring·MySQL 브라우저 검사가 들어가 있습니다. 메모·일정의 서버 저장 거절 복구와 로컬 HTTPS 검증 결과도 있습니다. [Flyway와 DB 검사](database.md#db-검증-결과) · [메모 폴더 JPA](ledger-memos.md#폴더와-메모-동기화) · [초안 복구](application.md#저장하지-못한-메모일정-복구) · [실제 서버 브라우저 검사](#실제-서버-브라우저-검사) · [로컬 HTTPS 검증](#로컬-https-배포-구성-검증)
 
-1. **MySQL PR 검사와 실제 서버 브라우저 검사를 제공합니다.** Testcontainers 작업으로 Flyway의 설치·등록·재실행과 메모 폴더 API를 검사합니다. 추가한 `real-browser` 작업은 운영 빌드에서 두 계정의 가입·지출 저장·조회와 월별 고정 지출을 실제 Spring·MySQL로 검증합니다. [현재 CI](../../.github/workflows/test.yml) · [격리 DB 검증](database.md#db-검증-결과) · [실제 서버 브라우저 검사](#실제-서버-브라우저-검사)
-2. **메모·일정 저장 거절 시 복구 기능을 적용했습니다.** Playwright로 서버 거절 응답을 만들어 화면 재진입 후 초안 복구·재저장과 두 계정 간 분리를 검증합니다. [초안 복구](application.md#저장하지-못한-메모일정-복구) · [Playwright 시나리오](../../frontend/e2e/save-recovery.spec.ts)
-3. **스테이징 배포와 운영 상태 확인을 준비합니다.** 같은 도메인에서 화면·API·소셜 콜백을 연결하고 MySQL과 업로드 파일의 백업을 복원해 봅니다. 배포 전제는 [운영 배포 설정](../../backend/README.md#운영-배포-설정)을 따릅니다. Spring Boot Actuator 상태 확인과 예약 작업의 오류 원인·마지막 성공 시각을 추가하면 서버 중단과 월세 알림 누락을 구분해 대응할 수 있습니다. [Actuator 상태 확인](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html) · [월세 알림 예약 작업](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java)
-4. **API 계약과 프론트 타입을 CI에서 확인합니다.** 일정 조회 문서는 브라우저의 날짜 조건 없는 요청과 서버의 기간 지정 규칙에 맞췄습니다. 날짜 두 개의 동시 생략·동시 지정은 기존 통합 테스트로 검증합니다. 날짜를 한쪽만 보냈을 때 서버가 반환하는 `400`을 통합 테스트에 추가하는 방안과, OpenAPI에서 생성한 일정·메모 타입의 변경을 PR 검사에서 확인하는 방안을 검토합니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L70)
-5. **AI 질문의 대기와 재시도 동작을 맞춥니다.** 일반 질문 API에 전용 타임아웃을 두고 백엔드 처리 시간과 운영 프록시 제한을 함께 확인합니다. 응답을 놓치면 대화 기록을 다시 조회하고, 같은 요청 ID로 재시도해도 답변 저장과 사용량 차감이 한 번만 이뤄지도록 하는 방안을 검토합니다. [프론트 AI 요청](../../frontend/src/features/ai/api.ts) · [백엔드 질문 처리](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [현재 대화 응답 계약](service-integrations.md#ai-대화-응답-dto)
+1. **백엔드 · Spring Boot Actuator와 Micrometer.** 앱·MySQL 상태 확인과 예약 작업 지표를 구현했습니다. 팀 스테이징에서 내부 수집과 경보 발생·해제를 확인합니다. [백엔드 운영 감시 적용 순서](#백엔드-운영-감시-적용-순서)
+2. **프론트 · 일시 장애 중 저장 대기 입력 보존.** 일반 메모에서 네트워크 오류나 `5xx` 뒤 탭을 닫으면 대기 중이던 편집을 이어서 저장할 수 없습니다. 공통 목록 동기화와 회원별 초안 저장을 활용해 메모·일정 편집을 다시 열 수 있게 하고, 신규 등록의 응답을 놓쳤을 때는 같은 요청 키로 중복 생성을 막는 방안을 검토합니다. Playwright에서 `503`·새로고침·계정 전환·재저장을 확인합니다. [확인된 메모 복구 범위](ledger-memos.md#폴더와-메모-동기화) · [공통 목록 동기화](../../frontend/src/lib/listSync.ts) · [기존 브라우저 테스트](../../frontend/e2e/save-recovery.spec.ts)
+3. **DB·배포 · 스테이징 복원과 성능 기준.** 스테이징에서 MySQL과 업로드 파일을 함께 복원하고 Flyway 이력, 가계부 금액과 사진 조회를 확인합니다. V9 인덱스는 존재와 일부 조회의 사용을 확인했습니다. 수입 합계는 [DB 월별 집계](ledger-memos.md#최근-12개월-수입-합계)로 전환했습니다. 운영과 비슷한 합성 데이터에서는 MySQL `EXPLAIN ANALYZE`의 실제 행 수·시간과 k6의 API p95·오류율을 확인합니다. [환경별 미검증 항목](#검증해야-될-부분) · [DB 인덱스 확인](database.md#2026-12-03-v12-적용-뒤-점검) · [MySQL EXPLAIN](https://dev.mysql.com/doc/refman/8.0/en/explain.html) · [k6 임계값](https://grafana.com/docs/k6/latest/using-k6/thresholds/)
+4. **API 계약 · OpenAPI 타입 생성과 HTTP 검사.** 일정·메모부터 `openapi-typescript`로 생성한 타입을 기존 API 호출에 연결하고 CI에서 생성 결과를 대조합니다. 날짜 조건 한쪽만 보낸 일정 요청의 `400`, 메모 필드의 생략과 `null`처럼 타입 생성만으로 확인하기 어려운 동작은 MockMvc로 검사합니다. [OpenAPI](../../backend/openapi.yaml) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java) · [openapi-typescript CLI](https://openapi-ts.dev/cli)
+5. **AI · 응답 유실 뒤 조회와 중복 방지.** 브라우저의 AI 대기 시간은 이미 45초입니다. 응답을 받지 못하면 대화 기록에서 처리 결과를 먼저 확인하고, 같은 요청 키를 재전송해도 답변 저장과 사용량 차감이 한 번만 일어나도록 검토합니다. [AI 대기 시간](service-integrations.md#외부-서비스와-ai) · [서버의 질문 처리와 사용량](../../backend/src/main/java/com/zip/backend/ai/AiService.java)
 
 동네·날씨 연동의 출시 조건은 [외부 API의 운영 조건](service-integrations.md#외부-api의-운영-조건)에서 확인합니다.
 
 DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능에-적용할-계획), [마이그레이션 이력 관리](database.md#마이그레이션-정합성-점검), [프론트 조회 캐시](application.md#서버-데이터와-브라우저-저장), [백엔드 조회·동기화 비용](application.md#dto와-별도로-검토할-최적화)을 참고합니다.
 
+### 백엔드 운영 감시 적용 순서
+
+2026-12-04 `backend`의 `1157ade` 기준 작업에 Actuator와 Micrometer를 추가했습니다. 관리 HTTP 포트는 기본으로 꺼져 있습니다. 활성화하면 기본 바인딩은 루프백이고, 백엔드 회원 세션과 별도의 수집기 인증을 사용합니다. 생존 상태는 앱만, 준비 상태는 앱과 MySQL 연결을 확인합니다. [활성화와 접속 확인](../../backend/README.md#백엔드-운영-감시) · [Gradle 설정](../../backend/build.gradle) · [서버 설정](../../backend/src/main/resources/application.properties) · [관리 포트 인증](../../backend/src/main/java/com/zip/backend/maintenance/ManagementSecurityConfiguration.java)
+
+- `zip_scheduled_job_duration_seconds_count`의 `result="failure"`는 실패한 실행 수이고, `_sum`은 같은 구분의 누적 실행 초입니다. `zip_scheduled_job_last_success_timestamp_seconds`에는 마지막 완전 성공의 Unix 시각이 들어갑니다. 처리할 대상이 없는 정상 실행도 성공입니다. 후보 조회 오류, 잘못된 저장 시간대, 일부 회원 처리 실패는 실패로 기록하고 이전 성공 시각을 보존합니다. 지표에는 `task`와 `result`만 붙입니다. [지표 구현](../../backend/src/main/java/com/zip/backend/maintenance/ScheduledJobMetrics.java) · [예약 작업 테스트](../../backend/src/test/java/com/zip/backend/notification/ScheduledMonitoringTests.java)
+- 작업명은 `rent_reminder`와 `contract_expense`(각 1분), `data_cleanup`(6시간)입니다. 꺼진 작업의 지표는 등록되지 않습니다. 재시작하면 카운터가 초기화되고 마지막 성공 시각은 첫 성공 전까지 `0`이므로, 경보 기준에 시작 대기 시간과 지표 수집 자체의 실패를 반영합니다. [월세 알림](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java) · [계약 자동 등록](../../backend/src/main/java/com/zip/backend/bills/ContractExpenseScheduler.java) · [데이터 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)
+- 팀 스테이징 실제 배포·복원 리허설에서 내부 수집 경로를 연결하고 DB 장애와 복구 시 경보 발생·해제를 확인합니다. [관리 HTTP 통합 테스트](../../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java) · [Jira 출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10001)
+
 ## 검증된 부분
+
+2026-12-05 [회원 응답 조회 최적화](application.md#회원-응답-조회-최적화)를 적용했습니다. 백엔드 `test` 440개가 통과했고 환경 설정이 필요한 실제 OCR 테스트 1개는 건너뛰었습니다. 미확인 경고가 여러 건일 때도 응답용 SQL은 2회였습니다. 격리 MySQL 9.6의 새 스키마와 합성 회원으로 로그인 잠금 SQL, 통합 조회의 회원 한 행·선택 필드·동의 시각·제재 횟수, 주소 변경 시 같은 구의 인증 보존과 다른 구의 초기화를 확인했습니다. [회원 응답 통합 테스트](../../backend/src/test/java/com/zip/backend/AuthIntegrationTests.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
+
+2026-12-05 [고정 지출과 연결 메모 삭제](fixed-expenses.md#삭제-후-월별-캐시-갱신) 및 [고지서 등록 재시도](service-integrations.md#사진-등록-재시도) 변경 후 관련 H2 통합 테스트 40개와 프론트 전체 테스트 303개, 빌드와 변경 코드 린트가 통과했습니다. 메모 삭제에 실패하면 청구 삭제와 메모 요약 정리를 롤백하고, 고지서 확정 마지막 단계에 장애가 나면 청구·중복 키·등록 결과를 롤백한 뒤 재시도할 수 있음을 확인했습니다. AI 확정을 반복하면 같은 답변이 반환되며 중복 메시지를 만들지 않습니다. [삭제 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java) · [AI 확정 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [가계부 등록과 신고서 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java)
+
+2026-12-05 [고정 지출 삭제 후 월별 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용했습니다. 실제 TanStack Query 캐시로 선택 월의 활성 조회만 다시 요청하고, 같은 월의 비활성 캐시는 무효화하며, 다른 월·회원·세션과 다른 고지서 상세는 보존하는 것을 확인했습니다. 관련 프론트 테스트 40개, 전체 프론트 테스트 300개, 빌드와 변경 코드 린트가 통과했습니다. H2 삭제 통합 테스트 3개에서 선택 월의 삭제, 다른 월·고지서 인식 키 보존, 납부 완료·미등록·미래 월·권한 제한을 확인했습니다. [캐시 검증](../../frontend/tests/monthly-bill-editor.test.mjs) · [삭제 API 검증](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java)
+
+2026-12-04 [고정 지출 폼 날짜 갱신](fixed-expenses.md#고정-지출-폼-날짜-갱신) 변경 후 고정 지출·날짜 관련 프론트 테스트 36개와 전체 프론트 테스트 300개, 빌드 및 변경 코드 린트가 통과했습니다. 접힌 행의 구독 정리, 자정과 시간대 변경, 포커스·탭 복귀, 입력 보존, 과거 납부 기한 유지와 제출 검증을 확인했습니다. [시계 테스트](../../frontend/tests/monthly-period.test.mjs) · [등록·수정 테스트](../../frontend/tests/monthly-bill-editor.test.mjs) · [해지 테스트](../../frontend/tests/monthly-bill-actions.test.mjs)
+
+2026-12-04 [홈 메모 설정 응답 DTO](ledger-memos.md#홈-메모-설정-응답-dto)를 적용했습니다. 메모 통합 테스트 7개가 적용 전후 모두 통과했고, 적용 후 가계부·생활 설정을 포함한 서버 통합 테스트 48개도 통과했습니다. 홈 설정의 자동 표시와 빈 배열, 문자열 ID 순서, 삭제 항목 제외, 회원 분리와 기존 저장 요청 호환성을 확인했습니다. 프론트 테스트 296개와 OpenAPI 요청·응답 검사를 통과했습니다. [서버 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [프론트 동기화 테스트](../../frontend/tests/memo-sync.test.mjs)
+
+2026-12-04 `backend`의 `0ad5ce3` 기준 작업에서 [생활 설정 전체 저장 요청 DTO](home-info.md#생활-설정-전체-저장-요청-dto)를 적용했습니다. 생활 설정·내 집 정보 통합 테스트 35개가 적용 전후 통과했습니다. GET 응답을 그대로 PUT할 때 인증 위치와 종류별 알림이 유지되고, 선택 필드 생략과 `null`이 구분되며, 잘못된 JSON과 좌표가 설정을 쓰기 전에 거절되는지 확인했습니다. 백엔드 기본 검사 435개 중 434개가 통과했고 기존 실서비스 OCR 검사 1개는 건너뛰었습니다. 격리 MySQL 8.0.46 회귀 테스트 14개, 프론트 테스트 295개와 OpenAPI 요청·응답 검사도 통과했습니다. [생활 설정 통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java)
+
+2026-12-04 `backend`의 `0ad5ce3` 기준 작업에서 [행정구역·주변 동네·동네 인증 응답에 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)를 적용했습니다. 기존 응답과 적용 후 응답에서 문자열 ID, `null`과 빈 배열, 인증 시각과 만료, 주요 오류 응답을 확인했습니다. 관련 H2 검사 24개가 적용 전후 통과했고, 적용 후 백엔드 기본 검사 433개 중 432개가 통과했습니다. 실서비스 OCR 검사 1개는 건너뛰었습니다. 격리 MySQL 8.0.46 회귀 검사 14개와 프론트 테스트 295개·타입 검사·빌드가 통과했습니다. [지역 조회 테스트](../../backend/src/test/java/com/zip/backend/region/RegionApiIntegrationTests.java) · [동네 인증 테스트](../../backend/src/test/java/com/zip/backend/region/RegionVerifyIntegrationTests.java) · [주변 동네 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java#L117) · [인증 화면 테스트](../../frontend/tests/region-verify-server.test.mjs)
+
+2026-12-04 운영 감시 변경 후 기본 백엔드 테스트 432개 중 431개가 통과했고 기존 실서비스 OCR 검사 1개는 건너뛰었습니다. 격리 MySQL 8.0.46 회귀 테스트 14개가 통과했습니다. 별도 HTTP 통합 테스트에서는 H2 연결 실패를 주입해 앱 생존 `200`, DB 준비 `503`, 연결 복구 후 준비 `200`을 확인했습니다. [관리 HTTP 통합 테스트](../../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java) · [예약 작업 지표 테스트](../../backend/src/test/java/com/zip/backend/notification/ScheduledMonitoringTests.java)
+
+2026-12-04 `backend`의 `1157ade` 기준 작업에서 [일정 분류·프리셋 조회](calendar-notifications.md#일정-분류프리셋-조회-최적화)를 정리했습니다. 분리한 작업 사본에서 일정·알림 H2 18개와 MySQL 8.0.46 통합 14개가 통과했고, 프론트 전체 테스트 294개도 통과했습니다. 기본·사용자 프리셋 분리, 저장 순서와 회원별 조회, 미분류 위치, 중복 프리셋 등록, 생성 ID를 사용하는 분류 응답을 확인했습니다. [일정 H2 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L72) · [MySQL API 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L78)
+
+2026-12-04 `backend`의 `1157ade` 기준 작업에서 [월별 고정 지출의 자동 등록 호출](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)을 줄였습니다. H2 425개 중 424개가 통과했고 기존 실서비스 OCR 1개는 건너뛰었습니다. MySQL 8.0.46 통합 테스트 13개와 프론트 전체 테스트 294개·타입 검사·운영 빌드가 통과했습니다. 월 경계와 시간대 저장, 과거 월 보충, 수동 기록·삭제된 관리비 처리, 자동 등록 실패 후 재시도를 확인했습니다. 격리 MySQL에서 첫 GET이 DB를 바꾸지 않고 `true`를 응답하며 POST가 저장한 뒤 다음 GET이 `false`를 응답하는지 검사했습니다. [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java) · [MySQL API 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L374) · [프론트 요청 횟수 검증](../../frontend/tests/contract-auto-register.test.mjs)
+
+2026-12-04 `backend`의 `1157ade` 기준 작업에서 최근 12개월 수입 합계를 DB 집계로 전환했습니다. 변경 전후 가계부·월급 H2 테스트 35개가 통과했습니다. 변경 후 H2 전체 423개 중 422개가 통과했고 기존 실서비스 OCR 테스트 1개는 건너뛰었습니다. MySQL 8.0.46 통합 테스트 13개와 관련 프론트 테스트 17개도 통과했습니다. 연말·시간대 경계, 다른 회원과 기간 밖 기록 제외, 빈 달, 자동 월급의 수령일·삭제·중복 방지, 32비트 범위를 넘는 합계를 확인했습니다. [수입 합계](ledger-memos.md#최근-12개월-수입-합계) · [H2 연말 검증](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L162) · [MySQL API 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L78) · [로컬 실행 계획](database.md#가계부-수입-합계의-쿼리)
+
+2026-12-04 `backend`의 `1157ade` 기준 작업에서 수입 저장·삭제 후 갱신을 좁혔습니다. 실제 TanStack Query 캐시와 가계부 저장·삭제 핸들러를 연결해 이전·새 월, 시간대, 최근 12개월 경계, 회원·세션·수입 유형 분리, 실패 시 갱신 방지를 검사했습니다. 첫 월급 등록과 삭제가 월급 설정을 갱신하는 범위도 확인했습니다. 프론트 전체 테스트 292개와 타입 검사·운영 빌드가 통과했습니다. [수입 변경 후 캐시 갱신](ledger-memos.md#수입-변경-후-캐시-갱신) · [가계부 캐시 검증](../../frontend/tests/ledger.test.mjs)
+
+2026-12-04 `ce0a1bd` 기준으로 종류별 알림 설정 요청에 DTO를 적용했습니다. 알림 설정 통합 테스트 14개가 적용 전후 모두 통과했습니다. 전체 스위치와 일부 종류를 함께 보낼 때 잘못된 값이 있으면 저장 행 전체가 유지되는지 확인했습니다. 백엔드 H2 421개 중 420개 통과·기존 OCR 1개 건너뜀, 격리 MySQL 8.0.46의 전체 알림·내 집 정보 동시 최초 저장 1개, 프론트 단위 289개·빌드, 모의 서버로 실행한 Chromium 화면 시나리오 2개, OpenAPI 요청·응답과 Second Brain 문서 검사가 통과했습니다. [알림 설정 요청 DTO](calendar-notifications.md#알림-설정-요청-dto) · [알림 설정 통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java#L134) · [MySQL 동시 저장](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L224)
+
+2026-12-03 `39508f9` 기준 로컬 작업에서 가계부 메모 초안 준비 요청에 DTO를 적용했습니다. 두 경로의 호환성 테스트는 적용 전후 모두 통과했습니다. 적용 후 H2 34개에서 소유권, 초안 재사용, 입력 오류, 폴더 생성 롤백을 확인했습니다. 격리 MySQL 8.0.46의 동시 저장 테스트 1개는 같은 키의 두 요청이 메모와 폴더를 한 건씩 만들고 같은 메모 ID를 반환함을 확인했습니다. 프론트 전체 테스트 285개와 타입 검사·빌드, 배출표 변경을 포함한 작업 트리의 문서 동기화 검사도 통과했습니다. [초안 준비 요청 계약](ledger-memos.md#가계부-메모-초안-준비-요청-dto) · [H2 경로 검증](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L403) · [MySQL 동시 저장](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L193)
+
+2026-12-03 `39508f9` 기준 로컬 작업에서 우리 동네 쓰레기 배출표 응답에 DTO를 적용했습니다. DTO 적용 전후 모두 일정·지역 매칭 테스트 17개가 통과했습니다. 지역 미확인과 배출 자료 없음, 품목별 `null`, 요일의 순서와 시각의 초 단위를 확인했습니다. 프론트 전체 테스트 284개와 타입 검사·빌드가 통과했습니다. [배출표 응답 DTO](trash-schedules.md#배출표-응답-dto) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L186)
+
+2026-12-03 `39508f9` 기준 로컬 작업에서 월급 설정 저장 요청에 DTO를 적용했습니다. 관련 H2 백엔드 테스트 42개와 프론트 테스트 23개가 통과했습니다. 수령일 생략과 `null`의 오류 구분, 숫자 문자열의 거절, 수령일 없는 설문의 초안, 0원 중지와 기존 고정 수입 보존을 확인했습니다. [저장 요청 계약](fixed-expenses.md#월급-설정-저장-요청-dto) · [월급·가계부 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+
+2026-12-03 `39508f9` 기준 로컬 작업에서 내 집 정보·대출 저장 요청에 DTO를 적용했습니다. 관련 백엔드 테스트 65개, 격리 MySQL 8.0.46 통합 테스트 12개, 프론트 테스트 33개가 통과했습니다. 주소·계약 월·대출의 생략과 `null`, 설문에서의 계약 저장, 관리비 저장 실패 시 롤백, 내 집 정보와 알림 설정의 동시 최초 저장을 확인했습니다. [요청 계약](home-info.md#내-집-정보대출-저장-요청-dto) · [내 집 정보 통합 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+2026-12-03 `39508f9`는 PR #188의 검사 대상 커밋과 파일 내용이 일치합니다. 해당 GitHub Actions에서 백엔드·프론트·DB 정적 검사·격리 MySQL 통합·Spring과 격리 MySQL을 연결한 브라우저 작업 5개와 Second Brain 검사가 통과했습니다. 로컬에서도 프론트 테스트 284개, 린트(기존 `SalaryInfo.tsx` 경고 1개), 운영 빌드, DB 정적 검사 8개를 확인했습니다. [Tests 실행](https://github.com/teammzip/project-ZIP/actions/runs/46831836042) · [Second Brain 실행](https://github.com/teammzip/project-ZIP/actions/runs/46831836149)
 
 2026-12-02 내 정보의 알림 받기 저장 요청을 전용 PATCH로 바꿨습니다. 관련 H2 테스트 48개에서 최초 설정의 기본값, 회원 분리, 잘못된 입력과 만료 세션의 거절, 계약·동네·개인 설정 보존을 확인했습니다. 격리 MySQL 8.0.46 테스트 8개가 통과했으며, 알림과 내 집 정보의 최초 저장을 동시에 요청한 뒤 알림 값과 월세·납부일·주소를 모두 조회했습니다. 프론트 전체 테스트 275개와 타입 검사·빌드가 통과했고, OpenAPI에서 기존 계약을 보존한 채 전용 경로와 스키마를 추가한 것을 확인했습니다. [알림 받기 저장](calendar-notifications.md#알림-받기-저장) · [H2 통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
@@ -143,6 +187,8 @@ PR #186은 관리비 행의 설정을 열어야 편집 버튼이 보이는지, �
 
 ## 검증해야 될 부분
 
+- **보완 Nori 운영 전환**은 수정 전 색인 후보의 검색 노출 제어, 재기동 후에도 남는 변경 기록의 재시도, 운영에 가까운 혼합·지속 장애 부하 및 등록 응답 시간 검증이 남았습니다. [커뮤니티 검색 검증](community-operations.md#보완-nori-혼합-부하와-색인-지연장애-검증)
+
 - **고지서와 수기 신고서 실물 검증**은 여러 공급사의 양식과 실제 촬영본, 다양한 필체로 검증 범위를 넓히는 작업과 배포 환경의 OCR.space 키 확인이 남았습니다. 확인한 공개 고지서와 합성 수기 견본은 각각의 검증 결과에 기록했습니다. [고지서 양식 검증](service-integrations.md#공개-고지서-양식-검증) · [수기 OCR 검증](service-integrations.md#수기-신고서-ocrspace-검증)
 
 - **PR #153~#155의 새 화면 흐름**은 서버를 연결한 브라우저에서 확인합니다. 알림 설정의 재접속 복원·저장 실패 복구, 지도 저장 리스트 편집, 소셜 첫 동의, 다른 동네 글 탐색·복귀, AI 대화 목록의 다시 열기·삭제, 홈 공지 팝업의 표시 조건을 포함합니다. [변경 기록](../../CHANGELOG.md)
@@ -179,3 +225,12 @@ DB 적용은 [Flyway 등록·확인 절차](../../db/migrations/README.md)와 [�
 2026-12-03 되돌림: 월급 "이번 달 수령일 전 미리 등록(입금 예정)"과 "지운 달 다시 저장 시 재등록"은 팀 확인("의도한 규칙")에 따라 같은 날 PR #189 동작으로 되돌렸습니다. 수령일이 지난 월급을 잘못 넣었을 때 고칠 방법이 없는 점, 월세 · 관리비도 기한이 지난 미납 기록은 내 집 정보를 고쳐도 안 바뀌는 점은 남은 결정 거리입니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
 2026-12-05: 가계부 월급 줄 금액 수정을 허용했습니다(그 달 금액 · 메모만, 가장 최근 월급이면 수입 정보 금액도 같이 바뀜). 검증: 백엔드 417(1개 건너뜀) · 프론트 288 · 타입 검사. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+
+#### 2026-12-04 Git과 Jira 대조
+
+[변경 기록](../../CHANGELOG.md), [화면 API](../../frontend/API.md), [OpenAPI](../../backend/openapi.yaml), [DB 마이그레이션](database.md#마이그레이션-정합성-점검)을 GitHub `dev`의 `c300308` 기준으로 확인했습니다. 해당 커밋의 프론트·백엔드·MySQL·DB 정적·실제 브라우저 검사 다섯 작업이 통과했습니다. [dev 커밋](https://github.com/teammzip/project-ZIP/commit/c300308d01cf04131df7028748cb8e2fb6d99ac5) · [Tests](https://github.com/teammzip/project-ZIP/actions/runs/47259370684)
+
+- Jira 344건에서 에픽 5건과 설명이 없는 샘플 항목 3건을 제외한 실무 항목은 336건입니다. [전세 대출 카드 배치](https://teamzip1234.atlassian.net/browse/KAN-507?focusedCommentId=10017)의 구현과 [PR #186](https://github.com/teammzip/project-ZIP/pull/186) 병합을 완료 처리해 326건이 완료됐고 10건이 남았습니다. 팀 배포 화면 검증은 [출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10025)에 남겼습니다.
+- 마이페이지·가계부 개편, 숨김 콘텐츠 조회, 첨부 누락 방지, 종류별 알림과 월급 규칙의 최신 병합 근거를 [프론트 에픽](https://teamzip1234.atlassian.net/browse/KAN-168?focusedCommentId=10020)에 기록했습니다. `V9`~`V12`, 내 집 정보·월급·메모·알림·배출표 DTO, 수입·고정 지출·일정 조회 개선의 근거는 [백엔드 에픽](https://teamzip1234.atlassian.net/browse/KAN-169?focusedCommentId=10022)에 기록했습니다.
+- 12월 3일의 [실제 로컬 zip 점검](database.md#2026-12-03-v12-적용-뒤-점검)에서 `V4`~`V12` 적용 이력과 사후 무결성 검사를 확인했습니다. 실제 `zip`의 `V5`~`V8` 직전 백업과 적용 직후 데이터 대조가 남아 있습니다. `V9` 인덱스 5개·알림 조회·계약 자동 등록 개선은 병합됐고, 사진 캐시 정책과 운영 환경 응답 시간 확인이 남았습니다. 알림 저장은 전용 `PATCH`로 바뀌었으며 범용 `GET/PUT /api/me/settings`는 서버에 남아 있어 유지 여부를 검토합니다. [DB 이력](https://teamzip1234.atlassian.net/browse/KAN-211?focusedCommentId=10018) · [성능](https://teamzip1234.atlassian.net/browse/KAN-501?focusedCommentId=10021) · [생활 설정](https://teamzip1234.atlassian.net/browse/KAN-503?focusedCommentId=10023)
+- 팀 스테이징의 공개 HTTPS·SMTP·OAuth, DB·업로드 복원, 운영 키와 월말·연말 테스트가 남았습니다. 백엔드 상태 점검과 예약 작업 지표는 [PR #194](https://github.com/teammzip/project-ZIP/pull/194)에서 리뷰 중입니다. 행정구역·주변 동네·동네 인증 응답 DTO의 확인 범위는 로컬 작업 트리입니다. [배포 검증 순서](#검증해야-될-부분) · [응답 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)

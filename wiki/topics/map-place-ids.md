@@ -6,7 +6,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 지도 검색 결과와 저장 목록에는 접두사가 붙은 앱용 키가 들어갑니다. 카카오 즐겨찾기와 리뷰 테이블에서는 접두사를 벗긴 원본 ID를 사용합니다. 이 경계에서 원본 ID를 숫자로 변환하면 선행 0이나 긴 ID가 달라질 수 있으므로 문자열 그대로 전달합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [리뷰 저장](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [앱 구조](application.md)
 
-`GET /api/places/reviews/mine`은 로그인한 회원의 ZIP DB 장소 리뷰와 카카오 장소 리뷰를 최신순으로 함께 반환합니다. 리뷰에는 사진을 최대 5장 첨부할 수 있으며, 첨부 해제·리뷰 삭제 후 불필요해진 사진은 정리합니다. 작성 도중 올리고 연결하지 않은 파일도 7일이 지나면 정리됩니다. 업로드는 회원마다 24시간 50장, 아직 연결하지 않은 사진 40장까지이고 넘으면 429를 반환합니다(2026-11-25, 모든 사진 업로드 공통. 2026-11-29에 커뮤니티 글 사진 20장에 맞춰 20장에서 40장으로 늘림). [리뷰 API 계약](../../frontend/API.md#9-지도-) · [내 리뷰 OpenAPI](../../backend/openapi.yaml#L1476) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [파일 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
+`GET /api/places/reviews/mine`은 로그인한 회원의 ZIP DB 장소 리뷰와 카카오 장소 리뷰를 최신순으로 함께 반환합니다. 리뷰에는 사진을 최대 5장 첨부할 수 있으며, 첨부 해제·리뷰 삭제 후 불필요해진 사진은 정리합니다. 작성 도중 올리고 연결하지 않은 파일도 7일이 지나면 정리됩니다. 업로드는 회원마다 24시간 50장, 아직 연결하지 않은 사진 40장까지이고 넘으면 429를 반환합니다(2026-11-25, 모든 사진 업로드 공통. 2026-11-29에 커뮤니티 글 사진 20장에 맞춰 20장에서 40장으로 늘림). [리뷰 API 계약](../../frontend/API.md#9-지도-) · [내 리뷰 OpenAPI](../../backend/openapi.yaml#L1498) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [파일 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
 
 2026-11-29부터 내 정보 › **내가 쓴 리뷰** 페이지는 리뷰마다 장소 · 별점 · 날짜 · 내용과 **수정 · 삭제 · 이 장소 리뷰 보기** 버튼을 보여 줍니다(그전에는 스타일 없는 목록이고, 고치려면 다른 사람 리뷰가 섞인 창에서 내 리뷰를 찾아야 했음). 수정은 리뷰 창을 "내 리뷰만 · 바로 수정" 모드(`onlyMine` · `startEditing`)로 엽니다. `reviews/mine` 응답에는 사진이 없어서, 목록에서 바로 수정하면 저장 때 사진이 지워지기 때문에 사진을 불러오는 리뷰 창을 거칩니다. 삭제는 확인 뒤 바로 지웁니다. [내가 쓴 리뷰](../../frontend/src/features/map/components/MyReviews.tsx) · [리뷰 창](../../frontend/src/features/map/components/PlaceReviews.tsx)
 
@@ -14,7 +14,9 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 ## 장소 검색과 저장 리스트
 
-2026-11-28부터 저장 창에서 리스트의 이름과 색을 바꿀 수 있습니다(`PATCH /api/me/place-lists/{listId}`). 담긴 장소는 그대로입니다. 빈 이름과 다른 리스트와 같은 이름은 화면에서 먼저 막고, 서버의 409도 같은 안내를 보여 줍니다. 다른 기기에서 먼저 지운 리스트(404)는 안내한 뒤 목록을 다시 불러옵니다. [저장 창](../../frontend/src/features/map/components/SaveSheet.tsx) · [저장 리스트 OpenAPI](../../backend/openapi.yaml#L1695) · [검증](../../frontend/tests/map-place-list-edit.test.mjs)
+홈 지도에서 **현 위치**로 동네를 인증하면 화면의 검색 기준 위치를 다시 정합니다. 이때 회원 동네의 전체 이름은 [동네 인증 응답](community-operations.md#행정구역주변-동네동네-인증-응답-dto), 장소 결과의 키는 아래 장소 API 규칙을 따릅니다.
+
+2026-11-28부터 저장 창에서 리스트의 이름과 색을 바꿀 수 있습니다(`PATCH /api/me/place-lists/{listId}`). 담긴 장소는 그대로입니다. 빈 이름과 다른 리스트와 같은 이름은 화면에서 먼저 막고, 서버의 409도 같은 안내를 보여 줍니다. 다른 기기에서 먼저 지운 리스트(404)는 안내한 뒤 목록을 다시 불러옵니다. [저장 창](../../frontend/src/features/map/components/SaveSheet.tsx) · [저장 리스트 OpenAPI](../../backend/openapi.yaml#L1717) · [검증](../../frontend/tests/map-place-list-edit.test.mjs)
 
 장소 검색은 지도 중심이나 저장된 집 좌표를 사용하며 종류·검색어·조건을 적용합니다. 카카오 검색이 사용할 수 없는 경우 일반 지도 목록은 ZIP DB의 장소로 대체합니다. 사용량 제한·오류는 `X-Place-Notice`로 전달하며, 카카오 검색 응답 자체는 이력으로 영구 저장하지 않습니다. 즐겨찾기에는 필요한 장소 ID·이름·분류를 저장합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [카카오 사용량 처리](../../backend/src/main/java/com/zip/backend/map/KakaoQuota.java)
 
@@ -28,7 +30,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 지도 장소 분류는 아이콘을 `icon`으로 반환합니다. [지도 API 계약](../../frontend/API.md#9-지도-)
 
-저장된 AI 대화를 읽을 때 `toMsg`는 `LINK` 카드의 `to`가 `"/map"`이고 `nearbyKeyword`가 문자열이면 지도 검색어로 전달합니다. `9281a5b`에서 고지서 등록 결정 응답의 `"/my/budget/expense"` 카드에 전용 타입을 적용했습니다. 이 카드는 등록된 청구의 ID와 월을 신고서 화면에 전달하는 데 사용됩니다. [AI 메시지의 링크 처리](../../frontend/src/features/ai/api.ts) · [고지서 링크 카드](service-integrations.md#ai-대화-고지서-응답-dto)
+저장된 AI 대화를 읽을 때 `toMsg`는 `LINK` 카드의 `to`가 `"/map"`이고 `nearbyKeyword`가 문자열이면 지도 검색어로 전달합니다. `9281a5b`에서 고지서 등록 결정 응답의 `"/my/budget/expense"` 카드에 전용 타입을 적용했습니다. 이 카드는 등록된 청구의 ID와 월을 신고서 화면에 전달하는 데 사용됩니다. 고지서 확인을 재전송했을 때도 [같은 등록 결과의 카드](service-integrations.md#사진-등록-재시도)를 사용합니다. [AI 메시지의 링크 처리](../../frontend/src/features/ai/api.ts) · [고지서 링크 카드](service-integrations.md#ai-대화-고지서-응답-dto)
 
 2026-11-27에 지도·장소 리뷰의 `Map` 응답 11곳을 `record`로 바꿨습니다. 응답 JSON은 그대로입니다. [DTO 적용 검토](application.md#dto-적용-검토)
 
@@ -52,3 +54,5 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
 2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 문장 추가뿐이고, 이 문서의 내용과는 관계없습니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+
+2026-12-04 공용 API 문서를 대조했습니다. 지도와 리뷰는 [지도 API](../../frontend/API.md#9-지도-)를 사용하며, 자동 등록 여부는 [월별 고정 지출 조회 응답](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)에 포함됩니다.

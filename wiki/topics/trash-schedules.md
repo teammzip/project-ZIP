@@ -1,14 +1,19 @@
 # 우리 동네 쓰레기 배출표
 
-2026-11-28 코드 확인(배출일 알림 제거) · 2026-11-24 코드 확인(주소 다시 찾기 · 출처 표시 반영) · [초기 수집 기준](../raw/index.md) · [위키 색인](../index.md)
+2026-12-03 응답 DTO 적용 · 2026-11-28 코드 확인(배출일 알림 제거) · 2026-11-24 코드 확인(주소 다시 찾기 · 출처 표시 반영) · [초기 수집 기준](../raw/index.md) · [위키 색인](../index.md)
 
 1. 일정 화면의 `CalendarBoard`가 접힌 배출표를 렌더링합니다. 실제 서버 모드에서 로그인한 사용자가 펼치면 `GET /api/trash-schedules/me`를 호출합니다. 지역 번호로 아무 지역의 배출표를 보던 `GET /api/trash-schedules?regionId=`는 화면에서 쓰지 않아 2026-11-28에 지웠고, 표를 만드는 서비스 메서드는 내 배출표 전용(비공개)으로 남겼습니다([일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)). 표 모양 검증도 내 배출표 API로 옮겼습니다. [배출표 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) 모의 API 모드에서는 서버 연결 안내를 표시합니다. [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx) · [앱 실행 모드](application.md)
 2. 서버는 내 집 주소로 먼저 시·군·구를 찾고, 내 집 주소가 비었거나 **그 주소로 시·군·구를 찾지 못하면**(직접 입력이라 "마포 합정동"처럼 시·군·구가 빠진 경우 등) 회원 주소로 다시 찾습니다(2026-11-24, `RegionMatcher.matchFirst`). 내 정보의 내 집 주소 칸에는 주소 검색(주거 설문과 같은 OpenStreetMap 동네 검색)이 있어, 시·도 · 시·군·구 · 동을 고른 뒤 상세주소를 이어서 입력합니다(2026-11-24). [내 집 주소 입력](../../frontend/src/features/life/components/MyInfo.tsx) 응답의 `items`에는 장소별 생활쓰레기·음식물·재활용 배출 요일과 시작 시각이 들어갑니다. [배출표 조회 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [서버 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [주소 순서대로 찾기](../../backend/src/main/java/com/zip/backend/auth/RegionMatcher.java)
-3. 화면은 `regionName`이 `null`이면 주소 확인 안내와 내 정보 설정 링크를 표시합니다. 지역 이름이 있고 `items`가 비어 있으면 해당 지역의 배출표가 없다고 안내합니다. [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx) · [OpenAPI 조회 계약](../../backend/openapi.yaml#L475) · [전국 데이터 적용](database.md#전국-데이터)
+3. 화면은 `regionName`이 `null`이면 주소 확인 안내와 내 정보 설정 링크를 표시합니다. 지역 이름이 있고 `items`가 비어 있으면 해당 지역의 배출표가 없다고 안내합니다. [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx) · [OpenAPI 조회 계약](../../backend/openapi.yaml#L493) · [전국 데이터 적용](database.md#전국-데이터)
 
 4. 표 아래에 공공데이터 출처(행정안전부 「전국생활쓰레기배출정보표준데이터」, 공공데이터포털)를 표시합니다. 이용약관 제2조 · 소개 페이지 푸터에도 같은 출처가 있습니다. [배출표 컴포넌트](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx)
 5. 배출표는 주소(내 집 주소 → 회원 주소)로만 지역을 찾고 회원 동네 인증(`users.region_id`)은 쓰지 않습니다. 2026-11-26 회원 응답 `region.fullName` 추가와 날씨·지도의 동네 선택 변경, [회원 응답 계약](../../frontend/API.md#user-모양)의 동네 설명 수정은 이 경로에 영향이 없습니다(임시 DB 서버에서 `GET /api/trash-schedules/me` 200 확인). [배출표 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
-6. `GET /api/trash-schedules/me`는 `MyTrashSchedule` 응답을 사용합니다. 통합 테스트에서 내 집과 회원 주소의 조회 순서, 지역과 배출표의 조회 결과를 검증합니다. [배출표 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L204)
+
+## 배출표 응답 DTO
+
+동네 인증과 배출표는 시·군·구 단위로 지역을 정리하지만, 배출표는 회원의 저장된 주소를 기준으로 조회합니다. 인증 응답과 공개 지역 목록은 [동네 응답 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)에서 확인합니다.
+
+`GET /api/trash-schedules/me`는 `TrashScheduleResponse`를 반환합니다. `items`의 각 장소에는 `place`, `general`, `food`, `recycle`이 있고, 종류별 값은 요일 숫자 배열 `days`와 시작 시각 문자열 `startTime`입니다. 배출 정보가 없는 종류도 키는 포함하고 값은 `null`입니다. 시·군·구를 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보냅니다. [배출표 DTO](../../backend/src/main/java/com/zip/backend/calendar/TrashScheduleResponse.java) · [OpenAPI 배출표 스키마](../../backend/openapi.yaml#L2654) · [배출표 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L186)
 
 ## 배출일 알림
 
@@ -36,3 +41,7 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
 2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 문장 추가뿐이고, 이 문서의 내용과는 관계없습니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+
+2026-12-04 공용 API 문서를 대조했습니다. 내 집 정보 저장 후 배출표는 주소 기준으로 다시 조회하고, 지출 카드는 [월별 고정 지출 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)에서 계약 비용 등록 여부를 확인하고, 청구를 삭제하면 [선택 월을 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [배출표 조회 API](../../frontend/API.md#3-일정--쓰레기-배출-)
+
+일정 화면을 열 때 일정 분류와 프리셋은 [일정 목록 API](calendar-notifications.md#일정-분류프리셋-조회-최적화)에서 읽습니다. 배출표는 카드가 펼쳐졌을 때 `GET /api/trash-schedules/me`로 회원 주소에 해당하는 자료를 조회합니다. [배출표 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)

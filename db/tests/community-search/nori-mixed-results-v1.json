@@ -1,0 +1,2665 @@
+{
+  "fixture": "nori-refinement-holdout-v1",
+  "fixtureSha256": "5a1dceac12e0cf4bcffe1cc8da8e35970053e16aa0de6e7a8118c8b452839c38",
+  "gitBase": "1fcb90fc3afe5dc0b282210d807186c876ac2417",
+  "jarSha256": "32eeed1d44a1290019e5511429566fe5799dbb349730b30edb3e37638f302242",
+  "environment": {
+    "platform": "win32",
+    "logicalProcessors": 16,
+    "mysql": "9.6.0",
+    "tokenSize": 2,
+    "stopwordEnabled": true,
+    "mysqlBufferPoolMiB": 128,
+    "elasticsearch": "9.5.7",
+    "elasticHeapMiB": 512,
+    "noriPlugin": "9.5.7"
+  },
+  "runnerSha256": "a90524cf6703bdbfc374d1caadc0c36573dd392e70c035411106980f706e4aba",
+  "adapterSha256": "90e9475cf70d79a70214226fd39d1eba3266a416c5d96fa8328fb36b9c8649cf",
+  "engineSettings": {
+    "like": "현재 MySQL 관련도순",
+    "nori": "기본 Nori, combined_fields AND, 제목^3, 본문",
+    "nori-refined": "같은 Nori, 문맥별 표현 확장 0.85, 기호·식별자 keyword 일치, 한글 한 음절 원문 보강"
+  },
+  "posts": 10160,
+  "quality": {},
+  "scope": {},
+  "latency": {},
+  "rows": [],
+  "violations": [],
+  "searchRequests": {
+    "mixedWarmup": 96,
+    "mixedMeasured": 2304,
+    "lag": 221,
+    "faultControls": 9,
+    "faultInjected": 24,
+    "recovery": 17
+  },
+  "rulesSha256": "ddfa674fcbee5494c840be9aa2446cd9b21cf9ab2c9198e7a33da60da9d55028",
+  "comparisonScopeSha256": "9c850f20fc1eb11121d2db0e0616e8ec6b9a550b9fa065b0192fc3ee227501c5",
+  "refinementAdapterSha256": "7f58e9ba9556dbbed5452d88af0015d9d408ebb4d1a9d0aea9bc38d0d7882fd1",
+  "experiment": "nori-mixed-workload-v1",
+  "workloadSha256": "a10ab81ef7eb009231ef1731598e5bb490d966dfda960d46c67df3c2e00f22c2",
+  "mixedRunnerSha256": "8de8c25ecac4bc7f39f8e6e1c27d7e06673b4c04cb76ce9111a8bf387f95e596",
+  "mixed": {
+    "rounds": [
+      {
+        "round": 1,
+        "mode": "like",
+        "indexChanges": 0,
+        "requested": 288,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 82,
+        "writesOverlappingReads": 36,
+        "reads": {
+          "count": 288,
+          "p50": 41.65,
+          "p95": 74.97,
+          "p99": 90.41
+        },
+        "overlappingReads": {
+          "count": 82,
+          "p50": 54.5,
+          "p95": 84.1,
+          "p99": 101.52
+        },
+        "writes": {
+          "create": {
+            "count": 12,
+            "p50": 17.61,
+            "p95": 22.89,
+            "p99": 22.89
+          },
+          "edit": {
+            "count": 12,
+            "p50": 17.34,
+            "p95": 25.07,
+            "p99": 25.07
+          },
+          "delete": {
+            "count": 12,
+            "p50": 11.46,
+            "p95": 16.42,
+            "p99": 16.42
+          }
+        }
+      },
+      {
+        "round": 1,
+        "mode": "nori-refined",
+        "indexChanges": 31,
+        "requested": 288,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 164,
+        "writesOverlappingReads": 34,
+        "reads": {
+          "count": 288,
+          "p50": 14.02,
+          "p95": 19.74,
+          "p99": 45.21
+        },
+        "overlappingReads": {
+          "count": 164,
+          "p50": 14.06,
+          "p95": 23.22,
+          "p99": 45.21
+        },
+        "writes": {
+          "create": {
+            "count": 12,
+            "p50": 12.59,
+            "p95": 93.19,
+            "p99": 93.19
+          },
+          "edit": {
+            "count": 12,
+            "p50": 13.09,
+            "p95": 52.57,
+            "p99": 52.57
+          },
+          "delete": {
+            "count": 12,
+            "p50": 9.5,
+            "p95": 38.94,
+            "p99": 38.94
+          }
+        }
+      },
+      {
+        "round": 2,
+        "mode": "nori-refined",
+        "indexChanges": 31,
+        "requested": 288,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 155,
+        "writesOverlappingReads": 36,
+        "reads": {
+          "count": 288,
+          "p50": 11.97,
+          "p95": 15.94,
+          "p99": 18.79
+        },
+        "overlappingReads": {
+          "count": 155,
+          "p50": 11.97,
+          "p95": 15.45,
+          "p99": 18.73
+        },
+        "writes": {
+          "create": {
+            "count": 12,
+            "p50": 11.5,
+            "p95": 13.56,
+            "p99": 13.56
+          },
+          "edit": {
+            "count": 12,
+            "p50": 12.86,
+            "p95": 15.1,
+            "p99": 15.1
+          },
+          "delete": {
+            "count": 12,
+            "p50": 8.63,
+            "p95": 9.79,
+            "p99": 9.79
+          }
+        }
+      },
+      {
+        "round": 2,
+        "mode": "like",
+        "indexChanges": 0,
+        "requested": 288,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 91,
+        "writesOverlappingReads": 36,
+        "reads": {
+          "count": 288,
+          "p50": 35.08,
+          "p95": 65.79,
+          "p99": 69.23
+        },
+        "overlappingReads": {
+          "count": 91,
+          "p50": 48.51,
+          "p95": 68.84,
+          "p99": 69.96
+        },
+        "writes": {
+          "create": {
+            "count": 12,
+            "p50": 13.33,
+            "p95": 16.64,
+            "p99": 16.64
+          },
+          "edit": {
+            "count": 12,
+            "p50": 14.05,
+            "p95": 93.58,
+            "p99": 93.58
+          },
+          "delete": {
+            "count": 12,
+            "p50": 9.48,
+            "p95": 51.21,
+            "p99": 51.21
+          }
+        }
+      },
+      {
+        "round": 3,
+        "mode": "nori-refined",
+        "indexChanges": 28,
+        "requested": 288,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 173,
+        "writesOverlappingReads": 36,
+        "reads": {
+          "count": 288,
+          "p50": 8.85,
+          "p95": 12.69,
+          "p99": 17.1
+        },
+        "overlappingReads": {
+          "count": 173,
+          "p50": 8.81,
+          "p95": 14.04,
+          "p99": 17.12
+        },
+        "writes": {
+          "create": {
+            "count": 12,
+            "p50": 9.8,
+            "p95": 14.84,
+            "p99": 14.84
+          },
+          "edit": {
+            "count": 12,
+            "p50": 9.87,
+            "p95": 14.09,
+            "p99": 14.09
+          },
+          "delete": {
+            "count": 12,
+            "p50": 7.37,
+            "p95": 11.22,
+            "p99": 11.22
+          }
+        }
+      },
+      {
+        "round": 3,
+        "mode": "like",
+        "indexChanges": 0,
+        "requested": 288,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 81,
+        "writesOverlappingReads": 36,
+        "reads": {
+          "count": 288,
+          "p50": 32.21,
+          "p95": 61.65,
+          "p99": 70.73
+        },
+        "overlappingReads": {
+          "count": 81,
+          "p50": 46.89,
+          "p95": 67.31,
+          "p99": 72.2
+        },
+        "writes": {
+          "create": {
+            "count": 12,
+            "p50": 13.8,
+            "p95": 27.69,
+            "p99": 27.69
+          },
+          "edit": {
+            "count": 12,
+            "p50": 13.76,
+            "p95": 17.67,
+            "p99": 17.67
+          },
+          "delete": {
+            "count": 12,
+            "p50": 9.42,
+            "p95": 10.89,
+            "p99": 10.89
+          }
+        }
+      },
+      {
+        "round": 4,
+        "mode": "like",
+        "indexChanges": 0,
+        "requested": 288,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 79,
+        "writesOverlappingReads": 36,
+        "reads": {
+          "count": 288,
+          "p50": 32.36,
+          "p95": 62.54,
+          "p99": 70.42
+        },
+        "overlappingReads": {
+          "count": 79,
+          "p50": 45.24,
+          "p95": 68.46,
+          "p99": 81.58
+        },
+        "writes": {
+          "create": {
+            "count": 12,
+            "p50": 12.18,
+            "p95": 20.96,
+            "p99": 20.96
+          },
+          "edit": {
+            "count": 12,
+            "p50": 14.99,
+            "p95": 19.24,
+            "p99": 19.24
+          },
+          "delete": {
+            "count": 12,
+            "p50": 8.94,
+            "p95": 11.12,
+            "p99": 11.12
+          }
+        }
+      },
+      {
+        "round": 4,
+        "mode": "nori-refined",
+        "indexChanges": 29,
+        "requested": 288,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 193,
+        "writesOverlappingReads": 32,
+        "reads": {
+          "count": 288,
+          "p50": 8.97,
+          "p95": 12.49,
+          "p99": 19.38
+        },
+        "overlappingReads": {
+          "count": 193,
+          "p50": 9.23,
+          "p95": 12.73,
+          "p99": 20.03
+        },
+        "writes": {
+          "create": {
+            "count": 12,
+            "p50": 10.84,
+            "p95": 99.98,
+            "p99": 99.98
+          },
+          "edit": {
+            "count": 12,
+            "p50": 9.81,
+            "p95": 76.8,
+            "p99": 76.8
+          },
+          "delete": {
+            "count": 12,
+            "p50": 8.31,
+            "p95": 67.05,
+            "p99": 67.05
+          }
+        }
+      }
+    ],
+    "warmup": [
+      {
+        "mode": "like",
+        "requested": 48,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 13,
+        "writesOverlappingReads": 6,
+        "reads": {
+          "count": 48,
+          "p50": 47.11,
+          "p95": 73.28,
+          "p99": 90.11
+        },
+        "overlappingReads": {
+          "count": 13,
+          "p50": 65.66,
+          "p95": 90.11,
+          "p99": 90.11
+        },
+        "writes": {
+          "create": {
+            "count": 2,
+            "p50": 20.98,
+            "p95": 32.44,
+            "p99": 32.44
+          },
+          "edit": {
+            "count": 2,
+            "p50": 24.24,
+            "p95": 25.67,
+            "p99": 25.67
+          },
+          "delete": {
+            "count": 2,
+            "p50": 15.68,
+            "p95": 27.43,
+            "p99": 27.43
+          }
+        }
+      },
+      {
+        "mode": "nori-refined",
+        "requested": 48,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 16,
+        "writesOverlappingReads": 6,
+        "reads": {
+          "count": 48,
+          "p50": 21.66,
+          "p95": 297.16,
+          "p99": 299.33
+        },
+        "overlappingReads": {
+          "count": 16,
+          "p50": 19.81,
+          "p95": 299.33,
+          "p99": 299.33
+        },
+        "writes": {
+          "create": {
+            "count": 2,
+            "p50": 15.29,
+            "p95": 17.04,
+            "p99": 17.04
+          },
+          "edit": {
+            "count": 2,
+            "p50": 17.52,
+            "p95": 18.08,
+            "p99": 18.08
+          },
+          "delete": {
+            "count": 2,
+            "p50": 13.72,
+            "p95": 14.68,
+            "p99": 14.68
+          }
+        }
+      }
+    ],
+    "byEngine": {
+      "like": {
+        "requested": 1152,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 333,
+        "writesOverlappingReads": 144,
+        "reads": {
+          "count": 1152,
+          "p50": 34.69,
+          "p95": 68.07,
+          "p99": 75.98
+        },
+        "overlappingReads": {
+          "count": 333,
+          "p50": 48.39,
+          "p95": 72.2,
+          "p99": 85.89
+        },
+        "writes": {
+          "create": {
+            "count": 48,
+            "p50": 13.82,
+            "p95": 20.96,
+            "p99": 27.69
+          },
+          "edit": {
+            "count": 48,
+            "p50": 14.77,
+            "p95": 21.67,
+            "p99": 93.58
+          },
+          "delete": {
+            "count": 48,
+            "p50": 9.73,
+            "p95": 16,
+            "p99": 51.21
+          }
+        },
+        "byScenario": {
+          "common-here-p0": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 33,
+            "writesOverlappingReads": 88,
+            "reads": {
+              "count": 96,
+              "p50": 28.35,
+              "p95": 37.57,
+              "p99": 42.54
+            },
+            "overlappingReads": {
+              "count": 33,
+              "p50": 30.77,
+              "p95": 36.9,
+              "p99": 37.05
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "common-here-p1": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 19,
+            "writesOverlappingReads": 47,
+            "reads": {
+              "count": 96,
+              "p50": 27.91,
+              "p95": 37.17,
+              "p99": 38.96
+            },
+            "overlappingReads": {
+              "count": 19,
+              "p50": 29.09,
+              "p95": 36.38,
+              "p99": 36.38
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "common-near-p0": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 47,
+            "writesOverlappingReads": 88,
+            "reads": {
+              "count": 96,
+              "p50": 51.48,
+              "p95": 68.17,
+              "p99": 73.47
+            },
+            "overlappingReads": {
+              "count": 47,
+              "p50": 52.01,
+              "p95": 68.17,
+              "p99": 73.47
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "common-near-p1": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 18,
+            "writesOverlappingReads": 50,
+            "reads": {
+              "count": 96,
+              "p50": 51.36,
+              "p95": 64.74,
+              "p99": 99.27
+            },
+            "overlappingReads": {
+              "count": 18,
+              "p50": 52.59,
+              "p95": 68.07,
+              "p99": 68.07
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "common-all-p0": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 47,
+            "writesOverlappingReads": 87,
+            "reads": {
+              "count": 96,
+              "p50": 63.11,
+              "p95": 82.4,
+              "p99": 101.52
+            },
+            "overlappingReads": {
+              "count": 47,
+              "p50": 66.14,
+              "p95": 84.1,
+              "p99": 101.52
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "common-all-p1": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 33,
+            "writesOverlappingReads": 69,
+            "reads": {
+              "count": 96,
+              "p50": 62.11,
+              "p95": 75.88,
+              "p99": 88.31
+            },
+            "overlappingReads": {
+              "count": 33,
+              "p50": 65.52,
+              "p95": 85.89,
+              "p99": 88.31
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "wording-here": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 18,
+            "writesOverlappingReads": 18,
+            "reads": {
+              "count": 96,
+              "p50": 5.88,
+              "p95": 9.12,
+              "p99": 10.84
+            },
+            "overlappingReads": {
+              "count": 18,
+              "p50": 6.79,
+              "p95": 10.84,
+              "p99": 10.84
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "wording-near": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 18,
+            "writesOverlappingReads": 19,
+            "reads": {
+              "count": 96,
+              "p50": 6.48,
+              "p95": 10.84,
+              "p99": 13.02
+            },
+            "overlappingReads": {
+              "count": 18,
+              "p50": 7.65,
+              "p95": 11.89,
+              "p99": 11.89
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "symbol-here": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 17,
+            "writesOverlappingReads": 17,
+            "reads": {
+              "count": 96,
+              "p50": 5.95,
+              "p95": 10.45,
+              "p99": 12.72
+            },
+            "overlappingReads": {
+              "count": 17,
+              "p50": 6.3,
+              "p95": 11.3,
+              "p99": 11.3
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "symbol-near": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 17,
+            "writesOverlappingReads": 49,
+            "reads": {
+              "count": 96,
+              "p50": 38.19,
+              "p95": 55.02,
+              "p99": 63.68
+            },
+            "overlappingReads": {
+              "count": 17,
+              "p50": 44.53,
+              "p95": 63.68,
+              "p99": 63.68
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "single-hangul-all": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 33,
+            "writesOverlappingReads": 87,
+            "reads": {
+              "count": 96,
+              "p50": 25.97,
+              "p95": 33.46,
+              "p99": 40.51
+            },
+            "overlappingReads": {
+              "count": 33,
+              "p50": 29.33,
+              "p95": 34.69,
+              "p99": 40.51
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          },
+          "no-match-all": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 33,
+            "writesOverlappingReads": 96,
+            "reads": {
+              "count": 96,
+              "p50": 48.74,
+              "p95": 59.62,
+              "p99": 66.3
+            },
+            "overlappingReads": {
+              "count": 33,
+              "p50": 50.24,
+              "p95": 60.49,
+              "p99": 66.3
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 13.82,
+                "p95": 20.96,
+                "p99": 27.69
+              },
+              "edit": {
+                "count": 48,
+                "p50": 14.77,
+                "p95": 21.67,
+                "p99": 93.58
+              },
+              "delete": {
+                "count": 48,
+                "p50": 9.73,
+                "p95": 16,
+                "p99": 51.21
+              }
+            }
+          }
+        }
+      },
+      "nori-refined": {
+        "requested": 1152,
+        "errors": 0,
+        "fallbackCount": 0,
+        "readsOverlappingWrites": 685,
+        "writesOverlappingReads": 138,
+        "reads": {
+          "count": 1152,
+          "p50": 10.74,
+          "p95": 17.41,
+          "p99": 21.61
+        },
+        "overlappingReads": {
+          "count": 685,
+          "p50": 10.63,
+          "p95": 17.17,
+          "p99": 24.59
+        },
+        "writes": {
+          "create": {
+            "count": 48,
+            "p50": 11.5,
+            "p95": 72.86,
+            "p99": 99.98
+          },
+          "edit": {
+            "count": 48,
+            "p50": 11.69,
+            "p95": 16.68,
+            "p99": 76.8
+          },
+          "delete": {
+            "count": 48,
+            "p50": 8.7,
+            "p95": 12.86,
+            "p99": 67.05
+          }
+        },
+        "byScenario": {
+          "common-here-p0": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 57,
+            "writesOverlappingReads": 89,
+            "reads": {
+              "count": 96,
+              "p50": 11.33,
+              "p95": 18.48,
+              "p99": 45.21
+            },
+            "overlappingReads": {
+              "count": 57,
+              "p50": 11.56,
+              "p95": 18.79,
+              "p99": 45.21
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "common-here-p1": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 56,
+            "writesOverlappingReads": 92,
+            "reads": {
+              "count": 96,
+              "p50": 11.85,
+              "p95": 18.3,
+              "p99": 43.92
+            },
+            "overlappingReads": {
+              "count": 56,
+              "p50": 12.09,
+              "p95": 19.98,
+              "p99": 43.92
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "common-near-p0": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 56,
+            "writesOverlappingReads": 95,
+            "reads": {
+              "count": 96,
+              "p50": 12.12,
+              "p95": 18.73,
+              "p99": 46.44
+            },
+            "overlappingReads": {
+              "count": 56,
+              "p50": 12.12,
+              "p95": 20.36,
+              "p99": 46.44
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "common-near-p1": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 61,
+            "writesOverlappingReads": 103,
+            "reads": {
+              "count": 96,
+              "p50": 13.02,
+              "p95": 19.25,
+              "p99": 45.21
+            },
+            "overlappingReads": {
+              "count": 61,
+              "p50": 13.02,
+              "p95": 18.82,
+              "p99": 45.21
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "common-all-p0": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 57,
+            "writesOverlappingReads": 87,
+            "reads": {
+              "count": 96,
+              "p50": 10.94,
+              "p95": 17.42,
+              "p99": 24.59
+            },
+            "overlappingReads": {
+              "count": 57,
+              "p50": 10.64,
+              "p95": 19.31,
+              "p99": 24.59
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "common-all-p1": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 56,
+            "writesOverlappingReads": 82,
+            "reads": {
+              "count": 96,
+              "p50": 11.12,
+              "p95": 16.57,
+              "p99": 23.6
+            },
+            "overlappingReads": {
+              "count": 56,
+              "p50": 10.83,
+              "p95": 15.74,
+              "p99": 23.6
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "wording-here": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 58,
+            "writesOverlappingReads": 81,
+            "reads": {
+              "count": 96,
+              "p50": 9.46,
+              "p95": 14.78,
+              "p99": 16.55
+            },
+            "overlappingReads": {
+              "count": 58,
+              "p50": 9.4,
+              "p95": 14.77,
+              "p99": 15.69
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "wording-near": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 58,
+            "writesOverlappingReads": 79,
+            "reads": {
+              "count": 96,
+              "p50": 10.33,
+              "p95": 14.31,
+              "p99": 18.93
+            },
+            "overlappingReads": {
+              "count": 58,
+              "p50": 10.3,
+              "p95": 14.31,
+              "p99": 18.93
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "symbol-here": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 56,
+            "writesOverlappingReads": 73,
+            "reads": {
+              "count": 96,
+              "p50": 9.71,
+              "p95": 14.73,
+              "p99": 29.11
+            },
+            "overlappingReads": {
+              "count": 56,
+              "p50": 9.34,
+              "p95": 14.51,
+              "p99": 29.11
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "symbol-near": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 56,
+            "writesOverlappingReads": 73,
+            "reads": {
+              "count": 96,
+              "p50": 9.4,
+              "p95": 14.22,
+              "p99": 18.81
+            },
+            "overlappingReads": {
+              "count": 56,
+              "p50": 9.27,
+              "p95": 14.22,
+              "p99": 15.52
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "single-hangul-all": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 58,
+            "writesOverlappingReads": 75,
+            "reads": {
+              "count": 96,
+              "p50": 9.75,
+              "p95": 15.34,
+              "p99": 21.31
+            },
+            "overlappingReads": {
+              "count": 58,
+              "p50": 9.4,
+              "p95": 14.48,
+              "p99": 18.93
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          },
+          "no-match-all": {
+            "requested": 96,
+            "errors": 0,
+            "fallbackCount": 0,
+            "readsOverlappingWrites": 56,
+            "writesOverlappingReads": 72,
+            "reads": {
+              "count": 96,
+              "p50": 8.3,
+              "p95": 12.58,
+              "p99": 17.86
+            },
+            "overlappingReads": {
+              "count": 56,
+              "p50": 8.31,
+              "p95": 11.61,
+              "p99": 12.97
+            },
+            "writes": {
+              "create": {
+                "count": 48,
+                "p50": 11.5,
+                "p95": 72.86,
+                "p99": 99.98
+              },
+              "edit": {
+                "count": 48,
+                "p50": 11.69,
+                "p95": 16.68,
+                "p99": 76.8
+              },
+              "delete": {
+                "count": 48,
+                "p50": 8.7,
+                "p95": 12.86,
+                "p99": 67.05
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "indexLag": {
+    "trials": [
+      {
+        "trial": 1,
+        "indexHeldAfterLastWriteMs": 1200,
+        "blockedAfterMySql": {
+          "moved": {
+            "like": true,
+            "nori-refined": true
+          },
+          "hidden": {
+            "like": true,
+            "nori-refined": true
+          },
+          "deleted": {
+            "like": true,
+            "nori-refined": true
+          }
+        },
+        "visible": {
+          "created": {
+            "id": 20124,
+            "mysqlFirstProbeMs": 314.46,
+            "noriLastMissingMs": 1883.87,
+            "noriFirstVisibleMs": 1951.68
+          },
+          "edited": {
+            "id": 20120,
+            "mysqlFirstProbeMs": 332.41,
+            "noriLastMissingMs": 1872.05,
+            "noriFirstVisibleMs": 1939.61
+          },
+          "movedIn": {
+            "id": 20121,
+            "mysqlFirstProbeMs": 277.44,
+            "noriLastMissingMs": 1784.66,
+            "noriFirstVisibleMs": 1853
+          }
+        },
+        "oldTermReturnedAfterEdit": {
+          "like": null,
+          "nori-refined": {
+            "title": "단풍 출입증",
+            "afterEditMs": 280.29
+          }
+        },
+        "actualHoldMs": 1202.9,
+        "oldTermAfterRefresh": false
+      },
+      {
+        "trial": 2,
+        "indexHeldAfterLastWriteMs": 1200,
+        "blockedAfterMySql": {
+          "moved": {
+            "like": true,
+            "nori-refined": true
+          },
+          "hidden": {
+            "like": true,
+            "nori-refined": true
+          },
+          "deleted": {
+            "like": true,
+            "nori-refined": true
+          }
+        },
+        "visible": {
+          "created": {
+            "id": 20129,
+            "mysqlFirstProbeMs": 452.81,
+            "noriLastMissingMs": 1906.75,
+            "noriFirstVisibleMs": 1971.6
+          },
+          "edited": {
+            "id": 20125,
+            "mysqlFirstProbeMs": 471.69,
+            "noriLastMissingMs": 1891.93,
+            "noriFirstVisibleMs": 1955.97
+          },
+          "movedIn": {
+            "id": 20126,
+            "mysqlFirstProbeMs": 384.24,
+            "noriLastMissingMs": 1757.33,
+            "noriFirstVisibleMs": 1822.01
+          }
+        },
+        "oldTermReturnedAfterEdit": {
+          "like": null,
+          "nori-refined": {
+            "title": "단풍 출입증",
+            "afterEditMs": 410.64
+          }
+        },
+        "actualHoldMs": 1214.74,
+        "oldTermAfterRefresh": false
+      },
+      {
+        "trial": 3,
+        "indexHeldAfterLastWriteMs": 1200,
+        "blockedAfterMySql": {
+          "moved": {
+            "like": true,
+            "nori-refined": true
+          },
+          "hidden": {
+            "like": true,
+            "nori-refined": true
+          },
+          "deleted": {
+            "like": true,
+            "nori-refined": true
+          }
+        },
+        "visible": {
+          "created": {
+            "id": 20134,
+            "mysqlFirstProbeMs": 360.55,
+            "noriLastMissingMs": 1797.06,
+            "noriFirstVisibleMs": 1874.12
+          },
+          "edited": {
+            "id": 20130,
+            "mysqlFirstProbeMs": 379.99,
+            "noriLastMissingMs": 1787.15,
+            "noriFirstVisibleMs": 1863.5
+          },
+          "movedIn": {
+            "id": 20131,
+            "mysqlFirstProbeMs": 289.5,
+            "noriLastMissingMs": 1667.59,
+            "noriFirstVisibleMs": 1742.18
+          }
+        },
+        "oldTermReturnedAfterEdit": {
+          "like": null,
+          "nori-refined": {
+            "title": "단풍 출입증",
+            "afterEditMs": 329.21
+          }
+        },
+        "actualHoldMs": 1205.17,
+        "oldTermAfterRefresh": false
+      },
+      {
+        "trial": 4,
+        "indexHeldAfterLastWriteMs": 1200,
+        "blockedAfterMySql": {
+          "moved": {
+            "like": true,
+            "nori-refined": true
+          },
+          "hidden": {
+            "like": true,
+            "nori-refined": true
+          },
+          "deleted": {
+            "like": true,
+            "nori-refined": true
+          }
+        },
+        "visible": {
+          "created": {
+            "id": 20139,
+            "mysqlFirstProbeMs": 239,
+            "noriLastMissingMs": 1883.66,
+            "noriFirstVisibleMs": 1949.26
+          },
+          "edited": {
+            "id": 20135,
+            "mysqlFirstProbeMs": 259.36,
+            "noriLastMissingMs": 1874.84,
+            "noriFirstVisibleMs": 1941.18
+          },
+          "movedIn": {
+            "id": 20136,
+            "mysqlFirstProbeMs": 218.93,
+            "noriLastMissingMs": 1806.15,
+            "noriFirstVisibleMs": 1872.61
+          }
+        },
+        "oldTermReturnedAfterEdit": {
+          "like": null,
+          "nori-refined": {
+            "title": "단풍 출입증",
+            "afterEditMs": 208.98
+          }
+        },
+        "actualHoldMs": 1203.47,
+        "oldTermAfterRefresh": false
+      },
+      {
+        "trial": 5,
+        "indexHeldAfterLastWriteMs": 1200,
+        "blockedAfterMySql": {
+          "moved": {
+            "like": true,
+            "nori-refined": true
+          },
+          "hidden": {
+            "like": true,
+            "nori-refined": true
+          },
+          "deleted": {
+            "like": true,
+            "nori-refined": true
+          }
+        },
+        "visible": {
+          "created": {
+            "id": 20144,
+            "mysqlFirstProbeMs": 338.38,
+            "noriLastMissingMs": 1826.78,
+            "noriFirstVisibleMs": 1908.61
+          },
+          "edited": {
+            "id": 20140,
+            "mysqlFirstProbeMs": 355.68,
+            "noriLastMissingMs": 1813.84,
+            "noriFirstVisibleMs": 1895.67
+          },
+          "movedIn": {
+            "id": 20141,
+            "mysqlFirstProbeMs": 256.63,
+            "noriLastMissingMs": 1687.56,
+            "noriFirstVisibleMs": 1769.99
+          }
+        },
+        "oldTermReturnedAfterEdit": {
+          "like": null,
+          "nori-refined": {
+            "title": "단풍 출입증",
+            "afterEditMs": 305.7
+          }
+        },
+        "actualHoldMs": 1211.49,
+        "oldTermAfterRefresh": false
+      }
+    ],
+    "byChange": {
+      "created": {
+        "mysqlFirstProbe": {
+          "count": 5,
+          "p50": 338.38,
+          "p95": 452.81,
+          "p99": 452.81
+        },
+        "noriFirstVisible": {
+          "count": 5,
+          "p50": 1949.26,
+          "p95": 1971.6,
+          "p99": 1971.6
+        },
+        "noriLastMissing": {
+          "count": 5,
+          "p50": 1883.66,
+          "p95": 1906.75,
+          "p99": 1906.75
+        }
+      },
+      "edited": {
+        "mysqlFirstProbe": {
+          "count": 5,
+          "p50": 355.68,
+          "p95": 471.69,
+          "p99": 471.69
+        },
+        "noriFirstVisible": {
+          "count": 5,
+          "p50": 1939.61,
+          "p95": 1955.97,
+          "p99": 1955.97
+        },
+        "noriLastMissing": {
+          "count": 5,
+          "p50": 1872.05,
+          "p95": 1891.93,
+          "p99": 1891.93
+        }
+      },
+      "movedIn": {
+        "mysqlFirstProbe": {
+          "count": 5,
+          "p50": 277.44,
+          "p95": 384.24,
+          "p99": 384.24
+        },
+        "noriFirstVisible": {
+          "count": 5,
+          "p50": 1822.01,
+          "p95": 1872.61,
+          "p99": 1872.61
+        },
+        "noriLastMissing": {
+          "count": 5,
+          "p50": 1757.33,
+          "p95": 1806.15,
+          "p99": 1806.15
+        }
+      }
+    }
+  },
+  "failure": {
+    "cases": {
+      "http-503": {
+        "responses": [
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 0
+            },
+            "fallback": "http-503",
+            "responseMs": 23.15,
+            "ids": [
+              504,
+              503,
+              502,
+              501,
+              500,
+              520,
+              519,
+              518,
+              517,
+              516,
+              515,
+              514,
+              513,
+              512,
+              511,
+              510,
+              509,
+              508,
+              507,
+              506
+            ],
+            "hasNext": true,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 1
+            },
+            "fallback": "http-503",
+            "responseMs": 21.82,
+            "ids": [
+              505
+            ],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 2
+            },
+            "fallback": "http-503",
+            "responseMs": 23.97,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "길 잃은 강아지 어디 신고 야간",
+              "scope": "here",
+              "category": "TOWN",
+              "page": 0
+            },
+            "fallback": "http-503",
+            "responseMs": 7.49,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          }
+        ],
+        "latency": {
+          "count": 4,
+          "p50": 21.82,
+          "p95": 23.97,
+          "p99": 23.97
+        },
+        "maximumMs": 23.97,
+        "events": [
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          }
+        ]
+      },
+      "connection-reset": {
+        "responses": [
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 0
+            },
+            "fallback": "io",
+            "responseMs": 29.47,
+            "ids": [
+              504,
+              503,
+              502,
+              501,
+              500,
+              520,
+              519,
+              518,
+              517,
+              516,
+              515,
+              514,
+              513,
+              512,
+              511,
+              510,
+              509,
+              508,
+              507,
+              506
+            ],
+            "hasNext": true,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 1
+            },
+            "fallback": "io",
+            "responseMs": 29.86,
+            "ids": [
+              505
+            ],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 2
+            },
+            "fallback": "io",
+            "responseMs": 27.6,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "길 잃은 강아지 어디 신고 야간",
+              "scope": "here",
+              "category": "TOWN",
+              "page": 0
+            },
+            "fallback": "io",
+            "responseMs": 8.16,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          }
+        ],
+        "latency": {
+          "count": 4,
+          "p50": 27.6,
+          "p95": 29.86,
+          "p99": 29.86
+        },
+        "maximumMs": 29.86,
+        "events": [
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          }
+        ]
+      },
+      "timeout-before-headers": {
+        "responses": [
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 0
+            },
+            "fallback": "timeout",
+            "responseMs": 331.81,
+            "ids": [
+              504,
+              503,
+              502,
+              501,
+              500,
+              520,
+              519,
+              518,
+              517,
+              516,
+              515,
+              514,
+              513,
+              512,
+              511,
+              510,
+              509,
+              508,
+              507,
+              506
+            ],
+            "hasNext": true,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 1
+            },
+            "fallback": "timeout",
+            "responseMs": 343.39,
+            "ids": [
+              505
+            ],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 2
+            },
+            "fallback": "timeout",
+            "responseMs": 329.01,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "길 잃은 강아지 어디 신고 야간",
+              "scope": "here",
+              "category": "TOWN",
+              "page": 0
+            },
+            "fallback": "timeout",
+            "responseMs": 321.53,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          }
+        ],
+        "latency": {
+          "count": 4,
+          "p50": 329.01,
+          "p95": 343.39,
+          "p99": 343.39
+        },
+        "maximumMs": 343.39,
+        "events": [
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          }
+        ]
+      },
+      "timeout-mid-body": {
+        "responses": [
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 0
+            },
+            "fallback": "timeout",
+            "responseMs": 357.97,
+            "ids": [
+              504,
+              503,
+              502,
+              501,
+              500,
+              520,
+              519,
+              518,
+              517,
+              516,
+              515,
+              514,
+              513,
+              512,
+              511,
+              510,
+              509,
+              508,
+              507,
+              506
+            ],
+            "hasNext": true,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 1
+            },
+            "fallback": "timeout",
+            "responseMs": 363.18,
+            "ids": [
+              505
+            ],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 2
+            },
+            "fallback": "timeout",
+            "responseMs": 355.92,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "길 잃은 강아지 어디 신고 야간",
+              "scope": "here",
+              "category": "TOWN",
+              "page": 0
+            },
+            "fallback": "timeout",
+            "responseMs": 312.37,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          }
+        ],
+        "latency": {
+          "count": 4,
+          "p50": 355.92,
+          "p95": 363.18,
+          "p99": 363.18
+        },
+        "maximumMs": 363.18,
+        "events": [
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          }
+        ]
+      },
+      "partial-shards": {
+        "responses": [
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 0
+            },
+            "fallback": "incomplete",
+            "responseMs": 43.11,
+            "ids": [
+              504,
+              503,
+              502,
+              501,
+              500,
+              520,
+              519,
+              518,
+              517,
+              516,
+              515,
+              514,
+              513,
+              512,
+              511,
+              510,
+              509,
+              508,
+              507,
+              506
+            ],
+            "hasNext": true,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 1
+            },
+            "fallback": "incomplete",
+            "responseMs": 37.74,
+            "ids": [
+              505
+            ],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 2
+            },
+            "fallback": "incomplete",
+            "responseMs": 42.34,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "길 잃은 강아지 어디 신고 야간",
+              "scope": "here",
+              "category": "TOWN",
+              "page": 0
+            },
+            "fallback": "incomplete",
+            "responseMs": 10.71,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          }
+        ],
+        "latency": {
+          "count": 4,
+          "p50": 37.74,
+          "p95": 43.11,
+          "p99": 43.11
+        },
+        "maximumMs": 43.11,
+        "events": [
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": false
+          }
+        ]
+      },
+      "timeout-on-later-batch": {
+        "responses": [
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 0
+            },
+            "fallback": "timeout",
+            "responseMs": 333.86,
+            "ids": [
+              504,
+              503,
+              502,
+              501,
+              500,
+              520,
+              519,
+              518,
+              517,
+              516,
+              515,
+              514,
+              513,
+              512,
+              511,
+              510,
+              509,
+              508,
+              507,
+              506
+            ],
+            "hasNext": true,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 1
+            },
+            "fallback": "timeout",
+            "responseMs": 355.65,
+            "ids": [
+              505
+            ],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 2
+            },
+            "fallback": "timeout",
+            "responseMs": 340.71,
+            "ids": [],
+            "hasNext": false,
+            "suggestedQuery": null
+          },
+          {
+            "test": {
+              "query": "푸른언덕 공지함",
+              "scope": "here",
+              "page": 0
+            },
+            "fallback": "timeout",
+            "responseMs": 356.77,
+            "ids": [
+              504,
+              503,
+              502,
+              501,
+              500,
+              520,
+              519,
+              518,
+              517,
+              516,
+              515,
+              514,
+              513,
+              512,
+              511,
+              510,
+              509,
+              508,
+              507,
+              506
+            ],
+            "hasNext": true,
+            "suggestedQuery": null
+          }
+        ],
+        "latency": {
+          "count": 4,
+          "p50": 340.71,
+          "p95": 356.77,
+          "p99": 356.77
+        },
+        "maximumMs": 356.77,
+        "events": [
+          {
+            "route": "/posts-comparison/_search",
+            "affected": false,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": true
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": false,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": true
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": false,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": true
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": false,
+            "laterBatch": false
+          },
+          {
+            "route": "/posts-comparison/_search",
+            "affected": true,
+            "laterBatch": true
+          }
+        ]
+      }
+    },
+    "firstBatch": {
+      "visible": 5,
+      "stale": 59
+    },
+    "controls": [
+      {
+        "test": {
+          "query": "푸른언덕 공지함",
+          "scope": "here",
+          "page": 0
+        },
+        "mysql": {
+          "ids": [
+            504,
+            503,
+            502,
+            501,
+            500,
+            520,
+            519,
+            518,
+            517,
+            516,
+            515,
+            514,
+            513,
+            512,
+            511,
+            510,
+            509,
+            508,
+            507,
+            506
+          ],
+          "hasNext": true,
+          "suggestedQuery": null
+        },
+        "nori": {
+          "ids": [
+            504,
+            503,
+            502,
+            501,
+            500,
+            520,
+            519,
+            518,
+            517,
+            516,
+            515,
+            514,
+            513,
+            512,
+            511,
+            510,
+            509,
+            508,
+            507,
+            506
+          ],
+          "hasNext": true,
+          "suggestedQuery": null
+        }
+      },
+      {
+        "test": {
+          "query": "푸른언덕 공지함",
+          "scope": "here",
+          "page": 1
+        },
+        "mysql": {
+          "ids": [
+            505
+          ],
+          "hasNext": false,
+          "suggestedQuery": null
+        },
+        "nori": {
+          "ids": [
+            505
+          ],
+          "hasNext": false,
+          "suggestedQuery": null
+        }
+      },
+      {
+        "test": {
+          "query": "푸른언덕 공지함",
+          "scope": "here",
+          "page": 2
+        },
+        "mysql": {
+          "ids": [],
+          "hasNext": false,
+          "suggestedQuery": null
+        },
+        "nori": {
+          "ids": [],
+          "hasNext": false,
+          "suggestedQuery": null
+        }
+      },
+      {
+        "test": {
+          "query": "길 잃은 강아지 어디 신고 야간",
+          "scope": "here",
+          "category": "TOWN",
+          "page": 0
+        },
+        "mysql": {
+          "ids": [],
+          "hasNext": false,
+          "suggestedQuery": null
+        },
+        "nori": {
+          "ids": [
+            107
+          ],
+          "hasNext": false,
+          "suggestedQuery": null
+        }
+      }
+    ],
+    "recovery": {
+      "rejectedBulkRequests": 2,
+      "queuedBeforeRetry": 3,
+      "pendingAfterRetry": 0,
+      "latestTitle": "조약돌 출입증",
+      "deletedRawIndexStatus": 404,
+      "before": [
+        {
+          "query": "매듭 보관함",
+          "id": 20147,
+          "present": false
+        },
+        {
+          "query": "자갈 출입증",
+          "id": 20145,
+          "present": false
+        },
+        {
+          "query": "조약돌 출입증",
+          "id": 20145,
+          "present": false
+        },
+        {
+          "query": "구름 우편함",
+          "id": 20146,
+          "present": false
+        }
+      ],
+      "fallbackDuringOutage": [
+        {
+          "query": "매듭 보관함",
+          "id": 20147,
+          "present": true,
+          "responseMs": 21.75
+        },
+        {
+          "query": "자갈 출입증",
+          "id": 20145,
+          "present": false,
+          "responseMs": 31.01
+        },
+        {
+          "query": "조약돌 출입증",
+          "id": 20145,
+          "present": true,
+          "responseMs": 26.56
+        },
+        {
+          "query": "구름 우편함",
+          "id": 20146,
+          "present": false,
+          "responseMs": 25.54
+        }
+      ],
+      "after": [
+        {
+          "query": "매듭 보관함",
+          "id": 20147,
+          "present": true,
+          "afterRetryMs": 444.41
+        },
+        {
+          "query": "자갈 출입증",
+          "id": 20145,
+          "present": false,
+          "afterRetryMs": 455.09
+        },
+        {
+          "query": "조약돌 출입증",
+          "id": 20145,
+          "present": true,
+          "afterRetryMs": 469.06
+        },
+        {
+          "query": "구름 우편함",
+          "id": 20146,
+          "present": false,
+          "afterRetryMs": 478.26
+        }
+      ]
+    }
+  }
+}

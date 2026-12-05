@@ -32,7 +32,7 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 DTO 적용 전후에 H2의 AI 대화·월별 고정 지출 통합 테스트 31개를 실행해 통과했습니다. 대화 목록의 `null` 필드, 카드 없는 메시지의 키 생략, 지출 요약과 고지서 등록 링크의 카드 구조를 HTTP 응답으로 확인했습니다. [AI 대화 통합 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
-OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1217) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
+OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1239) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
 ## AI 사진 대화
 
@@ -74,6 +74,12 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 가계부 가져오기와 AI 대화의 고지서 확정은 직접 등록과 같은 월별 등록 서비스를 사용합니다. 관리비는 선택한 등록 월의 기록으로 중복 확인하며, 중복으로 거부된 경우에는 청구와 등록 결과를 저장하지 않습니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록) · [문서 확정 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [AI 확정 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
+### 사진 등록 재시도
+
+2026-12-05 적용. 가계부에서 미리보기 저장이 실패하면 차감한 인식 사용량을 되돌립니다. 두 등록 경로에서 확정 도중 문제가 생기면 청구, 사진·문서 중복 키와 등록 결과를 롤백합니다. 같은 사진을 다시 읽거나 유효한 초안을 다시 확정할 수 있습니다. 미확정 초안 만료 시 화면에 선택한 사진을 보관해 다시 읽을 수 있게 합니다. 이미 성공한 사진·문서의 중복 업로드는 `409`입니다. [가계부 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 사진 화면](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [가계부 등록 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+
+서버가 저장한 뒤 응답을 받지 못했다면 같은 확인 요청을 다시 보냅니다. 가계부 가져오기는 초안 유효 시간 안에 저장한 청구 ID와 월을 반환합니다. AI 대화는 초안에 저장한 답변 ID로 같은 결정의 응답을 다시 읽습니다. 청구와 대화 메시지는 한 번만 생성하며, 완료된 결정과 다른 요청은 `409`입니다. 답변 ID를 저장하기 전에 처리된 AI 초안에는 기존 처리 규칙을 적용합니다. [결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [저장된 답변 조회](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [답변 조회 SQL](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java)
+
 ### 공개 고지서 양식 검증
 
 2026-11-29 `55e4d47` 기준으로 공개 견본과 신원이 가려진 공개 자료 5장을 Spring의 AI 대화 고지서와 가계부 고지서 미리보기로 보내 실제 Gemini 응답을 확인했습니다. 테스트 회원과 DB는 격리 H2에 두었습니다. 전기·관리비·가스의 정답은 인쇄된 최종 금액과 전체 납부 날짜를 사용했습니다. 빈 양식은 참빛영동도시가스와 부산시 상수도 고지서에서 금액과 날짜가 비어 있는지 검사했습니다. [한전 견본 수록 자료 15쪽](https://wonsolar.co.kr/wp-content/uploads/2023/01/20230111_093134.pdf#page=15) · [국무조정실 공개 관리비 고지서 4쪽](https://www.opm.go.kr/opm/news/press-release.do?articleNo=144847&attachNo=126131&mode=download#page=4) · [예스코 고지서 특허 공개 도면 10](https://patentimages.storage.googleapis.com/93/b9/6f/30764b741869e0/KR101979158B1.pdf#page=17) · [참빛영동도시가스 고지서 안내](https://www.cydgas.co.kr/charge/charge04.do) · [부산시 상수도 납부 안내서](https://www.busan.go.kr/water/wtrateguide)
@@ -88,9 +94,11 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 ### 수기 신고서 OCR.space 검증
 
-AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 생성하는 단계입니다. OCR.space에 사진을 보내는 동작은 AI의 별도 수기 신고서 화면에서 등록된 고지서를 선택하고 사진을 올린 뒤 **글자 읽기**를 눌러 실행합니다. 편집 단위는 메모 제목과 본문입니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 생성하는 단계입니다. OCR.space에 사진을 보내는 동작은 AI의 별도 수기 신고서 화면에서 등록된 고지서를 선택하고 사진을 올린 뒤 **글자 읽기**를 눌러 실행합니다. 편집 단위는 메모 제목과 본문입니다. 가계부에서 고지서를 삭제하면 [신고서 캐시도 해당 월을 기준으로 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
 
 등록이 성공하면 AI 대화는 **고정 지출에서 확인**, 가계부 가져오기는 미납 등록 안내를 표시하며 두 경로에서 [수기 신고서 작성 여부](ledger-memos.md#수기-신고서-초안)를 묻습니다. AI 대화는 등록 응답의 `reply.card.data.bill`에서 월과 고지서 ID를 가져옵니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [AI 고지서 클라이언트 응답](../../frontend/src/features/ai/api.ts) · [가계부 등록 완료 화면](../../frontend/src/features/documents/BillDocumentImport.tsx)
+
+**고정 지출에서 확인**으로 이동하면 가계부의 [월별 고정 지출 재조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)를 사용합니다. 수기 신고서는 [읽기 전용 고지서 목록](ledger-memos.md#가계부-기록과-회원별-분류)을 읽습니다.
 
 2026-11-29 `b6c0a31` 기준 로컬 작업 트리에서 실제 OCR.space Engine 3을 ZIP의 신고서 미리보기 API로 호출했습니다. 손글씨 획으로 만든 합성 양식과 이를 작게 줄이고 기울인 JPEG 모두 `가스`, `48,570`, `2026-11-29`를 반환했습니다. 인식 본문을 확인하고 저장한 뒤 다시 수정했을 때, 임시 H2의 월별 고정 지출과 메모 목록에서 같은 메모 ID와 수정 내용을 확인했습니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안)
 
@@ -110,6 +118,8 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 
 ## 홈 날씨 위치
 
+2026-12-04부터 동네 인증 화면은 카카오 행정구역 조회 뒤 받은 `region.fullName`을 회원 상태에도 보존합니다. 브라우저 생활 설정의 자세한 동네 이름을 사용할 수 없을 때 날씨와 지도는 이 이름으로 같은 이름의 구를 구분할 수 있습니다. [동네 인증 응답](community-operations.md#행정구역주변-동네동네-인증-응답-dto) · [서버 동네 이름 선택](../../frontend/src/features/life/regionVerification.ts)
+
 홈 날씨는 주거 설문 주소를 우선하고, 주소를 해석할 때 지번 등 세부 주소를 줄여 다시 찾습니다. [날씨 위치 선택](../../frontend/src/features/weather/useWeatherLocation.ts) · [주소 후보](../../frontend/src/features/weather/addressRegion.ts)
 
 설문 주소가 없으면 날씨와 홈·동네 지도는 같은 우리 동네를 씁니다. 순서는 이 브라우저에서 직접 인증·변경한 동네 → 서버(DB)에 남은 동네 인증(다른 기기에서 인증한 경우, 서버 회원 응답의 `region.fullName`을 `서울 중구`처럼 줄여 사용) → 설문 주소 → 가입 주소 → 서버의 회원 동네입니다. 서버 인증은 이 브라우저의 설문 선택보다 앞섭니다. 서버에는 인증 좌표가 없어서 다른 기기에서 인증한 동네는 이름으로 위치를 찾습니다(2026-11-26). [동네 선택](../../frontend/src/features/life/neighborhood.ts) · [기준 위치](../../frontend/src/features/life/useNeighborhoodLocation.ts) · [선택 순서 테스트](../../frontend/tests/neighborhood-location.test.mjs)
@@ -125,6 +135,21 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 2026-12-02 확인: 같은 변경의 API 문서 · `openapi.yaml` · `schema.sql` 수정(`/api/me/moderated-content`, 글 목록 `thumbnail`, V9~V11 인덱스 · 알림 링크 · 리뷰 신고 작성자)은 AI 대화 · Gemini · OCR · 날씨 연동의 요청 · 응답과 설정에 영향이 없습니다. [API 계약](../../frontend/API.md) · [스키마](../../db/schema.sql)
 
 2026-12-03 확인: 같은 날 API 문서 · `openapi.yaml` · `schema.sql` 변경(알림 종류별 받기 `notiTypes`, `user_settings` 알림 칸 6개 V12, 가계부 수입 조회 범위)은 AI 대화 · Gemini · OCR · 날씨 연동의 요청 · 응답과 설정에 영향이 없습니다. 알림 종류에 AI 관련 알림은 없습니다([알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)).
+
+운영 감시의 앱 생존·DB 준비 상태는 SMTP와 외부 API에 연결하지 않습니다. 실제 SMTP와 소셜 로그인은 배포 환경에서 별도로 점검합니다. [백엔드 운영 감시](project-status.md#백엔드-운영-감시-적용-순서) · [환경별 검증 항목](project-status.md#검증해야-될-부분)
+
+## 운영 비용과 외부 서비스 요금
+
+2026-12-04 원격 `dev`의 `ce0a1bd`와 공급자 공개 요금표를 대조했습니다. 저장소는 Spring 서버와 MySQL의 실행 요건을 정의하며 운영 클라우드 업체와 배포 사양은 확인되지 않았습니다. Jira에도 운영 환경 적용 증거와 서비스별 청구액은 확인되지 않았습니다. 사용량이 적고 외부 API 무료 한도를 유지하며 유료 클라우드로 배포한다면 서버와 DB 호스팅이 주요 고정비로 예상됩니다. [배포 현황](../../README.md#지금-상태) · [백엔드 운영 설정](../../backend/README.md#운영-배포-설정) · [Jira 출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10001)
+
+| 항목 | 공개 요금과 ZIP의 사용 범위 |
+| --- | --- |
+| 서버·DB 호스팅 | 비교용으로 AWS Lightsail의 공인 IPv4 포함 Linux 2GB·4GB 인스턴스는 월 $12·$24입니다. 별도 관리형 DB, 백업 등은 선택한 구성에 따라 비용이 추가됩니다. 이 가격은 ZIP의 배포 사양이나 실제 청구액을 나타내지 않습니다. [AWS 요금](https://aws.amazon.com/lightsail/pricing/) |
+| Gemini API | AI 대화와 고지서 분석의 기본 모델은 `gemini-3.1-flash-lite`입니다. 표준 유료 호출의 텍스트·이미지 입력은 100만 토큰당 $0.25, 사고 토큰을 포함한 출력은 $1.50입니다. 요청당 입력 1,000·출력 500토큰으로 월 1만 건을 가정하면 $10입니다. 회원별 일일 기본 30회는 앱 전체의 예산 상한을 설정하지 않습니다. [서버 설정](../../backend/src/main/resources/application.properties) · [Google 요금](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite) |
+| OCR.space | 수기 신고서에 사용하는 Engine 3의 무료 한도는 월 1,000건입니다. 코드가 호출하는 주소는 무료 엔드포인트입니다. 별도 PRO 엔드포인트를 쓰는 PRO 구독의 공개가는 월 $30입니다. [OCR 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요금](https://ocr.space/ocrapi#ocrengine) |
+| 카카오 로컬·Open-Meteo | 카카오 유료 추가 쿼터의 장소 검색은 건당 2원, 주소와 좌표 변환은 건당 0.5원입니다. 카카오 무료 쿼터 적용은 앱 설정에 따릅니다. Open-Meteo 공개 무료 API는 비상업용이며 상업용 고객 API에는 요금제가 적용됩니다. [카카오 쿼터](https://developers.kakao.com/docs/ko/getting-started/quota) · [Open-Meteo 요금](https://open-meteo.com/en/pricing) |
+
+실제 비용 순위는 같은 기간의 운영 호스팅 청구액과 각 외부 서비스의 프로젝트별 사용료를 대조해 확정합니다. Gemini는 Cloud Billing 보고서에서 프로젝트와 서비스로 조회할 수 있습니다. [Gemini 비용 보고서](https://aistudio.google.com/docs/billing#evaluate-spend)
 
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 

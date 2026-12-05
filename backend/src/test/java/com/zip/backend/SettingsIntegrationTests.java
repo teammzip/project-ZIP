@@ -44,8 +44,12 @@ class SettingsIntegrationTests {
     }
 
     private org.springframework.test.web.servlet.ResultActions putSettings(String token, Map<String, Object> body) throws Exception {
+        return putSettings(token, json.writeValueAsString(body));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions putSettings(String token, String body) throws Exception {
         return mvc.perform(put("/api/me/settings").header("Authorization", "Bearer " + token)
-            .contentType("application/json").content(json.writeValueAsString(body)));
+            .contentType("application/json").content(body));
     }
 
     @Test void defaultsAreReturnedWithoutCreatingRows() throws Exception {
@@ -131,6 +135,26 @@ class SettingsIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM user_settings", Integer.class));
     }
 
+    @Test void invalidCombinedNotificationPatchPreservesBothSettings() throws Exception {
+        String token = login("tester01");
+        patchNotifications(token, """
+            {"notiOn":true,"notiTypes":{"comment":false}}
+            """).andExpect(status().isOk());
+        var before = jdbc.queryForMap("SELECT * FROM user_settings WHERE user_id = 1");
+
+        patchNotifications(token, """
+            {"notiOn":false,"notiTypes":{"notice":false,"comment":null}}
+            """).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("알림 종류마다 true 또는 false만 보내 주세요."));
+        patchNotifications(token, "{\"notiOn\":false,\"notiTypes\":null}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("notiTypes에 바꿀 알림 종류를 보내 주세요."));
+        patchNotifications(token, "null").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("요청 JSON 형식을 확인해 주세요."));
+
+        assertEquals(before, jdbc.queryForMap("SELECT * FROM user_settings WHERE user_id = 1"));
+    }
+
     private org.springframework.test.web.servlet.ResultActions patchNotifications(String token, String body) throws Exception {
         return mvc.perform(patch("/api/me/settings/notifications").header("Authorization", "Bearer " + token)
             .contentType("application/json").content(body));
@@ -192,6 +216,38 @@ class SettingsIntegrationTests {
             .andExpect(jsonPath("$.regionLocation.source").value("manual"));
     }
 
+    @Test void verifiedSettingsRoundTripAndExplicitClearingPreserveNotificationTypes() throws Exception {
+        String token = login("tester01");
+        patchNotifications(token, "{\"notiTypes\":{\"notice\":false}}").andExpect(status().isOk());
+        jdbc.update("""
+            UPDATE user_settings SET home_address = '기존 주소', region_name = '서울 마포구',
+              region_source = 'VERIFIED', region_lat = 37.5, region_lon = 126.9 WHERE user_id = 1
+            """);
+        jdbc.update("UPDATE users SET region_id = 2, region_verified_at = CURRENT_TIMESTAMP WHERE id = 1");
+        var verifiedAt = jdbc.queryForObject("SELECT region_verified_at FROM users WHERE id = 1", java.sql.Timestamp.class);
+        String current = mvc.perform(get("/api/me/settings").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        putSettings(token, current).andExpect(status().isOk())
+            .andExpect(jsonPath("$.regionLocation.source").value("verified"))
+            .andExpect(jsonPath("$.notiTypes.notice").value(false));
+        putSettings(token, basic()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.homeAddress").value("기존 주소"))
+            .andExpect(jsonPath("$.regionId").value("2"))
+            .andExpect(jsonPath("$.regionLocation.source").value("verified"));
+        assertEquals(verifiedAt, jdbc.queryForObject("SELECT region_verified_at FROM users WHERE id = 1", java.sql.Timestamp.class));
+
+        var clear = basic();
+        clear.put("homeAddress", null);
+        clear.put("regionLocation", null);
+        clear.put("notiTypes", true); // Accepted and ignored by PUT for backward compatibility.
+        putSettings(token, clear).andExpect(status().isOk())
+            .andExpect(jsonPath("$.homeAddress").value(""))
+            .andExpect(jsonPath("$.regionId").hasJsonPath()).andExpect(jsonPath("$.regionId").isEmpty())
+            .andExpect(jsonPath("$.regionLocation").hasJsonPath()).andExpect(jsonPath("$.regionLocation").isEmpty())
+            .andExpect(jsonPath("$.notiTypes.notice").value(false));
+        assertNull(jdbc.queryForObject("SELECT region_verified_at FROM users WHERE id = 1", java.sql.Timestamp.class));
+    }
+
     @Test void regionChangesResetVerificationButHomeAddressChangesPreserveIt() throws Exception {
         String token = login("tester01");
         jdbc.update("INSERT INTO user_settings (user_id, region_name, region_source, region_lat, region_lon) VALUES (1, '서울 마포구', 'VERIFIED', 37.5, 126.9)");
@@ -217,10 +273,25 @@ class SettingsIntegrationTests {
 
     @Test void incompleteOrInvalidCoordinatesDoNotSave() throws Exception {
         String token = login("tester01");
-        for (Map<String, Object> point : java.util.List.<Map<String, Object>>of(Map.of("lat", 37.5), Map.of("lat", 91, "lon", 127), Map.of("lat", 37.1234567, "lon", 127))) {
+        for (var point : java.util.List.of(Map.of("lat", 37.5), Map.of("lat", 91, "lon", 127),
+            Map.of("lat", 37.1234567, "lon", 127), Map.of("lat", "37.5", "lon", 127),
+            Map.of("lat", 37.5, "lon", 127, "extra", 0))) {
             var body = basic(); body.put("regionLocation", Map.of("region", "테스트동네", "source", "manual", "point", point));
             putSettings(token, body).andExpect(status().isBadRequest());
         }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM user_settings", Integer.class));
+    }
+
+    @Test void wrongJsonShapesDoNotSave() throws Exception {
+        String token = login("tester01");
+        for (String body : java.util.List.of("null", "[]", "true")) {
+            putSettings(token, body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("요청 JSON 형식을 확인해 주세요."));
+        }
+        var malformed = basic();
+        malformed.put("regionLocation", Map.of("region", "서울 마포구", "source", "manual", "unexpected", true));
+        putSettings(token, malformed).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("regionLocation 형식을 확인해 주세요."));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM user_settings", Integer.class));
     }
 

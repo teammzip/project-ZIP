@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui'
@@ -57,7 +58,7 @@ export function BillPhotoQuestion({ entryPoint, onExchange }: Props) {
       if (!current()) return
       onExchange(text, data.reply.text, false)
       setDraft({ id: data.draftId, conversation: id, answer: data.reply.text })
-      setPhoto(null); setOpen(false)
+      setOpen(false)
     } catch (e) { if (current()) setError(getErrorMessage(e, '고지서를 읽지 못했어요. 다시 시도해 주세요.')) }
     finally { setBusy(false) }
   }
@@ -72,11 +73,23 @@ export function BillPhotoQuestion({ entryPoint, onExchange }: Props) {
       if (!current()) return
       onExchange(register ? '가계부에 등록해 주세요.' : '등록하지 않을게요.', data.reply.text, data.registered)
       setDraft(null)
+      setPhoto(null)
       if (data.registered) {
         setRegisteredBill(data.reply.card?.data.bill ?? null)
         void client.invalidateQueries({ queryKey: ['monthly-bills'] })
       }
-    } catch (e) { if (current()) setError(getErrorMessage(e, '등록 여부를 처리하지 못했어요.')) }
+    } catch (e) {
+      if (!current()) return
+      if (isAxiosError(e) && (e.response?.status === 404 || e.response?.status === 410)) {
+        setDraft(null)
+        if (register) {
+          setOpen(true)
+          setError('인식 결과를 다시 불러와야 해요. 선택한 사진으로 고지서 읽기를 다시 눌러 주세요.')
+        } else setPhoto(null)
+        return
+      }
+      setError(getErrorMessage(e, '등록 여부를 처리하지 못했어요.'))
+    }
     finally { setBusy(false) }
   }
   return <div className={styles.billQuestion}>

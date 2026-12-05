@@ -8,10 +8,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,18 +58,17 @@ public class RegionVerifyService {
             long region = rs.getLong(1);
             Long regionId = rs.wasNull() ? null : region;
             Timestamp at = rs.getTimestamp(2);
-            boolean valid = regionId != null && at != null && at.toInstant().plus(VALID).isAfter(now);
-            return new Status(regionId, valid ? at.toInstant() : null);
+            return new Status(regionId, validVerifiedAt(regionId != null, at == null ? null : at.toInstant(), now));
         }, userId).stream().findFirst().orElse(new Status(null, null));
     }
 
-    /** 인증한 지 30일 안이면 그 시각, 아니면 비어 있음 */
-    public Optional<Instant> verifiedAt(long userId) {
-        return Optional.ofNullable(status(userId).verifiedAt());
+    /** 인증한 지 30일 안이면 그 시각, 아니면 null */
+    public static Instant validVerifiedAt(boolean hasRegion, Instant verifiedAt, Instant now) {
+        return hasRegion && verifiedAt != null && verifiedAt.plus(VALID).isAfter(now) ? verifiedAt : null;
     }
 
     /** 카카오 호출은 DB 연결을 잡지 않은 채로 하고, 동네 저장만 트랜잭션으로 묶어요 */
-    public Map<String, Object> verify(long userId, VerifyInput input) {
+    public RegionVerificationResponse verify(long userId, VerifyInput input) {
         if (input == null || input.lat() == null || input.lon() == null || !Double.isFinite(input.lat()) || !Double.isFinite(input.lon())) {
             throw new ApiException(400, "위치(lat · lon)를 보내 주세요.");
         }
@@ -104,12 +101,9 @@ public class RegionVerifyService {
             return id;
         });
 
-        var result = new LinkedHashMap<String, Object>();
-        result.put("region", Map.of("id", Long.toString(guId), "name", gu, "fullName", sido + " " + gu));
-        result.put("dong", doc.region_3depth_name() == null ? "" : doc.region_3depth_name().strip());
-        result.put("verifiedAt", now.toString());
-        result.put("expiresAt", now.plus(VALID).toString());
-        return result;
+        var region = new RegionVerificationResponse.Region(Long.toString(guId), gu, sido + " " + gu);
+        String dong = doc.region_3depth_name() == null ? "" : doc.region_3depth_name().strip();
+        return new RegionVerificationResponse(region, dong, now.toString(), now.plus(VALID).toString());
     }
 
     /** 카카오가 알려 준 시 · 도 / 구 · 군이 동네 표(regions)에 없으면 만들어요 (전국 어디서나 인증되게) */

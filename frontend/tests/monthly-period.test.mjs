@@ -68,3 +68,57 @@ test('등록 주소 시간대가 있으면 기기 시간대 변경으로 덮어�
   assert.equal(c.state().currentMonth, '2026-05')
   c.cleanup()
 })
+
+test('고정 지출 날짜는 열린 폼에서만 자정과 복귀를 감시하고 닫을 때 정리한다', () => {
+  let now = Date.parse('2026-11-30T14:59:59.500Z'), timer, id = 0, snapshot, cleanup, previousSubscribe, getDate
+  const window = new EventTarget(), document = new EventTarget(), exports = {}
+  const listeners = new Set()
+  for (const target of [window, document]) {
+    const { addEventListener, removeEventListener } = target
+    target.addEventListener = function(name, fn) { listeners.add(name); addEventListener.call(this, name, fn) }
+    target.removeEventListener = function(name, fn) { listeners.delete(name); removeEventListener.call(this, name, fn) }
+  }
+  vm.runInNewContext(compile('../src/features/life/useBillFormToday.ts'), {
+    exports, window, document, Date: { now: () => now },
+    setTimeout: (fn, delay) => { timer = { fn, delay, id: ++id }; return id },
+    clearTimeout: (key) => { if (timer?.id === key) timer = undefined },
+    require: (name) => name === 'react' ? { useSyncExternalStore: (subscribe, getSnapshot) => {
+      getDate = getSnapshot
+      snapshot = getDate()
+      if (previousSubscribe !== subscribe) {
+        cleanup?.()
+        previousSubscribe = subscribe
+        cleanup = subscribe(() => { snapshot = getDate() })
+      }
+      return snapshot
+    } } : period,
+  })
+  const { useBillFormToday } = exports
+  assert.equal(useBillFormToday('Asia/Seoul', false), undefined)
+  assert.equal(timer, undefined)
+  assert.equal(listeners.size, 0)
+
+  assert.equal(useBillFormToday('Asia/Seoul', true), '2026-11-30')
+  assert.equal(timer.delay, 500)
+  assert.deepEqual([...listeners], ['focus', 'visibilitychange'])
+  now += 500
+  timer.fn()
+  assert.equal(snapshot, '2026-12-01')
+
+  now = Date.parse('2026-12-02T03:00:00Z')
+  window.dispatchEvent(new Event('focus'))
+  assert.equal(snapshot, '2026-12-02')
+  now = Date.parse('2026-12-02T15:00:00Z')
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(snapshot, '2026-12-03')
+  assert.equal(useBillFormToday('America/New_York', true), '2026-12-02')
+
+  assert.equal(useBillFormToday('America/New_York', false), undefined)
+  assert.equal(timer, undefined)
+  assert.equal(listeners.size, 0)
+  now = Date.parse('2026-12-03T05:00:00Z')
+  assert.equal(useBillFormToday('America/New_York', true), '2026-12-03')
+  cleanup()
+  assert.equal(timer, undefined)
+  assert.equal(listeners.size, 0)
+})

@@ -87,6 +87,38 @@ class DocumentImportTests {
         assertEquals(0, count("bill_payments"));
     }
 
+    @Test void failedBillPreviewAndConfirmationAllowRetryWithTheSamePhoto() throws Exception {
+        when(gemini.utilityBill(any(), anyString())).thenReturn("""
+            {"kind":"WATER","issuer":"가상수도","billingMonth":"%s","billReference":"SAMPLE-RETRY"}
+            """.formatted(month));
+        jdbc.execute("ALTER TABLE document_import_drafts ADD CONSTRAINT test_preview_guard CHECK (kind <> 'BILL')");
+        try {
+            billPreview(photo(0)).andExpect(status().isConflict());
+            assertEquals(0, count("document_import_drafts"));
+            assertEquals(0, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+        } finally {
+            jdbc.execute("ALTER TABLE document_import_drafts DROP CONSTRAINT test_preview_guard");
+        }
+
+        String draft = draftId(billPreview(photo(0)).andExpect(status().isOk()));
+        jdbc.execute("ALTER TABLE document_import_drafts ADD CONSTRAINT test_confirmation_guard CHECK (result_id IS NULL)");
+        try {
+            confirm(BILL, draft, "register", token, bill(month, 42000)).andExpect(status().isConflict());
+            assertEquals(0, count("bill_payments"));
+            assertEquals(0, count("bill_photo_imports"));
+            assertEquals(0, count("bill_document_keys"));
+        } finally {
+            jdbc.execute("ALTER TABLE document_import_drafts DROP CONSTRAINT test_confirmation_guard");
+        }
+        String newDraft = draftId(billPreview(photo(0)).andExpect(status().isOk()));
+        String registered = confirm(BILL, newDraft, "register", token, bill(month, 42000)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        confirm(BILL, newDraft, "register", token, bill(month, 42000)).andExpect(status().isOk()).andExpect(content().json(registered));
+        assertEquals(1, count("bill_payments"));
+        assertEquals(1, count("bill_photo_imports"));
+        assertEquals(1, count("bill_document_keys"));
+    }
+
     @Test void managementBillDoesNotDuplicateTheContractsMonthlyCharge() throws Exception {
         long user = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, "doc-owner@example.com");
         jdbc.update("INSERT INTO bill_items(id,user_id,name,tag,default_amount,home_contract_kind) VALUES (102,?,'관리비','관리비',45000,'monthly')", user);
@@ -184,6 +216,14 @@ class DocumentImportTests {
         assertEquals(1, count("memos"));
         assertEquals(0, count("ai_messages"));
         verify(ocr, times(1)).read(any());
+
+        mvc.perform(delete("/api/bills/monthly/{id}", billId).param("month", month).param("timeZone", "UTC")
+            .header("Authorization", token)).andExpect(status().isNoContent());
+        billReport(billId, month, token).andExpect(status().isNotFound());
+        writeBillReport(billId, month, token, correction).andExpect(status().isNotFound());
+        billReport(billId, oldMonth, token).andExpect(status().isOk());
+        mvc.perform(get("/api/memos").header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        assertEquals(0, count("memos"));
     }
 
     @Test void existingBillMemoIsUpdatedWithTheSameIdAndPaymentRemainsPaid() throws Exception {

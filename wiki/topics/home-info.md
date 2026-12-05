@@ -2,7 +2,7 @@
 
 2026-11-24 코드 및 계약 확인 · [수집 기준](../raw/index.md#2026-11-24--api-계약-변경-반영) · [위키 색인](../index.md)
 
-서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L334) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
+서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L352) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
 
 | 입력 화면 | 저장 경로 | 저장 후 조회 |
 | --- | --- | --- |
@@ -26,11 +26,13 @@
 
 관리비 재계산은 납부 완료, 삭제 표시, 과거 납부일, 계약 기간 밖 기록을 보존합니다. 납부일이 없는 미납 기록은 기존 반복 납부일을 기준으로 갱신 여부를 판단합니다. 새 반복 납부일이 이미 지났으면 기존 납부일을 유지하고 금액을 갱신합니다. 저장 중 오류가 나면 계약과 관리비가 함께 롤백됩니다. [납부 기록 보존 테스트](../../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java) · [API 롤백 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java#L138)
 
-서버 모드에서 가계부 고정 지출의 활성 계약 관리비 행 설정에 있는 **계약 관리비 수정**을 누르면 기존 내 집 정보의 계약 편집 폼이 열립니다. 폼에서는 집 주소를 제외한 계약 조건을 편집합니다. 취소하면 입력을 버리고, `PUT /api/me/home-info`로 저장하면 선택한 조회 월을 유지하며 월별 지출 목록을 다시 읽습니다. 등록된 월의 납부 완료·취소는 별도의 월별 처리이며, 내 집 정보 API를 다시 조회하면 `managementBill.paid`에서 확인할 수 있습니다. 고정 지출 API에서 계약 관리비 자체에 금액·납부일 수정, 월별 삭제 또는 해지를 요청하면 `409`를 반환합니다. [저장 후 목록 갱신](../../frontend/src/features/life/components/MyInfo.tsx#L200) · [가계부 진입점](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L115) · [수정 제한](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L163) · [납부·해지 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
+서버 모드에서 가계부 고정 지출의 활성 계약 관리비 행 설정에 있는 **계약 관리비 수정**을 누르면 기존 내 집 정보의 계약 편집 폼이 열립니다. 폼에서는 집 주소를 제외한 계약 조건을 편집합니다. 취소하면 입력을 버리고, `PUT /api/me/home-info`로 저장하면 선택한 조회 월을 유지하며 월별 지출 목록을 다시 읽습니다. 등록된 월의 납부 완료·취소는 별도의 월별 처리이며, 내 집 정보 API를 다시 조회하면 `managementBill.paid`에서 확인할 수 있습니다. 고정 지출 API에서 계약 관리비 자체에 금액·납부일 수정, 월별 삭제 또는 해지를 요청하면 `409`를 반환합니다. 일반 항목의 삭제는 [선택 월 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용합니다. 행 설정을 공유하는 일반 항목의 [납부 기한·해지일 갱신](fixed-expenses.md#고정-지출-폼-날짜-갱신)은 각 날짜 폼에서 처리합니다. [저장 후 목록 갱신](../../frontend/src/features/life/components/MyInfo.tsx#L200) · [가계부 진입점](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L145) · [수정 제한](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L163) · [납부·해지 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
 
 가계부에서 계약 관리비의 납부 상태를 바꾸면 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)이 적용됩니다. 내 정보 요약의 납부 비율은 해당 월의 공통 고정 지출 조회를 읽습니다. [내 정보의 납부 비율](../../frontend/src/features/life/components/MyInfo.tsx#L114)
 
 가계부에서 수동 등록한 일반 관리비의 변경은 계약에 반영되지 않습니다. 계약에 연결된 항목이 없을 때 내 집 정보에서 별도 관리비를 저장하면 이름과 분류가 모두 `관리비`인 활성 항목을 찾아 연결할 수 있습니다. 서버 모드의 신규 등록과 자동 등록은 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 따릅니다. 모의 모드에서는 이름과 분류가 모두 `관리비`인 항목의 수정 금액을 브라우저 설문에 저장합니다. [기존 항목 연결](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [모의 모드 편집](../../frontend/src/features/life/components/FixedExpense.tsx#L148)
+
+내 정보의 지출 카드는 계약 편집 후에도 가계부와 같은 월별 목록을 읽습니다. 해당 월이 요청 시간대의 현재 월이면 저장된 계약 시간대의 변경 여부도 확인합니다. [공통 월별 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
 
 가계부의 신규 관리비 중복 확인에는 현재 계약에 연결된 항목과 현재 계약 유형의 기존 월별 관리비 기록도 포함됩니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록)
 
@@ -39,12 +41,33 @@
 ### 내 집 정보와 첫 주거 설문의 DTO
 
 - 2026-11-25 적용. 조회와 두 저장 API가 `HomeInfoResponse`를 반환합니다. `settings`는 생활 설정 API와 `SettingsResponse`를 공유합니다. 계약·대출·초안·관리비가 없을 때 명시적 `null`, 이자 기록이 없을 때 빈 배열, 대출 초안에서 생략한 필드를 보존합니다. 첫 주거 설문 서비스는 기존 계약·대출을 DTO에서 읽어 생략된 답변에 적용합니다. [내 집 정보 응답 DTO](../../backend/src/main/java/com/zip/backend/settings/HomeInfoResponse.java) · [공통 생활 설정 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsResponse.java) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
-- 설문 컨트롤러는 `HousingOnboardingRequest`로 본문을 받고 건너뛰기 `skip`과 부분 답변 `save`를 구분합니다. 생략과 명시적 `null`을 구별하고, 회원과 설문 상태 확인 뒤 답변을 검증합니다. 계약 저장에는 기존 `HomeInfoInput`을 사용합니다. 완료된 설문 재요청은 기존 값을 보존하며, 설문 처리 중 오류가 발생하면 같은 트랜잭션의 주소·생년월일·월급·계약 저장을 롤백합니다. [설문 요청 DTO](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingRequest.java) · [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
-- 설문 저장·건너뛰기·완료 후 재요청은 인증 API와 같은 [공통 회원 응답 DTO](application.md#공통-회원-응답-dto)를 반환합니다. [설문 응답](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingController.java)
+- 설문 컨트롤러는 `HousingOnboardingRequest`로 본문을 받고 건너뛰기 `skip`과 부분 답변 `save`를 구분합니다. 생략과 명시적 `null`을 구별하고, 회원과 설문 상태 확인 뒤 답변을 검증합니다. 설문에서 기존 값과 답변을 합친 계약은 [계약·대출 저장 요청과 같은 검증](#내-집-정보대출-저장-요청-dto)을 거쳐 저장합니다. 완료된 설문 재요청은 기존 값을 보존하며, 설문 처리 중 오류가 발생하면 같은 트랜잭션의 주소·생년월일·월급·계약 저장을 롤백합니다. [설문 요청 DTO](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingRequest.java) · [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
+- 설문 저장·건너뛰기·완료 후 재요청은 인증 API와 같은 [공통 회원 응답 DTO](application.md#공통-회원-응답-dto)를 반환합니다. 2026-12-05부터 주소 단계에서는 주소와 동네만 저장하고, 설문 처리 끝에 [회원 응답을 한 번](application.md#회원-응답-조회-최적화) 만듭니다. [설문 응답](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingController.java)
 
 - 가짜 API 모드의 [첫 주거 설문](../../frontend/src/features/onboarding/SurveyPage.tsx)도 2026-11-28부터 서버 모드와 같게, 설문을 저장하거나 건너뛸 때만 처음 로그인 표시를 끕니다. 그전에는 로그인하는 순간 껐기 때문에, 설문을 끝내지 않고 다시 로그인하면 설문이 나오지 않았습니다.
 
+### 내 집 정보·대출 저장 요청 DTO
+
+2026-12-03부터 계약 전체 저장은 `HomeInfoRequest`, 대출 전용 저장은 `HomeInfoRequest.LoanUpdate`로 받습니다. 요청 DTO는 받은 JSON 자료형과 필드 생략 여부를 유지해 검증합니다. 예를 들어 납부일은 문자열 `"25"`를 거절하고 숫자 `25`를 받습니다. 두 경로는 대출 원금·이율·납부일·시작일 검증을 공유하고, 서비스에는 검증을 마친 `HomeInfoInput` 또는 `HomeInfoInput.Loan`을 넘깁니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/HomeInfoRequest.java) · [저장 입력](../../backend/src/main/java/com/zip/backend/settings/HomeInfoInput.java) · [월 형식 검증](../../backend/src/main/java/com/zip/backend/settings/SettingsInput.java)
+
+| 저장 경로 | 필드 생략 | 명시적 값 |
+| --- | --- | --- |
+| 계약 전체 저장의 `homeAddress` | 기존 주소를 유지합니다. | `null` 또는 `""`는 비웁니다. |
+| 계약 전체 저장의 `moveIn`, `contractEnd` | 빈 문자열과 같이 계약 월을 비웁니다. | `null`은 `400`을 반환합니다. |
+| 계약 전체 저장의 `loan` | 전세 대출의 이자 자동 기록을 중지합니다. | `null`도 중지합니다. 대출 조건 객체는 전세 계약에 저장할 수 있습니다. |
+| 대출 전용 저장의 `loan` | `400`을 반환합니다. | 네 조건이 있는 객체는 전세 대출을 설정하고 `null`은 중지합니다. |
+
+같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [OpenAPI](../../backend/openapi.yaml#L352) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
+
+## 생활 설정 전체 저장 요청 DTO
+
+2026-12-04부터 `PUT /api/me/settings`는 `SettingsRequest`로 필수 항목, 원래 JSON 자료형, 선택 필드 생략 여부를 검증하고 서비스에 `SettingsInput`을 전달합니다. 월세는 만원 단위 숫자, 납부일은 정수값, 계약월 두 개는 연월 또는 빈 문자열, 알림 받기는 불리언입니다. 좌표를 보내면 위도·경도를 한 쌍으로 보내며 소수점은 최대 6자리입니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/settings/SettingsInput.java) · [OpenAPI](../../backend/openapi.yaml#L321)
+
+주소·동네를 생략하면 이전 설정을 읽어 사용합니다. `homeAddress: null`은 집 주소를 비우고 `regionLocation: null`만 보내면 동네 선택을 해제합니다. 저장 서비스는 회원 잠금 안에서 요청한 지역 ID와 이름이 일치하는지, `verified` 위치가 기존 위치·ID와 같은지 검사합니다. `notiTypes`를 담은 GET 응답도 그대로 PUT할 수 있으며, 종류별 변경은 전용 PATCH에서 저장합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L38) · [생활 설정 API](../../frontend/API.md#설정) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
+
 ## 주소와 회원 설정
+
+동네 인증 응답의 `region.fullName`은 인증 직후 회원 상태에 적용됩니다. 내 집 정보에서 저장하는 상세주소의 입력·조회 계약은 [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15), 인증 결과는 [동네 응답 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)에서 확인할 수 있습니다.
 
 2026-12-03부터 내 정보 화면은 `/my/settings?sheet=home`으로 들어오면 내 집 정보 창을 바로 엽니다(`?sheet=sanctions`와 같은 방식, 닫으면 주소에서 `sheet`를 뺌). 가계부 월별 고정 지출의 월세 · 관리비 줄 "내 집 정보에서 수정", 계약 형태 안내의 "내 집 정보 확인", 계약 기간 밖 안내 링크가 이 주소를 씁니다. 그전에는 `/my/settings`로만 가서 창을 다시 눌러야 했습니다(2026-12-03 사용자 요청). 내 집 정보 창에서 "수입 정보 ›"를 누르면 `sheet`를 빼고 수입 정보 창을 엽니다. [내 정보 화면](../../frontend/src/pages/my/SettingsPage.tsx) · [가계부 링크](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [브라우저 테스트](../../frontend/e2e/settings-notifications.spec.ts)
 
@@ -52,7 +75,7 @@
 
 회원 주소 `users.address`와 내 집 상세주소는 별도로 저장합니다. ‘내 집 정보’ 화면의 상세주소는 계약 정보와 함께 `PUT /api/me/home-info`의 `homeAddress`로 전달합니다. 배출표는 내 집 주소로 시·군·구를 찾지 못하면 회원 주소를 확인합니다. [회원 주소 변경 API](../../frontend/API.md#회원-주소-변경) · [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [배출표 조회](trash-schedules.md)
 
-내 집 주소 칸 아래 안내는 2026-11-28 배출일 알림을 없애면서 "일정 화면의 쓰레기 배출표는 이 주소의 시·군·구로 찾아요. 비워 두면 회원 주소를 써요."로 바꿨습니다. 주소 저장과 배출표 조회 규칙은 그대로입니다. [내 집 주소 입력](../../frontend/src/features/life/components/MyInfo.tsx) · [배출표](trash-schedules.md)
+2026-12-03부터 내 집 주소 칸 아래에 주소가 비어 있거나 지역을 찾지 못하면 회원 주소로 다시 찾는다고 안내합니다. [내 집 주소 입력](../../frontend/src/features/life/components/MyInfo.tsx#L264) · [배출표 응답 DTO](trash-schedules.md#배출표-응답-dto)
 
 설문 주소와 동네 인증이 둘 다 있으면 홈 날씨는 지금처럼 설문 주소를 쓰고, 홈·동네 지도는 동네 인증을 먼저 씁니다. 2026-11-26부터 다른 기기에서 한 인증도 서버 회원 응답의 `region`(`fullName` 포함)으로 반영돼, 이 브라우저의 설문 선택보다 앞섭니다. [동네 선택 순서](service-integrations.md#홈-날씨-위치) · [회원 응답 계약](../../frontend/API.md#user-모양)
 
@@ -67,3 +90,5 @@
 2026-12-03 확인: [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) 안내 문구를 월급 규칙 되돌림에 맞춰 PR #189 문구로 돌렸습니다. 수입 정보 ↔ 내 집 정보 창 연결 · 주소(시간대) 안내, 내 집 정보 저장 규칙([API 문서](../../frontend/API.md))은 바뀌지 않았습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
 2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 문장 추가뿐이고, 내 집 정보 API · 월세 자동 기록 규칙은 그대로입니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+
+2026-12-03 확인: [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) 안내 문구를 월급 규칙 되돌림에 맞춰 PR #189 문구로 돌렸습니다. 수입 정보 ↔ 내 집 정보 창 연결 · 주소(시간대) 안내, 내 집 정보 저장 규칙([API 문서](../../frontend/API.md))은 바뀌지 않았습니다. 2026-12-04부터 수입 정보의 저장 성공 후에는 [월급 관련 캐시](ledger-memos.md#수입-변경-후-캐시-갱신)를 갱신합니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)

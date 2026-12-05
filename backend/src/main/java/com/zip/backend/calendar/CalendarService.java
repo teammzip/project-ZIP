@@ -8,9 +8,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
@@ -131,13 +131,14 @@ public class CalendarService {
     @Transactional
     public List<CalendarCategoryResponse> categories(long userId) {
         repository.ensureDefaults(userId);
-        var presets = repository.presets(userId);
-        return repository.categories(userId).stream().map(c -> {
-            // 기본 항목 버튼 (직접 만든 항목은 /api/event-presets)
-            var items = presets.stream().filter(p -> !p.custom() && p.categoryId() == c.id())
-                .map(CalendarRepository.PresetRow::title).toList();
-            return new CalendarCategoryResponse(Long.toString(c.id()), c.name(), c.ico(), c.system(), items);
-        }).toList();
+        var itemsByCategory = new HashMap<Long, List<String>>();
+        for (var preset : repository.defaultPresets(userId)) {
+            itemsByCategory.computeIfAbsent(preset.categoryId(), key -> new ArrayList<>()).add(preset.title());
+        }
+        return repository.categories(userId).stream()
+            .map(category -> new CalendarCategoryResponse(Long.toString(category.id()), category.name(), category.ico(),
+                category.system(), List.copyOf(itemsByCategory.getOrDefault(category.id(), List.of()))))
+            .toList();
     }
 
     @Transactional
@@ -146,8 +147,7 @@ public class CalendarService {
         var name = categoryName(input);
         long id = repository.insertCategory(userId, name, CalendarDefaults.CUSTOM_ICO, null, repository.nextCategoryOrder(userId));
         if (id == 0) throw new ApiException(409, "같은 이름의 카테고리가 이미 있어요.");
-        String responseId = Long.toString(id);
-        return categories(userId).stream().filter(c -> c.id().equals(responseId)).findFirst().orElseThrow();
+        return new CalendarCategoryResponse(Long.toString(id), name, CalendarDefaults.CUSTOM_ICO, false, List.of());
     }
 
     @Transactional
@@ -182,7 +182,7 @@ public class CalendarService {
     @Transactional
     public List<CalendarPresetResponse> presets(long userId) {
         repository.ensureDefaults(userId);
-        return repository.presets(userId).stream().filter(CalendarRepository.PresetRow::custom).map(CalendarService::preset).toList();
+        return repository.customPresets(userId).stream().map(CalendarService::preset).toList();
     }
 
     /** 같은 카테고리에 같은 이름이 이미 있으면 새로 만들지 않고 그것을 돌려줘요 */
@@ -227,33 +227,26 @@ public class CalendarService {
 
     // ---------- 쓰레기 배출표 ----------
 
-    public record MyTrashSchedule(String regionName, List<Map<String, Object>> items) {}
-
-    public MyTrashSchedule myTrashSchedule(long userId) {
+    public TrashScheduleResponse myTrashSchedule(long userId) {
         var addresses = repository.trashAddresses(userId);
-        if (addresses.home() == null && addresses.address() == null) return new MyTrashSchedule(null, List.of());
+        if (addresses.home() == null && addresses.address() == null) return new TrashScheduleResponse(null, List.of());
         var districts = auth.districts();
-        // 내 집 주소로 못 찾으면(직접 입력이라 시군구가 빠지는 등) 회원 주소로 다시 찾음 — 쓰레기 배출 알림과 같은 규칙
+        // 내 집 주소로 시군구를 못 찾으면 회원 주소로 다시 찾음
         return RegionMatcher.matchFirst(districts, addresses.home(), addresses.address())
             .flatMap(regionId -> districts.stream().filter(district -> district.id().equals(regionId)).findFirst())
-            .map(district -> new MyTrashSchedule(district.displayName(), trashSchedules(district.id())))
-            .orElseGet(() -> new MyTrashSchedule(null, List.of()));
+            .map(district -> new TrashScheduleResponse(district.displayName(), trashSchedules(district.id())))
+            .orElseGet(() -> new TrashScheduleResponse(null, List.of()));
     }
 
-    private List<Map<String, Object>> trashSchedules(String regionId) {
-        // [{ place, general: { days: [1,3,5], startTime: "18:00" } | null, food, recycle }]
-        return repository.trashSchedules(id(regionId, "동네")).stream().<Map<String, Object>>map(t -> {
-            var row = new LinkedHashMap<String, Object>();
-            row.put("place", t.place());
-            row.put("general", trashKind(t.general()));
-            row.put("food", trashKind(t.food()));
-            row.put("recycle", trashKind(t.recycle()));
-            return row;
-        }).toList();
+    private List<TrashScheduleResponse.Item> trashSchedules(String regionId) {
+        return repository.trashSchedules(id(regionId, "동네")).stream()
+            .map(row -> new TrashScheduleResponse.Item(
+                row.place(), trashKind(row.general()), trashKind(row.food()), trashKind(row.recycle())))
+            .toList();
     }
 
-    private static Map<String, Object> trashKind(CalendarRepository.TrashKind kind) {
-        return kind == null ? null : Map.of("days", kind.days(), "startTime", kind.startTime());
+    private static TrashScheduleResponse.Kind trashKind(CalendarRepository.TrashKind kind) {
+        return kind == null ? null : new TrashScheduleResponse.Kind(kind.days(), kind.startTime());
     }
 
     // ---------- 공통 ----------

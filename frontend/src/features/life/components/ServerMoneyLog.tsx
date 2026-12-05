@@ -5,9 +5,10 @@ import { AmountInput, Button, Card } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
-import { getLedger, saveLedger, deleteLedger, type LedgerKind, type LedgerRow } from '../ledgerApi'
-import { invalidateLedgerSpendMonths, ledgerSpendOptions } from '../ledgerQueries'
+import { saveLedger, deleteLedger, type LedgerKind, type LedgerRow } from '../ledgerApi'
+import { invalidateLedgerIncomeMonths, invalidateLedgerSpendMonths, invalidateSalaryIncome, ledgerIncomeOptions, ledgerSpendOptions, salarySettingsKey } from '../ledgerQueries'
 import { getSalary } from '../salaryApi'
+import type { IncomeType } from '../types'
 import { useBillingTimeZone } from '../useBillingTimeZone'
 import { useLocalMonth } from '../useLocalMonth'
 import { selectedMonth } from '../monthlyPeriod'
@@ -21,12 +22,12 @@ import { returnedMemoDraft, openLedgerMemo, clearMemoDraft, discardMemoDraft, re
 
 const incomeSettingsPath = '/my/settings?section=income'
 
-export function ServerMoneyLog({ kind, incomeType = 'fixed' }: { kind: LedgerKind; incomeType?: 'fixed' | 'other' }) {
+export function ServerMoneyLog({ kind, incomeType = 'fixed' }: { kind: LedgerKind; incomeType?: IncomeType }) {
   const user = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
   return <AccountMoneyLog key={`${user}:${sessionKey}:${kind}:${incomeType}`} kind={kind} incomeType={incomeType} />
 }
 
-function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: 'fixed' | 'other' }) {
+function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: IncomeType }) {
   const user = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
   const { choice, resolving } = useBillingTimeZone()
   const preferred = choice?.source === 'device' ? undefined : choice?.timeZone
@@ -36,12 +37,8 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
   const [selection, setSelection] = useState<string | null>(resume?.month ?? null)
   const month = selectedMonth(selection, currentMonth)
   const title = kind === 'spend' ? '기타 지출' : incomeType === 'fixed' ? '고정 수입' : '기타 수입'
-  const query = useQuery(kind === 'spend' ? ledgerSpendOptions(user, sessionKey, month, timeZone, ready) : {
-    queryKey: ['ledger', user, sessionKey, kind, incomeType, timeZone, month],
-    queryFn: ({ signal }) => getLedger(kind, month, timeZone, incomeType, signal),
-    enabled: !!user && !!sessionKey && ready,
-    gcTime: 0, staleTime: 0, refetchInterval: 60_000, retry: false,
-  })
+  const query = useQuery(kind === 'spend' ? ledgerSpendOptions(user, sessionKey, month, timeZone, ready)
+    : ledgerIncomeOptions(user, sessionKey, incomeType, month, timeZone, ready))
   const rows = query.data ?? []
   const total = rows.reduce((sum, row) => sum + row.amount, 0)
   const totals = new Map<string, number>()
@@ -80,7 +77,7 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
           </div><div className={styles.moneyAmt}>{won(row.amount)}</div>
           <details className={styles.fixedExpenseActions}><summary aria-label={`${row.cat} 기록 설정`} title="기록 설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" /><circle cx="15" cy="17" r="3" /></svg></summary><div className={styles.fixedExpenseActionList}>
             <Button variant="line" onClick={() => { setEditing(row); setFormVersion((value) => value + 1) }}>수정</Button>
-            <DeleteRecord kind={kind} row={row} clearsSalary={salaryRow} />
+            <DeleteRecord kind={kind} incomeType={incomeType} row={row} clearsSalary={salaryRow} />
           </div></details>
         </li>})}</ul>
         {!rows.length && <p className={common.empty}>이 달에는 기록이 없어요.</p>}
@@ -93,7 +90,7 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
   </div>
 }
 
-function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerKind; incomeType: 'fixed' | 'other'; timeZone: string; row?: LedgerRow; onDone: (date?: string) => void }) {
+function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerKind; incomeType: IncomeType; timeZone: string; row?: LedgerRow; onDone: (date?: string) => void }) {
   const owner = useAuthStore((state) => state.user?.id)
   const sessionKey = useAuthStore((state) => state.sessionKey)
   const [resume] = useState(() => {
@@ -114,7 +111,7 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
   const categoriesUnavailable = !row && (loadingCategories || categoriesFailed)
   const salaryCategory = kind === 'income' && incomeType === 'fixed' && selectedCat === salaryLabel
   const salary = useQuery({
-    queryKey: ['salary-settings', owner, sessionKey],
+    queryKey: salarySettingsKey(owner, sessionKey),
     queryFn: ({ signal }) => getSalary(signal),
     enabled: salaryCategory && !!owner && !!sessionKey,
     retry: false,
@@ -131,11 +128,9 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
       if (kind === 'income') await saveLedger(kind, timeZone, { ...body, incomeType }, row?.id)
       else await saveLedger(kind, timeZone, body, row?.id)
       clearMemoDraft(resume)
-      await Promise.all([
-        kind === 'spend' ? invalidateLedgerSpendMonths(client, owner, sessionKey, date, row?.date ?? date)
-          : client.invalidateQueries({ queryKey: ['ledger'] }),
-        ...(salaryCategory ? [client.invalidateQueries({ queryKey: ['salary-settings', owner, sessionKey] })] : []),
-      ])
+      if (kind === 'spend') await invalidateLedgerSpendMonths(client, owner, sessionKey, date, row?.date ?? date)
+      else if (salaryCategory) await invalidateSalaryIncome(client, owner, sessionKey)
+      else await invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, date, row?.date ?? date)
       onDone(date)
     } catch (cause) { setError(getErrorMessage(cause, '저장하지 못했어요.')) }
     finally { pending.current = false; setBusy(false) }
@@ -162,7 +157,7 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
   </form>
 }
 
-function DeleteRecord({ kind, row, clearsSalary }: { kind: LedgerKind; row: LedgerRow; clearsSalary: boolean }) {
+function DeleteRecord({ kind, incomeType, row, clearsSalary }: { kind: LedgerKind; incomeType: IncomeType; row: LedgerRow; clearsSalary: boolean }) {
   const owner = useAuthStore((state) => state.user?.id), sessionKey = useAuthStore((state) => state.sessionKey)
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const pending = useRef(false), client = useQueryClient()
@@ -173,8 +168,8 @@ function DeleteRecord({ kind, row, clearsSalary }: { kind: LedgerKind; row: Ledg
       await deleteLedger(kind, row.id)
       await Promise.all([
         kind === 'spend' ? invalidateLedgerSpendMonths(client, owner, sessionKey, row.date)
-          : client.invalidateQueries({ queryKey: ['ledger'] }),
-        ...(clearsSalary ? [client.invalidateQueries({ queryKey: ['salary-settings'] })] : []),
+          : invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, row.date),
+        ...(clearsSalary ? [client.invalidateQueries({ queryKey: salarySettingsKey(owner, sessionKey), exact: true })] : []),
       ])
     }
     catch (cause) { setError(getErrorMessage(cause, '삭제하지 못했어요.')) }

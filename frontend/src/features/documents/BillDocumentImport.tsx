@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui'
@@ -56,6 +57,12 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
       onRegistered(result.month)
       void client.invalidateQueries({ queryKey: ['monthly-bills'] })
     } catch (cause) {
+      if (useAuthStore.getState().sessionKey !== session) return
+      if (isAxiosError(cause) && (cause.response?.status === 404 || cause.response?.status === 410)) {
+        setPreview(null)
+        setError('인식 결과를 다시 불러와야 해요. 선택한 사진으로 고지서 읽기를 다시 눌러 주세요.')
+        return
+      }
       setError(getErrorMessage(cause, '고지서를 등록하지 못했어요.'))
     } finally { setBusy(false) }
   }

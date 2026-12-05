@@ -79,6 +79,14 @@ public class AiRepository {
             this::message, conversationId);
     }
 
+    Optional<Message> reply(long userId, long conversationId, long replyId) {
+        return jdbc.query("""
+            SELECT m.id, m.role, m.content, m.card_type, m.card_data, m.created_at
+            FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id
+            WHERE c.user_id=? AND c.id=? AND m.id=? AND m.role='ASSISTANT'
+            """, this::message, userId, conversationId, replyId).stream().findFirst();
+    }
+
     /** The last n messages, oldest first. */
     public List<Message> recent(long conversationId, int n) {
         var rows = new ArrayList<>(jdbc.query(

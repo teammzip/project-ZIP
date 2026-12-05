@@ -12,6 +12,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @RestController
@@ -38,6 +39,7 @@ public class BillPhotoController {
         long user=Long.parseLong(jwt.getSubject()), session=Long.parseLong(jwt.getClaimAsString("sid"));
         if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");
         requireBillConversation(user,conversationId);
+        ai.requireConversation(user,conversationId);
         if (question.isBlank() || question.length()>2000) throw BillInput.bad("질문은 1~2000자로 입력해 주세요.");
         var ym=BillInput.month(month);
         ZoneId zone;
@@ -86,7 +88,6 @@ public class BillPhotoController {
     }
 
     private void requireBillConversation(long user,long conversation) {
-        ai.requireConversation(user,conversation);
         if (!"bill".equals(conversations.find(conversation,user).orElseThrow(() -> new ApiException(404,"대화를 찾을 수 없어요.")).topic()))
             throw new ApiException(403,"공과금·생활비 카드에서만 고지서를 등록할 수 있어요.");
     }
@@ -102,21 +103,30 @@ public class BillPhotoController {
             var drafts=jdbc.queryForList("SELECT * FROM bill_photo_drafts WHERE id=? AND user_id=? AND conversation_id=? FOR UPDATE",draftId,user,conversationId);
             if(drafts.isEmpty()) throw new ApiException(404,"인식 결과를 찾을 수 없어요.");
             var draft=drafts.get(0);
-            if(!"PENDING".equals(draft.get("state"))) throw new ApiException(409,"이미 처리한 인식 결과예요.");
+            String decidedState = decision.register() ? "REGISTERED" : "CANCELLED";
+            var inputJson = (ObjectNode) json.readTree((String) draft.get("input_json"));
+            if (!"PENDING".equals(draft.get("state"))) {
+                long replyId = inputJson.path("decisionReplyId").asLong(0);
+                if (decidedState.equals(draft.get("state")) && replyId > 0) {
+                    return new BillPhotoResponse.Decision(decision.register(), ai.reply(user, conversationId, replyId));
+                }
+                throw new ApiException(409, "이미 처리한 인식 결과예요.");
+            }
             if(!((java.sql.Timestamp)draft.get("expires_at")).toInstant().isAfter(clock.instant())) throw new ApiException(410,"인식 결과가 만료됐어요. 사진을 다시 올려 주세요.");
             BillResponse bill = null;
             if(decision.register()) {
-                var root=json.readTree((String)draft.get("input_json"));
                 Map<String,Object> input=new LinkedHashMap<>();
-                input.put("name",root.path("name").asText()); input.put("tag",root.path("tag").asText());
-                input.put("amount",root.path("amount").longValue()); input.put("dueDate",root.path("dueDate").asText());
+                input.put("name",inputJson.path("name").asText()); input.put("tag",inputJson.path("tag").asText());
+                input.put("amount",inputJson.path("amount").longValue()); input.put("dueDate",inputJson.path("dueDate").asText());
                 bill=bills.registerPhoto(user,session,(String)draft.get("period_ym"),(String)draft.get("time_zone"),(String)draft.get("photo_hash"),(String)draft.get("document_hash"),input);
             }
-            jdbc.update("UPDATE bill_photo_drafts SET state=? WHERE id=?",decision.register()?"REGISTERED":"CANCELLED",draftId);
             String answer=decision.register()?"확인하신 고지서를 가계부 고정 지출에 등록했어요.":"가계부에 등록하지 않았어요.";
             var exchange=ai.record(user,conversationId,decision.register()?"가계부에 등록해 주세요.":"등록하지 않을게요.",answer,
                 bill==null?null:new AiService.CardInput("LINK",Map.of("to","/my/budget/expense","bill",bill)));
-            return new BillPhotoResponse.Decision(decision.register(),exchange.reply());
+            long replyId = Long.parseLong(exchange.reply().id());
+            inputJson.put("decisionReplyId", replyId);
+            jdbc.update("UPDATE bill_photo_drafts SET state=?, input_json=? WHERE id=?", decidedState, json.writeValueAsString(inputJson), draftId);
+            return new BillPhotoResponse.Decision(decision.register(), ai.reply(user, conversationId, replyId));
         });
     }
 

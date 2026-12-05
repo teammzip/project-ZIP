@@ -10,6 +10,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.zip.backend.map.KakaoLocalClient;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
@@ -68,9 +70,12 @@ class RegionVerifyIntegrationTests {
         call(get("/api/auth/me"), null).andExpect(jsonPath("$.regionVerifiedAt").isEmpty());
         writePost().andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("REGION_VERIFY_REQUIRED"));
 
-        verify(MAPO_LAT, MAPO_LON).andExpect(status().isOk())
-            .andExpect(jsonPath("$.region.id").value("2")).andExpect(jsonPath("$.region.fullName").value("서울특별시 마포구"))
-            .andExpect(jsonPath("$.dong").value("합정동")).andExpect(jsonPath("$.expiresAt").isString());
+        var verification = verify(MAPO_LAT, MAPO_LON).andExpect(status().isOk());
+        var verifiedAt = jdbc.queryForObject("SELECT region_verified_at FROM users WHERE id = 1", Timestamp.class).toInstant();
+        verification.andExpect(content().json("""
+            {"region":{"id":"2","name":"마포구","fullName":"서울특별시 마포구"},
+             "dong":"합정동","verifiedAt":"%s","expiresAt":"%s"}
+            """.formatted(verifiedAt, verifiedAt.plus(30, ChronoUnit.DAYS)), JsonCompareMode.STRICT));
         assertEquals(2L, jdbc.queryForObject("SELECT region_id FROM users WHERE id = 1", Long.class)); // 용산구 → 마포구
         call(get("/api/auth/me"), null).andExpect(jsonPath("$.regionVerifiedAt").isString()).andExpect(jsonPath("$.region.name").value("마포구"));
         writePost().andExpect(status().isCreated());
@@ -116,6 +121,12 @@ class RegionVerifyIntegrationTests {
         when(kakao.enabled()).thenReturn(false);
         verify(MAPO_LAT, MAPO_LON).andExpect(status().isServiceUnavailable());
         assertEquals(3L, jdbc.queryForObject("SELECT region_id FROM users WHERE id = 1", Long.class)); // 그대로
+    }
+
+    @Test void missingDongIsAnEmptyString() throws Exception {
+        when(kakao.coordToRegion(anyDouble(), anyDouble())).thenReturn(List.of(
+            new KakaoLocalClient.RegionDocument("H", "서울특별시", "마포구", null)));
+        verify(MAPO_LAT, MAPO_LON).andExpect(status().isOk()).andExpect(jsonPath("$.dong").value(""));
     }
 
     @Test void tooManyAttemptsAreLimited() throws Exception {

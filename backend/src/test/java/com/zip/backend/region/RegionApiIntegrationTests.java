@@ -1,7 +1,7 @@
 package com.zip.backend.region;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
@@ -25,17 +26,21 @@ class RegionApiIntegrationTests {
     @Test void listsRegionsWithoutLoginProvincesFirst() throws Exception {
         // auth-fixture: 1 = 서울특별시(level 1), 2 = 마포구, 3 = 용산구
         mvc.perform(get("/api/regions")).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(3))
-            .andExpect(jsonPath("$[0].id").value("1")).andExpect(jsonPath("$[0].level").value(1)).andExpect(jsonPath("$[0].parentId").isEmpty())
-            .andExpect(jsonPath("$[1].name").value("마포구")).andExpect(jsonPath("$[1].parentId").value("1")).andExpect(jsonPath("$[1].level").value(2));
+            .andExpect(content().json("""
+                [{"id":"1","name":"서울특별시","parentId":null,"level":1},
+                 {"id":"2","name":"마포구","parentId":"1","level":2},
+                 {"id":"3","name":"용산구","parentId":"1","level":2}]
+                """, JsonCompareMode.STRICT));
     }
 
     @Test void neighborsOfARegion() throws Exception {
         jdbc.update("INSERT INTO region_neighbors VALUES (2, 3), (3, 2)");
         mvc.perform(get("/api/regions/2/neighbors")).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].id").value("3")).andExpect(jsonPath("$[0].name").value("용산구"));
-        mvc.perform(get("/api/regions/1/neighbors")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            .andExpect(content().json("""
+                [{"id":"3","name":"용산구"}]
+                """, JsonCompareMode.STRICT));
+        mvc.perform(get("/api/regions/1/neighbors")).andExpect(status().isOk())
+            .andExpect(content().json("[]", JsonCompareMode.STRICT));
         mvc.perform(get("/api/regions/999/neighbors")).andExpect(status().isNotFound());
         mvc.perform(get("/api/regions/abc/neighbors")).andExpect(status().isNotFound());
     }

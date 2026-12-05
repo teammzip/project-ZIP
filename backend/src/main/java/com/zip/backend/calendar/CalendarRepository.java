@@ -117,20 +117,29 @@ public class CalendarRepository {
 
     // ---------- 항목 버튼 ----------
 
-    public record PresetRow(long id, long categoryId, String category, String title, boolean custom) {}
+    public record DefaultPresetRow(long categoryId, String title) {}
+    public record PresetRow(long id, String category, String title, boolean custom) {}
 
     private static PresetRow preset(ResultSet rs, int row) throws SQLException {
-        return new PresetRow(rs.getLong("id"), rs.getLong("category_id"), rs.getString("category_name"), rs.getString("title"), rs.getBoolean("is_custom"));
+        return new PresetRow(rs.getLong("id"), rs.getString("category_name"), rs.getString("title"), rs.getBoolean("is_custom"));
     }
 
     private static final String PRESET_SQL = """
-        SELECT p.id, p.category_id, c.name AS category_name, p.title, p.is_custom
+        SELECT p.id, c.name AS category_name, p.title, p.is_custom
         FROM event_presets p JOIN event_categories c ON c.id = p.category_id
         """;
 
-    /** 내 항목 버튼 전부 (기본 · 직접 만든 것), 카테고리 · 순서대로 */
-    public List<PresetRow> presets(long userId) {
-        return jdbc.query(PRESET_SQL + " WHERE p.user_id = ? ORDER BY p.category_id, p.is_custom, p.sort_order, p.id", CalendarRepository::preset, userId);
+    public List<DefaultPresetRow> defaultPresets(long userId) {
+        return jdbc.query("""
+            SELECT category_id, title FROM event_presets
+            WHERE user_id = ? AND is_custom = 0
+            ORDER BY category_id, sort_order, id
+            """, (rs, row) -> new DefaultPresetRow(rs.getLong("category_id"), rs.getString("title")), userId);
+    }
+
+    public List<PresetRow> customPresets(long userId) {
+        return jdbc.query(PRESET_SQL + " WHERE p.user_id = ? AND p.is_custom = 1 ORDER BY p.category_id, p.sort_order, p.id",
+            CalendarRepository::preset, userId);
     }
 
     public Optional<PresetRow> preset(long userId, long id) {

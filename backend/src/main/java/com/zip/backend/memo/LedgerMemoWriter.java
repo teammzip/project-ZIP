@@ -11,6 +11,10 @@ public class LedgerMemoWriter {
     private final JdbcTemplate jdbc;
     private final Clock clock;
     public LedgerMemoWriter(JdbcTemplate jdbc,Clock clock) { this.jdbc=jdbc;this.clock=clock; }
+    public void deleteLinked(long user, String source, String key) {
+        jdbc.update("DELETE FROM memos WHERE user_id=? AND ledger_source=? AND ledger_key=?", user, source, key);
+    }
+
     public void save(long user,String source,String key,String title,String body) {
         var ids=jdbc.queryForList("SELECT id FROM memos WHERE user_id=? AND ledger_source=? AND ledger_key=?",Long.class,user,source,key);
         var now=Timestamp.from(clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));

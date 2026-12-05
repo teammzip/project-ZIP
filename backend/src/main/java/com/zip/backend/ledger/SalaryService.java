@@ -1,7 +1,6 @@
 package com.zip.backend.ledger;
 
 import com.zip.backend.auth.AuthRepository;
-import com.zip.backend.bills.BillInput;
 import com.zip.backend.common.ApiException;
 import java.time.*;
 import java.util.*;
@@ -121,29 +120,18 @@ public class SalaryService {
     // 설문 트랜잭션에서 호출한다. 수령일까지 입력하기 전에는 자동 등록을 시작하지 않는다.
     public void saveOnboarding(long user, long session, String zone, Map<String,Object> input) {
         if (input.keySet().equals(Set.of("amount", "incomePeriod"))) {
-            var salary = validate(Map.of("amount", input.get("amount"), "incomePeriod", input.get("incomePeriod"), "paymentDay", 1));
-            var draft = json.writeValueAsString(Map.of("amount", salary.amount(), "incomePeriod", salary.period()));
-            jdbc.update("UPDATE users SET housing_salary_draft=? WHERE id=?", draft, user);
+            var draft = SalarySaveRequest.validatedDraft(input.get("amount"), input.get("incomePeriod"));
+            jdbc.update("UPDATE users SET housing_salary_draft=? WHERE id=?", json.writeValueAsString(draft), user);
         } else {
-            save(user, session, zone, input);
+            save(user, session, zone, new SalarySaveRequest(input).validated());
         }
     }
 
-    private record Terms(long amount, String period, long day) {}
-
-    private static Terms validate(Map<String,Object> input) {
-        if(!input.keySet().equals(Set.of("amount","paymentDay","incomePeriod"))) throw new ApiException(400,"월급 금액과 수령일을 확인해 주세요.");
-        String period=Objects.toString(input.get("incomePeriod"),"");
-        if(!Set.of("monthly","annual").contains(period)) throw new ApiException(400,"월·연 수입 기준을 확인해 주세요.");
-        long amount=BillInput.amount(input.get("amount")), day=BillInput.amount(input.get("paymentDay"));
-        if(amount>(period.equals("annual")?11999999988L:999999999L) || (amount>0 && period.equals("annual") && amount<12) || day<1 || day>31) throw new ApiException(400,"월 환산 금액은 1~999,999,999원, 수령일은 1~31일로 입력해 주세요. 0원은 자동 등록 중단이에요.");
-        return new Terms(amount, period, day);
-    }
     @Transactional
-    public SalarySettingsResponse save(long user,long session,String zone,Map<String,Object> input) {
-        var terms = validate(input);
-        var period = terms.period();
-        long amount = terms.amount(), day = terms.day();
+    public SalarySettingsResponse save(long user, long session, String zone, SalarySaveRequest.Terms terms) {
+        String period = terms.incomePeriod();
+        long amount = terms.amount();
+        int day = terms.paymentDay();
         var now=today(zone);
         auth.lockUser(user);
         if(!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");

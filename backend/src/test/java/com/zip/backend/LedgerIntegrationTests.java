@@ -14,6 +14,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -39,6 +40,11 @@ class LedgerIntegrationTests {
     private org.springframework.test.web.servlet.ResultActions changeCategory(String scope, String body) throws Exception {
         return mvc.perform(post("/api/me/ledger-categories").param("scope", scope)
             .header("Authorization", "Bearer " + token).contentType("application/json").content(body));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions prepareMemo(String accessToken, String request) throws Exception {
+        return mvc.perform(post("/api/memos/ledger-draft").header("Authorization", "Bearer " + accessToken)
+            .contentType("application/json").content(request));
     }
 
     @Test void categoryRenameUpdatesExistingTransactionsOnlyForTheOwner() throws Exception {
@@ -96,6 +102,10 @@ class LedgerIntegrationTests {
         mvc.perform(get("/api/ledger/income-summary").param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$['"+month+"']").value(2000));
         mvc.perform(get("/api/ledger/income").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+other)).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/ledger/income").param("month",YearMonth.parse(month).minusMonths(1).toString()).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(jsonPath("$.length()").value(0));
+    }
+    @Test void incomeSummaryOmitsMonthsWithoutRecords() throws Exception {
+        mvc.perform(get("/api/ledger/income-summary").param("timeZone", "UTC").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(content().json("{}", JsonCompareMode.STRICT));
     }
     @Test void monthlyListKeepsMemoReferencesAndSalaryFlagsScopedToEachRecord() throws Exception {
         long owner = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, "ledger@example.com");
@@ -395,6 +405,44 @@ class LedgerIntegrationTests {
         mvc.perform(get("/api/ledger/spend").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(jsonPath("$[0].memoTitle").value("점심 모임")).andExpect(jsonPath("$[0].memoId").value(Long.toString(id)));
         mvc.perform(get("/api/memos").header("Authorization","Bearer "+token)).andExpect(jsonPath("$[0].draft").value(false)).andExpect(jsonPath("$[0].ledgerContext").value("기타 지출 · "+date+" · 식비"));
     }
+    @Test void ledgerMemoIdTakesPrecedenceAndChecksOwnerAndKind() throws Exception {
+        String key = "a".repeat(32);
+        prepareMemo(token, """
+            {"kind":"income","label":"수입 메모","key":"%s"}
+            """.formatted(key)).andExpect(status().isOk());
+        long id = jdbc.queryForObject("SELECT id FROM memos", Long.class);
+
+        String reopen = """
+            {"kind":"income","label":"수입 메모","memoId":"%s"}
+            """.formatted(id);
+        prepareMemo(token, reopen).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(Long.toString(id)));
+        prepareMemo(token, """
+            {"kind":"income","label":"수입 메모","memoId":%s,"key":"invalid","incomeType":"invalid"}
+            """.formatted(id)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(Long.toString(id)));
+        prepareMemo(other, reopen).andExpect(status().isNotFound());
+        prepareMemo(token, reopen.replace("\"income\"", "\"spend\"")).andExpect(status().isNotFound());
+        prepareMemo(token, """
+            {"kind":"income","label":"수입 메모","memoId":false,"key":"%s"}
+            """.formatted(key)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("고정 지출 ID를 확인해 주세요."));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM memos", Integer.class));
+    }
+
+    @Test void ledgerDraftChecksIncomeTypeOnlyWhenCreatingANewMemo() throws Exception {
+        String key = "b".repeat(32);
+        String request = """
+            {"kind":"income","label":"수입 메모","key":"%s","memoId":null,"incomeType":"invalid"}
+            """.formatted(key);
+        prepareMemo(token, request).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("수입 종류를 확인해 주세요."));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM memo_folders", Integer.class));
+        prepareMemo(token, request.replace("\"invalid\"", "\"other\"")).andExpect(status().isOk());
+        long id = jdbc.queryForObject("SELECT id FROM memos", Long.class);
+        prepareMemo(token, request).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(Long.toString(id)));
+        prepareMemo(token, request.replace("\"수입 메모\"", "12"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("가계부 위치은 공백이 아닌 1~120자로 입력해 주세요."));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM memos", Integer.class));
+        assertEquals("기타 수입", jdbc.queryForObject("SELECT name FROM memo_folders", String.class));
+    }
+
     @Test void ledgerDraftsReuseFoldersByLedgerType() throws Exception {
         String[][] cases={{"income","fixed","고정 수입"},{"income","other","기타 수입"},{"bill","fixed","고정 지출"},{"spend","fixed","기타 지출"}};
         int key=1;

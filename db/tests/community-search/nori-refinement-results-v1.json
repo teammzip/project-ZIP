@@ -1,0 +1,726 @@
+{
+  "fixture": "nori-refinement-holdout-v1",
+  "fixtureSha256": "5a1dceac12e0cf4bcffe1cc8da8e35970053e16aa0de6e7a8118c8b452839c38",
+  "gitBase": "593353f4959ecf20f83c8c4c1d543fd0ed02cfe7",
+  "jarSha256": "32eeed1d44a1290019e5511429566fe5799dbb349730b30edb3e37638f302242",
+  "environment": {
+    "platform": "win32",
+    "logicalProcessors": 16,
+    "mysql": "9.6.0",
+    "tokenSize": 2,
+    "stopwordEnabled": true,
+    "mysqlBufferPoolMiB": 128,
+    "elasticsearch": "9.5.7",
+    "elasticHeapMiB": 512,
+    "noriPlugin": "9.5.7"
+  },
+  "runnerSha256": "87c19acd4f1df707a6e4c624ca461ce487f4514b27fe1e37d8577f83fbc05045",
+  "adapterSha256": "8d83d75737c063d66c84549f01df45cb8bbbb0e2cf86e075b7c2525f4ccf713f",
+  "engineSettings": {
+    "like": "현재 MySQL 관련도순",
+    "nori": "기본 Nori, combined_fields AND, 제목^3, 본문",
+    "nori-refined": "같은 Nori, 문맥별 표현 확장 0.85, 기호·식별자 keyword 일치, 한글 한 음절 원문 보강"
+  },
+  "posts": 160,
+  "quality": {
+    "total": {
+      "like": {
+        "positive": 24,
+        "negative": 7,
+        "hitAt1": 6,
+        "hitAt5": 14,
+        "ndcgAt5": 0.5707,
+        "positiveEmpty": 3,
+        "positiveNoRelevantReturned": 10,
+        "negativeNonEmpty": 1
+      },
+      "nori": {
+        "positive": 24,
+        "negative": 7,
+        "hitAt1": 5,
+        "hitAt5": 12,
+        "ndcgAt5": 0.4741,
+        "positiveEmpty": 5,
+        "positiveNoRelevantReturned": 12,
+        "negativeNonEmpty": 3
+      },
+      "nori-refined": {
+        "positive": 24,
+        "negative": 7,
+        "hitAt1": 15,
+        "hitAt5": 22,
+        "ndcgAt5": 0.8647,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 2,
+        "negativeNonEmpty": 0
+      }
+    },
+    "known-wording": {
+      "like": {
+        "positive": 8,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": 0.1721,
+        "positiveEmpty": 3,
+        "positiveNoRelevantReturned": 8,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 8,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": 0.1721,
+        "positiveEmpty": 3,
+        "positiveNoRelevantReturned": 8,
+        "negativeNonEmpty": 0
+      },
+      "nori-refined": {
+        "positive": 8,
+        "negative": 0,
+        "hitAt1": 4,
+        "hitAt5": 8,
+        "ndcgAt5": 0.8766,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      }
+    },
+    "unseen-wording": {
+      "like": {
+        "positive": 2,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": 0.2754,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 2,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 2,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": 0.2754,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 2,
+        "negativeNonEmpty": 0
+      },
+      "nori-refined": {
+        "positive": 2,
+        "negative": 0,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": 0.2754,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 2,
+        "negativeNonEmpty": 0
+      }
+    },
+    "wording-negative": {
+      "like": {
+        "positive": 0,
+        "negative": 2,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": null,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 0,
+        "negative": 2,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": null,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "nori-refined": {
+        "positive": 0,
+        "negative": 2,
+        "hitAt1": 0,
+        "hitAt5": 0,
+        "ndcgAt5": null,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      }
+    },
+    "literal-symbol": {
+      "like": {
+        "positive": 6,
+        "negative": 3,
+        "hitAt1": 4,
+        "hitAt5": 6,
+        "ndcgAt5": 0.877,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 1
+      },
+      "nori": {
+        "positive": 6,
+        "negative": 3,
+        "hitAt1": 0,
+        "hitAt5": 5,
+        "ndcgAt5": 0.4821,
+        "positiveEmpty": 1,
+        "positiveNoRelevantReturned": 1,
+        "negativeNonEmpty": 3
+      },
+      "nori-refined": {
+        "positive": 6,
+        "negative": 3,
+        "hitAt1": 6,
+        "hitAt5": 6,
+        "ndcgAt5": 1,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      }
+    },
+    "single-hangul": {
+      "like": {
+        "positive": 5,
+        "negative": 1,
+        "hitAt1": 1,
+        "hitAt5": 5,
+        "ndcgAt5": 0.7826,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 5,
+        "negative": 1,
+        "hitAt1": 4,
+        "hitAt5": 4,
+        "ndcgAt5": 0.7928,
+        "positiveEmpty": 1,
+        "positiveNoRelevantReturned": 1,
+        "negativeNonEmpty": 0
+      },
+      "nori-refined": {
+        "positive": 5,
+        "negative": 1,
+        "hitAt1": 4,
+        "hitAt5": 5,
+        "ndcgAt5": 0.919,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      }
+    },
+    "ordinary-control": {
+      "like": {
+        "positive": 3,
+        "negative": 1,
+        "hitAt1": 1,
+        "hitAt5": 3,
+        "ndcgAt5": 0.8645,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "nori": {
+        "positive": 3,
+        "negative": 1,
+        "hitAt1": 1,
+        "hitAt5": 3,
+        "ndcgAt5": 0.8645,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      },
+      "nori-refined": {
+        "positive": 3,
+        "negative": 1,
+        "hitAt1": 1,
+        "hitAt5": 3,
+        "ndcgAt5": 0.8645,
+        "positiveEmpty": 0,
+        "positiveNoRelevantReturned": 0,
+        "negativeNonEmpty": 0
+      }
+    }
+  },
+  "scope": {
+    "refinementPrivacy": [
+      {
+        "query": "현관 열쇠 복사 가격",
+        "before": [
+          405,
+          404
+        ],
+        "staleIndexAfter": []
+      },
+      {
+        "query": "F_9%",
+        "before": [
+          405,
+          404
+        ],
+        "staleIndexAfter": []
+      },
+      {
+        "query": "헉",
+        "before": [
+          405,
+          404
+        ],
+        "staleIndexAfter": []
+      }
+    ],
+    "staleElasticDocuments": [
+      [
+        404,
+        100002,
+        "FREE"
+      ],
+      [
+        405,
+        100002,
+        "FREE"
+      ],
+      [
+        406,
+        100002,
+        "FREE"
+      ],
+      [
+        407,
+        100002,
+        "FREE"
+      ]
+    ],
+    "staleInFirstCandidateBatch": 64,
+    "like": {
+      "here": {
+        "returned": [
+          401
+        ],
+        "missing": []
+      },
+      "near": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "all": {
+        "returned": [
+          406,
+          403,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "selectedHere": {
+        "returned": [
+          406,
+          402
+        ],
+        "missing": []
+      },
+      "selectedNear": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "pagination": {
+        "returned": [
+          520,
+          519,
+          518,
+          517,
+          516,
+          515,
+          514,
+          513,
+          512,
+          511,
+          510,
+          509,
+          508,
+          507,
+          506,
+          505,
+          504,
+          503,
+          502,
+          501,
+          500
+        ],
+        "pageSizes": [
+          20,
+          1
+        ],
+        "afterLast": 0
+      }
+    },
+    "nori": {
+      "here": {
+        "returned": [
+          401
+        ],
+        "missing": []
+      },
+      "near": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "all": {
+        "returned": [
+          406,
+          403,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "selectedHere": {
+        "returned": [
+          402
+        ],
+        "missing": [
+          406
+        ]
+      },
+      "selectedNear": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "pagination": {
+        "returned": [
+          520,
+          519,
+          518,
+          517,
+          516,
+          515,
+          514,
+          513,
+          512,
+          511,
+          510,
+          509,
+          508,
+          507,
+          506,
+          505,
+          504,
+          503,
+          502,
+          501,
+          500
+        ],
+        "pageSizes": [
+          20,
+          1
+        ],
+        "afterLast": 0
+      },
+      "refreshedSelectedHere": [
+        406,
+        402
+      ]
+    },
+    "nori-refined": {
+      "here": {
+        "returned": [
+          401
+        ],
+        "missing": []
+      },
+      "near": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "all": {
+        "returned": [
+          406,
+          403,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "selectedHere": {
+        "returned": [
+          402
+        ],
+        "missing": [
+          406
+        ]
+      },
+      "selectedNear": {
+        "returned": [
+          406,
+          402,
+          401
+        ],
+        "missing": []
+      },
+      "pagination": {
+        "returned": [
+          520,
+          519,
+          518,
+          517,
+          516,
+          515,
+          514,
+          513,
+          512,
+          511,
+          510,
+          509,
+          508,
+          507,
+          506,
+          505,
+          504,
+          503,
+          502,
+          501,
+          500
+        ],
+        "pageSizes": [
+          20,
+          1
+        ],
+        "afterLast": 0
+      },
+      "refreshedSelectedHere": [
+        406,
+        402
+      ]
+    }
+  },
+  "latency": {},
+  "violations": [],
+  "searchRequests": {
+    "quality": 93,
+    "scope": 35,
+    "loadWarmup": 0,
+    "loadMeasured": 0
+  },
+  "rulesSha256": "ddfa674fcbee5494c840be9aa2446cd9b21cf9ab2c9198e7a33da60da9d55028",
+  "comparisonScopeSha256": "9c850f20fc1eb11121d2db0e0616e8ec6b9a550b9fa065b0192fc3ee227501c5",
+  "refinementAdapterSha256": "7f58e9ba9556dbbed5452d88af0015d9d408ebb4d1a9d0aea9bc38d0d7882fd1",
+  "noriTokens": {
+    "현관 열쇠 복사 가격 동문": [
+      "현관",
+      "열",
+      "쇠",
+      "복사",
+      "가격",
+      "동문"
+    ],
+    "아이 의자 빌리는 곳 주말": [
+      "의자",
+      "빌리",
+      "곳",
+      "주말"
+    ],
+    "장판 탄 자국 메우는 방법 전세": [
+      "장판",
+      "타",
+      "자국",
+      "메우",
+      "방법",
+      "전세"
+    ],
+    "길 잃은 강아지 어디 신고 야간": [
+      "길",
+      "잃",
+      "강아지",
+      "어디",
+      "신고",
+      "야간"
+    ],
+    "세면대 물이 안 내려가면": [
+      "세면",
+      "대",
+      "물",
+      "내려가"
+    ],
+    "비가 많이 오는 날 운동장 열리나요": [
+      "비",
+      "오",
+      "날",
+      "운동",
+      "장",
+      "열리"
+    ],
+    "헌 신발 가져가는 데": [
+      "신발",
+      "가져가",
+      "데"
+    ],
+    "곰팡이 냄새 잡는 법": [
+      "곰팡이",
+      "냄새",
+      "잡",
+      "법"
+    ],
+    "아이 의자 빌리는 곳 금요일": [
+      "의자",
+      "빌리",
+      "곳",
+      "금",
+      "요일"
+    ],
+    "현관 열쇠 복사 가격 카드": [
+      "현관",
+      "열",
+      "쇠",
+      "복사",
+      "가격",
+      "카드"
+    ],
+    "의자 빌리는 곳": [
+      "의자",
+      "빌리",
+      "곳"
+    ],
+    "현관 열쇠 복사 가격 심야": [
+      "현관",
+      "열",
+      "쇠",
+      "복사",
+      "가격",
+      "심야"
+    ],
+    "Q_4%": [
+      "q",
+      "4"
+    ],
+    "C++": [
+      "c"
+    ],
+    "R?5": [
+      "r",
+      "5"
+    ],
+    "분리수거 B-9": [
+      "분리",
+      "수거",
+      "b",
+      "9"
+    ],
+    "단축키 M*3": [
+      "단축",
+      "키",
+      "m",
+      "3"
+    ],
+    "T!8": [
+      "t",
+      "8"
+    ],
+    "N\\7": [
+      "n",
+      "7"
+    ],
+    "Z-2": [
+      "z",
+      "2"
+    ],
+    "+": [],
+    "책": [
+      "책"
+    ],
+    "솥": [
+      "솥"
+    ],
+    "옷": [
+      "옷"
+    ],
+    "새": [
+      "새"
+    ],
+    "문": [
+      "문"
+    ],
+    "뷁": [
+      "뷁"
+    ],
+    "벽걸이 선반 하중": [
+      "벽",
+      "걸이",
+      "선반",
+      "하중"
+    ],
+    "보일러 외출 설정": [
+      "보일러",
+      "외출",
+      "설정"
+    ],
+    "구청 물품 보관함": [
+      "구청",
+      "물품",
+      "보관",
+      "함"
+    ],
+    "빨강 인용": [
+      "빨강",
+      "인용"
+    ]
+  },
+  "rows": [
+    {"id":"A01","query":"현관 열쇠 복사 가격 동문","group":"known-wording","relevant":[101],"partial":[102],"results":{"like":{"rank":null,"returned":1,"ids":[102],"top5":[102],"top5Grades":[1]},"nori":{"rank":null,"returned":1,"ids":[102],"top5":[102],"top5Grades":[1]},"nori-refined":{"rank":2,"returned":2,"ids":[102,101],"top5":[102,101],"top5Grades":[1,2]}}},
+    {"id":"A02","query":"아이 의자 빌리는 곳 주말","group":"known-wording","relevant":[103],"partial":[104],"results":{"like":{"rank":null,"returned":1,"ids":[104],"top5":[104],"top5Grades":[1]},"nori":{"rank":null,"returned":1,"ids":[104],"top5":[104],"top5Grades":[1]},"nori-refined":{"rank":2,"returned":2,"ids":[104,103],"top5":[104,103],"top5Grades":[1,2]}}},
+    {"id":"A03","query":"장판 탄 자국 메우는 방법 전세","group":"known-wording","relevant":[105],"partial":[106],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":1,"returned":1,"ids":[105],"top5":[105],"top5Grades":[2]}}},
+    {"id":"A04","query":"길 잃은 강아지 어디 신고 야간","group":"known-wording","relevant":[107],"partial":[],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":1,"returned":1,"ids":[107],"top5":[107],"top5Grades":[2]}}},
+    {"id":"A05","query":"세면대 물이 안 내려가면","group":"known-wording","relevant":[109],"partial":[110],"results":{"like":{"rank":null,"returned":1,"ids":[110],"top5":[110],"top5Grades":[1]},"nori":{"rank":null,"returned":1,"ids":[110],"top5":[110],"top5Grades":[1]},"nori-refined":{"rank":1,"returned":2,"ids":[109,110],"top5":[109,110],"top5Grades":[2,1]}}},
+    {"id":"A06","query":"비가 많이 오는 날 운동장 열리나요","group":"known-wording","relevant":[111],"partial":[112],"results":{"like":{"rank":null,"returned":1,"ids":[112],"top5":[112],"top5Grades":[1]},"nori":{"rank":null,"returned":1,"ids":[112],"top5":[112],"top5Grades":[1]},"nori-refined":{"rank":2,"returned":2,"ids":[112,111],"top5":[112,111],"top5Grades":[1,2]}}},
+    {"id":"A07","query":"헌 신발 가져가는 데","group":"unseen-wording","relevant":[113],"partial":[114],"results":{"like":{"rank":null,"returned":1,"ids":[114],"top5":[114],"top5Grades":[1]},"nori":{"rank":null,"returned":1,"ids":[114],"top5":[114],"top5Grades":[1]},"nori-refined":{"rank":null,"returned":1,"ids":[114],"top5":[114],"top5Grades":[1]}}},
+    {"id":"A08","query":"곰팡이 냄새 잡는 법","group":"unseen-wording","relevant":[115],"partial":[116],"results":{"like":{"rank":null,"returned":1,"ids":[116],"top5":[116],"top5Grades":[1]},"nori":{"rank":null,"returned":1,"ids":[116],"top5":[116],"top5Grades":[1]},"nori-refined":{"rank":null,"returned":1,"ids":[116],"top5":[116],"top5Grades":[1]}}},
+    {"id":"A09","query":"아이 의자 빌리는 곳 금요일","group":"known-wording","relevant":[117],"partial":[],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":1,"returned":2,"ids":[117,118],"top5":[117,118],"top5Grades":[2,0]}}},
+    {"id":"A10","query":"현관 열쇠 복사 가격 카드","group":"known-wording","relevant":[119],"partial":[120],"results":{"like":{"rank":null,"returned":1,"ids":[120],"top5":[120],"top5Grades":[1]},"nori":{"rank":null,"returned":1,"ids":[120],"top5":[120],"top5Grades":[1]},"nori-refined":{"rank":2,"returned":2,"ids":[120,119],"top5":[120,119],"top5Grades":[1,2]}}},
+    {"id":"A11","query":"의자 빌리는 곳","group":"wording-negative","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]}}},
+    {"id":"A12","query":"현관 열쇠 복사 가격 심야","group":"wording-negative","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]}}},
+    {"id":"L01","query":"Q_4%","group":"literal-symbol","relevant":[201],"partial":[],"results":{"like":{"rank":2,"returned":2,"ids":[203,201],"top5":[203,201],"top5Grades":[0,2]},"nori":{"rank":3,"returned":3,"ids":[203,202,201],"top5":[203,202,201],"top5Grades":[0,0,2]},"nori-refined":{"rank":1,"returned":1,"ids":[201],"top5":[201],"top5Grades":[2]}}},
+    {"id":"L02","query":"C++","group":"literal-symbol","relevant":[204],"partial":[],"results":{"like":{"rank":1,"returned":1,"ids":[204],"top5":[204],"top5Grades":[2]},"nori":{"rank":3,"returned":3,"ids":[205,206,204],"top5":[205,206,204],"top5Grades":[0,0,2]},"nori-refined":{"rank":1,"returned":1,"ids":[204],"top5":[204],"top5Grades":[2]}}},
+    {"id":"L03","query":"R?5","group":"literal-symbol","relevant":[207],"partial":[],"results":{"like":{"rank":1,"returned":1,"ids":[207],"top5":[207],"top5Grades":[2]},"nori":{"rank":2,"returned":2,"ids":[208,207],"top5":[208,207],"top5Grades":[0,2]},"nori-refined":{"rank":1,"returned":1,"ids":[207],"top5":[207],"top5Grades":[2]}}},
+    {"id":"L04","query":"분리수거 B-9","group":"literal-symbol","relevant":[210],"partial":[],"results":{"like":{"rank":1,"returned":1,"ids":[210],"top5":[210],"top5Grades":[2]},"nori":{"rank":2,"returned":2,"ids":[212,210],"top5":[212,210],"top5Grades":[0,2]},"nori-refined":{"rank":1,"returned":1,"ids":[210],"top5":[210],"top5Grades":[2]}}},
+    {"id":"L05","query":"단축키 M*3","group":"literal-symbol","relevant":[213],"partial":[],"results":{"like":{"rank":1,"returned":1,"ids":[213],"top5":[213],"top5Grades":[2]},"nori":{"rank":2,"returned":2,"ids":[214,213],"top5":[214,213],"top5Grades":[0,2]},"nori-refined":{"rank":1,"returned":1,"ids":[213],"top5":[213],"top5Grades":[2]}}},
+    {"id":"L06","query":"T!8","group":"literal-symbol","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":2,"ids":[216,217],"top5":[216,217],"top5Grades":[0,0]},"nori-refined":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]}}},
+    {"id":"L07","query":"N\\7","group":"literal-symbol","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":2,"ids":[219,218],"top5":[219,218],"top5Grades":[0,0]},"nori-refined":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]}}},
+    {"id":"L08","query":"Z-2","group":"literal-symbol","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":1,"ids":[221],"top5":[221],"top5Grades":[0]},"nori":{"rank":null,"returned":2,"ids":[222,221],"top5":[222,221],"top5Grades":[0,0]},"nori-refined":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]}}},
+    {"id":"L09","query":"+","group":"literal-symbol","relevant":[223],"partial":[],"results":{"like":{"rank":2,"returned":2,"ids":[224,223],"top5":[224,223],"top5Grades":[0,2]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":1,"returned":1,"ids":[223],"top5":[223],"top5Grades":[2]}}},
+    {"id":"H01","query":"책","group":"single-hangul","relevant":[301],"partial":[302],"results":{"like":{"rank":3,"returned":3,"ids":[302,303,301],"top5":[302,303,301],"top5Grades":[1,0,2]},"nori":{"rank":1,"returned":2,"ids":[301,302],"top5":[301,302],"top5Grades":[2,1]},"nori-refined":{"rank":1,"returned":2,"ids":[301,302],"top5":[301,302],"top5Grades":[2,1]}}},
+    {"id":"H02","query":"솥","group":"single-hangul","relevant":[304],"partial":[305],"results":{"like":{"rank":1,"returned":2,"ids":[304,305],"top5":[304,305],"top5Grades":[2,1]},"nori":{"rank":1,"returned":2,"ids":[304,305],"top5":[304,305],"top5Grades":[2,1]},"nori-refined":{"rank":1,"returned":2,"ids":[304,305],"top5":[304,305],"top5Grades":[2,1]}}},
+    {"id":"H03","query":"옷","group":"single-hangul","relevant":[306],"partial":[307],"results":{"like":{"rank":2,"returned":2,"ids":[307,306],"top5":[307,306],"top5Grades":[1,2]},"nori":{"rank":1,"returned":2,"ids":[306,307],"top5":[306,307],"top5Grades":[2,1]},"nori-refined":{"rank":1,"returned":2,"ids":[306,307],"top5":[306,307],"top5Grades":[2,1]}}},
+    {"id":"H04","query":"새","group":"single-hangul","relevant":[308],"partial":[],"results":{"like":{"rank":2,"returned":2,"ids":[309,308],"top5":[309,308],"top5Grades":[0,2]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":2,"returned":2,"ids":[309,308],"top5":[309,308],"top5Grades":[0,2]}}},
+    {"id":"H05","query":"문","group":"single-hangul","relevant":[310],"partial":[311],"results":{"like":{"rank":2,"returned":6,"ids":[311,310,211,116,110,115],"top5":[311,310,211,116,110],"top5Grades":[1,2,0,0,0]},"nori":{"rank":1,"returned":3,"ids":[310,211,311],"top5":[310,211,311],"top5Grades":[2,0,1]},"nori-refined":{"rank":1,"returned":3,"ids":[310,211,311],"top5":[310,211,311],"top5Grades":[2,0,1]}}},
+    {"id":"H06","query":"뷁","group":"single-hangul","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]}}},
+    {"id":"C01","query":"벽걸이 선반 하중","group":"ordinary-control","relevant":[351],"partial":[352],"results":{"like":{"rank":2,"returned":2,"ids":[352,351],"top5":[352,351],"top5Grades":[1,2]},"nori":{"rank":2,"returned":2,"ids":[352,351],"top5":[352,351],"top5Grades":[1,2]},"nori-refined":{"rank":2,"returned":2,"ids":[352,351],"top5":[352,351],"top5Grades":[1,2]}}},
+    {"id":"C02","query":"보일러 외출 설정","group":"ordinary-control","relevant":[353],"partial":[354],"results":{"like":{"rank":2,"returned":2,"ids":[354,353],"top5":[354,353],"top5Grades":[1,2]},"nori":{"rank":2,"returned":2,"ids":[354,353],"top5":[354,353],"top5Grades":[1,2]},"nori-refined":{"rank":2,"returned":2,"ids":[354,353],"top5":[354,353],"top5Grades":[1,2]}}},
+    {"id":"C03","query":"구청 물품 보관함","group":"ordinary-control","relevant":[355],"partial":[],"results":{"like":{"rank":1,"returned":1,"ids":[355],"top5":[355],"top5Grades":[2]},"nori":{"rank":1,"returned":1,"ids":[355],"top5":[355],"top5Grades":[2]},"nori-refined":{"rank":1,"returned":1,"ids":[355],"top5":[355],"top5Grades":[2]}}},
+    {"id":"C04","query":"빨강 인용","group":"ordinary-control","relevant":[],"partial":[],"results":{"like":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]},"nori-refined":{"rank":null,"returned":0,"ids":[],"top5":[],"top5Grades":[]}}}
+  ]
+}

@@ -6,7 +6,7 @@
 
 - 2026-11-28부터 서버 모드 "주변 동네" 탭에 **다른 동네 둘러보기**가 있습니다. 안내 줄 끝의 "다른 동네 둘러보기 ›"를 누르면 검색창과 같은 연회색 칸이 열리고, 시·도와 시·군·구를 고르면 아래 글 목록이 **그 동네 글**로 바뀌고(`GET /api/posts?regionId=`), 맞닿은 지역은 칩으로 보여 줍니다(`GET /api/regions`, `GET /api/regions/{id}/neighbors`). 칩을 누르면 그 동네 글로 넘어갑니다. 둘러보는 동안 제목·안내 줄·검색창이 그 동네 이름으로 바뀌고, "내 동네로 ›"나 ✕, 다른 탭을 누르면 내 동네 기준으로 돌아갑니다. 이사 후보지를 둘러보는 용도라 내 주소와 글 쓰는 동네는 바꾸지 않습니다. 서버의 `regionId`는 scope 생략 시 here(그 동네만), near면 그 동네 + 이웃이고, `scope=all`과 함께면 400, 없는 동네면 404입니다([둘러보기 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)). 처음에는 변경안대로 이웃 이름만 보여 줬다가, 같은 날 그 동네 글까지 보이게 바꿨습니다. 다른 시·도의 이웃에는 시·도 이름을 붙여 같은 이름(중구 등)을 구분합니다. [다른 동네 둘러보기](../../frontend/src/features/community/components/NeighborExplorer.tsx) · [검증](../../frontend/tests/community-neighbor-explorer.test.mjs)
 
-- `here`는 회원의 동네, `near`는 내 동네와 전국 이웃 목록, `all`은 전체의 공개 글을 보여 줍니다. 주변 동네 탭의 `GET /api/posts/neighbors`와 주변 글 필터는 같은 지역 관계를 사용합니다. 같은 관계는 로그인 없이 `GET /api/regions/{id}/neighbors`로도 볼 수 있습니다. 서버 없이 쓰는 모의 모드도 같은 전국 이웃 목록을 씁니다(스크립트가 DB 이웃 데이터와 함께 만드는 [프론트 이웃 목록](../../frontend/src/features/community/data/neighbors.ts), [모의 데이터](../../frontend/src/features/community/data/seed.ts)에서 다시 내보냄, 2026-11-24 이전에는 서울 4개 구 예시뿐). 글쓰기·댓글·공감 추가에는 30일 이내의 동네 인증이 필요합니다. [커뮤니티 API](../../backend/src/main/java/com/zip/backend/community/CommunityController.java) · [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java) · [전국 이웃 데이터](database.md#전국-데이터)
+- `here`는 회원의 동네, `near`는 내 동네와 전국 이웃 목록, `all`은 전체의 공개 글을 보여 줍니다. 주변 동네 탭의 `GET /api/posts/neighbors`와 주변 글 필터는 같은 지역 관계를 사용합니다. 같은 관계는 로그인 없이 `GET /api/regions/{id}/neighbors`로도 볼 수 있습니다. 서버 없이 쓰는 모의 모드도 같은 전국 이웃 목록을 씁니다(스크립트가 DB 이웃 데이터와 함께 만드는 [프론트 이웃 목록](../../frontend/src/features/community/data/neighbors.ts), [모의 데이터](../../frontend/src/features/community/data/seed.ts)에서 다시 내보냄, 2026-11-24 이전에는 서울 4개 구 예시뿐). 글쓰기·댓글·공감 추가에는 30일 이내의 동네 인증이 필요합니다. 인증 유효기간 계산은 [공통 회원 응답](application.md#회원-응답-조회-최적화)과 공유합니다. [커뮤니티 API](../../backend/src/main/java/com/zip/backend/community/CommunityController.java) · [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java) · [전국 이웃 데이터](database.md#전국-데이터)
 - 홈의 동네 인기 글은 본인 동네에서 조회수 순으로 집계합니다. 운영자가 지정하는 자취 꿀팁은 별도로 조회합니다. [커뮤니티 API](../../backend/src/main/java/com/zip/backend/community/CommunityController.java) · [게시글 집계](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)
 - 게시글에는 본인 사진을 연결할 수 있고, 댓글·답글과 공감은 서버에 저장합니다. 글·댓글 신고는 신고 당시의 대상 내용을 보존하며, 운영자가 숨김·기각을 결정합니다. 다른 회원의 글·댓글 관리는 관리자 권한이 필요합니다. 홈 꿀팁 조회·지정·해제 API와 신고 ID로 처리하는 `PATCH /api/admin/reports/{id}`는 화면에서 쓰지 않아 2026-11-28에 지웠습니다. 관리자 신고 처리는 대상별 `PATCH /api/admin/reports?targetType=&targetId=`만 씁니다. DB의 `posts.is_home_tip`과 응답의 `homeTip`은 DB 변경이 필요해 남겨 두었습니다([애플리케이션](application.md#화면에서-호출하지-않는-api)). [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [커뮤니티 관리 API](../../backend/src/main/java/com/zip/backend/community/AdminCommunityController.java)
 
@@ -17,6 +17,12 @@
 - 2026-11-29부터 내 정보의 **내가 쓴 글**을 누르면 커뮤니티 전체가 아니라 내 글 목록(`/my/settings/posts`)이 열립니다. `GET /api/posts/mine`은 개수(`my-count`)와 같은 범위(내 공개 글, 동네 무관)를 최신순 20개씩 줍니다. 목록 모양은 커뮤니티 글 목록과 같고, 누르면 `/community?post=`로 그 글을 엽니다. 서버 목록 응답에는 첨부가 없어서 사진 썸네일은 가짜 API 모드에서만 보입니다(커뮤니티 목록도 같음, 미조치). [내가 쓴 글](../../frontend/src/features/community/components/MyPosts.tsx) · [서버 목록](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java)
 - 커뮤니티 화면은 동네 인증 뒤에만 열립니다. 서버 모드에서는 서버(DB)의 회원 동네와 인증 시각(`regionVerifiedAt`, 30일 유효)으로 판정합니다. 이 브라우저에 인증한 동네 이름이 없으면(다른 기기에서 인증했거나 브라우저 데이터를 지움) 로그인 응답의 회원 동네 이름(`region.fullName`을 `서울 중구`처럼 줄인 이름, 없으면 `region.name`)을 씁니다. 날씨·지도도 같은 동네를 씁니다([홈 날씨 위치](service-integrations.md#홈-날씨-위치)). 2026-11-26 전에는 브라우저의 동네 이름이 비면 서버에 인증이 있어도 다시 인증하라는 안내가 떴습니다. [입구](../../frontend/src/features/life/components/RegionAccessGate.tsx) · [인증 판정](../../frontend/src/features/life/derive.ts) · [판정 규칙](../../frontend/src/features/life/regionVerification.ts) · [판정 테스트](../../frontend/tests/region-verify-server.test.mjs)
 - 댓글·답글 알림(`COMMUNITY`)은 홈 알림 칸에서 안 읽은 것만 보입니다(2026-11-28). 같은 날 [알림 API 문서](../../frontend/API.md)의 알림 종류 설명에서 쓰레기 배출일을 뺐지만, 커뮤니티 표와 API는 바뀌지 않았습니다. [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx)
+
+### 행정구역·주변 동네·동네 인증 응답 DTO
+
+2026-12-04 적용. 공개 행정구역 목록은 문자열 ID와 상위 ID를 응답하고 시·도에는 `parentId: null`을 보냅니다. 공개 이웃 조회는 각 지역의 ID와 이름을 반환하며 유효한 지역의 이웃이 없으면 `[]`, 지역 ID가 잘못됐거나 존재하지 않으면 `404`를 반환합니다. 회원의 주변 동네 안내는 같은 시·도 이웃을 먼저 반환하고, 상위 시·도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `{ region: null, neighbors: [] }`를 반환합니다. [공개 조회 DTO](../../backend/src/main/java/com/zip/backend/region/RegionResponse.java) · [회원 주변 동네 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityNeighborsResponse.java)
+
+동네 인증은 `region`의 ID·이름·전체 이름, `dong`, 인증 시각, 30일 뒤 만료 시각을 반환합니다. 행정동 이름을 받지 못하면 `dong: ""`를 보냅니다. 인증 화면은 받은 동네 전체 이름을 회원 상태에 함께 저장하고, 생활 설정에는 행정동까지 붙인 이름을 저장합니다. [인증 DTO](../../backend/src/main/java/com/zip/backend/region/RegionVerificationResponse.java) · [인증 화면](../../frontend/src/features/life/components/RegionVerify.tsx) · [인증 API 계약](../../frontend/API.md#동네-인증)
 
 ### 본인 게시글 수
 
@@ -40,6 +46,8 @@
 
 ### 글 사진 크게 보기
 
+2026-12-03 `39508f9`에서 합성 PNG 2장을 실제 Spring 파일 API로 업로드하고 격리 MySQL에 글을 만들었습니다. 목록에서 첫 사진이 로드되고 사진 없는 글에는 썸네일이 표시되지 않았습니다. 상세에서 두 사진이 순서대로 로드됐으며 크게 보기의 버튼·방향키, 390px 화면의 터치 입력, 닫기·초점 복귀, 저장한 파일명과 다운로드 성공을 확인했습니다. H2 커뮤니티·관리자 통합 테스트 25개와 프론트 사진 테스트 4개도 통과했습니다. [목록 화면](../../frontend/src/features/community/components/CommunityBoard.tsx#L382) · [상세 사진](../../frontend/src/features/community/components/PostEditor.tsx#L560) · [파일 응답](../../backend/src/main/java/com/zip/backend/files/ProfileFileController.java#L29) · [프론트 사진 테스트](../../frontend/tests/community-photo-viewer.test.mjs)
+
 2026-12-02부터 글 상세의 사진을 누르면 화면 가득 크게 보기(라이트박스)가 열립니다. 그전에는 사진이 `<a download>`로 감싸져 있어 누르면 파일이 내려받아졌습니다. 이 글의 사진끼리 본문에 보이는 순서대로 ‹ › 버튼 · 방향키 · 옆으로 밀기(50px 이상)로 넘기고, Esc · ✕ · 사진 밖 빈 곳을 누르면 닫히며, 창 안의 "원본 저장"으로 파일을 내려받습니다. 초점 가두기 · Esc · 배경 스크롤 막기 · 닫은 뒤 초점 되돌리기는 공용 `Modal`을 그대로 써서, 글 상세가 다른 창 안에 있어도 맨 위 창만 닫힙니다. 사진이 아닌 예전 첨부는 내려받기 링크 그대로입니다. 지도 리뷰의 사진 보기(`PlaceReviews.tsx`의 `PhotoViewer`)는 창 크기 안에서 보여 주는 단순한 모양이라 합치지 않고 커뮤니티 전용 부품으로 두었습니다. [크게 보기](../../frontend/src/features/community/components/PhotoLightbox.tsx) · [글 본문](../../frontend/src/features/community/components/PostEditor.tsx) · [테스트](../../frontend/tests/community-photo-viewer.test.mjs)
 
 ## 게시글 검색과 Elasticsearch 도입 검토
@@ -48,7 +56,7 @@
 
 - **당시 검색 방식.** 2026-11-25의 `GET /api/posts`는 공개 상태의 글에 동네 범위와 카테고리를 적용하고, `q`가 있으면 제목이나 본문에 검색어가 연속으로 포함된 글을 최신순으로 반환했습니다. 2026-11-26 이후의 검색 방식은 [검색 정렬과 관련도](#검색-정렬과-관련도)를 참고합니다. 지역·상태·정렬용 인덱스는 있으나 `LIKE '%검색어%'`의 문자열 조건을 일반 B-tree 범위 조회로 처리할 수는 없습니다. 실제 읽는 행 수는 필터와 실행 계획에 따라 달라집니다. [게시글 인덱스](../../db/schema.sql#L499) · [MySQL 범위 최적화](https://dev.mysql.com/doc/refman/8.0/en/range-optimization.html)
 - **도입 후보.** 커뮤니티의 검색어가 있는 요청부터 비교하는 편이 적합합니다. Elasticsearch의 Nori로 한국어 형태소를 분석하고, BM25와 필드 가중치로 본문에 단어가 한 번 나온 글보다 제목이 검색 의도에 가까운 글을 위에 올릴 수 있습니다. `곰팡이 제거`와 `곰팡이를 제거하는 법` 같은 검색어·제목 조합을 품질 평가에 포함합니다. 동의어와 입력 중 추천은 수요가 확인된 뒤 별도로 튜닝합니다. 메모·일정은 회원별 조회 범위를 적용하는 기능이고, 지도 장소는 카카오 로컬 검색을 사용하므로 최초 비교 범위는 커뮤니티입니다. [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori) · [BM25](https://www.elastic.co/docs/solutions/search/ranking) · [필드 가중치](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-multi-match-query) · [가계부와 메모](ledger-memos.md) · [일정](calendar-notifications.md) · [지도 장소 검색](map-place-ids.md#장소-검색과-저장-리스트)
-- **도입 비용.** 검색 서비스의 메모리·디스크·모니터링과 장애 대응이 추가됩니다. 인덱스가 늦게 갱신될 수 있으므로 MySQL을 원본으로 두고, 게시글 등록·수정·삭제·신고 숨김·회원 탈퇴를 인덱스에 반영해야 합니다. 검색 인덱스에서 후보 ID를 가져오고 MySQL에서 현재 공개 상태와 동네·카테고리 범위를 다시 확인하면 반영 지연 중에도 노출을 막을 수 있습니다. 재시도·재색인과 검색 장애 시 MySQL로 전환하는 경로를 검증합니다. [게시글 상태 전환](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L241) · [신고 처리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L375) · [회원 탈퇴](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L239) · [인덱스 갱신](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter) · [샤드 운영 비용](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
+- **도입 비용.** 검색 서비스의 메모리·디스크·모니터링과 장애 대응이 추가됩니다. 인덱스가 늦게 갱신될 수 있으므로 MySQL을 원본으로 두고, 게시글 등록·수정·삭제·신고 숨김·회원 탈퇴를 인덱스에 반영해야 합니다. 검색 인덱스에서 후보 ID를 가져오고 MySQL에서 현재 공개 상태와 동네·카테고리 범위를 다시 확인하면 반영 지연 중에도 노출을 막을 수 있습니다. 재시도·재색인과 검색 장애 시 MySQL로 전환하는 경로를 검증합니다. [게시글 상태 전환](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L241) · [신고 처리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L375) · [회원 탈퇴](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L230) · [인덱스 갱신](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter) · [샤드 운영 비용](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
 - **판단 기준.** 운영 도입은 보류를 제안합니다. 같은 게시글과 대표 한국어 질의로 현재 `LIKE`, MySQL `FULLTEXT`의 한국어 지원 `ngram` 파서, Elasticsearch Nori를 비교합니다. 동네 범위별 API p95, 정답 글의 상위 5개 노출률, 결과 없음 비율, 삭제·숨김 후 미노출을 확인합니다. `ngram`은 기존 MySQL에서 비교할 수 있지만 문자 단위로 토큰화하므로 짧은 검색어와 부분 문자열의 결과 차이도 확인합니다. Elasticsearch가 품질 또는 부하 목표에서 운영 비용을 감수할 만큼 개선하면 게시글 검색부터 적용합니다. [MySQL ngram 전문 검색](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [MySQL 실행 계획과 실제 시간](https://dev.mysql.com/doc/refman/8.0/en/explain.html)
 
 ### 게시글 검색 비교 절차
@@ -84,6 +92,133 @@
 | Elasticsearch Nori와 MySQL 확인 | 62.44 | 31.16 | 26.99 | 22.02 |
 
 이 조건에서 두 후보는 순위를 일부 개선했고 현행의 p95가 가장 낮았습니다. 운영 반영 판단에는 실제 검색어 분포를 반영한 품질 평가와 운영 규모의 부하 검증이 남아 있습니다. 시제품에서는 삭제·숨김 인덱스 지연을 재현했습니다. 지속적인 인덱스 동기화와 장애 시 MySQL 대체는 후속 검증 대상입니다.
+
+### 2026-12-05 검색 재검증과 도입 판단
+
+`593353f` 기반 작업 트리의 Spring API와 격리 MySQL 9.6.0에서 독립 30개와 복합어 공백 별도 10개를 재실행했습니다. 독립 평가의 관련도순은 적합한 글이 있는 18개에서 1위 0개, 상위 5개 13개, 결과가 있으나 적합한 글을 놓친 검색 5개였습니다. 별도 사례는 1위 4/5, 상위 5개 5/5를 유지했고, 독립 평가의 올바른 교정 제안도 4/8로 유지됐습니다. API 요청 369회에서 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건이었고, 정렬 생략은 120개 조합에서 관련도순과 일치했습니다. H2 커뮤니티 통합 테스트 26개와 인기 검색어 단위 테스트 4개도 통과했습니다. [독립 평가 사례](../../db/tests/community-search/independent-v1.json) · [복합어 공백 비교 기준](../../db/tests/community-search/multiword-spacing-results-v1.json) · [재실행 코드](../../db/tests/community-search/run.cjs)
+
+운영 도입은 보류하고 최신 MySQL 관련도순을 기준으로 게시글 검색 시제품을 비교하는 편을 제안합니다. 우선 `단수 언제 끝나요`와 `급수 중단 종료 공지`처럼 표현이 달라 후보가 빠지는 사례와 적합 글이 잡담 뒤에 놓이는 사례를 분리해 채점합니다. Nori의 형태소 분석과 사용자 사전, BM25와 제목·구문 가중치에 더해 여러 단어로 된 동의어는 검색 규칙을 별도로 관리합니다. 현재 MySQL에 제한적인 표현 보완을 추가하는 방식과 `FULLTEXT`·`ngram`도 함께 비교하고, `쌀`처럼 짧은 검색어와 기호가 포함된 검색어를 회귀에 넣습니다. [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer) · [순위 점수](https://www.elastic.co/docs/solutions/search/ranking) · [여러 단어 동의어 규칙](https://www.elastic.co/docs/reference/text-analysis/analysis-synonym-graph-tokenfilter) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html)
+
+새 비교에서는 `regionId`를 지정한 둘러보기와 서식 표시 줄을 제외한 본문을 포함합니다. 엔진별 상위 적중·누락과 MySQL 재조회를 포함한 HTTP API p95를 같은 데이터와 부하에서 비교합니다. 품질 개선으로 얻는 이점과 추가 인덱스 운영 비용을 판단하기 전에 성능 목표를 정하고, 색인 반영이 지연돼도 범위 밖·숨김·삭제 글 반환이 0건인지와 장애 시 대체 경로를 확인합니다. 2026-11-25의 엔진 비교와 11-27의 띄어쓰기 성능 수치는 데이터와 코드가 다른 실험입니다. 재검증에서 남긴 최신 코드의 부하와 검색 후보 비교는 [후속 실험](#표현-차이와-순위를-고정한-검색-엔진-비교)에서 확인합니다. [현재 검색 경로](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L144) · [동네 선택과 공개 게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L72) · [색인 반영 시점](https://www.elastic.co/docs/manage-data/data-store/near-real-time-search)
+
+### 표현 차이와 순위를 고정한 검색 엔진 비교
+
+2026-12-05 · `593353f`의 동네 게시글 검색 API를 기준으로 실행했습니다. 검색 호출 전에 검색어 30개와 검색 의도·동네·카테고리·적합 글·부분 적합 글·게시 시각을 고정했습니다. 조사·활용·띄어쓰기 6개, 다른 표현 6개, 기대 글이 더 오래되거나 더 최신인 순위 사례 각 5개, 한 글자·기호·서식·검색 결과 없음 등을 포함한 대조 8개입니다. 30개 중 완전히 적합한 글이 있는 검색은 26개입니다. 상위 5개는 적합 2점, 부분 적합 1점, 그 외 0점으로 채점합니다. [사전 고정 사례와 부하](../../db/tests/community-search/engine-comparison-v1.json)
+
+품질 채점 전에 범위 대조표의 `near`에 우리 동네에서 이웃 동네로 이동한 게시글 406을 추가했습니다. 이동한 이후에도 `near`에 속합니다. 이 ID 한 곳을 원래대로 되돌린 파일의 SHA-256은 최초 고정본 `d93a1f83914b2c4c525c97af3cf5601b53c8f883a96ef2e1c0ef8f44fd73bd09`와 같습니다. [동네 범위 계약](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L72)
+
+- 현행 MySQL은 기본 관련도순의 `LIKE` 경로를 사용했습니다. MySQL `ngram`은 서식 줄을 제외한 본문과 제목을 보조 테이블에 두고, 토큰 크기 2 및 기본 불용어의 `FULLTEXT` 자연어 모드로 조회했습니다. Elasticsearch는 기본 Nori와 `combined_fields`의 제목 가중치 3 및 분석된 단어의 AND 조건을 사용했습니다. Nori에 동의어와 사용자 사전은 설정하지 않았습니다. Elasticsearch 후보의 현재 동네·카테고리·공개 상태를 MySQL에서 확인하고, 통과한 글의 제목과 본문도 MySQL에서 가져옵니다. [현행 검색 경로](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L144) · [실험용 조회 코드](../../db/tests/community-search/engine-comparison-repository.java.txt) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer) · [필드 통합 쿼리](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-combined-fields-query)
+- Windows에서 JDK 17 `JAVA_HOME`을 설정하고 백엔드 `bootJar`를 만든 뒤 `node db/tests/community-search/compare-engines.cjs`로 재실행합니다. MySQL 설치 위치가 다르면 `ZIP_SEARCH_MYSQL_HOME`, Nori가 설치된 Elasticsearch 디렉터리 위치가 다르면 `ZIP_SEARCH_ES_HOME`, 비교할 JAR 경로가 다르면 `ZIP_SEARCH_JAR`로 지정합니다. 실행기는 고정 사례의 SHA-256을 확인한 후 로컬 전용 포트에서 각 서비스를 실행하고 `db/private/engine-comparison-*`에 전체 결과를 씁니다. [재실행 코드](../../db/tests/community-search/compare-engines.cjs)
+
+#### 품질과 순위
+
+| 검색 품질 | 현행 MySQL | MySQL ngram | Elasticsearch Nori |
+| --- | ---: | ---: | ---: |
+| 전체 1위 적중 | 5/26 | 8/26 | 8/26 |
+| 전체 상위 5개 적중 | 17/26 | 22/26 | 19/26 |
+| nDCG@5 | 0.6448 | 0.7685 | 0.7019 |
+| 조사·활용·띄어쓰기 상위 5개 | 3/6 | 6/6 | 5/6 |
+| 다른 표현 상위 5개 | 0/6 | 3/6 | 0/6 |
+| 정답 글이 오래된 순위 사례 1위 | 0/5 | 2/5 | 3/5 |
+| 정답 글이 최신인 순위 사례 1위 | 2/5 | 2/5 | 1/5 |
+| 답이 없는 검색의 오탐 | 0/4 | 1/4 | 0/4 |
+
+방식별 검색 결과 ID, 1위와 상위 5개 적중, 주요 검색어의 Nori 분석 토큰을 결과 파일에 보관했습니다. [검색어별 결과와 지표](../../db/tests/community-search/engine-comparison-results-v1.json)
+
+`줄눈 보수 순서`와 `작은도서관 회원 등록`의 오래된 적합 글은 모두 현행 2위에서 두 후보의 1위로 올랐습니다. Nori에서 `음식물 카드 분실`도 2위에서 1위로 올랐고, 적합 글이 최신인 `이불 수거 신청`은 1위에서 2위로 내려갔습니다. Nori는 `벽지를 말리는 방법`과 `쓰고 남은 실리콘 보관`에서 누락을 줄였고, 다른 표현으로 적은 여섯 사례에서는 적합 글을 반환하지 못했습니다.
+
+`ngram`은 `아이 의자 빌리는 곳`, `현관 열쇠 복사 가격`, `세면대 물이 안 내려가요`의 적합 글을 2위에 올렸습니다. `쌀`에서는 결과가 0건이었습니다. `우주선 정비 자격증`에서는 `정비`나 `자격증` 일부가 겹치는 생활 게시글 두 건을 반환했습니다. Nori는 `A_7%`를 `a`와 `7`로 분석했고, 정확한 쿠폰 글 앞에 일반 관람번호 글을 놓았습니다. 세 방식 모두 서식 줄만 일치하는 `가운데 크게`를 반환하지 않았고, 실제로 쓴 `[사진 한 장]`은 1위로 반환했습니다. [ngram 토큰과 자연어 검색](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [Nori 구두점 처리](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer)
+
+#### 동네·공개 범위와 더 보기
+
+작성자의 삭제와 운영자의 신고 숨김은 실제 API로 반영했습니다. 동네·카테고리 변경은 격리 DB에 적용하고 Elasticsearch 색인은 이전 상태로 유지했습니다. MySQL 재조회는 색인에 남은 숨김·삭제·이전 지역·이전 카테고리 후보를 걸렀습니다. 색인의 지역 조건 때문에 새 동네의 단독 범위에서 이동한 공개 글 한 건이 일시적으로 빠졌고, 색인 갱신 후 해당 글을 확인했습니다.
+
+별도의 검색은 처음 Elasticsearch 후보 64건이 모두 숨김 상태이며 공개 글은 21건인 조건입니다. 세 방식에서 첫 페이지 20건과 다음 페이지 1건을 중복 없이 반환했고, 이후 페이지는 0건이었습니다. Elasticsearch에서 MySQL이 걸러낸 후보 뒤를 이어 조회하고 **공개 글 기준**으로 `hasNext`를 계산하는 경로를 검증했습니다. 품질 90건, 범위 28건, 부하 준비 576건과 측정 6,912건에서 지역 범위 밖·다른 카테고리·숨김·삭제 글 반환은 총 0건입니다. [검증 코드](../../db/tests/community-search/compare-engines.cjs) · [범위 확인 결과](../../db/tests/community-search/engine-comparison-results-v1.json)
+
+#### 같은 부하의 API 응답 시간
+
+Windows 단일 호스트에서 MySQL 9.6.0과 Elasticsearch·Nori 9.5.7에 합성 게시글 10,153건을 준비했습니다. 9,000건은 결과가 많은 네 검색어에 분산했습니다. 동시 요청 4개, 방식·조건별 준비 24회, 측정 288회를 사용했고 여섯 라운드에서 방식의 실행 순서를 바꿨습니다. 로그인 요청은 별도로 처리했고 측정에는 실제 `/api/posts` 응답, Nori의 인덱스 왕복 및 MySQL 검증·본문 조회가 포함됩니다. 표는 p95의 밀리초 값입니다. 측정 6,912건의 오류는 0건입니다. [고정 부하 조건](../../db/tests/community-search/engine-comparison-v1.json) · [p50·p95·p99와 페이지 크기](../../db/tests/community-search/engine-comparison-results-v1.json)
+
+| API 조건 | 현행 MySQL | MySQL ngram | Elasticsearch Nori |
+| --- | ---: | ---: | ---: |
+| 결과가 많은 `here` 첫 페이지 | 48.97 | 52.57 | 33.02 |
+| 결과가 많은 `here` 더 보기 | 44.52 | 46.48 | 25.29 |
+| 결과가 많은 `near` 첫 페이지 | 88.73 | 55.32 | 19.85 |
+| 결과가 많은 `near` 더 보기 | 76.64 | 52.94 | 19.90 |
+| 결과가 많은 `all` 첫 페이지 | 98.72 | 62.44 | 16.96 |
+| 결과가 많은 `all` 더 보기 | 96.62 | 61.29 | 16.82 |
+| 결과가 적은 `all` 첫 페이지 | 89.56 | 8.70 | 12.77 |
+| 결과가 없는 `all` 첫 페이지 | 88.12 | 6.93 | 9.43 |
+
+현행을 운영 기준으로 유지하고, 넓은 범위 검색의 지연이 우선 문제일 때 Nori 시제품을 다음 후보로 검토합니다. 결과가 많은 여섯 조건에서 Nori의 p95가 가장 낮았고 `all` 첫 페이지는 현행 대비 약 83% 줄었습니다. `ngram`은 상위 5개 적중이 가장 높고 결과가 적거나 없는 두 조건에서 가장 빨랐습니다. 한 글자 누락과 관련 없는 결과가 재현됐고 `here`의 p95는 현행보다 높았습니다. 다른 표현 누락은 `빌리다`와 `대여` 같은 제한된 표현 사전과 기호·한 글자의 원문 일치를 별도 검증할 필요가 있습니다. 새로운 판정 사례를 먼저 고정한 뒤 품질을 다시 확인하고, 운영 규모와 검색·쓰기 혼합 부하에서 응답 시간 및 인덱스 갱신 지연·장애 시 MySQL 대체를 검증한 후 운영 전환을 판단합니다. 이번 결과는 단일 호스트의 읽기 부하에서 확인한 수치입니다. [결과와 실행 환경](../../db/tests/community-search/engine-comparison-results-v1.json)
+
+### 표현·기호·한 글자를 보완한 Nori 평가
+
+2026-12-05 · `593353f` 기준 Spring API, 격리 MySQL 9.6.0과 Elasticsearch·Nori 9.5.7에서 현행 MySQL 관련도순, 기본 Nori, 보완 Nori를 비교합니다. 앞선 평가의 누락을 바탕으로 만든 표현 확장 규칙과 새 평가의 검색어 31개, 기대 글·부분 적합 글·검색 의도·범위·게시 시각을 실행 전에 고정했습니다. 새 평가의 사례에는 규칙을 만든 검색어를 그대로 재사용하지 않았습니다. 같은 표현 관계의 새 사례 8개와 사전에 없는 표현 2개, 표현을 펼쳐도 결과가 없어야 하는 2개, 기호 9개, 한글 한 글자 6개, 일반 검색·본문 서식 대조 4개입니다. [사전 고정 규칙](../../db/tests/community-search/nori-refinement-rules-v1.json) · [새 고정 평가](../../db/tests/community-search/nori-refinement-holdout-v1.json)
+
+- 표현 확장은 세면대나 아기 의자처럼 지정한 문맥에서만 적용합니다. 원문과 변형문을 각각 동일한 Nori 제목·본문 검색에 넣고 두 점수 중 큰 값을 씁니다. 변형문의 가중치는 0.85이며, `주말`, `동문`, `심야` 같은 나머지 조건을 그대로 검색합니다. [표현 보완 규칙](../../db/tests/community-search/nori-refinement-rules-v1.json) · [Elasticsearch 필드 통합 쿼리](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-combined-fields-query)
+- 기호를 포함한 코드는 제목·본문에서 추출한 `keyword` 토큰과 대소문자 차이를 접어 정확히 비교합니다. `?`, `*`, `\`도 문자 그대로 비교하며 여러 단어와 함께 입력하면 코드와 남은 검색어를 모두 요구합니다. 한글 한 글자는 기존 Nori 후보를 유지하면서 원문에 단독으로 등장한 음절을 추가하고, 제목의 일치에 더 높은 점수를 줍니다. 본문 색인은 기존처럼 서식 표시 줄을 제외합니다. [보완 조회 코드](../../db/tests/community-search/nori-refinement-repository.java.txt) · [Elasticsearch keyword 필드](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/keyword)
+- 기존 비교와 같은 Windows·JDK 17 준비에서 `node db/tests/community-search/compare-engines.cjs --nori-refinement`로 재실행합니다. 실행기는 고정 파일의 SHA-256을 검사합니다. 후보는 격리 실행용으로 컴파일되며 이 평가는 운영 배포 및 부하 측정 범위와 별개입니다. [격리 실행과 채점 코드](../../db/tests/community-search/compare-engines.cjs)
+
+#### 새 고정 사례의 품질
+
+세 방식의 데이터는 동일한 합성 게시글 160건입니다. 이 중 62건은 품질 사례용이며 나머지는 공개 범위와 페이지 확인용입니다. 적합한 글이 있는 검색어는 24개, 결과가 없어야 하는 검색어는 7개입니다.
+
+| 품질 지표 | 현행 MySQL | 기본 Nori | 보완 Nori |
+| --- | ---: | ---: | ---: |
+| 적합 글 1위 | 6/24 | 5/24 | 15/24 |
+| 적합 글 상위 5개 | 14/24 | 12/24 | 22/24 |
+| nDCG@5 | 0.5707 | 0.4741 | 0.8647 |
+| 규칙에 포함된 표현의 상위 5개 | 0/8 | 0/8 | 8/8 |
+| 규칙에 없는 표현의 상위 5개 | 0/2 | 0/2 | 0/2 |
+| 기호 검색 적합 글 1위 | 4/6 | 0/6 | 6/6 |
+| 한 글자 검색 적합 글 상위 5개 | 5/5 | 4/5 | 5/5 |
+| 답이 없는 검색에서 글을 반환 | 1/7 | 3/7 | 0/7 |
+
+- `세면대 물이 안 내려가면`에서 배수관 점검 글은 기본 Nori에서 누락됐고 보완 후 1위입니다. 규칙에 포함된 새 사례 8개 중 4개는 적합 글이 1위, 4개는 단순 문의·후기 뒤의 2위였습니다. `헌 신발 가져가는 데`와 `곰팡이 냄새 잡는 법`에서는 문의 글만 나왔습니다. [검색별 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
+- `Q_4%`는 `Q_4%0`과 구분됐고, `R?5`와 `단축키 M*3`에서는 기호가 일치하는 글이 1위였습니다. 답이 없는 기호 검색 3개는 모두 0건입니다. `새`는 기본 Nori에서 0건이었고 보완 후 구조 안내가 2위에 들어왔습니다. 원문이 같은 ‘새 관리사무소’가 1위여서 한 글자의 뜻을 구분하는 문제는 남았습니다. 기본 Nori가 적합 글을 반환한 12개에서 첫 적합 글 순위는 유지되거나 올랐습니다. 일반 검색·서식 대조 4개의 반환 ID와 순서는 기본 Nori와 같습니다. [검색별 결과와 분석 토큰](../../db/tests/community-search/nori-refinement-results-v1.json)
+
+#### 공개 범위와 적용 판단
+
+품질 검색 93건과 범위·페이지 검색 35건에서 지역 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건입니다. 표현 확장, 기호 원문, 한 글자 원문의 세 경로에서 대조 글을 먼저 공개 상태로 반환한 뒤, 숨김·삭제를 반영하고 색인을 지연시켜 API에서 0건임을 확인했습니다. 64건의 오래된 후보를 걸러내고 공개 글 21건을 `20건 → 1건`으로 반환했습니다. 색인의 동네가 뒤처져 선택 범위에서 공개 글이 잠시 누락되는 현상은 기본 Nori와 보완 Nori에서 모두 재현됐습니다. 색인 갱신 후 해당 글을 확인했습니다. [공개 범위와 페이지 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
+
+첫 공개 범위 사전 확인에서 `현관용`이 검색어에서는 `관용`, 대조 글의 본문 문맥에서는 `현관`으로 분석됐습니다. 표현 확장 후보가 공개 상태에서 실제로 검색되는 대조를 만들기 위해 범위 대조 글의 제목에 확장 문구를 배치했습니다. 품질 채점 31개와 보완 규칙은 최초 고정본을 사용했습니다. [범위 대조 글 생성](../../db/tests/community-search/compare-engines.cjs)
+
+보완 Nori는 품질 검증을 이어갈 후보입니다. 일반 표현의 범위, 한 글자의 여러 의미, 문의보다 절차 안내를 우선하는 순위 기준은 새 사례로 추가 검증할 수 있습니다. 공개 범위 위반이 한 건이라도 나오면 전환을 보류합니다. 속도와 장애 시 동작은 [혼합 부하 후속 검증](#보완-nori-혼합-부하와-색인-지연장애-검증)에서 확인합니다. [비교 기준과 전체 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
+
+### 보완 Nori 혼합 부하와 색인 지연·장애 검증
+
+2026-12-05 · `593353f`의 Spring API와 Windows 단일 호스트의 격리 MySQL 9.6.0, Elasticsearch·Nori 9.5.7에서 실행했습니다. 합성 게시글 10,160건으로 시작해 읽기 작업자 4명과 쓰기 작업자 1명을 동시에 실행하고, 두 엔진의 순서를 교차한 4라운드에서 같은 검색·등록·수정·삭제 일정을 사용했습니다. 보완 Nori는 실험용 반영 작업자가 변경을 100ms 간격으로 모아 색인에 쓰고, 색인의 주기 갱신은 1초로 설정했습니다. Elasticsearch 검색에는 장애 주입용 로컬 프록시가 포함됩니다. [고정 부하와 장애 조건](../../db/tests/community-search/nori-mixed-workload-v1.json) · [실험 코드](../../db/tests/community-search/run-nori-mixed.cjs) · [색인 갱신 설정](https://www.elastic.co/docs/reference/elasticsearch/index-settings/index-modules)
+
+Windows에서 기존 비교와 같은 환경을 준비한 뒤 `node db/tests/community-search/compare-engines.cjs --nori-mixed`로 재실행합니다. 실험 시제품의 Elasticsearch 후보 조회에는 후보 페이지 전체에 걸친 300ms 예산을 설정했습니다. 연결 오류, 타임아웃, HTTP 오류, 불완전한 검색 응답이 발생하면 현행 MySQL 관련도순에서 해당 페이지를 다시 읽습니다. Spring API 전체 응답에는 MySQL 대체 처리 시간도 포함됩니다. [재실행 코드](../../db/tests/community-search/compare-engines.cjs) · [실험용 조회와 대체 처리](../../db/tests/community-search/engine-comparison-repository.java.txt) · [Java HTTP 비동기 응답](https://docs.oracle.com/en/java/javase/17/docs/api/java.net.http/java/net/http/HttpClient.html)
+
+#### 혼합 부하의 API 응답 시간
+
+방식별 검색 1,152건과 등록·수정·삭제 각 48건을 측정했습니다. 아래 수치는 HTTP API 왕복의 밀리초입니다. 두 방식 모두 측정 중 API 오류와 MySQL 대체가 0건입니다. 사전 실행에서는 Nori 초기 준비 요청이 300ms를 넘겨 MySQL로 대체됐습니다. 준비 구간에서도 대체 횟수를 기록하도록 바꿔 재실행했고, 아래에 사용한 실행의 준비 구간에서는 두 방식 모두 48건에서 오류나 대체가 없었습니다. [라운드별·조건별 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+| 측정 항목 | 현행 MySQL 관련도순 | 보완 Nori |
+| --- | ---: | ---: |
+| 전체 검색 p50 / p95 / p99 | 34.69 / 68.07 / 75.98 | 10.74 / 17.41 / 21.61 |
+| 공통 다건 검색 `here` 첫 페이지 / 더 보기 p95 | 37.57 / 37.17 | 18.48 / 18.30 |
+| 공통 다건 검색 `near` 첫 페이지 / 더 보기 p95 | 68.17 / 64.74 | 18.73 / 19.25 |
+| 공통 다건 검색 `all` 첫 페이지 / 더 보기 p95 | 82.40 / 75.88 | 17.42 / 16.57 |
+| 글 등록 / 수정 / 삭제 p95 | 20.96 / 21.67 / 16.00 | 72.86 / 16.68 / 12.86 |
+
+전체 검색 p95는 약 74% 낮았습니다. 고정 표현 확장 두 사례와 기호 `Q_4%`는 현행 MySQL의 p95가 더 낮았고, 공통 `here` 검색의 p99도 현행이 더 낮았습니다. 두 모드에서 각각 333건·685건의 검색 요청이 실제 쓰기 요청과 시간상 겹쳤습니다. 등록 p95는 보완 Nori를 뒤에 실행한 두 라운드에서만 높았으며, 등록은 색인 갱신을 기다리지 않습니다. 등록 지연의 원인과 운영 부하에서의 재현 여부는 확인이 남았습니다. [측정 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+#### 색인 지연과 공개 범위
+
+마지막 MySQL 변경 응답 후 색인 전송을 1.2초 보류하고, 전송 뒤에는 주기 갱신을 사용했습니다. 다섯 번의 반복에서 MySQL은 첫 확인 요청부터 등록·제목 수정·동네 이동을 모두 검색했습니다. Nori가 처음 반환한 시간의 중앙값은 각각 1.95초·1.94초·1.82초였습니다. 이 시간에는 의도적으로 넣은 지연이 포함됩니다. 동네 이동은 격리 DB에서 지역값을 변경했고, 숨김·삭제는 실제 신고 처리·글 삭제 API를 사용했습니다. [변경별 확인 시간](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+수정 전 `도토리 출입증`으로 검색하면 다섯 번 모두 예전 색인 후보가 선택돼 수정된 `단풍 출입증` 글이 반환됐습니다. 색인 갱신 후에는 수정 전 검색어에서 빠졌습니다. 현재 동네·카테고리·공개 상태는 MySQL 재조회로 검증하지만, 후보의 본문·제목 버전까지 비교하는 경로는 아직 필요합니다. 혼합 부하·지연·장애 검증을 포함한 검색 API 2,671건에서 지역 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건입니다. [실험용 후보 재조회](../../db/tests/community-search/engine-comparison-repository.java.txt) · [지연·범위 근거](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+#### 장애 시 MySQL 대체와 복구
+
+로컬 프록시에서 HTTP 503, 연결 재설정, 헤더 전 대기, 본문 전송 중 대기, 일부 샤드 실패, 다음 후보 배치에서의 대기의 여섯 조건을 주입했습니다. 24건 모두 HTTP 200으로 해당 MySQL 페이지 전체와 같은 응답을 반환했습니다. 타임아웃 조건의 최장 API 응답은 363.18ms였습니다. 첫 후보 64건에 공개 글 5건과 숨김 글 59건을 섞어도 다음 배치 장애 시 현재 MySQL에서 전체 페이지를 다시 읽어 20건·1건·0건과 `hasNext`를 올바르게 반환했습니다. Nori 표현 확장으로만 찾던 사례 한 개는 MySQL 대체 중 결과가 없었고, 연결 복구 직후 다시 반환됐습니다. [장애별 시간·페이지·대체 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+색인 쓰기에 503을 두 번 주입한 동안 격리 작업자가 신규 등록, 같은 글의 최종 수정, 삭제를 보관했습니다. 재시도 후 신규·최종 수정 글이 검색됐고 이전 버전은 검색되지 않았으며 삭제된 색인 문서는 404였습니다. 이 결과는 실행 중인 실험용 메모리 대기열이 재시도한 범위입니다. 프로세스 재기동 뒤에도 남는 변경 기록, 운영과 유사한 지속 장애 부하에서의 MySQL 대체 용량, 등록 응답 지연, 수정 전 색인 후보 제어를 확인할 때까지 운영 검색은 MySQL 관련도순을 유지하는 편이 적합합니다. [재시도 검증 코드](../../db/tests/community-search/run-nori-mixed.cjs) · [복구 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+
+기존 `--nori-refinement` 평가도 다시 실행해 고정 검색어 31개의 반환 ID·순서·점수와 공개 범위·페이지 결과가 기존 기록과 동일함을 확인했습니다. [기존 평가 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
 
 ### 최신순과 제목 일치 우선 정렬 비교
 
@@ -238,6 +373,8 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ## 문의·공지·회원 제재
 
+앱 관리자 계정은 커뮤니티 관리 API의 권한을 갖습니다. 내부 헬스 체크와 지표를 읽으려면 [별도 수집기 계정](../../backend/README.md#백엔드-운영-감시)이 필요합니다.
+
 | 기능 | 운영 규칙 |
 | --- | --- |
 | 고객센터 | 회원은 본인 문의와 답변을 봅니다. 관리자는 문의당 한 번 답변할 수 있고, 먼저 등록된 답변을 동시 요청이 덮어쓰지 않습니다. 답변 시 회원에게 알림을 보냅니다. [문의 서비스](../../backend/src/main/java/com/zip/backend/support/SupportService.java) · [문의 저장](../../backend/src/main/java/com/zip/backend/support/SupportRepository.java) |
@@ -252,6 +389,8 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 2026-12-02부터 링크가 비어 눌러도 아무 데도 가지 않던 운영 조치 알림에 이동 화면을 붙였습니다. 운영자가 지운 글, 신고로 숨긴 글, 신고로 지운 장소 리뷰, 경고 알림은 `link: sanctions`이고 화면은 내 정보의 **받은 경고 · 정지 내역** 창(`/my/settings?sheet=sanctions`)을 엽니다. 대상이 없어져 열 곳이 없고, 그 창에 운영 정책 안내와 고객센터 이의 안내가 있기 때문입니다. 신고로 숨긴 댓글은 운영자가 지운 댓글과 같이 아직 보이는 글(`link: community`, `refId` = 글 번호)로 갑니다. 예전 알림은 Flyway `V10__sanction_notification_links.sql`이 제목으로 골라 `sanctions`로 바꾸고, 경고 알림은 같은 회원 · 같은 사유(`사유: …`)의 가장 최근 경고 번호를 `ref_id`로 잇습니다. 처음에는 내역 창이 경고 · 정지만 보여 줘 지운 글 · 리뷰를 확인할 수 없었고, 2026-12-02 제품 결정 "B"(내역 창에 운영 조치 기록도 보여 줌)에 따라 아래 [운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰](#운영자가-숨기거나-지운-내-글--댓글--리뷰) 칸을 추가했습니다.
 
 경고 알림의 `ref_id`는 경고 번호(`user_sanctions.id`)입니다. 경고 안내 창의 "확인했어요"(`POST /api/me/warnings/seen`)는 같은 경고의 알림을 읽음으로 바꾸고, 알림 읽음(`PATCH /api/notifications/read`, 전부 읽음 포함)은 읽은 경고 알림의 경고에 `seen_at`을 남겨 안내 창이 다시 뜨지 않게 합니다. 화면도 경고 알림을 읽으면 로그인 정보의 `unseenWarnings`에서 그 경고를 빼고, 안내 창을 확인하면 알림 목록을 다시 받습니다. [회원 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [알림 저장소](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [알림 이동](../../frontend/src/features/life/notifications.ts) · [내역 창 열기](../../frontend/src/pages/my/SettingsPage.tsx) · [경고 안내 창](../../frontend/src/features/moderation/components/WarnNotice.tsx) · [서버 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java) · [화면 테스트](../../frontend/tests/notification-links.test.mjs)
+
+2026-12-03 로컬 작업본을 격리 MySQL 8.0.46·Spring·독립 헤드리스 Chromium에서 확인했습니다. 합성 작성자·신고 회원·관리자로 글 숨김·직접 삭제, 댓글 숨김과 장소 리뷰 삭제를 실행했습니다. 글·리뷰 알림은 조치 내역으로, 댓글 알림은 원래 글로 이동했습니다. 경고창 확인과 경고 알림 읽기는 각각 DB의 `user_sanctions.seen_at`과 `notifications.read_at`을 함께 채웠습니다. 신고 회원은 작성자의 알림과 조치 내역을 볼 수 없었고, 작성자 알림 ID로 읽음 요청을 보내도 두 값은 바뀌지 않았습니다. 별도 폐기용 MySQL 통합 검사 12개로 V10 예전 알림 링크와 V11 리뷰 신고 작성자 보강도 확인했습니다. [알림 화면](../../frontend/src/features/life/components/NotiCenter.tsx) · [경고 확인](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [MySQL 통합 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 ### 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰
 
@@ -269,7 +408,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ### 관리자 게시글·댓글 신고 목록 응답 DTO
 
-2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L2899) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
+2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L2956) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
 
 DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. 게시글과 원글을 찾을 수 없는 댓글 신고의 전체 JSON을 비교했고, 관리자 권한, 상태 필터, 같은 시각의 ID 내림차순, 삭제 전후의 제목·삭제 사유를 확인했습니다. [관리자 커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
 
@@ -289,9 +428,9 @@ DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35
 
 ### 관리자 회원 목록의 서버 페이지네이션
 
-관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1771)
+관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1793)
 
-첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 `/api/admin/stats`로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1790) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 `/api/admin/stats`로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1812) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
 
 ### 공지 응답 DTO
 
@@ -302,3 +441,5 @@ DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과�
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
 2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 문장 추가뿐이고, 이 문서의 내용과는 관계없습니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+
+2026-12-04 공용 API 문서를 대조했습니다. 커뮤니티와 관리자 응답은 각 전용 경로에서 정의하며, 자동 등록 필요 여부는 [월별 고정 지출 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)의 응답에 추가됐습니다. 고지서 등록 결정을 재시도하는 계약은 [AI 고지서 경로](service-integrations.md#사진-등록-재시도)에 정의합니다. [커뮤니티 API](../../frontend/API.md#7-커뮤니티--첨부--신고-)

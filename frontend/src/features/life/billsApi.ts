@@ -20,10 +20,14 @@ export type MonthlyBills = {
   periodFrom: string; periodThrough: string; queriedAt: string
   contractKind: 'monthly' | 'jeonse' | null; managementIncluded: boolean
   contractPeriod: { from: string | null; through: string | null; outside: boolean; currentOutside: boolean }
+  autoRegistrationRequired?: boolean
   housingItems: (ServerBill & { source: 'rent' | 'interest' })[]
   items: (ServerBill & { homeManaged: boolean })[]
 }
 export async function getMonthlyBills(month: string, timeZone: string, signal?: AbortSignal) {
+  const bills = await readMonthlyBills(month, timeZone, signal)
+  // Older servers omit the flag and still need the automatic registration request.
+  if (bills.autoRegistrationRequired === false) return bills
   await apiClient.post('/bills/monthly/auto-register', null, { params: { month, timeZone }, signal })
   return readMonthlyBills(month, timeZone, signal)
 }

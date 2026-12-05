@@ -1,7 +1,6 @@
 package com.zip.backend.settings;
 
 import com.zip.backend.auth.AuthRepository;
-import com.zip.backend.auth.AuthRequests;
 import com.zip.backend.auth.AuthService;
 import com.zip.backend.auth.UserResponse;
 import com.zip.backend.common.ApiException;
@@ -55,7 +54,7 @@ public class HousingOnboardingService {
 
     private void saveAnswers(long user, long session, HousingOnboardingRequest.Save answers) {
         String address = answers.address();
-        if (address != null) auth.updateMe(user, session, AuthRequests.UpdateMe.from(Map.of("address", address)));
+        if (address != null) auth.saveOnboardingAddress(user, address);
         String birth = answers.birth();
         if (birth != null) {
             ProfileBirth.save(jdbc, user, ProfileBirth.parse(birth, clock));
@@ -113,7 +112,7 @@ public class HousingOnboardingService {
             home.put("loan", Map.of("principal", previousLoan.principal(), "annualRate", previousLoan.annualRate(),
                 "paymentDay", previousLoan.paymentDay(), "startDate", previousLoan.startDate()));
         }
-        homes.save(user, session, HomeInfoInput.parse(home));
+        homes.save(user, session, new HomeInfoRequest(home).validated());
         if (draft != null) jdbc.update("UPDATE users SET housing_loan_draft=? WHERE id=?", json.writeValueAsString(draft), user);
     }
 

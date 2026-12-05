@@ -11,6 +11,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -75,6 +76,8 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, "/api/regions", "/api/regions/*/neighbors").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/files/content/*").permitAll()
                 .requestMatchers("/error").permitAll()
+                .requestMatchers(EndpointRequest.toAnyEndpoint()).denyAll()
+                .requestMatchers("/actuator", "/actuator/**").denyAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors

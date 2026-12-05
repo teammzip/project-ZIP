@@ -193,36 +193,38 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 
 생활 설정 전체 저장의 PUT은 `rent`·`rentDay`·`moveIn`·`contractEnd`·`notiOn`이 필수이고, 선택 주소·동네 필드는 생략하면 유지해요. 월세는 만원 단위 소수점 4자리까지 지원해요. [설정 API 안내](../backend/IMPLEMENTATION.md#생활-설정-api-확인)
 
-**알림 받기**는 로그인 회원의 알림 설정만 PATCH 한 번으로 저장해요. 본문은 `notiOn`(전체 켜기 · 끄기)과 `notiTypes`(종류별, 2026-12-03 V12) 중 하나 이상이에요. `notiTypes`에는 바꿀 종류만 `{"notiTypes":{"comment":false}}`처럼 보내고, 보내지 않은 종류는 그대로예요. 종류는 `event`(일정 · 기념일) · `rent`(월세 납부) · `comment`(댓글 · 답글) · `notice`(새 공지) · `support`(문의 답변) · `moderation`(경고 · 운영자 삭제 · 숨김)이에요. 누락 · `null` · 문자열 · 빈 `notiTypes` · 모르는 종류 · 추가 필드는 `400`이에요. 성공하면 `200`과 저장된 `notiOn` · 전체 `notiTypes`를 받고 알림 목록과 배지를 갱신해요. 저장에 실패하면 스위치를 되돌려요. 앱을 열 때는 내 집 정보 응답의 `settings.notiOn` · `settings.notiTypes`로 복원해요. `notiOn`이 `false`면 종류별 값과 관계없이 아무 알림도 만들지 않아요. 화면은 내 정보 › 알림 받기 줄을 누르면 종류별 스위치와 언제 오는지를 펼쳐 보여 줘요(`features/life/notiTypes.ts`).
+**알림 받기**는 로그인 회원의 알림 설정만 PATCH 한 번으로 저장해요. 본문은 `notiOn`(전체 켜기 · 끄기)과 `notiTypes`(종류별, 2026-12-03 V12) 중 하나 이상이에요. `notiTypes`에는 바꿀 종류만 `{"notiTypes":{"comment":false}}`처럼 보내고, 생략한 설정과 종류는 그대로예요. 종류는 `event`(일정 · 기념일) · `rent`(월세 납부) · `comment`(댓글 · 답글) · `notice`(새 공지) · `support`(문의 답변) · `moderation`(경고 · 운영자 삭제 · 숨김)이에요. 두 필드를 모두 생략하거나 명시적 `null` · 문자열 · 빈 `notiTypes` · 모르는 종류 · 추가 필드를 보내면 `400`이고, 요청 전체를 저장하지 않아요. 성공하면 `200`과 저장된 `notiOn` · 전체 `notiTypes`를 받고 알림 목록과 배지를 갱신해요. 저장에 실패하면 스위치를 되돌려요. 앱을 열 때는 내 집 정보 응답의 `settings.notiOn` · `settings.notiTypes`로 복원해요. `notiOn`이 `false`면 종류별 값과 관계없이 아무 알림도 만들지 않아요. 화면은 내 정보 › 알림 받기 줄을 누르면 종류별 스위치와 언제 오는지를 펼쳐 보여 줘요(`features/life/notiTypes.ts`).
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
 | GET | `/api/me/settings` | — | `settings` |
-| PUT | `/api/me/settings` | `settings` | `settings` |
+| PUT | `/api/me/settings` | `SettingsSaveRequest` (아래 예시와 규칙 참고) | `settings` |
 | PATCH | `/api/me/settings/notifications` | `{ notiOn?: boolean, notiTypes?: { event?, rent?, comment?, notice?, support?, moderation?: boolean } }` (하나 이상) | `{ notiOn: boolean, notiTypes: { event, rent, comment, notice, support, moderation } }` |
-| GET | `/api/regions` | — | `[{ id, name, parentId, level }]` |
-| GET | `/api/regions/{id}/neighbors` | — | `[{ id, name }]` |
-| POST | `/api/me/region-verify` | `{ lat, lon }` | `{ region: { id, name }, verifiedAt, expiresAt }` (지금 위치의 동네로 인증) |
+| GET | `/api/regions` | — | `[{ id, name, parentId, level }]`. ID는 문자열이며 시 · 도의 `parentId`는 `null` |
+| GET | `/api/regions/{id}/neighbors` | — | `[{ id, name }]`. 이웃이 없으면 `[]`, 지역 ID가 잘못됐거나 없으면 `404` |
+| POST | `/api/me/region-verify` | `{ lat, lon }` | `{ region: { id, name, fullName }, dong, verifiedAt, expiresAt }`. 행정동을 찾지 못하면 `dong: ""` |
 
 ```json
 { "regionId": "2", "regionName": "서울 마포구", "homeAddress": "서울 마포구 합정동 123-4",
   "rent": 55, "rentDay": 15, "moveIn": "2026-02", "contractEnd": "2027-02", "notiOn": true,
-  "regionLocation": { "region": "서울 마포구", "source": "verified", "point": { "lat": 37.5663, "lon": 126.9019 } } }
+  "regionLocation": { "region": "서울 마포구", "source": "manual", "point": { "lat": 37.5663, "lon": 126.9019 } } }
 ```
 | 키 | DB | 프론트 (`LifeSettings`) |
 |---|---|---|
 | `regionId` · `regionName` | `users.region_id` + `user_settings.region_name` | `region` ('서울 마포구') |
-| `homeAddress` | `user_settings.home_address` | `homeAddresses[로그인 회원 ID]`에서 본인 값만 전송 |
+| `homeAddress` | `user_settings.home_address` | `homeAddresses[로그인 회원 ID]`에 회원별로 표시할 상세주소 |
 | `regionLocation` | `user_settings.region_name/region_source/region_lat/region_lon` | `{ region, source, point? }` (`source`: survey · verified · manual, 없으면 `null`). 프론트 `RegionLocation`의 `userId`는 보내지 않고 서버가 토큰으로 정해요 |
 | `rent` | `user_settings.rent_amount` (**만원**) | `rent` |
 | `rentDay` | `rent_day` (1~31) | `rentDay` |
 | `moveIn` · `contractEnd` | `move_in_ym` · `contract_end_ym` | 같음 |
 | `notiOn` | `noti_on` | 같음 |
-| `notiTypes` (응답만, 2026-12-03) | `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation` | 같음. PUT 에 그대로 돌려보내도 되지만 저장하지 않아요 (PATCH `/api/me/settings/notifications`로만 바꿈) |
+| `notiTypes` | `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation` | 응답 값. GET 응답을 그대로 PUT할 수 있으며, 종류별 변경은 전용 `PATCH /api/me/settings/notifications`로 저장해요 |
 
-- DB NULL은 homeAddress 빈 문자열, regionLocation `null`로 줘요. `backend/openapi.yaml`의 `Settings` · `RegionLocation`과 같아요.
+- PUT 필수 항목은 `rent`, `rentDay`, `moveIn`, `contractEnd`, `notiOn`이에요. 월세·납부일·좌표는 JSON 숫자, 알림 받기는 불리언으로 보내요. 알 수 없는 요청 키는 `400`이에요.
+- 주소·동네 입력을 생략하면 저장된 값을 사용해요. `homeAddress: null`이나 빈 문자열은 주소를 비워요. `regionLocation: null`만 보내면 동네 선택을 해제하고, 유효한 동네 ID나 이름을 함께 보내면 그 동네를 수동 설정으로 저장할 수 있어요.
+- DB NULL은 응답의 `homeAddress`에 빈 문자열, `regionLocation`에 `null`로 줘요. OpenAPI에서 요청은 `SettingsSaveRequest`, 응답은 `Settings`예요.
 - 프론트 저장 모델로 변환할 때 regionLocation과 point의 null은 생략으로 바꾸고, regionLocation에 로그인 회원의 userId를 붙여요. 서버 요청에는 userId와 다른 회원의 homeAddresses를 보내지 않아요.
-- verified 출처는 서버의 실제 인증 기록으로 검사하며 요청 값만으로 인증을 부여하지 않아요. 동네 식별자와 표시명이 다른 동네를 가리키면 400으로 거절해요.
+- `verified` 출처는 저장된 위치와 동네 ID가 같은 경우에 유지할 수 있어요. 동네 식별자와 표시명이 다른 동네를 가리키면 `400`으로 거절해요. 좌표를 보내면 `lat`과 `lon`을 한 쌍으로 넣어요. 소수점은 6자리까지 허용해요.
 - 회원 주소 `users.address`, 실제 집 주소 `home_address`, 현재 동네 `region_name`, 설문 주소 스냅샷은 용도가 달라요. GPS 인증 좌표는 집 좌표로 덮어쓰지 않아요.
 - 닉네임은 설정이 아니라 `PATCH /api/auth/me`로 바꿔요.
 - 설정 행이 없는 회원은 기본값으로 조회해요. 첫 알림 저장 때는 다른 항목의 DB 기본값과 함께 설정 행을 만들어요.
@@ -272,7 +274,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 | POST | `/api/events` | `{ date, time, title, category, anniv, yearly }` | `event` |
 | PATCH | `/api/events/{id}` | `{ date, time, title, category, anniv, yearly, done }` 중 바꿀 것 (완료 표시도 여기로. 예전 `/done` 경로는 2026-11-28에 지움) | `event` |
 | DELETE | `/api/events/{id}` | — | — |
-| GET | `/api/trash-schedules/me` | — | `{ regionName, items }`. 내 집 주소가 비어 있으면 회원 주소를 사용해 시·군·구를 찾아요. 지역을 찾지 못하면 `regionName: null`, 배출표가 없으면 `items: []`예요. `items`는 위 배출표와 같은 형식이에요. |
+| GET | `/api/trash-schedules/me` | — | `200`과 `{ regionName, items }`. 내 집 주소로 시·군·구를 먼저 찾고, 주소가 비었거나 지역을 찾지 못하면 회원 주소로 다시 찾아요. 지역을 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보내요. 로그인하지 않으면 `401`이에요. |
 | GET | `/api/event-categories` | — | `200`과 `[EventCategory, …]` |
 | POST | `/api/event-categories` | `{ name }` | `201`과 생성한 `EventCategory` |
 | PATCH | `/api/event-categories/{id}` | `{ name }` | `204` (연결된 일정·항목에서도 바뀐 분류명을 사용) |
@@ -305,7 +307,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
   - 기념일은 "남은 일" 수에 안 들어가고, 홈 요약 카드 **다가오는 기념일**(오늘 포함 가장 가까운 것, D-day)과 알림(3일 전부터)에 쓰여요.
   - ✅ DB 칸은 `events.is_anniversary` · `repeat_yearly`예요 (`anniv` → `is_anniversary`, `yearly` → `repeat_yearly`로 매핑. `db/migrations/20261031_02_event_anniversaries.sql` 참고).
 - 일정 화면의 **우리 동네 배출표 보기**는 기본적으로 접혀 있어요. 펼칠 때 `/api/trash-schedules/me`에서 장소별 품목·요일·시작 시각을 읽어 와요. 배출일 알림은 2026-11-28 에 없앴어요(배출 요일은 이 배출표로 봐요).
-  - `days` 0=일 ~ 6=토, `general`(생활쓰레기) · `food`(음식물) · `recycle`(재활용). DB 는 원본 CSV 한 줄과 같은 모양(`general_days` · `general_time` …)
+  - `items`의 각 항목에는 `place`, `general`(생활쓰레기), `food`(음식물), `recycle`(재활용)이 항상 있어요. 종류별 값은 `{ days, startTime }`이고, 배출 정보가 없는 종류는 `null`이에요. `days`는 0(일)부터 6(토)까지의 숫자 배열이에요.
   - `startTime`은 배출 시작 시각(종료 시각은 저장하지 않음), `place`는 배출장소예요. 같은 동네에 장소 · 요일이 다른 줄이 여럿일 수 있어요. 데이터는 전국생활쓰레기배출정보표준데이터(공공데이터포털)를 `db/tools/trash_import.py`로 바꿔 넣어요. 마을 단위 장소는 `마을 내 생활 폐기물 배출장` 한 문구로 합쳐져 있어요.
   - 시작 시각 `00:00`은 실제 자정 배출과 "시간 제한 없음"이 섞여 있어요(원본 데이터 한계).
 
@@ -362,15 +364,17 @@ AI 대화에서 사진을 등록할 때는 아래 [고지서 인식 후 확인 �
 - 미래 월/잘못된 입력 400, 미로그인 401, 중복 409, 불명확한 사진 422, AI 일일 제한 429, 제공자 실패 502, AI 설정 없음 503.
 - AI 사진은 사용자의 버튼 클릭 시 Google Gemini로 전송되며 기존 AI 대화와 일일 사용량을 공유한다. 등록 후 화면에서 수정 가능하다.
 - 실제 모드 월별 고정 지출 화면에 연결. 일반 AI 채팅·기타 지출은 이 기능 범위 밖이다.
-- DELETE /api/bills/monthly/{id}?month=YYYY-MM&timeZone=IANA: 등록된 선택 월 기록 삭제(204). 삭제 재요청 204, 미등록/타인 404. 다른 월 및 고지서 중복 인식 정보 보존.
+- DELETE /api/bills/monthly/{id}?month=YYYY-MM&timeZone=IANA: 등록된 선택 월 기록과 연결 메모를 함께 삭제(204). 삭제 재요청 204, 미등록/타인 404. 다른 월 및 고지서 중복 인식 정보 보존.
 
 #### 계약별 고정 지출 서버 조회 (2026-11-18)
 
-`GET /api/bills/monthly`는 `contractKind`(`monthly`·`jeonse`·`null`), `managementIncluded`, `contractPeriod`와 `housingItems`(월세·대출 이자)를 함께 반환합니다. 화면은 `items`와 `housingItems`를 합산합니다. `paid`는 등록된 납부 처리 상태이고, `snapshot: false`는 아직 저장되지 않은 예정 금액입니다.
+`GET /api/bills/monthly`는 `contractKind`(`monthly`·`jeonse`·`null`), `managementIncluded`, `contractPeriod`, `housingItems`(월세·대출 이자)와 `autoRegistrationRequired`(불리언)를 반환합니다. 화면은 `items`와 `housingItems`를 합산합니다. `paid`는 등록된 납부 처리 상태이고, `snapshot: false`는 아직 저장되지 않은 예정 금액입니다. `autoRegistrationRequired`는 누락된 계약 비용이 있거나 현재 월의 계약 시간대를 저장해야 하면 `true`입니다.
 
 #### 계약 고정 지출 자동 등록
 
-POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한 월의 계약 비용을 자동 등록한다(204). 월을 생략하면 현재 월을 사용하고 미래 월은 400이다. 시작월과 종료월이 모두 있는 월세 계약은 입주월부터 종료월까지 선택한 현재·과거 월의 누락된 월세와 별도 관리비를 계약 금액으로 미납 등록한다. 기존 금액·납부 기한·납부 여부는 보존한다. 전세 이자와 기간이 일부만 등록된 계약의 자동 등록은 현재 월에 적용한다. 가계부와 홈 지출 합계는 선택 월을 자동 등록한 후 조회한다. 계약 관리비는 `homeManaged: true`이며 월별 API로 수정·삭제·해지를 요청하면 `409`다. 계약 조건은 [내 집 정보 폼](#내-집-정보-서버-연결-2026-11-15)에서 수정한다.
+POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한 월의 계약 비용을 자동 등록한다(204). 월을 생략하면 현재 월을 사용하고 미래 월은 400이다. 시작월과 종료월이 모두 있는 월세 계약은 입주월부터 종료월까지 선택한 현재·과거 월의 누락된 월세와 별도 관리비를 계약 금액으로 미납 등록한다. 기존 금액·납부 기한·납부 여부는 보존한다. 전세 이자와 기간이 일부만 등록된 계약의 자동 등록은 현재 월에 적용한다. 계약 관리비는 `homeManaged: true`이며 월별 API로 수정·삭제·해지를 요청하면 `409`다. 계약 조건은 [내 집 정보 폼](#내-집-정보-서버-연결-2026-11-15)에서 수정한다.
+
+가계부·홈·내 정보는 목록을 먼저 조회한다. `autoRegistrationRequired`가 `false`면 그 결과를 사용하고, `true`거나 구버전 서버가 필드를 보내지 않으면 같은 월·시간대로 자동 등록한 뒤 목록을 다시 읽는다. 자동 등록이 실패하면 조회 오류로 표시한다. 월 예산과 수기 신고서가 청구 목록을 읽는 경로는 GET만 호출한다.
 
 #### 고지서 인식 후 확인 등록 (기존 즉시 등록 흐름 대체)
 
@@ -380,7 +384,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 - `POST /api/ai/conversations/{id}/bill-photo/{draftId}/decision`에 `{ "register": true }`를 보내 가계부 고정 지출에 등록하고, `false`를 보내 취소합니다. 응답 `200`은 `{ registered, reply }`입니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드(`data: { to: "/my/budget/expense", bill }`)를 반환합니다. 취소는 `registered: false`를 반환하며 `card`를 생략합니다.
 - `reply`는 대화 메시지와 같은 `id`, `role`, `text`, `createdAt`, 선택 `card`를 사용합니다. 앱의 등록 확인 문구는 `reply.text`를 사용합니다.
 
-이미 처리한 결과, 중복 사진·고지서와 주거비 등록 충돌은 `409`, 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다. 등록 성공 뒤 **작성하기**를 선택하면 `reply.card.data.bill`의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
+같은 초안에 같은 결정을 재전송하면 기존 `reply`를 돌려줍니다. 기존 결정과 다른 요청, 중복 사진·고지서 또는 주거비 등록 충돌은 `409`, 미확정 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. 저장 도중 실패하면 청구와 사진·문서 중복 확인 키를 롤백합니다. 미확정 초안이 만료되면 같은 사진을 다시 읽을 수 있습니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다. 등록 성공 뒤 **작성하기**를 선택하면 `reply.card.data.bill`의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
 #### 계약 기간 및 수정일부터 미납·예정 변경 반영
 
@@ -406,7 +410,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 
 `POST /api/documents/bills/preview?month=YYYY-MM&timeZone=Asia/Seoul`에 `photo`(JPG·PNG, 최대 2MB)를 multipart로 보냅니다. `draftId`, `kind`, `amount`, `dueDate`, `issuer`, `billingMonth`를 반환합니다. 판독할 수 없는 값은 빈 분류 또는 `null`로 반환합니다. `kind`는 `ELECTRICITY`, `GAS`, `WATER`, `MANAGEMENT` 중 하나를 확인 화면에서 선택합니다.
 
-`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 납부 기한과 계약 기간 제약이 적용되며 중복 사진·고지서 또는 [주거비 등록 충돌](../wiki/topics/fixed-expenses.md#주거비-중복-등록)은 `409`입니다. 초안은 해당 회원만 30분 동안 확정할 수 있으며 성공한 초안을 재요청하면 같은 결과를 반환합니다. 등록 성공 뒤 **작성하기**를 선택하면 응답의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [OpenAPI](../backend/openapi.yaml) · [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
+`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 납부 기한과 계약 기간 제약이 적용되며 중복 사진·고지서 또는 [주거비 등록 충돌](../wiki/topics/fixed-expenses.md#주거비-중복-등록)은 `409`입니다. 초안은 해당 회원이 30분 동안 확정할 수 있으며 유효 시간 안에 성공한 초안을 재요청하면 같은 결과를 반환합니다. 미리보기 저장 실패 시 인식 사용량을 되돌리고, 확정 저장 실패 시 청구와 중복 확인 키를 롤백합니다. 인식 결과가 만료된 경우 같은 사진을 다시 읽을 수 있습니다. 등록 성공 뒤 **작성하기**를 선택하면 응답의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [OpenAPI](../backend/openapi.yaml) · [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
 ---
 
@@ -491,7 +495,7 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
 | GET | `/api/posts/search-terms` | — | `{ terms: [string] }` 인기 검색어: 최근 7일 많이 검색한 순 최대 8개. 지금 공개 글로 검색되는 말만, 서버가 5분 기억. 화면은 8개가 안 되면 기본 단어로 채움 (2026-11-29) |
 | POST | `/api/posts/search-terms` | `{ term }` | `204` 확정한 검색어 한 번 세기 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기 — 타이핑 중간 글자는 안 보냄). 1~40자, 정리(공백 · 소문자) 뒤 셈. 누가 검색했는지는 저장 안 함, 같은 회원 같은 말은 하루 한 번 · 회원당 하루 30개까지 |
 | GET | `/api/posts/popular` | — | `[post]` (내 동네 공개 글, 조회 수순 최대 3개, 목록 요약 모양) |
-| GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. 내 동네(`users.region_id`, 주거 설문 · 내 정보 주소로 정해짐)와 이웃 동네(`region_neighbors`, 같은 시 · 도 먼저 · 이름 순). `scope=near` 글 목록과 같은 기준. 동네가 없으면 `region: null` |
+| GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. `scope=near` 글 목록과 같은 지역 관계를 사용하고 같은 시 · 도를 먼저 표시합니다. 상위 시 · 도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `region: null, neighbors: []` |
 | POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |
 | GET | `/api/posts/{id}` | — | `post` (댓글 포함) |
 | POST | `/api/posts` | `{ category, title, body, attachmentIds }` | `post` |
@@ -737,7 +741,8 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 - 메모장: 왼쪽 목록(고정 먼저 → 최근 수정 순, 검색) | 오른쪽 쓰기. 제목 · 글, 또는 **체크리스트**(줄마다 체크, Enter로 다음 줄), **📌 고정**, **색 6가지**, 삭제(확인 창). 쓰는 대로 자동 저장.
 - 홈 위젯: **고른 메모 최대 3개를 쪽지로** 나란히 + **빠른 메모**(한 줄 적고 Enter → 새 메모). 체크리스트 쪽지는 **위젯에서 바로 체크** → `PATCH`로 `items` 전체를 보내요.
   - "메모 고르기"에서 체크한 순서대로 보여요. 안 고르면 자동(고정 → 최근 수정 순 3개). 쪽지를 꾹 눌러 끌면 자리가 바뀌어요.
-  - 홈에 보일 메모 · 순서: `GET · PUT /api/me/home-memos` → `{ ids: ["5", "9"] }`, `{ ids: null }` = 자동. DB user_settings.home_memo_ids에 반영돼 있어요. 최대 3개, 본인 메모인지 서버가 검사해요.
+  - `GET · PUT /api/me/home-memos`는 항상 `ids`를 반환해요. `{ "ids": null }`은 고정 메모 우선·최근 수정 순으로 최대 3개 자동 표시, `{ "ids": [] }`는 표시할 메모 없음, `{ "ids": ["5", "9"] }`는 문자열 ID를 나열한 순서로 표시해요. GET에서는 삭제된 ID가 빠져요.
+  - PUT에서 본문이나 `ids`를 생략하거나 `null`을 보내면 자동 표시로 되돌려요. 직접 고른 목록은 중복 없이 본인 메모 최대 3개까지 저장돼요. [홈 메모 설정 계약](../wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto)
 - 홈에서 메모를 누르면 `/my/memo?id=5`로 그 메모를 열어요.
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
@@ -746,12 +751,14 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 | POST | `/api/memos` | `{ title, body, color, pinned, checklist, items, folderId }` (전부 선택) | `201`과 `memo` |
 | PATCH | `/api/memos/{id}` | 바꾼 칸만 (`items`는 배열 통째로), 가계부 초안 확정은 `complete: true` | `200`과 `memo` |
 | DELETE | `/api/memos/{id}` | — | — |
-| POST | `/api/memos/ledger-draft` | `{ kind, label, key, incomeType?, memoId? }` | `200`과 `{ id }` |
+| POST | `/api/memos/ledger-draft` | 기존 메모를 열면 `{ kind, label, memoId }`, 초안을 준비하면 `{ kind, label, key, incomeType? }` | `200`과 `{ id }` (문자열 ID) |
 | DELETE | `/api/memos/ledger-draft/{key}` | — | `204`, 본인의 거래에 연결하기 전인 메모만 폐기 |
 | GET | `/api/memo-folders` | — | `[{ id, name }]` 본인 폴더만 |
 | POST | `/api/memo-folders` | `{ name }` 1~40자, 회원당 100개, 중복 이름 불가 | `{ id, name }` |
 | PATCH | `/api/memo-folders/{id}` | `{ name }` | `{ id, name }` |
 | DELETE | `/api/memo-folders/{id}` | — | 204, 메모는 미분류로 보존 |
+
+가계부 메모를 열 때 `memoId`가 `null`이 아니면 서버는 그 ID의 소유자와 가계부 종류를 확인하고 `key`는 읽지 않아요. `memoId`를 생략하거나 `null`로 보내면 32자리 16진수 `key`로 같은 회원·가계부 종류의 메모를 재사용하거나 새로 만들어요. `incomeType`은 새 수입 초안의 폴더를 정할 때만 사용하고, 생략하거나 `null`이면 `fixed`예요.
 
 메모 응답의 `folderId`는 문자열 또는 null(미분류)입니다. PATCH에서 생략/null은 기존 폴더 유지, 빈 문자열 `""`은 미분류로 이동합니다. 폴더별 개수·전체·고정·미분류 조회와 폴더 선택은 기존 메모 목록을 기준으로 표시하며 가계부 연결은 유지합니다. DB 변경: `db/migrations/20261122_06_memo_folders.sql`.
 

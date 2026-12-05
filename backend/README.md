@@ -92,6 +92,20 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 | `DATA_CLEANUP_ENABLED`(true) · `NOTIFICATION_KEEP_DAYS`(90) | 6시간마다 만료 세션 · 인증번호 정리, 알림 보관 일수 |
 | 인증 메일 · 사진 남용 방지 | 위 [처음 설정](#처음-설정)의 두 번째 표 |
 
+### 백엔드 운영 감시
+
+관리용 HTTP 포트는 기본값 `-1`로 꺼져 있습니다. 스테이징이나 운영에서 사용할 때 애플리케이션 포트와 다른 `ZIP_MANAGEMENT_PORT`(예: `8081`)를 설정합니다. `ZIP_MANAGEMENT_ADDRESS`의 기본값은 `127.0.0.1`입니다. 다른 호스트에서 수집하는 경우 사설 인터페이스에 바인딩하고 수집기만 해당 포트에 연결하도록 네트워크 규칙과 TLS를 설정합니다. 공개 프록시에는 `/actuator/**` 경로를 추가하지 않습니다. [Spring Boot 관리 서버 설정](https://docs.spring.io/spring-boot/4.1/reference/actuator/monitoring.html)
+
+수집기의 HTTP Basic 사용자 이름은 `zip-monitor`입니다. 수집기 비밀번호를 생성하고, 서버 환경의 `ZIP_MANAGEMENT_PASSWORD_HASH`에는 그 비밀번호의 BCrypt 해시를 저장합니다. 예를 들어 `htpasswd -nBC 12 zip-monitor`를 실행해 입력한 뒤, 결과에서 `zip-monitor:` 뒤의 해시를 사용합니다. 수집기에는 원래 비밀번호를 비밀 설정으로 넣습니다. 해시가 비어 있으면 관리 포트에서 인증에 실패합니다.
+
+| 내부 경로 | 확인 항목 |
+| --- | --- |
+| `/actuator/health/liveness` | 앱 생존 상태. MySQL·SMTP 연결을 검사하지 않습니다. |
+| `/actuator/health/readiness` | 앱의 요청 수신 상태와 MySQL 연결. DB 연결 실패 시 `503`, 복구되면 `200`입니다. |
+| `/actuator/prometheus` | Prometheus 형식 지표. 예약 작업 실행 시간·실패 횟수·마지막 성공 시각을 포함합니다. |
+
+같은 호스트에서 `curl --user zip-monitor http://127.0.0.1:8081/actuator/health/readiness`로 확인합니다. `curl`이 비밀번호를 요청합니다. [예약 작업 지표와 팀 스테이징 확인 항목](../wiki/topics/project-status.md#백엔드-운영-감시-적용-순서)
+
 ## 테스트
 
 ```powershell

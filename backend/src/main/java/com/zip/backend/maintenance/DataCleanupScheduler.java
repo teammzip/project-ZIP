@@ -16,22 +16,30 @@ public class DataCleanupScheduler {
     private static final Logger log = LoggerFactory.getLogger(DataCleanupScheduler.class);
     private final DataCleanupService service;
     private final Clock clock;
+    private final ScheduledJobMetrics.Job job;
 
-    public DataCleanupScheduler(DataCleanupService service, Clock clock) {
+    public DataCleanupScheduler(DataCleanupService service, Clock clock, ScheduledJobMetrics metrics) {
         this.service = service;
         this.clock = clock;
+        this.job = metrics.register("data_cleanup");
     }
 
     @Scheduled(initialDelayString = "120000", fixedDelayString = "21600000")
     public void cleanup() {
+        job.record(this::cleanupExpiredData);
+    }
+
+    private boolean cleanupExpiredData() {
         try {
             var result = service.cleanup(clock.instant());
             if (result.total() > 0) {
                 log.info("오래된 데이터 정리: 세션 {}건 · 이메일 인증 {}건 · 알림 {}건", result.sessions(), result.emailVerifications(), result.notifications());
             }
+            return true;
         } catch (RuntimeException error) {
             // 6시간에 한 번이라 스택까지 남김 (예외를 마지막 인자로 넘기면 SLF4J 가 스택을 찍음)
             log.warn("오래된 데이터 정리 실패", error);
+            return false;
         }
     }
 }

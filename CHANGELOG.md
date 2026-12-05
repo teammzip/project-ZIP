@@ -31,6 +31,18 @@
 
 ### 2026-12-05
 - jgkim7848-lab — 가계부에 들어간 월급 줄도 그 달 금액 · 메모를 고칠 수 있습니다(`PUT /api/ledger/income/{id}`, 날짜 · 분류는 그대로). 가장 최근 월급 줄을 고치면 내 정보 수입 정보 금액도 같이 바뀝니다(지난 달 줄은 그 달만). 그전 409 차단을 금액 수정만 허용으로 바꿈. 검증: 백엔드 417(1개 건너뜀). [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- Codex — 내 정보 응답에 쓰는 DB 조회를 8~9회에서 2회로 줄이고, 로그인·가입·회원 수정·첫 주거 설문 완료에 같은 조회를 적용했습니다. [회원 응답 조회 최적화](wiki/topics/application.md#회원-응답-조회-최적화)
+- Codex — 선택 월 고정 지출을 삭제할 때 연결 메모를 함께 지우고, 고지서 등록 실패 후 같은 사진이나 확인 요청을 다시 사용할 수 있게 했습니다. [월별 삭제](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신) · [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
+
+### 2026-12-04
+- Codex — 홈 메모 설정의 조회·저장에 공통 응답 DTO를 적용하고 자동 표시와 빈 선택의 계약을 명시했습니다. [홈 메모 설정 응답 DTO](wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto)
+- Codex — 생활 설정 전체 저장에 요청 DTO를 적용하고, 값 생략·초기화와 기존 동네 인증 위치의 보존 규칙을 요청 계약에 명시했습니다. [생활 설정 요청 DTO](wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
+- Codex — 행정구역 목록과 주변 동네 조회, 동네 인증에 응답 DTO를 적용하고 기존 JSON 계약을 OpenAPI에 명시했습니다. [동네 응답 DTO](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
+- Codex — 앱·MySQL 상태를 분리한 Actuator와 월세 알림·계약 자동 등록·데이터 정리의 Micrometer 지표를 추가했습니다. [운영 감시](wiki/topics/project-status.md#백엔드-운영-감시-적용-순서)
+- Codex — 일정 분류와 프리셋에서 필요한 항목만 조회하고, 분류 등록 응답에 INSERT의 생성 키를 사용합니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
+- Codex — 월별 고정 지출 조회에 자동 등록할 내역 또는 시간대 저장이 필요한지 표시합니다. [자동 등록 호출 줄이기](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
+- Codex — 최근 12개월 수입 합계를 DB에서 월별로 집계해 서버가 받는 결과를 최대 12행으로 줄였습니다. [수입 합계](wiki/topics/ledger-memos.md#최근-12개월-수입-합계)
+- Codex — 종류별 알림 설정 PATCH에 요청 DTO를 적용했습니다. 생략한 값은 보존하고 명시적 `null`과 잘못된 종류를 저장 전에 거절합니다. [알림 설정 요청 DTO](wiki/topics/calendar-notifications.md#알림-설정-요청-dto)
 
 ### 2026-12-03
 - jgkim7848-lab — 월급을 저장하면 이번 달 월급을 수령일 전이라도 바로 고정 수입에 넣습니다(수령일 날짜). 받기 전인 이번 달 기록은 설정을 바꾸면 따라 바뀌고 0원이면 지워지며, 가계부 수입 목록은 그 달 끝까지 · 월별 합계는 이번 달 끝까지 셉니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록) **→ 같은 날 PR #189 동작으로 되돌림**([월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록))
@@ -39,6 +51,10 @@
 - jgkim7848-lab — 알림을 종류별(일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내)로 끌 수 있게 `PATCH /api/me/settings/notifications`가 `notiTypes`를 받고, 설정 · 내 집 정보 응답에 `notiTypes`를 넣었습니다. 일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 조치 알림을 만드는 곳이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 그 종류 스위치를 함께 확인합니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
 - jgkim7848-lab — 오늘 변경 전체 점검: 백엔드 416(1개 건너뜀) · 프론트 단위 288 · 타입 검사 · 빌드 · Playwright 13 · DB 정적 검사 8 · 위키 문서 동기화 검사 통과, 민감정보 없음. 걸린 위키 5곳(`application` · `ledger-memos` · `map-place-ids` · `service-integrations` · `trash-schedules`)에 바뀐 내용 · 확인 기록을 남겼습니다. [위키 작업 로그](wiki/log.md)
 - jgkim7848-lab — 같은 날 바꾼 월급 동작(이번 달 월급을 수령일 전에 미리 등록, 가계부에서 지운 달을 수입 정보 재저장 시 다시 등록, 수입 목록 · 합계를 그 달 끝까지)을 팀 확인에 따라 PR #189 동작으로 되돌렸습니다(`SalaryService` · `LedgerService` · 테스트). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- Codex — 가계부 메모 초안 준비 요청에 DTO를 적용하고, 프론트에서 기존 메모 ID와 초안 키를 여는 경로에 맞춰 보냅니다. [가계부 메모 초안 준비 요청 DTO](wiki/topics/ledger-memos.md#가계부-메모-초안-준비-요청-dto)
+- Codex — 우리 동네 쓰레기 배출표의 장소·품목 응답에 DTO를 적용하고 회원 주소를 다시 확인하는 조건을 화면과 API 문서에 명시했습니다. [배출표 응답 DTO](wiki/topics/trash-schedules.md#배출표-응답-dto)
+- Codex — 월급 설정 저장 요청에 DTO를 적용했습니다. 세 필드의 자료형과 범위를 검증하고 첫 설문의 초안 저장 및 기존 가계부 월급 이력을 보존합니다. [월급 설정 저장 요청 DTO](wiki/topics/fixed-expenses.md#월급-설정-저장-요청-dto)
+- Codex — 내 집 정보·대출 저장에 요청 DTO를 적용하고 필드 생략과 `null` 처리, 설문과의 계약 검증을 보존했습니다. [저장 요청 DTO](wiki/topics/home-info.md#내-집-정보대출-저장-요청-dto)
 
 ### 2026-12-02
 - 곽성미 — 회원이 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰를 보는 `GET /api/me/moderated-content`를 추가하고, 장소 리뷰 신고에 리뷰 작성자를 남깁니다. [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)
@@ -277,7 +293,16 @@
 `frontend/` — React 앱
 
 ### 2026-12-05
+- jgkim7848-lab — 수입 정보 창 아래 안내를 월 수입 · 연 수입 기준별로 나눠 보여 줍니다(한 줄에 하나씩 가운데 점으로, 등록 조건 · 가계부 수정 버튼 · 등록 뒤 수정은 다음 달부터, 12로 나누는 설명은 연 수입에만). [수입 정보 안내](wiki/topics/fixed-expenses.md#월급-자동-등록)
 - jgkim7848-lab — 가계부 월급 줄의 기록 설정 메뉴에 "수정"을 추가했습니다. 수정 창에서는 날짜 · 분류가 잠기고 금액 · 메모만 바뀌며(가장 최근 월급이면 수입 정보 금액도), 줄 아래 링크 이름은 "수입 정보 설정"(다음 달부터 금액)으로 바꿨습니다. 검증: 프론트 288 · 타입 검사. [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- Codex — 고정 지출 삭제에 연결 메모 안내와 목록 갱신을 추가하고, 초안이 만료되면 선택한 사진으로 다시 읽을 수 있게 했습니다. [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
+- Codex — 고정 지출 기록을 삭제하면 선택 월의 고정 지출·신고서 목록과 삭제한 고지서의 신고서 상세를 갱신합니다. [삭제 후 월별 캐시 갱신](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신)
+
+### 2026-12-04
+- Codex — 고정 지출 등록·수정·해지에서 날짜를 쓰는 폼만 오늘을 갱신하고, 행 설정을 접을 때 타이머와 리스너를 정리합니다. [날짜 갱신](wiki/topics/fixed-expenses.md#고정-지출-폼-날짜-갱신)
+- Codex — 동네 인증 성공 직후 회원 상태에 시·도를 포함한 전체 동네 이름을 저장합니다. [동네 인증 응답](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
+- Codex — 가계부·홈·내 정보에서 자동 등록이 필요 없는 월별 고정 지출 재조회를 GET 한 번으로 줄였습니다. [재조회 정책](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
+- Codex — 가계부 수입 저장·삭제와 월급 설정 저장 후 같은 회원·세션에서 영향받는 수입 목록과 합계만 갱신합니다. [수입 변경 후 캐시 갱신](wiki/topics/ledger-memos.md#수입-변경-후-캐시-갱신)
 
 ### 2026-12-03
 - jgkim7848-lab — 커뮤니티 오른쪽 칸 이름을 "인기 검색어"에서 "추천 검색어"로 바꿨습니다(집계 규칙 · API는 그대로). [커뮤니티 운영](wiki/topics/community-operations.md)

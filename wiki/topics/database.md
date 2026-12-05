@@ -8,17 +8,21 @@
 | 기존 DB 갱신 | Flyway를 처음 적용할 때 백업 복원본과 적용 상태를 확인하고 `V4`를 한 번 등록합니다. 이후 `flywayMigrate`로 새 버전을 적용합니다. [Flyway 등록과 이력 확인](../../db/migrations/README.md#flyway로-적용하기) |
 | 백엔드 자동 테스트 | [백엔드 안내](../../backend/README.md)의 기본 Gradle 테스트는 MySQL 호환 모드의 H2를 사용합니다. |
 | MySQL 검증 | 실제 MySQL의 스키마·데이터 검증 방법은 [DB 검증 안내](../../db/tests/README.md)를 참고합니다. 고정 지출 검증 작업은 [백엔드 안내](../../backend/README.md)에 있습니다. |
+| 운영 DB 연결 상태 | 관리 포트의 Actuator 준비 상태에서 MySQL 연결을 확인합니다. 스키마 버전과 적용 이력은 [Flyway 이력](#마이그레이션-정합성-점검)에서 확인합니다. [운영 감시](project-status.md#백엔드-운영-감시-적용-순서) |
+
+서버 모드의 관리자 등록 여부는 해당 환경의 `users.role = 'ADMIN'`으로 조회합니다. 2026-12-03 로컬 MySQL `zip_test`에서 등록된 관리자는 0명이었습니다. 관리자 데모 계정은 `VITE_USE_MOCK=true`인 프론트 모의 모드에서 사용할 수 있습니다. [관리자 생성 절차](../../db/README.md#운영-db-새로-만들기-첫-배포--qa용-새-db) · [모의 모드 적용 코드](../../frontend/src/features/auth/api/index.ts)
 
 ## 백엔드 데이터 접근 방식 검토
 
 2026-11-25 · `c3ed411` 기준 정적 검토. 백엔드 런타임 소스에서 `JdbcTemplate`을 참조하는 Java 파일 37개를 확인했습니다. Gradle에 Spring Data JPA 스타터가 있고 `ddl-auto`는 `none`으로 설정돼 있습니다. 백엔드 소스에서 JPA 엔티티나 `JpaRepository` 구현, MyBatis·QueryDSL 사용은 확인되지 않았습니다. [백엔드 빌드](../../backend/build.gradle) · [서버 설정](../../backend/src/main/resources/application.properties) · [스키마](../../db/schema.sql)
 
-**검토 의견은 `JdbcTemplate` 유지입니다.** 로그인은 `FOR UPDATE`와 로그인 실패 예외의 롤백 제외 설정으로 실패 횟수를 보존합니다. 2026-11-26 확인: 로그인 조회는 회원 행과 함께 `LEFT JOIN`한 동네(`regions`) 행도 잠그고, 이 트랜잭션 안에서 비밀번호를 대조하므로 같은 구 회원의 로그인이 잠시 서로 기다릴 수 있습니다(미수정, MySQL은 `FOR UPDATE OF u`로 회원 행만 잠글 수 있지만 H2 테스트와의 호환을 확인해야 함). 회원 응답의 동네 전체 이름(`fullName`)은 이 잠금을 넓히지 않도록 잠그지 않는 별도 조회로 가져옵니다. 월별 납부 처리는 회원 잠금, 세션 확인, `COALESCE`를 통한 최초 납부 시각 보존을 한 트랜잭션에서 처리합니다. 지도 즐겨찾기는 `INSERT IGNORE`를 사용합니다. 가계부 월별 목록은 이미 조인으로 분류·연결 메모를 함께 조회합니다. 이 경로들을 일괄 전환하면 기존 잠금·롤백·중복 처리·조회 계약을 다시 확인해야 합니다. [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java) · [로그인 서비스](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [납부 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [지도 저장소](../../backend/src/main/java/com/zip/backend/map/MapRepository.java) · [가계부 목록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)
+**검토 의견은 `JdbcTemplate` 유지입니다.** 로그인은 `FOR UPDATE`와 로그인 실패 예외의 롤백 제외 설정으로 실패 횟수를 보존합니다. 2026-11-26 확인 당시 로그인 조회는 회원 행과 함께 `LEFT JOIN`한 동네(`regions`) 행도 잠갔습니다. 2026-12-05 변경에서는 비밀번호 로그인에 필요한 회원 열만 `FOR UPDATE`로 읽습니다. 동네 구·시도 이름과 프로필은 일반 조회인 [회원 응답 SQL](application.md#회원-응답-조회-최적화)로 읽습니다. 월별 납부 처리는 회원 잠금, 세션 확인, `COALESCE`를 통한 최초 납부 시각 보존을 한 트랜잭션에서 처리합니다. 지도 즐겨찾기는 `INSERT IGNORE`를 사용합니다. 가계부 월별 목록은 이미 조인으로 분류·연결 메모를 함께 조회합니다. 이 경로들을 일괄 전환하면 기존 잠금·롤백·중복 처리·조회 계약을 다시 확인해야 합니다. [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java) · [로그인 서비스](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [납부 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [지도 저장소](../../backend/src/main/java/com/zip/backend/map/MapRepository.java) · [가계부 목록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)
 
 - SQL 파라미터와 행 매핑의 반복이 주된 문제라면 기존 JDBC에서 이름 있는 파라미터와 타입이 있는 조회 결과를 적용할 수 있습니다. [Spring JDBC](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html)
 - 신규 기능에서 단순 저장·수정이 반복되면 Spring Data JPA를 소규모로 검토합니다. 기존 기능으로 학습용 비교가 필요하면 공지 목록·상세 조회가 후보입니다. 고정·최신순 정렬, 작성자 `LEFT JOIN`, 행 제한을 대조할 수 있습니다. 공지 생성의 다수 회원 알림은 `INSERT … SELECT`를 사용하므로 실험 범위는 조회로 잡습니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
 - SQL을 그대로 제어하면서 동적 필터와 결과 매핑을 여러 조회에서 반복하게 되면 MyBatis가 후보입니다. 커뮤니티 글 목록은 현재 동네·카테고리·제목과 본문 검색 조건을 조합하므로 조건이 늘어날 때 비교할 수 있습니다. QueryDSL JPA는 엔티티 기반 검색의 조건 조합이 많아질 때 검토합니다. 도입 검토에는 Spring Data JPA의 `Specification`과의 비교, Gradle의 Jakarta Q 타입 생성 설정 확인을 포함합니다. [커뮤니티 저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [MyBatis 동적 SQL](https://mybatis.org/mybatis-3/dynamic-sql.html) · [JPA Specification](https://docs.spring.io/spring-data/jpa/reference/jpa/specifications.html) · [Spring Data의 QueryDSL 연동](https://docs.spring.io/spring-data/jpa/reference/repositories/core-extensions.html)
 - 2026-11-28 미호출 API 7개 삭제(홈 꿀팁 3·관리자 일괄 정지·신고 ID 처리·일정 검색·지역 번호 배출표)로 홈 꿀팁 조회(`is_home_tip = 1`)와 일정 제목 `LIKE` 검색 SQL이 없어졌습니다. 그래서 `posts.is_home_tip`과 `idx_posts_home_tip` 인덱스를 쓰는 조회도 없습니다. 컬럼과 인덱스는 마이그레이션이 필요해 남겼고, 지울 때는 `db/migrations`에 새 파일을 추가하고 `schema.sql`과 함께 격리 MySQL에서 검증합니다. [커뮤니티 저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [일정 저장소](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java)
+- 2026-12-04 일정 프리셋 조회는 `event_presets`를 회원 ID와 `is_custom`으로 필터링합니다. 기본 프리셋은 분류 ID와 제목만 읽고, 직접 만든 프리셋은 응답에 필요한 분류 이름을 조인합니다. [프리셋 SQL](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [일정 목록 조립](calendar-notifications.md#일정-분류프리셋-조회-최적화)
 - 2026-11-28 커뮤니티 글 목록에 `regionId`(다른 동네 둘러보기의 기준 동네)가 추가됐습니다. 새 SQL 조건을 만들지 않고, 동네 목록을 정하는 단계에서 내 동네 대신 고른 동네(`here`) 또는 그 동네와 이웃(`near`)을 넘겨 기존 `searchPosts`의 동네 `IN` 조건을 그대로 씁니다. 동네 번호 확인은 `regionExists` 한 번입니다. 그래서 위 MyBatis 비교 기준(조합하는 조건 수)은 늘지 않았습니다. [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [커뮤니티 저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)
 
 도입 여부를 정할 때는 같은 입력과 데이터로 API 결과, SQL 실행 횟수·실행 계획·응답 시간을 비교합니다. 쓰기 경로까지 전환한다면 대상 MySQL에서 회원별 접근 범위, 동시 요청, 롤백 및 중복 처리를 확인합니다. 정적 검토에서 실제 MySQL의 전환 전후 성능이나 회귀 테스트는 실행하지 않았습니다. [프로젝트 검증 현황](project-status.md#검증해야-될-부분) · [백엔드 검증 방법](../../backend/README.md)
@@ -41,7 +45,7 @@
 
 같은 SQL과 파라미터가 동일한 실행 계획으로 처리되면 MySQL 내부 작업량은 비슷할 것으로 예상합니다. 요청 전체에서는 SQL 실행 횟수, 읽어 오는 행과 컬럼, 애플리케이션의 결과 매핑과 JPA 엔티티 관리 비용을 비교합니다. JPA 전환에서는 연관 행별 추가 조회와 페이지 전체 건수를 세는 쿼리를 확인합니다. MyBatis에서 중첩 조회를 사용해도 행별 SQL이 생길 수 있습니다. [Hibernate 연관관계 조회](https://docs.hibernate.org/stable/orm/introduction/html_single/#association-fetching) · [Spring Data 페이지 조회](https://docs.spring.io/spring-data/jpa/reference/repositories/query-methods-details.html) · [MyBatis 결과 매핑](https://mybatis.org/mybatis-3/sqlmap-xml.html)
 
-- 가계부 수입은 월별 목록 SQL과 월급 동기화의 비용을 함께 측정합니다. 동기화는 회원 행을 잠그고, 월급이 설정돼 있으면 설정 시작월부터 이번 달까지의 등록 기록과 직접 입력한 월급을 조회 두 번으로 모은 뒤 빠진 달만 등록합니다(2026-11-29 전에는 달마다 조회 1~2번). 쓰기 경로의 조회 변경은 [신규 행 생성 키](ledger-memos.md#가계부월급-등록의-생성-키)와 [수정 대상 조회](ledger-memos.md#가계부-저장-트랜잭션)에 정리했습니다. [가계부 기록과 회원별 분류](ledger-memos.md#가계부-기록과-회원별-분류) · [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
+- 가계부 수입은 월별 목록 SQL과 월급 동기화의 비용을 함께 측정합니다. 동기화는 회원 행을 잠그고, 월급이 설정돼 있으면 설정 시작월부터 이번 달까지의 등록 기록과 직접 입력한 월급을 조회 두 번으로 모은 뒤 빠진 달만 등록합니다(2026-11-29 전에는 달마다 조회 1~2번). 월급 설정 저장은 [요청 본문 검증](fixed-expenses.md#월급-설정-저장-요청-dto)을 거친 뒤 저장 트랜잭션에서 변경 전후에 동기화합니다. 쓰기 경로의 조회 변경은 [신규 행 생성 키](ledger-memos.md#가계부월급-등록의-생성-키)와 [수정 대상 조회](ledger-memos.md#가계부-저장-트랜잭션)에 정리했습니다. [가계부 기록과 회원별 분류](ledger-memos.md#가계부-기록과-회원별-분류) · [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
 - [공지 응답 DTO](community-operations.md#공지-응답-dto)를 적용한 뒤에도 공통 SQL은 목록 조회에서 `n.body`를 읽습니다. 목록에서 본문 컬럼을 제외하는 비교는 JDBC에서도 가능합니다. 다수 회원에게 공지 알림을 보내는 경로는 현재 한 번의 `INSERT … SELECT`를 실행합니다. 커뮤니티는 페이지 크기보다 한 행을 더 조회해 다음 페이지 유무를 확인하므로 전체 건수 조회가 추가되는지 비교합니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [커뮤니티 목록](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
 - 같은 MySQL 버전·데이터·동시 요청 조건에서 API 응답 중앙값과 p95, 요청당 SQL 횟수, 주요 조회의 `EXPLAIN ANALYZE` 결과를 비교합니다. `c3ed411`의 경로를 정적으로 확인했으며 전환 전후 응답 시간과 실행 계획은 측정하지 않았습니다. [MySQL 실행 계획 안내](https://dev.mysql.com/doc/refman/8.4/en/explain.html)
 
@@ -57,11 +61,14 @@
 
 ### project-ZIP 현재 도입 의견
 
-운영 코드의 기본 방식은 `JdbcTemplate`이며, 단순 CRUD의 첫 사례로 [메모 폴더](#신규-기능에-적용할-계획)에 Spring Data JPA를 적용했습니다. MyBatis와 QueryDSL 검토는 `c3ed411`의 정적 비교 기준입니다.
+2026-12-04 `backend`의 `1157ade`와 작업 트리를 확인했습니다. `JdbcTemplate`을 참조하는 백엔드 Java 파일은 39개입니다. JPA 엔티티와 저장소는 메모 폴더 한 곳이며, MyBatis·QueryDSL·jOOQ는 Gradle 의존성과 백엔드 실행 코드에서 확인되지 않았습니다. **현재 권장 조합은 `JdbcTemplate`과 Spring Data JPA입니다.** [백엔드 빌드](../../backend/build.gradle) · [메모 폴더 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoFolderRepository.java)
 
-- **JPA**의 구체적인 이점은 생성 키 처리와 필드 바인딩을 줄이는 것입니다. 현재 `GeneratedKeyHolder`를 직접 생성하는 Java 파일은 13개이며, 공지와 문의 저장에서도 이 패턴이 보입니다. 반면 로그인 실패 횟수 보존과 월별 납부의 잠금·반복 요청 동작은 전환 시 별도 검증이 필요합니다. 신규 단순 CRUD에서 이점을 확인하는 범위가 적합합니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [문의 저장소](../../backend/src/main/java/com/zip/backend/support/SupportRepository.java) · [로그인 트랜잭션](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [월별 납부](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java)
-- **MyBatis**의 비교 후보는 제재 집계와 검색·정렬을 합치는 관리자 회원 조회입니다. 관리자 회원 목록·단건과 작성자 조회는 `MEMBER_SQL`과 행 매핑을 공유합니다. 목록은 제재 상태·횟수와 검색을 적용한 뒤 `LIMIT`·`OFFSET`으로 자르고, 게시글·신고 작성자 조회는 닉네임을 `IN` 조건에 바인딩합니다. 관리자 회원 조회의 같은 시각 파라미터를 여러 번 바인딩하는 부분은 이름 있는 JDBC 파라미터로 먼저 비교할 수 있습니다. [관리자 회원 조회](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
-- **QueryDSL JPA**를 적용하려면 엔티티 매핑부터 추가해야 합니다. 확인한 게시글·지도·일정 조회는 각각 다른 결과와 필터를 사용하며, 같은 엔티티의 검색 조건을 여러 조회에서 반복 조합해야 할 필요는 현재 코드에서 뚜렷하게 확인되지 않았습니다. [게시글 검색](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [지도 검색](../../backend/src/main/java/com/zip/backend/map/MapRepository.java) · [일정 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java)
+- **Spring Data JPA는 신규 단순 CRUD에 적용할 후보입니다.** `GeneratedKeyHolder`를 직접 생성하는 Java 파일은 15개로 생성 키와 필드 바인딩을 줄일 여지가 있습니다. 현재 메모 폴더는 JPA로 회원별 CRUD를 처리하고, 폴더 삭제 시 JDBC로 연결 메모를 먼저 미분류 처리합니다. 가계부 초안의 폴더 생성·JDBC 삽입도 같은 서비스 트랜잭션에 있습니다. 기존 MySQL 8.0.46 테스트는 접근 범위, 이름 중복, 삭제 후 메모 보존과 동시 초안 생성에서 폴더·메모 재사용을 확인합니다. 로그인 잠금·납부·대량 SQL은 기존 JDBC 경로를 사용합니다. [메모 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [가계부 메모 초안](ledger-memos.md#가계부-메모-초안의-생성-키)
+- **MyBatis는 Java 17에서 SQL 매퍼가 필요해질 때 비교합니다.** 제재 집계와 검색·정렬을 합치는 관리자 회원 목록, 단건, 작성자 조회는 `MEMBER_SQL`과 행 매핑을 이미 공유합니다. 예를 들어 같은 시각을 여섯 번 순서대로 바인딩하는 부분은 이름 있는 JDBC 파라미터로 먼저 줄일 수 있습니다. SQL·매핑이 여러 기능에 반복될 경우 MyBatis가 유력해집니다. [관리자 회원 조회](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [MyBatis 호환 범위](https://mybatis.org/spring-boot-starter/mybatis-spring-boot-autoconfigure/)
+- **QueryDSL JPA는 보류합니다.** 현재 JPA로 매핑한 메모 폴더는 회원별 조회와 수정 중심입니다. 게시글·지도·일정의 동적 조회에 적용하면 별도 엔티티와 Q 타입 생성이 필요합니다. 신규 JPA 도메인에 검색 조건을 재사용할 곳이 늘면 `Specification`과 비교합니다. 테이블 기준의 QueryDSL SQL은 jOOQ와 조회 역할이 겹치므로 같은 후보 쿼리로 비교합니다. [게시글 검색](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [지도 검색](../../backend/src/main/java/com/zip/backend/map/MapRepository.java) · [일정 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [Spring Data의 QueryDSL 연동](https://docs.spring.io/spring-data/jpa/reference/repositories/core-extensions.html) · [QueryDSL 지원 모듈](https://openfeign.github.io/querydsl/)
+- **jOOQ는 복잡한 SQL 조회의 우선 비교 후보입니다.** 게시글 검색은 `REGEXP_REPLACE` 본문 전처리, 검색어별 `LIKE`, 공백 처리, 여러 관련도 정렬 분기를 SQL과 파라미터 배열에 함께 붙입니다. jOOQ는 조건·정렬식과 스키마에서 생성한 테이블·컬럼 타입을 Java에서 재사용할 수 있습니다. 현재 빌드와 CI는 Java 17이며 Spring Boot 4.1이 관리하는 jOOQ 3.21 계열의 오픈소스판은 Java 21이 필요합니다. Java 17은 오픈소스 3.19 계열 또는 에디션별 지원 범위가 있어 런타임·코드 생성기·Spring 연동의 별도 확인이 필요합니다. [게시글 검색 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [Gradle 설정](../../backend/build.gradle) · [CI 설정](../../.github/workflows/test.yml) · [Boot jOOQ 설정](https://docs.spring.io/spring-boot/4.1/reference/data/sql.html#data.sql.jooq) · [jOOQ JDK 지원](https://www.jooq.org/download/support-matrix-jdk) · [jOOQ 코드 생성](https://www.jooq.org/doc/latest/manual/code-generation/)
+
+Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게시글 검색 한 경로에서 jOOQ와 현재 JDBC를 먼저 비교합니다. Flyway를 적용한 격리 MySQL에서 필요한 테이블 타입을 생성하고 공개 범위, 검색 결과와 관련도, 정렬과 `hasNext`, SQL 실행 횟수와 실행 계획을 대조합니다. jOOQ의 채택 여부는 코드 생성 비용과 다음 조건을 추가할 때의 수정 범위까지 보고 정합니다. 이번 검토에서 비교 구현과 성능 측정은 수행하지 않았습니다. [게시글 검색 계약](community-operations.md#검색-정렬과-관련도) · [MySQL 검증 절차](../../db/tests/README.md#testcontainers-통합-검사) · [jOOQ 동적 SQL](https://www.jooq.org/doc/latest/manual/sql-building/dynamic-sql/)
 
 ### 신규 기능에 적용할 계획
 
@@ -72,6 +79,8 @@
 추후 MyBatis와 QueryDSL을 모두 사용할 필요가 생기면, MyBatis는 직접 관리할 조인·집계 SQL에, QueryDSL은 타입이 있는 동적 검색에 배치하는 안을 실제 기능에 맞춰 비교합니다. JPA 엔티티를 쓰는 검색은 QueryDSL JPA를, 테이블 기준 검색은 QueryDSL SQL을 후보로 봅니다. 한 서비스 작업에서 두 방식을 함께 호출하는 경우 같은 `DataSource`와 Spring 트랜잭션에서 필요한 조회 일관성과 롤백 동작을 검증합니다. [데이터 접근 방식 병행](#데이터-접근-방식-병행)
 
 ## 전국 데이터
+
+행정구역과 이웃 API는 `regions`와 `region_neighbors`의 숫자 ID를 DTO에서 문자열로 반환합니다. 상위 행이 없는 시·도의 `parent_id`는 응답의 `parentId: null`에 대응합니다. [행정구역 응답 계약](community-operations.md#행정구역주변-동네동네-인증-응답-dto)
 
 전국 배출표와 이웃 지역 데이터는 별도 데이터 마이그레이션으로 들어갑니다. 로컬 DB에 어떤 데이터가 있는지는 적용 이력으로 확인합니다. [DB 안내](../../db/README.md) · [배출표 조회](trash-schedules.md) · [앱 실행 모드](application.md)
 
@@ -121,6 +130,12 @@
 같은 날 `V10__sanction_notification_links.sql`은 데이터만 바꿉니다. 예전 운영 조치 알림의 비어 있던 `link_view`를 `sanctions`로 바꾸고 경고 알림의 `ref_id`를 경고 번호로 잇습니다([운영 조치 알림](community-operations.md#운영-조치-알림의-이동-화면)).
 
 검증: DB 정적 검사 8개, `mysqlTest`(`mysql:8.0.46`)에서 신규 설치의 인덱스 열 순서와 `V4` 기준 DB의 `V10` 데이터 변경을 확인했습니다. 격리 MySQL 9.6 검사(`run-isolated-mysql.cjs`)는 이 PC에 9.6이 없어 실행하지 않았습니다. [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## 가계부 수입 합계의 쿼리
+
+2026-12-04부터 수입 합계의 `WHERE`는 `user_id`와 원본 `income_date`의 날짜 범위로 회원·기간을 좁힙니다. 기존 `idx_incomes_user_id_income_date`를 사용할 수 있고, 연·월 추출은 집계에서 실행합니다. 기존 `v_monthly_income`은 달 전체를 합산합니다. [가계부 수입 합계](ledger-memos.md#최근-12개월-수입-합계)는 요청 시간대의 오늘까지 계산하므로 원본 날짜를 먼저 거릅니다. [수입 테이블과 인덱스](../../db/schema.sql#L449) · [기존 월별 뷰](../../db/schema.sql#L934) · [서비스 쿼리](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200)
+
+격리 H2 MySQL 호환 모드에서 같은 회원·기간의 합성 거래 12,000행을 월별 합계 12행으로 줄이고 총액 12,000,000원이 일치함을 확인했습니다. 같은 달의 다른 회원과 기간 밖 거래도 넣었으며, `EXPLAIN`에서 회원·수입일 인덱스를 사용했습니다. 이 결과는 로컬 쿼리와 전송 행 수를 보여 줍니다. [성능 검증 범위](project-status.md#개선-우선순위-검토)
 
 ## 장소 리뷰 신고의 작성자 (V11)
 
