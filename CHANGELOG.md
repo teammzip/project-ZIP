@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-05
+- 곽성미 — 실제 MySQL 서버에서 AI 고지서 "가계부에 등록" · "등록 안 함"이 500으로 끝나던 문제를 고쳤습니다(초안 만료 시각을 `DATETIME` → `LocalDateTime`인데 `Timestamp`로 바꾸던 형 변환). MySQL 8 검사 추가. [AI 대화 고지서](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
 - jgkim7848-lab — 가계부에 들어간 월급 줄도 그 달 금액 · 메모를 고칠 수 있습니다(`PUT /api/ledger/income/{id}`, 날짜 · 분류는 그대로). 가장 최근 월급 줄을 고치면 내 정보 수입 정보 금액도 같이 바뀝니다(지난 달 줄은 그 달만). 그전 409 차단을 금액 수정만 허용으로 바꿈. 검증: 백엔드 417(1개 건너뜀). [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)
 - Codex — 내 정보 응답에 쓰는 DB 조회를 8~9회에서 2회로 줄이고, 로그인·가입·회원 수정·첫 주거 설문 완료에 같은 조회를 적용했습니다. [회원 응답 조회 최적화](wiki/topics/application.md#회원-응답-조회-최적화)
 - Codex — 선택 월 고정 지출을 삭제할 때 연결 메모를 함께 지우고, 고지서 등록 실패 후 같은 사진이나 확인 요청을 다시 사용할 수 있게 했습니다. [월별 삭제](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신) · [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)

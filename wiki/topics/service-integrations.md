@@ -58,6 +58,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 미리보기용 4개 추출값은 기존 `input_json` 형식으로 검증·저장합니다. 등록 결정은 초안과 세션의 소유자를 확인한 트랜잭션 안에서 등록 또는 취소를 처리합니다. [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [계약 검증](project-status.md#검증된-부분)
 
+2026-12-05 실제 MySQL 서버에서 AI 대화의 "가계부에 등록" · "등록 안 함"이 모두 500("서버에서 문제가 생겼어요")으로 끝나던 문제를 고쳤습니다. 등록 결정이 초안의 만료 시각을 `queryForList` 결과에서 `(Timestamp)`로 바꿨는데, MySQL 드라이버(Connector/J)는 `DATETIME`을 `LocalDateTime`으로 돌려줘서 형 변환 오류가 났습니다(H2 테스트는 `Timestamp`라 드러나지 않음). 이제 저장할 때와 같은 변환(`Timestamp`)으로 만료 시각만 다시 읽습니다. 납부 기한이 오늘보다 앞인 고지서는 등록 대신 400 "납부 기한은 해당 시간대의 오늘 이후로 입력해 주세요."로 안내합니다(기존 규칙). 검증: MySQL 8 `billPhotoDecisionReadsDraftExpiryOnMySql`(만료 전 등록 400 · 등록 안 함 200 · 만료 뒤 410). [등록 결정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
 ### 문서 처리 자동화 적용 검토
 
 2026-11-29 검토. 양평군·NH농협은행 사례는 수기 지방세 고지서의 내용을 AI로 전산화해 반복 수기 입력을 줄이고 행정안전부 세입 시스템과 연계하는 방식입니다. 기사는 구체적인 모델, 항목별 검수 규칙, 운영 정확도 수치를 밝히지 않습니다. [한국미디어뉴스 기사](https://www.kitvnews.co.kr/news/article.html?no=1686966)
