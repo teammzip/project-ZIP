@@ -34,6 +34,14 @@ DTO 적용 전후에 H2의 AI 대화·월별 고정 지출 통합 테스트 31�
 
 OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1239) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
+## AI 대화 카드 저장 요청 DTO
+
+2026-12-05에 `POST /api/ai/conversations/{id}/exchanges`의 카드 데이터를 종류별 `AiCardData`로 변환하도록 바꿨습니다. 지출 요약은 월·합계·고정 지출·분류별 목록·가장 큰 기타 지출을 확인합니다. 전월 지출과 수입은 선택이며 가장 큰 기타 지출이 없으면 `top: null`을 보냅니다. 링크는 AI 주제 추천, 주변 장소 검색, 앱 바로가기의 주소와 각 입력을 확인합니다. [서버 입력 DTO](../../backend/src/main/java/com/zip/backend/ai/AiExchangeRequest.java) · [API 계약](../../frontend/API.md#8-ai-)
+
+카드 생략이나 `card: null`은 카드 없이 질문과 답변을 저장합니다. 형식이 잘못됐거나 데이터 JSON 문자열이 4000자를 넘으면 `400`으로 두 메시지를 모두 거절합니다. 고지서 등록 성공의 `bill` 링크는 등록 결정에서만 생성합니다. 홈 대화와 AI 화면의 현재 카드 요청 형식을 유지합니다. [카드 데이터 타입](../../backend/src/main/java/com/zip/backend/ai/AiCardData.java) · [저장 트랜잭션](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [고지서 응답](#ai-대화-고지서-응답-dto)
+
+메시지를 읽을 때는 저장소의 카드 JSON을 그대로 반환합니다. 화면은 예전 지출 요약에 고정 지출 금액이 없으면 비율을 표시하지 않고, 월·합계·항목을 해석할 수 없으면 답변 텍스트를 보여 줍니다. 가계부 바로가기에 등록된 고지서 ID가 있을 때만 고지서 등록 결과로 복원합니다. [프론트 저장·복원](../../frontend/src/features/ai/api.ts) · [지출 요약 표시](../../frontend/src/features/ai/components/BudgetSummaryCard.tsx)
+
 ## AI 사진 대화
 
 2026-11-29에 AI 화면의 일반 사진을 글 없이도 보낼 수 있게 바꿨습니다. `POST /api/ai/conversations/{id}/messages`의 multipart는 2MB 이하 JPG·PNG `photo` 한 장과 선택 `text`·`topic`을 받습니다. Gemini에는 같은 대화방의 최근 메시지 최대 12개와 현재 사진을 보냅니다. 사진만 보냈을 때 관련 대화가 있으면 그 맥락을 참고하고, 새 대화라면 사진에서 확인할 수 있는 내용을 설명하도록 요청합니다. JSON 요청에는 기존대로 질문 텍스트가 필요합니다. [화면](../../frontend/src/features/ai/components/AiChat.tsx) · [사용 방법](../../frontend/src/features/ai/usageGuide.ts) · [프론트 요청](../../frontend/src/features/ai/api.ts) · [서버 요청](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [메시지 요청 OpenAPI](../../backend/openapi.yaml#L1263) · [Gemini 이미지 입력](https://aistudio.google.com/docs/image-understanding)
@@ -60,6 +68,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 2026-12-05 실제 MySQL 서버에서 AI 대화의 "가계부에 등록" · "등록 안 함"이 모두 500("서버에서 문제가 생겼어요")으로 끝나던 문제를 고쳤습니다. 등록 결정이 초안의 만료 시각을 `queryForList` 결과에서 `(Timestamp)`로 바꿨는데, MySQL 드라이버(Connector/J)는 `DATETIME`을 `LocalDateTime`으로 돌려줘서 형 변환 오류가 났습니다(H2 테스트는 `Timestamp`라 드러나지 않음). 이제 저장할 때와 같은 변환(`Timestamp`)으로 만료 시각만 다시 읽습니다. 납부 기한이 오늘보다 앞인 고지서는 등록 대신 400 "납부 기한은 해당 시간대의 오늘 이후로 입력해 주세요."로 안내합니다(기존 규칙). 검증: MySQL 8 `billPhotoDecisionReadsDraftExpiryOnMySql`(만료 전 등록 400 · 등록 안 함 200 · 만료 뒤 410). [등록 결정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
+고지서가 등록된 뒤 사용자가 납부하거나 해지하는 동작은 [월별 고정 지출의 전용 요청](fixed-expenses.md#납부해지-요청-dto)으로 처리합니다.
+
 ### 문서 처리 자동화 적용 검토
 
 2026-11-29 검토. 양평군·NH농협은행 사례는 수기 지방세 고지서의 내용을 AI로 전산화해 반복 수기 입력을 줄이고 행정안전부 세입 시스템과 연계하는 방식입니다. 기사는 구체적인 모델, 항목별 검수 규칙, 운영 정확도 수치를 밝히지 않습니다. [한국미디어뉴스 기사](https://www.kitvnews.co.kr/news/article.html?no=1686966)
@@ -67,6 +77,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 2026-11-29 요청에 따라 가계부의 수정 가능한 확인 등록과 메모의 수기 신고서 초안을 적용했습니다. [가계부 고지서와 수기 신고서 OCR](#가계부-고지서와-수기-신고서-ocr)
 
 ## 가계부 고지서와 수기 신고서 OCR
+
+수기 신고서를 수정하면 같은 메모 ID의 내용이 바뀌며 다음 메모 동기화에서 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
 서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. AI 수기 신고서는 OCR.space의 `POST /parse/image`에 1MB 이하 JPG·PNG 한 장과 `OCREngine=3`을 보내 `ParsedResults[].ParsedText`를 읽습니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 미리보기에는 원본을 표시합니다. API 키는 서버의 `OCR_SPACE_API_KEY`로 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. OCR.space 호출 제한과 실패, 빈 인식 결과는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요청·응답](https://ocr.space/ocrapi)
 
@@ -78,7 +90,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 ### 사진 등록 재시도
 
-2026-12-05 적용. 가계부에서 미리보기 저장이 실패하면 차감한 인식 사용량을 되돌립니다. 두 등록 경로에서 확정 도중 문제가 생기면 청구, 사진·문서 중복 키와 등록 결과를 롤백합니다. 같은 사진을 다시 읽거나 유효한 초안을 다시 확정할 수 있습니다. 미확정 초안 만료 시 화면에 선택한 사진을 보관해 다시 읽을 수 있게 합니다. 이미 성공한 사진·문서의 중복 업로드는 `409`입니다. [가계부 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 사진 화면](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [가계부 등록 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+2026-12-05 적용. 가계부에서 미리보기 저장이 실패하면 차감한 인식 사용량을 되돌립니다. 두 등록 경로에서 확정 도중 문제가 생기면 청구, 사진·문서 중복 키와 등록 결과를 롤백합니다. 같은 사진을 다시 읽거나 유효한 초안을 다시 확정할 수 있습니다. 미확정 초안 만료 시 화면에 선택한 사진을 보관해 다시 읽을 수 있게 합니다. 이미 성공한 사진·문서의 중복 업로드는 `409`입니다. 가계부 월별 조회에 실패했을 때의 재시도 흐름은 [조회 상태와 기록 제한 안내](fixed-expenses.md#조회-상태와-기록-제한-안내)에서 다룹니다. [가계부 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 사진 화면](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [가계부 등록 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
 
 서버가 저장한 뒤 응답을 받지 못했다면 같은 확인 요청을 다시 보냅니다. 가계부 가져오기는 초안 유효 시간 안에 저장한 청구 ID와 월을 반환합니다. AI 대화는 초안에 저장한 답변 ID로 같은 결정의 응답을 다시 읽습니다. 청구와 대화 메시지는 한 번만 생성하며, 완료된 결정과 다른 요청은 `409`입니다. 답변 ID를 저장하기 전에 처리된 AI 초안에는 기존 처리 규칙을 적용합니다. [결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [저장된 답변 조회](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [답변 조회 SQL](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java)
 

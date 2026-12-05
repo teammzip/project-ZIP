@@ -32,6 +32,14 @@
 ### 2026-12-05
 - 곽성미 — 실제 MySQL 서버에서 AI 고지서 "가계부에 등록" · "등록 안 함"이 500으로 끝나던 문제를 고쳤습니다(초안 만료 시각을 `DATETIME` → `LocalDateTime`인데 `Timestamp`로 바꾸던 형 변환). MySQL 8 검사 추가. [AI 대화 고지서](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
 - jgkim7848-lab — 가계부에 들어간 월급 줄도 그 달 금액 · 메모를 고칠 수 있습니다(`PUT /api/ledger/income/{id}`, 날짜 · 분류는 그대로). 가장 최근 월급 줄을 고치면 내 정보 수입 정보 금액도 같이 바뀝니다(지난 달 줄은 그 달만). 그전 409 차단을 금액 수정만 허용으로 바꿈. 검증: 백엔드 417(1개 건너뜀). [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)
+- Codex — 메모 목록의 현재 값이 `If-None-Match`와 일치하면 본문 없는 `304`를 반환합니다. [메모 목록의 조건부 조회](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+- Codex — 알림 목록에서 최근에 비교한 일정과 알림의 재계산을 줄이고, 일정 저장·알림 설정·한국 날짜가 바뀌면 다시 확인합니다. [일정 알림 계산](wiki/topics/calendar-notifications.md#알림-목록-조회-부하-줄이기)
+- Codex — 일정 분류와 프리셋 목록의 회원 잠금을 기본값 초기화가 필요한 요청으로 줄였습니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
+- Codex — 기타 수입 목록 조회에서 월급 자동 등록 동기화를 생략해 회원 잠금과 월급 설정 조회를 줄였습니다. [기타 수입 조회](wiki/topics/ledger-memos.md#기타-수입-조회와-월급-동기화)
+- Codex — AI 대화 카드의 저장 요청을 종류별 DTO로 검증하고 이전 대화의 카드와 고지서 등록 결과 복원을 보완했습니다. [카드 저장 계약](wiki/topics/service-integrations.md#ai-대화-카드-저장-요청-dto)
+- Codex — 내 개인 정보 수정에 요청 DTO를 적용하고 생년월일 삭제 요청을 OpenAPI와 프론트 타입에 명시했습니다 (검증: 관련 H2 55개 · 프론트 12개). [개인 정보 수정 계약](wiki/topics/application.md#내-개인-정보-수정-요청-dto)
+- Codex — 관리자 요약 통계에 응답 DTO를 적용하고 SQL 열 이름으로 집계값을 연결했습니다 (검증: 관련 H2 62개 · 프론트 4개). [관리자 요약 통계 계약](wiki/topics/community-operations.md#관리자-요약-통계-응답-dto)
+- Codex — 고정 지출 납부·해지 요청을 DTO로 검증하고 서비스에 납부 여부와 해지 날짜를 전달합니다 (검증: 관련 H2 74개 · 프론트 30개). [납부·해지 API 계약](wiki/topics/fixed-expenses.md#납부해지-요청-dto)
 - Codex — 내 정보 응답에 쓰는 DB 조회를 8~9회에서 2회로 줄이고, 로그인·가입·회원 수정·첫 주거 설문 완료에 같은 조회를 적용했습니다. [회원 응답 조회 최적화](wiki/topics/application.md#회원-응답-조회-최적화)
 - Codex — 선택 월 고정 지출을 삭제할 때 연결 메모를 함께 지우고, 고지서 등록 실패 후 같은 사진이나 확인 요청을 다시 사용할 수 있게 했습니다. [월별 삭제](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신) · [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
 
@@ -195,6 +203,12 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-05
+- Codex — `noti_rent` 컬럼 누락의 V12 복구 절차와, V11에서 V12로 올린 뒤 월세 알림이 다시 동작하는 MySQL 회귀 검사를 추가했습니다. [복구 절차](db/migrations/README.md#월세-알림에서-noti_rent-컬럼을-찾을-수-없을-때)
+- Codex — Windows PowerShell의 Flyway 환경변수 설정과 적용 전 조회 방법을 추가했습니다. [설정 방법](db/migrations/README.md#마이그레이션-환경변수-설정)
+- Codex — DB 접속 없이 백엔드와 Flyway의 대상을 비교하고, 같은 DB 주소로 마이그레이션을 실행하는 Gradle 옵션을 추가했습니다. [대상 비교와 실행 방법](db/migrations/README.md#백엔드와-같은-db-사용)
+- Codex — 내 집 정보 조회의 V12 컬럼 누락과 복구를 검증하는 MySQL 회귀 검사를 추가했습니다. [조회 오류와 복구](wiki/topics/home-info.md#조회-실패와-편집-재개)
+
 ### 2026-12-03
 - jgkim7848-lab — 격리 MySQL 검사 도구가 Flyway 파일을 안전 업데이트 모드로 실행해 V10에서 멈추던 것을 Flyway와 같은 조건으로 고쳤습니다(`db/tests/run-isolated-mysql.cjs`). V12 적용 뒤 로컬 DB를 점검했습니다: 격리 MySQL 8.0 252개 검사, 실제 DB 구조 감사 7개, 정합성 · 무결성 · 인덱스 · 롤백 CRUD 38개 모두 통과. [V12 적용 뒤 점검](wiki/topics/database.md#2026-12-03-v12-적용-뒤-점검)
 - jgkim7848-lab — 로컬 개발 DB 에 Flyway V9 ~ V11(동료 작업)과 V12 를 적용했습니다(각각 적용 전 백업, `gradlew flywayMigrate`). 적용 뒤 표 61개(Flyway 이력 표 포함) · 뷰 2개. [V12](wiki/topics/database.md#알림-종류별-받기-칸-v12)
@@ -297,6 +311,9 @@
 - jgkim7848-lab — 수입 정보 창 아래 안내를 월 수입 · 연 수입 기준별로 나눠 보여 줍니다(한 줄에 하나씩 가운데 점으로, 등록 조건 · 가계부 수정 버튼 · 등록 뒤 수정은 다음 달부터, 12로 나누는 설명은 연 수입에만). [수입 정보 안내](wiki/topics/fixed-expenses.md#월급-자동-등록)
 - jgkim7848-lab — 가계부 월급 줄의 기록 설정 메뉴에 "수정"을 추가했습니다. 수정 창에서는 날짜 · 분류가 잠기고 금액 · 메모만 바뀌며(가장 최근 월급이면 수입 정보 금액도), 줄 아래 링크 이름은 "수입 정보 설정"(다음 달부터 금액)으로 바꿨습니다. 검증: 프론트 288 · 타입 검사. [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)
 - 곽성미 — 가계부를 제목 · 월 선택 → 월간 요약 3개 → 규칙 기반 생활비 요약 → 수입 내역 | 지출 내역 밑줄 탭 → 카테고리 분석 · 기록 폼 → 날짜별 거래 내역으로 다시 짜고, 고른 달을 주소 `?month=`로 모든 가계부 화면이 함께 쓰게 했습니다. (검증: 프론트 단위 311 · 타입 검사 · oxlint · 빌드 · Playwright, 모의 모드 1440 · 390px 캡처) [가계부 화면 리디자인](wiki/topics/application.md#가계부-화면-2026-12-05-리디자인)
+- Codex — 메모 동기화에서 서버 사본을 재사용하고 늦은 조회의 덮어쓰기를 막았습니다. 폴더를 삭제할 때 이미 해제된 메모의 재저장도 줄였습니다. [메모 동기화](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+- Codex — 내 집 정보 조회가 실패하면 재시도를 안내하고, 편집 중에는 계약 입력을 보존하면서 저장을 보류합니다. [조회 실패와 편집 재개](wiki/topics/home-info.md#조회-실패와-편집-재개)
+- Codex — 고정 지출 조회 상태에 맞춰 계약 제한을 안내하고, 조회 실패 때 고지서 입력을 보존해 다시 조회한 뒤 등록할 수 있게 했습니다. [조회 상태와 기록 제한 안내](wiki/topics/fixed-expenses.md#조회-상태와-기록-제한-안내)
 - Codex — 고정 지출 삭제에 연결 메모 안내와 목록 갱신을 추가하고, 초안이 만료되면 선택한 사진으로 다시 읽을 수 있게 했습니다. [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
 - Codex — 고정 지출 기록을 삭제하면 선택 월의 고정 지출·신고서 목록과 삭제한 고지서의 신고서 상세를 갱신합니다. [삭제 후 월별 캐시 갱신](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신)
 

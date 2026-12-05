@@ -1,0 +1,95 @@
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { setTimeout: delay } = require('node:timers/promises');
+const { indexDocument } = require('./nori-index-document.cjs');
+
+const index = '/posts-comparison';
+const batchSize = 64;
+
+function positiveInteger(value) {
+    const digits = String(value);
+    assert(/^[1-9][0-9]{0,18}$/.test(digits) && BigInt(digits) <= 9223372036854775807n, 'Invalid index ID or revision');
+    return digits;
+}
+
+function snapshot(mysql) {
+    const result = mysql(`SELECT JSON_OBJECT(
+        'id', CAST(o.post_id AS CHAR), 'revision', CAST(o.revision AS CHAR),
+        'status', p.status, 'regionId', CAST(p.region_id AS CHAR), 'category', p.category,
+        'title', p.title, 'body', p.body, 'createdAt', DATE_FORMAT(p.created_at, '%Y-%m-%dT%H:%i:%sZ'))
+      FROM search_index_outbox o LEFT JOIN posts p ON p.id = o.post_id
+      WHERE o.pending = TRUE ORDER BY o.post_id LIMIT ${batchSize};`);
+    return result ? result.split(/\r?\n/).map(line => JSON.parse(line)) : [];
+}
+
+async function writeBatch(url, changes) {
+    const body = changes.flatMap(post => {
+        const id = positiveInteger(post.id);
+        const revision = positiveInteger(post.revision);
+        const doc = post.status === 'VISIBLE' ? { ...indexDocument(post, true), search_visible: true }
+            : { post_id: id, search_visible: false };
+        return [`{"index":{"_id":"${id}","version":${revision},"version_type":"external"}}`, JSON.stringify(doc)];
+    }).join('\n') + '\n';
+    const response = await fetch(url + index + '/_bulk', { method: 'POST', headers: { 'Content-Type': 'application/x-ndjson' },
+        body, signal: AbortSignal.timeout(3000) });
+    if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(`Elasticsearch bulk HTTP ${response.status}`);
+    }
+    const { items } = await response.json();
+    assert.equal(items.length, changes.length, 'Elasticsearch did not report every bulk item');
+    const accepted = [];
+    let conflicts = 0;
+    let failed = 0;
+    for (const [i, { index: item }] of items.entries()) {
+        assert.equal(item._id, String(changes[i].id));
+        if (item.status === 409 && item.error?.type === 'version_conflict_engine_exception') conflicts++;
+        else if (![200, 201].includes(item.status)) { failed++; continue; }
+        accepted.push(changes[i]);
+    }
+    return { accepted, conflicts, failed };
+}
+
+function acknowledge(mysql, changes) {
+    if (!changes.length) return 0;
+    const rows = changes.map(({ id, revision }) => `(${positiveInteger(id)},${positiveInteger(revision)})`);
+    // Keep the job pending when a newer revision committed after this snapshot was read.
+    return Number(mysql(`UPDATE search_index_outbox SET applied_revision = revision
+        WHERE pending = TRUE AND (post_id, revision) IN (${rows.join(',')}); SELECT ROW_COUNT();`));
+}
+
+async function main() {
+    const [client, port, url, hook] = process.argv.slice(2);
+    assert(process.send && client && /^\d+$/.test(port) && new URL(url).hostname === '127.0.0.1');
+    const mysql = input => execFileSync(client, ['--no-defaults', '--no-login-paths', '--protocol=TCP', '--host=127.0.0.1',
+        `--port=${port}`, '--user=zip_eval', '--database=zip', '--connect-timeout=2', '--default-character-set=utf8mb4',
+        '--batch', '--raw', '--skip-column-names'], { input, encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim();
+    process.once('disconnect', () => process.exit());
+    let pause = hook === 'pause-before-ack';
+    while (true) {
+        try {
+            const jobs = snapshot(mysql);
+            if (jobs.length) {
+                const { accepted, conflicts, failed } = await writeBatch(url, jobs);
+                const metrics = { attempted: jobs.length, accepted: accepted.length, conflicts, failed };
+                if (pause) {
+                    pause = false;
+                    // The integration test can stop this process after Elasticsearch accepted a batch.
+                    await new Promise(resolve => {
+                        process.once('message', resolve);
+                        process.send({ stage: 'beforeAck', ...metrics });
+                    });
+                }
+                const acknowledged = acknowledge(mysql, accepted);
+                process.send({ stage: 'ack', ...metrics, acknowledged });
+            }
+        } catch (error) {
+            process.send({ stage: 'retry', reason: error.message.split('\n')[0] });
+        }
+        await delay(100);
+    }
+}
+
+if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+
+module.exports = { index, writeBatch };

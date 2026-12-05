@@ -14,8 +14,9 @@ async function startProxy(upstream, holdMs) {
             const body = Buffer.concat(chunks);
             const search = incoming.url.endsWith('/_search');
             const laterBatch = search && active === 'timeout-on-later-batch' && Boolean(JSON.parse(body).search_after);
-            const affected = active === 'index-503' ? incoming.url.includes('/_bulk')
-                : search && active && (active !== 'timeout-on-later-batch' || laterBatch);
+            const bulkUnavailable = ['index-503', 'outage'].includes(active) && incoming.url.endsWith('/_bulk');
+            const affected = bulkUnavailable || (active === 'index-503' ? false
+                : search && active && (active !== 'timeout-on-later-batch' || laterBatch));
             if (active) events.push({ route: incoming.url, affected: Boolean(affected), laterBatch });
             if (!affected) {
                 const remote = http.request(new URL(incoming.url, upstream), { method: incoming.method, agent,
@@ -31,7 +32,7 @@ async function startProxy(upstream, holdMs) {
             }
             if (active === 'connection-reset') {
                 outgoing.socket.resetAndDestroy();
-            } else if (active === 'http-503' || active === 'index-503') {
+            } else if (active === 'http-503' || bulkUnavailable) {
                 outgoing.writeHead(503, { 'content-type': 'application/json' }).end('{"error":"benchmark unavailable"}');
             } else if (active === 'partial-shards') {
                 outgoing.writeHead(200, { 'content-type': 'application/json' })
@@ -65,7 +66,7 @@ function stats(values) {
 }
 
 async function run({ plan, report, save, proxy, request, elastic, app, mysql, posts, cases, regions, common,
-    scopeRegions, scopeCheck, indexDocument, member, neighbor, admin }) {
+    scopeRegions, scopeCheck, indexDocument, member, neighbor, admin, durableIndex }) {
     const engines = ['like', 'nori-refined'];
     const [baseline, nori] = engines;
     const index = '/posts-comparison';
@@ -175,29 +176,33 @@ async function run({ plan, report, save, proxy, request, elastic, app, mysql, po
         }),
     ];
 
-    async function mixedRound(mode, round, waves, phase) {
+    async function mixedRound(mode, round, waves, phase, hooks = {}) {
         const rows = [];
         const writes = [];
         const rolling = [];
         const createdIds = [];
-        const willIndex = mode === nori;
+        const willIndex = mode === nori && !durableIndex;
         let stopSync = false;
         let indexError;
         let indexChanges = 0;
         const stagePost = post => { if (willIndex) put(post); return post; };
+        const track = post => { createdIds.push(post.id); return post; };
+        await durableIndex?.prepare(mode);
         try {
             for (let slot = 0; slot < 2; slot++) {
-                const post = stagePost(await create(`${common[slot]} 사전 기록 ${slot}`));
-                rolling.push(post);
-                createdIds.push(post.id);
+                rolling.push(track(stagePost(await create(`${common[slot]} 사전 기록 ${slot}`))));
             }
             if (willIndex) { await drain(); await refresh(); }
+            await durableIndex?.refreshReady();
+            await hooks.beforeWaves?.(track);
+            const acknowledgedBefore = durableIndex?.acknowledged() ?? 0;
             const sync = !willIndex ? null : (async () => {
                 while (!stopSync) {
                     await delay(plan.syncPollMs);
                     if (!stopSync) indexChanges += await drain();
                 }
             })().catch(error => { indexError = error; });
+            const startedAt = performance.now();
             try {
                 for (let wave = 0; wave < waves; wave++) {
                     const offset = wave % scenarios.length;
@@ -215,9 +220,7 @@ async function run({ plan, report, save, proxy, request, elastic, app, mysql, po
                     }
                     const writer = async () => {
                         await write('create', async () => {
-                            const post = stagePost(await create(`${common[wave % common.length]} 등록 기록 ${wave}`));
-                            rolling.push(post);
-                            createdIds.push(post.id);
+                            rolling.push(track(stagePost(await create(`${common[wave % common.length]} 등록 기록 ${wave}`))));
                         });
                         await write('edit', async () => stagePost(await edit(rolling[1], `${common[wave % common.length]} 수정 기록 ${wave}`)));
                         await write('delete', async () => {
@@ -241,12 +244,20 @@ async function run({ plan, report, save, proxy, request, elastic, app, mysql, po
                 stopSync = true;
                 await sync;
             }
+            const elapsedMs = rounded(performance.now() - startedAt);
             if (indexError) throw indexError;
+            await hooks.afterWaves?.();
             if (willIndex) { indexChanges += await drain(); await refresh(); }
-            return { rows, writes, indexChanges };
+            if (durableIndex) {
+                await durableIndex.waitUntilDrained();
+                indexChanges = durableIndex.acknowledged() - acknowledgedBefore;
+            }
+            return { rows, writes, indexChanges, elapsedMs };
         } finally {
+            hooks.reset?.();
             if (createdIds.length) {
                 mysql(`DELETE FROM zip.posts WHERE id IN (${createdIds.join(',')});`);
+                await durableIndex?.clean(createdIds);
                 if (willIndex) {
                     await sendIndex(createdIds.map(id => [id, null]), elastic);
                     await refresh();
@@ -279,10 +290,11 @@ async function run({ plan, report, save, proxy, request, elastic, app, mysql, po
     for (const mode of engines) measurement[mode] = { rows: [], writes: [] };
     for (const [round, order] of plan.roundOrders.entries()) {
         for (const mode of order) {
-            const { rows, writes, indexChanges } = await mixedRound(mode, round, plan.wavesPerRound, 'mixedMeasured');
+            const waves = durableIndex ? plan.healthyWavesPerRound : plan.wavesPerRound;
+            const { rows, writes, indexChanges, elapsedMs } = await mixedRound(mode, round, waves, 'mixedMeasured');
             measurement[mode].rows.push(...rows);
             measurement[mode].writes.push(...writes);
-            report.mixed.rounds.push({ round: round + 1, mode, indexChanges, ...summarize(rows, writes) });
+            report.mixed.rounds.push({ round: round + 1, mode, indexChanges, ...(durableIndex ? { elapsedMs } : {}), ...summarize(rows, writes) });
         }
         save();
         console.log(`Mixed workload round ${round + 1}/${plan.roundOrders.length} complete.`);
@@ -296,6 +308,13 @@ async function run({ plan, report, save, proxy, request, elastic, app, mysql, po
             summarize(rows.filter(row => row.test.label === label), writes)])) }];
     }));
     save();
+
+    if (durableIndex) {
+        await durableIndex.checkAdditionalPhases({ mixedRound, summarize, probe, create, edit, deactivate, assertNoLeaks });
+        assertNoLeaks();
+        save();
+        return;
+    }
 
     function contains(result, post) { return ids(result.data).includes(post.id); }
 
@@ -536,4 +555,4 @@ async function run({ plan, report, save, proxy, request, elastic, app, mysql, po
     console.log('Mixed load, delayed index visibility, fallback, and recovery checked.', searchCounts);
 }
 
-module.exports = { startProxy, run };
+module.exports = { startProxy, run, stats };

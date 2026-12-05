@@ -2,7 +2,7 @@ import axios from 'axios'
 import { isMockApi } from '@/features/auth/api'
 import type { RegisteredBill } from '@/features/documents/api'
 import { apiClient } from '@/lib/apiClient'
-import type { ChatMsg, SpendCard } from './store'
+import type { ChatMsg, SavedSpendCard, SpendCard } from './store'
 import type { TopicSuggestion } from './topics'
 
 /** AI 질문 응답을 기다리는 시간. 서버의 Gemini 응답 제한(30초)보다 길게 (고지서 사진 요청과 같은 45초) */
@@ -39,13 +39,39 @@ type ExchangeCard =
   | { type: 'LINK'; data: { to: '/ai' } & TopicSuggestion }
   | { type: 'LINK'; data: { to: '/map'; nearbyKeyword: string } }
 
+type ExchangeRequest = { text: string; reply: string; card?: ExchangeCard | null }
+
+function isAmount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function isSpendRow(value: unknown): value is [string, number] {
+  return Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && isAmount(value[1])
+}
+
+function readSpendCard(data: unknown): SavedSpendCard | undefined {
+  if (typeof data !== 'object' || data === null) return
+  const { month, total, fixed, income, prevTotal, rows = [], top = null } = data as Partial<Record<keyof SpendCard, unknown>>
+  if (!isAmount(month) || month < 1 || month > 12 || !isAmount(total)) return
+  if (!Array.isArray(rows) || !rows.every(isSpendRow)) return
+  return {
+    month, total, rows, top: isSpendRow(top) ? top : null,
+    fixed: isAmount(fixed) ? fixed : undefined,
+    income: isAmount(income) ? income : undefined,
+    prevTotal: isAmount(prevTotal) ? prevTotal : undefined,
+  }
+}
+
 const toMsg = (m: ServerMessage): ChatMsg => {
-  const link = m.card?.type === 'LINK' ? m.card.data as { to?: string; topicId?: unknown; keyword?: unknown; nearbyKeyword?: unknown } | null : null
+  const link = m.card?.type === 'LINK' ? m.card.data as {
+    to?: string; topicId?: unknown; keyword?: unknown; nearbyKeyword?: unknown; bill?: { id?: unknown }
+  } | null : null
+  const card = m.card?.type === 'SPEND_SUMMARY' ? readSpendCard(m.card.data) : undefined
   return {
     role: m.role === 'USER' ? 'user' : 'bot',
     text: m.text,
-    ...(m.card?.type === 'SPEND_SUMMARY' ? { card: m.card.data as SpendCard } : {}),
-    ...(link?.to === '/my/budget/expense' ? { billRegistered: true } : {}),
+    ...(card ? { card } : {}),
+    ...(link?.to === '/my/budget/expense' && typeof link.bill?.id === 'string' ? { billRegistered: true } : {}),
     ...(link?.to === '/ai' && typeof link.topicId === 'string' && typeof link.keyword === 'string'
       ? { suggestion: { topicId: link.topicId, keyword: link.keyword } }
       : {}),
@@ -115,10 +141,11 @@ export async function askAi(conversationId: string | null, text: string, topic?:
 }
 
 /** 앱이 직접 답한 질문·답(정해진 분야 · 지출 요약 카드 · 데모 답변)도 같은 대화방에 저장. 실패해도 대화는 계속됨 */
-export async function recordExchange(conversationId: string | null, text: string, reply: string, card?: ExchangeCard): Promise<void> {
+export async function recordExchange(conversationId: string | null, text: string, reply: string, card?: ExchangeRequest['card']): Promise<void> {
   if (isMockApi || !conversationId || !text?.trim() || !reply?.trim()) return
   try {
-    await apiClient.post(`/ai/conversations/${conversationId}/exchanges`, { text, reply, card })
+    const request: ExchangeRequest = { text, reply, card }
+    await apiClient.post(`/ai/conversations/${conversationId}/exchanges`, request)
   } catch {
     // 저장에 실패해도 화면의 대화는 그대로
   }

@@ -261,18 +261,10 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
     patch:
       tags: [인증 · 내 정보]
-      summary: 이름 · 생년월일 수정 (본문은 정확히 nickname · birth 두 개)
+      summary: 내 개인 정보의 닉네임 · 생년월일 수정
       requestBody:
         required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [nickname, birth]
-              additionalProperties: false
-              properties:
-                nickname: { type: string, minLength: 2, maxLength: 12 }
-                birth: { type: string, format: date }
+        content: { application/json: { schema: { $ref: '#/components/schemas/ProfileInfoUpdate' } } }
       responses:
         '200': { description: 고친 내 정보, content: { application/json: { schema: { $ref: '#/components/schemas/ProfileInfo' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -808,14 +800,7 @@ paths:
         - $ref: '#/components/parameters/TimeZone'
       requestBody:
         required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [paid]
-              properties:
-                paid: { type: boolean }
+        content: { application/json: { schema: { $ref: '#/components/schemas/MonthlyBillPayment' } } }
       responses:
         '204': { description: 납부 상태 변경 완료 }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -829,14 +814,7 @@ paths:
         - $ref: '#/components/parameters/TimeZone'
       requestBody:
         required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [effectiveDate]
-              properties:
-                effectiveDate: { type: string, format: date, description: 요청 시간대의 오늘 이후 }
+        content: { application/json: { schema: { $ref: '#/components/schemas/MonthlyBillTermination' } } }
       responses:
         '204': { description: 해지 적용일 설정 완료 }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -1329,17 +1307,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [text, reply]
-              properties:
-                text: { type: string, maxLength: 2000 }
-                reply: { type: string, maxLength: 4000 }
-                card:
-                  type: object
-                  required: [type, data]
-                  properties:
-                    type: { type: string, maxLength: 20, enum: [SPEND_SUMMARY, LINK] }
-                    data: { type: object, additionalProperties: true }
+              $ref: '#/components/schemas/AiExchangeRequest'
       responses:
         '200':
           description: 저장한 질문 + 답
@@ -1350,6 +1318,8 @@ paths:
                 properties:
                   user: { $ref: '#/components/schemas/AiMessage' }
                   reply: { $ref: '#/components/schemas/AiMessage' }
+        '400': { description: 본문 또는 카드 형식이 잘못되었거나 카드 데이터가 너무 긺, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 내 대화방을 찾을 수 없음, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/ai/conversations/{conversationId}/bill-photo:
     post:
       tags: [AI]
@@ -1768,22 +1738,11 @@ paths:
   /api/admin/stats:
     get:
       tags: [관리자 · 이용 정지]
-      summary: 숫자 박스 (ADMIN 만, 아니면 403)
+      summary: 관리자 대시보드 요약 통계
       responses:
         '200':
-          description: 통계
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  members: { type: integer }
-                  suspended: { type: integer }
-                  totalBans: { type: integer }
-                  totalWarns: { type: integer }
-                  pendingReports: { type: integer, description: 처리 대기 신고 대상 수 }
-                  posts: { type: integer }
-                  comments: { type: integer }
+          description: 관리자 요약 통계
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdminStats' } } }
         '403': { $ref: '#/components/responses/Forbidden' }
   /api/admin/members:
     get:
@@ -2068,8 +2027,20 @@ paths:
       summary: 메모 목록 (고정 먼저, 최근 수정 순)
       parameters:
         - { name: q, in: query, schema: { type: string } }
+        - name: If-None-Match
+          in: header
+          description: 같은 회원의 이전 메모 목록 응답에서 받은 ETag
+          schema: { type: string }
       responses:
-        '200': { description: 메모, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Memo' } } } } }
+        '200':
+          description: 메모 목록
+          headers:
+            ETag: { description: 현재 메모 목록의 변경 확인 값, schema: { type: string } }
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Memo' } } } }
+        '304':
+          description: 이전 ETag와 현재 목록이 일치해 본문을 보내지 않음
+          headers:
+            ETag: { description: 현재 메모 목록의 변경 확인 값, schema: { type: string } }
     post:
       tags: [메모]
       summary: 메모 쓰기 (빠른 메모는 body 만)
@@ -2795,6 +2766,22 @@ components:
         dueDate: { type: string, format: date }
         memo: { type: string, maxLength: 200 }
         memoId: { $ref: '#/components/schemas/RecordId' }
+    MonthlyBillPayment:
+      type: object
+      additionalProperties: false
+      required: [paid]
+      properties:
+        paid: { type: boolean, description: 'true는 납부 완료, false는 납부 취소' }
+    MonthlyBillTermination:
+      type: object
+      additionalProperties: false
+      required: [effectiveDate]
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          description: 요청 시간대의 오늘 또는 미래에 해당하는 0001년 이후의 실제 날짜
     MonthlyBills:
       type: object
       required: [month, currentMonth, timeZone, periodFrom, periodThrough, queriedAt, contractKind, managementIncluded, contractPeriod, autoRegistrationRequired, housingItems, items]
@@ -3061,7 +3048,17 @@ components:
       required: [registered, reply]
       properties:
         registered: { type: boolean }
-        reply: { $ref: '#/components/schemas/AiMessage' }
+        reply:
+          allOf:
+            - $ref: '#/components/schemas/AiMessage'
+            - type: object
+              properties:
+                card:
+                  type: object
+                  required: [type, data]
+                  properties:
+                    type: { type: string, enum: [LINK] }
+                    data: { $ref: '#/components/schemas/RegisteredBillLinkData' }
     AiMessage:
       type: object
       required: [id, role, text, createdAt]
@@ -3076,37 +3073,97 @@ components:
           properties:
             type: { type: string, enum: [SPEND_SUMMARY, LINK] }
             data:
-              description: 'type 이 SPEND_SUMMARY 면 SpendSummaryCard, LINK 면 LinkCard. 보낸 그때의 숫자를 ai_messages.card_data 에 저장'
-              oneOf:
-                - $ref: '#/components/schemas/SpendSummaryCard'
-                - $ref: '#/components/schemas/LinkCard'
+              type: object
+              description: 저장 당시의 카드 데이터입니다. 기존 기록은 현재 저장 요청과 필드 구성이 다를 수 있습니다.
+              additionalProperties: true
+    AiExchangeRequest:
+      type: object
+      required: [text, reply]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 2000, pattern: '\S' }
+        reply: { type: string, minLength: 1, maxLength: 4000, pattern: '\S' }
+        card:
+          description: 생략하거나 null을 보내면 카드 없이 저장합니다. 카드 데이터의 직렬화된 JSON 문자열은 4000자까지 허용합니다.
+          oneOf:
+            - type: object
+              nullable: true
+              enum: [null]
+            - type: object
+              required: [type, data]
+              properties:
+                type: { type: string, enum: [SPEND_SUMMARY] }
+                data: { $ref: '#/components/schemas/SpendSummaryCard' }
+            - type: object
+              required: [type, data]
+              properties:
+                type: { type: string, enum: [LINK] }
+                data:
+                  oneOf:
+                    - type: object
+                      additionalProperties: false
+                      required: [to, topicId, keyword]
+                      properties:
+                        to: { type: string, enum: [/ai] }
+                        topicId: { type: string, pattern: '\S' }
+                        keyword: { type: string, pattern: '\S' }
+                    - type: object
+                      additionalProperties: false
+                      required: [to, nearbyKeyword]
+                      properties:
+                        to: { type: string, enum: [/map] }
+                        nearbyKeyword: { type: string, pattern: '\S' }
+                    - type: object
+                      additionalProperties: false
+                      required: [to]
+                      properties:
+                        to: { type: string, pattern: '^/(?!/)[A-Za-z0-9_/-]*$', example: /my/calendar }
+                        label: { type: string, pattern: '\S', example: 일정 바로가기 }
+    AiCardAmount:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740991
+      description: 브라우저에서 정확하게 읽을 수 있는 원 단위 정수
+    AiSpendRow:
+      type: array
+      minItems: 2
+      maxItems: 2
+      description: 첫 값은 공백이 아닌 분류 이름, 둘째 값은 원 단위 정수 금액입니다.
+      items:
+        oneOf:
+          - { type: string, pattern: '\S' }
+          - { $ref: '#/components/schemas/AiCardAmount' }
     SpendSummaryCard:
       type: object
-      required: [month, total, prevTotal, fixed, rows, top]
+      additionalProperties: false
+      required: [month, total, fixed, rows, top]
       properties:
         month: { type: integer, minimum: 1, maximum: 12, example: 10 }
-        total: { type: integer, example: 1180000, description: 이번 달 지출 합계 (원) }
-        prevTotal: { type: integer, example: 1090000, description: 지난달 지출 합계 (원) }
-        fixed: { type: integer, example: 620000, description: 고정 지출 합계 (원) }
+        total: { $ref: '#/components/schemas/AiCardAmount' }
+        prevTotal: { $ref: '#/components/schemas/AiCardAmount' }
+        income: { $ref: '#/components/schemas/AiCardAmount' }
+        fixed: { $ref: '#/components/schemas/AiCardAmount' }
         rows:
           type: array
           description: '[분류 이름, 금액] 목록'
-          items: { type: array, minItems: 2, maxItems: 2, items: { oneOf: [{ type: string }, { type: integer }] } }
+          items: { $ref: '#/components/schemas/AiSpendRow' }
           example: [[월세, 550000], [식비, 210000]]
         top:
           type: array
           nullable: true
-          description: '가장 많이 쓴 [분류 이름, 금액]'
+          description: 가장 많이 쓴 기타 지출의 분류 이름과 금액입니다. 기타 지출이 없으면 null을 보냅니다.
           minItems: 2
           maxItems: 2
-          items: { oneOf: [{ type: string }, { type: integer }] }
+          items:
+            oneOf:
+              - { type: string, pattern: '\S' }
+              - { $ref: '#/components/schemas/AiCardAmount' }
           example: [식비, 210000]
-    LinkCard:
+    RegisteredBillLinkData:
       type: object
-      required: [to]
+      required: [to, bill]
       properties:
-        label: { type: string, example: '월세·공과금 (고정 지출) 바로가기' }
-        to: { type: string, example: /my/budget/expense, description: '앱 화면 주소 (/my/calendar · /my/budget/expense · /map · /community · /ai 등)' }
+        to: { type: string, enum: [/my/budget/expense] }
         bill: { $ref: '#/components/schemas/Bill' }
 
     # 지도
@@ -3132,6 +3189,17 @@ components:
         keywords: { type: array, items: { type: string }, example: [빵집] }
 
     # 관리자
+    AdminStats:
+      type: object
+      additionalProperties: false
+      required: [members, suspended, totalBans, totalWarns, posts, comments]
+      properties:
+        members: { type: integer, format: int64, minimum: 0, description: 관리자 계정을 제외한 회원 수 }
+        suspended: { type: integer, format: int64, minimum: 0, description: 현재 유효한 기간·영구 정지가 있는 회원 수 }
+        totalBans: { type: integer, format: int64, minimum: 0, description: 만료·해제 기록을 포함한 기간·영구 정지 건수 }
+        totalWarns: { type: integer, format: int64, minimum: 0, description: 누적 경고 건수 }
+        posts: { type: integer, format: int64, minimum: 0, description: 상태가 VISIBLE인 게시글 수 }
+        comments: { type: integer, format: int64, minimum: 0, description: 상태가 VISIBLE인 댓글 수 }
     MemberPage:
       type: object
       required: [items, hasNext]
@@ -3300,6 +3368,23 @@ components:
         email: { type: string, nullable: true }
         nickname: { type: string }
         birth: { type: string, format: date, nullable: true }
+    ProfileInfoUpdate:
+      type: object
+      required: [nickname, birth]
+      additionalProperties: false
+      properties:
+        nickname:
+          type: string
+          minLength: 2
+          description: 앞뒤 공백을 제거한 뒤 유니코드 코드 포인트 기준 2~12자
+        birth:
+          description: 서울 시간대 기준 오늘까지의 실제 날짜 또는 생년월일을 지우기 위한 빈 문자열
+          oneOf:
+            - type: string
+              format: date
+              pattern: '^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+            - type: string
+              enum: ['']
     CommunityNeighborsResponse:
       type: object
       required: [region, neighbors]

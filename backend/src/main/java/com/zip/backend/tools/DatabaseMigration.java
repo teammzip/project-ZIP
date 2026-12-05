@@ -10,12 +10,27 @@ public final class DatabaseMigration {
     private DatabaseMigration() {}
 
     public static void main(String[] args) throws SQLException {
-        var url = required("ZIP_MIGRATION_DB_URL");
+        var command = args.length > 0 ? args[0] : "";
+        var useBackendTarget = args.length == 2 && args[1].equals("--use-backend-target");
+        var migrationUrl = System.getenv("ZIP_MIGRATION_DB_URL");
+        if (command.equals("target") || useBackendTarget) {
+            var backendUrl = MigrationTarget.backendUrl();
+            var backend = MigrationTarget.parse(backendUrl, "spring.datasource.url");
+            if (useBackendTarget) {
+                migrationUrl = backend.urlForMigration(backendUrl, migrationUrl);
+            }
+            if (command.equals("target")) {
+                backend.printComparison(migrationUrl);
+                return;
+            }
+        }
+
+        var url = required("ZIP_MIGRATION_DB_URL", migrationUrl);
         if (!url.startsWith("jdbc:mysql://")) {
             throw new IllegalArgumentException("ZIP_MIGRATION_DB_URL must be a MySQL JDBC URL.");
         }
-        run(args.length == 1 ? args[0] : "", url,
-            required("ZIP_MIGRATION_DB_USER"), required("ZIP_MIGRATION_DB_PASSWORD"));
+        run(command, url, required("ZIP_MIGRATION_DB_USER", System.getenv("ZIP_MIGRATION_DB_USER")),
+            required("ZIP_MIGRATION_DB_PASSWORD", System.getenv("ZIP_MIGRATION_DB_PASSWORD")));
     }
 
     static void run(String command, String url, String username, String password) throws SQLException {
@@ -75,8 +90,7 @@ public final class DatabaseMigration {
         }
     }
 
-    private static String required(String name) {
-        var value = System.getenv(name);
+    private static String required(String name, String value) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException("Set " + name + " for the migration database.");
         return value;
     }

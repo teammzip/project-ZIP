@@ -4,6 +4,8 @@
 
 ## 일정 저장과 반복 기념일
 
+일정과 메모가 사용하는 공통 목록 엔진은 동시 조회를 차례로 적용하고, 그 사이의 저장·삭제가 끝나면 오래된 응답을 다시 확인합니다. `304` 전송 절감은 메모 목록에 적용됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
+
 커뮤니티의 [행정구역·동네 인증 경로](community-operations.md#행정구역주변-동네동네-인증-응답-dto)와 달력에서 사용하는 일정·배출표 경로는 공용 OpenAPI의 서로 다른 절에 정의합니다. 고정 지출 삭제와 연결 메모 처리는 [월별 청구 경로](fixed-expenses.md#삭제-후-월별-캐시-갱신)에 정의합니다. [일정 OpenAPI](../../backend/openapi.yaml#L444)
 
 - 완료 표시는 일반 수정 `PATCH /api/events/{id}`의 `done`으로 저장합니다. 완료로 바뀔 때만 `done_at`을 적고, 해제하면 지웁니다. 화면이 쓰지 않던 완료 전용 `PATCH /api/events/{id}/done`은 2026-11-28에 지웠습니다. [일정 API](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [완료 표시 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
@@ -41,6 +43,10 @@
 2026-12-04 적용. 분류 목록은 DB에서 회원의 기본 프리셋의 분류 ID와 제목만 읽고, 한 번 순회해 분류별 `items`를 묶습니다. 기본 항목은 저장된 순서와 ID 순서로 넣고, 해당 항목이 없는 분류에는 `[]`를 보냅니다. 분류 목록은 기존 저장 순서를 따르고 미분류는 마지막에 표시합니다. 직접 만든 프리셋 목록은 DB에서 해당 유형만 골라 분류 이름과 함께 읽고, 분류 ID·저장 순서·ID 순으로 반환합니다. [저장소 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [응답 조립](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
 
 새 분류는 INSERT에서 받은 문자열 ID와 저장한 이름, 기본 아이콘 `🏷️`, `system: false`, `items: []`로 바로 응답합니다. 초기 기본값 준비와 중복 이름 확인은 등록 경로에서 처리합니다. 회원 초기화가 필요 없는 등록에서는 전체 목록을 다시 조립하기 위해 실행되던 SQL 4회가 줄어듭니다. [분류 등록 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [조회·등록 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
+
+2026-12-05부터 두 목록은 읽기 전용 트랜잭션에서 회원의 분류가 있는지 확인합니다. 분류가 이미 있으면 같은 트랜잭션에서 목록을 읽어 반환합니다. 이 경로에서 목록당 회원 행 잠금 쿼리 1회가 줄어듭니다. 분류의 이름을 바꾸거나 기본 분류를 삭제한 회원에게는 저장된 상태의 목록을 반환합니다. [목록 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [분류 존재 확인](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java)
+
+분류가 하나도 없으면 사전 조회를 마치고 별도 트랜잭션에서 회원 행을 잠급니다. 잠금 뒤 분류가 있는지 다시 읽어, 기다리는 동안 다른 요청이 준비했다면 그 데이터를 사용합니다. MySQL의 기본 `REPEATABLE READ`에서 잠금 전 스냅샷을 재사용하면 방금 커밋된 값이 보이지 않을 수 있어 두 트랜잭션을 분리합니다. 최초 조회에는 사전 확인이 한 번 추가됩니다. 일정·분류·프리셋 등록은 같은 회원 잠금 아래 기존 개수 제한과 중복 처리 규칙을 적용합니다. [초기화 코드](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [MySQL 동시 조회 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 ## 알림 생성과 읽음 상태
 
@@ -84,7 +90,7 @@
 
 | 종류 | 생성 시점과 표시 |
 | --- | --- |
-| 일정·기념일 | 알림 목록 조회 시 오늘부터 3일 뒤까지 갱신합니다. 2026-12-02부터 먼저 잠그지 않고 비교만 해서 바꿀 것이 없으면 쓰지 않습니다([조회 부하 줄이기](#알림-목록-조회-부하-줄이기)). 일정이 바뀌거나 완료되면 관련 미확인 알림을 갱신하거나 정리합니다. 반복 기념일은 발생 날짜별로 구분합니다. [일정 알림](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java) |
+| 일정·기념일 | 알림 목록 조회에서 오늘부터 3일 뒤까지의 알림을 준비합니다. 최근 비교를 재사용하며, 일정이 바뀌거나 완료되면 다음 조회에서 관련 미확인 알림을 갱신하거나 정리합니다. 반복 기념일은 발생 날짜별로 구분합니다. [조회 부하 줄이기](#알림-목록-조회-부하-줄이기) |
 | 월세·배출일 | [월세 알림](fixed-expenses.md#월세-알림). 배출일 알림은 2026-11-28에 없앴습니다([배출일 알림](trash-schedules.md#배출일-알림)). 배출표 조회는 내 집 주소로 시·군·구를 먼저 찾고 회원 주소를 다음으로 확인합니다. 가입 시 주소 입력은 선택입니다. 두 주소 모두 시·군·구를 확인할 수 없으면 배출표 화면에 주소 안내를 표시합니다. [회원가입 주소 계약](../../frontend/API.md#회원가입) · [회원 주소 변경 계약](../../frontend/API.md#회원-주소-변경) · [배출표 조회와 안내](trash-schedules.md) |
 
 일정 화면에서 펼쳐 보는 배출표와 배출 정보가 비었을 때의 응답은 [배출표 응답 DTO](trash-schedules.md#배출표-응답-dto)에서 확인할 수 있습니다.
@@ -97,12 +103,11 @@
 
 ### 알림 목록 조회 부하 줄이기
 
-화면은 `GET /api/notifications`를 1분마다 부릅니다. 2026-12-01까지는 부를 때마다 회원 행을 잠그고 일정 알림을 맞춘 뒤 월세 알림 정리 UPDATE를 했습니다. 2026-12-02부터는 다음과 같습니다. [알림 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) · [일정 알림](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java)
+화면은 `GET /api/notifications`를 1분마다 부릅니다. 2026-12-02에는 조회마다 회원을 잠그던 방식에서, 비교 결과 저장할 변경이 있을 때만 잠그는 방식으로 바꿨습니다. 잠금은 새 트랜잭션의 첫 조회에서 얻고 일정과 기존 알림을 다시 비교합니다. MySQL `REPEATABLE READ`에서 먼저 완료한 다른 요청의 결과를 반영해 중복을 막기 위해서입니다. [알림 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) · [일정 알림](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java)
 
-- 일정 알림은 먼저 잠그지 않고 알림 설정 · 3일 안 일정 · 기존 일정 알림을 읽어 만들 것 · 고칠 것 · 지울 것을 계산합니다. 하나도 없으면 쓰지 않고 끝냅니다. 있으면 새 트랜잭션에서 회원 행을 먼저 잠그고 다시 계산해 저장하므로 동시 요청이 같은 알림을 두 번 만들지 않습니다(MySQL REPEATABLE READ에서 잠금이 첫 조회여야 앞 요청이 만든 행을 봄). 그래서 목록 메서드는 트랜잭션 밖이고, 목록과 안 읽은 수는 그 뒤 같은 읽기 전용 트랜잭션에서 읽습니다.
-- 메모리 표시(회원별 "오늘 이미 맞춤")로 읽기까지 건너뛰는 방법은 쓰지 않았습니다. 일정 · 알림 설정이 바뀌는 모든 경로에서 표시를 지워야 하고, 서버가 여러 대이거나 DB를 직접 고치면 틀어지기 때문입니다. 남은 비용은 회원별 인덱스 조회 세 번입니다.
-- 낸 달 · 기록이 없어진 달의 월세 알림 정리는 목록 조회에서 빼고 월세 납부 처리(`PUT /api/bills/monthly/rent:…/payment`, 납부로 바꿀 때)와 내 집 정보 저장(`PUT /api/me/home-info`) 때 같은 트랜잭션에서 합니다. 월세 기록이 바뀌는 곳은 이 두 경로뿐입니다(`rent_payments`의 UPDATE · DELETE 확인). [월세 알림](fixed-expenses.md#월세-알림)
-- 검증: 기존 일정 알림 테스트(직접 DB를 바꾼 뒤의 갱신 · 삭제 포함)가 그대로 통과하고, 월세 정리 테스트는 납부 API를 거치도록 바꿨습니다. [일정 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java)
+- 2026-12-05부터 서버는 회원별 최근 비교 시각과 한국 날짜, 일정 알림의 사용 여부를 메모리에 기록합니다. 같은 날에 설정이 같고 최근 비교 후 5분이 지나지 않았으면 일정과 기존 일정 알림의 비교를 건너뜁니다. 일정 알림을 켠 회원은 이 경로에서 계획용 조회가 3회에서 설정 확인 1회로 줄어듭니다. 목록과 안 읽은 수는 현재 시각으로 같은 읽기 전용 트랜잭션에서 조회해 예약 알림의 표시와 읽음·삭제를 반영합니다. [동기화 코드](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java) · [목록·미읽음 수](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java)
+- 일정의 등록·수정·완료·삭제 트랜잭션이 커밋되면 해당 회원의 기록을 지웁니다. 날짜가 바뀌거나 전체 스위치와 일정 종류 스위치의 조합 결과가 달라지면 다음 조회에서 비교합니다. 캐시는 서버당 최대 10,000명의 확인 상태를 보관합니다. DB에서 일정을 직접 수정하거나 여러 서버가 같은 DB를 쓸 경우, 변경 신호를 받지 못한 서버는 기존 확인 시각에서 5분이 지난 뒤의 첫 요청에 재확인합니다. [일정 저장 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [알림 회귀 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java)
+- 낸 달 · 기록이 없어진 달의 월세 알림 정리는 목록 조회에서 빼고 월세 납부 처리([월별 납부 요청](fixed-expenses.md#납부해지-요청-dto)의 `paid: true`)와 내 집 정보 저장(`PUT /api/me/home-info`) 때 같은 트랜잭션에서 합니다. 월세 기록이 바뀌는 곳은 이 두 경로뿐입니다(`rent_payments`의 UPDATE · DELETE 확인). [월세 알림](fixed-expenses.md#월세-알림)
 
 월세 알림에서 가계부로 이동하면 고정 지출 화면이 현재 기록을 조회합니다. 이 화면의 자동 등록 호출 조건은 [월별 고정 지출 재조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기), 알림 생성 조건은 [월세 알림](fixed-expenses.md#월세-알림)을 따릅니다.
 

@@ -1,6 +1,5 @@
 package com.zip.backend.bills;
 
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -41,13 +40,15 @@ public class BillController {
     }
     @PutMapping("/monthly/{id}/payment")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void payment(@AuthenticationPrincipal Jwt jwt,@PathVariable String id,@RequestParam String month,@RequestParam String timeZone,@RequestBody Map<String,Object> body) {
-        settlement.payment(user(jwt),session(jwt),id,month,timeZone,body);
+    public void payment(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestParam String month,
+                        @RequestParam String timeZone, @RequestBody BillSettlementRequest.Payment body) {
+        settlement.payment(user(jwt), session(jwt), id, month, timeZone, body.validatedPaid());
     }
     @PostMapping("/monthly/{id}/termination")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void terminate(@AuthenticationPrincipal Jwt jwt,@PathVariable String id,@RequestParam String timeZone,@RequestBody Map<String,Object> body) {
-        settlement.terminate(user(jwt),session(jwt),BillInput.id(id),timeZone,body);
+    public void terminate(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestParam String timeZone,
+                          @RequestBody BillSettlementRequest.Termination body) {
+        settlement.terminate(user(jwt), session(jwt), BillInput.id(id), timeZone, body.validatedEffectiveDate());
     }
     @DeleteMapping("/monthly/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

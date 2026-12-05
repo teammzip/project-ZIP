@@ -8,6 +8,7 @@
 | POST `/api/auth/refresh` | 쿠키 및 JWT의 세션 ID 검증, 재발급 토큰 교체, 새 액세스 토큰 반환 |
 | GET `/api/auth/me` | 로그인 회원 조회, 문자열 ID, 약관 동의 시각 |
 | PATCH `/api/auth/me` | 닉네임·소개·캐릭터·배경색·프로필 사진 연결, 변경된 User 반환 |
+| GET · PATCH `/api/me/profile-info` | 본인의 아이디·이메일·닉네임·생년월일 조회 및 닉네임·생년월일 수정. 저장 입력은 [개인 정보 요청 DTO](../wiki/topics/application.md#내-개인-정보-수정-요청-dto)에서 검증 |
 | POST `/api/files` | 프로필용 JPEG/PNG 단일 파일·2MB 이하 업로드, 파일 메타데이터 반환 |
 | GET `/api/files/content/{key}` | 연결된 프로필 사진 · 보이는 글의 첨부 사진 공개 조회, 연결 전 업로드는 소유자만 조회 |
 | POST `/api/auth/logout` | 현재 DB 세션 해제, 해당 토큰 즉시 차단 |
@@ -187,7 +188,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 | API | 현재 동작 |
 |---|---|
-| GET `/api/admin/stats` | 회원 · 정지 중 · 정지 누적 · 경고 누적 · 보이는 글 · 댓글 수 (관리자 제외) |
+| GET `/api/admin/stats` | `ModerationResponse.Stats`로 전체 회원 수(관리자 제외), 현재 정지 회원 수, 누적 정지·경고 건수, `VISIBLE` 게시글·댓글 수를 반환 |
 | GET `/api/admin/members` | 0부터 50명씩. 닉네임·아이디 검색, 상태(`ACTIVE`, `SUSPENDED`, `TEMPORARY`, `PERMANENT`), 누적 제재 횟수, 정렬을 페이지에 적용 |
 | POST `/api/admin/members/lookup` | 게시글·신고 작성자 표시용. 닉네임 최대 100개를 받아 일치하는 일반 회원의 응답 배열을 반환 |
 | GET `/api/admin/members/{id}/sanctions` | 조치 이력 (최근 것부터, 처리 운영자 · 해제 사유 포함) |
@@ -200,7 +201,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 - 정지 중 로그인은 403 `SUSPENDED` + "이용이 정지된 계정이에요. (11월 20일 18:00 해제) 사유: …" 처럼 해제 시각 · 사유를 알려요. 이미 로그인한 토큰도 다음 요청부터 403 이고, 프론트는 안내 후 로그아웃해요.
 - 정지가 끝나거나 해제되면 다음 로그인 · 요청 때 `users.status` 를 ACTIVE 로 되돌려요. 조치 기록 없이 직접 SUSPENDED 로 둔 계정은 그대로 막아요.
 - 정지 시작 시각은 초 단위로 내림해서 저장해요 (MySQL DATETIME 이 초 아래를 반올림해 "아직 시작 전"으로 보이는 것을 막음).
-- **검증**: H2의 `ModerationIntegrationTests` 10개에서 1,001번째 회원, 기간·영구 정지 필터, 작성자 조회 권한, 경고·정지·해제를 확인했습니다. 기존 제재 적용은 격리 MySQL에서도 검증했습니다.
+- **검증**: H2의 `ModerationIntegrationTests` 11개에서 통계 응답, 1,001번째 회원, 기간·영구 정지 필터, 작성자 조회 권한, 경고·정지·해제를 확인했습니다. 기존 제재 적용은 격리 MySQL에서도 검증했습니다.
 
 ## 일정
 
@@ -298,7 +299,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 | API | 현재 동작 |
 |---|---|
-| GET `/api/memos?q=` | 내 메모: 고정 먼저, 그다음 최근 수정 순. `q` 는 제목 · 글에서 찾아요 |
+| GET `/api/memos?q=` | 고정 우선·최근 수정 순. `q`는 제목·본문에서 검색하고 현재 목록의 `ETag`를 반환해요. `If-None-Match`가 일치하면 본문 없이 `304`로 응답해요. [조건부 조회](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회) |
 | POST `/api/memos` | `{ title, body, color, pinned, checklist, items }` (전부 선택) → 201. 회원당 1,000개까지 |
 | PATCH `/api/memos/{id}` | 보낸 칸만 바꿈 (`items` 는 통째로). 남의 메모 · 없는 메모 404 |
 | DELETE `/api/memos/{id}` | 204 |

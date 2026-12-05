@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -51,6 +52,47 @@ class MemoIntegrationTests {
 
     private String create(String token, String body) throws Exception {
         return JsonPath.read(call(token, post("/api/memos"), body).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private String tag(ResultActions response) throws Exception {
+        return response.andExpect(status().isOk()).andExpect(header().exists(HttpHeaders.ETAG))
+            .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+    }
+
+    private MockHttpServletRequestBuilder ifUnchanged(String tag) {
+        return get("/api/memos").header(HttpHeaders.IF_NONE_MATCH, tag);
+    }
+
+    @Test void unchangedListReturnsNoBodyButLegacyClientsStillReceiveMemos() throws Exception {
+        var body = "메모".repeat(2_000);
+        create(me, "{\"body\":\"" + body + "\",\"checklist\":true,\"items\":[{\"text\":\"확인\",\"done\":false}]}");
+        String tag = tag(call(me, get("/api/memos"), null).andExpect(jsonPath("$[0].body").value(body)));
+        call(me, ifUnchanged(tag), null).andExpect(status().isNotModified()).andExpect(content().string(""))
+            .andExpect(header().string(HttpHeaders.ETAG, tag)).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+        call(me, get("/api/memos"), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].items[0].text").value("확인"));
+        call(me, ifUnchanged(tag).param("q", "없는 검색어"), null).andExpect(status().isOk()).andExpect(content().json("[]"));
+        call(null, ifUnchanged(tag), null).andExpect(status().isUnauthorized());
+    }
+
+    @Test void contentTagTracksSameSecondEditsFolderDeletionAndAnotherMembersAccess() throws Exception {
+        String folder = JsonPath.read(call(me, post("/api/memo-folders"), "{\"name\":\"생활\"}")
+            .andReturn().getResponse().getContentAsString(), "$.id");
+        String id = create(me, "{\"body\":\"처음\",\"folderId\":\"" + folder + "\"}");
+        String before = tag(call(me, get("/api/memos"), null));
+        var originalTimestamp = jdbc.queryForObject("SELECT updated_at FROM memos WHERE id = ?", Timestamp.class, id);
+
+        call(me, patch("/api/memos/{id}", id), "{\"body\":\"수정\",\"items\":[{\"text\":\"수정한 항목\",\"done\":true}]}")
+            .andExpect(status().isOk());
+        jdbc.update("UPDATE memos SET updated_at = ? WHERE id = ?", originalTimestamp, id);
+        String edited = tag(call(me, ifUnchanged(before), null).andExpect(jsonPath("$[0].body").value("수정"))
+            .andExpect(jsonPath("$[0].items[0].done").value(true)));
+
+        call(me, delete("/api/memo-folders/{id}", folder), null).andExpect(status().isNoContent());
+        String moved = tag(call(me, ifUnchanged(edited), null).andExpect(jsonPath("$[0].folderId").isEmpty()));
+        call(me, delete("/api/memos/{id}", id), null).andExpect(status().isNoContent());
+        String empty = tag(call(me, ifUnchanged(moved), null).andExpect(content().json("[]")));
+        call(other, ifUnchanged(empty), null).andExpect(status().isOk()).andExpect(content().json("[]"));
+        call(me, ifUnchanged(empty), null).andExpect(status().isNotModified());
     }
 
     @Test void foldersPreserveMemosAndLedgerLinksAndEnforceOwnership() throws Exception {

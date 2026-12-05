@@ -4,6 +4,8 @@
 
 ## 동네 글과 조회 집계
 
+공용 API 문서에서 조건부 응답을 추가한 경로는 `GET /api/memos`입니다. 글·댓글·검색 응답은 기존 계약을 사용합니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
+
 - 2026-11-28부터 서버 모드 "주변 동네" 탭에 **다른 동네 둘러보기**가 있습니다. 안내 줄 끝의 "다른 동네 둘러보기 ›"를 누르면 검색창과 같은 연회색 칸이 열리고, 시·도와 시·군·구를 고르면 아래 글 목록이 **그 동네 글**로 바뀌고(`GET /api/posts?regionId=`), 맞닿은 지역은 칩으로 보여 줍니다(`GET /api/regions`, `GET /api/regions/{id}/neighbors`). 칩을 누르면 그 동네 글로 넘어갑니다. 둘러보는 동안 제목·안내 줄·검색창이 그 동네 이름으로 바뀌고, "내 동네로 ›"나 ✕, 다른 탭을 누르면 내 동네 기준으로 돌아갑니다. 이사 후보지를 둘러보는 용도라 내 주소와 글 쓰는 동네는 바꾸지 않습니다. 서버의 `regionId`는 scope 생략 시 here(그 동네만), near면 그 동네 + 이웃이고, `scope=all`과 함께면 400, 없는 동네면 404입니다([둘러보기 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)). 처음에는 변경안대로 이웃 이름만 보여 줬다가, 같은 날 그 동네 글까지 보이게 바꿨습니다. 다른 시·도의 이웃에는 시·도 이름을 붙여 같은 이름(중구 등)을 구분합니다. [다른 동네 둘러보기](../../frontend/src/features/community/components/NeighborExplorer.tsx) · [검증](../../frontend/tests/community-neighbor-explorer.test.mjs)
 
 - `here`는 회원의 동네, `near`는 내 동네와 전국 이웃 목록, `all`은 전체의 공개 글을 보여 줍니다. 주변 동네 탭의 `GET /api/posts/neighbors`와 주변 글 필터는 같은 지역 관계를 사용합니다. 같은 관계는 로그인 없이 `GET /api/regions/{id}/neighbors`로도 볼 수 있습니다. 서버 없이 쓰는 모의 모드도 같은 전국 이웃 목록을 씁니다(스크립트가 DB 이웃 데이터와 함께 만드는 [프론트 이웃 목록](../../frontend/src/features/community/data/neighbors.ts), [모의 데이터](../../frontend/src/features/community/data/seed.ts)에서 다시 내보냄, 2026-11-24 이전에는 서울 4개 구 예시뿐). 글쓰기·댓글·공감 추가에는 30일 이내의 동네 인증이 필요합니다. 인증 유효기간 계산은 [공통 회원 응답](application.md#회원-응답-조회-최적화)과 공유합니다. [커뮤니티 API](../../backend/src/main/java/com/zip/backend/community/CommunityController.java) · [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java) · [전국 이웃 데이터](database.md#전국-데이터)
@@ -210,15 +212,66 @@ Windows에서 기존 비교와 같은 환경을 준비한 뒤 `node db/tests/com
 
 마지막 MySQL 변경 응답 후 색인 전송을 1.2초 보류하고, 전송 뒤에는 주기 갱신을 사용했습니다. 다섯 번의 반복에서 MySQL은 첫 확인 요청부터 등록·제목 수정·동네 이동을 모두 검색했습니다. Nori가 처음 반환한 시간의 중앙값은 각각 1.95초·1.94초·1.82초였습니다. 이 시간에는 의도적으로 넣은 지연이 포함됩니다. 동네 이동은 격리 DB에서 지역값을 변경했고, 숨김·삭제는 실제 신고 처리·글 삭제 API를 사용했습니다. [변경별 확인 시간](../../db/tests/community-search/nori-mixed-results-v1.json)
 
-수정 전 `도토리 출입증`으로 검색하면 다섯 번 모두 예전 색인 후보가 선택돼 수정된 `단풍 출입증` 글이 반환됐습니다. 색인 갱신 후에는 수정 전 검색어에서 빠졌습니다. 현재 동네·카테고리·공개 상태는 MySQL 재조회로 검증하지만, 후보의 본문·제목 버전까지 비교하는 경로는 아직 필요합니다. 혼합 부하·지연·장애 검증을 포함한 검색 API 2,671건에서 지역 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건입니다. [실험용 후보 재조회](../../db/tests/community-search/engine-comparison-repository.java.txt) · [지연·범위 근거](../../db/tests/community-search/nori-mixed-results-v1.json)
+수정 전 `도토리 출입증`으로 검색하면 다섯 번 모두 예전 색인 후보가 선택돼 수정된 `단풍 출입증` 글이 반환됐습니다. 색인 갱신 후에는 수정 전 검색어에서 빠졌습니다. 당시 MySQL 재조회 조건은 동네·카테고리·공개 상태였으며 제목·본문의 버전 비교는 [후속 실험](#보완-nori-게시글-버전과-색인-작업자-재시작)에서 다룹니다. 혼합 부하·지연·장애 검증을 포함한 검색 API 2,671건에서 지역 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건입니다. [지연·범위 근거](../../db/tests/community-search/nori-mixed-results-v1.json)
 
 #### 장애 시 MySQL 대체와 복구
 
 로컬 프록시에서 HTTP 503, 연결 재설정, 헤더 전 대기, 본문 전송 중 대기, 일부 샤드 실패, 다음 후보 배치에서의 대기의 여섯 조건을 주입했습니다. 24건 모두 HTTP 200으로 해당 MySQL 페이지 전체와 같은 응답을 반환했습니다. 타임아웃 조건의 최장 API 응답은 363.18ms였습니다. 첫 후보 64건에 공개 글 5건과 숨김 글 59건을 섞어도 다음 배치 장애 시 현재 MySQL에서 전체 페이지를 다시 읽어 20건·1건·0건과 `hasNext`를 올바르게 반환했습니다. Nori 표현 확장으로만 찾던 사례 한 개는 MySQL 대체 중 결과가 없었고, 연결 복구 직후 다시 반환됐습니다. [장애별 시간·페이지·대체 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
 
-색인 쓰기에 503을 두 번 주입한 동안 격리 작업자가 신규 등록, 같은 글의 최종 수정, 삭제를 보관했습니다. 재시도 후 신규·최종 수정 글이 검색됐고 이전 버전은 검색되지 않았으며 삭제된 색인 문서는 404였습니다. 이 결과는 실행 중인 실험용 메모리 대기열이 재시도한 범위입니다. 프로세스 재기동 뒤에도 남는 변경 기록, 운영과 유사한 지속 장애 부하에서의 MySQL 대체 용량, 등록 응답 지연, 수정 전 색인 후보 제어를 확인할 때까지 운영 검색은 MySQL 관련도순을 유지하는 편이 적합합니다. [재시도 검증 코드](../../db/tests/community-search/run-nori-mixed.cjs) · [복구 결과](../../db/tests/community-search/nori-mixed-results-v1.json)
+색인 쓰기에 503을 두 번 주입한 동안 격리 작업자가 신규 등록, 같은 글의 최종 수정, 삭제를 보관했습니다. 재시도 후 신규·최종 수정 글이 검색됐고 이전 버전은 검색되지 않았으며 삭제된 색인 문서는 404였습니다. 이 결과는 실행 중인 실험용 메모리 대기열이 재시도한 범위입니다. [재시도 검증 코드](../../db/tests/community-search/run-nori-mixed.cjs) · [복구 결과](../../db/tests/community-search/nori-mixed-results-v1.json) · [버전 확인과 작업자 재시작 후속 검증](#보완-nori-게시글-버전과-색인-작업자-재시작)
 
 기존 `--nori-refinement` 평가도 다시 실행해 고정 검색어 31개의 반환 ID·순서·점수와 공개 범위·페이지 결과가 기존 기록과 동일함을 확인했습니다. [기존 평가 결과](../../db/tests/community-search/nori-refinement-results-v1.json)
+
+### 보완 Nori 게시글 버전과 색인 작업자 재시작
+
+격리 시제품에서 게시글 등록, 제목·본문·동네·카테고리·공개 상태 변경, 글 삭제와 계정 탈퇴에 따른 연쇄 삭제를 MySQL 변경 대기열 `search_index_outbox`에 같은 트랜잭션으로 기록합니다. 게시글별 현재 버전과 처리한 버전을 보관하고 검색에 쓰이지 않는 조회수·좋아요·댓글 수 변경은 버전을 올리지 않습니다. Elasticsearch 후보는 MySQL의 현재 글 ID·버전과 모두 일치할 때 페이지에 반영합니다. 색인이 늦으면 수정 전 검색에서 즉시 빠지고, 수정된 글은 새 색인이 검색 가능해진 뒤 반환됩니다. [실험용 트리거와 대기열](../../db/tests/community-search/nori-index-outbox.sql) · [검색 후보 버전 검증](../../db/tests/community-search/engine-comparison-repository.java.txt)
+
+별도 색인 작업자는 대기열과 현재 게시글을 한 SQL 문장으로 읽고, Elasticsearch에 외부 버전으로 전송합니다. 숨김·삭제된 글은 본문과 제목을 빼고 ID와 검색 제외 표시를 같은 문서에 남겨 예전 버전의 재전송을 차단합니다. MySQL 대기열은 전송한 버전이 여전히 현재 버전일 때만 완료 처리합니다. [색인 작업자](../../db/tests/community-search/nori-index-worker.cjs) · [Elasticsearch Bulk API의 외부 버전](https://www.elastic.co/docs/api/elasticsearch/operation/operation-bulk)
+
+2026-12-05 · `7ab2b17` 기준 Windows 단일 호스트의 Spring API, MySQL 9.6.0, Elasticsearch·Nori 9.5.7로 확인했습니다. 기존 글 160건을 새 대기열을 거쳐 색인했고, 고정 검색어 31개의 반환 ID와 순서가 기존 보완 Nori와 일치했습니다. 수정 전 제목 `도토리 출입증`이 색인 버전 1에서 직접 검색되는 동안 MySQL 버전 2를 읽는 API는 그 글을 제외했습니다. 수정 전 본문도 제외됐으며 갱신 후 새 제목·본문으로 검색됐습니다. 조회수 증가에서 버전은 그대로였고, 글 변경을 롤백하면 버전 증가도 취소됐습니다. [검색과 트랜잭션 결과](../../db/tests/community-search/nori-durable-results-v1.json)
+
+색인 쓰기 HTTP 503으로 미완료 7건을 남긴 뒤, Elasticsearch가 그 작업들을 받은 직후 MySQL에 완료 표시를 남기기 전에 작업자 프로세스를 강제 종료했습니다. 새 프로세스가 7건을 다시 읽었고 Elasticsearch의 버전 충돌 7건을 이미 반영된 작업으로 처리해 대기열을 비웠습니다. 예전 이벤트 4건의 늦은 전송도 거절됐습니다. 작업자가 처리 완료를 기록하기 직전에 더 새 수정이 커밋된 사례에서는 이전 버전의 완료 처리가 0건이었고 다음 처리에서 최종 버전이 반영됐습니다. [재시작과 순서 뒤바뀜 결과](../../db/tests/community-search/nori-durable-results-v1.json) · [계정 탈퇴 처리](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L230)
+
+색인 지연과 재시도 검증에서 이동 전 동네·카테고리의 글, 숨김·삭제·탈퇴 회원 글이 반환되지 않았습니다. 첫 후보 64건을 수정 전 버전으로 만들어도 유효한 글 21건을 `20건 → 1건 → 0건`으로 반환했습니다. 이 실험은 격리 작업자의 재시작 범위를 다룹니다. 버전 확인과 대기열을 켠 성능은 후속 혼합 부하에서 확인했습니다. 재실행은 기존 Windows 환경에서 `node db/tests/community-search/compare-engines.cjs --nori-durable`로 합니다. [통합 검증 코드](../../db/tests/community-search/run-nori-durable.cjs) · [페이지와 재시작 결과](../../db/tests/community-search/nori-durable-results-v1.json) · [후속 혼합 부하](#재시작-복구를-포함한-nori-혼합-부하-비교)
+
+### 재시작 복구를 포함한 Nori 혼합 부하 비교
+
+2026-12-05 · `c97a2f4` 작업 트리의 Windows 단일 호스트에서 격리 Spring API, MySQL 9.6.0, Elasticsearch·Nori 9.5.7을 사용했습니다. 두 방식은 합성 게시글 10,160건, 검색 작업자 4명과 쓰기 작업자 1명, 같은 검색어·범위·페이지·쓰기 일정으로 비교했습니다. 4라운드에서 실행 순서를 교차해 각 방식에 검색 2,304건과 등록·수정·삭제 각 96건을 보냈습니다. 현행 MySQL 측정에서는 색인 트리거와 작업자를 껐고, 보완 Nori 측정에서는 게시글 버전 확인과 영속 대기열을 사용했습니다. 각 작업자는 응답을 받은 뒤 다음 요청을 보냈습니다. 총 요청 수와 동시성은 두 방식이 같고, 초당 요청 도착률은 응답 시간에 따라 달라집니다. [기존 시나리오](../../db/tests/community-search/nori-mixed-workload-v1.json) · [추가로 고정한 조건](../../db/tests/community-search/nori-durable-mixed-workload-v1.json)
+
+| 정상 혼합 부하의 API 시간 | 현행 MySQL 관련도순 | 재시작 복구를 적용한 보완 Nori |
+| --- | ---: | ---: |
+| 검색 p95 | 146.81 ms | 45.78 ms |
+| 검색 p99 | 182.28 ms | 57.13 ms |
+| 쓰기와 겹친 검색 p95 | 148.67 ms | 48.10 ms |
+| 등록 p95 | 31.33 ms | 26.79 ms |
+| 수정 p95 | 27.67 ms | 25.28 ms |
+| 삭제 p95 | 19.01 ms | 17.27 ms |
+
+검색 p95는 68.8% 낮았고, 보완 Nori를 먼저 실행한 회차와 두 번째로 실행한 회차 모두 더 낮았습니다. 고정 검색 중 표현 확장 2개와 내 동네 기호 검색 1개에서는 MySQL의 p95가 낮았습니다. 앞선 실험의 등록 p95 상승은 이번 네 라운드에서 재현되지 않았습니다. 정상 측정에서 검색과 쓰기 요청은 모두 성공했습니다. Nori의 MySQL 대체는 준비 요청 4건, 정상 측정 요청 0건이었습니다. [라운드·검색어별 결과](../../db/tests/community-search/nori-durable-mixed-results-v1.json)
+
+별도 검색 반영 시험에서 각 방식에 등록·수정을 12회씩 수행했습니다. 쓰기 성공 응답 뒤 50ms 간격으로 API를 조회하고 색인의 강제 갱신 없이 처음 발견한 시간을 기록했습니다. MySQL은 모두 첫 조회에서 확인됐고, 보완 Nori의 제목 검색 중앙값은 등록 1.49초, 수정 1.54초였습니다. 본문도 각각 1.49초와 1.54초였습니다. 이 시험에서 수정 전 제목과 본문으로 수정된 글이 반환된 사례는 없었습니다. [검색 반영 시간](../../db/tests/community-search/nori-durable-mixed-results-v1.json)
+
+장애 시험 두 회차에 검색 타임아웃과 색인 쓰기 HTTP 503을 21.75~22.90초 동안 함께 주입했습니다. 보완 Nori의 부하 검색 384건 모두 MySQL 대체로 성공했고, 대조 검색 18건은 MySQL과 페이지 응답 전체가 일치했습니다. 같은 요청 패턴에서 검색 p95는 MySQL 직접 조회 102.10ms, 장애 경유 대체 437.99ms였습니다. 검색 연결만 먼저 복구해 오래된 색인에서 이동 전 동네의 글, 숨김·삭제 글, 수정 전 제목·본문에 해당하는 글이 반환되지 않는 것을 확인했습니다. 두 경로를 복구한 뒤 각 회차에서 재시작한 작업자가 미처리 15건을 0건으로 줄였고, 새 글·수정 글·이동한 글이 약 1.14~1.53초 안에 다시 검색됐습니다. 준비·성능·장애·복구를 합한 검색 6,608건에서 지역 범위·카테고리·공개 상태 위반은 0건이었습니다. [장애·복구와 최종 상태](../../db/tests/community-search/nori-durable-mixed-results-v1.json)
+
+응답을 기다리지 않는 요청률에서의 대체 용량은 후속 지속 장애 시험에서 확인합니다. 기존 Windows 환경에서 `node db/tests/community-search/compare-engines.cjs --nori-durable-mixed`로 재실행합니다. [혼합 부하 실행기](../../db/tests/community-search/compare-engines.cjs) · [재시작·검색 반영 시험 코드](../../db/tests/community-search/run-nori-durable-mixed.cjs) · [지속 장애 시험](#고정-요청률에서-지속-장애와-mysql-대체-용량)
+
+### 고정 요청률에서 지속 장애와 MySQL 대체 용량
+
+2026-12-05 확인 기준 프로젝트는 운영 시작 전이어서 실제 피크 요청률을 확보할 수 없었습니다. 합성 게시글 10,160건을 기준으로 검색 초당 20·40·60건, 등록·수정·삭제 각각 초당 1·2·3건의 세 구간을 미리 고정했습니다. 각 구간을 60초씩 실행해 MySQL 직접 처리와 보완 Nori의 장애 대체를 비교합니다. 새 요청은 이전 응답과 관계없이 예정 시각에 보냅니다. 비교 시간은 예정 시각부터 API 응답까지이며, 시험 기준은 검색 p95 500ms, 각 쓰기 p95 1,000ms, 누락·오류 0건입니다. 클라이언트 자체의 발송 지연 p95도 50ms 이내인지 확인합니다. [고정 요청률과 판정 기준](../../db/tests/community-search/nori-outage-capacity-workload-v1.json) · [출시 성능 기준 제안](project-status.md#요구사항-충족도와-출시-기준)
+
+Elasticsearch 검색에 응답 전 타임아웃, 색인 쓰기에 HTTP 503을 함께 주입합니다. 세 구간 뒤 검색 연결만 5초 먼저 열어 오래된 색인 후보를 검사하고, 마지막 구간의 요청률을 유지한 채 두 연결을 복구해 45초간 추가 측정합니다. Hikari 연결 대기·시간 초과와 색인 대기열은 5초 간격으로 수집합니다. 이 시험은 Windows 단일 호스트의 격리 Spring API, MySQL 9.6.0, Elasticsearch·Nori 9.5.7에서 실행합니다. [실행기와 안전 검사](../../db/tests/community-search/run-nori-outage-capacity.cjs)
+
+| 검색/초 | 등록·수정·삭제 각각/초 | MySQL 직접 검색 p95 | 장애 중 검색 p95 | 장애 중 검색 p99 |
+| ---: | ---: | ---: | ---: | ---: |
+| 20 | 1 | 120.84ms | 438.20ms | 468.01ms |
+| 40 | 2 | 113.47ms | 461.46ms | 492.92ms |
+| 60 | 3 | 146.84ms | 456.90ms | 471.42ms |
+
+`c97a2f4` 작업 트리의 180.23초 연속 장애에서 부하 검색 7,200건과 등록·수정·삭제 각 360건이 모두 성공했습니다. 대체 응답은 7,199건이고, 마지막 구간의 1건은 대체 표시 없이 성공했습니다. 추가 대조 검색 54건은 모두 타임아웃 대체로 기대 글의 포함·제외 조건을 만족했습니다. 최고 요청률에서 장애 중 등록·수정·삭제 p95는 49.86ms, 32.24ms, 25.47ms였습니다. 장애 구간의 Hikari 표본에서 최대 활성 연결은 10개 중 6개였고 연결 대기·타임아웃 증가는 0건이었습니다. 모든 부하 구간이 시험 기준을 충족했으며, 예정 요청의 발송 지연 p95는 구간·요청 유형별 최대 14.71ms였습니다. [요청별 지연과 연결 표본](../../db/tests/community-search/nori-outage-capacity-results-v1.json)
+
+45초 복구 구간에도 검색 초당 60건과 쓰기 초당 9건을 유지했습니다. 복구 직전 확보한 대기 작업 표본 1,092건은 복구 후 11.25초 표본에서 모두 처리됐고, 새 글·수정 글·이동한 글은 15.10초 검사까지 모두 검색됐습니다. 복구 종료 뒤 전체 대기 작업은 0건이었습니다. 준비·부하·대조 검색 17,972건에서 지역·카테고리·공개 상태 위반은 0건이었으며, 오래된 색인에 대한 대조 검색에서 수정 전 제목·본문이나 이동 전 동네·숨김·삭제 글이 반환되지 않았습니다. [대기열 표본과 공개 범위 결과](../../db/tests/community-search/nori-outage-capacity-results-v1.json)
+
+격리 환경에서 확인한 최고 요청률은 검색 초당 60건과 쓰기 초당 9건입니다. 최고 부하의 장애 구간은 60초였고, 더 높은 부하와 운영 환경에서의 용량은 미측정입니다. 다음 검증은 빈 인덱스의 전체 재구축과 그 도중의 수정·삭제 반영입니다. 운영을 시작한 뒤에는 실제 피크 도착률과 배포 환경에서 지속 장애 용량을 재확인합니다. 기존 Windows 환경에서 `node db/tests/community-search/compare-engines.cjs --nori-outage-capacity`로 재실행합니다. [재실행 코드](../../db/tests/community-search/compare-engines.cjs)
 
 ### 최신순과 제목 일치 우선 정렬 비교
 
@@ -422,7 +475,7 @@ DTO 적용 전후에 H2의 문의·알림 통합 테스트 10개가 통과했습
 
 2026-11-29에 관리자 회원 목록은 `ModerationResponse.MemberPage`로 바꿨습니다. 50명씩 `items`·`hasNext`를 반환하고, 각 회원과 제재 등록·해제 결과는 같은 `Member`를 사용합니다. 문자열 ID·가입 방식과 아이디·가입일·정지 종료 시각이 없을 때의 명시적 `null`을 보존합니다. 검색·정렬·페이지 처리와 제재 저장 경로는 기존 서비스를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [관리자 화면 조회](../../frontend/src/features/moderation/adminModeration.ts)
 
-관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L1814) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
+관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L1798) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
 
 DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35개가 통과했습니다. 소셜 회원과 빈 페이지의 전체 JSON, 제재 이력의 `null`과 관리자·회원 본인별 응답 필드, 관리자 접근 제한을 확인했습니다. [회원 제재 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
@@ -430,7 +483,13 @@ DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35
 
 관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1793)
 
-첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 `/api/admin/stats`로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1812) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 [관리자 요약 통계](#관리자-요약-통계-응답-dto)로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1774) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+
+### 관리자 요약 통계 응답 DTO
+
+2026-12-05 적용. `GET /api/admin/stats`는 관리자에게 `ModerationResponse.Stats`를 반환합니다. 집계 SQL의 열 별칭을 읽어 `members`, `suspended`, `totalBans`, `totalWarns`, `posts`, `comments` 여섯 정수에 연결합니다. 집계 SQL은 한 문장으로 실행하며 결과가 없는 항목의 수는 `0`입니다. [집계 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1746)
+
+회원 수에서 관리자 계정을 제외합니다. 현재 정지는 적용 중인 기간·영구 정지의 회원을 중복 없이 세고, 누적 정지는 만료·해제 기록도 셉니다. 누적 경고는 경고 기록 수입니다. 게시글과 댓글은 각 테이블에서 상태가 `VISIBLE`인 행을 셉니다. 화면은 처리 대기 신고를 신고 목록에서 따로 집계합니다. OpenAPI도 현재 응답의 여섯 필드로 맞췄습니다. [프론트 통계 타입](../../frontend/src/features/moderation/adminModeration.ts#L25) · [관리자 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 공지 응답 DTO
 
@@ -440,6 +499,6 @@ DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과�
 
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
-2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 문장 추가뿐이고, 이 문서의 내용과는 관계없습니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 내용을 포함합니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
 
-2026-12-04 공용 API 문서를 대조했습니다. 커뮤니티와 관리자 응답은 각 전용 경로에서 정의하며, 자동 등록 필요 여부는 [월별 고정 지출 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)의 응답에 추가됐습니다. 고지서 등록 결정을 재시도하는 계약은 [AI 고지서 경로](service-integrations.md#사진-등록-재시도)에 정의합니다. [커뮤니티 API](../../frontend/API.md#7-커뮤니티--첨부--신고-)
+2026-12-04 공용 API 문서를 대조했습니다. 커뮤니티와 관리자 응답은 각 전용 경로에서 정의하며, 가계부의 고정 지출 [자동 등록 여부](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)와 [납부·해지 요청](fixed-expenses.md#납부해지-요청-dto)은 월별 고정 지출 경로에 정의합니다. 고지서 등록 결정을 재시도하는 계약은 [AI 고지서 경로](service-integrations.md#사진-등록-재시도)에 정의합니다. [커뮤니티 API](../../frontend/API.md#7-커뮤니티--첨부--신고-)

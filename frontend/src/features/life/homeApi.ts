@@ -100,10 +100,14 @@ function homeInfoOptions(owner: HomeOwner | null) {
   })
 }
 
-export function useHomeInfo() {
+export function useHomeInfo({ refreshOnOpenAndFocus = false } = {}) {
   const user = useAuthStore((s) => s.user)
   const sessionKey = useAuthStore((s) => s.sessionKey)
-  return useQuery(homeInfoOptions(!isMockApi && user && user.role !== 'ADMIN' && sessionKey ? { id: user.id, sessionKey } : null))
+  const owner = !isMockApi && user && user.role !== 'ADMIN' && sessionKey ? { id: user.id, sessionKey } : null
+  return useQuery({
+    ...homeInfoOptions(owner),
+    ...(refreshOnOpenAndFocus && { refetchOnMount: 'always' as const, refetchOnWindowFocus: 'always' as const }),
+  })
 }
 
 export async function loadHomeInfo({ reset = false } = {}) {

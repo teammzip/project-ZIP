@@ -10,6 +10,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -46,9 +47,13 @@ class BillMonthlyDeleteTests {
         jdbc.update("INSERT INTO memos(user_id,title,body,items,ledger_source,ledger_key) VALUES (?,'이전 달','이전 달 메모','[]','bill',?)", user, id + ":" + previous);
         mvc.perform(put("/api/me/home-memos").header("Authorization", "Bearer " + token).contentType("application/json")
             .content("{\"ids\":[\"" + memoId + "\"]}")).andExpect(status().isOk());
+        String tag = mvc.perform(get("/api/memos").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(header().exists(HttpHeaders.ETAG))
+            .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
         for(int i=0;i<2;i++) mvc.perform(delete("/api/bills/monthly/"+id).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
         mvc.perform(get("/api/bills/monthly").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
-        mvc.perform(get("/api/memos").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+        mvc.perform(get("/api/memos").header("Authorization", "Bearer " + token).header(HttpHeaders.IF_NONE_MATCH, tag))
+            .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].body").value("이전 달 메모"));
         mvc.perform(get("/api/me/home-memos").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
             .andExpect(jsonPath("$.ids").isEmpty());

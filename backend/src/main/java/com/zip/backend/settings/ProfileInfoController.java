@@ -1,21 +1,18 @@
 package com.zip.backend.settings;
 
-import java.util.Map;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.transaction.annotation.Transactional;
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.common.ApiException;
 import java.time.Clock;
-import java.time.LocalDate;
-import java.util.Set;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
 
-/** 로그인한 본인의 등록 정보만 조회한다. */
+/** 로그인한 본인의 개인 정보를 조회하고 수정한다. */
 @RestController
 public class ProfileInfoController {
     private final JdbcTemplate jdbc;
@@ -43,18 +40,13 @@ public class ProfileInfoController {
 
     @PatchMapping("/api/me/profile-info")
     @Transactional
-    public ProfileInfoResponse update(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> input) {
-        if (!input.keySet().equals(Set.of("nickname", "birth"))) throw new ApiException(400, "이름과 생년월일만 수정할 수 있어요.");
-        if (!(input.get("nickname") instanceof String rawName) || !(input.get("birth") instanceof String birth)) throw new ApiException(400, "이름과 생년월일을 확인해 주세요.");
-        String nickname = rawName.strip();
-        int length = nickname.codePointCount(0, nickname.length());
-        if (length < 2 || length > 12) throw new ApiException(400, "닉네임은 2~12자로 입력해 주세요.");
-        LocalDate date = ProfileBirth.parse(birth, clock);
+    public ProfileInfoResponse update(@AuthenticationPrincipal Jwt jwt, @RequestBody ProfileInfoRequest request) {
+        var input = request.validated(clock);
         long id = Long.parseLong(jwt.getSubject());
         auth.lockUser(id);
         if (!auth.sessionActive(Long.parseLong(jwt.getClaimAsString("sid")), id, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
-        jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", nickname, id);
-        ProfileBirth.save(jdbc, id, date);
+        jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", input.nickname(), id);
+        ProfileBirth.save(jdbc, id, input.birthDate());
         return get(jwt);
     }
 }

@@ -1,8 +1,10 @@
 package com.zip.backend.notification;
 
+import com.zip.backend.calendar.CalendarService.EventChanged;
 import com.zip.backend.common.Sql;
 import java.sql.Time;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -17,11 +19,12 @@ import java.util.Locale;
 import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 알림 목록을 볼 때 오늘부터 3일 뒤까지의 일정 알림을 준비해요.
- * 월세와 쓰레기 배출 알림은 각각의 스케줄러가 만들어요.
+ * 월세 알림은 월세 스케줄러가 만들어요.
  * 일정을 지우거나 · 완료하거나 · 날짜를 바꾸면, 아직 안 읽은 그 알림은 지우고(또는 제목 · 내용을 고치고) 새 날짜로 다시 만들어요.
  */
 @Service
@@ -31,12 +34,15 @@ public class LifeNotificationService {
     static final int AHEAD_DAYS = 3;
     static final LocalTime NOTIFY_AT = LocalTime.of(9, 0);
     static final String EVENT = "EVENT";
+    private static final Duration RECHECK_AFTER = Duration.ofMinutes(5);
+    private static final int MAX_CHECKS = 10_000;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN);
 
     private final JdbcTemplate jdbc;
     private final NotificationRepository notifications;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final LinkedHashMap<Long, Check> checks = new LinkedHashMap<>(16, 0.75f, true);
 
     public LifeNotificationService(JdbcTemplate jdbc, NotificationRepository notifications, Clock clock, TransactionTemplate tx) {
         this.jdbc = jdbc;
@@ -56,25 +62,69 @@ public class LifeNotificationService {
         boolean empty() { return stale.isEmpty() && updates.isEmpty() && inserts.isEmpty(); }
     }
 
+    private record Inputs(Instant now, LocalDate today, boolean enabled) {
+        boolean canReuse(Inputs previous) {
+            return previous != null && today.equals(previous.today) && enabled == previous.enabled
+                && !now.isBefore(previous.now) && now.isBefore(previous.now.plus(RECHECK_AFTER));
+        }
+    }
+
+    private static final class Check {
+        Inputs completed;
+    }
+
     /**
-     * 알림 목록을 보기 전에 불러요 (화면이 1분마다 부름). 먼저 잠그지 않고 읽기만 해서 바꿀 것이 없으면 끝내고,
-     * 바꿀 것이 있을 때만 회원 줄을 잠근 새 트랜잭션에서 다시 계산해 저장해요. 같은 회원의 동시 요청은 잠금으로 한 줄로 세워서 두 번 만들지 않아요.
+     * 알림 설정은 조회할 때마다 읽고, 최근에 동기화를 마쳤으면 일정과 기존 일정 알림의 비교를 건너뛰어요.
+     * 바꿀 것이 있을 때는 회원을 잠근 새 트랜잭션에서 다시 계산해 저장해요.
      * 잠금이 트랜잭션의 첫 조회여야 앞 요청이 만든 알림을 봐요 (MySQL REPEATABLE READ) — 그래서 부르는 쪽은 트랜잭션 밖이어야 해요.
      */
     public void sync(long userId) {
-        if (plan(userId).empty()) return;
-        tx.executeWithoutResult(status -> {
+        var inputs = inputs(userId);
+        var check = beginCheck(userId, inputs);
+        if (check == null) return;
+        if (plan(userId, inputs).empty()) {
+            completeCheck(userId, check, inputs, false);
+            return;
+        }
+        var refreshed = tx.execute(status -> {
             jdbc.queryForList(Sql.LOCK_USER, Long.class, userId);
-            apply(userId, plan(userId));
+            var latest = inputs(userId);
+            apply(userId, plan(userId, latest));
+            return latest;
         });
+        completeCheck(userId, check, refreshed, true);
     }
 
-    private Plan plan(long userId) {
+    @TransactionalEventListener
+    synchronized void onEventChanged(EventChanged change) {
+        checks.remove(change.userId());
+    }
+
+    private synchronized Check beginCheck(long userId, Inputs inputs) {
+        var previous = checks.get(userId);
+        if (previous != null && inputs.canReuse(previous.completed)) return null;
+        var check = new Check();
+        checks.put(userId, check);
+        if (checks.size() > MAX_CHECKS) checks.remove(checks.keySet().iterator().next());
+        return check;
+    }
+
+    private synchronized void completeCheck(long userId, Check check, Inputs inputs, boolean reconciliationCommitted) {
+        if (checks.get(userId) == check) check.completed = inputs;
+        // A concurrent check may have read the notifications before this transaction committed.
+        else if (reconciliationCommitted) checks.remove(userId);
+    }
+
+    private Inputs inputs(long userId) {
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS); // MySQL DATETIME 반올림 대비
-        var today = LocalDate.ofInstant(now, ZONE);
+        return new Inputs(now, LocalDate.ofInstant(now, ZONE), notifications.wantsNotifications(userId, NotificationKind.EVENT));
+    }
+
+    private Plan plan(long userId, Inputs inputs) {
+        var today = inputs.today();
         var wanted = new LinkedHashMap<String, Want>();
-        if (notifications.wantsNotifications(userId, NotificationKind.EVENT)) {
-            for (var w : events(userId, today, now)) wanted.putIfAbsent(w.key(), w);
+        if (inputs.enabled()) {
+            for (var w : events(userId, today, inputs.now())) wanted.putIfAbsent(w.key(), w);
         }
 
         var existing = notifications.lifeRows(userId, List.of(EVENT));
@@ -97,7 +147,7 @@ public class LifeNotificationService {
             }
         }
         var inserts = wanted.values().stream().filter(w -> !have.contains(w.key())).toList();
-        return new Plan(stale, updates, updateIds, inserts, now);
+        return new Plan(stale, updates, updateIds, inserts, inputs.now());
     }
 
     private void apply(long userId, Plan plan) {

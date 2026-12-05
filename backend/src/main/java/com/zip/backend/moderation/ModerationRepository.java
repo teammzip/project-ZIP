@@ -1,10 +1,11 @@
 package com.zip.backend.moderation;
 
+import com.zip.backend.common.Sql;
+import com.zip.backend.moderation.ModerationResponse.Stats;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import com.zip.backend.common.Sql;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -200,17 +201,20 @@ public class ModerationRepository {
             }, userId, limit);
     }
 
-    /** 관리자 첫 화면 숫자: [회원, 정지 중, 정지 누적, 경고 누적, 글, 댓글] */
-    public long[] stats(Instant now) {
+    public Stats stats(Instant now) {
+        var at = Timestamp.from(now);
         return jdbc.queryForObject("""
-            SELECT (SELECT COUNT(*) FROM users WHERE role <> 'ADMIN'),
-                   (SELECT COUNT(DISTINCT s.user_id) FROM user_sanctions s WHERE %s),
-                   (SELECT COUNT(*) FROM user_sanctions WHERE sanction_type IN ('SUSPEND', 'BAN')),
-                   (SELECT COUNT(*) FROM user_sanctions WHERE sanction_type = 'WARNING'),
-                   (SELECT COUNT(*) FROM posts WHERE status = 'VISIBLE'),
-                   (SELECT COUNT(*) FROM comments WHERE status = 'VISIBLE')
-            """.formatted(ACTIVE), (rs, row) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6)},
-            Timestamp.from(now), Timestamp.from(now));
+            SELECT (SELECT COUNT(*) FROM users WHERE role <> 'ADMIN') AS member_count,
+                   (SELECT COUNT(DISTINCT s.user_id) FROM user_sanctions s WHERE %s) AS suspended_member_count,
+                   (SELECT COUNT(*) FROM user_sanctions WHERE sanction_type IN ('SUSPEND', 'BAN')) AS total_bans,
+                   (SELECT COUNT(*) FROM user_sanctions WHERE sanction_type = 'WARNING') AS total_warns,
+                   (SELECT COUNT(*) FROM posts WHERE status = 'VISIBLE') AS post_count,
+                   (SELECT COUNT(*) FROM comments WHERE status = 'VISIBLE') AS comment_count
+            """.formatted(ACTIVE), (rs, row) -> new Stats(
+                rs.getLong("member_count"), rs.getLong("suspended_member_count"),
+                rs.getLong("total_bans"), rs.getLong("total_warns"),
+                rs.getLong("post_count"), rs.getLong("comment_count")
+            ), at, at);
     }
 
     /** 내 경고 확인 표시 (내 것 · 경고 · 아직 안 본 것만) */

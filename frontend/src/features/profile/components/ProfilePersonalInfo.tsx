@@ -9,6 +9,7 @@ import common from '@/styles/common.module.css'
 import styles from './Profile.module.css'
 
 type ProfileInfo = { nickname: string; birth: string | null; email: string | null; username: string | null }
+type ProfileInfoUpdate = { nickname: string; birth: string }
 
 /** 편집 창을 열 때 서버의 본인 등록 정보를 조회한다. */
 export function ProfilePersonalInfo({ onNicknameSaved }: { onNicknameSaved?: (name: string) => void }) {
@@ -44,11 +45,12 @@ export function ProfilePersonalInfo({ onNicknameSaved }: { onNicknameSaved?: (na
       const date = new Date(`${birth}T00:00:00Z`)
       if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== birth || birth < '0001-01-01' || birth > today) return setError('생년월일은 미래가 아닌 올바른 날짜로 입력해 주세요.')
     }
+    const input: ProfileInfoUpdate = { nickname: name, birth }
     setPending(true); setError(''); setMessage('')
     try {
       const saved = isMockApi
         ? { ...(await authApi.updateMe({ nickname: name })), birth: birth || null }
-        : (await apiClient.patch<ProfileInfo>('/me/profile-info', { nickname: name, birth })).data
+        : (await apiClient.patch<ProfileInfo>('/me/profile-info', input)).data
       const current = useAuthStore.getState()
       if (current.sessionKey !== sessionKey || current.user?.id !== user.id) return
       current.updateUser({ ...current.user, nickname: saved.nickname ?? name, birth: saved.birth })

@@ -1,13 +1,13 @@
 import { man, won } from '@/lib/date'
 import { incomeComparison } from '../budgetSummary'
-import type { SpendCard } from '../store'
+import type { SavedSpendCard } from '../store'
 import styles from './Ai.module.css'
 
-export function BudgetSummaryCard({ card: c, onGo }: { card: SpendCard; onGo: () => void }) {
+export function BudgetSummaryCard({ card: c, onGo }: { card: SavedSpendCard; onGo: () => void }) {
   const diff = c.total - (c.prevTotal ?? 0)
   const income = c.income
   const max = c.rows[0]?.[1] || 1
-  const pct = c.total ? Math.round((c.fixed / c.total) * 100) : 0
+  const pct = c.fixed === undefined ? undefined : c.total ? Math.round((c.fixed / c.total) * 100) : 0
   const comparisonMax = Math.max(income ?? 0, c.total, 1)
   const exceeded = income !== undefined && income > 0 && c.total > income
   return (
@@ -51,10 +51,11 @@ export function BudgetSummaryCard({ card: c, onGo }: { card: SpendCard; onGo: ()
           </div>
         ))}
       </div>
-      <p className={styles.sumNote}>
-        {income === undefined ? `고정 지출 ${pct}% · 변동 지출 ${100 - pct}%` : '기록된 기타 지출과 납부 완료된 고정 지출 기준이에요.'}
+      {(income !== undefined || pct !== undefined || c.top) && <p className={styles.sumNote}>
+        {income !== undefined ? '기록된 기타 지출과 납부 완료된 고정 지출 기준이에요.' :
+          pct !== undefined && `고정 지출 ${pct}% · 변동 지출 ${100 - pct}%`}
         {c.top && `\n가장 큰 기타 지출 · ${c.top[0]} ${income === undefined ? man(c.top[1]) : won(c.top[1])}`}
-      </p>
+      </p>}
       <button type="button" className={styles.sumGo} onClick={onGo}>
         가계부에서 자세히 보기
       </button>

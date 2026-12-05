@@ -1,0 +1,26 @@
+{
+  "version": "nori-durable-mixed-workload-v1",
+  "frozenOn": "2026-12-05",
+  "healthyWavesPerRound": 24,
+  "outageOrders": [["like", "nori-refined"], ["nori-refined", "like"]],
+  "outageWavesPerRound": 8,
+  "freshnessTrialsPerEngine": 12,
+  "freshnessPollMs": 50,
+  "freshnessTimeoutMs": 10000,
+  "freshnessQueries": {
+    "beforeTitle": "도토리 출입증",
+    "beforeBody": "유리 명찰",
+    "afterTitle": "단풍 출입증",
+    "afterBody": "구리 명찰"
+  },
+  "outageQueries": {
+    "hidden": "나비 우편함",
+    "deleted": "참새 배달함",
+    "moved": "노을 보관함",
+    "created": "매듭 보관함",
+    "beforeTitle": "자갈 출입증",
+    "beforeBody": "한지 쪽지",
+    "afterTitle": "조약돌 출입증",
+    "afterBody": "백지 쪽지"
+  }
+}

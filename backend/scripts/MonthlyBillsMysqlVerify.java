@@ -10,7 +10,7 @@ import com.zip.backend.common.ApiException;
 
 /** Run with verify-monthly-mysql.init.gradle. Fixture data is always rolled back. */
 public class MonthlyBillsMysqlVerify {
-    @SuppressWarnings("unchecked") public static void main(String[] args) throws Exception {
+    public static void main(String[] args) throws Exception {
         var properties=new Properties();
         if (Files.exists(Path.of("application-local.properties"))) try(var r=Files.newBufferedReader(Path.of("application-local.properties"))){ properties.load(r); }
         var ds=new DriverManagerDataSource(System.getenv().getOrDefault("DB_URL",properties.getProperty("DB_URL")),
@@ -54,62 +54,62 @@ public class MonthlyBillsMysqlVerify {
                 long session=jdbc.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
                 var service=new BillService(new BillRepository(jdbc),new AuthRepository(jdbc),Clock.systemUTC());
                 var month=YearMonth.now(ZoneOffset.UTC);
-                var saved=service.registerMonthly(user,session,month.toString(),"UTC",Map.of("name","검증전기","tag","공과금","amount",40000,"dueDate",month.atEndOfMonth().toString()));
-                long id=Long.parseLong((String)saved.get("id"));
+                var saved=service.registerMonthly(user,session,month,"UTC",BillInput.monthlyCreate(Map.of("name","검증전기","tag","공과금","amount",40000,"dueDate",month.atEndOfMonth().toString())));
+                long id=Long.parseLong(saved.id());
                 jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (?,?,30000)",id,month.minusMonths(1).toString());
-                var edited=service.updateMonthly(user,session,id,month.toString(),"UTC",Map.of("amount",45000,"dueDate",month.atEndOfMonth().toString(),"memo","고정 지출 양식 검증"));
-                if (!edited.get("memo").equals("고정 지출 양식 검증")) throw new IllegalStateException("memo persistence failed");
-                if (!edited.get("amount").equals(45000L) || !edited.get("snapshot").equals(true)) throw new IllegalStateException("monthly edit failed");
+                var edited=service.updateMonthly(user,session,id,month,"UTC",BillInput.monthlyUpdate(Map.of("amount",45000,"dueDate",month.atEndOfMonth().toString(),"memo","고정 지출 양식 검증")));
+                if (!edited.memo().equals("고정 지출 양식 검증")) throw new IllegalStateException("memo persistence failed");
+                if (edited.amount()!=45000L || !edited.snapshot()) throw new IllegalStateException("monthly edit failed");
                 if(jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=? AND period_ym=?",Long.class,id,month.minusMonths(1).toString())!=30000L) throw new IllegalStateException("history changed");
-                try { service.updateMonthly(user,session,id,month.minusMonths(2).toString(),"UTC",Map.of("amount",1,"dueDate",month.atEndOfMonth().toString())); throw new IllegalStateException("unregistered edit allowed"); }
+                try { service.updateMonthly(user,session,id,month.minusMonths(2),"UTC",BillInput.monthlyUpdate(Map.of("amount",1,"dueDate",month.atEndOfMonth().toString()))); throw new IllegalStateException("unregistered edit allowed"); }
                 catch (ApiException error) { if(error.status()!=404) throw error; }
                 long before=jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments WHERE bill_item_id=?",Long.class,id);
-                var items=(List<Map<String,Object>>)service.monthly(user,month,"UTC").get("items");
-                if(items.size()!=1 || !items.get(0).get("amount").equals(45000L) || !items.get(0).get("dueDate").equals(month.atEndOfMonth().toString())) throw new IllegalStateException("read after write failed");
+                var items=service.monthly(user,month,"UTC").items();
+                if(items.size()!=1 || items.get(0).amount()!=45000L || !items.get(0).dueDate().equals(month.atEndOfMonth().toString())) throw new IllegalStateException("read after write failed");
                 if(before!=jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments WHERE bill_item_id=?",Long.class,id)) throw new IllegalStateException("read mutated rows");
                 String hash="a".repeat(64);
                 var photoBill=service.registerPhoto(user,session,month.toString(),"UTC",hash,"b".repeat(64),Map.of("name","사진검증","tag","공과금","amount",12000,"dueDate",month.atEndOfMonth().toString()));
                 try { service.registerPhoto(user,session,month.toString(),"UTC","c".repeat(64),"b".repeat(64),Map.of("name","사진검증","tag","공과금","amount",12000,"dueDate",month.atEndOfMonth().toString())); throw new IllegalStateException("recognized document duplicate allowed"); }
                 catch(ApiException error) { if(error.status()!=409) throw error; }
-                try { service.registerMonthly(user,session,month.toString(),"UTC",Map.of("tag","통신","amount",1,"dueDate",LocalDate.now(ZoneOffset.UTC).minusDays(1).toString())); throw new IllegalStateException("past deadline allowed"); }
+                try { service.registerMonthly(user,session,month,"UTC",BillInput.monthlyCreate(Map.of("tag","통신","amount",1,"dueDate",LocalDate.now(ZoneOffset.UTC).minusDays(1).toString()))); throw new IllegalStateException("past deadline allowed"); }
                 catch(ApiException error) { if(error.status()!=400) throw error; }
                 var ai=new com.zip.backend.ai.AiService(new com.zip.backend.ai.GeminiClient("","unused"),new com.zip.backend.ai.AiRepository(jdbc),jdbc,new TransactionTemplate(new DataSourceTransactionManager(ds)),tools.jackson.databind.json.JsonMapper.builder().build(),Clock.systemUTC(),30);
                 long conversation=Long.parseLong((String)ai.create(user,"AI_PAGE",null).get("id"));
-                ai.record(user,conversation,"고지서를 등록해 주세요.","사진검증 12000원을 고정 지출에 등록했어요.",new com.zip.backend.ai.AiService.CardInput("LINK",Map.of("to","/my/budget/expense","bill",photoBill)));
+                ai.record(user,conversation,"고지서를 등록해 주세요.","사진검증 12000원을 고정 지출에 등록했어요.",new com.zip.backend.ai.AiCardData.RegisteredBillLink(photoBill));
                 if (jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?",Integer.class,conversation)!=2) throw new IllegalStateException("AI conversation not stored");
                 if (!jdbc.queryForObject("SELECT card_type FROM ai_messages WHERE conversation_id=? AND role='ASSISTANT'",String.class,conversation).equals("LINK")) throw new IllegalStateException("AI bill link not stored");
                 if(jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_imports WHERE user_id=?",Integer.class,user)!=1) throw new IllegalStateException("photo tracking failed");
                 try { service.registerPhoto(user,session,month.toString(),"UTC",hash,Map.of("name","사진검증","tag","공과금","amount",12000,"dueDate",month.atEndOfMonth().toString())); throw new IllegalStateException("duplicate photo allowed"); }
                 catch(ApiException error) { if(error.status()!=409) throw error; }
                 var anotherBill=service.registerPhoto(user,session,month.toString(),"UTC","d".repeat(64),"e".repeat(64),Map.of("name","사진검증","tag","공과금","amount",12000,"dueDate",month.atEndOfMonth().toString()));
-                if (anotherBill.get("id").equals(photoBill.get("id"))) throw new IllegalStateException("distinct documents merged");
+                if (anotherBill.id().equals(photoBill.id())) throw new IllegalStateException("distinct documents merged");
                 if (jdbc.queryForObject("SELECT COUNT(*) FROM bill_document_keys WHERE user_id=?",Integer.class,user)!=2) throw new IllegalStateException("distinct document not stored");
                 service.deleteMonthly(user,session,id,month.toString(),"UTC");
                 service.deleteMonthly(user,session,id,month.toString(),"UTC");
                 if(jdbc.queryForObject("SELECT deleted_at IS NOT NULL FROM bill_payments WHERE bill_item_id=? AND period_ym=?",Integer.class,id,month.toString())!=1) throw new IllegalStateException("delete timestamp missing");
-                var remaining=(List<Map<String,Object>>)service.monthly(user,month,"UTC").get("items");
-                if(remaining.stream().anyMatch(b->b.get("id").equals(Long.toString(id)))) throw new IllegalStateException("deleted bill reappeared");
-                long visibleTotal=remaining.stream().mapToLong(b->(Long)b.get("amount")).sum();
+                var remaining=service.monthly(user,month,"UTC").items();
+                if(remaining.stream().anyMatch(b->b.id().equals(Long.toString(id)))) throw new IllegalStateException("deleted bill reappeared");
+                long visibleTotal=remaining.stream().mapToLong(BillResponse::amount).sum();
                 long viewTotal=jdbc.queryForObject("SELECT COALESCE(SUM(amount),0) FROM v_monthly_spend_breakdown WHERE user_id=? AND period_ym=?",Long.class,user,month.toString());
                 if(viewTotal!=visibleTotal) throw new IllegalStateException("deleted bill included in summary view");
                 if(jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=? AND period_ym=? AND deleted_at IS NULL",Long.class,id,month.minusMonths(1).toString())!=30000L) throw new IllegalStateException("delete changed history");
-                long photoId=Long.parseLong((String)photoBill.get("id"));
+                long photoId=Long.parseLong(photoBill.id());
                 service.deleteMonthly(user,session,photoId,month.toString(),"UTC");
                 if(jdbc.queryForObject("SELECT COUNT(*) FROM bill_document_keys WHERE user_id=?",Integer.class,user)!=2) throw new IllegalStateException("delete removed duplicate protection");
                 jdbc.update("INSERT INTO user_settings(user_id,rent_amount,rent_day,move_in_ym,contract_end_ym) VALUES (?,55,31,?,?)",user,month.toString(),month.plusYears(1).toString());
                 jdbc.update("INSERT INTO home_contracts(user_id,contract_kind,management_included) VALUES (?,'monthly',false)",user);
-                var monthlyHousing=(List<Map<String,Object>>)service.monthly(user,month,"UTC").get("housingItems");
-                if(monthlyHousing.size()!=1 || !monthlyHousing.get(0).get("amount").equals(550000L)) throw new IllegalStateException("monthly contract rent missing");
+                var monthlyHousing=service.monthly(user,month,"UTC").housingItems();
+                if(monthlyHousing.size()!=1 || monthlyHousing.get(0).amount()!=550000L) throw new IllegalStateException("monthly contract rent missing");
                 if(jdbc.queryForObject("SELECT COUNT(*) FROM rent_payments WHERE user_id=?",Integer.class,user)!=0) throw new IllegalStateException("housing query wrote rent");
                 jdbc.update("UPDATE home_contracts SET contract_kind='jeonse' WHERE user_id=?",user);
-                if(!((List<?>)service.monthly(user,month,"UTC").get("housingItems")).isEmpty()) throw new IllegalStateException("jeonse without loan has rent");
+                if(!service.monthly(user,month,"UTC").housingItems().isEmpty()) throw new IllegalStateException("jeonse without loan has rent");
                 String loanId=UUID.randomUUID().toString();
                 jdbc.update("INSERT INTO housing_loans(id,user_id,principal,annual_rate,payment_day,start_date) VALUES (?,?,100000000,3.6,31,?)",loanId,user,java.sql.Date.valueOf(month.atDay(1)));
-                var jeonseHousing=(List<Map<String,Object>>)service.monthly(user,month,"UTC").get("housingItems");
-                if(jeonseHousing.size()!=1 || !jeonseHousing.get(0).get("amount").equals(300000L) || !jeonseHousing.get(0).get("paid").equals(false)) throw new IllegalStateException("jeonse interest estimate incorrect");
+                var jeonseHousing=service.monthly(user,month,"UTC").housingItems();
+                if(jeonseHousing.size()!=1 || jeonseHousing.get(0).amount()!=300000L || jeonseHousing.get(0).paid()) throw new IllegalStateException("jeonse interest estimate incorrect");
                 jdbc.update("INSERT INTO loan_interest_charges(loan_id,charge_date,principal,annual_rate,amount) VALUES (?,?,100000000,2.4,200000)",loanId,java.sql.Date.valueOf(month.atEndOfMonth()));
-                jeonseHousing=(List<Map<String,Object>>)service.monthly(user,month,"UTC").get("housingItems");
-                if(jeonseHousing.size()!=1 || !jeonseHousing.get(0).get("amount").equals(200000L)) throw new IllegalStateException("stored interest snapshot not preserved");
+                jeonseHousing=service.monthly(user,month,"UTC").housingItems();
+                if(jeonseHousing.size()!=1 || jeonseHousing.get(0).amount()!=200000L) throw new IllegalStateException("stored interest snapshot not preserved");
                 service.autoRegister(user,session,"UTC");
                 service.autoRegister(user,session,"UTC");
                 if(jdbc.queryForObject("SELECT COUNT(*) FROM loan_interest_charges WHERE loan_id=?",Integer.class,loanId)!=1) throw new IllegalStateException("automatic interest duplicated");

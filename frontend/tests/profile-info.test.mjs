@@ -127,6 +127,8 @@ test('저장은 이름·생년월일만 보내고 성공 응답을 표시한다'
   await ui.button('저장').props.onClick()
   assert.equal(ui.calls[0].path, '/me/profile-info')
   assert.deepEqual(Object.keys(ui.calls[0].body).sort(), ['birth', 'nickname'])
+  assert.equal(ui.calls[0].body.birth, '')
+  assert.equal(ui.calls[0].body.nickname, '새이름')
   assert.equal(ui.auth.user.nickname, '새이름')
   assert.equal(ui.auth.user.birth, null)
   assert.equal(ui.auth.user.email, 'me@example.com')

@@ -52,6 +52,8 @@ export type ListSync<T> = {
   failed: (error: unknown, drop: () => void) => void
   /** 기다리던 저장을 지금 바로 */
   flush: () => void
+  /** 서버에서 이미 적용한 변경을 화면에 반영하고, 미전송 편집은 보존 */
+  applyServerChange: (apply: () => void) => void
   /** 아직 안 간 일을 모두 잊음 (이 기기 기록만 지웠을 때) */
   forgetPending: () => void
 }
@@ -101,6 +103,8 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
   let resetVersion = 0
   const timers = new Map<SyncId, ReturnType<typeof setTimeout>>()
   let pullTimer: ReturnType<typeof setTimeout> | null = null
+  let pulling = false
+  let pullAgain = false
   let failures = 0
 
   const syncedKey = `${o.name}-synced:${o.userId}`
@@ -121,6 +125,14 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
   }
 
   const current = (id: SyncId) => o.read().find((m) => m.id === id)
+  const withMuted = (apply: () => void) => {
+    muted = true
+    try {
+      apply()
+    } finally {
+      muted = false
+    }
+  }
   const serverId = (id: SyncId) => created.get(id) ?? id
   const waitFor = () => (o.waitFor ? o.waitFor().catch(() => {}) : Promise.resolve())
   const isCurrent = () => o.isCurrentSession?.() !== false
@@ -203,6 +215,8 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
       if (!item) return
       try {
         await o.update(serverId(id), item)
+        if (!isCurrent() || reset !== resetVersion) return
+        writeVersion++
         failures = 0
         if (current(id) === item) dirty.delete(id)
       } catch (error) {
@@ -224,12 +238,16 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
     timers.delete(id)
     enqueue(id, async () => {
       if (!isCurrent() || !removed.has(id)) return
+      const reset = resetVersion
       try {
         await o.remove(serverId(id))
       } catch (error) {
+        if (!isCurrent() || reset !== resetVersion) return
         const status = (error as { response?: { status?: number } }).response?.status
         if (status !== 404) return failed(error, () => removed.delete(id)) // 404 = 이미 없음 → 지운 것과 같음
       }
+      if (!isCurrent() || reset !== resetVersion) return
+      writeVersion++
       failures = 0
       removed.delete(id)
       dirty.delete(id)
@@ -238,6 +256,11 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
 
   /** 서버 값을 받아 그 위에 아직 서버에 안 간 내 변경을 얹고, 남은 일을 보냄 */
   async function pull(): Promise<void> {
+    if (pulling) {
+      pullAgain = true
+      return
+    }
+    pulling = true
     const startedAt = Date.now()
     const version = writeVersion
     try {
@@ -248,31 +271,30 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
       if (version !== writeVersion) return schedulePull(0)
       failures = 0
       const local = o.read()
+      const localById = new Map(local.map((m) => [m.id, m]))
       const localOf = new Map([...created].map(([l, s]) => [s, l]))
       const merged: T[] = []
+      const mergedIds = new Set<SyncId>()
       for (const m of items) {
         const id = localOf.get(m.id) ?? m.id
         if (removed.has(id)) continue
-        const mine = dirty.has(id) || explicitWrites.has(id) ? local.find((x) => x.id === id) : undefined
+        const mine = dirty.has(id) || explicitWrites.has(id) ? localById.get(id) : undefined
         merged.push(mine ?? { ...m, id })
+        mergedIds.add(id)
       }
       // 서버 값에 아직 없는 내 항목: 만들 차례인 것, 불러오는 동안 만들어진 것, 서버와 맞춘 적 없는 브라우저의 항목
       const synced = isSynced()
       const done = moved()
       for (const m of local) {
-        if (merged.some((x) => x.id === m.id) || removed.has(m.id) || rejectedCreates.has(m.id)) continue
+        if (mergedIds.has(m.id) || removed.has(m.id) || rejectedCreates.has(m.id)) continue
         const justCreated = (createdAt.get(m.id) ?? 0) >= startedAt
         if (!newIds.has(m.id) && !justCreated && (synced || done.has(m.id) || created.has(m.id))) continue
         if (!justCreated) newIds.add(m.id)
         merged.push(m)
+        mergedIds.add(m.id)
       }
-      for (const id of dirty) if (!merged.some((m) => m.id === id)) dirty.delete(id) // 다른 기기에서 지운 항목
-      muted = true
-      try {
-        o.write(merged, extra, (sid) => localOf.get(sid) ?? sid)
-      } finally {
-        muted = false
-      }
+      for (const id of dirty) if (!mergedIds.has(id)) dirty.delete(id) // 다른 기기에서 지운 항목
+      withMuted(() => o.write(merged, extra, (sid) => localOf.get(sid) ?? sid))
       rejectedCreates.clear()
       ready = true
       for (const id of newIds) create(id)
@@ -281,6 +303,12 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
       finishMoving()
     } catch {
       if (alive) schedulePull(RETRY_DELAYS[Math.min(failures++, RETRY_DELAYS.length - 1)])
+    } finally {
+      pulling = false
+      if (pullAgain) {
+        pullAgain = false
+        schedulePull(0)
+      }
     }
   }
 
@@ -331,12 +359,7 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
         const saved = await write(serverId(id), item)
         if (!alive || o.isMuted?.() || !current(id) || removed.has(id)) throw new Error(missing)
         const unchanged = current(id) === item
-        muted = true
-        try {
-          apply(saved, unchanged)
-        } finally {
-          muted = false
-        }
+        withMuted(() => apply(saved, unchanged))
         if (unchanged) dirty.delete(id)
         writeVersion++
         return saved
@@ -383,6 +406,10 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
     schedulePull,
     failed,
     flush,
+    applyServerChange: (apply) => {
+      writeVersion++
+      withMuted(apply)
+    },
     forgetPending: () => {
       resetVersion++
       writeVersion++

@@ -94,8 +94,8 @@ class ContractAutoRegisterTests {
         var now=at(instant.toString());
 
         var settlement=new BillSettlementService(jdbc,repository,auth,Clock.fixed(instant,ZoneOffset.UTC),notifications);
-        settlement.payment(1,10,"rent:"+first,first.toString(),zone,Map.of("paid",true));
-        settlement.payment(1,10,"20",last.toString(),zone,Map.of("paid",true));
+        settlement.payment(1,10,"rent:"+first,first.toString(),zone,true);
+        settlement.payment(1,10,"20",last.toString(),zone,true);
         jdbc.update("UPDATE user_settings SET rent_amount=60 WHERE user_id=1");
         jdbc.update("UPDATE bill_items SET default_amount=70000 WHERE id=20");
         assertTrue(now.monthly(1,missing,"UTC").autoRegistrationRequired());

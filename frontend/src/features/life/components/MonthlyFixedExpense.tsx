@@ -38,7 +38,7 @@ export function MonthlyFixedExpense() {
     ...monthlyBillsOptions(userId, sessionKey, timeZone, month, ready),
     refetchInterval: month === currentMonth ? 60_000 : false,
   })
-  const data = ready ? query.data : undefined
+  const data = userId && sessionKey && ready ? query.data : undefined
   const contractBlocked = !!(data?.contractPeriod?.outside || data?.contractPeriod?.currentOutside)
   const canRecord = !!data && !query.isError && !contractBlocked
   const items = [...(data?.housingItems ?? []), ...(data?.items ?? [])]
@@ -92,9 +92,9 @@ export function MonthlyFixedExpense() {
         <div className={common.stack}>
           {!!sessionKey && !!userId && <BillDocumentImport key={`${userId}:${sessionKey}`} month={month} currentMonth={currentMonth}
             timeZone={timeZone} canImport={canRecord} onRegistered={choose} />}
-          {canRecord && !!sessionKey && !!userId ? <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}`}
-            owner={userId} sessionKey={sessionKey} month={month} timeZone={timeZone} />
-            : <p className={common.note}>현재 날짜와 조회 월이 모두 계약 기간 안이어야 직접 기록할 수 있어요.</p>}
+          {canRecord && !!sessionKey && !!userId && <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}`}
+            owner={userId} sessionKey={sessionKey} month={month} timeZone={timeZone} />}
+          {!query.isError && contractBlocked && <p className={common.note}>현재 날짜와 조회 월이 모두 계약 기간 안이어야 직접 기록할 수 있어요.</p>}
         </div>
         <p className={ledger.formNote}>선택한 달의 고정 지출을 기록해요. 등록된 기록만 수정할 수 있어요.</p>
       </>}
@@ -119,7 +119,7 @@ export function MonthlyFixedExpense() {
               </LedgerItem>
             })}
           </LedgerDay>)}
-        </ul> : <p className={ledger.state}>이 달에는 고정 지출 기록이 없어요. 첫 고정 지출을 기록해 보세요.</p>}
+        </ul> : <p className={ledger.state}>이 달에는 고정 지출 기록이 없어요.{canRecord && ' 첫 고정 지출을 기록해 보세요.'}</p>}
       </LedgerHistory>}
     </LedgerSplit>
     <Modal open={contractEditor === 'editing'} onClose={() => setContractEditor('closed')} title="계약 관리비 수정">

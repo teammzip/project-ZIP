@@ -60,11 +60,11 @@ public class LedgerService {
         var now = today(timeZone);
         if (selected.isAfter(YearMonth.from(now))) throw bad("미래 월은 조회할 수 없어요.");
         String selectedIncomeType = in ? type(incomeType) : null;
-        if (in) salary.sync(userId, timeZone);
+        boolean fixed = "FIXED".equals(selectedIncomeType);
+        if (fixed) salary.sync(userId, timeZone);
         var through = selected.atEndOfMonth().isAfter(now) ? now : selected.atEndOfMonth();
         var args = new ArrayList<Object>(List.of(kind, userId, java.sql.Date.valueOf(selected.atDay(1)), java.sql.Date.valueOf(through)));
         if (in) args.add(selectedIncomeType);
-        boolean fixed = "FIXED".equals(selectedIncomeType);
         String salaryLabel = fixed ? categories.salaryLabel(userId) : "월급";
 
         String dateColumn = in ? "r.income_date" : "r.expense_date";

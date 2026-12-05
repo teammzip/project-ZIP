@@ -54,15 +54,25 @@
 
 계약에서 생긴 관리비의 등록·해지와 미납 기록 갱신은 고정 지출 모듈에서 처리합니다. 활성 계약 관리비 행의 수정 진입점, 적용 순서와 납부 이력 보존 기준은 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)를 참고하세요.
 
-월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L741) · [Bill 스키마](../../backend/openapi.yaml#L2716) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
+월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L728) · [Bill 스키마](../../backend/openapi.yaml#L2725) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
 화면은 현재 월의 목록을 1분마다 다시 받습니다. 2026-11-29부터 항목들의 연결 메모(`memoId`·`memoTitle`)는 `memoReferences`로 한 번에 읽습니다. 자동 등록은 저장된 시간대가 같으면 `home_contracts.billing_time_zone`을 다시 쓰지 않습니다. [메모 일괄 조회 · 시간대 저장](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [남은 성능 개선](project-status.md#구현해야-될-부분)
 
+### 납부·해지 요청 DTO
+
+2026-12-05 적용. `BillSettlementRequest.Payment`는 `paid` 한 필드만 받고, 실제 JSON 불리언 `true`와 `false`를 검증합니다. `BillSettlementRequest.Termination`은 `effectiveDate` 한 필드만 받고, `YYYY-MM-DD`로 표기한 실제 날짜를 검증합니다. 생략, `null`, 추가 필드와 타입이 다른 값은 `400`입니다. 해지일 생략과 명시적 `null`은 기존과 같이 각각 필수 필드 오류와 날짜 형식 오류로 응답합니다. 성공하면 두 API 모두 본문 없이 `204`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillSettlementRequest.java) · [OpenAPI](../../backend/openapi.yaml#L789) · [프론트 API](../../frontend/API.md#고정-지출-납부--해지-2026-11-19)
+
+컨트롤러는 검증한 `boolean`·`LocalDate`를 서비스에 넘깁니다. 요청 시간대의 미래 월 납부 제한과 오늘부터 가능한 해지일 조건, 회원·세션 확인, 반복 납부·해지, 월세 알림 정리는 서비스에서 처리합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [HTTP 계약 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java)
+
 ### 재조회에서 자동 등록 호출 줄이기
 
-2026-12-04 적용. 홈·가계부·내 정보의 공통 조회는 먼저 `GET /api/bills/monthly`를 요청합니다. 서버는 목록을 만드는 데 이미 읽은 계약·시간대·월별 기록을 바탕으로 `autoRegistrationRequired`를 반환합니다. 자동 등록할 월세·별도 관리비·전세 대출 이자가 있거나 이번 달의 계약 시간대를 저장해야 하면 `true`입니다. 수동 기록이 같은 비용을 대신하거나 월별 계약 관리비가 삭제 표시된 경우에는 그 비용을 다시 만들지 않습니다. [월별 조회 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [OpenAPI](../../backend/openapi.yaml#L741) · [프론트 API](../../frontend/API.md#계약-고정-지출-자동-등록)
+2026-12-04 적용. 홈·가계부·내 정보의 공통 조회는 먼저 `GET /api/bills/monthly`를 요청합니다. 서버는 목록을 만드는 데 이미 읽은 계약·시간대·월별 기록을 바탕으로 `autoRegistrationRequired`를 반환합니다. 자동 등록할 월세·별도 관리비·전세 대출 이자가 있거나 이번 달의 계약 시간대를 저장해야 하면 `true`입니다. 수동 기록이 같은 비용을 대신하거나 월별 계약 관리비가 삭제 표시된 경우에는 그 비용을 다시 만들지 않습니다. [월별 조회 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [OpenAPI](../../backend/openapi.yaml#L728) · [프론트 API](../../frontend/API.md#계약-고정-지출-자동-등록)
 
 값이 `false`면 GET 한 번으로 끝납니다. `true`이거나 구버전 서버에서 필드가 빠지면 같은 월·시간대로 자동 등록 POST를 보내고 성공 후 목록을 다시 GET합니다. POST는 회원 잠금 안에서 등록 조건을 다시 확인합니다. POST가 실패하면 조회 오류로 처리하며 다음 조회에서 필요 여부를 다시 확인합니다. 따라서 실행할 일이 있는 조회는 종전 2건에서 3건, 평소 재조회는 2건에서 1건으로 바뀝니다. 월 예산과 수기 신고서는 읽기 전용 조회를 사용합니다. [프론트 요청](../../frontend/src/features/life/billsApi.ts) · [요청 순서 테스트](../../frontend/tests/contract-auto-register.test.mjs) · [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java)
+
+### 조회 상태와 기록 제한 안내
+
+고정 지출 기록 카드는 조회 결과가 있고 오류가 없을 때, 조회 월이나 현재 날짜가 계약 기간 밖이면 계약 제한을 안내합니다. 로그인이나 시간대 확인이 필요하거나 초기 조회 중이면 월별 요약의 상태 안내를 표시합니다. 조회가 실패하면 월별 요약에서 `다시 조회`를 제공하고 신규 등록을 보류합니다. 이미 열어 둔 고지서 확인 화면에서는 입력값을 보존하고, 조회가 정상화되어 등록 가능한 상태가 되면 확정할 수 있습니다. [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [고지서 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx)
 
 ### 납부 후 월별 캐시 갱신
 
@@ -86,9 +96,11 @@
 
 2026-12-05 확인: AI 고지서 등록 결정("가계부에 등록")이 실제 MySQL에서 500으로 끝나던 형 변환 문제를 고쳤습니다. 등록은 지금처럼 `registerPhoto` → 월별 고정 지출 등록 규칙(납부 기한은 오늘 이후, 계약 기간 · 관리비 중복 확인)을 그대로 따릅니다. [AI 대화 고지서](service-integrations.md#ai-대화-고지서-응답-dto)
 
-금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [요청 스키마](../../backend/openapi.yaml#L2736) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [요청 스키마](../../backend/openapi.yaml#L2745) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
 ## 가계부에서 고지서 등록
+
+고지서에 연결한 메모를 작성·수정하거나 선택 월의 고지서와 함께 삭제하면 다음 메모 조회에 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
 AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며, 등록된 청구는 `reply.card.data.bill`에서 확인할 수 있습니다. [AI 대화 고지서 응답 DTO](service-integrations.md#ai-대화-고지서-응답-dto)
 
@@ -104,7 +116,7 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 ## 월급 자동 등록
 
-서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 이번 달까지의 월급 중 수령일이 지난 것을 가계부 고정 수입에 등록하고 [월별 수입 합계](ledger-memos.md#최근-12개월-수입-합계)에 포함합니다. 설정 저장과 가계부 수입 조회 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면의 저장은 여러 달에 영향을 줄 수 있어 [월급 관련 캐시](ledger-memos.md#수입-변경-후-캐시-갱신)를 함께 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 수입 조회와 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 이번 달까지의 월급 중 수령일이 지난 것을 가계부 고정 수입에 등록하고 [월별 수입 합계](ledger-memos.md#최근-12개월-수입-합계)에 포함합니다. 설정 저장과 [고정 수입 목록·수입 합계 조회](ledger-memos.md#기타-수입-조회와-월급-동기화) 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면의 저장은 여러 달에 영향을 줄 수 있어 [월급 관련 캐시](ledger-memos.md#수입-변경-후-캐시-갱신)를 함께 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
 2026-12-03부터(2026-12-05에 메뉴의 "수정" 다시 추가 · 링크 이름 "수입 정보 설정", 아래 참고) 가계부 고정 수입의 월급 줄은 기록 설정 메뉴에 "수정" 버튼이 없고, 줄 아래 작은 **"수입 정보에서 수정"** 링크가 내 정보의 수입 정보 창을 수정 모드로 엽니다(`/my/settings?section=income&edit=income`). 메뉴에는 기록 삭제만 남습니다. 월별 고정 지출의 월세 · 계약 관리비 줄의 "내 집 정보에서 수정"도 같은 날 메뉴 안에서 줄 아래로 옮겼습니다(계약 관리비가 켜진 줄은 메뉴의 "계약 관리비 수정" 그대로). [가계부 수입](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [월별 고정 지출](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 
@@ -112,7 +124,7 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 
 자동 등록에서 새 수입을 회원·월별 기록에 연결하는 과정은 [가계부·월급 등록의 생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 참고하세요.
 
-**2026-12-03 되돌림 — 월급 등록 규칙은 PR #189 그대로**: 같은 날 "이번 달 월급을 수령일 전이라도 바로 등록(입금 예정)"과 "가계부에서 지운 달을 수입 정보를 다시 저장하면 다시 등록"으로 바꿨다가, 팀 확인("원래 의도한 규칙") 뒤 PR #189 동작으로 되돌렸습니다. 지금 규칙: 수령일이 지나야 그 달 월급을 넣고, 이미 들어간 월급은 설정을 바꿔도 그대로이며 바뀐 설정은 아직 등록되지 않은 월급부터 적용합니다(수령일 전에 고치면 이번 달도 새 값, 수령일 뒤에 고치면 다음 달부터). 가계부에서 지운 달(`salary_records.income_id = NULL`)은 다시 만들지 않습니다. 가계부 수입 목록 · 월별 합계는 예전처럼 오늘까지 셉니다. 월급 줄 아래 "수입 정보에서 수정" 링크는 그대로 둡니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [수입 정보 안내](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [가계부 수입 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx)
+**2026-12-03 되돌림 — 월급 등록 규칙은 PR #189 그대로**: 같은 날 "이번 달 월급을 수령일 전이라도 바로 등록(입금 예정)"과 "가계부에서 지운 달을 수입 정보를 다시 저장하면 다시 등록"으로 바꿨다가, 팀 확인("원래 의도한 규칙") 뒤 PR #189 동작으로 되돌렸습니다. 지금 규칙: 수령일이 지나야 그 달 월급을 넣고, 이미 들어간 월급은 설정을 바꿔도 그대로이며 바뀐 설정은 아직 등록되지 않은 월급부터 적용합니다(수령일 전에 고치면 이번 달도 새 값, 수령일 뒤에 고치면 다음 달부터). 가계부에서 지운 달(`salary_records.income_id = NULL`)은 다시 만들지 않습니다. 가계부 수입 목록 · 월별 합계는 예전처럼 오늘까지 셉니다. 당시 월급 줄 아래 링크는 "수입 정보에서 수정"이었습니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [가계부 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [수입 정보 안내](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [가계부 수입 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx)
 
 2026-12-05부터 수입 정보 창 아래 안내가 **월 수입 · 연 수입 기준에 따라 다르게** 보입니다(수정 중이면 고른 기준, 아니면 저장된 기준). 둘 다 한 줄에 하나씩 가운데 점(·)으로 시작해 등록 조건(설정한 달부터 · 수령일이 지나면), 31일 없는 달은 말일, 이미 등록된 달은 가계부 수정 버튼으로 고침, 등록 뒤 수입 정보 수정은 다음 달 월급부터, 0원은 자동 등록 중단을 적고, 연 수입 안내에만 "12로 나눈 금액 · 남는 원 단위는 12월에 더함"이 들어갑니다. [수입 정보 안내](../../frontend/src/features/life/components/SalaryInfo.tsx)
 
@@ -136,6 +148,12 @@ AI 대화에서 확인 등록한 청구도 월별 고정 지출로 조회되며,
 ## 검증 결과
 
 [실제 서버 브라우저 검사](project-status.md#실제-서버-브라우저-검사)에서 운영 빌드로 지난달과 이번 달의 월세·별도 관리비를 조회하고 납부 상태를 바꿉니다. Spring 재시작과 동시 자동 등록 재요청 뒤 두 월의 금액·건수·납부 상태가 보존되는지 확인합니다. [월별 검증 시나리오](../../frontend/e2e-real/ledger.spec.ts)
+
+2026-12-05 `7ab2b17` 기반 작업 트리에서 고정 지출 조회가 대기 중이거나 실패하면 기록 카드가 계약 제한 문구를 표시하는 문제를 재현했습니다. 당시 관련 프론트 테스트 59개와 격리 H2 테스트 101개가 통과했습니다. [조회 상태와 기록 제한 안내](#조회-상태와-기록-제한-안내)
+
+같은 작업 트리의 격리 MySQL 8.0.46과 새 헤드리스 Chromium에서 실제 화면 시나리오 1개가 통과했습니다. 합성 회원 두 명으로 지난달과 이번 달의 월세·관리비 자동 등록, 납부 처리와 계약 관리비 수정, 전세 이자 표시, 재시작·중복 요청 후 금액과 납부 상태 보존을 확인했습니다. [실제 브라우저 검사](../../frontend/e2e-real/ledger.spec.ts)
+
+안내 수정 후 프론트 테스트 306개, 빌드와 헤드리스 Chromium 시나리오 2개가 통과했습니다. 화면 회귀 테스트에서 미로그인, 시간대 확인, 조회 대기, 실패, 이전 결과가 남은 재조회 실패, 계약 기간 안팎의 등록 안내를 확인했습니다. 브라우저에서는 모의 API로 첫 조회와 새로고침의 실패를 재현하고, 재조회 성공 뒤 입력한 금액을 유지해 고지서를 등록하는 흐름을 확인했습니다. [화면 테스트](../../frontend/tests/monthly-bills-view.test.mjs) · [브라우저 테스트](../../frontend/e2e/document-import.spec.ts)
 
 2026-12-03 로컬 작업본을 격리 MySQL 8.0.46·Spring·독립 헤드리스 Chromium에서 합성 회원 두 명으로 확인했습니다. 입주월과 계약 종료월에 월세·별도 관리비를 각각 한 건씩 저장했고, 입주 전 월에 생성된 기록이 없으며 미래 월의 조회·등록은 400을 반환했습니다. 31일 납부일을 30일로 보정했고, 같은 달의 동시 자동 등록과 서버 재시작 후에도 금액·건수와 납부 이력을 보존했습니다. 다른 회원의 관리비 납부 요청은 404를 반환했습니다. 계약 변경 시 11월에 납부한 월세 552,300원·관리비 50,100원은 보존하고 12월 미납액만 570,900원·56,700원으로 갱신했습니다. [월별 저장](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [계약 변경](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java)
 

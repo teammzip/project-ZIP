@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
@@ -14,6 +15,7 @@ const compile = (path) => ts.transpileModule(readFileSync(new URL(path, import.m
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 const code = compile('../src/features/memo/sync.ts')
+const foldersCode = compile('../src/features/memo/folders.ts')
 const listSyncCode = compile('../src/lib/listSync.ts') // 메모 동기화가 쓰는 공통 엔진
 
 const network = () => Object.assign(new Error('network'), {})
@@ -26,20 +28,27 @@ const plain = (value) => JSON.parse(JSON.stringify(value))
 const memo = (id, body, extra = {}) => ({ id, title: '', body, color: '노랑', pinned: false, checklist: false, items: [], createdAt: 1, updatedAt: 1, ...extra })
 
 function setup({ server: initial = [], local = [], synced = true, moved = [] } = {}) {
-  const server = { memos: new Map(), next: 100, home: null, calls: [], failures: [], gates: [], posts: 0, failPosts: new Set(), loseCompletionResponse: false }
+  const server = { memos: new Map(), next: 100, home: null, calls: [], pulls: [], failures: [], gates: [], posts: 0, failPosts: new Set(), loseCompletionResponse: false, sendTag: true }
   for (const m of initial) server.memos.set(m.id, { ...m })
   const toServer = (m) => ({ ...m, id: String(m.id), createdAt: '2026-11-19T00:00:00Z', updatedAt: '2026-11-19T00:00:00Z' })
   async function respond(method, url, body) {
     server.calls.push([method, url, body && structuredClone(body)])
-    const gate = server.gates.findIndex((g) => g.method === method)
+    const gate = server.gates.findIndex((g) => g.method === method && (!g.url || g.url === url))
     if (gate >= 0) {
       const pending = server.gates.splice(gate, 1)[0]
-      const snapshot = pending.snapshot ? [...server.memos.values()].map(toServer) : undefined
+      const snapshot = pending.snapshot
+        ? url === '/memos' ? [...server.memos.values()].map(toServer) : { ids: server.home }
+        : undefined
       await pending.promise
       if (snapshot) return snapshot
     }
     const fail = server.failures.findIndex((f) => f.method === method && (!f.url || url === f.url))
     if (fail >= 0) throw server.failures.splice(fail, 1)[0].error
+    if (method === 'DELETE' && url.startsWith('/memo-folders/')) {
+      const folderId = url.split('/')[2]
+      for (const m of server.memos.values()) if (m.folderId === folderId) server.memos.set(m.id, { ...m, folderId: null })
+      return null
+    }
     const id = Number(url.split('/')[2])
     if (method === 'GET' && url === '/memos') return [...server.memos.values()].map(toServer)
     if (method === 'GET') return { ids: server.home }
@@ -64,13 +73,30 @@ function setup({ server: initial = [], local = [], synced = true, moved = [] } =
     if (method === 'DELETE') return server.memos.delete(id), null
   }
   const api = {
-    get: (url) => respond('GET', url).then((data) => ({ data })),
+    async get(url, options) {
+      const data = await respond('GET', url)
+      if (url !== '/memos') return { data }
+      const body = JSON.stringify(data)
+      const tag = server.sendTag ? 'W/"' + createHash('sha256').update(body).digest('hex') + '"' : undefined
+      const sent = options?.headers?.['If-None-Match']
+      const status = tag && sent === tag ? 304 : 200
+      assert.equal(status === 304 ? options.validateStatus(304) : true, true)
+      const payload = status === 304 ? '' : body
+      server.pulls.push({ conditional: Boolean(sent), status, bytes: Buffer.byteLength(payload) })
+      return { data: status === 304 ? '' : data, status, headers: { etag: tag } }
+    },
     post: (url, body) => respond('POST', url, body).then((data) => ({ data })),
     patch: (url, body) => respond('PATCH', url, body).then((data) => ({ data })),
     put: (url, body) => respond('PUT', url, body).then((data) => ({ data })),
     delete: (url) => respond('DELETE', url).then((data) => ({ data })),
   }
-  const store = create(() => ({ memos: local.map((m) => ({ ...m })), homeIds: null }))
+  const store = create((set) => ({
+    memos: local.map((m) => ({ ...m })),
+    homeIds: null,
+    folders: [],
+    setFolders: (folders) => set({ folders }),
+    update: (id, patch) => set((s) => ({ memos: s.memos.map((m) => m.id === id ? { ...m, ...patch } : m) })),
+  }))
   const saved = new Map()
   if (synced) saved.set('zip-memos-synced:u1', '1')
   if (moved.length) saved.set('zip-memos-moved:u1', JSON.stringify(moved))
@@ -102,6 +128,21 @@ function setup({ server: initial = [], local = [], synced = true, moved = [] } =
       return {}
     },
   })
+  const folders = {}
+  vm.runInNewContext(foldersCode, {
+    exports: folders, window, Event,
+    require: (name) => {
+      if (name === '@tanstack/react-query') return { useQuery: () => ({}), useQueryClient: () => ({ invalidateQueries: async () => {} }) }
+      if (name === '@/features/auth') return {
+        useAuthStore: Object.assign((select) => select(useAuthStore.getState()), { getState: useAuthStore.getState }),
+      }
+      if (name === '@/lib/apiClient') return { apiClient: api }
+      if (name === '@/lib/apiMode') return { isMockApi: false }
+      if (name === './store') return { useMemoStore: Object.assign((select) => select(store.getState()), { getState: store.getState }) }
+      if (name === './sync') return exports
+      return {}
+    },
+  })
   /** 기다리는 타이머를 모두 돌림 (저장 0.5초 · 다시 시도) */
   const runTimers = async (rounds = 5) => {
     for (let r = 0; r < rounds; r++) {
@@ -111,17 +152,124 @@ function setup({ server: initial = [], local = [], synced = true, moved = [] } =
       await settle()
     }
   }
-  const gate = (method, snapshot = false) => {
+  const gate = (method, snapshot = false, url) => {
     let open
-    server.gates.push({ method, snapshot, promise: new Promise((r) => (open = r)) })
+    server.gates.push({ method, snapshot, url, promise: new Promise((r) => (open = r)) })
     return () => open()
   }
   const edit = (id, patch) => store.setState((s) => ({ memos: s.memos.map((m) => (m.id === id ? { ...m, ...patch } : m)) }))
   const start = () => exports.startMemoSync('u1', setTimer, clearTimer)
   const switchAccount = () => useAuthStore.setState({ user: { id: 'u2' }, sessionKey: 'session-2' })
   const refresh = () => window.dispatchEvent(new Event('zip-memos-refresh'))
-  return { server, store, saved, start, settle, runTimers, gate, edit, exports, timers, switchAccount, refresh }
+  return { server, store, saved, start, settle, runTimers, gate, edit, exports, timers, switchAccount, refresh, useMemoFolders: folders.useMemoFolders }
 }
+
+test('변경 없는 목록은 본문 없이 받고 홈 선택과 저장 대기 중인 편집은 유지한다', async () => {
+  const t = setup({ server: [memo(1, '가'.repeat(4000)), memo(2, '서버 메모')] })
+  t.start()
+  await t.settle()
+  const openSave = t.gate('PATCH')
+  t.edit(2, { body: '저장 대기 중' })
+  t.server.home = ['1']
+  t.refresh()
+  await t.runTimers()
+  assert.ok(t.server.pulls[0].bytes > 12_000)
+  assert.deepEqual(t.server.pulls[1], { conditional: true, status: 304, bytes: 0 })
+  assert.deepEqual(plain(t.store.getState().homeIds), [1])
+  assert.equal(t.store.getState().memos.find((m) => m.id === 2).body, '저장 대기 중')
+  openSave()
+  await t.settle()
+  t.server.memos.delete(1)
+  t.server.memos.set(2, memo(2, '다른 기기에서 수정'))
+  t.server.home = []
+  t.refresh()
+  await t.runTimers()
+  assert.equal(t.server.pulls.at(-1).status, 200)
+  assert.deepEqual(plain(t.store.getState().memos.map((m) => [m.id, m.body])), [[2, '다른 기기에서 수정']])
+  assert.deepEqual(plain(t.store.getState().homeIds), [])
+  assert.equal(t.server.calls.filter(([method]) => method === 'POST').length, 0)
+})
+
+test('자동 저장 전 목록이 늦게 오면 적용하지 않고 저장 후 목록을 다시 받는다', async () => {
+  const t = setup({ server: [memo(1, '원래')] })
+  t.start()
+  await t.settle()
+  const openPull = t.gate('GET', true)
+  t.refresh()
+  await t.runTimers(1)
+  t.edit(1, { body: '방금 저장한 내용' })
+  await t.runTimers()
+  assert.equal(t.server.memos.get(1).body, '방금 저장한 내용')
+  t.refresh()
+  await t.runTimers(1)
+  openPull()
+  await t.settle()
+  assert.equal(t.store.getState().memos[0].body, '방금 저장한 내용')
+  await t.runTimers()
+  assert.deepEqual(t.server.pulls.map(({ status }) => status), [200, 304, 200])
+})
+
+test('홈 메모 저장 전에 시작한 조회가 늦게 와도 저장한 순서를 유지한다', async () => {
+  const t = setup({ server: [memo(1, '첫 메모'), memo(2, '둘째 메모')] })
+  t.start()
+  await t.settle()
+  const openGet = t.gate('GET', true, '/me/home-memos')
+  t.refresh()
+  await t.runTimers(1)
+  t.store.setState({ homeIds: [2, 1] })
+  await t.runTimers()
+  assert.deepEqual(t.server.home, ['2', '1'])
+  openGet()
+  await t.settle()
+  assert.deepEqual(plain(t.store.getState().homeIds), [2, 1])
+})
+
+test('서버에서 폴더를 삭제하면 목록을 갱신하고 메모 본문을 다시 저장하지 않는다', async () => {
+  const t = setup({ server: [memo(1, '폴더가 있던 메모', { folderId: '7' }), memo(2, '폴더의 두 번째 메모', { folderId: '7' })] })
+  t.start()
+  await t.settle()
+  t.edit(1, { body: '편집 중이던 내용' })
+  await t.useMemoFolders().remove('7')
+  await t.runTimers()
+  assert.deepEqual(plain(t.store.getState().memos.map((m) => [m.body, m.folderId])), [
+    ['편집 중이던 내용', null], ['폴더의 두 번째 메모', null],
+  ])
+  assert.deepEqual(t.server.calls.filter(([method]) => method !== 'GET').map(([method, path]) => [method, path]), [
+    ['PATCH', '/memos/1'], ['DELETE', '/memo-folders/7'],
+  ])
+})
+
+test('폴더 삭제 전에 일시 실패한 편집은 미분류 상태로 다시 저장한다', async () => {
+  const t = setup({ server: [memo(1, '편집 전', { folderId: '7' }), memo(2, '다른 메모', { folderId: '7' })] })
+  t.start()
+  await t.settle()
+  t.server.failures.push({ method: 'PATCH', url: '/memos/1', error: network() })
+  t.edit(1, { body: '저장할 편집' })
+  await t.useMemoFolders().remove('7')
+  assert.deepEqual(plain(t.store.getState().memos.map((m) => m.folderId)), [null, null])
+  await t.runTimers()
+  const patches = t.server.calls.filter(([method]) => method === 'PATCH')
+  assert.deepEqual(patches.map(([, path, payload]) => [path, payload.folderId]), [['/memos/1', '7'], ['/memos/1', '']])
+  assert.equal(t.server.memos.get(1).body, '저장할 편집')
+})
+
+test('이전 서버의 태그 없는 목록과 재시작한 세션은 전체 목록을 받는다', async () => {
+  const t = setup({ server: [memo(1, '기존 메모')] })
+  const stop = t.start()
+  await t.settle()
+  t.server.sendTag = false
+  t.refresh()
+  await t.runTimers()
+  t.server.sendTag = true
+  t.refresh()
+  await t.runTimers()
+  stop()
+  t.start()
+  await t.settle()
+  assert.deepEqual(t.server.pulls.map(({ conditional, status }) => [conditional, status]), [
+    [false, 200], [true, 200], [false, 200], [false, 200],
+  ])
+})
 
 test('메모 확정은 이전 자동 저장을 기다리고 성공 응답 후 한 번만 적용한다', async () => {
   const t = setup({ server: [memo(1, '초안', { draft: true, ledgerContext: '식비' })] })

@@ -132,18 +132,20 @@ export function LifeInfoForm(props: LifeInfoProps) {
   return isMockApi ? <LifeInfoFields {...props} /> : <ServerLifeInfoForm key={`${id}:${sessionKey}`} {...props} />
 }
 function ServerLifeInfoForm(props: LifeInfoProps) {
-  const home = useHomeInfo()
+  const home = useHomeInfo({ refreshOnOpenAndFocus: true })
   const [opened, setOpened] = useState(false)
-  // 화면을 열 때 진행 중인 조회만 기다리고, 편집이 시작되면 배경 갱신이 입력을 리셋하지 않게 한다.
-  if (!opened && home.data && !home.isFetching) setOpened(true)
-  if (!home.data && home.isError) return <div role="alert">
-    <p>{getErrorMessage(home.error, '내 집 정보를 불러오지 못했어요.')}</p>
-    <Button onClick={() => void home.refetch()}>다시 불러오기</Button>
-  </div>
-  if (!home.data || (!opened && home.isFetching)) return <p role="status">내 집 정보를 불러오는 중이에요.</p>
-  return <LifeInfoFields {...props} loanDraft={home.data.loanDraft ?? undefined} />
+  const canSave = !!home.data && !home.isError
+  // 처음에는 조회 성공을 기다리고, 편집을 시작했다면 재조회 중에도 입력을 유지한다.
+  if (!opened && canSave && !home.isFetching) setOpened(true)
+  return <>
+    {home.isError ? <div role="alert">
+      <p className={common.formError}>{getErrorMessage(home.error, '내 집 정보를 불러오지 못했어요.')}</p>
+      <Button disabled={home.isFetching} onClick={() => void home.refetch()}>다시 불러오기</Button>
+    </div> : (!opened || !home.data) && <p role="status">내 집 정보를 불러오는 중이에요.</p>}
+    {opened && <LifeInfoFields {...props} loanDraft={home.data?.loanDraft ?? undefined} canSave={canSave} />}
+  </>
 }
-export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: LifeInfoProps & { loanDraft?: SurveyLoanDraft }) {
+export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft, canSave = true }: LifeInfoProps & { loanDraft?: SurveyLoanDraft; canSave?: boolean }) {
   const queryClient = useQueryClient()
   const { kind: savedKind, survey } = useHousingContract()
   const user = useAuthStore((s) => s.user)
@@ -188,7 +190,7 @@ export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: L
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!user || saving.current) return
+    if (!user || saving.current || !canSave) return
     setError('')
     try {
       const months = validateLifeInfo(form, monthly, mgmtIncluded, showHomeAddress)
@@ -291,7 +293,7 @@ export function LifeInfoFields({ onSaved, showHomeAddress = true, loanDraft }: L
         <label>계약 끝나는 달<input type="month" value={form.contractEnd} onChange={(e) => change('contractEnd', e.target.value)} /></label>
       </div>
       {error && <p className={common.formError} role="alert">{error}</p>}
-      <Button type="submit" block loading={pending}>저장</Button>
+      <Button type="submit" block disabled={!canSave} loading={pending}>저장</Button>
       </fieldset>
     </form>
   )

@@ -72,8 +72,41 @@ class ProfileInfoTests {
             .andExpect(jsonPath("$.nickname").value("새이름")).andExpect(jsonPath("$.email").value("edit@example.com"));
         org.junit.jupiter.api.Assertions.assertEquals(java.sql.Date.valueOf("1990-01-01"), jdbc.queryForObject("SELECT birth_date FROM housing_surveys WHERE user_id=?", java.sql.Date.class, id));
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(jsonPath("$.birth").value("2000-02-29"));
-        save(token, "{\"nickname\":\"새이름\",\"birth\":\"\"}").andExpect(status().isOk()).andExpect(jsonPath("$.birth").isEmpty());
-        mvc.perform(get("/api/me/profile-info").header("Authorization", "Bearer " + token)).andExpect(jsonPath("$.birth").isEmpty());
+        save(token, "{\"nickname\":\"새이름\",\"birth\":\"\"}").andExpect(status().isOk()).andExpect(content().json("""
+            {"username":null,"email":"edit@example.com","nickname":"새이름","birth":null}
+            """, JsonCompareMode.STRICT));
+        mvc.perform(get("/api/me/profile-info").header("Authorization", "Bearer " + token))
+            .andExpect(jsonPath("$.birth").hasJsonPath()).andExpect(jsonPath("$.birth").isEmpty());
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+            .andExpect(jsonPath("$.birth").hasJsonPath()).andExpect(jsonPath("$.birth").isEmpty());
+        org.junit.jupiter.api.Assertions.assertEquals(java.sql.Date.valueOf("1990-01-01"), jdbc.queryForObject("SELECT birth_date FROM housing_surveys WHERE user_id=?", java.sql.Date.class, id));
+    }
+
+    @Test void requestDistinguishesMissingNullAndEmptyFieldsWithoutPartialUpdates() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "profile-contract", null, "기존이름").accessToken();
+        save(token, "{\"nickname\":\"  😀😀  \",\"birth\":\"2000-02-29\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("😀😀"));
+        for (String body : new String[] {"{\"nickname\":\"새이름\"}", "{\"birth\":\"\"}", "{}"}) {
+            save(token, body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("이름과 생년월일만 수정할 수 있어요."));
+        }
+        for (String body : new String[] {
+            "{\"nickname\":\"새이름\",\"birth\":null}", "{\"nickname\":null,\"birth\":\"\"}",
+            "{\"nickname\":12,\"birth\":\"\"}", "{\"nickname\":\"새이름\",\"birth\":20000229}",
+            "{\"nickname\":true,\"birth\":\"\"}", "{\"nickname\":\"새이름\",\"birth\":[2000,2,29]}"
+        }) {
+            save(token, body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("이름과 생년월일을 확인해 주세요."));
+        }
+        for (String body : new String[] {"[]", "null", "\"nickname\""}) {
+            save(token, body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("요청 JSON 형식을 확인해 주세요."));
+        }
+        save(token, "{\"nickname\":\"새이름\",\"birth\":\" \"}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("생년월일은 미래가 아닌 올바른 날짜로 입력해 주세요."));
+        mvc.perform(get("/api/me/profile-info").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("😀😀"))
+            .andExpect(jsonPath("$.birth").value("2000-02-29"));
     }
 
     @Test void rejectsIdentityFieldsAndInvalidBirthWithoutChangingName() throws Exception {

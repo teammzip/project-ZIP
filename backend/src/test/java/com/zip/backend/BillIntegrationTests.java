@@ -3,6 +3,7 @@ package com.zip.backend;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -60,20 +62,58 @@ class BillIntegrationTests {
         return com.jayway.jsonpath.JsonPath.read(body, "$.id");
     }
 
-    private org.springframework.test.web.servlet.ResultActions pay(String id) throws Exception {
-        return mvc.perform(put("/api/bills/monthly/" + id + "/payment").param("month", current.toString()).param("timeZone", "Asia/Seoul")
-            .header("Authorization", "Bearer " + token).contentType("application/json").content("{\"paid\":true}"));
+    private MockHttpServletRequestBuilder paymentRequest(String id, String body) {
+        return put("/api/bills/monthly/{id}/payment", id).param("month", current.toString()).param("timeZone", "Asia/Seoul")
+            .header("Authorization", "Bearer " + token).contentType("application/json").content(body);
+    }
+
+    private MockHttpServletRequestBuilder terminationRequest(String id, String body) {
+        return post("/api/bills/monthly/{id}/termination", id).param("timeZone", "Asia/Seoul")
+            .header("Authorization", "Bearer " + token).contentType("application/json").content(body);
     }
 
     @Test void monthlyPaymentAndChosenTerminationRoutesPersistToDatabase() throws Exception {
         String id = registerMonthly();
-        pay(id).andExpect(status().isNoContent());
+        mvc.perform(paymentRequest(id, "{\"paid\":true}")).andExpect(status().isNoContent()).andExpect(content().string(""));
         assertNotNull(jdbc.queryForObject("SELECT paid_at FROM bill_payments WHERE bill_item_id=?", java.sql.Timestamp.class, Long.valueOf(id)));
-        String effective = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1).toString();
-        mvc.perform(post("/api/bills/monthly/" + id + "/termination").param("timeZone", "Asia/Seoul")
-            .header("Authorization", "Bearer " + token).contentType("application/json").content(json.writeValueAsString(Map.of("effectiveDate", effective))))
-            .andExpect(status().isNoContent());
+        mvc.perform(paymentRequest(id, "{\"paid\":false}")).andExpect(status().isNoContent()).andExpect(content().string(""));
+        assertNull(jdbc.queryForObject("SELECT paid_at FROM bill_payments WHERE bill_item_id=?", java.sql.Timestamp.class, Long.valueOf(id)));
+        mvc.perform(paymentRequest(id, "{\"paid\":true}")).andExpect(status().isNoContent());
+        String effective = LocalDate.now(ZoneId.of("Asia/Seoul")).toString();
+        mvc.perform(terminationRequest(id, json.writeValueAsString(Map.of("effectiveDate", effective))))
+            .andExpect(status().isNoContent()).andExpect(content().string(""));
         assertEquals(effective, jdbc.queryForObject("SELECT termination_date FROM bill_items WHERE id=?", java.sql.Date.class, Long.valueOf(id)).toString());
+        assertNull(jdbc.queryForObject("SELECT deleted_at FROM bill_payments WHERE bill_item_id=?", java.sql.Timestamp.class, Long.valueOf(id)));
+    }
+
+    @Test void settlementRequestsRejectMissingNullCoercedOrExtraFieldsWithoutWriting() throws Exception {
+        String id = registerMonthly();
+
+        for (String body : List.of("{}", "{\"paid\":null}", "{\"paid\":\"false\"}", "{\"paid\":0}",
+            "{\"paid\":{}}", "{\"paid\":[]}", "{\"paid\":true,\"amount\":1}")) {
+            mvc.perform(paymentRequest(id, body)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("납부 여부 paid만 보내 주세요."));
+        }
+
+        String effective = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1).toString();
+        for (var body : List.of(Map.of(), Map.of("effectiveDate", effective, "paid", true))) {
+            mvc.perform(terminationRequest(id, json.writeValueAsString(body))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("해지 적용일을 입력해 주세요."));
+        }
+        for (String body : List.of("{\"effectiveDate\":null}", "{\"effectiveDate\":123}", "{\"effectiveDate\":[2026,12,5]}",
+            "{\"effectiveDate\":\"2028-02-30\"}", "{\"effectiveDate\":\"0000-01-01\"}", "{\"effectiveDate\":\"2028-2-1\"}")) {
+            mvc.perform(terminationRequest(id, body)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("납부 기한은 YYYY-MM-DD 형식의 실제 날짜여야 해요."));
+        }
+        for (String body : List.of("", "null", "[]", "\"2028-01-01\"", "true")) {
+            mvc.perform(paymentRequest(id, body)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("요청 JSON 형식을 확인해 주세요."));
+            mvc.perform(terminationRequest(id, body)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("요청 JSON 형식을 확인해 주세요."));
+        }
+
+        assertNull(jdbc.queryForObject("SELECT paid_at FROM bill_payments WHERE bill_item_id=?", java.sql.Timestamp.class, Long.valueOf(id)));
+        assertNull(jdbc.queryForObject("SELECT termination_date FROM bill_items WHERE id=?", java.sql.Date.class, Long.valueOf(id)));
         assertNull(jdbc.queryForObject("SELECT deleted_at FROM bill_payments WHERE bill_item_id=?", java.sql.Timestamp.class, Long.valueOf(id)));
     }
 
@@ -85,7 +125,7 @@ class BillIntegrationTests {
         try {
             java.util.concurrent.Callable<Integer> request = () -> {
                 start.await();
-                return pay(id).andReturn().getResponse().getStatus();
+                return mvc.perform(paymentRequest(id, "{\"paid\":true}")).andReturn().getResponse().getStatus();
             };
             var a = executor.submit(request); var b = executor.submit(request); start.countDown();
             assertEquals(204, a.get(10, java.util.concurrent.TimeUnit.SECONDS));

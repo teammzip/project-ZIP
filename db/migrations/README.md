@@ -4,10 +4,23 @@
 
 [백엔드 Gradle 작업](../../backend/build.gradle)이 Flyway를 실행하고 적용 결과와 체크섬을 대상 DB의 `flyway_schema_history`에 기록합니다. 앱 시작과 별도 단계로 실행하므로 앱의 DB 계정에는 기존 데이터 읽기·쓰기 권한을 사용합니다. 마이그레이션 계정에는 대상 DB에 대한 DDL·DML 권한과 임시 테이블·뷰 권한을 부여합니다.
 
-`backend/`에서 실행합니다. 배포 환경에서 `ZIP_MIGRATION_DB_URL`(예시 `jdbc:mysql://localhost:3306/zip?connectionTimeZone=Asia/Seoul`), `ZIP_MIGRATION_DB_USER`, `ZIP_MIGRATION_DB_PASSWORD`를 마이그레이션 작업에 주입합니다.
+### 마이그레이션 환경변수 설정
+
+일반 Flyway 작업은 실행 프로세스의 `ZIP_MIGRATION_DB_URL`, `ZIP_MIGRATION_DB_USER`, `ZIP_MIGRATION_DB_PASSWORD`를 읽습니다. `Set ZIP_MIGRATION_DB_URL for the migration database.`가 나오면 DB에 접속하기 전에 중단된 것입니다. 로컬에서는 [백엔드와 같은 DB 사용](#백엔드와-같은-db-사용) 옵션을 쓸 수 있습니다. [Flyway 실행 코드](../../backend/src/main/java/com/zip/backend/tools/DatabaseMigration.java)
+
+Windows에서는 `backend/`에서 같은 PowerShell 창에 아래 값을 설정하고 먼저 적용 상태를 조회합니다. JDBC URL에는 백엔드가 사용하는 MySQL 호스트·포트·DB 이름을 지정하고, 계정 입력 창에는 마이그레이션 전용 계정을 입력합니다. URL 형식은 `jdbc:mysql://호스트:포트/DB이름`입니다.
 
 ```powershell
+$env:ZIP_MIGRATION_DB_URL = Read-Host '대상 DB의 MySQL JDBC URL'
+$migrationAccount = Get-Credential -Message '마이그레이션 전용 MySQL 계정'
+$env:ZIP_MIGRATION_DB_USER = $migrationAccount.UserName
+$env:ZIP_MIGRATION_DB_PASSWORD = $migrationAccount.GetNetworkCredential().Password
 .\gradlew.bat flywayInfo
+```
+
+아래 DB 유형별 조건을 확인한 뒤 같은 PowerShell 창에서 적용하고, 적용 상태를 다시 조회합니다.
+
+```powershell
 .\gradlew.bat flywayMigrate
 .\gradlew.bat flywayInfo
 ```
@@ -16,7 +29,42 @@
 - **기존 DB를 처음 등록할 때**는 백업과 스테이징 복원본에서 아래 [기존 DB 적용 순서](#파일-순서)의 미적용 SQL을 반영합니다. 마지막 약관 SQL `20261127_01_terms_privacy_transfers.sql`과 전국 데이터 세 종류가 적용됐는지 확인합니다. [구조 확인 SQL](../tests/15_schema_audit.sql)은 첫 `USE`를 확인 대상 DB로 바꿔 실행하고 `M01`~`M07` 통과 여부를 확인합니다. 이어 `./gradlew flywayBaseline`(Windows는 `.\gradlew.bat flywayBaseline`)으로 현재 상태를 `V4`로 한 번 등록하고 `flywayMigrate`를 실행합니다. 자동 기준 등록은 꺼져 있습니다. `flywayBaseline`은 확인된 버전을 기록하며 과거 SQL을 다시 실행하지 않습니다.
 - **Flyway로 관리 중인 DB**에는 새 릴리스마다 `flywayMigrate`를 실행합니다. MySQL DDL이 실행 중 실패하면 이력과 실제 적용 범위를 확인해 복구한 뒤 다시 실행합니다. [Flyway 이력과 복구](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/flyway-schema-history-table)
 
-현재 저장소의 최신 스키마 이력은 `V8`입니다. `V4`로 등록한 DB에서 마이그레이션한 뒤 `flywayInfo`와 해당 DB의 `flyway_schema_history`에서 `V5`~`V8`의 성공 이력을 확인합니다. 적용 전 백업에서 보존해야 할 기존 데이터를 대조할 수 있습니다. [V4 백업 복원과 V5~V8 격리 검증](../../wiki/topics/database.md#v4-백업-복원과-v5v8-격리-검증)
+`V4`로 등록한 DB에서 마이그레이션한 뒤 `flywayInfo`와 대상 DB의 `flyway_schema_history`에서 [버전 파일](../flyway)의 적용 이력을 확인합니다. 적용 전 백업으로 보존할 데이터를 대조하는 절차는 [V4 백업 복원과 V5~V8 격리 검증](../../wiki/topics/database.md#v4-백업-복원과-v5v8-격리-검증)을 참고합니다.
+
+### 백엔드와 같은 DB 사용
+
+백엔드를 실행할 PowerShell 창에서 `backend/`로 이동해 두 대상을 비교합니다. `flywayTarget`은 DB에 접속하지 않고 호스트·포트·DB 이름만 표시합니다. Flyway URL이 비어 있으면 `Unconfigured`, 두 URL의 대상이 다르면 `Mismatch`가 표시됩니다.
+
+```powershell
+.\gradlew.bat flywayTarget
+.\gradlew.bat -PflywayUseBackendTarget flywayTarget
+```
+
+`-PflywayUseBackendTarget`은 현재 환경의 `DB_URL`과 `application-local.properties` 등 Spring 설정을 반영한 `spring.datasource.url`을 사용합니다. IDE 실행 설정이나 `bootRun --args`에서 접속 주소를 따로 지정했다면 현재 PowerShell에 같은 값을 설정한 뒤 비교합니다. 기존 `ZIP_MIGRATION_DB_URL`이 다른 DB를 가리키면 이 옵션을 사용한 작업은 접속 전에 중단됩니다. 다른 대상 값이 남아 있다면 현재 창에서 `Remove-Item Env:ZIP_MIGRATION_DB_URL`로 지우고 다시 비교합니다.
+
+위의 [계정 입력 절차](#마이그레이션-환경변수-설정)에서 전용 계정과 비밀번호를 설정한 뒤 이 옵션으로 적용 상태를 조회합니다. 백엔드 앱의 계정은 별도입니다.
+
+```powershell
+.\gradlew.bat -PflywayUseBackendTarget flywayInfo
+```
+
+V12가 `Pending`이면 백업하고 백엔드를 중지한 뒤 동일한 옵션으로 `flywayMigrate`를 실행합니다. 이후 같은 옵션의 `flywayInfo`에서 `Success`를 확인합니다.
+
+### 월세 알림에서 `noti_rent` 컬럼을 찾을 수 없을 때
+
+월세 알림 예약 작업의 `Unknown column 's.noti_rent' in 'on clause'`와 내 집 정보 조회의 `Unknown column 'noti_event' in 'field list'`는 백엔드가 접속한 DB의 `user_settings`에 종류별 알림 설정 컬럼이 없을 때 발생합니다. [V12](../flyway/V12__notification_types.sql)가 종류별 알림 컬럼 6개를 함께 추가합니다. 화면의 일반 서버 오류 문구로는 원인을 구분하기 어려우므로 `GET /api/me/home-info`에 대응하는 백엔드 로그의 `Caused by`를 확인합니다.
+
+1. [대상 비교 절차](#백엔드와-같은-db-사용)로 백엔드와 Flyway가 같은 MySQL 호스트·포트·DB를 가리키는지 확인합니다. 마이그레이션 작업에는 별도 계정을 사용합니다.
+2. 해당 DB의 `flywayInfo`에서 V12가 `Pending`이면 백업 후 앱을 중지하고 위의 `flywayMigrate`를 실행합니다. `flywayInfo`에서 V12 `Success`와 아래 조회에서 6개 컬럼을 확인한 뒤 앱을 시작합니다.
+3. V12가 `Success`인데 컬럼이 없으면 앱과 마이그레이션의 접속 대상을 다시 대조합니다. 같은 DB에서도 결과가 다르면 Flyway 이력과 실제 스키마의 차이를 백업 복원본에서 확인합니다.
+
+```sql
+SELECT COLUMN_NAME
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'user_settings'
+  AND COLUMN_NAME IN ('noti_event', 'noti_rent', 'noti_comment', 'noti_notice', 'noti_support', 'noti_moderation');
+```
 
 ## Flyway 도입 전 기존 DB 적용 순서
 

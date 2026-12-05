@@ -4,7 +4,7 @@ import { apiClient } from '@/lib/apiClient'
 import { isMockApi } from '@/lib/apiMode'
 import { useMemoStore } from './store'
 import type { MemoFolder } from './types'
-import { settleMemoWrites } from './sync'
+import { applyDeletedMemoFolder, settleMemoWrites } from './sync'
 
 export function useMemoFolders() {
   const userId = useAuthStore((s) => s.user?.id)
@@ -34,16 +34,21 @@ export function useMemoFolders() {
   const remove = async (id: string) => {
     // 메모의 자동 저장이 진행 중일 수 있으므로, 삭제 후에는 미분류 상태로 함께 갱신합니다.
     if (!isMockApi) {
+      const isCurrentSession = () => {
+        const auth = useAuthStore.getState()
+        return auth.user?.id === userId && auth.sessionKey === sessionKey
+      }
       await settleMemoWrites()
+      if (!isCurrentSession()) return
       await apiClient.delete(`/memo-folders/${id}`)
+      if (!isCurrentSession()) return
+      applyDeletedMemoFolder(id)
+      await client.invalidateQueries({ queryKey: key })
+      return
     }
     const store = useMemoStore.getState()
     store.setFolders(store.folders.filter((f) => f.id !== id))
     for (const memo of store.memos) if (memo.folderId === id) store.update(memo.id, { folderId: null })
-    if (!isMockApi) {
-      await client.invalidateQueries({ queryKey: key })
-      window.dispatchEvent(new Event('zip-memos-refresh'))
-    }
   }
   return { folders, save, remove, error: isMockApi ? null : query.error, loading: !isMockApi && query.isPending, retry: () => query.refetch() }
 }

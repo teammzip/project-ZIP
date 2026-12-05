@@ -4,7 +4,7 @@ import { loadMonthlyBudget } from '@/features/life'
 import { cx } from '@/lib/cx'
 import { SelectedTopicChip, SuggestedTopicChip, TopicPicker } from './TopicPicker'
 import { askAi, createConversation, recordExchange } from '../api'
-import type { ChatMsg, SpendCard } from '../store'
+import type { ChatMsg, SavedSpendCard } from '../store'
 import { BUDGET_LOAD_ERROR, SUMMARY_ASK, chatMessageText, getTopicSuggestion, keywordReply, topicById, usesAiReply, type Topic, type TopicAction, type TopicSuggestion } from '../topics'
 import { budgetSummaryText } from '../budgetSummary'
 import { BudgetSummaryCard } from './BudgetSummaryCard'
@@ -49,7 +49,7 @@ type Msg = {
   photo?: string
   action?: TopicAction | null
   suggestion?: TopicSuggestion
-  budget?: SpendCard
+  budget?: SavedSpendCard
   nearbyKeyword?: string
   quotaRequest?: AiRequest
 }

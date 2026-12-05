@@ -153,7 +153,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 
 `GET /api/me/profile-info`와 `PATCH /api/me/profile-info`는 로그인한 본인의 `200` 응답으로 `{ username, email, nickname, birth }`를 반환합니다. 로그인 아이디, 이메일, 생년월일이 각각 없으면 해당 키에 `null`을 보내며, `nickname`은 문자열입니다.
 
-수정 본문에는 `nickname`과 `birth`를 보냅니다. 생년월일은 `YYYY-MM-DD`이며 빈 문자열로 보내면 미등록 상태로 저장합니다. 처음 읽을 때 개인 정보 행이 없으면 기존 주거 설문의 생년월일을 사용하고, 개인 정보에서 생년월일을 명시적으로 지우면 그 결과가 우선합니다.
+수정 본문에는 문자열 `nickname`과 `birth`를 모두 보냅니다. 닉네임은 앞뒤 공백을 제거한 뒤 2~12자입니다. 생년월일은 서울 시간대 기준 오늘까지의 실제 `YYYY-MM-DD` 날짜이며 빈 문자열 `""`로 보내면 미등록 상태로 저장합니다. 필드 생략·`null`·추가 필드는 `400`입니다. 개인 정보 행이 없으면 기존 주거 설문의 생년월일을 읽고, 개인 정보에서 비운 뒤에는 저장된 `null`을 반환합니다. [내 개인 정보 수정 계약](../wiki/topics/application.md#내-개인-정보-수정-요청-dto)
 
 ### 프로필 꾸미기 (사진 · 한 줄 소개)
 - 내 정보의 "프로필 편집"에서 **프로필 사진**(또는 캐릭터 · 배경 색)과 **한 줄 소개**를 바꿔요. 실제 API 모드는 DB에 저장하고 `zip-profile`은 표시용 캐시예요. mock 모드는 기존 브라우저 저장을 사용해요.
@@ -402,7 +402,10 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 #### 고정 지출 납부 · 해지 (2026-11-19)
 
-PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{paid: true|false}`를 보내 등록된 월별 납부 상태만 변경합니다(204). id는 숫자 항목 ID 또는 monthly 응답의 `rent:YYYY-MM`, `interest:{loanId}:YYYY-MM`입니다. 반복 납부는 paid_at을 유지하고 취소는 NULL로 복원합니다. 미등록·삭제 건은 404, 미래 월과 잘못된 body는 400입니다. 일반 지출 해지는 POST `/api/bills/monthly/{id}/termination?timeZone=...`에 `{effectiveDate: 'YYYY-MM-DD'}`를 보냅니다(204). 적용일 이후 미납·예정 건을 취소 표시하고 납부 완료와 적용일 이전 기록은 보존합니다. 현재·미래 해지일을 사용자가 입력합니다. 월세·이자·계약 관리비 조건 종료는 내 집 정보에서 관리합니다. monthly 응답의 terminationDate는 해지 적용일입니다. 기존 DB에 20261119_01_bill_termination.sql 적용 필요.
+- **납부·취소**는 `PUT /api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{"paid": true}` 또는 `{"paid": false}`를 보냅니다. ID는 숫자 항목 ID 또는 월별 응답의 `rent:YYYY-MM`, `interest:{loanId}:YYYY-MM`입니다. 반복 납부는 최초 납부 시각을 유지하고 취소는 납부 시각을 `NULL`로 복원합니다. 미등록·삭제 기록은 `404`, 미래 월은 `400`입니다.
+- **일반 고정 지출 해지**는 `POST /api/bills/monthly/{id}/termination?timeZone=...`에 `{"effectiveDate": "YYYY-MM-DD"}` 형식으로 요청 시간대의 오늘 또는 미래에 해당하는 실제 날짜를 보냅니다. 적용일 당일부터 미납·예정 건을 취소 표시하고 납부 완료 및 적용일 이전 기록은 보존합니다. 월세·이자·계약 관리비의 종료는 내 집 정보에서 관리합니다. 월별 응답의 `terminationDate`는 해지 적용일입니다. 기존 DB에서는 `20261119_01_bill_termination.sql`이 적용되어 있어야 합니다.
+
+두 요청 모두 성공하면 본문 없이 `204`를 반환합니다. 필드의 생략·`null`·추가 필드, 문자열 `"false"`, 숫자 또는 잘못된 날짜 형식은 `400`입니다. [납부·해지 요청 DTO](../wiki/topics/fixed-expenses.md#납부해지-요청-dto)
 
 화면은 납부 완료·취소 후 같은 회원·로그인 세션의 대상 월 조회를 갱신합니다. 월세 납부 상태가 바뀌면 알림도 갱신합니다. [납부 후 월별 캐시 갱신](../wiki/topics/fixed-expenses.md#납부-후-월별-캐시-갱신)
 
@@ -590,9 +593,10 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
   "card": { "type": "SPEND_SUMMARY", "data": { "month": 10, "total": 1180000, "prevTotal": 1090000, "fixed": 620000,
             "rows": [["월세", 550000], ["식비", 210000]], "top": ["식비", 210000] } } }
 ```
-- `card.data` 모양 (`backend/openapi.yaml`의 `SpendSummaryCard` · `LinkCard`)
-  - `SPEND_SUMMARY`: `{ month, total, prevTotal, fixed, rows: [[분류, 금액]], top: [분류, 금액] | null }` — 금액은 원
-  - `LINK`: `{ label, to }` — 아래 사용 방법(guide) 참고
+- `POST /api/ai/conversations/{id}/exchanges`의 `card`를 생략하거나 `null`로 보내면 카드 없이 저장합니다. 카드가 있으면 `type`과 `data`가 필요합니다.
+  - `SPEND_SUMMARY`는 `{ month, total, fixed, rows, top, prevTotal?, income? }`를 받습니다. 월은 1~12입니다. 금액은 0부터 `9007199254740991`까지의 원 단위 정수입니다. `rows`의 각 항목은 `[분류, 금액]`이고, `top`에는 같은 형식의 값 또는 `null`을 보냅니다.
+  - `LINK`는 AI 주제 추천 `{ to: '/ai', topicId, keyword }`, 주변 장소 검색 `{ to: '/map', nearbyKeyword }`, 앱 바로가기 `{ to, label? }`를 받습니다. 앱 바로가기의 `to`는 `/`로 시작하는 앱 경로입니다. 고지서 등록 링크의 `bill`은 등록 결정 API가 생성합니다.
+  - 새 카드의 `data`에 정의되지 않은 필드가 있거나 JSON 문자열이 4000자를 넘으면 `400`을 반환하고 질문과 답변을 함께 저장하지 않습니다. 조회 시에는 저장 당시 구조를 반환합니다. [카드 저장 계약](../wiki/topics/service-integrations.md#ai-대화-카드-저장-요청-dto)
 - `topic` 코드는 `ai_topics.code`와 같아요: `qna` `guide` `nearby` `trash` `cook` `clean` `contract` `landlord` `bill` `summary` (`features/ai/topics.ts`).
   - **guide(🧭 사용 방법)** 는 ai_topics 기본 데이터에 반영돼 있어요. "월세 납부 기록은 어디서 해요?" 같은 질문에 **기능 위치를 알려 주고 그 화면으로 가는 버튼**을 줘요.
   - 답에 버튼이 붙으면 `card: { "type": "LINK", "data": { "label": "월세·공과금 (고정 지출) 바로가기", "to": "/my/budget/expense" } }`로 주세요. `to`는 앱 화면 주소예요 (`/my/calendar` · `/my/budget/expense` · `/my/budget/expense/spend` · `/my/budget/income` · `/my/memo` · `/my/noti` · `/my/settings` · `/map` · `/community` · `/ai`).
@@ -692,6 +696,8 @@ PUT `/api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{pai
   "status": "SUSPENDED", "until": "2026-10-27T09:00:00Z", "permanent": false }
 ```
 
+`/api/admin/stats`의 숫자 6개는 항상 반환되며 집계가 비어 있으면 해당 숫자는 `0`입니다. `members`는 관리자를 제외한 회원 수, `suspended`는 현재 정지 중인 회원 수, `totalBans`와 `totalWarns`는 각각 누적 정지·경고 건수입니다. `posts`와 `comments`는 각각 `VISIBLE`인 게시글·댓글 수입니다. 화면의 처리 대기 신고 수는 신고 목록에서 계산합니다. [관리자 요약 통계 계약](../wiki/topics/community-operations.md#관리자-요약-통계-응답-dto)
+
 - 회원 목록은 `page=0`부터 50명씩 반환합니다. 검색어 `q`는 닉네임·아이디 일부(앞뒤 공백을 제외하고 30자 이내)이며, `minBans`·`minWarns`는 0~1,000입니다. `sort`는 `activity`, `bans`, `warns`, `joined`를 받습니다. 상태 필터는 `ACTIVE`(정상), `SUSPENDED`(정지 전체), `TEMPORARY`(기간 정지만 활성), `PERMANENT`(영구 정지 활성)입니다. 응답의 회원 상태는 `ACTIVE`와 `SUSPENDED`를 사용하고, 영구 정지는 `permanent`로 표시합니다. 소셜 회원의 아이디·가입일·정지 종료 시각은 값이 없으면 각각 `null`입니다.
 - 회원 관리 화면은 `hasNext`로 다음 페이지를 표시하고, 검색·필터·정렬이 바뀌면 첫 페이지를 조회합니다. 일괄 정지·해제는 현재 페이지에서 선택한 회원 ID별로 요청합니다. 게시글·신고 탭은 `lookup`으로 작성자 제재 횟수와 정지 상태를 조회합니다.
 - 관리자 이력의 `sanction`은 `{ id, type, days, reason, startsAt, endsAt, revokedAt, revokeReason, by }`입니다. 경고·영구 정지의 `days`와 값이 없는 종료·해제 시각, 해제 사유, 운영자 닉네임은 `null`입니다. 회원 본인 이력은 조치 시각을 `at`으로, 해제 여부를 `revoked`로 받습니다.
@@ -747,7 +753,7 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
-| GET | `/api/memos?q=` | — | `[memo]` (고정 먼저, 그다음 최근 수정 순) |
+| GET | `/api/memos?q=` | 선택 헤더 `If-None-Match` | `200`과 `[memo]` (고정 먼저, 최근 수정 순), 목록이 같으면 본문 없는 `304` |
 | POST | `/api/memos` | `{ title, body, color, pinned, checklist, items, folderId }` (전부 선택) | `201`과 `memo` |
 | PATCH | `/api/memos/{id}` | 바꾼 칸만 (`items`는 배열 통째로), 가계부 초안 확정은 `complete: true` | `200`과 `memo` |
 | DELETE | `/api/memos/{id}` | — | — |
@@ -757,6 +763,8 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 | POST | `/api/memo-folders` | `{ name }` 1~40자, 회원당 100개, 중복 이름 불가 | `{ id, name }` |
 | PATCH | `/api/memo-folders/{id}` | `{ name }` | `{ id, name }` |
 | DELETE | `/api/memo-folders/{id}` | — | 204, 메모는 미분류로 보존 |
+
+서버 모드 동기화는 메모 목록의 `ETag`와 마지막 서버 목록을 로그인 세션의 메모리에 보관합니다. 창 포커스 복귀나 새로고침 이벤트에서 `If-None-Match`로 확인하고 `304`이면 기존 서버 목록 위에 아직 저장되지 않은 편집을 반영합니다. 홈 메모 설정은 매번 별도로 조회합니다. [메모 목록 동기화](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
 
 가계부 메모를 열 때 `memoId`가 `null`이 아니면 서버는 그 ID의 소유자와 가계부 종류를 확인하고 `key`는 읽지 않아요. `memoId`를 생략하거나 `null`로 보내면 32자리 16진수 `key`로 같은 회원·가계부 종류의 메모를 재사용하거나 새로 만들어요. `incomeType`은 새 수입 초안의 폴더를 정할 때만 사용하고, 생략하거나 `null`이면 `fixed`예요.
 

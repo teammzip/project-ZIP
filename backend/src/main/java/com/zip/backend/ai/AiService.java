@@ -27,7 +27,6 @@ public class AiService {
     private static final Logger log = LoggerFactory.getLogger(AiService.class);
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final Set<String> ENTRY_POINTS = Set.of("HOME_MODAL", "AI_PAGE");
-    private static final Set<String> CARD_TYPES = Set.of("SPEND_SUMMARY", "LINK");
     private static final int HISTORY_TURNS = 12;
     private static final int MAX_MESSAGES = 400;
     private static final int MAX_CARD_JSON = 4000;
@@ -82,8 +81,6 @@ public class AiService {
         this.clock = clock;
         this.dailyLimit = dailyLimit;
     }
-
-    public record CardInput(String type, Map<String, Object> data) {}
 
     public List<AiConversationResponse> list(long userId, String entryPoint) {
         if (entryPoint != null && !ENTRY_POINTS.contains(entryPoint)) throw new ApiException(400, "시작한 곳을 확인해 주세요.");
@@ -162,7 +159,7 @@ public class AiService {
     }
 
     /** Stores an exchange the app answered by itself (fixed topics, spend summary card, demo answer). No AI call, no daily question used. */
-    public AiMessageResponse.Exchange record(long userId, long conversationId, String text, String reply, CardInput card) {
+    public AiMessageResponse.Exchange record(long userId, long conversationId, String text, String reply, AiCardData card) {
         owned(userId, conversationId);
         String question = clean(text);
         String answer = clean(reply);
@@ -179,17 +176,10 @@ public class AiService {
         repository.deleteAll(userId);
     }
 
-    private AiMessageResponse.Exchange save(long conversationId, String question, String answer, CardInput card) {
-        String cardType = null;
-        String cardData = null;
-        if (card != null) {
-            if (card.type() == null || !CARD_TYPES.contains(card.type()) || card.data() == null) throw new ApiException(400, "카드 내용을 확인해 주세요.");
-            cardType = card.type();
-            cardData = json.writeValueAsString(card.data());
-            if (cardData.length() > MAX_CARD_JSON) throw new ApiException(400, "카드 내용이 너무 길어요.");
-        }
-        final String type = cardType;
-        final String data = cardData;
+    private AiMessageResponse.Exchange save(long conversationId, String question, String answer, AiCardData card) {
+        String type = card == null ? null : card.type();
+        String data = card == null ? null : json.writeValueAsString(card);
+        if (data != null && data.length() > MAX_CARD_JSON) throw new ApiException(400, "카드 내용이 너무 길어요.");
         return tx.execute(status -> {
             var now = clock.instant();
             var user = repository.addMessage(conversationId, "USER", question, null, null, now);
