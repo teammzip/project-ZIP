@@ -534,14 +534,10 @@
 
 .days {
   display: grid;
-  gap: 6px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.day {
-  display: grid;
 }
 
 .dayHead {
@@ -551,6 +547,7 @@
   gap: 12px;
   padding: 10px 2px 6px;
   border-bottom: 1px solid var(--l-line);
+  list-style: none;
   font-size: 13px;
   font-weight: 600;
   color: var(--l-sub);
@@ -558,12 +555,6 @@
 
 .dayTotal {
   font-variant-numeric: tabular-nums;
-}
-
-.dayList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .item {
@@ -576,7 +567,13 @@
   border-bottom: 1px solid #f0f2f6;
 }
 
-.dayList > .item:last-child {
+/* 날짜 묶음의 마지막 거래는 아래 선 없음 (다음 날짜 머리 줄 바로 앞 · 목록 끝) */
+.dayHead:not(:first-child) {
+  margin-top: 6px;
+}
+
+.item:has(+ .dayHead),
+.item:last-child {
   border-bottom: 0;
 }
 
