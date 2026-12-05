@@ -68,18 +68,18 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: '
         <CategoryBreakdown label={`${title} 세부내역`} items={groups} accent={kind === 'spend' ? BREAKDOWN_ACCENT.spend : BREAKDOWN_ACCENT.income} meta={rows.length ? `기록 ${rows.length}건` : undefined} />
         {rows.length > 0 && <h3 className={styles.recordsHead}>기록</h3>}
         <ul className={styles.fixedExpenseList} aria-label={`선택 월 ${title}`}>{rows.map((row) => {
-          // 월급은 가계부에서 고치지 않고 수입 정보 창(수정 모드)에서 고침
+          // 월급 줄: 가계부 수정은 그 달 금액 · 메모만(2026-12-05), 다음 달부터 금액은 수입 정보 창(수정 모드)에서
           const salaryRow = row.salaryManaged || (row.salaryCategory ?? (kind === 'income' && incomeType === 'fixed' && row.cat === '월급'))
           return <li key={row.id} className={`${styles.moneyRow} ${styles.fixedExpenseRow}`}>
           <div className={styles.moneyDate}><b>{Number(row.date.slice(8))}</b><small>{Number(row.date.slice(5, 7))}월</small></div>
           <div className={styles.moneyInfo}>
             <span className={`${common.dotChip} ${common.dotChipSmall}`} style={{ '--c': groups.find((group) => group.name === row.cat)?.color } as CSSProperties}>{row.cat}</span>
             <small>{kind === 'income' ? '수입일' : '지출일'}: {row.date}</small>
-            {/* 2026-12-03: 수정 버튼 대신 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶 */}
-            {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보에서 수정</Link>}
+            {/* 2026-12-03: 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶(다음 달부터 금액) */}
+            {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보 설정</Link>}
           </div><div className={styles.moneyAmt}>{won(row.amount)}</div>
           <details className={styles.fixedExpenseActions}><summary aria-label={`${row.cat} 기록 설정`} title="기록 설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" /><circle cx="15" cy="17" r="3" /></svg></summary><div className={styles.fixedExpenseActionList}>
-            {!salaryRow && <Button variant="line" onClick={() => { setEditing(row); setFormVersion((value) => value + 1) }}>수정</Button>}
+            <Button variant="line" onClick={() => { setEditing(row); setFormVersion((value) => value + 1) }}>수정</Button>
             <DeleteRecord kind={kind} row={row} clearsSalary={salaryRow} />
           </div></details>
         </li>})}</ul>
@@ -120,7 +120,9 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
     retry: false,
   })
   const salaryRegistered = !!(salary.data?.startMonth || salary.data?.draft)
-  const salaryBlocked = salaryCategory && (salary.isPending || salaryRegistered || !!row)
+  // 이미 들어간 월급 줄 수정: 날짜 · 분류는 그대로, 그 달 금액 · 메모만(가장 최근 월급이면 서버가 수입 정보 금액도 맞춤)
+  const salaryEdit = !!row && salaryCategory && row.cat === selectedCat && (row.salaryManaged || row.salaryCategory || row.cat === '월급')
+  const salaryBlocked = salaryCategory && !salaryEdit && (salary.isPending || salaryRegistered || !!row)
   return <form className={`${styles.quick} ${styles.quickPanel}`} aria-label="수입·기타 지출 기록" onSubmit={async (event) => {
     event.preventDefault(); if (pending.current || categoriesUnavailable || !selectedCat || salaryBlocked) return
     pending.current = true; setBusy(true); setError('')
@@ -139,14 +141,15 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
     finally { pending.current = false; setBusy(false) }
   }}>
     <label className={styles.quickAmount}><AmountInput value={amount} onValueChange={setAmount} max={kind === 'income' ? 999999999 : 99999999} placeholder="0" aria-label="금액 (원)" disabled={busy} /><span>원</span></label>
-    <div className={styles.quickCats} role="radiogroup" aria-label="분류">{cats.map((category) => <button type="button" key={category.name} role="radio" aria-checked={selectedCat === category.name} className={`${styles.quickCat} ${selectedCat === category.name ? styles.on : ''}`} disabled={busy} onClick={() => setCat(category.name)}>{category.name}</button>)}</div>
-    <Button variant="line" disabled={busy} onClick={() => setAdding(true)}>카테고리 관리</Button>
-    <div className={styles.quickFields}><label className={styles.quickField}><span>날짜</span><input type="date" required value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} /></label>
+    <div className={styles.quickCats} role="radiogroup" aria-label="분류">{cats.map((category) => <button type="button" key={category.name} role="radio" aria-checked={selectedCat === category.name} className={`${styles.quickCat} ${selectedCat === category.name ? styles.on : ''}`} disabled={busy || salaryEdit} onClick={() => setCat(category.name)}>{category.name}</button>)}</div>
+    {!salaryEdit && <Button variant="line" disabled={busy} onClick={() => setAdding(true)}>카테고리 관리</Button>}
+    <div className={styles.quickFields}><label className={styles.quickField}><span>날짜</span><input type="date" required value={date} disabled={busy || salaryEdit} onChange={(event) => setDate(event.target.value)} /></label>
       <button type="button" className={styles.quickField} disabled={busy} onClick={() => {
         if (!owner) return
         openLedgerMemo({ key: resume?.key, owner, kind, incomeType: kind === 'income' ? incomeType : undefined, recordId: row?.id, row, month: date.slice(0, 7), label: `${kind === 'spend' ? '기타 지출' : incomeType === 'fixed' ? '고정 수입' : '기타 수입'} · ${date} · ${selectedCat}`, values: { amount, date, cat: selectedCat }, memoId, memoTitle })
       }}><span>메모 (선택)</span><b>{memoId ? memoTitle?.trim() || '제목 없는 메모' : '메모 작성'}</b></button></div>
-    {salaryCategory && <p className={common.note}>{salary.isPending ? '수입 정보를 확인하는 중이에요.' : salaryRegistered || row
+    {salaryEdit ? <p className={common.note}>가장 최근 월급이면 <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보</Link> 금액도 같이 바뀌어요. 지난 달 월급은 그 달만 바뀌어요.</p>
+      : salaryCategory && <p className={common.note}>{salary.isPending ? '수입 정보를 확인하는 중이에요.' : salaryRegistered || row
       ? <>월급은 <Link to={incomeSettingsPath} className={common.link}>마이페이지 수입 정보</Link>에서 관리해 주세요.</>
       : '첫 월급을 기록하면 이 금액과 수령일을 마이페이지 월 수입에도 저장해요.'}</p>}
     <Button type="submit" block disabled={busy || salaryBlocked || categoriesUnavailable || !selectedCat || !date || !(Number(amount) > 0)}>{busy ? '저장 중' : row ? '저장' : '기록하기'}</Button>

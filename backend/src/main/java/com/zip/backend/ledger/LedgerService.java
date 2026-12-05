@@ -139,12 +139,17 @@ public class LedgerService {
         String memoText = fields.memo();
         lock(user, session);
         boolean ledgerSalary = in && "FIXED".equals(incomeType) && ("월급".equals(cat) || categories.salaryLabel(user).equals(cat));
-        if (ledgerSalary) {
+        // 2026-12-05: 이미 들어간 월급 줄은 그 달 금액 · 메모만 고칠 수 있음(날짜 · 분류는 그대로).
+        // 가장 최근 월급 줄이면 수입 정보 금액도 같이 바뀜(SalaryService.followLedgerEdit)
+        boolean salaryEdit = in && id != null && salaryRecord(user, id);
+        if (salaryEdit) {
+            if (!ledgerSalary) throw new ApiException(409, "월급 기록은 분류를 바꿀 수 없어요.");
+            if (!date.equals(jdbc.queryForObject("SELECT income_date FROM incomes WHERE id=? AND user_id=?", java.sql.Date.class, id, user).toLocalDate())) {
+                throw bad("월급 날짜는 수입 정보의 수령일로 정해져요. 금액만 고칠 수 있어요.");
+            }
+        } else if (ledgerSalary) {
             if (id != null) throw new ApiException(409, "월급은 마이페이지의 수입 정보에서 설정해 주세요.");
             salary.requireFirstLedgerSalary(user, date);
-        }
-        if (in && id != null && salary.managed(user, id)) {
-            throw new ApiException(409, "자동 등록 월급은 계정·설정의 수입 정보에서 변경해 주세요.");
         }
         String table = in ? "incomes" : "expenses";
         String beforeMemo = null;
@@ -176,7 +181,8 @@ public class LedgerService {
         } else if (!Objects.equals(beforeMemo, memoText)) {
             memos.save(user, kind, id.toString(), label, memoText);
         }
-        if (ledgerSalary) {
+        if (salaryEdit) salary.followLedgerEdit(user, id, amount);
+        if (ledgerSalary && !salaryEdit) {
             salary.registerLedgerSalary(user, amount, date, fields.today());
             salary.linkLedgerSalary(user, date, id);
         }
@@ -191,6 +197,15 @@ public class LedgerService {
         if (jdbc.update("DELETE FROM " + (in ? "incomes" : "expenses") + " WHERE id=? AND user_id=?", key, user) == 0) {
             throw new ApiException(404, "기록을 찾을 수 없어요.");
         }
+    }
+
+    /** 자동 등록 월급이거나, 예전에 직접 넣은 월급 분류의 고정 수입. */
+    private boolean salaryRecord(long user, long id) {
+        if (salary.managed(user, id)) return true;
+        return jdbc.queryForObject("""
+            SELECT COUNT(*) FROM incomes i JOIN ledger_categories c ON c.id = i.category_id
+            WHERE i.id=? AND i.user_id=? AND i.income_type='FIXED' AND c.name='월급'
+            """, Integer.class, id, user) > 0;
     }
 
     private ApiException bad(String message) {
