@@ -409,6 +409,29 @@ class MySqlIntegrationTests {
         assertThat(bills.autoCandidates("Asia/Seoul", month)).doesNotContain(userId);
     }
 
+    /** AI 고지서 등록 여부(POST …/bill-photo/{id}/decision): MySQL 드라이버가 DATETIME 을 LocalDateTime 으로 돌려줘도
+     * 만료 확인이 500 없이 동작하고(2026-12-05 실제 서버 오류), 시간 변환이 저장과 같아 만료 전 · 후를 맞게 가름 */
+    @Test
+    void billPhotoDecisionReadsDraftExpiryOnMySql() throws Exception {
+        String owner = login("mysqlbill");
+        Long userId = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlbill'", Long.class);
+        Long topic = jdbc.queryForObject("SELECT id FROM ai_topics WHERE code='bill'", Long.class);
+        jdbc.update("INSERT INTO ai_conversations (user_id, topic_id, entry_point, title) VALUES (?, ?, 'AI_PAGE', '고지서')", userId, topic);
+        Long conversation = jdbc.queryForObject("SELECT MAX(id) FROM ai_conversations WHERE user_id = ?", Long.class, userId);
+        String input = "{\"name\":\"아파트 관리비\",\"tag\":\"공과금\",\"amount\":194660,\"dueDate\":\"2018-04-30\"}";
+        String sql = "INSERT INTO bill_photo_drafts (id, user_id, conversation_id, period_ym, time_zone, photo_hash, document_hash, input_json, expires_at) VALUES (?, ?, ?, '2026-12', 'Asia/Seoul', ?, NULL, ?, ?)";
+        jdbc.update(sql, "live-draft", userId, conversation, "a".repeat(64), input, java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(1800)));
+        jdbc.update(sql, "old-draft", userId, conversation, "b".repeat(64), input, java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)));
+        String path = "/api/ai/conversations/" + conversation + "/bill-photo/";
+        // 만료 전: 등록 안 함은 바로 처리, 등록은 지난 납부 기한이라 400 안내(500 아님)
+        call(owner, post(path + "live-draft/decision"), "{\"register\":true}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("납부 기한은 해당 시간대의 오늘 이후로 입력해 주세요."));
+        call(owner, post(path + "live-draft/decision"), "{\"register\":false}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.registered").value(false));
+        // 만료 뒤: 410
+        call(owner, post(path + "old-draft/decision"), "{\"register\":false}").andExpect(status().isGone());
+    }
+
     /** 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰 (GET /api/me/moderated-content) 조회가 MySQL 문법으로도 실행됨 */
     @Test
     void moderatedContentRunsOnMySql() throws Exception {

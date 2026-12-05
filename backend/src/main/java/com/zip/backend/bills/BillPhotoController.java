@@ -112,7 +112,10 @@ public class BillPhotoController {
                 }
                 throw new ApiException(409, "이미 처리한 인식 결과예요.");
             }
-            if(!((java.sql.Timestamp)draft.get("expires_at")).toInstant().isAfter(clock.instant())) throw new ApiException(410,"인식 결과가 만료됐어요. 사진을 다시 올려 주세요.");
+            // 만료 시각은 Timestamp 로 다시 읽음: MySQL 드라이버는 queryForList 의 DATETIME 을 LocalDateTime 으로 돌려줘서
+            // Map 값을 Timestamp 로 바꾸면 실제 서버에서만 500이 났음(H2 테스트는 Timestamp). 저장할 때와 같은 변환(getTimestamp)으로 비교
+            var expiresAt=jdbc.queryForObject("SELECT expires_at FROM bill_photo_drafts WHERE id=?",java.sql.Timestamp.class,draftId);
+            if(expiresAt==null || !expiresAt.toInstant().isAfter(clock.instant())) throw new ApiException(410,"인식 결과가 만료됐어요. 사진을 다시 올려 주세요.");
             BillResponse bill = null;
             if(decision.register()) {
                 Map<String,Object> input=new LinkedHashMap<>();

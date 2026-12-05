@@ -84,6 +84,8 @@
 
 2026-12-02 적용. `POST /api/bills/monthly`는 `MonthlyBillRequest.Create`로 `tag`, `amount`, `dueDate`와 선택 `name`, `memo`, `memoId`를 받습니다. 이름을 생략하면 분류를 사용합니다. `PATCH /api/bills/monthly/{id}`는 `MonthlyBillRequest.Update`로 `amount`, `dueDate`와 선택 `memo`, `memoId`를 받습니다. 두 요청은 정의되지 않은 필드를 거부하고 검증한 `MonthlyCreate` 또는 `MonthlyDetails`를 서비스에 전달합니다. 가계부와 AI 대화의 사진 고지서 확정도 같은 등록 검증을 거칩니다. [월별 API](../../backend/src/main/java/com/zip/backend/bills/BillController.java) · [HTTP 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/MonthlyBillRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [사진 고지서](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
 
+2026-12-05 확인: AI 고지서 등록 결정("가계부에 등록")이 실제 MySQL에서 500으로 끝나던 형 변환 문제를 고쳤습니다. 등록은 지금처럼 `registerPhoto` → 월별 고정 지출 등록 규칙(납부 기한은 오늘 이후, 계약 기간 · 관리비 중복 확인)을 그대로 따릅니다. [AI 대화 고지서](service-integrations.md#ai-대화-고지서-응답-dto)
+
 금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [요청 스키마](../../backend/openapi.yaml#L2736) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
 ## 가계부에서 고지서 등록
