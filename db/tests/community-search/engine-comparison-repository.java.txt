@@ -3,6 +3,7 @@
     private static final tools.jackson.databind.json.JsonMapper COMPARISON_JSON =
         tools.jackson.databind.json.JsonMapper.builder().build();
     private static final long COMPARISON_BUDGET_MS = Long.getLong("zip.search.comparison.budget-ms", 0);
+    private static final boolean COMPARISON_DURABLE = Boolean.getBoolean("zip.search.comparison.durable");
 
     private static final class ComparisonUnavailable extends IllegalStateException {
         ComparisonUnavailable(String reason, Throwable cause) { super(reason, cause); }
@@ -18,8 +19,10 @@
 
     private List<PostRow> comparisonPosts(String mode, long viewerId, List<Long> regions, String category,
         String keyword, int limit, int offset) {
+        boolean checkRevision = COMPARISON_DURABLE && "nori-refined".equals(mode);
         var sql = new StringBuilder(POST_SQL);
         if ("ngram".equals(mode)) sql.append(" JOIN search_benchmark_text s ON s.post_id = p.id");
+        if (checkRevision) sql.append(" JOIN search_index_outbox o ON o.post_id = p.id");
         sql.append(" WHERE p.status = 'VISIBLE'");
         var args = new ArrayList<Object>(List.of(viewerId, viewerId));
         if (regions != null) {
@@ -41,28 +44,41 @@
         var filter = new ArrayList<Map<String, Object>>();
         if (regions != null) filter.add(Map.of("terms", Map.of("region_id", regions)));
         if (category != null) filter.add(Map.of("term", Map.of("category", category)));
+        if (checkRevision) filter.add(Map.of("term", Map.of("search_visible", true)));
         var match = "nori-refined".equals(mode) ? refinedNori(keyword) : combinedNori(keyword, 1);
         var query = new LinkedHashMap<String, Object>();
         query.put("query", Map.of("bool", Map.of("must", match, "filter", filter)));
         int batch = 64;
         query.put("size", batch);
         query.put("_source", false);
+        if (checkRevision) query.put("version", true);
         query.put("track_total_hits", false);
         query.put("sort", List.of("_score", Map.of("created_at", "desc"), Map.of("post_id", "desc")));
 
         var page = new ArrayList<PostRow>();
         int visible = 0;
-        String hydrate = sql + " AND p.id IN (";
+        String hydrate = sql + (checkRevision ? " AND (p.id, o.revision) IN (" : " AND p.id IN (");
         long deadline = COMPARISON_BUDGET_MS > 0
             ? System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(COMPARISON_BUDGET_MS) : 0;
         while (page.size() < limit) {
             var hits = comparisonHits(query, deadline);
             if (hits.isEmpty()) break;
             var ids = new ArrayList<Long>();
-            for (var hit : hits) ids.add(Long.valueOf(hit.path("_id").asString()));
             var hydrateArgs = new ArrayList<>(args);
-            hydrateArgs.addAll(ids);
-            var found = jdbc.query(hydrate + Sql.marks(ids) + ")", CommunityRepository::post, hydrateArgs.toArray())
+            for (var hit : hits) {
+                long id = Long.parseLong(hit.path("_id").asString());
+                ids.add(id);
+                hydrateArgs.add(id);
+                if (checkRevision) {
+                    var version = hit.path("_version");
+                    if (!version.isIntegralNumber() || !version.canConvertToLong() || version.asLong() <= 0) {
+                        throw new ComparisonUnavailable("incomplete", null);
+                    }
+                    hydrateArgs.add(version.asLong());
+                }
+            }
+            String keys = checkRevision ? String.join(",", java.util.Collections.nCopies(ids.size(), "(?,?)")) : Sql.marks(ids);
+            var found = jdbc.query(hydrate + keys + ")", CommunityRepository::post, hydrateArgs.toArray())
                 .stream().collect(Collectors.toMap(PostRow::id, row -> row));
             for (Long id : ids) {
                 var post = found.get(id);

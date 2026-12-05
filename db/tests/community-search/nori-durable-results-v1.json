@@ -1,0 +1,193 @@
+{
+  "fixture": "nori-refinement-holdout-v1",
+  "fixtureSha256": "5a1dceac12e0cf4bcffe1cc8da8e35970053e16aa0de6e7a8118c8b452839c38",
+  "gitBase": "7ab2b17eabdb97ba2ee1619487497002b863654f",
+  "jarSha256": "3842fff3c2c06cb67381b9625cb2c0052ceec66e4729c1fdf32a0a419e513e1f",
+  "environment": {
+    "platform": "win32",
+    "logicalProcessors": 16,
+    "mysql": "9.6.0",
+    "tokenSize": 2,
+    "stopwordEnabled": true,
+    "mysqlBufferPoolMiB": 128,
+    "elasticsearch": "9.5.7",
+    "elasticHeapMiB": 512,
+    "noriPlugin": "9.5.7"
+  },
+  "runnerSha256": "4bdb161341ad9beb5deba4cfe731dfc94789328b47c6d6459e1a8e7a0720305f",
+  "adapterSha256": "9e897ed5b3f7d20b35a820704cdb80cd330d0d07cd8b145c5985a0d1c87f28b9",
+  "engineSettings": {
+    "like": "현재 MySQL 관련도순",
+    "nori": "기본 Nori, combined_fields AND, 제목^3, 본문",
+    "nori-refined": "같은 Nori, 문맥별 표현 확장 0.85, 기호·식별자 keyword 일치, 한글 한 음절 원문 보강"
+  },
+  "posts": 160,
+  "quality": {},
+  "scope": {},
+  "latency": {},
+  "rows": [],
+  "violations": [],
+  "searchRequests": {
+    "warmup": 2,
+    "quality": 31,
+    "before": 7,
+    "stale": 17,
+    "recovered": 14,
+    "replay": 9,
+    "ackRace": 2,
+    "pagination": 4
+  },
+  "rulesSha256": "ddfa674fcbee5494c840be9aa2446cd9b21cf9ab2c9198e7a33da60da9d55028",
+  "comparisonScopeSha256": "9c850f20fc1eb11121d2db0e0616e8ec6b9a550b9fa065b0192fc3ee227501c5",
+  "refinementAdapterSha256": "7f58e9ba9556dbbed5452d88af0015d9d408ebb4d1a9d0aea9bc38d0d7882fd1",
+  "experiment": "nori-durable-v1",
+  "durableInputs": {
+    "nori-index-document.cjs": "0b6b78fe7c55d080c320ca03159744aae29a61c005547f28ad489f9e3ceea49e",
+    "nori-index-outbox.sql": "91be4e840f7344fb8f60b74ebc90738c44fc4f713202c26a6db359c2fc330956",
+    "nori-index-worker.cjs": "3b7f726712cd21a2c9b352462c4de5137abd6116f6e5e43cbe08011e012a8b21",
+    "run-nori-durable.cjs": "9234dfb86974de79e19ae5c8d8646d6931e4e826b488e61d742143643b94e7a5"
+  },
+  "durable": {
+    "backfill": {
+      "posts": 160,
+      "acknowledged": 160
+    },
+    "quality": {
+      "fixedCases": 31,
+      "unchangedIdOrder": 31
+    },
+    "transaction": {
+      "revisionBefore": 1,
+      "revisionInTransaction": 2,
+      "revisionAfterRollback": 1,
+      "titleAfterRollback": "도토리 출입증",
+      "viewWriteLeftRevisionUnchanged": true
+    },
+    "stale": {
+      "oldIndexRevision": 1,
+      "mysqlRevision": 2,
+      "rawOldTitleMatched": true,
+      "noriAfterCommit": {
+        "도토리 출입증": [],
+        "은하수 통행증": [],
+        "나비 우편함": [],
+        "참새 출입증": [],
+        "노을 보관함": [],
+        "고래 보관함": [],
+        "종달새 우편함": []
+      },
+      "committedChangesMissingUntilIndexRefresh": 5
+    },
+    "restart": {
+      "failed": {
+        "stage": "retry",
+        "reason": "Elasticsearch bulk HTTP 503"
+      },
+      "pendingAfterFailure": 7,
+      "beforeAck": {
+        "stage": "beforeAck",
+        "attempted": 7,
+        "accepted": 7,
+        "conflicts": 0,
+        "failed": 0
+      },
+      "pendingAfterTermination": 7,
+      "afterCrash": {
+        "stage": "ack",
+        "attempted": 7,
+        "accepted": 7,
+        "conflicts": 7,
+        "failed": 0,
+        "acknowledged": 7
+      },
+      "pendingAfterRestart": 0,
+      "lateConflicts": 4,
+      "restoredQueries": [
+        "조약돌 출입증",
+        "바람개비 통행증",
+        "매듭 보관함",
+        "노을 보관함",
+        "고래 보관함"
+      ],
+      "hiddenQueries": [
+        "도토리 출입증",
+        "은하수 통행증",
+        "단풍 출입증",
+        "해바라기 통행증",
+        "나비 우편함",
+        "참새 출입증",
+        "종달새 우편함",
+        "노을 보관함",
+        "고래 보관함"
+      ],
+      "tombstones": {
+        "592": {
+          "revision": 2,
+          "post_id": "592",
+          "search_visible": false
+        },
+        "593": {
+          "revision": 2,
+          "post_id": "593",
+          "search_visible": false
+        },
+        "596": {
+          "revision": 2,
+          "post_id": "596",
+          "search_visible": false
+        }
+      }
+    },
+    "ackRace": {
+      "olderBatchAccepted": 1,
+      "olderBatchAcknowledged": 0,
+      "newerBatchAcknowledged": 1,
+      "finalRevision": 5
+    },
+    "pagination": {
+      "firstBatchStale": 64,
+      "staleDocuments": 70,
+      "pages": [
+        {
+          "ids": [
+            520,
+            519,
+            518,
+            517,
+            516,
+            515,
+            514,
+            513,
+            512,
+            511,
+            510,
+            509,
+            508,
+            507,
+            506,
+            505,
+            504,
+            503,
+            502,
+            501
+          ],
+          "hasNext": true,
+          "fallback": null
+        },
+        {
+          "ids": [
+            500
+          ],
+          "hasNext": false,
+          "fallback": null
+        },
+        {
+          "ids": [],
+          "hasNext": false,
+          "fallback": null
+        }
+      ],
+      "pendingAfterRestart": 0
+    }
+  }
+}

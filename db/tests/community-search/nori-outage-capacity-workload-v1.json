@@ -1,0 +1,27 @@
+{
+  "version": "nori-outage-capacity-workload-v1",
+  "frozenOn": "2026-12-05",
+  "rateSource": "Synthetic staircase informed by the earlier isolated closed-loop comparison. Production peak telemetry is unavailable.",
+  "warmupSeconds": 10,
+  "stageSeconds": 60,
+  "levels": [
+    { "searchPerSecond": 20, "perWriteOperationPerSecond": 1 },
+    { "searchPerSecond": 40, "perWriteOperationPerSecond": 2 },
+    { "searchPerSecond": 60, "perWriteOperationPerSecond": 3 }
+  ],
+  "staleIndexSeconds": 5,
+  "recoverySeconds": 45,
+  "sampleSeconds": 5,
+  "clientMaxInFlight": 256,
+  "thresholds": { "searchP95Ms": 500, "writeP95Ms": 1000, "dispatchP95Ms": 50 },
+  "controlQueries": {
+    "beforeTitle": "보랏빛 이름표",
+    "beforeBody": "붉은 귀표",
+    "afterTitle": "은빛 식별표",
+    "afterBody": "푸른 상표",
+    "hidden": "직박구리 바구니",
+    "deleted": "제비꽃 편지함",
+    "moved": "산딸기 매대",
+    "created": "자개 명찰함"
+  }
+}
