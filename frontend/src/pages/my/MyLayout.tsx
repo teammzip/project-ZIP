@@ -5,7 +5,7 @@ import surface from '@/styles/surface.module.css'
 import styles from './MyLayout.module.css'
 
 /** 브랜드 표면(시작 화면과 같은 디자인)을 입히는 화면: 일정 · 메모 · 가계부 */
-const BRAND_PAGES = ['/my/calendar', '/my/memo', '/my/budget']
+const BRAND_PAGES = ['/my/calendar', '/my/memo', '/my/budget', '/my/noti']
 
 /* 마이페이지: 일정 | 가계부 | 메모 | 알림 | 내 정보 를 위쪽 탭으로 오감 (할 일은 일정에 합쳐짐). 탭마다 주소가 따로 있음 */
 export function MyLayout() {

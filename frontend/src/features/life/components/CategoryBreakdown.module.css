@@ -1,123 +1,179 @@
-/* 가계부 세부내역 (시안 2026-12-02): 라벨 · 큰 색 총액 · 카테고리 줄(색 동그라미 · 이름 · 비율 · 금액 · 막대) */
+/* 가계부 카테고리 분석 (2026-12-05 리디자인): 도넛(160px, 가운데 총액 · 건수) + 분류 줄(아이콘 · 이름 · 금액 · 비율 · 막대)
+ * 넓은 칸에서는 도넛 왼쪽 · 분류 오른쪽, 좁으면 위아래 (컨테이너 폭 기준) */
 .root {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.grid {
   display: grid;
-  margin-bottom: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 20px;
 }
 
-.label {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--b-ink, var(--color-text));
+@container (min-width: 520px) {
+  .grid {
+    grid-template-columns: 160px minmax(0, 1fr);
+    align-items: center;
+    justify-items: stretch;
+    gap: 28px;
+  }
 }
 
-.total {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin-top: 4px;
-  font-size: 30px;
+.chart {
+  position: relative;
+  width: 160px;
+  height: 160px;
+}
+
+.donut {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ring,
+.slice {
+  fill: none;
+  stroke-width: 5;
+}
+
+.ring {
+  stroke: #eef1f6;
+}
+
+/* 가운데: 총액(진한 글자) + 건수(작은 회색) */
+.center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 0 22px;
+  text-align: center;
+}
+
+.center b {
+  font-size: 17px;
   font-weight: 800;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--l-ink, #17243a);
+  white-space: nowrap;
 }
 
-.total small {
-  font-size: 13px;
+.center b.long {
+  font-size: 14px;
+}
+
+.center b.longer {
+  font-size: 12px;
+}
+
+.center small {
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0;
-  color: var(--b-faint, var(--color-muted));
+  color: var(--l-sub, #8490a3);
 }
 
-.list {
+.details {
   display: grid;
-  gap: 4px;
-  margin-top: 22px;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
 }
 
-/* 줄: [아이콘] 이름 · 비율 ............ 금액 / 그 아래 막대 */
-.row {
+/* 분류 줄: [아이콘] 이름 ...... 금액  비율 / 아래 막대 */
+.legend {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto 48px;
+  grid-template-areas:
+    'icon name amount share'
+    'icon bar bar bar';
   align-items: center;
-  column-gap: 12px;
-  padding: 8px 0;
+  column-gap: 10px;
+  row-gap: 6px;
+  font-size: 14px;
 }
 
 .icon {
+  grid-area: icon;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--c);
-  font-size: 15px;
-  font-weight: 800;
-  color: #fff;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c) 14%, #fff);
+  color: var(--c);
 }
 
 .name {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+  grid-area: name;
   min-width: 0;
   overflow: hidden;
-  font-size: 15px;
   font-weight: 600;
-  color: var(--b-ink, var(--color-text));
+  color: var(--l-ink, #17243a);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.name small {
-  flex: none;
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--b-faint, var(--color-muted));
-}
-
 .amount {
-  font-size: 15px;
-  font-weight: 800;
+  grid-area: amount;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--b-ink, var(--color-text));
+  color: var(--l-ink, #17243a);
+  text-align: right;
   white-space: nowrap;
 }
 
-/* 막대: 아이콘 아래 줄 전체 폭, 가장 큰 항목이 꽉 참 */
-.track {
-  grid-column: 1 / -1;
-  height: 10px;
-  margin-top: 10px;
+.share {
+  grid-area: share;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--l-sub, #8490a3);
+  text-align: right;
+  white-space: nowrap;
 }
 
 .bar {
+  grid-area: bar;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eef1f6;
+}
+
+.bar i {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: inherit;
   background: var(--c);
 }
 
-@media (max-width: 900px) {
-  .total {
-    font-size: 26px;
-  }
+.empty,
+.meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--l-sub, #8490a3);
+}
 
-  .row {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    column-gap: 10px;
-  }
+.empty {
+  text-align: center;
+}
 
-  .icon {
-    width: 36px;
-    height: 36px;
-    font-size: 14px;
-  }
-
-  .name,
-  .amount {
-    font-size: 14px;
+@container (min-width: 520px) {
+  .empty {
+    text-align: left;
   }
 }

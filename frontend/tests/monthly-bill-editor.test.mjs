@@ -18,7 +18,7 @@ vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
 })
 
 function editor(bill, { fail = false, confirm = true, resume, client } = {}) {
-  const values = [], calls = [], events = [], confirmations = [], exports = {}
+  const values = [], calls = [], events = [], confirmations = [], toasts = [], exports = {}
   let index = 0, invalidations = 0, menuOpen = true, now = Date.parse('2026-12-04T12:00:00Z')
   const save = (kind) => async (...args) => {
     calls.push({ kind, args })
@@ -43,6 +43,9 @@ function editor(bill, { fail = false, confirm = true, resume, client } = {}) {
     if (name === '../ledgerMemoNavigation') return { returnedMemoDraft: () => resume, clearMemoDraft() {}, rememberLedgerValues() {}, openLedgerMemo: (...args) => calls.push({ kind: 'memo', args }) }
     if (name === '../ledgerCategories') return { useLedgerCategorySettings: () => ({ categories: [{ name: '공과금' }, { name: '통신' }], loading: false, failed: false }) }
     if (name === './LedgerCategoryDialog') return { LedgerCategoryDialog: () => null }
+    // 2026-12-05 가계부 리디자인: 분류 아이콘 · 저장 알림
+    if (name === './LedgerIcons') return { CategoryIcon: () => null, LedgerIcon: () => null }
+    if (name === '../ledgerToast') return { showLedgerToast: (text, tone) => toasts.push({ text, tone }) }
     if (name === '@/lib/apiClient') return { getErrorMessage: (error) => error.message }
     if (name === '@/lib/cx') return { cx: (...values) => values.filter(Boolean).join(' ') }
     if (name === '@/components/ui') return { Button: 'button', AmountInput: 'amount-input' }
@@ -58,7 +61,9 @@ function editor(bill, { fail = false, confirm = true, resume, client } = {}) {
   }
   return { nodes, calls, events, confirmations, invalidations: () => invalidations,
     setMenuOpen: (open) => { menuOpen = open }, advance: (date) => { now = Date.parse(date) },
-    button: (text) => nodes().find((n) => n.type === 'button' && n.props.children === text),
+    // 카테고리 관리는 톱니 아이콘 버튼이라 글자 대신 aria-label 로 찾음
+    button: (text) => nodes().find((n) => n.type === 'button' && (n.props.children === text || n.props['aria-label'] === text)),
+    toasts,
     input: (type) => nodes().find((n) => n.type === 'input' && n.props.type === type),
     submit: async () => { nodes().find((n) => n.type === 'form').props.onSubmit({ preventDefault() {} }); await new Promise(setImmediate) },
   }
@@ -72,6 +77,8 @@ test('등록된 월 기록만 수정하고 선택 월·시간대로 저장한 �
   ui.input('date').props.onChange({ target: { value: '2026-12-05' } })
   await ui.submit()
   assert.equal(ui.calls[0].kind, 'update')
+  // 저장 결과를 화면 아래 알림으로도 알려 줌
+  assert.deepEqual({ ...ui.toasts.at(-1) }, { text: '전기 45,000원 저장했어요', tone: undefined })
   assert.deepEqual(Array.from(ui.calls[0].args.slice(0, 3)), ['42', '2026-11', 'America/New_York'])
   assert.equal(ui.calls[0].args[3].amount, 45000)
   assert.equal(ui.calls[0].args[3].dueDate, '2026-12-05')

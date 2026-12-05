@@ -1,7 +1,7 @@
-.card { background: linear-gradient(135deg, #326fc0, #4654a3); }
-.region { margin-top: 6px; font-size: 12px; overflow-wrap: anywhere; }
-.summary { margin-top: 5px; font-size: 12px; line-height: 1.5; }
-.source { margin-top: auto; padding-top: 8px; font-size: 10px; opacity: .8; }
+.card { --tone: #5b8def; }
+.region { margin-top: 8px; font-size: 13px; color: var(--b-sub, var(--color-muted)); overflow-wrap: anywhere; }
+.summary { margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--b-faint, var(--color-muted)); }
+.source { margin-top: auto; padding-top: 6px; font-size: 11px; color: var(--b-faint, var(--color-muted)); opacity: .8; }
 .dialog { width: min(620px, 100%); }
 .detail { display: grid; gap: 16px; }
 .detail header h3 { font-size: 22px; }
@@ -23,6 +23,7 @@
 }
 @media (max-width: 900px) {
   .region { margin-top: 2px; }
-  .summary { margin-top: 2px; font-size: 10px; line-height: 1.4; letter-spacing: -0.02em; }
-  .source { padding-top: 2px; font-size: 9px; line-height: 1.2; }
+  .region { font-size: 12px; }
+  .summary { margin-top: 2px; max-width: 100%; overflow: hidden; font-size: 12px; line-height: 1.4; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
+  .source { padding-top: 4px; max-width: 100%; overflow: hidden; font-size: 10px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 }

@@ -223,26 +223,31 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
       await other.goto(`${billsPage}?month=${current}`)
       const monthTitle = `${Number(current.slice(5))}월 고정 지출`
       const loan = other.getByRole('article').filter({ has: other.getByRole('heading', { name: '전세 대출 이자', exact: true }) })
-      const monthly = other.getByRole('article').filter({ has: other.getByRole('heading', { name: monthTitle, exact: true }) })
-      const recording = other.getByRole('article').filter({ has: other.getByRole('heading', { name: '고정 지출 기록하기', exact: true }) })
+      // 2026-12-05 가계부 리디자인: 달은 머리의 '조회 월', 고정 지출 내용은 '카테고리 분석' 칸,
+      // 기록 폼은 넓은 화면에서 오른쪽 '고정 지출 기록' 칸 · 좁은 화면에서 '＋ 고정 지출 기록' 버튼으로 여는 시트
+      const monthly = other.getByRole('region', { name: '카테고리 분석' })
+      const recording = other.getByRole('region', { name: '고정 지출 기록' })
+      const openRecording = other.getByRole('button', { name: '고정 지출 기록', exact: true })
       await expect(loan.getByRole('button', { name: '대출 정보 수정' })).toBeVisible()
       await expect(loan).toContainText('60,000원')
-      await expect(monthly.getByLabel('조회 월')).toHaveValue(current)
-      await expect(recording).toBeVisible()
+      await expect(other.getByLabel('조회 월')).toHaveValue(current)
+      await expect(monthly).toContainText(monthTitle)
       for (const width of [1280, 390]) {
         await other.setViewportSize({ width, height: 900 })
-        const [loanBox, monthBox, recordingBox] = await Promise.all([
-          loan.boundingBox(), monthly.boundingBox(), recording.boundingBox(),
-        ])
-        if (!loanBox || !monthBox || !recordingBox) throw new Error('고정 지출의 카드 위치를 확인할 수 없어요.')
+        await expect(width === 1280 ? recording : openRecording).toBeVisible()
+        const [loanBox, monthBox] = await Promise.all([loan.boundingBox(), monthly.boundingBox()])
+        if (!loanBox || !monthBox) throw new Error('고정 지출의 카드 위치를 확인할 수 없어요.')
         expect(loanBox.y + loanBox.height).toBeLessThan(monthBox.y)
         expect(loanBox.x).toBeCloseTo(monthBox.x)
-        expect(loanBox.width).toBeCloseTo(monthBox.width)
         if (width === 1280) {
+          const recordingBox = await recording.boundingBox()
+          if (!recordingBox) throw new Error('고정 지출 기록 칸 위치를 확인할 수 없어요.')
           expect(recordingBox.x).toBeGreaterThan(monthBox.x + monthBox.width)
+          expect(recordingBox.y).toBeGreaterThan(loanBox.y + loanBox.height)
         } else {
-          expect(recordingBox.x).toBeCloseTo(monthBox.x)
-          expect(recordingBox.y).toBeGreaterThan(monthBox.y + monthBox.height)
+          // 좁은 화면: 대출 카드와 고정 지출 내용이 같은 폭, 기록 폼은 화면에 펼쳐 두지 않고 버튼으로 엶
+          expect(loanBox.width).toBeCloseTo(monthBox.width)
+          await expect(recording).toHaveCount(0)
         }
       }
     })
@@ -254,7 +259,7 @@ test('가계부는 회원별로 저장되고 서버 재시작과 인접 월의 �
         await restrictExternalRequests(fresh, origin)
         const headers = await login(fresh, owner)
         await fresh.goto(spendPage)
-        await fresh.getByLabel('월 선택').fill(current)
+        await fresh.getByLabel('조회 월').fill(current)
         await expect(spendRows(fresh)).toHaveCount(1)
         await expect(spendRows(fresh)).toContainText(['23,100원'])
 

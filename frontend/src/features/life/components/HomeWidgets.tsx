@@ -17,9 +17,10 @@ import { man, monthDay, monthKeyOf, todayStr, won } from '@/lib/date'
 import { useToday } from '@/lib/useToday'
 import common from '@/styles/common.module.css'
 import { DONUT_COLORS } from '../data/catalog'
-import { spendBreakdown, splitPending } from '../derive'
+import { spendBreakdown, splitPending, weekRange } from '../derive'
 import { useLifeStore } from '../store'
 import { HomeAnnivCard } from './HomeAnnivCard'
+import { StatIcon } from './StatIcon'
 import styles from './home.module.css'
 
 const TodayScheduleDialog = lazy(() => import('./CalendarBoard').then((module) => ({ default: module.DayDetail })))
@@ -35,13 +36,14 @@ export function LifeStatGrid() {
   const events = allEvents.filter((e) => !e.anniv) // 기념일은 끝낼 일이 아니라서 남은 일 개수에서 뺌
 
   const today = todayStr()
-  const doneCount = events.filter((e) => e.done).length
-  const allPct = events.length ? Math.round((doneCount / events.length) * 100) : 0
-  // 남은 일정: 끝내지 않은 일정 (일정 화면 '남은 일정' 목록과 같은 기준). 다음 일정과 지난 미완료 수를 같이 보여 줌
-  const { pending, overdue, upcoming } = splitPending(events, today)
-  const nextUp = upcoming[0]
-  let allSub = !events.length ? '일정을 추가해 보세요.' : !pending.length ? '모든 일정을 끝냈어요!' : nextUp ? `다음: ${nextUp.title} · ${monthDay(nextUp.date)}` : '다가오는 일정이 없어요.'
-  if (overdue.length) allSub += ` · 지난 미완료 ${overdue.length}개`
+  // 이번 주 일정 (2026-12-05: 전체 일정 대신): 월 ~ 일, 일정 화면 '이번 주 할 일'과 같은 기준. 다음 할 일과 이번 주 지난 미완료 수를 같이 보여 줌
+  const week = weekRange(new Date(`${today}T00:00:00`))
+  const weekEvents = events.filter((e) => e.date >= week.start && e.date <= week.end)
+  const { pending: weekLeft, overdue: weekOverdue, upcoming: weekUpcoming } = splitPending(weekEvents, today)
+  const weekPct = weekEvents.length ? Math.round(((weekEvents.length - weekLeft.length) / weekEvents.length) * 100) : 0
+  const nextUp = weekUpcoming[0]
+  let weekSub = !weekEvents.length ? '이번 주 등록된 일정이 없어요.' : !weekLeft.length ? '이번 주 일정을 모두 끝냈어요!' : nextUp ? `다음: ${nextUp.title} · ${monthDay(nextUp.date)}` : '남은 일정은 지난 날짜예요.'
+  if (weekOverdue.length) weekSub += ` · 지난 미완료 ${weekOverdue.length}개`
   const todays = events.filter((e) => e.date === today)
   const todayLeft = todays.filter((e) => !e.done)
   const todayPct = todays.length ? Math.round(((todays.length - todayLeft.length) / todays.length) * 100) : 0
@@ -50,9 +52,9 @@ export function LifeStatGrid() {
 
   const cards = [
     {
-      key: 'all', tone: styles.teal, to: '/my/calendar?mode=pending', label: '전체 일정',
-      value: <>{pending.length}<small>개 남음</small></>, pct: allPct,
-      sub: allSub,
+      key: 'week', tone: styles.teal, to: '/my/calendar?mode=week', label: '이번 주 일정',
+      value: <>{weekLeft.length}<small>개 남음</small></>, pct: weekPct,
+      sub: weekSub,
     },
     {
       key: 'today', tone: styles.sky, to: '', label: '오늘 할 일',
@@ -74,7 +76,7 @@ export function LifeStatGrid() {
             aria-label={`${c.label} 자세히 보기`}
             aria-haspopup={c.key === 'today' ? 'dialog' : undefined}
           >
-            <span className={styles.statLabel}>{c.label}</span>
+            <span className={styles.statLabel}><StatIcon name={c.key === 'week' ? 'calendar' : 'check'} />{c.label}</span>
             <span className={styles.statValue}>{c.value}</span>
             {c.pct !== undefined && (
               <span className={styles.statBar}>
@@ -86,7 +88,7 @@ export function LifeStatGrid() {
             </span>
           </button>
         ))}
-        <Suspense fallback={<div className={cx(styles.stat, styles.purple)} role="status"><span className={styles.statLabel}>오늘 날씨</span><span className={styles.statSub}>날씨를 준비하는 중…</span></div>}>
+        <Suspense fallback={<div className={cx(styles.stat, styles.purple)} role="status"><span className={styles.statLabel}><StatIcon name="weather" />오늘 날씨</span><span className={styles.statSub}>날씨를 준비하는 중…</span></div>}>
           <WeatherCard />
         </Suspense>
         <HomeAnnivCard />

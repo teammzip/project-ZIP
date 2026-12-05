@@ -1,5 +1,7 @@
 # 구현·검증 현황
 
+2026-12-05 추가 확인. GitHub `dev`의 PR #202 병합 커밋 `66d4373`에서 Tests가 통과했습니다. 이 버전은 PR #201의 [가계부·홈 화면 개편](application.md#가계부-화면-2026-12-05-리디자인)과 실제 MySQL에서 발생하던 [AI 고지서 등록 결정 오류 수정](service-integrations.md#ai-대화-고지서-응답-dto)을 포함합니다. [PR #201](https://github.com/teammzip/project-ZIP/pull/201) · [PR #202](https://github.com/teammzip/project-ZIP/pull/202) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47501148076)
+
 2026-12-05 확인. GitHub `dev`의 PR #200 병합 커밋 `c2beab5`에서 Tests 작업 5개가 통과했습니다. 가계부에 등록된 월급의 금액·메모 수정과 최신 월급 수정 시 수입 정보 반영은 [월급 자동 등록](fixed-expenses.md#월급-자동-등록)에 정리했습니다. [PR #200](https://github.com/teammzip/project-ZIP/pull/200) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47465468568)
 
 2026-12-04 확인. GitHub `dev`는 PR #192 병합 커밋 `04ba45a`, 로컬 및 원격 `backend`는 같은 PR의 변경 커밋 `1157ade`입니다. PR의 Tests 작업 5개가 통과했습니다. 수입 조회·월급 저장의 캐시 갱신 범위를 좁히는 프론트 변경은 로컬 작업 트리에 있습니다. [PR #192](https://github.com/teammzip/project-ZIP/pull/192) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47195211494) · [수입 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts)

@@ -8,6 +8,8 @@ import { invalidateDeletedMonthlyBill } from '../ledgerQueries'
 import { dateInZone } from '../monthlyPeriod'
 import { useBillFormToday } from '../useBillFormToday'
 import { LedgerCategoryDialog } from './LedgerCategoryDialog'
+import { CategoryIcon, LedgerIcon } from './LedgerIcons'
+import { showLedgerToast } from '../ledgerToast'
 import { cx } from '@/lib/cx'
 import common from '@/styles/common.module.css'
 import styles from './life.module.css'
@@ -48,8 +50,12 @@ export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, me
       setEditing(!bill)
       if (!bill) { setAmount(''); setMemo(''); setDueDate('') }
       setNotice(`${saved.name} · ${saved.amount.toLocaleString('ko-KR')}원 · 납부 기한 ${saved.dueDate} 저장 완료`)
+      showLedgerToast(`${saved.name} ${saved.amount.toLocaleString('ko-KR')}원 저장했어요`)
       await client.invalidateQueries({ queryKey: ['monthly-bills'] })
-    } catch (e) { setError(getErrorMessage(e, '저장하지 못했어요. 다시 시도해 주세요.')) }
+    } catch (e) {
+      const message = getErrorMessage(e, '저장하지 못했어요. 다시 시도해 주세요.')
+      setError(message); showLedgerToast(message, 'error')
+    }
     finally { pending.current = false; setBusy(false) }
   }
   const save = () => {
@@ -81,10 +87,11 @@ export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, me
     {!editing && <Button variant="line" onClick={begin} disabled={busy}>{bill ? bill.snapshot ? '수정' : '등록' : '직접 등록'}</Button>}
     {!editing && bill?.snapshot && !bill.paid && <Button variant="line" disabled={busy} onClick={() => void remove()}>{busy ? '삭제 중' : '이번 달 기록 삭제'}</Button>}
     {editing && <form className={cx(styles.quick, styles.quickPanel)} onSubmit={(e) => { e.preventDefault(); save() }} aria-label="고정 지출 기록하기">
-      {!bill && <label className={styles.quickAmount}><AmountInput value={amount} max={9007199254740991} onValueChange={setAmount} placeholder="0" aria-label="금액 (원)" disabled={busy} /><span>원</span></label>}
+      {!bill && <label className={styles.quickAmount}><span className={styles.quickLabel}>금액</span><span className={styles.quickAmountRow}><AmountInput value={amount} max={9007199254740991} onValueChange={setAmount} placeholder="0" aria-label="금액 (원)" disabled={busy} /><span>원</span></span></label>}
       {!bill && <>
-        <div className={styles.quickCats} role="radiogroup" aria-label="고정 지출 분류">{categories.map((category) => <button key={category.name} type="button" role="radio" aria-checked={selectedTag === category.name} className={cx(styles.quickCat, selectedTag === category.name && styles.on)} disabled={busy} onClick={() => setTag(category.name)}>{category.name}</button>)}</div>
-        <Button variant="line" disabled={busy} onClick={() => setAddingCategory(true)}>카테고리 관리</Button>
+        <div className={styles.quickCatHead}><span className={styles.quickLabel}>카테고리</span>
+          <button type="button" className={styles.quickGear} aria-label="카테고리 관리" title="카테고리 관리" disabled={busy} onClick={() => setAddingCategory(true)}><LedgerIcon name="gear" size={18} /></button></div>
+        <div className={styles.quickCats} role="radiogroup" aria-label="고정 지출 분류">{categories.map((category) => <button key={category.name} type="button" role="radio" aria-checked={selectedTag === category.name} className={cx(styles.quickCat, selectedTag === category.name && styles.on)} disabled={busy} onClick={() => setTag(category.name)}><CategoryIcon name={category.name} size={16} />{category.name}</button>)}</div>
       </>}
       {bill && <label className={styles.quickField}>금액(원)<input type="number" min="0" max="9007199254740991" step="1" required value={amount} disabled={busy} onChange={(e) => setAmount(e.target.value)} /></label>}
       <div className={styles.quickFields}>

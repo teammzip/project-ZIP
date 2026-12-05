@@ -44,27 +44,29 @@
   --seg-on-weight: 700;
   --seg-on-shadow: inset 0 -2px 0 var(--b-ink);
 
-  /* 큰 탭(pill): 제목처럼 큰 글자, 고른 것만 진하게 (수입 / 지출) */
-  --pill-bg: transparent;
-  --pill-pad: 0;
-  --pill-gap: 22px;
-  --pill-tab-pad: 2px 0;
-  --pill-size: 26px;
-  --pill-spacing: -0.04em;
-  --pill-color: var(--b-ghost);
-  --pill-on-bg: transparent;
+  /* 큰 탭(pill, 수입 / 지출): 연한 파란 틀 안에 고른 쪽만 흰 칩 (2026-12-05 시안) */
+  --pill-bg: #e8f1fd;
+  --pill-pad: 6px;
+  --pill-gap: 4px;
+  --pill-tab-pad: 10px 44px;
+  --pill-size: 16px;
+  --pill-spacing: normal;
+  --pill-weight: 600;
+  --pill-color: var(--b-sub);
+  --pill-on-bg: #fff;
   --pill-on-color: var(--b-ink);
-  --pill-on-shadow: none;
+  --pill-on-weight: 700;
+  --pill-on-shadow: 0 1px 4px rgb(47 111 228 / 0.14);
 
-  /* 칩(chip): 얇은 테두리, 고른 것은 남색 (고정 수입 / 기타 수입) */
-  --chip-gap: 6px;
-  --chip-pad: 7px 15px;
-  --chip-border: 1px solid var(--b-line);
-  --chip-bg: #fff;
+  /* 칩(chip, 고정 / 기타): 고른 것은 파랑으로 채움, 나머지는 연한 파랑 바탕 + 파란 글자 (2026-12-05 시안) */
+  --chip-gap: 8px;
+  --chip-pad: 8px 18px;
+  --chip-border: 1px solid transparent;
+  --chip-bg: #eaf2fe;
   --chip-size: 14px;
-  --chip-color: var(--b-sub);
-  --chip-on-border: var(--b-ink);
-  --chip-on-bg: var(--b-ink);
+  --chip-color: var(--b-blue);
+  --chip-on-border: var(--b-blue);
+  --chip-on-bg: var(--b-blue);
   --chip-on-color: #fff;
 
   /* 합계 줄(common.sumRow): 회색 칸 대신 큰 숫자 + 사이 세로 선 */
@@ -100,10 +102,10 @@
     --card-pad: 22px 18px 24px;
     --card-radius: 20px;
     --card-title-size: 19px;
-    --pill-size: 22px;
-    --pill-m-flex: none;
-    --pill-m-pad: 2px 0;
-    --pill-m-size: 22px;
+    --pill-size: 15px;
+    --pill-m-flex: 1;
+    --pill-m-pad: 10px 6px;
+    --pill-m-size: 15px;
   }
 }
 

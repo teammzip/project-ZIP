@@ -44,6 +44,8 @@ function setup(kind) {
     Modal: ({ open, children }) => open ? React.createElement('div', null, children) : null,
   }
   const breakdown = {}
+  const ledgerSummary = {}
+  const ledgerLayout = {}
   const categoryBreakdown = {}
   const mocks = (name) => {
     if (name.endsWith('.module.css')) return { __esModule: true, default: {} }
@@ -52,6 +54,13 @@ function setup(kind) {
     // 2026-12-02 가계부 세부내역 (도넛 대신)
     if (name === '../breakdown') return breakdown
     if (name === './CategoryBreakdown') return categoryBreakdown
+    // 2026-12-05 가계부 리디자인: 고른 달은 가계부 머리가 내려 줌 · 분석/기록/목록 배치(LedgerSplit)는 실제 모듈
+    if (name === '../ledgerMonth') return { useLedgerMonth: () => ({ month: currentMonth, currentMonth, timeZone: 'Asia/Seoul', ready: true, choose: () => {} }) }
+    if (name === '../ledgerToast') return { showLedgerToast: () => {} }
+    if (name === '../ledgerSummary') return ledgerSummary
+    if (name === './LedgerLayout') return ledgerLayout
+    if (name === './LedgerIcons') return { CategoryIcon: () => null, LedgerIcon: () => null }
+    if (name === '@/lib/useMediaQuery') return { useMediaQuery: () => false }
     if (name === '@/lib/cssVar') return cssVars
     if (name === '../payments') return payments
     if (name === '../validateLifeInfo') return lifeValidation
@@ -97,6 +106,8 @@ function setup(kind) {
   vm.runInNewContext(compile('../src/features/life/derive.ts'), { exports: derivatives, require: mocks })
   vm.runInNewContext(compile('../src/features/life/breakdown.ts'), { exports: breakdown })
   vm.runInNewContext(compile('../src/features/life/components/CategoryBreakdown.tsx'), { exports: categoryBreakdown, require: mocks })
+  vm.runInNewContext(compile('../src/features/life/ledgerSummary.ts'), { exports: ledgerSummary, Date })
+  vm.runInNewContext(compile('../src/features/life/components/LedgerLayout.tsx'), { exports: ledgerLayout, require: mocks })
   const fixed = {}
   vm.runInNewContext(compile('../src/features/life/components/FixedExpense.tsx'), { exports: fixed, require: mocks })
   vm.runInNewContext(compile('../src/features/life/components/MyInfo.tsx'), { exports: info, require: mocks })

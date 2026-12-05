@@ -54,7 +54,7 @@ export function HomeNotiCard() {
   return (
     <section className={styles.noti} aria-label="알림">
       <div className={styles.notiHead}>
-        <b>🔔 알림</b>
+        <b>알림</b>
         {list.length > 0 && <span className={styles.count}>{list.length}개</span>}
         <Link to="/my/noti" className={styles.all}>
           알림 전체 보기

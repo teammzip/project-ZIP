@@ -1,0 +1,803 @@
+/* 가계부 화면 (2026-12-05 리디자인). 이 파일의 클래스와 변수는 가계부(LedgerShell 아래)에서만 씀.
+ * 색: 파랑 #3071E5 · 진한 글자 #17243A · 보조 #8490A3 · 선 #E5E9F0 · 수입 파랑 · 지출 코랄 #EF7777 · 요약 보라 #8056CE/#F5F2FF
+ * 그림자 최소 · 얇은 선 · 그라데이션 없음 */
+/* 색 변수: 화면(.page)과 body 로 띄우는 모바일 기록 창(.sheet) 둘 다에 둠 */
+.page,
+.sheet {
+  --l-primary: #3071e5;
+  --l-primary-soft: #eef4fd;
+  --l-bg: #f4f6fa;
+  --l-card: #fff;
+  --l-ink: #17243a;
+  --l-sub: #8490a3;
+  --l-line: #e5e9f0;
+  --l-income: #3071e5;
+  --l-expense: #ef7777;
+  --l-ai: #8056ce;
+  --l-ai-bg: #f5f2ff;
+  --b-ink: var(--l-ink);
+  --b-blue: var(--l-primary);
+  --b-line: var(--l-line);
+  --b-faint: var(--l-sub);
+  --b-ghost: #c3c9d4;
+}
+
+.page {
+  /* 가계부 안의 공용 카드(전세 대출 이자 등)와 기록 폼 모양 */
+  --card-pad: 22px 24px;
+  --card-radius: 18px;
+  --card-border: 1px solid var(--l-line);
+  --card-head-space: 16px;
+  --card-title-size: 17px;
+  --card-title-weight: 700;
+  --card-title-spacing: -0.01em;
+  --card-title-color: var(--l-ink);
+  --dotchip-color: var(--l-sub);
+
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  color: var(--l-ink);
+}
+
+/* ---------- 머리: 제목 · 월 선택 ---------- */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headText {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--l-ink);
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--l-sub);
+}
+
+.monthPicker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--l-line);
+  border-radius: 14px;
+  background: var(--l-card);
+}
+
+.monthStep {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--l-ink);
+}
+
+.monthStep:hover:not(:disabled) {
+  background: var(--l-bg);
+}
+
+.monthStep:disabled {
+  color: #c3c9d4;
+  cursor: default;
+}
+
+.monthStep:focus-visible,
+.monthField:focus-within {
+  outline: 2px solid var(--l-primary);
+  outline-offset: 1px;
+}
+
+.monthField {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--l-sub);
+  cursor: pointer;
+}
+
+.monthField:hover {
+  background: var(--l-bg);
+}
+
+.monthText {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--l-ink);
+  white-space: nowrap;
+}
+
+/* 기본 년·월 입력을 글자 위에 투명하게 겹침 (누르면 달력, 키보드 입력도 됨) */
+.monthInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* ---------- 안내 줄 (불러오는 중 · 실패) ---------- */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--l-line);
+  border-radius: 14px;
+  background: var(--l-card);
+  font-size: 14px;
+  color: var(--l-sub);
+}
+
+.noticeError {
+  border-color: #f6caca;
+  background: #fff6f6;
+  color: #c24141;
+}
+
+.textButton {
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: inherit;
+}
+
+/* ---------- 월간 요약 카드 3개 ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stat {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid var(--l-line);
+  border-radius: 18px;
+  background: var(--l-card);
+  --tone: var(--l-primary);
+}
+
+.statIncome {
+  --tone: var(--l-income);
+}
+
+.statExpense {
+  --tone: var(--l-expense);
+}
+
+.statLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--l-ink);
+}
+
+.statIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tone) 12%, #fff);
+  color: var(--tone);
+}
+
+.statValue {
+  overflow: hidden;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statSub {
+  min-height: 1.4em;
+  margin: 0;
+  font-size: 13px;
+  color: var(--l-sub);
+}
+
+/* 순수입: 가장 강하게 (진한 남색 판 · 흰 글자) */
+.statNet {
+  border-color: var(--l-ink);
+  background: var(--l-ink);
+  --tone: #fff;
+}
+
+.statNet .statLabel {
+  color: #fff;
+}
+
+.statNet .statIcon {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+.statNet .statSub {
+  color: #c6cfdd;
+}
+
+.statBar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.statBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #8fb3f5;
+}
+
+/* ---------- 생활비 요약 (규칙 기반) ---------- */
+.brief {
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px;
+  border: 1px solid #e6defa;
+  border-radius: 18px;
+  background: var(--l-ai-bg);
+}
+
+.briefHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.briefIcon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--l-ai);
+}
+
+.briefTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--l-ink);
+}
+
+.briefList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #3a4558;
+}
+
+.briefList li {
+  position: relative;
+  padding-left: 14px;
+}
+
+.briefList li::before {
+  content: '';
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--l-ai);
+}
+
+.briefTip {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #3a4558;
+}
+
+.briefTip b {
+  flex: none;
+  font-weight: 700;
+  color: var(--l-ai);
+}
+
+/* ---------- 탭 · 필터 칩 ---------- */
+.tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--l-line);
+}
+
+.tab {
+  margin-bottom: -1px;
+  padding: 12px 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--l-sub);
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--l-ink);
+}
+
+.tabOn,
+.tabOn:hover {
+  border-bottom-color: var(--l-primary);
+  font-weight: 700;
+  color: var(--l-primary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 7px 14px;
+  border: 1px solid var(--l-line);
+  border-radius: 999px;
+  background: var(--l-card);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--l-sub);
+  white-space: nowrap;
+}
+
+.chip:hover {
+  color: var(--l-ink);
+}
+
+.chipOn,
+.chipOn:hover {
+  border-color: var(--l-primary);
+  background: var(--l-primary-soft);
+  color: var(--l-primary);
+}
+
+.tab:focus-visible,
+.chip:focus-visible {
+  outline: 2px solid var(--l-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- 본문: 분석 60% + 기록 40%, 아래 거래 내역 ---------- */
+.body {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid var(--l-line);
+  border-radius: 18px;
+  background: var(--l-card);
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.panelTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--l-ink);
+}
+
+.panelSub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--l-sub);
+}
+
+.panelCount {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--l-sub);
+}
+
+.panelNotes {
+  display: grid;
+  gap: 6px;
+}
+
+.panelNotes p {
+  margin: 0;
+}
+
+.state {
+  margin: 0;
+  padding: 18px 0;
+  font-size: 14px;
+  color: var(--l-sub);
+  text-align: center;
+}
+
+.formNote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--l-sub);
+}
+
+.sheetOpen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 0;
+  border-radius: 14px;
+  background: var(--l-primary);
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.sheetOpen:focus-visible {
+  outline: 2px solid var(--l-ink);
+  outline-offset: 2px;
+}
+
+/* 모바일 기록 창: 화면 아래에서 올라오는 판 (Modal 바깥 여백 16px 을 덮음). 공용 Modal 의 폭(420px)보다 앞서도록 두 번 씀 */
+.sheet.sheet {
+  align-self: end;
+  width: auto;
+  max-height: 88dvh;
+  margin: 0 -16px -16px;
+  padding: 26px 20px calc(22px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  justify-self: stretch;
+}
+
+.sheet > .panelTitle {
+  margin-bottom: 16px;
+}
+
+.sheet .formNote {
+  margin-top: 12px;
+}
+
+/* ---------- 거래 내역: 날짜별 묶음 ---------- */
+.history {
+  gap: 8px;
+}
+
+.days {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dayHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px 6px;
+  border-bottom: 1px solid var(--l-line);
+  list-style: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--l-sub);
+}
+
+.dayTotal {
+  font-variant-numeric: tabular-nums;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 40px 14px 2px;
+  border-bottom: 1px solid #f0f2f6;
+}
+
+/* 날짜 묶음의 마지막 거래는 아래 선 없음 (다음 날짜 머리 줄 바로 앞 · 목록 끝) */
+.dayHead:not(:first-child) {
+  margin-top: 6px;
+}
+
+.item:has(+ .dayHead),
+.item:last-child {
+  border-bottom: 0;
+}
+
+.itemIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--c, var(--l-primary)) 13%, #fff);
+  color: var(--c, var(--l-primary));
+}
+
+.itemBody {
+  display: grid;
+  flex: 1 1 0;
+  gap: 3px;
+  min-width: 0;
+}
+
+.itemTitle {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--l-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemMeta,
+.itemBody > small {
+  font-size: 13px;
+  color: var(--l-sub);
+}
+
+.itemMeta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemBody a {
+  justify-self: start;
+  font-size: 13px;
+}
+
+.itemAmount {
+  margin-left: auto;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plus {
+  color: var(--l-income);
+}
+
+.minus {
+  color: var(--l-expense);
+}
+
+/* 거래 줄 설정 메뉴(…): 오른쪽 위 고정, 펼치면 줄 아래로 */
+.item > details {
+  flex: 0 0 auto;
+}
+
+.item > details[open] {
+  flex: 1 0 100%;
+}
+
+.item > details > summary {
+  top: 50%;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  border-radius: 10px;
+}
+
+.item > details[open] > summary {
+  top: 18px;
+  margin-top: 0;
+}
+
+.item > details > summary:hover {
+  background: var(--l-bg);
+}
+
+/* ---------- 저장 알림 ---------- */
+.toastSlot {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 70;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px 11px 18px;
+  border-radius: 14px;
+  background: var(--l-ink);
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  pointer-events: auto;
+}
+
+.toastError {
+  background: #c24141;
+}
+
+.toastClose {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  font-size: 18px;
+  line-height: 1;
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* ---------- 반응형 ---------- */
+@media (max-width: 1180px) {
+  .statValue {
+    font-size: 26px;
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .page {
+    gap: 16px;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .head {
+    align-items: stretch;
+  }
+
+  .monthPicker {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .stat {
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .statNet {
+    grid-column: 1 / -1;
+  }
+
+  .statLabel {
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .statIcon {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+  }
+
+  .statValue {
+    font-size: 22px;
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel,
+  .brief {
+    padding: 20px 18px;
+    border-radius: 16px;
+  }
+
+  .toastSlot {
+    bottom: calc(var(--bottom-nav-height, 64px) + 16px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 420px) {
+  .stat {
+    padding: 16px 14px;
+  }
+
+  .statValue {
+    font-size: 20px;
+  }
+
+  .itemIcon {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .item {
+    gap: 4px 12px;
+  }
+
+  .itemAmount {
+    font-size: 15px;
+  }
+}

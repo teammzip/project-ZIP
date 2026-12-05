@@ -6,9 +6,58 @@
   align-items: start;
 }
 
+/* 배출표 열기: 연한 파란 버튼 + 오른쪽 화살표 (열리면 위로) */
 .trashSummary {
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #eef4fd;
+  font-size: 15px;
   font-weight: 700;
+  color: var(--b-blue, var(--color-primary));
+  cursor: pointer;
+  list-style: none;
+  transition: background 0.12s;
+}
+
+.trashSummary::-webkit-details-marker {
+  display: none;
+}
+
+.trashSummary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+
+details[open] > .trashSummary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+
+.trashSummary:hover {
+  background: #e2edfc;
+}
+
+.trashSummary:focus {
+  outline: none;
+}
+
+.trashSummary:focus-visible {
+  outline: 2px solid var(--b-blue, var(--color-primary));
+  outline-offset: 2px;
+}
+
+details[open] > .trashSummary {
+  margin-bottom: 14px;
 }
 
 .trashFeedback {
@@ -75,6 +124,44 @@ small.trashTime {
   gap: 16px;
 }
 
+/* 넓은 화면(1281px 이상): 할 일 목록 · 배출표를 달력 왼쪽 칸에 세로로 (2026-12-05 요청). 저장 복구 안내는 위 한 줄 전체 */
+@media (min-width: 1281px) {
+  .board {
+    grid-template-columns: minmax(280px, 330px) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    align-items: start;
+  }
+
+  .board > * {
+    grid-column: 1 / -1;
+  }
+
+  /* dense: 저장 복구 안내가 없으면 달력 · 목록이 첫 줄로 올라옴 */
+  /* 왼쪽 칸 목록 보기: 줄을 꽉 채우는 버튼 칩 (고른 것 파랑) */
+  .board > .below {
+    --seg-row-wrap: wrap;
+    --seg-overflow: visible;
+    --seg-width: 100%;
+    --seg-gap: 6px;
+    --seg-btn-pad: 8px 12px;
+    --seg-btn-radius: 999px;
+    --seg-btn-bg: var(--b-soft, #f2f4f6);
+    --seg-size: 13px;
+    --seg-color: var(--b-sub);
+    --seg-hover-color: var(--b-ink);
+    --seg-on-bg: var(--b-blue);
+    --seg-on-color: #fff;
+    --seg-on-shadow: none;
+    --seg-flex: 1 1 auto;
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board > .bigCard {
+    grid-column: 2;
+  }
+}
+
 /* 둘째 줄: 검색 · 필터(색 네모 체크) · 새 일정 */
 .filterBar {
   display: flex;
@@ -86,72 +173,77 @@ small.trashTime {
 
 .calSearch {
   width: 200px;
-  padding: 9px 12px;
-  border: 1px solid var(--b-line, var(--color-line));
-  border-radius: 10px;
-  background: #fff;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--b-soft, #f2f4f6);
   font-size: 13px;
 }
 
 .calSearch:focus {
   outline: none;
-  border-color: var(--b-ink, var(--color-text));
+  border-color: var(--b-blue, var(--color-primary));
+  background: #fff;
 }
 
 .filters {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 6px;
   min-width: 0;
 }
 
 .filter {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--b-sub, var(--color-muted));
   cursor: pointer;
   user-select: none;
 }
 
-/* 체크 네모: 켜면 카테고리 색으로 채움 */
+/* 체크칸은 보이지 않게 두고(키보드 · 화면 읽기는 그대로) 옆 글자를 칩으로 */
 .filter input {
-  appearance: none;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
+  position: absolute;
+  inset: 0;
   margin: 0;
-  border: 1.5px solid var(--c);
-  border-radius: 4px;
-  background: #fff;
+  opacity: 0;
   cursor: pointer;
 }
 
-.filter input:checked {
+.filter span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--b-soft, #f2f4f6);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--b-ink, var(--color-text));
+  transition: background 0.12s, color 0.12s;
+}
+
+.filter span::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   background: var(--c);
 }
 
-.filter input:checked::after {
-  content: '';
-  width: 4px;
-  height: 8px;
-  margin-top: -2px;
-  border: solid #fff;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+.filter input:not(:checked) + span {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--b-line, var(--color-line));
+  color: var(--b-faint, var(--color-muted));
 }
 
-.filter input:focus-visible {
+.filter input:not(:checked) + span::before {
+  background: var(--b-line, #d1d6db);
+}
+
+.filter input:focus-visible + span {
   outline: 2px solid var(--b-blue, var(--color-primary));
   outline-offset: 2px;
-}
-
-.filter input:not(:checked) + span {
-  color: var(--b-faint, var(--color-muted));
 }
 
 .newBtn {
@@ -246,9 +338,21 @@ small.trashTime {
     margin-left: 0;
   }
 
+  /* 필터 칩: 한 줄로 두고 옆으로 밀어서 봄 */
   .filters {
     flex-basis: 100%;
+    flex-wrap: nowrap;
     order: 3;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter {
+    flex: none;
   }
 }
 
@@ -274,9 +378,8 @@ small.trashTime {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--b-line, var(--color-line));
-  border-radius: 10px;
-  background: #fff;
+  border-radius: 12px;
+  background: var(--b-soft, #f2f4f6);
 }
 
 .pill {
@@ -292,8 +395,9 @@ small.trashTime {
 }
 
 .pillOn {
-  background: var(--b-blue, var(--color-primary));
-  color: #fff;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  color: var(--b-ink, var(--color-text));
 }
 
 .nav {
@@ -347,85 +451,72 @@ small.trashTime {
   padding-inline: 0;
 }
 
-.bigCard .grid {
-  border-radius: 10px;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid var(--b-line, var(--color-line));
-  border-radius: 16px;
+  row-gap: 4px;
 }
 
 .dow {
-  padding: 12px 10px;
-  border-bottom: 1px solid var(--b-line, var(--color-line));
+  padding: 4px 0 10px;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 600;
   color: var(--b-faint, var(--color-muted));
+  text-align: center;
 }
 
 .dow.sun,
 .day.sun .dn {
-  color: var(--color-danger);
+  color: #f04452;
 }
 
 .day {
   min-width: 0;
-  min-height: 112px;
-  padding: 8px 8px 6px;
-  border-top: 1px solid var(--b-line, var(--color-line));
-  border-left: 1px solid var(--b-line, var(--color-line));
+  min-height: 108px;
+  padding: 6px 4px;
+  border-radius: 14px;
   cursor: pointer;
   transition: background 0.12s;
 }
 
-.day:nth-child(7n + 1) {
-  border-left: 0;
-}
-
-.day:nth-child(-n + 14) {
-  border-top: 0;
-}
-
 .day:hover {
-  background: var(--b-soft, #f4f6fa);
+  background: var(--b-soft, #f2f4f6);
 }
 
 .day:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--b-blue, var(--color-primary));
   outline-offset: -2px;
-}
-
-.day.sel {
-  background: var(--b-sky, #eef4fd);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--b-blue, var(--color-primary)) 45%, transparent);
 }
 
 .day.out .dn,
 .day.out .chips {
-  opacity: 0.4;
+  opacity: 0.35;
 }
 
 .dn {
-  display: inline-grid;
+  display: grid;
   place-items: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 5px;
-  border-radius: 99px;
-  font-size: 13px;
-  font-weight: 700;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--b-ink, var(--color-text));
+  transition: background 0.12s, color 0.12s;
+}
+
+.day.sel .dn {
+  background: var(--b-sky, #e8f3ff);
+  color: var(--b-blue, var(--color-primary));
+  font-weight: 700;
 }
 
 .day.today .dn {
-  background: var(--b-ink, var(--color-text));
+  background: var(--b-blue, var(--color-primary));
   color: #fff;
+  font-weight: 700;
 }
 
 .chips {
@@ -437,57 +528,44 @@ small.trashTime {
 /* 일정 막대: 왼쪽 색 띠 + 시간 + 제목 한 줄 */
 .cev {
   --c: #4a90e2;
-  position: relative;
   overflow: hidden;
-  padding: 1px 6px 1px 14px;
-  border-radius: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 13%, #fff);
   font-size: 12px;
-  line-height: 1.55;
+  font-weight: 500;
+  line-height: 1.5;
   color: var(--b-ink, var(--color-text));
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* 카테고리 색은 앞의 작은 점으로만 (색칠한 막대 대신) */
-.cev::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 6px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--c);
-  transform: translateY(-50%);
 }
 
 .cev i {
   margin-right: 4px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
-  color: var(--b-faint, var(--color-muted));
+  color: color-mix(in srgb, var(--c) 70%, #333);
 }
 
 .cevDone {
+  background: var(--b-soft, #f2f4f6);
   color: var(--b-faint, var(--color-muted));
   text-decoration: line-through;
 }
 
-/* 같은 일정이 이어지는 날: 칸 사이(안쪽 여백 6px + 경계선 1px)를 메워 한 줄로 이어 보이게 함 */
+/* 같은 일정이 이어지는 날: 칸 안쪽 여백(4px)만큼 메워 한 막대로 이어 보이게 함 */
 .joinNext {
-  margin-right: -9px;
-  border-radius: 5px 0 0 5px;
-  background: var(--b-soft, #f4f6fa);
+  margin-right: -4px;
+  border-radius: 6px 0 0 6px;
 }
 
 .joinPrev {
-  margin-left: -9px;
+  margin-left: -4px;
   border-radius: 0;
-  background: var(--b-soft, #f4f6fa);
 }
 
-.joinPrev::before {
-  display: none;
+.joinPrev:not(.joinNext) {
+  border-radius: 0 6px 6px 0;
 }
 
 .gap {
@@ -506,7 +584,6 @@ small.trashTime {
 /* 주간 보기: 칸이 길쭉해지고 일정을 전부 보여 줌 */
 .week .day {
   min-height: 300px;
-  border-top: 0;
 }
 
 /* 항목을 골라 둔 동안: 칸 위에 "+" 커서 */
@@ -914,13 +991,25 @@ small.trashTime {
   color: var(--b-faint, var(--color-muted));
 }
 
+/* 수정 · 삭제: 자리를 차지하지 않고 줄 오른쪽에 겹쳐 뜸 (짧은 제목이 두 줄로 꺾이지 않게) */
+.evRow {
+  position: relative;
+}
+
 .evActions {
+  position: absolute;
+  top: 50%;
+  right: 8px;
   display: inline-flex;
-  flex-shrink: 0;
   align-items: center;
   gap: 4px;
+  padding-left: 12px;
+  border-radius: 10px;
+  background: var(--b-soft, #f4f6fa);
+  box-shadow: -12px 0 12px var(--b-soft, #f4f6fa);
   opacity: 0;
   pointer-events: none;
+  transform: translateY(-50%);
 }
 
 .evRow:focus-within .evActions,
@@ -1141,76 +1230,59 @@ small.trashTime {
     padding-inline: 10px;
   }
 
-  /* 모바일도 PC처럼 칸 안에 일정 막대: 칸이 좁아 막대를 얇게, 글자를 작게 (시간은 숨김) */
+  /* 모바일: 칸이 좁아 일정 글자 대신 날짜 아래 색 점 (누르면 아래 목록에 그날 일정) */
   .day {
-    min-height: 78px;
-    padding: 4px 2px 3px;
+    min-height: 58px;
+    padding: 4px 0;
+    border-radius: 12px;
   }
 
   .dn {
-    display: grid;
-    width: 22px;
-    min-width: 22px;
-    height: 22px;
-    margin: 0 auto;
-    padding: 0;
-    font-size: 12px;
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
   }
 
   .week .day {
-    min-height: 160px;
+    min-height: 72px;
   }
 
   .chips {
-    gap: 2px;
-    margin-top: 3px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    margin-top: 4px;
   }
 
-  /* 좁은 칸: 점 대신 왼쪽 가는 색 선 (9px 글자 옆에 점이 들어갈 자리가 없음) */
   .cev {
-    padding: 0 2px 0 4px;
-    border-left: 2px solid var(--c);
-    border-radius: 0 3px 3px 0;
-    font-size: 9px;
-    line-height: 1.6;
-    letter-spacing: -0.03em;
+    flex: none;
+    width: 5px;
+    height: 5px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--c);
+    font-size: 0;
   }
 
-  .cev::before {
-    display: none;
+  .cevDone {
+    background: var(--c);
+    opacity: 0.35;
   }
 
+  .joinNext,
   .joinPrev {
-    border-left-color: transparent;
+    margin: 0;
+    border-radius: 50%;
   }
 
-  .cev i {
-    display: none;
-  }
-
-  /* 이어지는 막대: 칸 안쪽 여백(2px) + 경계선(1px)만큼 메움 */
-  .joinNext {
-    margin-right: -3px;
-  }
-
-  .joinPrev {
-    margin-left: -3px;
-    box-shadow: inset 2px 0 0 color-mix(in srgb, var(--c) 10%, #fff);
-  }
-
+  .gap,
   .more {
-    padding-left: 2px;
-    font-size: 9px;
-    font-weight: 700;
-  }
-
-  .moreWord {
     display: none;
   }
 
   .dow {
-    padding: 8px 2px;
-    text-align: center;
+    padding: 4px 0 8px;
   }
 }
 

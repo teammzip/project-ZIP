@@ -4,6 +4,7 @@ import { monthDay } from '@/lib/date'
 import { ddayText, upcomingAnniversaries } from '../derive'
 import { useLifeStore } from '../store'
 import home from './home.module.css'
+import { StatIcon } from './StatIcon'
 import styles from './HomeAnnivCard.module.css'
 
 /** 요약 카드 4번째 칸: 오늘이거나 앞으로 올 가장 가까운 기념일 (D-day).
@@ -18,7 +19,7 @@ export function HomeAnnivCard() {
 
   return (
     <Link to={next ? `/my/calendar?date=${next.date}` : '/my/calendar?tab=anniv#calendar-record'} className={cx(home.stat, home.pink, styles.card)} aria-label={next ? `기념일 ${name} ${ddayText(next.diff)}, 그날 일정 보기` : '기념일 추가하러 가기'}>
-      <span className={home.statLabel}>🎉 다가오는 기념일</span>
+      <span className={home.statLabel}><StatIcon name="heart" />다가오는 기념일</span>
       {next ? (
         <>
           <span className={home.statValue}>{ddayText(next.diff)}</span>
