@@ -42,6 +42,8 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 
+2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 내용을 포함합니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+
 2026-12-04 공용 API 문서를 대조했습니다. 내 집 정보 저장 후 배출표는 주소 기준으로 다시 조회합니다. [납부·해지 요청](fixed-expenses.md#납부해지-요청-dto)은 월별 고정 지출이 처리합니다. 지출 카드는 [월별 고정 지출 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)에서 계약 비용 등록 여부를 확인하고, 청구를 삭제하면 [선택 월을 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [배출표 조회 API](../../frontend/API.md#3-일정--쓰레기-배출-)
 
 일정 화면을 열 때 일정 분류와 프리셋은 [회원의 초기화 상태에 따라 조회](calendar-notifications.md#일정-분류프리셋-조회-최적화)합니다. 일정 저장 후 알림 반영은 [일정 알림 목록](calendar-notifications.md#알림-목록-조회-부하-줄이기)에서 처리합니다. 배출표는 카드가 펼쳐졌을 때 `GET /api/trash-schedules/me`로 회원 주소에 해당하는 자료를 조회합니다. [배출표 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)

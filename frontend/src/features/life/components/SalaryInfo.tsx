@@ -79,7 +79,18 @@ function SalaryForm({ settings, timeZone, resolving, startEditing, onOpenHome }:
       {!resolving && !timeZone && <p className={common.note} role="note">월급 받는 날을 계산하려면 내 집 주소(시간대)가 필요해요. {onOpenHome ? <button type="button" className={common.link} onClick={onOpenHome}>내 집 정보에서 주소 입력하기 ›</button> : '내 정보 › 내 집 정보에서 주소를 먼저 입력해 주세요.'}</p>}
       <div className={common.actions}><Button type="submit" disabled={busy || resolving || !timeZone || !amount}>{busy ? '저장 중' : '저장'}</Button><Button variant="line" disabled={busy} onClick={() => setEditing(false)}>취소</Button></div>
     </form>}
-    <p className={common.note}>설정한 달부터 수령일이 지난 월급을 고정 수입에 자동 등록해요. 31일이 없는 달은 말일로 처리해요. 연 수입은 12로 나누고 남는 원 단위 금액은 12월에 더해요. 이미 등록된 월급은 유지하며, 변경한 설정은 아직 등록되지 않은 월급부터 적용해요. 0원으로 저장하면 자동 등록을 중단해요.</p>
+    {/* 2026-12-05: 월 수입 · 연 수입 안내를 나눔(수정 중이면 고른 기준, 아니면 저장된 기준), 한 줄에 하나씩 가운데 점으로 */}
+    <p className={common.note}>{((editing ? period : draft?.incomePeriod ?? settings.incomePeriod) === 'annual' ? [
+      '설정한 달부터 매달 수령일이 지나면 연 수입을 12로 나눈 금액을 가계부 고정 수입에 자동 등록해요',
+      '12로 나누고 남는 원 단위 금액은 12월에 더해요',
+    ] : [
+      '설정한 달부터 매달 수령일이 지나면 월 수입을 가계부 고정 수입에 자동 등록해요',
+    ]).concat([
+      '31일이 없는 달은 말일에 등록해요',
+      '이미 등록된 달의 금액은 가계부의 수정 버튼으로 고쳐요',
+      '등록된 뒤 수입 정보를 수정하면 다음 달 월급부터 적용돼요',
+      '0원으로 저장하면 자동 등록을 멈춰요',
+    ]).map((line, index) => <span key={line}>{index > 0 && <br />}· {line}</span>)}</p>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
   </div>
 }

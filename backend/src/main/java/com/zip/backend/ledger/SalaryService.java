@@ -96,6 +96,22 @@ public class SalaryService {
         jdbc.update("UPDATE users SET housing_salary_draft=NULL WHERE id=?", user);
     }
 
+    /**
+     * 가계부에서 월급 줄 금액을 고쳤을 때(2026-12-05), 그 줄이 가장 최근 월급이면 수입 정보 금액도 같은 값으로 맞춘다.
+     * 지난 달 줄을 고친 경우 · 설정이 없는 경우는 설정을 건드리지 않는다. 연 수입 기준이면 월 금액 × 12 로 저장.
+     * 이미 들어간 다른 달 기록은 그대로다(시작 월 · 수령일도 그대로).
+     */
+    void followLedgerEdit(long user, long incomeId, long amount) {
+        var latest = jdbc.queryForList("""
+            SELECT i.id FROM incomes i JOIN ledger_categories c ON c.id=i.category_id
+            WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
+            ORDER BY i.income_date DESC, i.id DESC LIMIT 1
+            """, Long.class, user);
+        if (latest.isEmpty() || latest.get(0) != incomeId) return;
+        jdbc.update("UPDATE salary_settings SET amount=CASE WHEN income_period='annual' THEN ?*12 ELSE ? END WHERE user_id=?",
+            amount, amount, user);
+    }
+
     void registerLedgerSalary(long user, long amount, LocalDate received, LocalDate now) {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,?,'monthly',?,?)",
             user, amount, received.getDayOfMonth(), YearMonth.from(now).toString());

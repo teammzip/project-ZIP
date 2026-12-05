@@ -143,12 +143,12 @@ test('조회 실패를 빈 기록으로 숨기지 않고 비로그인 조회를 
   assert.equal(anonymous.options[0].enabled, false)
 })
 
-test('자동 월급은 가계부 직접 수정·삭제 대신 내 정보 설정으로 안내한다', () => {
+test('자동 월급 줄은 그 달 금액 수정 · 삭제와 수입 정보 설정 링크를 보인다', () => {
   const ui = view({ data: [{ id: '1', date: '2026-11-01', cat: '월급', amount: 2500000, memo: '', salaryManaged: true }], isPending: false }, '1', 'income')
   const html = ui.html()
-  // 2026-12-03: 수정 버튼 대신 줄 아래 작은 링크로 수입 정보 창(수정 모드)을 엶
-  assert.equal(ui.buttons.find((button) => button.children === '수정'), undefined)
-  assert.match(html, /href="\/my\/settings\?section=income&amp;edit=income"[^>]*>수입 정보에서 수정/)
+  // 2026-12-05: 설정 메뉴에 수정이 생김(그 달 금액만), 다음 달부터 금액은 줄 아래 링크로 수입 정보 창(수정 모드)
+  assert.ok(ui.buttons.find((button) => button.children === '수정'))
+  assert.match(html, /href="\/my\/settings\?section=income&amp;edit=income"[^>]*>수입 정보 설정/)
   assert.match(html, /기록 삭제/)
 })
 
@@ -158,11 +158,11 @@ test('급여 기록이 없어도 고정 수입에서 수입 정보 창으로 이
   assert.doesNotMatch(view(empty).html(), /월·연 수입 설정/)
 })
 
-test('기존에 직접 등록한 고정 월급도 수입 정보 편집으로 연결한다', () => {
+test('기존에 직접 등록한 고정 월급도 수정하고 수입 정보 설정으로 연결한다', () => {
   const ui = view({ data: [{ id: '1', date: '2026-11-01', cat: '월급', amount: 2500000, memo: '', salaryManaged: false }] }, '1', 'income')
   const html = ui.html()
-  assert.equal(ui.buttons.find((button) => button.children === '수정'), undefined)
-  assert.match(html, /수입 정보에서 수정/)
+  assert.ok(ui.buttons.find((button) => button.children === '수정'))
+  assert.match(html, /수입 정보 설정/)
   assert.match(html, /기록 삭제/)
 })
 

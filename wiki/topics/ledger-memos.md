@@ -38,7 +38,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 `LedgerService`의 공개 등록·수정·삭제 메서드에서 각각 트랜잭션을 시작합니다. 회원 행을 잠근 뒤 세션을 다시 확인하고 소유권과 저장 규칙을 적용합니다. 등록·수정 중 발생한 거래·분류·메모 변경과 첫 월급 설정·원본 연결은 같은 트랜잭션에 포함됩니다. [가계부 서비스](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)
 
-2026-11-30부터 수입·기타 지출 수정에서 거래 ID와 회원 ID로 기존 메모를 조회해 소유권과 메모 값을 함께 확인합니다. 성공한 수정 한 건의 대상 거래 SELECT가 두 번에서 한 번으로 줄었습니다. 결과가 없으면 기존과 같은 `404`를 반환하고, 결과 한 행의 메모가 SQL `NULL`이면 정상 수정합니다. 빈 메모로 수정했을 때 연결 메모를 갱신하는 동작과 자동 등록 월급의 직접 수정 제한도 유지합니다. [수정 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L146) · [메모·소유권 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
+2026-11-30부터 수입·기타 지출 수정에서 거래 ID와 회원 ID로 기존 메모를 조회해 소유권과 메모 값을 함께 확인합니다. 성공한 수정 한 건의 대상 거래 SELECT가 두 번에서 한 번으로 줄었습니다. 결과가 없으면 기존과 같은 `404`를 반환하고, 결과 한 행의 메모가 SQL `NULL`이면 정상 수정합니다. 빈 메모로 수정하면 연결 메모를 갱신합니다. 2026-12-05부터 [월급 기록의 금액과 메모 수정](fixed-expenses.md#월급-자동-등록)도 이 저장 경로를 사용합니다. [수정 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L146) · [메모·소유권 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
 2026-11-26 [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)에는 회원 응답용 동네 전체 이름 조회만 추가됐고, 가계부 저장이 쓰는 회원 잠금은 바뀌지 않았습니다. 백엔드 전체 356개 테스트가 통과했습니다. 2026-12-05 [회원 응답 조회 최적화](application.md#회원-응답-조회-최적화)에서도 가계부는 같은 회원 잠금을 사용합니다.
 
@@ -147,5 +147,7 @@ AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **수
 [초안 이어쓰기 검증 결과](project-status.md#검증된-부분) · [서버 모드에서 추가로 확인할 범위](project-status.md#검증해야-될-부분)
 
 2026-12-02 확인: 가계부 수입 · 기타 지출 화면은 도넛 · 합계 칸 대신 분류별 "세부내역" 목록(CategoryBreakdown)을 보여 주고, 메모 화면은 브랜드 표면에 맞춰 이모지를 빼고 고정 메모를 "고정" 글자로 표시합니다. 화면 표시만 바뀌었고 가계부 · 메모 API, 저장 트랜잭션, 생성 키, 폴더 동기화에는 영향이 없습니다. 같은 변경의 `schema.sql` · API 문서 변경(V9 알림 · 파일 · 월세 인덱스, V10 운영 조치 알림 링크, V11 리뷰 신고 작성자, `/api/me/moderated-content`, 글 목록 `thumbnail`)도 가계부 · 메모 테이블과 계약을 바꾸지 않습니다. [기록 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [메모 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [세부내역](application.md)
+
+2026-12-05 확인: 가계부 월급 줄도 "수정"으로 그 달 금액 · 메모를 고칠 수 있게 됐습니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 메모 연결 · 초안 · 저장 트랜잭션은 일반 수입 수정과 같은 경로를 씁니다.
 
 2026-12-03 확인: 가계부 월급 줄의 "수정" 버튼이 줄 아래 "수입 정보에서 수정" 링크로 바뀌고 월세 줄의 "내 집 정보에서 수정"이 줄 아래로 옮겨졌지만, 연결 메모 표시 · 메모 열기 링크 · 메모 초안 · 생성 키 · 저장 트랜잭션은 그대로입니다. 같은 날 넣었던 "받기 전 이번 달 월급 미리 등록"은 되돌려서 설정 변경으로 월급 수입 행을 지우는 경로는 없습니다. [가계부 수입 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [월별 고정 지출](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)

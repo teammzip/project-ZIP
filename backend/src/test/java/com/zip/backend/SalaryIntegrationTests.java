@@ -142,7 +142,7 @@ class SalaryIntegrationTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$['" + month + "']").value(3200));
     }
 
-    @Test void salarySettingsCreateOneFixedIncomeAndProtectItFromLedgerEdits() throws Exception {
+    @Test void salarySettingsCreateOneFixedIncomeAndAllowOnlyAmountLedgerEdits() throws Exception {
         for(int i=0;i<2;i++) mvc.perform(put("/api/me/salary").param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
             .content("{\"amount\":2500000,\"incomePeriod\":\"monthly\",\"paymentDay\":1}")).andExpect(status().isOk()).andExpect(jsonPath("$.monthlyAmount").value(2500000));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
@@ -153,16 +153,27 @@ class SalaryIntegrationTests {
         mvc.perform(get("/api/ledger/income-summary").param("timeZone","UTC").header("Authorization","Bearer "+token))
             .andExpect(jsonPath("$['"+month+"']").value(2500000));
         long id=jdbc.queryForObject("SELECT id FROM incomes",Long.class);
+        String paid=jdbc.queryForObject("SELECT income_date FROM incomes",java.sql.Date.class).toString();
+        String edit="{\"amount\":%d,\"date\":\"%s\",\"cat\":\"%s\",\"memo\":\"\",\"incomeType\":\"fixed\"}";
+        // 2026-12-05: 들어간 월급 줄은 그 달 금액만 고칠 수 있음 — 날짜 · 분류는 못 바꿈, 가장 최근 월급이면 수입 정보 금액도 따라감
+        if (!paid.equals(LocalDate.now(ZoneOffset.UTC).toString())) mvc.perform(put("/api/ledger/income/"+id).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
+            .content(edit.formatted(1,LocalDate.now(ZoneOffset.UTC),"월급"))).andExpect(status().isBadRequest());
         mvc.perform(put("/api/ledger/income/"+id).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
-            .content("{\"amount\":1,\"date\":\""+LocalDate.now(ZoneOffset.UTC)+"\",\"cat\":\"월급\",\"memo\":\"\",\"incomeType\":\"fixed\"}")).andExpect(status().isConflict());
+            .content(edit.formatted(1,paid,"임대 수입"))).andExpect(status().isConflict());
+        mvc.perform(put("/api/ledger/income/"+id).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
+            .content(edit.formatted(2400000,paid,"월급"))).andExpect(status().isNoContent());
+        assertEquals(2400000L,jdbc.queryForObject("SELECT amount FROM incomes",Long.class));
+        assertEquals(2400000L,jdbc.queryForObject("SELECT amount FROM salary_settings",Long.class));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE income_id=?",Integer.class,id));
         mvc.perform(put("/api/me/salary").param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
             .content("{\"amount\":3000000,\"incomePeriod\":\"monthly\",\"paymentDay\":1}")).andExpect(status().isOk());
-        assertEquals(2500000L,jdbc.queryForObject("SELECT amount FROM incomes",Long.class));
+        assertEquals(2400000L,jdbc.queryForObject("SELECT amount FROM incomes",Long.class));
         saveSalary("""
             {"amount":0.0,"incomePeriod":"monthly","paymentDay":1.0}
             """).andExpect(status().isOk()).andExpect(jsonPath("$.monthlyAmount").value(0));
         at(YearMonth.now(ZoneOffset.UTC).plusMonths(1).atDay(5) + "T12:00:00Z").sync(owner, "UTC");
-        assertEquals(2500000L, jdbc.queryForObject("SELECT SUM(amount) FROM incomes WHERE user_id=?", Long.class, owner));
+        // 가계부에서 고친 금액(2,400,000원) 그대로, 0원 저장 뒤 다음 달은 안 만듦
+        assertEquals(2400000L, jdbc.queryForObject("SELECT SUM(amount) FROM incomes WHERE user_id=?", Long.class, owner));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=?", Integer.class, owner));
         mvc.perform(delete("/api/ledger/income/"+id).header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
         mvc.perform(get("/api/me/salary").header("Authorization","Bearer "+token))
@@ -174,6 +185,32 @@ class SalaryIntegrationTests {
             .content("{\"amount\":2000000,\"date\":\""+LocalDate.now(ZoneOffset.UTC)+"\",\"cat\":\"월급\",\"memo\":\"\",\"incomeType\":\"fixed\"}")).andExpect(status().isCreated());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE income_id IS NOT NULL",Integer.class));
         mvc.perform(get("/api/me/salary")).andExpect(status().isUnauthorized());
+    }
+    @Test void legacyManualSalaryRowAllowsAmountEditOnly() throws Exception {
+        long category=jdbc.queryForObject("SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='월급'",Long.class);
+        jdbc.update("INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type) VALUES (?,?,1500000,'2025-01-05','','FIXED')",owner,category);
+        long id=jdbc.queryForObject("SELECT id FROM incomes",Long.class);
+        String body="{\"amount\":1600000,\"date\":\"2025-01-05\",\"cat\":\"월급\",\"memo\":\"보너스 포함\",\"incomeType\":\"fixed\"}";
+        mvc.perform(put("/api/ledger/income/"+id).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json").content(body)).andExpect(status().isNoContent());
+        assertEquals(1600000L,jdbc.queryForObject("SELECT amount FROM incomes WHERE id=?",Long.class,id));
+        mvc.perform(put("/api/ledger/income/"+id).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
+            .content(body.replace("2025-01-05","2025-01-06"))).andExpect(status().isBadRequest());
+    }
+    @Test void ledgerSalaryEditFollowsSettingsOnlyForLatestMonth() throws Exception {
+        long category=jdbc.queryForObject("SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='월급'",Long.class);
+        jdbc.update("INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type) VALUES (?,?,2000000,'2025-01-05','','FIXED'),(?,?,2000000,'2025-02-05','','FIXED')",owner,category,owner,category);
+        long older=jdbc.queryForObject("SELECT MIN(id) FROM incomes",Long.class), latest=jdbc.queryForObject("SELECT MAX(id) FROM incomes",Long.class);
+        jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,'2025-01',?),(?,'2025-02',?)",owner,older,owner,latest);
+        jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,24000000,'annual',5,'2025-01')",owner);
+        String edit="{\"amount\":%d,\"date\":\"%s\",\"cat\":\"월급\",\"memo\":\"\",\"incomeType\":\"fixed\"}";
+        mvc.perform(put("/api/ledger/income/"+older).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
+            .content(edit.formatted(1900000,"2025-01-05"))).andExpect(status().isNoContent());
+        assertEquals(24000000L,jdbc.queryForObject("SELECT amount FROM salary_settings",Long.class));
+        mvc.perform(put("/api/ledger/income/"+latest).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
+            .content(edit.formatted(2100000,"2025-02-05"))).andExpect(status().isNoContent());
+        assertEquals(25200000L,jdbc.queryForObject("SELECT amount FROM salary_settings",Long.class));
+        assertEquals("annual",jdbc.queryForObject("SELECT income_period FROM salary_settings",String.class));
+        assertEquals(1900000L,jdbc.queryForObject("SELECT amount FROM incomes WHERE id=?",Long.class,older));
     }
     @Test void annualIncomeUsesMonthEndAndDecemberRemainderWithoutDuplicates() {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,12000001,'annual',31,'2026-01')",owner);

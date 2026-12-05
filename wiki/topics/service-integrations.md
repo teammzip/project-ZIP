@@ -164,3 +164,5 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 실제 비용 순위는 같은 기간의 운영 호스팅 청구액과 각 외부 서비스의 프로젝트별 사용료를 대조해 확정합니다. Gemini는 Cloud Billing 보고서에서 프로젝트와 서비스로 조회할 수 있습니다. [Gemini 비용 보고서](https://aistudio.google.com/docs/billing#evaluate-spend)
 
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
+
+2026-12-05 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 월급 줄 `PUT`이 금액 · 메모만 바꿀 수 있다는 문장 추가뿐이고, 이 문서의 내용과는 관계없습니다. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)

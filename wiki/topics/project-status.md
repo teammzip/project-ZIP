@@ -1,5 +1,7 @@
 # 구현·검증 현황
 
+2026-12-05 확인. GitHub `dev`의 PR #200 병합 커밋 `c2beab5`에서 Tests 작업 5개가 통과했습니다. 가계부에 등록된 월급의 금액·메모 수정과 최신 월급 수정 시 수입 정보 반영은 [월급 자동 등록](fixed-expenses.md#월급-자동-등록)에 정리했습니다. [PR #200](https://github.com/teammzip/project-ZIP/pull/200) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47465468568)
+
 2026-12-04 확인. GitHub `dev`는 PR #192 병합 커밋 `04ba45a`, 로컬 및 원격 `backend`는 같은 PR의 변경 커밋 `1157ade`입니다. PR의 Tests 작업 5개가 통과했습니다. 수입 조회·월급 저장의 캐시 갱신 범위를 좁히는 프론트 변경은 로컬 작업 트리에 있습니다. [PR #192](https://github.com/teammzip/project-ZIP/pull/192) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47195211494) · [수입 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts)
 
 ## 구현된 부분
@@ -243,6 +245,8 @@ DB 적용은 [Flyway 등록·확인 절차](../../db/migrations/README.md)와 [�
 별도 로컬 MySQL에서 [V4 백업 복원, V5~V8 적용, 데이터 보존과 재실행](database.md#v4-백업-복원과-v5v8-격리-검증)을 확인했습니다. 기존 로컬 `zip`에 대한 적용 확인은 KAN-211에 남아 있습니다. [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
 
 2026-12-03 되돌림: 월급 "이번 달 수령일 전 미리 등록(입금 예정)"과 "지운 달 다시 저장 시 재등록"은 팀 확인("의도한 규칙")에 따라 같은 날 PR #189 동작으로 되돌렸습니다. 수령일이 지난 월급을 잘못 넣었을 때 고칠 방법이 없는 점, 월세 · 관리비도 기한이 지난 미납 기록은 내 집 정보를 고쳐도 안 바뀌는 점은 남은 결정 거리입니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
+
+2026-12-05: 가계부 월급 줄 금액 수정을 허용했습니다(그 달 금액 · 메모만, 가장 최근 월급이면 수입 정보 금액도 같이 바뀜). 검증: 백엔드 417(1개 건너뜀) · 프론트 288 · 타입 검사. [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
 
 #### 2026-12-04 Git과 Jira 대조
 
