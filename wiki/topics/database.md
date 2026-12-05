@@ -154,6 +154,12 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 2026-12-03 Flyway `V12__notification_types.sql`과 `schema.sql`에 `user_settings.noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation`(`TINYINT(1) NOT NULL DEFAULT 1`, `noti_on` 다음)을 추가했습니다(`generate-schema-audit.cjs`로 `schema_expected.json` · 15/20번 감사 SQL 재생성, H2 표 `auth-fixture.sql`도 같은 칸). 기존 회원은 모두 켜진 상태로 시작합니다. 화면 동작과 종류 구분은 [알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)를 참고하세요. 검증: DB 정적 검사 8개 통과. 격리 MySQL · `mysqlTest`는 이 PC에 Docker가 없어 돌리지 못했고, 로컬 실제 DB 적용은 사용자 승인 뒤에 합니다.
 
+2026-12-05 월세 알림 예약 작업에서 `s.noti_rent` 컬럼을 찾지 못했다는 로그를 확인했습니다. 격리 MySQL 8.0.46의 V11 스키마에서 같은 오류를 재현했습니다. 배포에서 사용하는 `flywayMigrate` 경로로 V12를 적용한 뒤 기존 전체 알림 끄기가 유지되고, 켠 상태에서는 월세 알림이 월 1회 생성되는 것을 확인했습니다. 검증은 `mysqlTest` 15개와 DB 정적 검사 8개가 통과했습니다. [컬럼 누락 확인과 복구 절차](../../db/migrations/README.md#월세-알림에서-noti_rent-컬럼을-찾을-수-없을-때) · [MySQL 회귀 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+같은 날 V12 복구를 위해 실행한 Gradle 작업이 `ZIP_MIGRATION_DB_URL` 누락으로 접속 전에 중단된 로그를 확인했습니다. Windows에서 별도 마이그레이션 환경변수를 설정하는 방법과 적용 전 조회 명령은 [마이그레이션 환경변수 설정](../../db/migrations/README.md#마이그레이션-환경변수-설정)을 참고합니다.
+
+`flywayTarget`은 DB에 접속하지 않고 현재 Spring 설정의 호스트·포트·DB와 Flyway 대상을 비교합니다. `-PflywayUseBackendTarget`을 명시하면 같은 주소로 상태 조회와 마이그레이션을 실행할 수 있습니다. 명시된 Flyway URL이 다른 대상을 가리키면 이 옵션을 사용한 작업은 접속 전에 중단되며, 인증에는 마이그레이션 전용 계정이 필요합니다. [대상 비교와 사용 절차](../../db/migrations/README.md#백엔드와-같은-db-사용)
+
 ## DB 검증 결과
 
 ### 2026-12-03 V12 적용 뒤 점검

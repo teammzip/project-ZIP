@@ -26,6 +26,7 @@ function setup() {
   const clock = { month: '2026-05', currentMonth: '2026-05', timeZone: 'Asia/Seoul', ready: true, choice: { timeZone: 'Asia/Seoul', source: 'address' }, chosen: [] }
   let queryOptions
   let result = { data: undefined, isPending: true }, menuOpen = false
+  let auth = { user: { id: 'a' }, sessionKey: 'test-session' }
   const exports = {}
   const card = ({ title, actions, children }) => React.createElement('section', null, React.createElement('h2', null, title), actions, children)
   const real = {
@@ -36,15 +37,15 @@ function setup() {
   const load = (name) => {
     if (name === 'react') return { useState: (initial) => initial === false ? [menuOpen, (value) => { menuOpen = value }] : [typeof initial === 'function' ? initial() : initial, () => {}] }
     if (name === '@tanstack/react-query') return { useQuery: (options) => { queryOptions = options; return { ...result, refetch: () => {} } } }
-    if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: { id: 'a' }, sessionKey: 'test-session' }) }
-    if (name === '@/features/documents/BillDocumentImport') return { BillDocumentImport: ({ onRegistered }) => React.createElement('button', { onClick: () => onRegistered('2026-03') }, '고지서 가져오기') }
+    if (name === '@/features/auth') return { useAuthStore: (selector) => selector(auth) }
+    if (name === '@/features/documents/BillDocumentImport') return { BillDocumentImport: ({ canImport, onRegistered }) => canImport ? React.createElement('button', { onClick: () => onRegistered('2026-03') }, '고지서 가져오기') : null }
     if (name === '@/features/loan') return { LoanInterestCard: () => React.createElement('p', null, '전세 대출 이자 설정') }
     if (name === '../ledgerMonth') return { useLedgerMonth: () => ({ ...clock, choose: (month) => clock.chosen.push(month) }) }
     if (name === '../ledgerSummary') return summary
     if (name === '../monthlyPeriod') return period
     if (name === '../ledgerMemoNavigation') return { returnedMemoDraft: () => undefined }
     if (name === '../ledgerQueries') return ledgerQueries
-    if (name === './MonthlyBillEditor') return { MonthlyBillEditor: () => null }
+    if (name === './MonthlyBillEditor') return { MonthlyBillEditor: ({ bill }) => bill ? null : React.createElement('form', { 'aria-label': '고정 지출 직접 등록' }) }
     if (name === './MonthlyBillActions') return { MonthlyBillActions: () => null }
     if (name === './MyInfo') return { LifeInfoForm: () => null }
     if (name === './LedgerIcons') return { CategoryIcon: () => null, LedgerIcon: () => null }
@@ -75,7 +76,7 @@ function setup() {
     return menu.type(menu.props)
   }
   return { tree, rowMenu, find, clock, options: () => { tree(); return queryOptions },
-    result: (value) => { result = value }, html: () => renderToStaticMarkup(tree()) }
+    result: (value) => { result = value }, signOut: () => { auth = { user: null, sessionKey: null } }, html: () => renderToStaticMarkup(tree()) }
 }
 test('조회는 회원·세션·시간대·고른 달로 구분하고 이번 달만 1분마다 갱신한다', () => {
   const s = setup(), key = s.options().queryKey
@@ -122,6 +123,39 @@ test('우선순위 시간대가 확정되고 월 계산이 맞춰지기 전에�
   s.clock.ready = true
   assert.equal(s.options().enabled, true)
   assert.ok(s.html().includes('선택한 월을 불러오는 중'))
+})
+
+test('계약 제한 안내와 등록 기능은 조회 상태에 맞춰 표시한다', () => {
+  const s = setup()
+  const contractNote = '현재 날짜와 조회 월이 모두 계약 기간 안이어야'
+  const registration = /고지서 가져오기|고정 지출 직접 등록/
+  const checkUnavailable = (message) => {
+    const html = s.html()
+    assert.ok(html.includes(message))
+    assert.ok(!html.includes(contractNote))
+    assert.doesNotMatch(html, registration)
+  }
+  checkUnavailable('선택한 월을 불러오는 중')
+  s.clock.ready = false
+  checkUnavailable('등록 주소와 현재 위치의 시간대를 확인')
+  s.clock.ready = true
+  s.result({ isError: true, error: new Error() })
+  checkUnavailable('다시 조회')
+
+  const data = { contractPeriod: { from: '2026-01', through: '2026-04', outside: true }, items: [],
+    timeZone: 'Asia/Seoul', periodFrom: '2026-05-01T00:00:00+09:00', periodThrough: '2026-05-18T00:00:00+09:00', queriedAt: '2026-05-18T00:00:00+09:00' }
+  s.result({ data, isError: true, error: new Error() })
+  checkUnavailable('조회 실패')
+  s.result({ data })
+  assert.ok(s.html().includes(contractNote))
+  assert.doesNotMatch(s.html(), registration)
+  s.result({ data: { ...data, contractPeriod: { ...data.contractPeriod, outside: false } } })
+  assert.ok(!s.html().includes(contractNote))
+  assert.ok(s.html().includes('고지서 가져오기'))
+  assert.ok(s.html().includes('고정 지출 직접 등록'))
+  s.signOut()
+  s.result({ isPending: true })
+  checkUnavailable('로그인 후 조회해 주세요')
 })
 
 test('서버 계약 항목을 합계에 포함하고 계약 형태와 내 집 정보 안내를 표시한다', () => {

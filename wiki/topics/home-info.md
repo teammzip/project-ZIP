@@ -20,6 +20,20 @@
 
 내 집 정보 응답의 `managementBill`은 고정 지출과 같은 `BillResponse` 형식을 사용합니다. 입주월과 계약 만료월이 있는 월세 계약의 월별 금액, 납부 상태와 월세 알림은 관련 문서에서 확인할 수 있습니다. [계약 고정 지출과 월세 알림](fixed-expenses.md) · [내 집 정보 응답](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [청구 응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillResponse.java)
 
+### 조회 실패와 편집 재개
+
+내 집 정보와 가계부의 계약 관리비 편집은 창을 열 때 캐시가 있어도 서버에 다시 조회하고, 성공하면 폼을 채웁니다. 편집 중 탭으로 돌아오면 다시 조회합니다. 실패하면 오류와 `다시 불러오기`를 표시하고, 편집을 시작했다면 입력을 유지하며 조회가 정상화될 때까지 저장을 보류합니다. [조회 옵션](../../frontend/src/features/life/homeApi.ts) · [편집 폼](../../frontend/src/features/life/components/MyInfo.tsx) · [브라우저 회귀 테스트](../../frontend/e2e/settings-notifications.spec.ts)
+
+`GET /api/me/home-info`는 생활 설정에 포함된 종류별 알림 6개를 조회합니다. V12 컬럼이 없는 DB에서는 `Unknown column 'noti_event' in 'field list'`가 발생해 화면에 일반 서버 오류가 표시됩니다. 백엔드 로그로 누락을 확인한 뒤 같은 DB의 Flyway 적용 상태를 확인합니다. [알림 설정 조회](../../backend/src/main/java/com/zip/backend/settings/SettingsRepository.java) · [V12 복구 절차](../../db/migrations/README.md#월세-알림에서-noti_rent-컬럼을-찾을-수-없을-때)
+
+2026-12-05 격리 MySQL V11에서 동일한 HTTP 500과 메시지를 재현했습니다. V12 적용 후 조회가 HTTP 200으로 바뀌고 기존 월세·관리비와 전체 알림 끄기 설정이 유지됐습니다. [MySQL 회귀 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+같은 날 실행 중인 로컬 백엔드가 사용하는 MySQL 스키마에서 V12 컬럼 6개와 Flyway 이력 테이블이 없음을 확인했습니다. 해당 DB를 백업한 뒤 V12 SQL 파일만 적용해 새 컬럼의 이름·형식·기본값과 결과 행을 읽지 않는 조회를 검증했습니다. 기존 Flyway 이력은 별도 도입 절차가 필요한 상태입니다. 사용자 계정의 화면 재조회는 확인 범위에 포함되지 않았습니다. [적용 SQL](../../db/flyway/V12__notification_types.sql) · [Flyway로 기존 DB 등록하기](../../db/migrations/README.md#flyway로-적용하기)
+
+2026-12-05 모의 API와 격리 Chromium에서 창을 다시 열 때 조회 실패로 편집이 보류되는 흐름과 편집 중 실패로 저장이 잠기는 흐름을 확인했습니다. 재시도 뒤 서버 응답에서 바뀐 관리비를 불러왔고, 편집 중 입력한 관리비와 기존 월세·납부일·계약월이 저장 요청에 전달됐습니다. [브라우저 회귀 테스트](../../frontend/e2e/settings-notifications.spec.ts)
+
+같은 수정본을 격리 MySQL 8.0.46과 합성 회원으로 확인했습니다. 계약 관리비를 50,000원에서 62,000원으로 저장한 뒤 이번 달 미납분에 반영되고, 지난달 납부 완료 금액 50,000원과 납부 상태가 서버 재시작 및 중복 요청 뒤에도 보존됐습니다. [실제 가계부 연동 테스트](../../frontend/e2e-real/ledger.spec.ts)
+
 ### 계약 관리비 저장 경계
 
 2026-11-30부터 `HomeInfoService`는 회원 잠금과 계약 저장 트랜잭션을 맡고, 관리비 항목 조회·연결·해지와 월별 미납 기록 갱신은 `BillService`에 요청합니다. 계약 유형이 바뀌면 기존 항목에 이전 유형을 기록하고 오늘부터 납부 예정인 미납분을 취소한 뒤 그 항목을 비활성화합니다. 계약과 대출 조건을 저장하면 `ContractPaymentChanges`가 계약 기간과 납부일을 전달하고, 고정 지출 서비스가 대상 관리비를 갱신한 뒤 이번 달 누락분을 등록합니다. 전세 대출 조건만 저장하는 경로도 같은 관리비 갱신을 사용합니다. [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L43) · [계약 납부 일정 변경](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java) · [고정 지출 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java)

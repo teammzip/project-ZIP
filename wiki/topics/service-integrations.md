@@ -90,7 +90,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 ### 사진 등록 재시도
 
-2026-12-05 적용. 가계부에서 미리보기 저장이 실패하면 차감한 인식 사용량을 되돌립니다. 두 등록 경로에서 확정 도중 문제가 생기면 청구, 사진·문서 중복 키와 등록 결과를 롤백합니다. 같은 사진을 다시 읽거나 유효한 초안을 다시 확정할 수 있습니다. 미확정 초안 만료 시 화면에 선택한 사진을 보관해 다시 읽을 수 있게 합니다. 이미 성공한 사진·문서의 중복 업로드는 `409`입니다. [가계부 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 사진 화면](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [가계부 등록 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+2026-12-05 적용. 가계부에서 미리보기 저장이 실패하면 차감한 인식 사용량을 되돌립니다. 두 등록 경로에서 확정 도중 문제가 생기면 청구, 사진·문서 중복 키와 등록 결과를 롤백합니다. 같은 사진을 다시 읽거나 유효한 초안을 다시 확정할 수 있습니다. 미확정 초안 만료 시 화면에 선택한 사진을 보관해 다시 읽을 수 있게 합니다. 이미 성공한 사진·문서의 중복 업로드는 `409`입니다. 가계부 월별 조회에 실패했을 때의 재시도 흐름은 [조회 상태와 기록 제한 안내](fixed-expenses.md#조회-상태와-기록-제한-안내)에서 다룹니다. [가계부 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 사진 화면](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [가계부 등록 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
 
 서버가 저장한 뒤 응답을 받지 못했다면 같은 확인 요청을 다시 보냅니다. 가계부 가져오기는 초안 유효 시간 안에 저장한 청구 ID와 월을 반환합니다. AI 대화는 초안에 저장한 답변 ID로 같은 결정의 응답을 다시 읽습니다. 청구와 대화 메시지는 한 번만 생성하며, 완료된 결정과 다른 요청은 `409`입니다. 답변 ID를 저장하기 전에 처리된 AI 초안에는 기존 처리 규칙을 적용합니다. [결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [저장된 답변 조회](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [답변 조회 SQL](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java)
 

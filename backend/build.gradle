@@ -83,13 +83,17 @@ tasks.named('processResources') {
     }
 }
 
-['Info', 'Baseline', 'Migrate'].each { command ->
+['Target', 'Info', 'Baseline', 'Migrate'].each { command ->
     tasks.register("flyway${command}", JavaExec) {
         group = 'database'
-        description = "Run Flyway ${command.toLowerCase(Locale.ROOT)} against the configured MySQL database."
+        description = command == 'Target' ? 'Compare the backend and Flyway MySQL targets without connecting.' :
+            "Run Flyway ${command.toLowerCase(Locale.ROOT)} against the configured MySQL database."
         classpath = sourceSets.main.runtimeClasspath
         javaLauncher = javaToolchains.launcherFor(java.toolchain)
         mainClass = 'com.zip.backend.tools.DatabaseMigration'
         args command.toLowerCase(Locale.ROOT)
+        if (providers.gradleProperty('flywayUseBackendTarget').isPresent()) {
+            args '--use-backend-target'
+        }
     }
 }

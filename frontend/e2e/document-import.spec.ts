@@ -18,6 +18,7 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
   type Registered = { name: string; amount: number; dueDate: string; month: string }
   let saved: Registered | null = null
   let reportRequests = 0
+  let monthlyUnavailable = true
   await page.route('**/*', async (route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -26,6 +27,7 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
     if (url.pathname === '/api/bills/monthly/auto-register') return route.fulfill({ status: 204 })
     if (url.pathname === '/api/bills/monthly') {
+      if (monthlyUnavailable) return route.fulfill({ status: 503, json: { message: '월별 내역을 불러오지 못했어요.' } })
       const month = url.searchParams.get('month')
       return route.fulfill({ json: { month, currentMonth: '2026-11', timeZone: 'Asia/Seoul',
         periodFrom: '2026-10-01T00:00:00Z', periodThrough: '2026-11-01T00:00:00Z', queriedAt: '2026-11-29T00:00:00Z',
@@ -46,7 +48,15 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
     return route.fulfill({ status: 404, json: {} })
   })
   await page.goto('/my/budget/expense')
-  await page.getByRole('button', { name: '고지서 가져오기' }).click()
+  const retry = page.getByRole('region', { name: '카테고리 분석' }).getByRole('button', { name: '다시 조회' })
+  const openImport = page.getByRole('button', { name: '고지서 가져오기' })
+  const contractNote = page.getByText('현재 날짜와 조회 월이 모두 계약 기간 안이어야', { exact: false })
+  await expect(retry).toBeVisible()
+  await expect(openImport).toHaveCount(0)
+  await expect(contractNote).toHaveCount(0)
+  monthlyUnavailable = false
+  await retry.click()
+  await openImport.click()
   await page.getByLabel('문서 사진', { exact: false }).setInputFiles(photo)
   await page.getByRole('button', { name: '고지서 읽기', exact: true }).click()
   await expect(page.getByLabel('최종 납부액 (원)')).toHaveValue('42730')
@@ -56,7 +66,19 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
   await page.getByLabel('최종 납부액 (원)').fill('43000')
   await page.getByRole('button', { name: '청구 연월을 등록 월로 사용' }).click()
   await expect(page.getByLabel('가계부 등록 월')).toHaveValue('2026-10')
-  await page.getByRole('button', { name: '확인하고 등록' }).click()
+  const register = page.getByRole('button', { name: '확인하고 등록' })
+  monthlyUnavailable = true
+  await page.getByText('조회 정보', { exact: true }).click()
+  await page.getByRole('button', { name: '새로고침' }).click()
+  await expect(retry).toBeVisible()
+  await expect(contractNote).toHaveCount(0)
+  await expect(register).toBeDisabled()
+  expect(saved).toBeNull()
+  monthlyUnavailable = false
+  await retry.click()
+  await expect(register).toBeEnabled()
+  await expect(page.getByLabel('최종 납부액 (원)')).toHaveValue('43000')
+  await register.click()
   await expect(page.getByText('2026-10 고정 지출에 미납으로 등록했어요.')).toBeVisible()
   const prompt = page.getByRole('region', { name: '수기 신고서 작성 여부' })
   await expect(prompt.getByRole('link', { name: '작성하기' })).toHaveAttribute('href', '/ai?report=1&month=2026-10&bill=42')

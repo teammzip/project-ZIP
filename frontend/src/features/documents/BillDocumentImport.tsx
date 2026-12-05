@@ -45,7 +45,7 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
   }
 
   const register = async () => {
-    if (!preview || !review.kind || !review.amount || busy) return
+    if (!preview || !review.kind || !review.amount || busy || !canImport) return
     const session = useAuthStore.getState().sessionKey
     setBusy(true)
     setError('')
@@ -103,7 +103,7 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
           <Button variant="line" disabled={busy} onClick={() => setReview({ ...review, month: preview.billingMonth ?? month })}>
             청구 연월을 등록 월로 사용
           </Button>}
-        <Button type="submit" disabled={busy}>{busy ? '등록 중' : '확인하고 등록'}</Button>
+        <Button type="submit" disabled={busy || !canImport}>{busy ? '등록 중' : '확인하고 등록'}</Button>
       </>}
       <Button variant="line" onClick={close} disabled={busy}>닫기</Button>
       {error && <p role="alert" className={common.formError}>{error}</p>}

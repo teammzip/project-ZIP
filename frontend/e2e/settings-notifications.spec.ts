@@ -44,6 +44,62 @@ test('?sheet=home 으로 들어오면 내 집 정보 창이 바로 열리고, �
   await expect(page).toHaveURL(/\/my\/settings$/)
 })
 
+test('내 집 정보 재조회에 실패하면 예전 계약으로 저장하지 않고 재시도할 수 있다', async ({ page, baseURL }) => {
+  await signIn(page)
+  await serve(page, [])
+  let available = true
+  let managementFee = 50_000
+  const saves: unknown[] = []
+  await page.route((url) => url.origin !== baseURL, (route) => route.abort())
+  await page.route('**/api/me/home-info', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON()
+      saves.push(body)
+      managementFee = body.mgmtFee
+    } else if (!available) {
+      return route.fulfill({ status: 503, json: { message: '내 집 정보를 불러오지 못했어요.' } })
+    }
+    return route.fulfill({ json: {
+      settings: { rent: 55, rentDay: 25, moveIn: '2026-06', contractEnd: '2026-12', homeAddress: '경기 성남시 가상로 1' },
+      contract: { kind: 'monthly', deposit: 10_000_000, mgmtIncluded: false, mgmtFee: managementFee, contractFee: 0, managementBillId: '17' },
+      loan: null, loanDraft: null, charges: [], managementBill: null,
+    } })
+  })
+
+  await page.goto('/my/settings?sheet=home')
+  const dialog = page.getByRole('dialog', { name: '내 집 정보' })
+  const amount = dialog.getByLabel('관리비 (원, 매달)', { exact: true })
+  const retry = dialog.getByRole('button', { name: '다시 불러오기' })
+  const save = dialog.getByRole('button', { name: '저장', exact: true })
+  const failedRead = () => page.waitForResponse((response) => response.url().endsWith('/api/me/home-info') && response.status() === 503)
+  await expect(amount).toHaveValue('50,000')
+  await dialog.getByRole('button', { name: '닫기' }).click()
+  available = false
+  await Promise.all([failedRead(), page.getByRole('button', { name: /내 집 정보/ }).click()])
+  await expect(retry).toBeVisible()
+  await expect(save).toHaveCount(0)
+  expect(saves).toEqual([])
+
+  available = true
+  managementFee = 55_000
+  await retry.click()
+  await expect(amount).toHaveValue('55,000')
+  await amount.fill('62000')
+  available = false
+  await Promise.all([failedRead(), page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))])
+  await expect(retry).toBeVisible()
+  await expect(save).toBeDisabled()
+  await expect(amount).toHaveValue('62,000')
+  expect(saves).toEqual([])
+
+  available = true
+  await retry.click()
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(dialog).toBeHidden()
+  expect(saves).toEqual([expect.objectContaining({ mgmtFee: 62_000, rent: 550_000, rentDay: 25, moveIn: '2026-06', contractEnd: '2026-12' })])
+})
+
 test('알림 받기를 펼치면 종류별 스위치와 오는 경우가 보이고, 바꾼 종류만 저장한다', async ({ page }) => {
   await signIn(page)
   const patches: unknown[] = []

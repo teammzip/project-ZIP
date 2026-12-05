@@ -2,13 +2,30 @@ package com.zip.backend.tools;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zip.backend.auth.AuthRepository;
+import com.zip.backend.bills.BillRepository;
+import com.zip.backend.bills.BillService;
 import com.zip.backend.calendar.CalendarService;
+import com.zip.backend.common.ApiExceptionHandler;
 import com.zip.backend.common.Sql;
+import com.zip.backend.maintenance.ScheduledJobMetrics;
+import com.zip.backend.notification.NotificationRepository;
+import com.zip.backend.notification.NotificationService;
+import com.zip.backend.notification.RentReminderScheduler;
+import com.zip.backend.notification.RentReminderService;
+import com.zip.backend.settings.HomeInfoController;
+import com.zip.backend.settings.HomeInfoService;
+import com.zip.backend.settings.SettingsRepository;
+import com.zip.backend.settings.SettingsService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -19,17 +36,23 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -37,10 +60,12 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 @Tag("mysql")
 @Testcontainers
@@ -251,6 +276,68 @@ class MySqlIntegrationTests {
 
         assertThat(history(jdbc)).isEqualTo(installed);
         assertReferenceData(jdbc);
+    }
+
+    @Test
+    void version12RestoresHomeInfoAndRentRemindersWhilePreservingExistingSettings() throws Exception {
+        String schema = "zip_before_v12";
+        var existing = createDatabase(schema);
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("11").load().migrate();
+        existing.update("INSERT INTO users (id, login_id, nickname) VALUES (500, 'reminder500', '월세 회원')");
+        existing.update("INSERT INTO user_settings (user_id, rent_amount, rent_day, noti_on) VALUES (500, 55, 5, FALSE)");
+        existing.update("""
+            INSERT INTO home_contracts (user_id, contract_kind, billing_time_zone, management_fee)
+            VALUES (500, 'monthly', 'Asia/Seoul', 50000)
+            """);
+        existing.update("INSERT INTO rent_payments (user_id, period_ym, amount, due_date) VALUES (500, '2026-12', 550000, '2026-12-05')");
+
+        var clock = Clock.fixed(Instant.parse("2026-12-04T23:00:00Z"), ZoneOffset.UTC);
+        var auth = new AuthRepository(existing);
+        var billRepository = new BillRepository(existing);
+        var service = new RentReminderService(existing, auth, billRepository, new NotificationRepository(existing));
+        var scheduler = new RentReminderScheduler(service, clock, new ScheduledJobMetrics(new SimpleMeterRegistry(), clock));
+        assertThatThrownBy(scheduler::sendRentReminders).isInstanceOf(BadSqlGrammarException.class)
+            .hasRootCauseMessage("Unknown column 's.noti_rent' in 'on clause'");
+
+        var settings = new SettingsRepository(existing);
+        var home = new HomeInfoService(existing, auth, settings, new SettingsService(settings, auth, clock),
+            new BillService(billRepository, auth, clock), clock, JsonMapper.builder().build(), mock(NotificationService.class));
+        var homeMvc = MockMvcBuilders.standaloneSetup(new HomeInfoController(home))
+            .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+            .setControllerAdvice(new ApiExceptionHandler()).build();
+        var session = auth.createSession(500, UUID.randomUUID().toString(), false, clock.instant(), clock.instant().plusSeconds(3600));
+        var jwt = Jwt.withTokenValue("test-token").header("alg", "RS256").subject("500").claim("sid", Long.toString(session)).build();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new JwtAuthenticationToken(jwt));
+        SecurityContextHolder.setContext(context);
+        try {
+            homeMvc.perform(get("/api/me/home-info")).andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("서버에서 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."))
+                .andExpect(result -> assertThat(result.getResolvedException()).isInstanceOf(BadSqlGrammarException.class)
+                    .hasRootCauseMessage("Unknown column 'noti_event' in 'field list'"));
+
+            runMigration("migrate", schema);
+            homeMvc.perform(get("/api/me/home-info")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.settings.rent").value(55))
+                .andExpect(jsonPath("$.settings.notiOn").value(false))
+                .andExpect(jsonPath("$.settings.notiTypes.rent").value(true))
+                .andExpect(jsonPath("$.contract.mgmtFee").value(50000));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        assertThat(history(existing)).contains("12:SQL");
+        assertThat(existing.queryForObject("SELECT noti_on FROM user_settings WHERE user_id=500", Boolean.class)).isFalse();
+        assertThat(existing.queryForObject("SELECT noti_rent FROM user_settings WHERE user_id=500", Boolean.class)).isTrue();
+        scheduler.sendRentReminders();
+        assertThat(existing.queryForList("SELECT ref_id FROM notifications WHERE user_id=500 AND noti_type='RENT'", Long.class)).isEmpty();
+
+        existing.update("UPDATE user_settings SET noti_on=TRUE WHERE user_id=500");
+        scheduler.sendRentReminders();
+        scheduler.sendRentReminders();
+        assertThat(existing.queryForList("SELECT ref_id FROM notifications WHERE user_id=500 AND noti_type='RENT'", Long.class))
+            .containsExactly(202612L);
     }
 
     @Test
