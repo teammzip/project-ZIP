@@ -92,7 +92,7 @@ function LocalMoneyLog({ kind, incomeType = 'fixed', recordRequest }: Props) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
   const byCat: Record<string, number> = Object.create(null)
   for (const r of rows) byCat[r.cat] = (byCat[r.cat] ?? 0) + r.amount
-  // 목록에 없는 분류(예전 기록 등)는 회색 하나로 겹치지 않게 팔레트 색을 차례로 줌 — 도넛 · 기록 아이콘이 같은 색
+  // 목록에 없는 분류는 회색 하나로 겹치지 않게 팔레트 색을 차례로 줌 — 도넛 · 기록 아이콘이 같은 색
   const unknownCats = Object.keys(byCat).filter((name) => !cats.some((cat) => cat.name === name))
   const catColorOf = (name: string) => cats.find((cat) => cat.name === name)?.color ?? BREAKDOWN_COLORS[Math.max(0, unknownCats.indexOf(name)) % BREAKDOWN_COLORS.length]
   const sign = kind === 'income' ? '+' : '−'

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-/* 이용 정지 · 경고 기록 (팀장님 시안 shared/zip-ban.js 와 같은 규칙). 서버가 없어서 이 브라우저에만 저장됩니다.
+/* 이용 정지 · 경고 기록. 서버가 없어서 이 브라우저에만 저장됩니다.
  * - 정지: 1 · 3 · 5 · 10일 또는 영구. 걸 때마다 횟수(count)가 늘고 이력(history)이 남아요. 기간이 끝나면 저절로 풀려도 횟수·이력은 그대로.
  * - 경고: 정지 없이 기록만 (warns 따로 셈)
  * - 저장 키는 일부러 zip- 으로 시작하지 않는 'zipban-records': 데이터 초기화·회원 탈퇴로 지워지지 않게 (초기화로 정지를 푸는 꼼수 방지)

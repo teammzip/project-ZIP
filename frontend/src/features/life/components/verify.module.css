@@ -54,10 +54,3 @@
   font-size: 13px;
   color: var(--color-danger);
 }
-
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1.6fr;
-  gap: 8px;
-  width: 100%;
-}

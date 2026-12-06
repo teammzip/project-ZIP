@@ -1105,14 +1105,6 @@
   color: var(--color-primary);
 }
 
-.favGroupIcon {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-}
-
 /* 패널 탭 글자가 두 줄로 꺾이지 않게 */
 .tab {
   overflow: hidden;

@@ -21,13 +21,3 @@ export const REGIONS: Record<string, string[]> = {
   경남: ['거제시', '거창군', '고성군', '김해시', '남해군', '밀양시', '사천시', '산청군', '양산시', '의령군', '진주시', '창녕군', '창원시', '통영시', '하동군', '함안군', '함양군', '합천군'],
   제주: ['서귀포시', '제주시'],
 }
-
-export const SIDO_LIST = Object.keys(REGIONS)
-
-/** '서울 마포구' / '서울특별시 마포구' / '경기도 수원시 영통구' → { sido, sigungu } (목록에 없으면 빈 값) */
-export function parseRegion(address: string): { sido: string; sigungu: string } {
-  const words = address.trim().split(/\s+/)
-  const sido = SIDO_LIST.find((s) => words.some((w) => w === s || w.startsWith(s))) ?? ''
-  const sigungu = sido ? REGIONS[sido].find((g) => words.includes(g)) ?? '' : ''
-  return { sido, sigungu }
-}

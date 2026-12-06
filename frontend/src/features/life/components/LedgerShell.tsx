@@ -20,7 +20,7 @@ import { useLifeStore } from '../store'
 import { LedgerIcon } from './LedgerIcons'
 import s from './ledger.module.css'
 
-/** 가계부 화면 틀 (2026-12-05 리디자인): 제목 · 월 선택 → 월간 요약 카드 3개 → 생활비 요약 → (탭 · 분석 · 기록 · 목록은 children).
+/** 가계부 화면 틀: 제목 · 월 선택 → 월간 요약 카드 3개 → 생활비 요약 → (탭 · 분석 · 기록 · 목록은 children).
  * 고른 달은 주소의 ?month= 에 두고 LedgerMonthContext 로 아래 화면에 내려 줘요 */
 export function LedgerShell({ children }: { children: ReactNode }) {
   return isMockApi ? <LocalMonthProvider>{children}</LocalMonthProvider> : <ServerMonthProvider>{children}</ServerMonthProvider>
@@ -42,7 +42,7 @@ function LocalMonthProvider({ children }: { children: ReactNode }) {
 function MonthProvider({ clock, children }: { clock: Pick<LedgerMonthValue, 'timeZone' | 'currentMonth' | 'ready' | 'choice'>; children: ReactNode }) {
   const owner = useAuthStore((state) => state.user?.id)
   const [search, setSearch] = useSearchParams()
-  // 메모를 쓰고 돌아오면 그 기록의 달을 다시 보여 줌 (예전에는 화면마다 따로 기억했음)
+  // 메모를 쓰고 돌아오면 그 기록의 달을 다시 보여 줌
   const [draftMonth, setDraftMonth] = useState(() => {
     const draft = readMemoDraft(search.get('memoReturn'), owner)
     return draft && !draft.paused ? draft.month : undefined

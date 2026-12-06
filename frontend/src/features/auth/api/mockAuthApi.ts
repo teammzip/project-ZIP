@@ -64,7 +64,7 @@ const loadAccounts = () => {
 const saveAccounts = (list: MockAccount[]) => writeJSON(USERS_KEY, list)
 
 /** 로그인 응답. "처음 로그인"은 설문을 저장 · 건너뛸 때(finishOnboarding) 꺼요 — 서버의 housing_survey_status 처럼,
- * 설문을 끝내기 전에는 다시 로그인해도 설문이 나와요 (2026-11-28 전에는 로그인하는 순간 껐음) */
+ * 설문을 끝내기 전에는 다시 로그인해도 설문이 나와요 */
 function respondLogin(account: MockAccount): AuthResponse {
   return toResponse(account)
 }

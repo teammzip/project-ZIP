@@ -5,7 +5,7 @@ import { HomeNotiCard, useNotis } from '@/features/life'
 import { MemoWidget, useMemoStore } from '@/features/memo'
 import styles from './HomePage.module.css'
 
-/** 홈 "N월 현황" 제목 옆 동그라미 버튼: 메모 · 알림. 누르면 예전 홈의 메모 판 · 알림 판을 창으로 엶 (2026-12-05).
+/** 홈 "N월 현황" 제목 옆 동그라미 버튼: 메모 · 알림. 누르면 예전 홈의 메모 판 · 알림 판을 창으로 엶.
  * 판 컴포넌트는 그대로라 메모 고르기 · 빠른 메모 · 알림 닫기 동작도 같음. 화면만 바뀌고 API는 그대로 */
 export function HomeQuickOpen() {
   const [open, setOpen] = useState<'memo' | 'noti' | null>(null)

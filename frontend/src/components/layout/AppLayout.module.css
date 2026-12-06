@@ -194,12 +194,12 @@
   }
 
   /* 모바일 머리: 첫 줄 [빈 칸 | 로고(정가운데) | 아이콘], 둘째 줄 날짜 · 인사.
-   * 양옆 칸을 같은 너비(1fr)로 두어 오른쪽 아이콘 수와 상관없이 로고가 화면 가운데 (2026-12-06) */
+   * 양옆 칸을 같은 너비(1fr)로 두어 오른쪽 아이콘 수와 상관없이 로고가 화면 가운데 */
   .header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    row-gap: 18px; /* 로고 줄과 인사 줄 사이를 넉넉히 (2026-12-06 가독성) */
+    row-gap: 18px; /* 로고 줄과 인사 줄 사이를 넉넉히 */
     padding: 14px 16px 18px;
   }
 

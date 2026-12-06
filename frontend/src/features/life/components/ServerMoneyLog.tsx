@@ -94,7 +94,7 @@ function AccountMoneyLog({ kind, incomeType, recordRequest }: { kind: LedgerKind
             details={<>
               {row.documentImported && <small>문서로 등록</small>}
               {row.memoId && <a href={`/my/memo?id=${encodeURIComponent(row.memoId)}`} className={common.link}>메모 열기</a>}
-              {/* 2026-12-03: 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶(다음 달부터 금액) */}
+              {/* 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶(다음 달부터 금액) */}
               {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보 설정</Link>}
             </>}>
             <details className={styles.fixedExpenseActions}><summary aria-label={`${row.cat} 기록 설정`} title="기록 설정"><LedgerIcon name="more" size={18} /></summary><div className={styles.fixedExpenseActionList}>

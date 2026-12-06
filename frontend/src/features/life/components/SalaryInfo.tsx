@@ -68,7 +68,7 @@ function SalaryForm({ settings, timeZone, resolving, startEditing, onOpenHome }:
       {!resolving && !timeZone && <p className={common.note} role="note">월급 받는 날을 계산하려면 내 집 주소(시간대)가 필요해요. {onOpenHome ? <button type="button" className={common.link} onClick={onOpenHome}>내 집 정보에서 주소 입력하기 ›</button> : '내 정보 › 내 집 정보에서 주소를 먼저 입력해 주세요.'}</p>}
       <div className={common.actions}><Button type="submit" disabled={busy || resolving || !timeZone || !amount}>{busy ? '저장 중' : '저장'}</Button><Button variant="line" disabled={busy} onClick={() => setEditing(false)}>취소</Button></div>
     </form>}
-    {/* 2026-12-05: 월 수입 · 연 수입 안내를 나눔(수정 중이면 고른 기준, 아니면 저장된 기준), 한 줄에 하나씩 가운데 점으로 */}
+    {/* 월 수입 · 연 수입 안내를 나눔(수정 중이면 고른 기준, 아니면 저장된 기준), 한 줄에 하나씩 가운데 점으로 */}
     <p className={common.note}>{((editing ? period : draft?.incomePeriod ?? settings.incomePeriod) === 'annual' ? [
       '설정한 달부터 매달 수령일이 지나면 연 수입을 12로 나눈 금액을 가계부 고정 수입에 자동 등록해요',
       '12로 나누고 남는 원 단위 금액은 12월에 더해요',

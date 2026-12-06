@@ -77,7 +77,6 @@ export function LeafletMap({ places, selectedId, onSelect, focus, fitKey, bottom
   }, [])
 
   // 핀: 장소 목록 내용(번호 · 위치 · 종류 · 이름)이 바뀔 때만 새로 만들고, 고른 핀이 바뀌면 이전 핀 · 새 핀 두 개의 모양만 바꿈.
-  // (예전에는 고를 때마다 누른 핀까지 지우고 새로 만들어 지도가 떨려 보였음)
   const pinKey = places.map((p) => `${p.id}|${p.lat}|${p.lon}|${p.cat}|${p.n}`).join(';')
   const markers = useRef(new Map<string, { marker: L.Marker; place: PlaceItem }>())
   const shownSelected = useRef<string | null>(null)
@@ -108,7 +107,6 @@ export function LeafletMap({ places, selectedId, onSelect, focus, fitKey, bottom
   }, [selectedId])
 
   // 고정 화면(viewport)이 있으면 그 위치로. 장소를 골라 viewport 가 없어지는 것만으로는 아무것도 안 함
-  // (예전에는 여기서 "모든 핀이 보이게"가 같이 돌아, 고른 핀으로 가는 flyTo 와 서로 당기며 지도가 떨렸음)
   useEffect(() => {
     const m = map.current
     if (!m || viewLat === undefined || viewLon === undefined || viewZoom === undefined) return

@@ -11,20 +11,6 @@ export const todayStr = () => fmt(new Date())
 
 export const monthKeyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
 
-/** 오늘에서 n일 뒤(음수면 전) 날짜 */
-export function dayOffset(n: number) {
-  const d = new Date()
-  d.setDate(d.getDate() + n)
-  return fmt(d)
-}
-
-/** N달 전 달의 day일 (31일이 없는 달이면 다음 달로 넘어가지 않게 마지막 날로 맞춤) */
-export function dateOfMonthsAgo(monthsAgo: number, day: number) {
-  const now = new Date()
-  const last = new Date(now.getFullYear(), now.getMonth() - monthsAgo + 1, 0).getDate()
-  return fmt(new Date(now.getFullYear(), now.getMonth() - monthsAgo, Math.min(day, last)))
-}
-
 /** 오늘부터 그 날짜까지 며칠 남았는지 (지났으면 음수) */
 export function dayDiff(dateStr: string) {
   return Math.round((new Date(`${dateStr}T00:00:00`).getTime() - new Date(`${todayStr()}T00:00:00`).getTime()) / 86400000)
@@ -32,12 +18,6 @@ export function dayDiff(dateStr: string) {
 
 /** 'MM-DD' 부분을 '10월 18일' 로 */
 export const monthDay = (dateStr: string) => `${Number(dateStr.slice(5, 7))}월 ${Number(dateStr.slice(8, 10))}일`
-
-/** '2026-10' → '2026년 10월 (이번 달)' */
-export function monthLabel(key: string) {
-  const [y, m] = key.split('-')
-  return `${y}년 ${Number(m)}월${key === monthKeyOf(new Date()) ? ' (이번 달)' : ''}`
-}
 
 export const won = (n: number) => `${Number(n).toLocaleString('ko-KR')}원`
 

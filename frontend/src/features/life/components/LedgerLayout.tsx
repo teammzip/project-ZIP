@@ -63,7 +63,7 @@ export function LedgerHistory({ title = '거래 내역', count, action, children
 
 /** 날짜 머리 줄(날짜 · 그날 합계) + 그날 항목들.
  * 목록을 겹치지 않고 한 목록 안에 머리 줄을 끼워 넣음: 목록의 항목(listitem) = 거래 한 건 (머리 줄은 presentation).
- * 화면 읽기 · 테스트에서 "선택 월 ○○" 목록의 항목 수가 거래 수와 같게 (2026-12-05) */
+ * 화면 읽기 · 테스트에서 "선택 월 ○○" 목록의 항목 수가 거래 수와 같게 */
 export function LedgerDay({ date, total, sign, children }: { date: string | null; total: number; sign: '+' | '−'; children: ReactNode }) {
   return <>
     <li role="presentation" className={s.dayHead}>

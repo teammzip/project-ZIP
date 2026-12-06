@@ -36,7 +36,7 @@ export function LifeStatGrid() {
   const events = allEvents.filter((e) => !e.anniv) // 기념일은 끝낼 일이 아니라서 남은 일 개수에서 뺌
 
   const today = todayStr()
-  // 이번 주 일정 (2026-12-05: 전체 일정 대신): 월 ~ 일, 일정 화면 '이번 주 할 일'과 같은 기준. 다음 할 일과 이번 주 지난 미완료 수를 같이 보여 줌
+  // 이번 주 일정: 월 ~ 일, 일정 화면 '이번 주 할 일'과 같은 기준. 다음 할 일과 이번 주 지난 미완료 수를 같이 보여 줌
   const week = weekRange(new Date(`${today}T00:00:00`))
   const weekEvents = events.filter((e) => e.date >= week.start && e.date <= week.end)
   const { pending: weekLeft, overdue: weekOverdue, upcoming: weekUpcoming } = splitPending(weekEvents, today)
