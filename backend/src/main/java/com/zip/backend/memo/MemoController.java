@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.request.WebRequest;
 import tools.jackson.databind.json.JsonMapper;
+import static com.zip.backend.common.Jwts.userId;
 
 /** 메모 (frontend/API.md 12장). 로그인 회원의 메모만 */
 @RestController
@@ -26,8 +27,6 @@ public class MemoController {
         this.memos = memos;
         this.json = json;
     }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     @GetMapping("/api/memo-folders")
     public List<MemoRepository.Folder> folders(@AuthenticationPrincipal Jwt jwt) { return memos.folders(userId(jwt)); }

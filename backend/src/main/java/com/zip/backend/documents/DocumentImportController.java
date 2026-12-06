@@ -7,6 +7,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import com.zip.backend.common.Jwts;
 
 @RestController
 @RequestMapping("/api/documents")
@@ -66,6 +67,6 @@ public class DocumentImportController {
         return reports.save(user(jwt), session(jwt), BillInput.id(billId), month, input);
     }
 
-    private static long user(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
-    private static long session(Jwt jwt) { return Long.parseLong(jwt.getClaimAsString("sid")); }
+    private static long user(Jwt jwt) { return Jwts.userId(jwt); }
+    private static long session(Jwt jwt) { return Jwts.sessionId(jwt); }
 }

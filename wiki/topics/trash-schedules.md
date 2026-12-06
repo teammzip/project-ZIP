@@ -53,3 +53,5 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 2026-12-05 확인: 일정 화면의 "우리 동네 배출표 보기"는 글자 줄 대신 연한 파란 버튼(오른쪽 화살표, 펼치면 위로)이고, 넓은 화면(1281px 이상)에서는 할 일 목록과 함께 달력 왼쪽 칸에 있습니다. 펼칠 때만 `GET /api/trash-schedules/me`를 부르는 동작과 표 · 출처 표시는 그대로입니다. [배출표](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx) · [달력 배치](../../frontend/src/features/life/components/calendar.module.css)
 
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
+
+2026-12-06 확인: 백엔드 최적화 1단계로 이 주제의 서버 코드에서 Jackson 3 지원 중단 `asText()`를 같은 동작의 `asString()`으로 바꾸고 컴파일 경고 · 안 쓰는 import · 주석의 변경 이력을 정리했습니다. API · SQL 결과 · 동작은 그대로입니다(백엔드 테스트 468 통과). [변경 기록](../log.md)

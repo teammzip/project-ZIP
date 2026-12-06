@@ -10,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import com.zip.backend.common.Jwts;
 
 @RestController
 public class LedgerMemoController {
@@ -28,16 +29,16 @@ public class LedgerMemoController {
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     @Transactional
     public void discard(@AuthenticationPrincipal Jwt jwt,@PathVariable String key) {
-        long user=Long.parseLong(jwt.getSubject()); auth.lockUser(user);
-        if(!auth.sessionActive(Long.parseLong(jwt.getClaimAsString("sid")),user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");
+        long user=Jwts.userId(jwt); auth.lockUser(user);
+        if(!auth.sessionActive(Jwts.sessionId(jwt),user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");
         LedgerMemoDraftRequest.validateKey(key);
         jdbc.update("DELETE FROM memos WHERE user_id=? AND ledger_source IN ('income','spend','bill') AND ledger_key IN (?,?)",user,"draft:"+key,"saved:"+key);
     }
     @PostMapping("/api/memos/ledger-draft")
     @Transactional
     public Map<String, Object> prepare(@AuthenticationPrincipal Jwt jwt, @RequestBody LedgerMemoDraftRequest request) {
-        long user=Long.parseLong(jwt.getSubject());auth.lockUser(user);
-        if(!auth.sessionActive(Long.parseLong(jwt.getClaimAsString("sid")),user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");
+        long user=Jwts.userId(jwt);auth.lockUser(user);
+        if(!auth.sessionActive(Jwts.sessionId(jwt),user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");
         String source = request.kind();
         String label = request.label();
         Long memoId = request.memoId();

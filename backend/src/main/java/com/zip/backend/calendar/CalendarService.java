@@ -20,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import static com.zip.backend.common.Text.CONTROL;
+import com.zip.backend.common.Ids;
 
 /**
  * 일정 · 일정 카테고리 · 항목 버튼 (frontend/API.md 3장). 내 것만 보고 고칠 수 있어요.
@@ -33,9 +35,7 @@ public class CalendarService {
     static final int EVENTS_MAX = 10_000;
     static final int RANGE_MAX_DAYS = 400;
     private static final Set<String> SOURCES = Set.of("USER", "RENT");
-    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
     private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
-    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private final CalendarRepository repository;
     private final AuthRepository auth;
@@ -89,8 +89,8 @@ public class CalendarService {
 
     @Transactional
     public CalendarEventResponse updateEvent(long userId, String eventId, EventInput input) {
-        long id = id(eventId, "일정");
-        var before = repository.event(userId, id).orElseThrow(() -> notFound("일정"));
+        long id = Ids.parse(eventId, "일정");
+        var before = repository.event(userId, id).orElseThrow(() -> Ids.notFound("일정"));
         if (input == null) throw new ApiException(400, "바꿀 내용을 보내 주세요.");
         repository.updateEvent(userId, id, values(userId, before, input, false), now());
         changes.publishEvent(new EventChanged(userId));
@@ -99,7 +99,7 @@ public class CalendarService {
 
     @Transactional
     public void deleteEvent(long userId, String eventId) {
-        if (repository.deleteEvent(userId, id(eventId, "일정")) == 0) throw notFound("일정");
+        if (repository.deleteEvent(userId, Ids.parse(eventId, "일정")) == 0) throw Ids.notFound("일정");
         changes.publishEvent(new EventChanged(userId));
     }
 
@@ -170,7 +170,7 @@ public class CalendarService {
 
     @Transactional
     public void renameCategory(long userId, String categoryId, NameInput input) {
-        var category = repository.category(userId, id(categoryId, "카테고리")).orElseThrow(() -> notFound("카테고리"));
+        var category = repository.category(userId, Ids.parse(categoryId, "카테고리")).orElseThrow(() -> Ids.notFound("카테고리"));
         if (category.system()) throw new ApiException(400, "미분류는 이름을 바꿀 수 없어요.");
         var name = categoryName(input);
         try {
@@ -182,7 +182,7 @@ public class CalendarService {
 
     @Transactional
     public void deleteCategory(long userId, String categoryId) {
-        var category = repository.category(userId, id(categoryId, "카테고리")).orElseThrow(() -> notFound("카테고리"));
+        var category = repository.category(userId, Ids.parse(categoryId, "카테고리")).orElseThrow(() -> Ids.notFound("카테고리"));
         if (category.system()) throw new ApiException(400, "미분류는 삭제할 수 없어요.");
         repository.deleteCategory(userId, category.id(), repository.uncategorizedId(userId));
     }
@@ -226,7 +226,7 @@ public class CalendarService {
 
     @Transactional
     public CalendarPresetResponse updatePreset(long userId, String presetId, PresetInput input) {
-        var before = repository.preset(userId, id(presetId, "항목")).filter(CalendarRepository.PresetRow::custom).orElseThrow(() -> notFound("항목"));
+        var before = repository.preset(userId, Ids.parse(presetId, "항목")).filter(CalendarRepository.PresetRow::custom).orElseThrow(() -> Ids.notFound("항목"));
         var title = presetTitle(input);
         long categoryId = presetCategory(userId, input);
         var clash = repository.presetByTitle(userId, categoryId, title).filter(p -> p.id() != before.id());
@@ -237,7 +237,7 @@ public class CalendarService {
 
     @Transactional
     public void deletePreset(long userId, String presetId) {
-        if (repository.deletePreset(userId, id(presetId, "항목")) == 0) throw notFound("항목");
+        if (repository.deletePreset(userId, Ids.parse(presetId, "항목")) == 0) throw Ids.notFound("항목");
     }
 
     private static String presetTitle(PresetInput input) {
@@ -266,7 +266,7 @@ public class CalendarService {
     }
 
     private List<TrashScheduleResponse.Item> trashSchedules(String regionId) {
-        return repository.trashSchedules(id(regionId, "동네")).stream()
+        return repository.trashSchedules(Ids.parse(regionId, "동네")).stream()
             .map(row -> new TrashScheduleResponse.Item(
                 row.place(), trashKind(row.general()), trashKind(row.food()), trashKind(row.recycle())))
             .toList();
@@ -293,14 +293,7 @@ public class CalendarService {
         }
     }
 
-    private static long id(String value, String what) {
-        if (value == null || !ID.matcher(value).matches()) throw notFound(what);
-        return Long.parseLong(value);
-    }
 
-    private static ApiException notFound(String what) {
-        return new ApiException(404, what + "을(를) 찾을 수 없어요.");
-    }
 
     private static CalendarEventResponse event(CalendarRepository.EventRow e) {
         return new CalendarEventResponse(

@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
+import static com.zip.backend.common.Zones.KOREA;
 
 @Service
 public class HomeInfoService {
@@ -24,7 +25,6 @@ public class HomeInfoService {
     private final ContractPaymentChanges paymentChanges;
     private final JsonMapper json;
     private final NotificationService notifications;
-    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     public HomeInfoService(JdbcTemplate jdbc, AuthRepository auth, SettingsRepository settings, SettingsService settingsService, BillService bills, Clock clock, JsonMapper json,
         NotificationService notifications) {
         this.jdbc=jdbc; this.auth=auth; this.settings=settings; this.settingsService=settingsService; this.bills=bills; this.clock=clock;

@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import static com.zip.backend.common.Jwts.userId;
 
 /** 일정 · 일정 카테고리 · 항목 버튼 · 쓰레기 배출표 (frontend/API.md 3장). 로그인 회원의 것만 */
 @RestController
@@ -12,8 +13,6 @@ public class CalendarController {
     private final CalendarService calendar;
 
     public CalendarController(CalendarService calendar) { this.calendar = calendar; }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     /** from · to 가 없으면 전부 */
     @GetMapping("/api/events")

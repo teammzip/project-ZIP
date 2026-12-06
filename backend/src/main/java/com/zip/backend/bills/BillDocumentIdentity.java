@@ -11,9 +11,9 @@ import tools.jackson.databind.JsonNode;
 public final class BillDocumentIdentity {
     private BillDocumentIdentity() {}
     public static String from(JsonNode root) {
-        String issuer=clean(root.path("issuer").asText(""));
-        String reference=clean(root.path("billReference").asText(""));
-        String period=root.path("billingMonth").asText("");
+        String issuer=clean(root.path("issuer").asString(""));
+        String reference=clean(root.path("billReference").asString(""));
+        String period=root.path("billingMonth").asString("");
         if (issuer.isBlank() || reference.isBlank() || issuer.length()>200 || reference.length()>200) return null;
         try { BillInput.month(period); } catch(RuntimeException error) { return null; }
         try {

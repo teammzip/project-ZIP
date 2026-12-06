@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import com.zip.backend.common.Jwts;
 
 @RestController
 @RequestMapping("/api/ledger")
@@ -50,10 +51,10 @@ public class LedgerController {
     }
 
     private long user(Jwt jwt) {
-        return Long.parseLong(jwt.getSubject());
+        return Jwts.userId(jwt);
     }
 
     private long session(Jwt jwt) {
-        return Long.parseLong(jwt.getClaimAsString("sid"));
+        return Jwts.sessionId(jwt);
     }
 }

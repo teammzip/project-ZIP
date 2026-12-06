@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import com.zip.backend.common.Jwts;
 
 /** 로그인한 본인의 개인 정보를 조회하고 수정한다. */
 @RestController
@@ -24,7 +25,7 @@ public class ProfileInfoController {
 
     @GetMapping("/api/me/profile-info")
     public ProfileInfoResponse get(@AuthenticationPrincipal Jwt jwt) {
-        long userId = Long.parseLong(jwt.getSubject());
+        long userId = Jwts.userId(jwt);
         return jdbc.query("""
             SELECT u.login_id, u.nickname, u.email,
                 CASE WHEN p.user_id IS NULL THEN h.birth_date ELSE p.birth_date END AS birth_date
@@ -42,9 +43,9 @@ public class ProfileInfoController {
     @Transactional
     public ProfileInfoResponse update(@AuthenticationPrincipal Jwt jwt, @RequestBody ProfileInfoRequest request) {
         var input = request.validated(clock);
-        long id = Long.parseLong(jwt.getSubject());
+        long id = Jwts.userId(jwt);
         auth.lockUser(id);
-        if (!auth.sessionActive(Long.parseLong(jwt.getClaimAsString("sid")), id, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
+        if (!auth.sessionActive(Jwts.sessionId(jwt), id, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
         jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", input.nickname(), id);
         ProfileBirth.save(jdbc, id, input.birthDate());
         return get(jwt);

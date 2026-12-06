@@ -6,6 +6,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import com.zip.backend.common.Jwts;
 
 @RestController
 public class HousingOnboardingController {
@@ -17,6 +18,6 @@ public class HousingOnboardingController {
 
     @PutMapping("/api/me/housing-onboarding")
     public UserResponse save(@AuthenticationPrincipal Jwt jwt, @RequestBody HousingOnboardingRequest input) {
-        return onboarding.save(Long.parseLong(jwt.getSubject()), Long.parseLong(jwt.getClaimAsString("sid")), input);
+        return onboarding.save(Jwts.userId(jwt), Jwts.sessionId(jwt), input);
     }
 }

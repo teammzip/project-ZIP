@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -17,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
+import static com.zip.backend.common.Zones.KOREA;
 
 /**
  * 카카오 로컬 API 호출을 무료 쿼터 안에서만 쓰도록 막는 곳.
@@ -37,7 +37,6 @@ public class KakaoQuota {
 
     static final Duration CACHE_TTL = Duration.ofMinutes(10);
     private static final int CACHE_MAX = 2_000;
-    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final Logger log = LoggerFactory.getLogger(KakaoQuota.class);
 
     private final Clock clock;

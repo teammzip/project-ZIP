@@ -11,6 +11,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.zip.backend.auth.Nicknames;
 
 /** Email sign-up. The email is verified first by {@link EmailAuthService}. */
 @Service
@@ -49,9 +50,7 @@ public class SignupService {
         boolean complete = terms.stream().map(AuthRepository.CurrentTerm::docType).distinct().count() == 3
             && terms.stream().allMatch(t -> t.version().equals(request.termsVersion()));
         if (!complete) throw new ApiException(400, "약관이 바뀌었어요. 화면을 새로고침해 주세요.", "TERMS_VERSION");
-        String nickname = request.nickname().strip();
-        int length = nickname.codePointCount(0, nickname.length());
-        if (length < 2 || length > 12) throw new ApiException(400, "닉네임은 2~12자로 입력해 주세요.");
+        String nickname = Nicknames.require(request.nickname());
         // 주소는 선택 (가입 뒤 주거 설문에서 받음). 비면 저장하지 않고 동네도 설문 · 동네 인증 때 정해요
         String address = request.address() == null || request.address().isBlank() ? null : request.address().strip();
         String email = EmailAuthService.normalize(request.email());

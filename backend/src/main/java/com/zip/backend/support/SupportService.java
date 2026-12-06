@@ -7,9 +7,10 @@ import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import static com.zip.backend.common.Text.CONTROL_EXCEPT_LINES;
+import static com.zip.backend.common.Ids.ID;
 
 /**
  * 고객센터 1대1 문의 (frontend/API.md 13장). 회원은 내 문의만 보고 쓰고, 답변은 관리자만(/api/admin/** 는 보안 설정에서 ADMIN 만).
@@ -23,8 +24,6 @@ public class SupportService {
     /** 한 사람이 하루에 남길 수 있는 문의 수 (도배 막기) */
     static final int DAILY_MAX = 20;
     static final int ADMIN_LIST_MAX = 500;
-    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
-    private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n\\t]]");
 
     private final SupportRepository repository;
     private final NotificationService notifications;
@@ -54,7 +53,7 @@ public class SupportService {
             throw new ApiException(400, "문의 유형은 " + String.join(" · ", CATEGORIES) + " 중 하나예요.");
         }
         var title = input.title() == null ? "" : input.title().strip();
-        if (title.isEmpty() || title.length() > TITLE_MAX || title.contains("\n") || CONTROL.matcher(title).find()) {
+        if (title.isEmpty() || title.length() > TITLE_MAX || title.contains("\n") || CONTROL_EXCEPT_LINES.matcher(title).find()) {
             throw new ApiException(400, "제목은 " + TITLE_MAX + "자 이내 한 줄로 입력해 주세요.");
         }
         var content = text(input.content(), "내용");
@@ -84,7 +83,7 @@ public class SupportService {
     /** 내용 · 답변: 앞뒤 공백을 빼고 1~3,000자, 줄바꿈 · 탭 말고 제어 문자는 안 됨 */
     private static String text(String value, String what) {
         var text = value == null ? "" : value.strip();
-        if (text.isEmpty() || text.length() > CONTENT_MAX || CONTROL.matcher(text).find()) {
+        if (text.isEmpty() || text.length() > CONTENT_MAX || CONTROL_EXCEPT_LINES.matcher(text).find()) {
             throw new ApiException(400, what + "은(는) 1~3,000자로 입력해 주세요.");
         }
         return text;

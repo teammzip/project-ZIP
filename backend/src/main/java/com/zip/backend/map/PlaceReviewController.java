@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import static com.zip.backend.common.Jwts.userId;
 
 /** 장소 리뷰 API (backend/openapi.yaml "지도" 태그). 모두 로그인 후 요청. 장소 id = DB 장소 "12" 또는 카카오 장소 "kakao:123" */
 @RestController
@@ -12,8 +13,6 @@ public class PlaceReviewController {
     private final PlaceReviewService reviews;
 
     public PlaceReviewController(PlaceReviewService reviews) { this.reviews = reviews; }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     @GetMapping("/api/places/reviews/mine")
     public List<PlaceReviewRepository.MyReview> mine(@AuthenticationPrincipal Jwt jwt) {

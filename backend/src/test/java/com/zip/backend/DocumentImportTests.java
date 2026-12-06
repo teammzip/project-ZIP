@@ -198,7 +198,7 @@ class DocumentImportTests {
         when(gemini.utilityBill(any(), anyString())).thenReturn("{\"kind\":\"WATER\"}");
         String billDraft = draftId(billPreview(photo(0)).andExpect(status().isOk()));
         var registered = response(confirm(BILL, billDraft, "register", token, bill(month, 42400)).andExpect(status().isOk()));
-        String billId = registered.path("id").asText();
+        String billId = registered.path("id").asString();
         String oldMonth = YearMonth.parse(month).minusMonths(1).toString();
         jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (?,?,9000)", Long.parseLong(billId), oldMonth);
         var before = response(billReport(billId, month, token).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").isEmpty()));
@@ -213,7 +213,7 @@ class DocumentImportTests {
         var registration = reportWrite(before, "수도요금 신고서", original).put("draftId", draft);
         writeBillReport(billId, month, other, registration).andExpect(status().isNotFound());
         var created = response(writeBillReport(billId, month, token, registration).andExpect(status().isOk()));
-        String memoId = created.path("memoId").asText();
+        String memoId = created.path("memoId").asString();
         writeBillReport(billId, month, token, registration).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").value(memoId));
         writeBillReport(billId, oldMonth, token, registration).andExpect(status().isConflict());
 
@@ -222,7 +222,7 @@ class DocumentImportTests {
         writeBillReport(billId, month, token, correction).andExpect(status().isOk());
         writeBillReport(billId, month, token, reportWrite(created, "오래된 편집", "다른 내용"))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REPORT_MEMO_CHANGED"));
-        billReport(billId, month, token).andExpect(status().isOk()).andExpect(jsonPath("$.body").value(correction.get("body").asText()));
+        billReport(billId, month, token).andExpect(status().isOk()).andExpect(jsonPath("$.body").value(correction.get("body").asString()));
         billReport(billId, oldMonth, token).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").isEmpty());
         mvc.perform(get("/api/bills/monthly").param("month", month).param("timeZone", "UTC").header("Authorization", token))
             .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].memoId").value(memoId))
@@ -230,7 +230,7 @@ class DocumentImportTests {
             .andExpect(jsonPath("$.items[0].memo").value(original.substring(0, 200)))
             .andExpect(jsonPath("$.items[0].amount").value(42400));
         mvc.perform(get("/api/memos").header("Authorization", token)).andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].id").value(memoId)).andExpect(jsonPath("$[0].body").value(correction.get("body").asText()));
+            .andExpect(jsonPath("$[0].id").value(memoId)).andExpect(jsonPath("$[0].body").value(correction.get("body").asString()));
         assertEquals(1, count("memos"));
         assertEquals(0, count("ai_messages"));
         verify(ocr, times(1)).read(any());
@@ -248,15 +248,15 @@ class DocumentImportTests {
         var bill = bill(month, 10000);
         var manuallyRegistered = response(mvc.perform(post("/api/bills/monthly").param("month", month).param("timeZone", "UTC")
             .contentType("application/json").content(json.createObjectNode().put("tag", "공과금").put("amount", 10000)
-                .put("dueDate", json.readTree(bill).get("dueDate").asText()).put("memo", "기존 메모").toString())
+                .put("dueDate", json.readTree(bill).get("dueDate").asString()).put("memo", "기존 메모").toString())
             .header("Authorization", token)).andExpect(status().isOk()));
-        String billId = manuallyRegistered.path("id").asText();
+        String billId = manuallyRegistered.path("id").asString();
         jdbc.update("UPDATE bill_payments SET paid_at=CURRENT_TIMESTAMP WHERE bill_item_id=?", Long.parseLong(billId));
         var before = response(billReport(billId, month, token).andExpect(status().isOk()).andExpect(jsonPath("$.body").value("기존 메모")));
         when(ocr.read(any())).thenReturn("새 신고 사항");
         String draft = draftId(mvc.perform(multipart(REPORT + "/preview").file(photo(1)).header("Authorization", token)).andExpect(status().isOk()));
         var edited = reportWrite(before, "확인된 신고서", "기존 메모\n\n새 신고 사항").put("draftId", draft);
-        writeBillReport(billId, month, token, edited).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").value(before.get("memoId").asText()));
+        writeBillReport(billId, month, token, edited).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").value(before.get("memoId").asString()));
         assertEquals(1, count("memos"));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments WHERE paid_at IS NOT NULL", Integer.class));
     }
@@ -271,7 +271,7 @@ class DocumentImportTests {
     }
 
     private ObjectNode reportWrite(JsonNode before, String title, String body) {
-        return json.createObjectNode().put("title", title).put("body", body).put("revision", before.get("revision").asText());
+        return json.createObjectNode().put("title", title).put("body", body).put("revision", before.get("revision").asString());
     }
 
     private JsonNode response(ResultActions result) throws Exception {
@@ -288,7 +288,7 @@ class DocumentImportTests {
     }
 
     private String draftId(ResultActions result) throws Exception {
-        return json.readTree(result.andReturn().getResponse().getContentAsString()).path("draftId").asText();
+        return json.readTree(result.andReturn().getResponse().getContentAsString()).path("draftId").asString();
     }
 
     private ResultActions confirm(String path, String draft, String action, String authorization, String body) throws Exception {

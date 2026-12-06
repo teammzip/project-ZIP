@@ -15,10 +15,10 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import static com.zip.backend.common.Zones.KOREA;
 
 @Service
 public class BillService {
-    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final String MANAGEMENT_FEE = "관리비";
     private final BillRepository repository;
     private final AuthRepository auth;

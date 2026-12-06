@@ -137,9 +137,7 @@ public class AuthService {
 
         String nickname = null;
         if (request.nickname() != null) {
-            nickname = request.nickname().strip();
-            int length = nickname.codePointCount(0, nickname.length());
-            if (length < 2 || length > 12) throw new ApiException(400, "닉네임은 2~12자로 입력해 주세요.");
+            nickname = Nicknames.require(request.nickname());
         }
         if (addressOnly) {
             if (repository.agreedAt(userId) == null) throw new ApiException(400, "먼저 약관에 동의해 주세요.");

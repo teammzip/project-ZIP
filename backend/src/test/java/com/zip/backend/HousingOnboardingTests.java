@@ -76,7 +76,7 @@ class HousingOnboardingTests {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String salary = """
             "salaryDocument":{"draftId":"%s","amount":2800000,"receivedDate":"2026-01-22"}
-            """.formatted(json.readTree(response).path("draftId").asText()).strip();
+            """.formatted(json.readTree(response).path("draftId").asString()).strip();
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
         submit("{\"action\":\"save\"," + salary + ",\"home\":{\"kind\":\"monthly\",\"rent\":-1}}").andExpect(status().isBadRequest());
         for (String table : new String[]{"salary_settings", "salary_records", "incomes", "income_document_imports"}) {

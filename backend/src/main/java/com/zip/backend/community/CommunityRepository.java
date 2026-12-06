@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
+import static com.zip.backend.common.Sql.instant;
 
 /** 커뮤니티 표: posts · comments · post_likes · post_attachments · reports (db/schema.sql 4장) */
 @Repository
@@ -73,10 +74,6 @@ public class CommunityRepository {
             instant(rs, "created_at"), instant(rs, "updated_at"));
     }
 
-    private static Instant instant(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column);
-        return value == null ? null : value.toInstant();
-    }
 
     public Optional<Long> userRegion(long userId) {
         return jdbc.query("SELECT region_id FROM users WHERE id = ?", (rs, row) -> {

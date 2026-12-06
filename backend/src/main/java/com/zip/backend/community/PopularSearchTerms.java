@@ -6,7 +6,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -17,6 +16,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import static com.zip.backend.common.Zones.KOREA;
+import static com.zip.backend.common.Text.CONTROL;
 
 /**
  * 커뮤니티 인기 검색어: 최근 7일 동안 많이 검색한 순.
@@ -35,9 +36,7 @@ public class PopularSearchTerms {
     static final int KEEP_DAYS = 30;
     static final int PER_USER_PER_DAY = 30;
     static final Duration CACHE = Duration.ofMinutes(5);
-    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final Pattern SPACES = Pattern.compile("\\s+");
-    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private final JdbcTemplate jdbc;
     private final CommunityRepository posts;

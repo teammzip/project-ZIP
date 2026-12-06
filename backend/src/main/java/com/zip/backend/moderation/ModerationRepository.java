@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import static com.zip.backend.common.Sql.instant;
 
 /** 회원 관리 · 경고 · 정지 (users · user_sanctions · posts · comments). frontend/API.md 11장 */
 @Repository
@@ -226,8 +227,4 @@ public class ModerationRepository {
             + Sql.marks(ids) + ")", args.toArray());
     }
 
-    private static Instant instant(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column);
-        return value == null ? null : value.toInstant();
-    }
 }
