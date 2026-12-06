@@ -1495,3 +1495,9 @@
 - 1단계 조사: Java 소스를 주석 · 문자열 · 텍스트 블록을 빼고 읽어 안 쓰는 import · private 멤버 · 이름을 안 부르는 타입 · 안 부르는 메서드를 찾았고, 실제로 지울 것은 `MapRequests`의 import 2개뿐이었습니다(나머지 후보는 주석 단어 · `@JsonGetter` 같은 오탐). `application.properties`의 `zip.*` 설정은 모두 코드가 읽습니다.
 - `-Xlint:all`로 컴파일해 경고 33개(Jackson 3 `asText` 지원 중단 32 · 텍스트 블록 끝 공백 1)를 없앴습니다. `asText()` · `asText(String)`은 jackson-databind 3.1.7 소스에서 `asString()` · `asString(String)`을 그대로 부르는 별칭이고 하위 클래스가 덮어쓰지 않는 것을 확인했습니다. 텍스트 블록 끝 공백은 바로 뒤에 `" "`를 붙여서 SQL 결과가 같습니다.
 - 주석: 실제 사실(2026-07-01 광주 · 전남 통합) · 형식 예시(`"calendar:2026-11-24"`)는 두고, 변경 이력만 걷어 냈습니다.
+
+## [2026-12-06] record | 백엔드 최적화 2단계 (중복 코드 모음)
+
+- 4줄 이상 같은 묶음과 여러 파일에 같은 줄을 찾아, 똑같이 동작하는 것만 공용 도우미로 모았습니다: `common/Jwts`(`userId` · `sessionId`), `Sql.instant`, `common/Zones.KOREA`, `common/Text`(제어 문자 · 줄바꿈 · 탭 뺀 제어 문자 — 두 종류를 따로 둠), `common/Ids`(ID 패턴 · `parse` · `notFound`), `auth/Nicknames.require`(앞뒤 공백 제거 · 이모지 한 글자 · 2~12자, 같은 오류 문구).
+- 남은 반복(`@JsonInclude` · `@JsonCreator` · 필드 선언 · 요청 DTO의 `OMITTED`)은 자바 선언 형식이라 그대로 뒀습니다.
+- 검증: `-Xlint:all` 경고 0 · 안 쓰는 import 0, 백엔드 H2 테스트, CI `mysql`.

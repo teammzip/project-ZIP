@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import static com.zip.backend.common.Jwts.userId;
 
 /** 회원 관리 · 경고 · 정지 (frontend/API.md 11장). /api/admin/** 는 ADMIN 만, /api/me/warnings/seen 은 로그인 회원 */
 @RestController
@@ -18,8 +19,6 @@ public class ModerationController {
     private final ModerationService moderation;
 
     public ModerationController(ModerationService moderation) { this.moderation = moderation; }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     public record UnbanInput(String reason) {}
     public record SeenInput(List<String> ids) {}

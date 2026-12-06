@@ -6,11 +6,11 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import static com.zip.backend.common.Ids.ID;
 
 /**
  * 알림 (frontend/API.md 6장). 서버가 아는 일이 생기면 받는 사람에게 한 줄을 만들어요:
@@ -23,7 +23,6 @@ public class NotificationService {
     static final int LIST_MAX = 100;
     static final int IDS_MAX = 200;
     private static final Set<String> STATUSES = Set.of("all", "unread", "read");
-    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
 
     /** 알림 종류 (notifications.noti_type) */
     public static final String COMMUNITY = "COMMUNITY";

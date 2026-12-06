@@ -1,5 +1,9 @@
 package com.zip.backend.common;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 
@@ -29,5 +33,11 @@ public final class Sql {
     /** IN (?, ?, …) 의 물음표 */
     public static String marks(List<?> values) {
         return String.join(",", Collections.nCopies(values.size(), "?"));
+    }
+
+    /** DATETIME 칸을 Instant 로 (NULL 이면 null). 저장할 때와 같은 Timestamp 변환 */
+    public static Instant instant(ResultSet rs, String column) throws SQLException {
+        Timestamp value = rs.getTimestamp(column);
+        return value == null ? null : value.toInstant();
     }
 }

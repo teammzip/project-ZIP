@@ -11,13 +11,13 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import static com.zip.backend.common.Text.CONTROL;
 
 @Service
 public class MapService {
     /** 사람이 걷는 속도 (분당 약 67m = 시속 4km) */
     private static final double METERS_PER_MINUTE = 67;
     private static final Pattern WALK_TEXT = Pattern.compile("(\\d+)\\s*분");
-    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final Map<String, Pattern> FILTERS = Map.of(
         "24h", Pattern.compile("24시간|심야|야간"),
         "cheap", Pattern.compile("저렴|월 3만원"),

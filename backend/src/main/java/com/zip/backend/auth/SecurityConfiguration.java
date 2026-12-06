@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
+import com.zip.backend.common.Jwts;
 
 @Configuration
 public class SecurityConfiguration {
@@ -49,8 +50,8 @@ public class SecurityConfiguration {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
             new JwtTimestampValidator(Duration.ZERO), new JwtIssuerValidator(issuer), jwt -> {
                 try {
-                    if (jwt.getExpiresAt() == null || Long.parseLong(jwt.getSubject()) <= 0
-                        || Long.parseLong(jwt.getClaimAsString("sid")) <= 0) throw new IllegalArgumentException();
+                    if (jwt.getExpiresAt() == null || Jwts.userId(jwt) <= 0
+                        || Jwts.sessionId(jwt) <= 0) throw new IllegalArgumentException();
                     return OAuth2TokenValidatorResult.success();
                 } catch (RuntimeException error) {
                     return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
@@ -87,8 +88,8 @@ public class SecurityConfiguration {
                 .authenticationEntryPoint((request, response, error) -> authenticationFailure(response, error))
                 .accessDeniedHandler((request, response, error) -> forbidden(response))
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
-                    long userId = Long.parseLong(token.getSubject());
-                    long sessionId = Long.parseLong(token.getClaimAsString("sid"));
+                    long userId = Jwts.userId(token);
+                    long sessionId = Jwts.sessionId(token);
                     if (!repository.sessionActive(sessionId, userId, clock.instant())) {
                         throw new org.springframework.security.oauth2.core.OAuth2AuthenticationException("invalid_token");
                     }

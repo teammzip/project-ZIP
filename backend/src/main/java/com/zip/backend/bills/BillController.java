@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import com.zip.backend.common.Jwts;
 
 @RestController
 @RequestMapping("/api/bills")
@@ -11,8 +12,8 @@ public class BillController {
     private final BillService service;
     private final BillSettlementService settlement;
     public BillController(BillService service,BillSettlementService settlement) { this.service = service; this.settlement=settlement; }
-    private long user(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
-    private long session(Jwt jwt) { return Long.parseLong(jwt.getClaimAsString("sid")); }
+    private long user(Jwt jwt) { return Jwts.userId(jwt); }
+    private long session(Jwt jwt) { return Jwts.sessionId(jwt); }
 
     @PostMapping("/monthly/auto-register")
     @ResponseStatus(HttpStatus.NO_CONTENT)

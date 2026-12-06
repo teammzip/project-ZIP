@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.json.JsonMapper;
+import com.zip.backend.common.Jwts;
 
 @RestController
 @RequestMapping("/api/ai/conversations/{conversationId}/bill-photo")
@@ -37,7 +38,7 @@ public class BillPhotoController {
     @PostMapping(consumes="multipart/form-data")
     public BillPhotoResponse register(@AuthenticationPrincipal Jwt jwt, @PathVariable long conversationId, @RequestParam String month,
         @RequestParam String timeZone, @RequestParam(defaultValue="고지서의 금액과 납부 기한을 읽어 주세요.") String question, @RequestParam MultipartFile photo) throws IOException {
-        long user=Long.parseLong(jwt.getSubject()), session=Long.parseLong(jwt.getClaimAsString("sid"));
+        long user=Jwts.userId(jwt), session=Jwts.sessionId(jwt);
         if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");
         requireBillConversation(user,conversationId);
         ai.requireConversation(user,conversationId);
@@ -96,7 +97,7 @@ public class BillPhotoController {
     public record Decision(boolean register) {}
     @PostMapping("/{draftId}/decision")
     public BillPhotoResponse.Decision decide(@AuthenticationPrincipal Jwt jwt,@PathVariable long conversationId,@PathVariable String draftId,@RequestBody Decision decision) {
-        long user=Long.parseLong(jwt.getSubject()),session=Long.parseLong(jwt.getClaimAsString("sid"));
+        long user=Jwts.userId(jwt),session=Jwts.sessionId(jwt);
         return tx.execute(status -> {
             auth.lockUser(user);
             if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");

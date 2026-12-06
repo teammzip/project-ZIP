@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import com.zip.backend.common.Jwts;
 
 /**
  * 관리자 커뮤니티 관리 (frontend/API.md 11장 중 게시글 · 신고). /api/admin/** 는 보안 설정에서 ADMIN 만 통과해요.
@@ -17,7 +18,7 @@ public class AdminCommunityController {
 
     public AdminCommunityController(CommunityService community) { this.community = community; }
 
-    private static long adminId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
+    private static long adminId(Jwt jwt) { return Jwts.userId(jwt); }
 
     /** 신고 처리: HIDDEN(내용 삭제) · DISMISSED(문제없음) */
     public record Resolution(String status) {}

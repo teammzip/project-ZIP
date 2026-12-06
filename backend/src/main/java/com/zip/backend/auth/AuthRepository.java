@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
+import static com.zip.backend.common.Sql.instant;
 
 @Repository
 public class AuthRepository {
@@ -25,10 +26,6 @@ public class AuthRepository {
         SELECT u.id, u.password_hash, u.role, u.status, u.login_failures, u.login_failure_since FROM users u
         """;
 
-    private static Instant instant(ResultSet rs, String key) throws SQLException {
-        var value = rs.getTimestamp(key);
-        return value == null ? null : value.toInstant();
-    }
 
     private Account account(ResultSet rs, int row) throws SQLException {
         return new Account(rs.getLong("id"), rs.getString("password_hash"), rs.getString("role"),

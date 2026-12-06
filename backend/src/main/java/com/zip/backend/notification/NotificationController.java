@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import static com.zip.backend.common.Jwts.userId;
 
 /** 알림 (frontend/API.md 6장). 로그인 회원의 알림만 */
 @RestController
@@ -11,8 +12,6 @@ public class NotificationController {
     private final NotificationService notifications;
 
     public NotificationController(NotificationService notifications) { this.notifications = notifications; }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     /** status: all · unread · read → { items, unreadCount } */
     @GetMapping("/api/notifications")

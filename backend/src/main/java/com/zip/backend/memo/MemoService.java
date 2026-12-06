@@ -18,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import static com.zip.backend.common.Text.CONTROL_EXCEPT_LINES;
+import static com.zip.backend.common.Ids.ID;
 
 /**
  * 메모장 · 홈 메모 위젯 (frontend/API.md 12장). 내 메모만 보고 고칠 수 있어요.
@@ -32,8 +34,6 @@ public class MemoService {
     static final int ITEMS_MAX = 200;
     static final int MEMOS_MAX = 1_000;
     static final int HOME_MAX = 3;
-    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
-    private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n\\t]]");
     private static final Pattern LINE_CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private final MemoRepository repository;
@@ -167,7 +167,7 @@ public class MemoService {
         var body = m.body();
         if (in.body() != null) {
             body = in.body();
-            if (body.length() > BODY_MAX || CONTROL.matcher(body).find()) throw new ApiException(400, "메모는 " + String.format("%,d", BODY_MAX) + "자 이내로 입력해 주세요.");
+            if (body.length() > BODY_MAX || CONTROL_EXCEPT_LINES.matcher(body).find()) throw new ApiException(400, "메모는 " + String.format("%,d", BODY_MAX) + "자 이내로 입력해 주세요.");
         }
         var color = m.color();
         if (in.color() != null) {

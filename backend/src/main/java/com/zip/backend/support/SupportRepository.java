@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
+import static com.zip.backend.common.Sql.instant;
 
 /** 고객센터 문의 (support_inquiries, 문의 하나에 관리자 답변 하나). frontend/API.md 13장 */
 @Repository
@@ -30,10 +31,6 @@ public class SupportRepository {
             rs.getString("title"), rs.getString("content"), instant(rs, "created_at"), rs.getString("answer_content"), instant(rs, "answered_at"));
     }
 
-    private static Instant instant(ResultSet rs, String column) throws SQLException {
-        Timestamp value = rs.getTimestamp(column);
-        return value == null ? null : value.toInstant();
-    }
 
     /** 내 문의, 최근 것부터 */
     public List<InquiryRow> mine(long userId) {

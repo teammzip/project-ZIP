@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
+import com.zip.backend.auth.Nicknames;
 
 public final class ProfileInfoRequest {
     private static final Set<String> FIELDS = Set.of("nickname", "birth");
@@ -29,9 +30,7 @@ public final class ProfileInfoRequest {
         if (!(nickname instanceof String rawName) || !(birth instanceof String rawBirth)) {
             throw new ApiException(400, "이름과 생년월일을 확인해 주세요.");
         }
-        String name = rawName.strip();
-        int length = name.codePointCount(0, name.length());
-        if (length < 2 || length > 12) throw new ApiException(400, "닉네임은 2~12자로 입력해 주세요.");
+        String name = Nicknames.require(rawName);
         return new Update(name, ProfileBirth.parse(rawBirth, clock));
     }
 }

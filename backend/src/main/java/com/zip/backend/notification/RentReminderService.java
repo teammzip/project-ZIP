@@ -13,11 +13,11 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import static com.zip.backend.common.Zones.KOREA;
 
 /** 월별 가계부의 미납 월세에 대해 납부 3일 전부터 당일까지 알림을 한 번 저장한다. */
 @Service
 public class RentReminderService {
-    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final int DAYS_BEFORE = 3;
 
     private final JdbcTemplate jdbc;
