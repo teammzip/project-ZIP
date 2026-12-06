@@ -7,7 +7,7 @@ import styles from './PhotoLightbox.module.css'
 /** 옆으로 밀어 넘기는 최소 거리 (px) */
 const SWIPE = 50
 
-/* 글 사진 크게 보기 (2026-12-02): 사진을 누르면 화면 가득 보여 주고, 글의 사진끼리 ‹ › · 방향키 · 옆으로 밀기로 넘겨요.
+/* 글 사진 크게 보기: 사진을 누르면 화면 가득 보여 주고, 글의 사진끼리 ‹ › · 방향키 · 옆으로 밀기로 넘겨요.
  * Esc · ✕ · 사진 밖 빈 곳을 누르면 닫히고, "원본 저장"으로 파일을 내려받아요.
  * 초점 가두기 · Esc · 배경 스크롤 막기 · 닫은 뒤 초점 되돌리기는 공용 Modal 이 해요 (글 상세가 다른 창 안에 있어도 맨 위 창만 닫힘). */
 export function PhotoLightbox({ photos, start, onClose }: { photos: Attachment[]; start: number; onClose: () => void }) {

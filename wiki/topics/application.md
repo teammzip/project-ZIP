@@ -326,3 +326,5 @@ Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JW
 2026-12-03 확인: 같은 날 알림 종류별 받기로 [알림 생성 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) · 일정 · 월세 알림 · 공지 일괄 알림이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 종류 스위치를 함께 확인합니다([알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)). 월급 등록 규칙은 같은 날 바꿨다가 PR #189 동작으로 되돌렸습니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 화면은 내 정보에 종류별 스위치 · `?sheet=home`, 가계부 월급 · 월세 줄 아래 수정 링크, "이번 달 남은 일정" 숫자 기준을 바꿨습니다. 응답 DTO · 레이어 구조 · 공통 오류 처리 방식은 그대로입니다.
 
 가계부의 월급 기록 설정 메뉴에서 **수정**을 누르면 `PUT /api/ledger/income/{id}`로 해당 월의 금액과 메모를 바꿉니다. [월별 직접 입력 규칙](fixed-expenses.md#가계부의-월별-직접-입력)
+
+2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)

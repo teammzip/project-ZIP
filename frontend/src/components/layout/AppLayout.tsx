@@ -136,7 +136,7 @@ function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: (
   }
 
   return (
-    // AI 화면(모바일): 날짜 · 인사 줄을 숨겨 대화 칸을 넓힘 (입력줄이 하단 메뉴에 가리지 않게, 2026-12-06)
+    // AI 화면(모바일): 날짜 · 인사 줄을 숨겨 대화 칸을 넓힘 (입력줄이 하단 메뉴에 가리지 않게)
     <header className={cx(styles.header, pathname === '/ai' && styles.headerCompact)}>
       {/* 모바일: 맨 위 줄 왼쪽 로고 (날짜 · 인사는 아래 줄로) */}
       <NavLink to="/" className={styles.mobLogo} aria-label="ZIP 홈">
@@ -164,7 +164,7 @@ function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: (
           {unread > 0 && <span className={styles.mobCount} aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
         </button>
       </div>
-      {/* 모바일: ☰ 전체 메뉴는 왼쪽 (로고 가운데 · 메모 · 알림 오른쪽으로 양옆 균형, 메뉴도 왼쪽에서 열림 — 2026-12-06) */}
+      {/* 모바일: ☰ 전체 메뉴는 왼쪽 (로고 가운데 · 메모 · 알림 오른쪽으로 양옆 균형, 메뉴도 왼쪽에서 열림) */}
       <button
         type="button"
         className={cx(styles.mobIcon, styles.mobMenu, menuOpen && styles.menuBtnOpen)}
@@ -256,7 +256,7 @@ function MenuPanel({ open, onClose, onProfile }: { open: boolean; onClose: () =>
             </Link>
           ))}
         </div>
-        {/* 내 계정: 누구로 로그인했는지(누르면 프로필 메뉴: 프로필 보기 · 설정) + 로그아웃. 모바일 머리의 프로필 단추 대신 (2026-12-06) */}
+        {/* 내 계정: 누구로 로그인했는지(누르면 프로필 메뉴: 프로필 보기 · 설정) + 로그아웃. 모바일 머리의 프로필 단추 대신 */}
         <div className={styles.menuAccount}>
           <button type="button" className={styles.menuProfile} onClick={onProfile} aria-haspopup="true" aria-label={`${name} 프로필 메뉴 열기`} data-profile-opener>
             <Avatar name={name} size={40} />

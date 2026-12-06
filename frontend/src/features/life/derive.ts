@@ -74,7 +74,7 @@ export function pendingEvents<T extends CalEvent>(events: T[]): T[] {
   return sortEvents(events.filter((ev) => !ev.anniv && !ev.done))
 }
 
-/** 내 정보 '이번 달 남은 일정' 숫자: 이번 달 중 오늘 이후(오늘 포함)이고 끝내지 않은 일정 (2026-12-03, 지난 날짜 · 완료 · 기념일 제외) */
+/** 내 정보 '이번 달 남은 일정' 숫자: 이번 달 중 오늘 이후(오늘 포함)이고 끝내지 않은 일정 */
 export function remainingThisMonth<T extends CalEvent>(events: T[], today: string): T[] {
   const month = today.slice(0, 7)
   return pendingEvents(events).filter((ev) => ev.date.startsWith(month) && ev.date >= today)

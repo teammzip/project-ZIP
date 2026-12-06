@@ -110,7 +110,7 @@ export function MonthlyFixedExpense() {
                   <small>{bill.paid ? '납부 완료' : isMonthlyContractCost || bill.snapshot ? '미납' : '미납·예정'}{!bill.active ? ' · 해지' : ''} · 납부 기한: {bill.dueDate ?? '미등록'}</small>
                   {!isMonthlyContractCost && bill.paidAt && <small>납부: {formatLocalTime(bill.paidAt, data.timeZone)}</small>}
                   {bill.memoId && <a href={`/my/memo?id=${encodeURIComponent(bill.memoId)}`} className={common.link}>메모 열기{bill.memoTitle?.trim() ? ` · ${bill.memoTitle}` : ''}</a>}
-                  {/* 2026-12-03: 메뉴를 열지 않아도 보이게 줄 아래 작은 링크로 (월급 줄의 "수입 정보에서 수정"과 같은 모양) */}
+                  {/* 메뉴를 열지 않아도 보이게 줄 아래 작은 링크로 (월급 줄의 "수입 정보에서 수정"과 같은 모양) */}
                   {!(bill.homeManaged && bill.active) && (housingIds.has(bill.id) || bill.homeManaged) && <a href={HOME_INFO_PATH} className={common.link}>내 집 정보에서 수정</a>}
                 </>}>
                 <MonthlyBillMenu key={`${userId}:${sessionKey}:${timeZone}:${month}:${bill.id}`}

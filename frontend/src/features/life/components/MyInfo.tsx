@@ -30,7 +30,7 @@ import { useLocalMonth } from '../useLocalMonth'
 /* 내 정보 화면에 쓰는 생활 조각들: 수입·지출 카드, 이번 달 요약, 생활 정보 폼, 알림 스위치 */
 
 /** 이번 달 수입·지출 카드. 홈과 같은 기준으로 합산하고 가계부로 연결.
- * 서버 모드는 홈 월별 수입 · 지출 구성과 같은 서버 조회를 써요 (2026-11-28 전에는 서버 모드에서도 브라우저 저장값만 읽어 0원으로 보였음) */
+ * 서버 모드는 홈 월별 수입 · 지출 구성과 같은 서버 조회를 써요 */
 export function BudgetSummaryCard() {
   return isMockApi ? <LocalBudgetSummaryCard /> : <ServerBudgetSummaryCard />
 }
@@ -87,7 +87,7 @@ export function LifeStats({ postCount }: { postCount: { count: number | undefine
   const month = monthKeyOf(now), today = fmt(now)
   const postCountLabel = postCount.isError ? '조회 실패' : postCount.count === undefined ? '—' : `${postCount.count}개`
   const items = [
-    // 이번 달 중 오늘 이후(오늘 포함)이고 끝내지 않은 일정만 (완료 · 기념일 · 이미 지난 날짜 제외, 2026-12-03). 누르면 일정 화면의 '남은 일정' 목록
+    // 이번 달 중 오늘 이후(오늘 포함)이고 끝내지 않은 일정만 (완료 · 기념일 · 이미 지난 날짜 제외). 누르면 일정 화면의 '남은 일정' 목록
     { to: '/my/calendar?mode=pending', label: '이번 달 남은 일정', value: `${remainingThisMonth(events, today).length}개` },
     { to: '/my/budget/expense', label: '고정 지출 납부', value: isMockApi ? <LocalBillPaidRate month={month} /> : <ServerBillPaidRate /> },
     { to: '/my/settings/posts', label: '내가 쓴 글', value: postCountLabel },
@@ -111,7 +111,7 @@ function LocalBillPaidRate({ month }: { month: string }) {
   return <>{bills.length ? Math.round((bills.filter((b) => billPaidInMonth(b, month)).length / bills.length) * 100) : 0}%</>
 }
 
-/** 서버 모드: 고정 지출 화면 · 홈과 같은 서버 조회(/api/bills/monthly)로 이번 달 납부 비율 (2026-11-28 전에는 서버 모드에서도 브라우저 저장값을 읽어 0%였음) */
+/** 서버 모드: 고정 지출 화면 · 홈과 같은 서버 조회(/api/bills/monthly)로 이번 달 납부 비율 */
 function ServerBillPaidRate() {
   const user = useAuthStore((s) => s.user?.id)
   const sessionKey = useAuthStore((s) => s.sessionKey)

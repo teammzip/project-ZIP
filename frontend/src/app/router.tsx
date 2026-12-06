@@ -68,7 +68,7 @@ export const router = createBrowserRouter([
                 lazy: page(() => import('@/pages/my/MyLayout'), 'MyLayout'),
                 children: [
                   { index: true, element: <Navigate to="calendar" replace /> },
-                  // 할 일 · 쓰레기 배출은 일정으로 합쳐짐 (예전 주소로 와도 일정으로)
+                  // 할 일 · 쓰레기 배출은 일정으로 합쳐짐
                   { path: 'todo/*', element: <Navigate to="/my/calendar" replace /> },
                   { path: 'calendar', lazy: page(() => import('@/pages/my/CalendarPage'), 'CalendarPage') },
                   {

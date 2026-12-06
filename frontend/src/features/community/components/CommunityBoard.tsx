@@ -125,7 +125,7 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
     ? (isMockApi ? suggestLocalPostQuery(scopedLocalPosts, q) : server.data?.pages[0]?.suggestedQuery)
     : undefined
   // 지금 뜨는 이야기: 공감 + 댓글×2 가 많은 순 (지금 보는 동네 범위 안에서)
-  // 추천 검색어(예전 이름 인기 검색어): 최근 7일 많이 검색한 순 (기록이 적으면 기본 단어로 채움)
+  // 추천 검색어: 최근 7일 많이 검색한 순 (기록이 적으면 기본 단어로 채움)
   const hotTerms = usePopularTerms(localPosts)
   const hot = (isMockApi ? localPosts.filter(inScope) : serverItems)
     .map((p) => ({ p, score: popularityOf(p) }))

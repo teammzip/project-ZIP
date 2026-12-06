@@ -8,7 +8,7 @@ import { HOME_MAX, useMemoStore } from '../store'
 import type { Memo } from '../types'
 import styles from './MemoWidget.module.css'
 
-/** 홈 메모 위젯 (팀장님 시안 views/memo.js): 고른 메모 최대 3개를 쪽지로 나란히 + 빠른 메모.
+/** 홈 메모 위젯: 고른 메모 최대 3개를 쪽지로 나란히 + 빠른 메모.
  * - "메모 고르기"로 홈에 보여 줄 메모를 체크한 순서대로 고름 (안 고르면 고정 → 최근 수정 순 3개)
  * - 쪽지를 꾹 눌렀다가(0.35초) 옆 쪽지 위로 끌어다 놓으면 두 쪽지 자리가 바뀜 (마우스 · 터치)
  * - 체크리스트 메모는 쪽지에서 바로 체크. 쪽지를 누르면 마이페이지 메모장에서 그 메모를 엶 */

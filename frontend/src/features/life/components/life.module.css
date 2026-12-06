@@ -1,53 +1,5 @@
-/* 생활 관리 화면들(할 일·쓰레기·고정 지출·수입/지출·일정·알림) 전용 모양 */
-
-.mt10 {
-  margin-top: 10px;
-}
-
-.monthlyPicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
 .monthlyToolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
 .monthlyToolbar > span { margin-right: auto; color: var(--color-muted); font-size: 13px; }
-.monthlyList { list-style: none; padding: 0; margin: 16px 0 0; }
-.monthlyItem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--color-line); }
-.monthlyItem > .monthlyEditor { flex: 1 0 100%; }
-.monthlyItem > div { min-width: 0; }
-.monthlyItem strong { overflow-wrap: anywhere; }
-.monthlyItem small { display: block; color: var(--color-muted); font-size: 12px; margin-top: 4px; }
-
-.mt14 {
-  margin-top: 14px;
-}
-
-
-/* 테두리 버튼처럼 보이는 링크 */
-.lineLink {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 8px 14px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: #fff;
-  font-size: 13px;
-}
-
-.lineLink:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.actions .lineLink {
-  margin-top: 0;
-}
-
-
-
-
-
-
-
-
-
-
 
 /* ---------- 고정 지출 ---------- */
 .draggableCategory {
@@ -73,117 +25,6 @@
   --card-head-space: 6px;
   margin-top: 8px;
   border-top: 1px solid var(--b-line, var(--color-line));
-}
-
-.fixedSum {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
-}
-
-.fixedSumJeonse {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-}
-
-.sumCard {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 18px 20px;
-  border-radius: var(--radius-lg);
-  background: var(--color-card);
-}
-
-.sumCard small {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
-.sumCard b {
-  font-size: 26px;
-  font-weight: 800;
-}
-
-.sumCard span {
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.sumTotal {
-  background: var(--color-primary);
-}
-
-.sumTotal small,
-.sumTotal b,
-.sumTotal span {
-  color: #fff;
-}
-
-.rentHero {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.rentHero b {
-  font-size: 40px;
-  color: var(--color-purple);
-}
-
-.rentHero span {
-  font-size: 14px;
-  color: var(--color-muted);
-}
-
-.infoRows {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.infoRows > div {
-  padding: 10px;
-  border-radius: var(--radius-md);
-  background: #f7f8fc;
-}
-
-.infoRows small {
-  display: block;
-  font-size: 11px;
-  color: var(--color-muted);
-}
-
-.infoRows b {
-  font-size: 14px;
-}
-
-.rentRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 4px;
-  border-bottom: 1px solid var(--color-line);
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.rentRow:last-child {
-  border-bottom: 0;
-}
-
-.rentRow input {
-  accent-color: var(--color-purple);
-}
-
-.rentRow span {
-  flex: 1;
-}
-
-.rentRow small {
-  color: var(--color-muted);
 }
 
 .bill {
@@ -214,97 +55,6 @@
 .billPaid .billName b {
   color: var(--color-muted);
   text-decoration: line-through;
-}
-
-@media (max-width: 900px) {
-  .fixedSum {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  .sumCard {
-    padding: 14px 16px;
-  }
-
-  .sumCard b {
-    font-size: 22px;
-  }
-}
-
-/* ---------- 수입 · 기타 지출 ---------- */
-/* 기록 줄: 선 없이, 올리면 옅은 회색 (일정 · 알림 목록과 같은 모양) */
-.moneyRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 10px;
-  border-radius: 14px;
-  transition: background 0.12s;
-}
-
-.moneyRow:hover {
-  background: var(--b-soft, #f4f6fa);
-}
-
-/* 날짜: 회색 상자 없이 큰 숫자 + 작은 월 (가계부 목록) */
-.moneyDate {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 46px;
-  line-height: 1.15;
-}
-
-.moneyDate b {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: var(--b-ink, inherit);
-}
-
-.moneyDate small {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--b-faint, var(--color-muted));
-}
-
-.moneyInfo {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-}
-
-/* 날짜 · 납부 줄: 좁은 화면에서 날짜 중간이 꺾이지 않게 한 줄 (넘치면 말줄임) */
-.moneyInfo > small {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.moneyInfo b {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.moneyAmt {
-  font-size: 15px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--b-ink, inherit);
-  white-space: nowrap;
-}
-
-.plus {
-  color: var(--color-teal);
 }
 
 .search {
@@ -450,7 +200,7 @@ input.search:focus {
   gap: 6px;
 }
 
-/* ---------- 알림 (2026-12-05 깔끔하게: 선 없는 줄 · 둥근 아이콘 · 안 읽음은 굵은 제목 + 파란 점) ---------- */
+/* ---------- 알림 ---------- */
 button.notiBtn {
   gap: 14px;
   padding: 12px 10px;
@@ -563,14 +313,6 @@ button.notiBtn.unread b {
   color: var(--color-muted);
 }
 
-.checkRent {
-  border-bottom: 1px solid var(--color-line);
-}
-
-.checkRent .bill {
-  border-bottom: 0;
-}
-
 .checkMore {
   padding: 0 4px 14px 34px;
 }
@@ -585,22 +327,6 @@ button.notiBtn.unread b {
   font-weight: 600;
 }
 
-.addToggle {
-  width: 100%;
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px dashed var(--b-line, #cfd4e3);
-  border-radius: 12px;
-  color: var(--b-sub, var(--color-muted));
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.addToggle:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
 .addForm {
   margin-top: 10px;
   padding: 14px;
@@ -611,10 +337,6 @@ button.notiBtn.unread b {
 @media (max-width: 640px) {
   .checkMore {
     padding-left: 4px;
-  }
-
-  .checkMore .infoRows {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -662,19 +384,9 @@ button.notiBtn.unread b {
   color: var(--color-primary);
 }
 
-
-
-
-
-
-
-
-
-
-
 /* 수입 · 지출 빠른 기록 (MoneyLog.tsx): 금액 크게 · 종류 칩 · 날짜 · 메모 칸 · 꽉 찬 기록하기
  * 모바일: 그래프 아래 "+ ○○ 기록하기" → 그 자리에 펼침(.quickInline) / PC: 오른쪽 카드(.quickPanel) */
-/* 가계부 기록 폼 (2026-12-05 리디자인): 금액(큰 글자 · 쉼표) → 카테고리(아이콘 칩 + 톱니 관리) → 날짜 · 메모 → 기록하기 */
+/* 가계부 기록 폼: 금액(큰 글자 · 쉼표) → 카테고리(아이콘 칩 + 톱니 관리) → 날짜 · 메모 → 기록하기 */
 .quick {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -894,8 +606,6 @@ button.notiBtn.unread b {
 }
 
 .monthlyEditor { display: grid; gap: 10px; }
-.fixedExpenseList { list-style: none; padding: 0; margin: 0; }
-.fixedExpenseRow { position: relative; flex-wrap: wrap; padding-right: 36px; }
 .fixedExpenseActions { max-width: 100%; }
 .fixedExpenseActions[open] { flex: 1 0 100%; min-width: 0; }
 .fixedExpenseActions > summary { position: absolute; top: 8px; right: 2px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; cursor: pointer; list-style: none; border: 0; background: transparent; color: var(--color-muted); border-radius: 6px; }
@@ -907,34 +617,8 @@ button.notiBtn.unread b {
 .fixedExpenseActionList > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .fixedExpenseActionList button { width: 100%; }
 .fixedExpenseActions:has(form) { flex: 1 0 100%; }
-.fixedExpenseRow > .monthlyEditor { margin-left: auto; }
-.fixedExpenseRow > .monthlyEditor:has(form) { flex: 1 0 100%; }
 .fixedExpenseDetails { margin-top: 14px; color: var(--color-muted); font-size: 12px; }
 .fixedExpenseDetails > summary { cursor: pointer; }
 .monthlyEditor .quickCat { --c: var(--color-primary); }
 
-/* 세부내역 아래 기록 목록 제목 */
-.recordsHead {
-  margin: 18px 0 4px;
-  padding-top: 18px;
-  border-top: 1px solid var(--b-line, var(--color-line));
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--b-ink, var(--color-text));
-}
-
 /* 좁은 화면 기록 줄: 날짜 · 금액이 한 줄에 들어가게 조금 작게 */
-@media (max-width: 480px) {
-  .moneyRow {
-    gap: 10px;
-    padding: 10px 6px;
-  }
-
-  .moneyInfo > small {
-    font-size: 12px;
-  }
-
-  .moneyAmt {
-    font-size: 14px;
-  }
-}
