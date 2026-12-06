@@ -37,41 +37,19 @@ public class SalaryService {
         auth.lockUser(user);
         var settings = loadSettings(user);
         String draft = jdbc.queryForObject("SELECT housing_salary_draft FROM users WHERE id=?", String.class, user);
-        if (draft == null && settings.startMonth().isEmpty() && !hasDeletedSalary(user)) {
-            var latest = jdbc.query("""
-                SELECT i.amount,i.income_date FROM incomes i JOIN ledger_categories c ON c.id=i.category_id
-                WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
-                  AND i.amount BETWEEN 1 AND 999999999
-                ORDER BY i.income_date DESC,i.id DESC LIMIT 1
-                """, (rs,n) -> new LegacySalary(rs.getLong("amount"), rs.getDate("income_date").toLocalDate()), user);
-            if (!latest.isEmpty()) {
-                var record = latest.get(0);
-                registerLedgerSalary(user, record.amount(), record.date(), LocalDate.now(clock));
-                settings = loadSettings(user);
-            }
-        }
         return draft == null ? settings : settings.withDraft(json.readValue(draft, SalarySettingsResponse.Draft.class));
     }
 
-    private record LegacySalary(long amount, LocalDate date) {}
-
-    // The ledger save and legacy import both hold the account lock.
-    void requireFirstLedgerSalary(long user, LocalDate date) {
+    // Ledger writes and automatic registration use the same account lock.
+    void requireEmptySalaryMonth(long user, LocalDate date) {
         var month = YearMonth.from(date);
         if (jdbc.queryForObject("""
-            SELECT COUNT(*) FROM users u WHERE u.id=? AND (
-                u.housing_salary_draft IS NOT NULL
-                OR EXISTS (SELECT 1 FROM salary_settings s WHERE s.user_id=u.id)
-                OR EXISTS (SELECT 1 FROM incomes i JOIN ledger_categories c ON c.id=i.category_id
-                           WHERE i.user_id=u.id AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
-                             AND (?=0 OR (i.income_date>=? AND i.income_date<?))))
-            """, Integer.class, user, hasDeletedSalary(user) ? 1 : 0, month.atDay(1), month.plusMonths(1).atDay(1)) > 0) {
-            throw new ApiException(409,"이미 월급 정보가 있어요. 마이페이지의 수입 정보에서 수정해 주세요.");
+            SELECT COUNT(*) FROM incomes i JOIN ledger_categories c ON c.id=i.category_id
+            WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
+              AND i.income_date>=? AND i.income_date<?
+            """, Integer.class, user, month.atDay(1), month.plusMonths(1).atDay(1)) > 0) {
+            throw new ApiException(409, "이 달에 월급이 이미 있어요. 가계부의 해당 월 기록에서 수정해 주세요.");
         }
-    }
-
-    private boolean hasDeletedSalary(long user) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id IS NULL", Integer.class, user) > 0;
     }
 
     void linkLedgerSalary(long user, LocalDate date, long id) {
@@ -81,7 +59,7 @@ public class SalaryService {
         }
     }
 
-    void clearForLedgerDeletion(long user, long id) {
+    void recordLedgerDeletion(long user, long id) {
         var months = jdbc.query("""
             SELECT i.income_date FROM incomes i JOIN ledger_categories c ON c.id=i.category_id
             WHERE i.id=? AND i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
@@ -92,29 +70,60 @@ public class SalaryService {
         if (jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND period_ym=?", Integer.class, user, month) == 0) {
             jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,NULL)", user, month);
         }
-        jdbc.update("DELETE FROM salary_settings WHERE user_id=?", user);
-        jdbc.update("UPDATE users SET housing_salary_draft=NULL WHERE id=?", user);
     }
 
-    /**
-     * 가계부에서 월급 줄 금액을 고쳤을 때(2026-12-05), 그 줄이 가장 최근 월급이면 수입 정보 금액도 같은 값으로 맞춘다.
-     * 지난 달 줄을 고친 경우 · 설정이 없는 경우는 설정을 건드리지 않는다. 연 수입 기준이면 월 금액 × 12 로 저장.
-     * 이미 들어간 다른 달 기록은 그대로다(시작 월 · 수령일도 그대로).
-     */
-    void followLedgerEdit(long user, long incomeId, long amount) {
-        var latest = jdbc.queryForList("""
-            SELECT i.id FROM incomes i JOIN ledger_categories c ON c.id=i.category_id
-            WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
-            ORDER BY i.income_date DESC, i.id DESC LIMIT 1
-            """, Long.class, user);
-        if (latest.isEmpty() || latest.get(0) != incomeId) return;
-        jdbc.update("UPDATE salary_settings SET amount=CASE WHEN income_period='annual' THEN ?*12 ELSE ? END WHERE user_id=?",
-            amount, amount, user);
-    }
-
-    void registerLedgerSalary(long user, long amount, LocalDate received, LocalDate now) {
+    private void registerDocumentSettings(long user, long amount, LocalDate received, LocalDate now) {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,?,'monthly',?,?)",
             user, amount, received.getDayOfMonth(), YearMonth.from(now).toString());
+    }
+
+    // The document confirmation holds the account lock through saving this record and its file key.
+    long confirmDocumentSalary(long user, long category, long amount, LocalDate received, LocalDate now) {
+        var month = YearMonth.from(received);
+        var nextMonth = month.plusMonths(1).atDay(1);
+        var matching = jdbc.query("""
+            SELECT i.id, d.income_id IS NOT NULL AS documented FROM incomes i
+            JOIN ledger_categories c ON c.id=i.category_id
+            LEFT JOIN income_document_imports d ON d.income_id=i.id AND d.user_id=i.user_id
+            WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
+              AND i.income_date>=? AND i.income_date<?
+            """, (rs, row) -> new ExistingSalary(rs.getLong("id"), rs.getBoolean("documented")),
+            user, month.atDay(1), nextMonth);
+        if (matching.size() > 1) {
+            throw new ApiException(409, "이 달에 월급 기록이 여러 건 있어요. 가계부에서 중복 기록을 확인해 주세요.");
+        }
+        long incomeId;
+        if (matching.isEmpty()) {
+            incomeId = LedgerInsert.withGeneratedId(jdbc, """
+                INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type)
+                VALUES (?,?,?,?,'','FIXED')
+                """, user, category, amount, received);
+        } else {
+            var existing = matching.get(0);
+            if (existing.documented()) throw new ApiException(409, "이 달의 월급은 이미 문서로 등록했어요. 가계부의 월급 기록을 확인해 주세요.");
+            incomeId = existing.id();
+            jdbc.update("UPDATE incomes SET amount=?,income_date=? WHERE id=? AND user_id=?", amount, received, incomeId, user);
+        }
+        if (!managed(user, incomeId)) linkLedgerSalary(user, received, incomeId);
+        if (!hasNewerDocumentSalary(user, nextMonth)) {
+            String start = YearMonth.from(now).toString();
+            if (loadSettings(user).startMonth().isEmpty()) registerDocumentSettings(user, amount, received, now);
+            else jdbc.update("""
+                UPDATE salary_settings SET amount=?,income_period='monthly',payment_day=?,start_month=? WHERE user_id=?
+                """, amount, received.getDayOfMonth(), start, user);
+            jdbc.update("UPDATE users SET housing_salary_draft=NULL WHERE id=?", user);
+        }
+        return incomeId;
+    }
+
+    private record ExistingSalary(long id, boolean documented) {}
+
+    private boolean hasNewerDocumentSalary(long user, LocalDate from) {
+        return jdbc.queryForObject("""
+            SELECT COUNT(*) FROM income_document_imports d JOIN incomes i ON i.id=d.income_id AND i.user_id=d.user_id
+            JOIN ledger_categories c ON c.id=i.category_id
+            WHERE d.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급' AND i.income_date>=?
+            """, Integer.class, user, from) > 0;
     }
 
     // 설문 트랜잭션에서 호출한다. 수령일까지 입력하기 전에는 자동 등록을 시작하지 않는다.

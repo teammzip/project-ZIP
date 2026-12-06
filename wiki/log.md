@@ -1301,6 +1301,11 @@
 
 - 격리 검색 API에 MySQL 게시글 버전 확인과 재시작 가능한 색인 대기열을 적용했습니다. 수정 전 제목·본문은 색인 갱신 전에 검색에서 제외됐고 고정 검색어 31개의 반환 순서가 유지됐습니다. 작업자 강제 종료 뒤 미완료 7건을 처리했으며, 더 오래된 변경 4건의 재전송은 거절됐습니다. [구현과 검증 결과](topics/community-operations.md#보완-nori-게시글-버전과-색인-작업자-재시작)
 
+## [2026-12-05] record | 팀 스테이징 배포와 복원 리허설 준비 확인
+
+- 운영 감시 PR #194가 `dev`에 병합된 것을 확인했습니다. 팀 스테이징 접속 정보와 실제 배포·복원 결과는 저장소와 Jira 검증 기록에서 확인되지 않았습니다. [PR #194](https://github.com/teammzip/project-ZIP/pull/194) · [팀 스테이징 검증 범위](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10025)
+- 스테이징 환경 준비부터 DB·업로드 복원과 경보 확인까지의 7단계를 Markdown으로 정리했습니다. [팀 스테이징 배포·복원 리허설](topics/staging-rehearsal.md) · [환경별 검증 항목](topics/project-status.md#검증해야-될-부분)
+
 ## [2026-12-05] record | 기타 수입 조회에서 월급 동기화 생략
 
 - `incomeType=other`는 목록만 읽고, 고정 수입 목록과 12개월 합계는 수령일이 지난 월급을 조회 전에 동기화합니다. 기타 수입의 기존 JSON, 고정 수입 재조회 시 중복 방지, 합계 반영을 검증했습니다. [조회 규칙](topics/ledger-memos.md#기타-수입-조회와-월급-동기화) · [검증 현황](topics/project-status.md#검증된-부분)
@@ -1330,6 +1335,10 @@
 
 - 로컬 Spring 설정에서는 백엔드 DB 주소가 정해져 있고 Flyway의 명시 주소는 비어 있음을 확인했습니다. `flywayTarget`과 `-PflywayUseBackendTarget`을 추가하고, 접속 없이 설정 비교 결과가 `Match`로 바뀌는 것을 확인했습니다. 대상 검사 4개가 통과했고, 격리 MySQL 8.0.46에서 별도 계정으로 같은 옵션을 사용해 V1~V12를 적용했습니다. 사용자 DB의 마이그레이션 이력과 권한은 조회하지 않았습니다. [대상 비교와 실행 방법](../db/migrations/README.md#백엔드와-같은-db-사용)
 
+## [2026-12-05] record | 스테이징용 팀 클라우드 계정 준비
+
+- 팀 클라우드에서 신규 환경을 만들기로 했습니다. 계정과 예산이 정해지면 스테이징과 별도 복원 서버의 실행 환경을 확보합니다. [계정 준비와 환경 분리](topics/staging-rehearsal.md#1-스테이징과-복원-환경-준비)
+
 ## [2026-12-05] record | 내 집 정보 조회에서 V12 누락 재현과 복구
 
 - 격리 MySQL V11에서 `GET /api/me/home-info`의 종류별 알림 조회가 `noti_event` 컬럼 누락으로 HTTP 500을 반환하고, V12 적용 뒤 HTTP 200과 기존 계약 금액·알림 설정이 돌아오는 것을 검증했습니다. 격리 MySQL 회귀 검사 1개, 내 집 정보 검사 19개, DB 정적 검사 8개가 통과했습니다. 화면을 제공한 서버의 해당 요청 로그와 실제 DB 이력은 확인되지 않았습니다. [조회 실패와 복구](topics/home-info.md#조회-실패와-편집-재개)
@@ -1346,11 +1355,13 @@
 
 - 분류와 프리셋 목록은 기본값이 필요한 경우에만 별도 트랜잭션에서 회원을 잠급니다. 격리 MySQL에서 초기화된 회원의 두 목록이 회원 행 잠금 중에도 반환되고, 첫 저장과 목록 조회가 겹치면 조회가 방금 커밋된 값을 사용하는 것을 확인했습니다. [일정 조회](topics/calendar-notifications.md#일정-분류프리셋-조회-최적화) · [DB 조회](topics/database.md) · [검증 결과](topics/project-status.md#검증된-부분)
 
-
 ## [2026-12-05] record | 알림 목록의 일정 계산 반복 축소
 
 - 회원별 최근 확인을 최대 5분 재사용하고, 커밋된 일정 변경·알림 설정·한국 날짜에 따라 다시 비교합니다. 반복 조회의 비교 생략, 새 알림과 예약 시각 표시, 동시 조회의 중복 방지를 확인했습니다. [갱신 조건](topics/calendar-notifications.md#알림-목록-조회-부하-줄이기) · [검증 결과](topics/project-status.md#검증된-부분)
 
+## [2026-12-05] record | 팀 스테이징 무료 호스팅 비교
+
+- Oracle Cloud 무료 VM, Google Cloud 무료 체험, Render와 Railway의 팀 권한·저장소·SMTP 조건을 공식 문서에서 비교했습니다. 무료 리허설을 위해 서울 리전 Oracle Cloud A1 VM 두 대의 확보 가능 여부를 먼저 확인하는 방향을 제안했습니다. [무료·유료 호스팅 후보](topics/staging-rehearsal.md#무료유료-호스팅-후보)
 
 ## [2026-12-05] record | 재시작 복구 Nori 혼합 부하 비교
 
@@ -1361,7 +1372,6 @@
 - 목록이 같으면 `304`와 빈 본문을 반환하도록 OpenAPI와 프론트 API를 갱신했습니다. 폴더를 삭제할 때는 서버가 확인한 연결 해제를 화면에 반영하고 본문 재저장 요청을 줄였습니다. [메모 조건부 조회](topics/ledger-memos.md#메모-목록의-조건부-조회) · [폴더와 메모 동기화](topics/ledger-memos.md#폴더와-메모-동기화)
 - 합성 목록의 재전송 생략, 같은 초 편집, 폴더와 고정 지출에서 삭제한 연결 메모, 늦은 조회와 대기 중인 편집을 확인했습니다. [검증 결과](topics/project-status.md#검증된-부분)
 
-
 ## [2026-12-05] record | 메모 조회 개선 이후 남은 DTO와 최적화 검토
 
 - 로컬 `backend`의 `c97a2f4`와 작업 트리에서 남은 API 경계를 대조했습니다. 프로필과 소셜 동의의 요청 분기, 공감 응답, 검색어 기록을 DTO 후보로, 댓글과 AI 대화는 이미 적용된 DTO의 문서 계약 검증 대상으로 기록했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)
@@ -1371,6 +1381,10 @@
 
 - 운영 시작 전이라 합성 게시글로 검색 초당 20·40·60건, 글쓰기 초당 3·6·9건을 각각 60초간 보냈습니다. 3분간 지속한 장애에서 부하 검색 7,200건과 등록·수정·삭제 각 360건이 모두 성공했습니다. 최고 시험 요청률의 검색 p95는 MySQL 직접 146.84ms, 장애 중 456.90ms였습니다. 부하를 유지하며 복구한 뒤 11.25초에 대기 작업 표본 1,092건이 모두 처리됐습니다. 검색 17,972건에 지역·카테고리·공개 상태 위반이 없었습니다. 다음은 빈 인덱스 재구축과 재구축 중 변경 반영입니다. [검증 조건과 결과](topics/community-operations.md#고정-요청률에서-지속-장애와-mysql-대체-용량)
 
+## [2026-12-05] record | 캐시와 인증 적용 기술 확인
+
+- `backend`의 `cb331d1`과 작업 트리에서 TanStack Query 조회 캐시, 기능별 서버 메모리 캐시, 메모 조건부 조회를 대조했습니다. Spring Security의 JWT 검증과 MySQL 세션 확인, Zustand의 액세스 토큰 보관, HttpOnly 재발급 쿠키의 실행 경로를 확인했습니다. [서버 데이터와 브라우저 저장](topics/application.md#서버-데이터와-브라우저-저장) · [메모 조건부 조회](topics/ledger-memos.md#메모-목록의-조건부-조회) · [인증과 토큰 재발급](topics/application.md#인증과-토큰-재발급)
+
 ## [2026-12-05] record | dev 월급 수정 기능과 backend 변경 병합
 
 - PR #200의 월급 수정·수입 정보 안내를 반영했습니다. 월급 수정 계약과 기타 수입 조회 시 월급 동기화를 생략하는 테스트를 함께 보존했습니다. 변경 기록과 위키는 기능 근거와 검증 이력을 모두 포함하도록 합쳤습니다. [월급 수정](topics/fixed-expenses.md#월급-자동-등록) · [기타 수입 조회](topics/ledger-memos.md#기타-수입-조회와-월급-동기화) · [dev 검증 결과](topics/project-status.md)
@@ -1379,3 +1393,87 @@
 
 - PR #201의 가계부 배치를 사용하면서 고정 지출 조회 실패·확정된 계약 제한에 따른 기록 안내와 고지서 제출 제어를 보존했습니다. PR #202의 MySQL 초안 만료 시각 수정과 관련 회귀 테스트를 포함했습니다. 프론트 테스트 320개와 타입 검사·빌드가 통과했습니다. [가계부 화면](topics/application.md#가계부-화면-2026-12-05-리디자인) · [고정 지출과 내 집 정보](topics/fixed-expenses.md) · [고지서 등록 결정](topics/service-integrations.md#ai-대화-고지서-응답-dto)
 - 최신 병합본에서 백엔드 관련 H2 테스트 63개, 격리 MySQL 19개, DB 정적 검사 8개, 별도 Chromium 화면 테스트 5개가 통과했습니다. 화면 검사는 개편된 카테고리 분석의 재조회 버튼을 사용해 고정 지출 요청 복구를 검증했습니다. 린트에는 기존 수입 정보 컴포넌트의 Fast Refresh 경고가 한 건 남아 있습니다.
+
+## [2026-12-06] record | 프로젝트 코드 점검과 데이터 초기화 오류 수정
+
+- 서버가 AI 대화 삭제에 `503`을 반환하면 내 정보의 데이터 초기화 창이 닫히면서 성공 안내가 표시되던 문제를 재현했습니다. 삭제 성공 후 기기 기록을 초기화하고, 실패 시 같은 창에서 재시도하도록 수정했습니다. 수입 정보 요약과 편집 창의 조회를 공통 훅으로 옮겨 Fast Refresh 경고를 해소했습니다. [초기화 동작](topics/service-integrations.md#데이터-초기화와-ai-대화-삭제) · [수입 정보 조회](topics/fixed-expenses.md#월급-설정-응답-dto)
+- 백엔드·격리 MySQL·DB 스키마 검사와 프론트 빌드·린트·브라우저 검사 결과를 기록했습니다. 정해진 프론트 테스트 포트가 응답하지 않아 Chromium 화면 검사는 별도 루프백 포트를 사용했습니다. [검증 결과](topics/project-status.md)
+
+## [2026-12-06] record | 수기 신고서 OCR 초안 테이블 복구
+
+- 로컬 MySQL에서 누락된 초안 테이블을 확인해 백업 후 V5를 적용했습니다. 격리 API 검사에서 초안 저장 실패 시 일일 인식 횟수 복구와 같은 사진 재시도를 확인했고, 실제 OCR.space에 합성 JPEG를 보내 판독했습니다. [원인·복구·확인 범위](topics/service-integrations.md#수기-신고서-ocrspace-검증)
+- 별도 결과 경로에서 전체 백엔드 테스트 459개가 통과했습니다. 설정이 필요한 실제 OCR 호출 테스트 1개는 전체 실행에서 건너뛰었으며 별도 합성 JPEG 실행에서 통과했습니다.
+
+## [2026-12-06] record | 고정 수입 등록·수정·삭제 점검
+
+- 로컬 코드에서 급여 자동 등록, 첫 수기 월급, 합계, 삭제 정책을 대조했습니다. 관련 H2 38개와 프론트 테스트 28개, 프론트 타입 검사가 통과했습니다. 별도 H2 재현 2건에서 최신 월급의 메모만 수정해도 다른 금액 또는 자동 등록 중단 상태가 덮어써졌습니다. 0원 저장 시 요약이 미등록으로 표시되는 것도 확인했습니다. [고정 수입 동작 점검](topics/fixed-expenses.md#고정-수입-동작-점검)
+
+## [2026-12-06] record | 고정 수입 증빙 등록과 AI 대화 연결
+
+- 가계부와 AI 대화에 동일한 수입 문서 확인 화면을 연결했습니다. 첫 월급과 중복 검사는 가계부 저장 규칙을 사용하며, V13은 동일 파일의 재등록을 차단할 키와 외부 전송 안내를 추가합니다. [수입 문서 등록](topics/fixed-expenses.md#고정-수입-문서-가져오기) · [전송·보관 범위](topics/service-integrations.md#수입-증빙-인식)
+- 격리 H2 51개, MySQL 2개, DB 정적 검사 8개와 관련 프론트 테스트 28개가 통과했습니다. 모의 API를 사용한 WebKit에서 신규 가계부 PDF와 AI 대화 사진 흐름 둘 다 확인했습니다. 운영 Gemini에 실제 급여 자료를 보내지는 않았습니다. [서버 테스트](../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [브라우저 테스트](../frontend/e2e/income-document.spec.ts)
+
+## [2026-12-06] record | AI 대화의 수기 신고서와 V5 후속 검증
+
+- 고지서 등록 답변에서 수기 신고서 작성 여부를 선택하고 대화 안에서 같은 고지서의 메모를 저장하도록 변경했습니다. 홈의 AI 도우미, 가계부 가져오기, 이전 대화에서 여는 Chromium 시나리오 3개를 확인했습니다. [수기 신고서 편집](topics/ledger-memos.md#수기-신고서-초안)
+- 백업 복원본과 로컬 MySQL에서 V5 이후 이력을 V12까지 맞추고 기존 행 수와 알림 설정 집계값을 확인했습니다. 문서 초안의 JDBC 만료 시각 바인딩을 통일하고 V5부터 후속 버전까지의 초안 보존과 회원 삭제 시 정리를 회귀 검사에 포함했습니다. [Flyway 정리](topics/database.md#수기-신고서-v5-이후-로컬-flyway-이력-정리) · [만료 시각](topics/service-integrations.md#수기-신고서-ocrspace-검증)
+- 관련 H2·백엔드 단위 테스트 53개, 격리 MySQL 통합 테스트 21개, DB 정적 검사 8개가 통과했습니다. 실제 OCR 호출 테스트 1개는 환경 설정이 없어 이 회귀 실행에서 건너뛰었습니다.
+
+## [2026-12-06] record | 수기 신고서 OCR 항목 검토와 선택 저장
+
+- 요청에 첨부된 공과금 사진의 사용량·검침·청구 표 형식을 확인했습니다. 사본과 식별값은 위키에 보관하지 않았습니다. 신고서에서 사진을 좌우로 회전하고 크게 열며, 인식 항목을 수정·추가한 뒤 체크한 줄만 고지서 메모에 넣도록 바꿨습니다. [수기 신고서 검토](topics/ledger-memos.md#수기-신고서-초안)
+- OCR.space 공개 키로 개인정보가 없는 합성 가스 고지서를 시험했습니다. 옆으로 누운 사진은 자동 방향 감지를 요청해도 빈 표가 반환됐고, 바르게 돌린 사진은 사용량과 청구액을 두 쌍의 열로 담은 Markdown 표로 반환됐습니다. 빈 표는 읽을 글이 없는 응답으로 처리해 사진 방향을 확인하도록 안내합니다. [OCR 요청과 응답 처리](../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [표 인식 설정](topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+- 관련 백엔드 테스트 20개, 프론트 단위 테스트 320개, Chromium 문서 시나리오 6개가 통과했습니다. 브라우저에서 회전한 사진 전송, 처음에 전체 체크 해제, 미선택 상태의 저장 차단, 선택 취소와 직접 추가, 기존 본문 보존, 저장 후 동일 메모 다시 열기를 확인했습니다. [브라우저 테스트](../frontend/e2e/document-import.spec.ts)
+
+## [2026-12-06] record | 사진 고지서의 월별 금액과 삭제
+
+- 공과금 고지서는 월마다 금액이 달라 독립 기록으로 저장해 달라는 요청을 적용했습니다. 사진 고지서를 선택한 달에만 표시하고 기존 사진 고지서의 다른 달 기록도 보존합니다. AI와 가계부 모두 선택한 월을 사용하고, 행의 **고지서 삭제**는 같은 달의 기록과 연결 메모를 처리합니다. [월별 고지서](topics/fixed-expenses.md#가계부에서-고지서-등록)
+- Chromium에서 AI의 지난달 선택과 등록 월로 이동, 가계부의 등록 월 선택 및 월별 삭제를 확인했습니다. 프론트 단위 테스트 320개와 브라우저 3개가 통과했습니다. [브라우저 테스트](../frontend/e2e/document-import.spec.ts)
+- 관련 백엔드 테스트 88개와 격리 MySQL 테스트 2개가 통과했습니다. 기존에 같은 항목 ID를 공유하던 다른 달의 금액 보존, 등록하지 않은 달에서 예정액이 표시되지 않는 동작, 선택 월의 신고서 메모 저장을 확인했습니다. [월별 저장 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## [2026-12-06] record | 수입 기록 통합과 로컬 V13 적용
+
+- 백업 후 로컬 `zip_test`에 V13을 적용하고 기존 행 수와 새 유일 키, 처리방침 문구를 확인했습니다. 문서 월급은 수령 월에 한 건으로 기록하고 최신 문서의 금액을 마이페이지와 자동 등록에 반영합니다. [DB 적용](topics/database.md#마이그레이션-정합성-점검) · [수입 등록 규칙](topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- H2 60건, 격리 MySQL 3건, DB 정적 검사 8건과 프론트 테스트 320건, 타입 검사·운영 빌드·린트가 통과했습니다. 가상 계정과 모의 응답만 사용한 별도 WebKit에서 모바일 전체 메뉴·가계부·AI 대화의 수입 문서 흐름 3건을 확인했습니다. [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 테스트](../frontend/e2e/income-document.spec.ts)
+
+## [2026-12-06] record | 설문·수입 정보 문서 등록과 가계부 월별 직접 입력
+
+- 월급 문서 확인을 첫 주거 설문과 내 수입 정보에 연결했습니다. 설문 완료 시 월급 문서와 다른 답변을 함께 확정합니다. 가계부의 직접 등록·수정·삭제는 수령 월에 적용하며 월별 연결로 중복 등록과 삭제한 달의 자동 재등록을 막습니다. [문서 등록 경로](topics/fixed-expenses.md#고정-수입-문서-가져오기) · [월별 직접 입력](topics/fixed-expenses.md#가계부의-월별-직접-입력)
+- H2 61건에서 설문 실패 시 문서·월급 기록 롤백과 재시도, 가계부 직접 등록 후 다음 달 자동 등록을 확인했습니다. 격리 MySQL 2건에서 월별 직접 등록, 문서 확정과 중복 차단을 확인했습니다. 프론트 테스트 320건과 빌드·린트, DB 정적 검사 8건이 통과했습니다. 별도 WebKit 프로필의 가상 계정과 모의 Gemini 응답으로 설문·수입 정보·AI 대화·모바일 전체 메뉴 화면을 확인했습니다. [설문 테스트](../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 테스트](../frontend/e2e/income-document.spec.ts)
+
+## [2026-12-06] record | 이미 등록한 수입 문서의 미리보기
+
+- 수입 문서 미리보기의 `409` 신고를 확인했습니다. 같은 회원의 등록 파일 해시와 일치하면 `409`를 반환하던 코드를 기존 수령 월 안내로 변경했습니다. 로컬 `zip_test`에서 등록 이력의 존재만 확인했습니다. 신고에 사용된 원본은 대조할 수 없었습니다. 새 초안과 거래는 생기지 않으며 새 확정 요청의 중복 제한은 유지합니다. [수입 문서 저장 규칙](topics/fixed-expenses.md#고정-수입-문서-가져오기) · [미리보기 API](../frontend/API.md#고정-수입-문서-가져오기)
+- H2 23건, 격리 MySQL 2건, 프론트 테스트 320건과 빌드·린트가 통과했습니다. 별도 WebKit과 모의 API로 화면 흐름 5건을 검증했습니다. 기등록 문서는 재등록 버튼 없이 기존 수령 월을 안내하고 **등록 내역 보기**에서 해당 월의 월급 기록을 표시했습니다. [H2 테스트](../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [브라우저 테스트](../frontend/e2e/income-document.spec.ts)
+
+## [2026-12-06] record | 수기 신고서 요금 항목과 금액 묶기
+
+- OCR 결과의 요금 항목명과 금액을 한 번에 선택하고, 주소·안내문·손글씨와 짝이 불명확한 줄은 접힌 **기타 인식 내용**에서 필요한 항목만 선택하도록 변경했습니다. [신고서 검토](topics/ledger-memos.md#수기-신고서-초안)
+- 모의 OCR 응답을 사용한 Chromium 시나리오 3건에서 요금과 금액 표시, 금액 수정 후 체크 유지, 기타 내용 선택, 체크를 해제한 요금과 미선택 주소가 메모에서 빠지는 동작을 확인했습니다. 프론트 테스트 322건과 빌드·린트가 통과했습니다. [항목 변환 테스트](../frontend/tests/report-items.test.mjs) · [브라우저 테스트](../frontend/e2e/document-import.spec.ts)
+
+## [2026-12-06] query | 수기 신고서 프리뷰의 로컬 502
+
+- 연결할 수 없는 백엔드를 가리키는 격리 Vite에서 빈 본문의 `502 Bad Gateway`를 재현했습니다. 조사 시점의 로컬 프록시와 백엔드는 같은 인증 응답을 반환했습니다. 합성 이미지로 OCR.space 직접 호출 성공과 별도 Java 호출의 `429 OCR_LIMIT`를 관찰했습니다. 신고 당시의 연결 실패 세부 원인은 확인하지 못했습니다. [502 진단 기준](topics/service-integrations.md#수기-신고서-ocrspace-검증)
+
+## [2026-12-06] query | 한국어 공과금 고지서 OCR 대안
+
+- Azure Layout F0, Google Cloud Vision, PaddleOCR API와 자체 배포의 무료 조건, 한국어 필기와 표 구조 지원을 공식 문서에서 대조했습니다. 도입 판단에는 같은 고지서에서 요금 항목과 금액이 올바르게 묶이는지 검증이 필요합니다. [OCR 대안 비교](topics/service-integrations.md#한국어-고지서의-ocr-대안)
+
+## [2026-12-06] record | AI 전체 주제의 수입 기록
+
+- 2026-12-06 요청대로 앱 전체 메뉴의 수입 바로가기를 제거했습니다. AI **전체 주제 → 생활비·가계부 → 수입 기록하기**에서 가계부 직접 입력과 AI 문서 가져오기를 선택합니다. 사용 방법의 문서 링크에서도 가져오기를 바로 열 수 있습니다. [현재 수입 화면](topics/fixed-expenses.md#고정-수입-문서-가져오기) · [AI 사용 방법](../frontend/src/features/ai/usageGuide.ts)
+- 개인정보가 없는 별도 WebKit과 모의 API로 수입 6개, 고지서·신고서 3개 시나리오가 통과했습니다. 모바일 전체 메뉴에서 바로가기 제거, AI에서 가계부 기록 양식 열기와 수령 월 등록, AI 문서 등록과 사용 방법 링크를 확인했습니다. 단위 테스트 322개와 빌드·린트도 통과했습니다. [수입 화면 검증](../frontend/e2e/income-document.spec.ts) · [고지서 화면 검증](../frontend/e2e/document-import.spec.ts)
+
+## [2026-12-06] record | 수입 문서 등록 결과와 조회
+
+- AI 수입 메뉴의 입력·문서 버튼을 같은 스타일로 맞췄습니다. 문서를 확정하거나 기존 파일을 읽으면 서버에 저장된 분류·금액·수령일을 표시하고, 수령 월의 정확한 가계부 거래로 연결합니다. V13에 저장된 회원·거래 연결로 가계부의 **문서로 등록** 표시와 월별 필터를 제공하며 스키마 변경은 필요하지 않습니다. [수입 문서 확인](topics/fixed-expenses.md#고정-수입-문서-가져오기) · [API 계약](../frontend/API.md#고정-수입-문서-가져오기)
+- H2 51건과 격리 MySQL 2건, 프론트 테스트 322건과 린트·빌드, 개인정보가 없는 별도 WebKit에서 모의 API를 사용한 시나리오 6건이 통과했습니다. 회원별 거래 조회와 실제 저장값, 초점 이동과 강조, 문서 등록 거래만 조회, 직접 입력 거래의 구분을 확인했습니다. [서버 테스트](../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 테스트](../frontend/e2e/income-document.spec.ts)
+
+## [2026-12-06] record | 공용 API 문서와 배출표 근거 동기화
+
+- Second Brain 검사에서 두 공용 API 문서가 배출표 위키의 확인 대상으로 표시됐습니다. `f6ab660`에서 배출표 API와 화면 동작을 대조하고 응답 형식, 오류 후 다시 조회, 관련 코드와 테스트 링크를 갱신했습니다. [배출표 응답 계약](topics/trash-schedules.md#배출표-응답-dto)
+
+## [2026-12-06] record | Backend Test의 고정 납부일 수정
+
+- GitHub Actions와 로컬에서 `BillMonthlyWriteTests`의 같은 다섯 실패를 확인했습니다. 정상 등록 테스트의 납부 기한이 `2026-12-05`로 고정되어 UTC 12월 6일에 과거 기한 검증으로 거절됐습니다. 정상 입력은 실행일의 UTC 날짜에서 계산하도록 바꿨고, 과거 기한 차단과 시간대 경계는 기존 고정 시계로 검사합니다. [실패한 Actions 작업](https://github.com/teammzip/project-ZIP/actions/runs/47590349121/job/145895014928) · [월별 등록 검증](topics/fixed-expenses.md#월별-등록수정-요청-dto)
+- 수정 후 로컬의 월별 고정 지출 테스트 28건이 통과했습니다. 백엔드 기본 검사 468건 중 467건이 통과했고, 외부 연결용 환경 설정이 필요한 OCR.space 테스트 1건은 건너뛰었습니다. [월별 등록 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [백엔드 검사 구성](../.github/workflows/test.yml)

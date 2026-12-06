@@ -1,0 +1,25 @@
+.receipt {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.receiptDetails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+}
+
+.receiptDetails dt {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.receiptDetails dd {
+  margin: 0;
+  font-weight: 600;
+}

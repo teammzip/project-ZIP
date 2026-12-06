@@ -14,8 +14,8 @@ function setup(kind, failHome = false, overrides = {}) {
   const updates = []
   const { hasLoan = kind === 'jeonse', ...fields } = overrides
   const viewStates = {
-    3: '서울 마포구', 7: kind, 8: 'monthly', 9: false, 10: hasLoan,
-    11: { birth: '1995-06-01', deposit: '10000000', rent: '550003', mgmtFee: '70000', contractFee: '20000000',
+    3: '서울 마포구', 7: kind, 8: 'monthly', 10: false, 11: hasLoan,
+    12: { birth: '1995-06-01', deposit: '10000000', rent: '550003', mgmtFee: '70000', contractFee: '20000000',
       loanAmount: '120000000', loanAnnualRate: '4', loanPaymentDay: '25', loanStartDate: '2026-11-01',
       income: '2500000', incomePaymentDay: '25', ...fields },
   }
@@ -54,6 +54,7 @@ function setup(kind, failHome = false, overrides = {}) {
       return { data: { ...user, firstLogin: false, address: input.address } }
     } }, getErrorMessage: (error) => error.message },
     '@/features/life/homeApi': { loadHomeInfo: async () => {} },
+    '@/features/life/ledgerQueries': { salarySettingsKey: (owner, session) => ['salary-settings', owner, session] },
   }
   const exports = {}
   vm.runInNewContext(source, { exports, AbortController, require: (id) => modules[id] ?? { default: {} } })

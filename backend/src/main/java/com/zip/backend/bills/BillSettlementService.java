@@ -61,7 +61,7 @@ public class BillSettlementService {
             if(existing==null || existing.deletedAt()!=null) throw new ApiException(404,"선택한 월에 등록된 기록만 납부 처리할 수 있어요.");
             count=jdbc.update("UPDATE bill_payments SET paid_at="+(paid?"COALESCE(paid_at,?)":"NULL")+" WHERE bill_item_id=? AND period_ym=? AND deleted_at IS NULL",
                 paid?new Object[]{at,itemId,month.toString()}:new Object[]{itemId,month.toString()});
-            if(!paid && item.terminationDate()!=null) {
+            if(!paid && item.terminationDate()!=null && (!item.photoImported() || bills.managed(user,itemId))) {
                 jdbc.update("UPDATE bill_payments SET deleted_at=? WHERE bill_item_id=? AND period_ym=? AND paid_at IS NULL AND deleted_at IS NULL AND (due_date>=? OR (due_date IS NULL AND period_ym>=?))",
                     at,itemId,month.toString(),java.sql.Date.valueOf(item.terminationDate()),YearMonth.from(item.terminationDate()).toString());
             }
@@ -86,6 +86,7 @@ public class BillSettlementService {
         lock(user,session);
         var item=bills.find(user,id);
         if(bills.managed(user,id)) throw new ApiException(409,"계약 관리비의 변경·종료는 내 집 정보에서 처리해 주세요.");
+        if(item.photoImported()) throw new ApiException(409,"월별 고지서는 선택한 달에서 삭제해 주세요.");
         if(!item.active()) throw new ApiException(409,"이미 해지된 항목이에요.");
         if(item.terminationDate()!=null) {
             if(item.terminationDate().equals(date)) return;

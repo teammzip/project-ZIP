@@ -58,6 +58,8 @@
 
 ### 알림 종류별 받기
 
+서버 모드에서 알림 설정과 읽음 상태는 서버에 저장됩니다. 내 정보의 [데이터 초기화](service-integrations.md#데이터-초기화와-ai-대화-삭제)는 기기 사본을 초기화해도 서버의 일정과 알림 기록을 보존합니다.
+
 2026-12-03 사용자 요청("알림 받기를 누르면 아래로 펼쳐지면서 무슨 알림을 받을지 고르게, 지금 어떤 경우에 알림이 오는지 싹 다 적어 두기")에 따라 종류별 스위치를 추가했습니다. 내 정보 › **알림 받기** 줄의 왼쪽을 누르면 목록이 펼쳐지고, 오른쪽 스위치는 지금처럼 전체 켜기 · 끄기입니다. 전체가 꺼져 있으면 종류별 스위치는 잠기고 아무 알림도 만들지 않습니다(2026-11-29 결정 유지). [화면 목록과 문구](../../frontend/src/features/life/notiTypes.ts) · [종류별 스위치](../../frontend/src/features/life/components/MyInfo.tsx) · [내 정보 화면](../../frontend/src/pages/my/SettingsPage.tsx)
 
 - 저장: `PATCH /api/me/settings/notifications`에 바꾼 종류만 `{"notiTypes":{"comment":false}}`로 보내고, 응답의 전체 `notiTypes`로 화면을 맞춥니다. `notiOn`과 같이 보내도 됩니다. 앱을 열 때는 내 집 정보 응답의 `settings.notiTypes`로 복원합니다. [API 계약](../../frontend/API.md#설정) · [컨트롤러](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java)

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createAccountStorage } from '@/lib/accountStorage'
+import type { RegisteredBill } from '@/features/documents/api'
 import type { TopicSuggestion } from './topics'
 
 /* ---------- 홈 "AI와 대화" 대화 기록 (회원별 localStorage 'zip-ai-chat:user:<id>', 최근 40개) ---------- */
@@ -19,7 +20,7 @@ export type SpendCard = {
 // Older saved summaries can lack a fixed expense total.
 export type SavedSpendCard = Omit<SpendCard, 'fixed'> & { fixed?: number }
 
-export type ChatMsg = { role: 'bot' | 'user'; text: string; card?: SavedSpendCard; billRegistered?: boolean; suggestion?: TopicSuggestion; nearbyKeyword?: string }
+export type ChatMsg = { role: 'bot' | 'user'; text: string; card?: SavedSpendCard; billRegistered?: boolean; reportBill?: RegisteredBill; suggestion?: TopicSuggestion; nearbyKeyword?: string }
 
 export const GREETING = '안녕하세요! 자취하면서 궁금한 걸 편하게 물어보세요. 😊\n분리배출, 냉장고 요리, 곰팡이, 보증금·계약, 공과금, 이번 달 지출 요약까지 도와드려요.'
 const MAX = 40

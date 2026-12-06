@@ -15,6 +15,10 @@ public class LedgerMemoWriter {
         jdbc.update("DELETE FROM memos WHERE user_id=? AND ledger_source=? AND ledger_key=?", user, source, key);
     }
 
+    public void updateLabel(long user, String source, String key, String label) {
+        jdbc.update("UPDATE memos SET ledger_label=? WHERE user_id=? AND ledger_source=? AND ledger_key=?", label, user, source, key);
+    }
+
     public void save(long user,String source,String key,String title,String body) {
         var ids=jdbc.queryForList("SELECT id FROM memos WHERE user_id=? AND ledger_source=? AND ledger_key=?",Long.class,user,source,key);
         var now=Timestamp.from(clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));

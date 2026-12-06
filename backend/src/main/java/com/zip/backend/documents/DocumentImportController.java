@@ -31,6 +31,18 @@ public class DocumentImportController {
         return imports.registerBill(user(jwt), session(jwt), id, input);
     }
 
+    @PostMapping(path = "/incomes/preview", consumes = "multipart/form-data")
+    public DocumentImportService.IncomeReadResult income(@AuthenticationPrincipal Jwt jwt, @RequestParam String timeZone,
+                                                          @RequestParam MultipartFile file) throws IOException {
+        return imports.readIncome(user(jwt), session(jwt), timeZone, DocumentPhoto.readIncome(file));
+    }
+
+    @PostMapping("/incomes/{id}/register")
+    public DocumentImportDrafts.Saved registerIncome(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                                      @RequestBody DocumentImportService.IncomeConfirmation input) {
+        return imports.registerIncome(user(jwt), session(jwt), id, input);
+    }
+
     @PostMapping(path = "/reports/preview", consumes = "multipart/form-data")
     public DocumentImportService.ReportPreview report(@AuthenticationPrincipal Jwt jwt, @RequestParam MultipartFile photo) throws IOException {
         return imports.readReport(user(jwt), session(jwt), DocumentPhoto.readReport(photo));

@@ -129,7 +129,7 @@ test('사용자가 입력한 해지 적용일을 전송하고 계약 비용은 �
   assert.deepEqual(JSON.parse(JSON.stringify(s.calls[0])), ['termination', '20', 'Asia/Seoul', '2099-12-01'])
   assert.deepEqual(s.invalidations.map(({ queryKey }) => [...queryKey]), [['monthly-bills']])
   assert.equal(s.invalidations[0].predicate, undefined)
-  for (const value of [{ homeManaged: true }, { housing: true }, { active: false }, { terminationDate: '2099-12-01' }]) {
+  for (const value of [{ homeManaged: true }, { housing: true }, { active: false }, { monthlyOnly: true }, { terminationDate: '2099-12-01' }]) {
     assert.equal(setup(value).find((node) => node.props?.children === '정기 지출 해지'), undefined)
   }
 })

@@ -15,15 +15,17 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class BillRepository {
+    private static final String HAS_PHOTO_IMPORT = """
+        EXISTS (SELECT 1 FROM bill_photo_imports i WHERE i.user_id=b.user_id AND i.bill_item_id=b.id)
+        """.strip();
     private final JdbcTemplate jdbc;
     private final com.zip.backend.memo.LedgerMemoWriter memos;
     public BillRepository(JdbcTemplate jdbc) { this(jdbc,new com.zip.backend.memo.LedgerMemoWriter(jdbc,java.time.Clock.systemUTC())); }
     @org.springframework.beans.factory.annotation.Autowired
     public BillRepository(JdbcTemplate jdbc,com.zip.backend.memo.LedgerMemoWriter memos) { this.jdbc = jdbc; this.memos=memos; }
 
-    public record Item(long id, String name, long defaultAmount, String tag, boolean active, Instant createdAt, String homeContractKind, java.time.LocalDate terminationDate) {
-        public Item(long id,String name,long defaultAmount,String tag,boolean active,Instant createdAt) { this(id,name,defaultAmount,tag,active,createdAt,null,null); }
-    }
+    public record Item(long id, String name, long defaultAmount, String tag, boolean active, Instant createdAt,
+                       String homeContractKind, LocalDate terminationDate, boolean photoImported) {}
     public record Payment(long amount, Instant paidAt, java.time.LocalDate dueDate, String memo, Instant deletedAt) {
         public Payment(long amount, Instant paidAt, java.time.LocalDate dueDate, String memo) { this(amount, paidAt, dueDate, memo, null); }
         public Payment(long amount, Instant paidAt) { this(amount, paidAt, null, null); }
@@ -32,7 +34,8 @@ public class BillRepository {
 
     private Item item(ResultSet rs) throws SQLException {
         return new Item(rs.getLong("id"), rs.getString("name"), rs.getLong("default_amount"),
-            rs.getString("tag"), rs.getBoolean("is_active"), rs.getTimestamp("created_at").toInstant(),rs.getString("home_contract_kind"),rs.getDate("termination_date")==null?null:rs.getDate("termination_date").toLocalDate());
+            rs.getString("tag"), rs.getBoolean("is_active"), rs.getTimestamp("created_at").toInstant(),
+            rs.getString("home_contract_kind"), rs.getObject("termination_date", LocalDate.class), rs.getBoolean("photo_imported"));
     }
 
     private Payment payment(ResultSet rs) throws SQLException {
@@ -45,23 +48,24 @@ public class BillRepository {
 
     public List<Row> list(long userId, YearMonth month) {
         return jdbc.query("""
-            SELECT b.*, p.id AS payment_id, p.amount, p.paid_at, p.due_date, p.memo, p.deleted_at FROM bill_items b
+            SELECT b.*, %s AS photo_imported, p.id AS payment_id, p.amount, p.paid_at, p.due_date, p.memo, p.deleted_at FROM bill_items b
             LEFT JOIN bill_payments p ON p.bill_item_id = b.id AND p.period_ym = ?
             WHERE b.user_id = ? AND p.deleted_at IS NULL ORDER BY b.id
-            """, (rs, row) -> new Row(item(rs), payment(rs)), month.toString(), userId);
+            """.formatted(HAS_PHOTO_IMPORT), (rs, row) -> new Row(item(rs), payment(rs)), month.toString(), userId);
     }
 
     public Item find(long userId, long id) {
-        return jdbc.query("SELECT * FROM bill_items WHERE id = ? AND user_id = ?", (rs, row) -> item(rs), id, userId)
+        return jdbc.query("SELECT b.*, " + HAS_PHOTO_IMPORT + " AS photo_imported FROM bill_items b WHERE b.id = ? AND b.user_id = ?",
+            (rs, row) -> item(rs), id, userId)
             .stream().findFirst().orElseThrow(() -> new com.zip.backend.common.ApiException(404, "고정 지출 항목이 없어요."));
     }
 
     public Row activeRow(long userId, long id, YearMonth month) {
         return jdbc.query("""
-            SELECT b.*, p.id AS payment_id, p.amount, p.paid_at, p.due_date, p.memo, p.deleted_at FROM bill_items b
+            SELECT b.*, %s AS photo_imported, p.id AS payment_id, p.amount, p.paid_at, p.due_date, p.memo, p.deleted_at FROM bill_items b
             LEFT JOIN bill_payments p ON p.bill_item_id = b.id AND p.period_ym = ?
             WHERE b.id = ? AND b.user_id = ? AND b.is_active = 1 AND p.deleted_at IS NULL
-            """, (rs, row) -> new Row(item(rs), payment(rs)), month.toString(), id, userId)
+            """.formatted(HAS_PHOTO_IMPORT), (rs, row) -> new Row(item(rs), payment(rs)), month.toString(), id, userId)
             .stream().findFirst().orElse(null);
     }
 
@@ -101,7 +105,8 @@ public class BillRepository {
     }
 
     public Long matchingActive(long userId, String name, String tag) {
-        return jdbc.query("SELECT id FROM bill_items WHERE user_id=? AND name=? AND tag=? AND is_active=1 ORDER BY id", (rs, n) -> rs.getLong(1), userId, name, tag).stream().findFirst().orElse(null);
+        return jdbc.query("SELECT b.id FROM bill_items b WHERE b.user_id=? AND b.name=? AND b.tag=? AND b.is_active=1 AND NOT "
+            + HAS_PHOTO_IMPORT + " ORDER BY b.id", (rs, n) -> rs.getLong(1), userId, name, tag).stream().findFirst().orElse(null);
     }
 
     boolean isActive(long userId, long id) {
@@ -143,7 +148,11 @@ public class BillRepository {
     }
 
     public Long matchingUnregistered(long userId, String name, String tag, YearMonth month) {
-        return jdbc.query("SELECT b.id FROM bill_items b WHERE b.user_id=? AND b.name=? AND b.tag=? AND b.is_active=1 AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.bill_item_id=b.id AND p.period_ym=?) ORDER BY b.id", (rs,n)->rs.getLong(1), userId,name,tag,month.toString()).stream().findFirst().orElse(null);
+        return jdbc.query("""
+            SELECT b.id FROM bill_items b
+            WHERE b.user_id=? AND b.name=? AND b.tag=? AND b.is_active=1 AND NOT %s
+            AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.bill_item_id=b.id AND p.period_ym=?) ORDER BY b.id
+            """.formatted(HAS_PHOTO_IMPORT), (rs,n)->rs.getLong(1), userId,name,tag,month.toString()).stream().findFirst().orElse(null);
     }
 
     public boolean documentExists(long userId, String hash) {

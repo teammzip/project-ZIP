@@ -14,3 +14,9 @@
   max-height: 13rem;
   object-fit: contain;
 }
+
+.previewLink {
+  display: inline-block;
+  margin-top: 0.25rem;
+  text-decoration: underline;
+}

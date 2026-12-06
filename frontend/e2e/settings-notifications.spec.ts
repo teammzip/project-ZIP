@@ -123,3 +123,32 @@ test('알림 받기를 펼치면 종류별 스위치와 오는 경우가 보이�
   expect(patches).toEqual([{ notiTypes: { comment: false } }])
   await expect(page.getByRole('checkbox', { name: '일정 · 기념일 알림 받기' })).toBeChecked()
 })
+
+test('데이터 초기화는 서버 AI 대화 삭제 실패를 알리고 다시 시도할 수 있다', async ({ page }) => {
+  await signIn(page)
+  await serve(page, [])
+  let deletes = 0
+  await page.route('**/api/ai/conversations', (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback()
+    deletes++
+    return deletes === 1
+      ? route.fulfill({ status: 503, json: { message: '잠시 뒤 다시 시도해 주세요.' } })
+      : route.fulfill({ status: 204 })
+  })
+
+  await page.goto('/my/settings')
+  await page.getByRole('button', { name: '데이터 초기화' }).click()
+  const dialog = page.getByRole('dialog', { name: '데이터 초기화' })
+  const reset = dialog.getByRole('button', { name: '초기화하기' })
+  const complete = page.getByRole('status').filter({ hasText: '처음 상태로 되돌렸어요.' })
+
+  await reset.click()
+  await expect(dialog.getByRole('alert')).toContainText('잠시 뒤 다시 시도해 주세요.')
+  await expect(complete).toHaveCount(0)
+  await expect(dialog.getByText(/서버의 AI 대화/)).toBeVisible()
+
+  await reset.click()
+  await expect(dialog).toBeHidden()
+  await expect(complete).toBeVisible()
+  expect(deletes).toBe(2)
+})

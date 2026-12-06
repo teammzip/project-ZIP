@@ -235,14 +235,17 @@ test('행 설정 메뉴의 펼침 상태를 등록·수정과 해지 폼에 전�
     periodThrough: '2026-05-18T00:00:00+09:00', queriedAt: '2026-05-18T00:00:00+09:00',
     items: [{ id: '1', name: '전기', tag: '공과금', amount: 30000, snapshot: true, active: true }] } })
   const menu = s.rowMenu()
-  const forms = menu.props.children[1].props.children.filter((item) => item?.props?.bill)
-  for (const { props } of forms) {
+  const controls = (node) => {
+    if (Array.isArray(node)) return node.flatMap(controls)
+    if (!node?.props) return []
+    return node.props.bill ? [node.props] : controls(node.props.children)
+  }
+  const forms = controls(menu)
+  for (const props of forms) {
     assert.equal(props.owner, s.options().queryKey[1])
     assert.equal(props.sessionKey, s.options().queryKey[2])
   }
-  const scopes = () => s.rowMenu().props.children[1].props.children
-    .filter((item) => item?.props?.bill)
-    .map((item) => item.props.menuOpen)
+  const scopes = () => controls(s.rowMenu()).map((props) => props.menuOpen)
   assert.deepEqual(Array.from(scopes()), [false, false])
   menu.props.onToggle({ currentTarget: { open: true } })
   assert.deepEqual(Array.from(scopes()), [true, true])

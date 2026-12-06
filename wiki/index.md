@@ -9,6 +9,7 @@ ZIP은 자취 생활에 필요한 일정, 가계부, 동네 정보 등을 한곳
 | 페이지 | 담긴 내용 |
 | --- | --- |
 | [구현·검증 현황](topics/project-status.md) | 구현·검증의 완료 범위, 남은 작업, 실행 환경별 결과 |
+| [팀 스테이징 배포·복원 리허설](topics/staging-rehearsal.md) | 실제 배포, DB·업로드 백업과 복원, 장애 경보, 완료 기준 |
 | [앱 구조와 실행 모드](topics/application.md) | React·Spring API·MySQL, 로그인 잠금·인증 세션, 회원별 저장, 화면 접근·키보드 조작 |
 | [내 집 정보와 대출](topics/home-info.md) | 첫 주거 설문·내 집 정보·대출 카드의 저장 API와 회원·세션별 공통 조회 |
 | [계약 고정 지출과 월세 알림](topics/fixed-expenses.md) | 계약월 월세·별도 관리비, 납부 상태 보존, 월세 알림, 월급 자동 등록 |

@@ -60,6 +60,7 @@ public class BillService {
                     return canRegister && !managementRecorded && !housing.included()
                         && housing.linksManagement(row.item()) && row.item().defaultAmount()>0;
                 }
+                if (row.item().photoImported()) return false;
                 var cost = BillInput.housingCost(row.item().name(), row.item().tag());
                 if (cost != null && (cost != BillInput.HousingCost.MANAGEMENT || managementRecorded || contractCoversManagement)) return false;
                 return month.equals(current) && !month.isBefore(YearMonth.from(row.item().createdAt().atZone(zone)));
@@ -198,24 +199,32 @@ public class BillService {
     @Transactional
     public BillResponse registerMonthly(long userId, long sessionId, YearMonth month, String timeZone, BillInput.MonthlyCreate request) {
         lock(userId, sessionId);
+        long id = registerMonthlyRecord(userId, month, timeZone, request, false);
+        return response(repository.find(userId, id), repository.payment(id, month), month);
+    }
+
+    private long registerMonthlyRecord(long userId, YearMonth month, String timeZone, BillInput.MonthlyCreate request, boolean monthlyOnly) {
         var details = request.details();
         LocalDate dueDate = details.dueDate();
-        requireDueDate(dueDate, timeZone);
+        if (!monthlyOnly) requireDueDate(dueDate, timeZone);
         var home = repository.housing(userId);
         requireContractMonths(home, month, dueDate);
         String tag = request.tag();
         String name = request.name();
         requireAvailableHousingCost(userId, month, timeZone, BillInput.housingCost(name, tag), home);
         long amount = details.amount();
-        Long id = repository.matchingUnregistered(userId, name, tag, month);
-        if (id != null) requireManual(userId,id);
-        if (id == null) id = repository.create(userId, name, amount, tag, clock.instant());
-        requireBeforeTermination(repository.find(userId, id), dueDate);
+        Long id = monthlyOnly ? null : repository.matchingUnregistered(userId, name, tag, month);
+        if (id == null) {
+            id = repository.create(userId, name, amount, tag, clock.instant());
+        } else {
+            requireManual(userId,id);
+            requireBeforeTermination(repository.find(userId, id), dueDate);
+        }
         if (repository.payment(id, month) != null) throw new ApiException(409, "이 월에 이미 등록된 항목이에요. 수정 버튼을 이용해 주세요.");
         repository.insertPayment(id, month, amount, null);
         repository.monthlyDetails(id, month, amount, dueDate);
         saveMonthlyMemo(userId, id, month, details);
-        return response(repository.find(userId, id), repository.payment(id, month), month);
+        return id;
     }
 
     private void requireAvailableHousingCost(long user, YearMonth month, String timeZone, BillInput.HousingCost cost,
@@ -244,18 +253,18 @@ public class BillService {
         long amount = request.amount();
         var item = repository.find(userId, id);
         requireManual(userId,id);
-        requireBeforeTermination(item, dueDate);
+        if (!item.photoImported()) requireBeforeTermination(item, dueDate);
         var existing=repository.payment(id,month);
         if (existing == null || existing.deletedAt() != null) throw new ApiException(404, "선택한 월에 등록한 후 수정해 주세요.");
         if(existing.paidAt()!=null) throw new ApiException(409,"납부 완료 기록은 변경할 수 없어요.");
         var home = repository.housing(userId);
         requireContractMonths(home, month, dueDate);
         boolean dateChanged = !dueDate.equals(existing.dueDate());
-        if (dateChanged) requireDueDate(dueDate, timeZone);
+        if (dateChanged && !item.photoImported()) requireDueDate(dueDate, timeZone);
         repository.monthlyDetails(id, month, amount, dueDate);
         saveMonthlyMemo(userId, id, month, request);
         boolean amountChanged = amount != existing.amount();
-        if (amountChanged || dateChanged) {
+        if (!item.photoImported() && (amountChanged || dateChanged)) {
             repository.propagateMonthly(id, month, amount, dueDate,
                 LocalDate.ofInstant(clock.instant(), ZoneId.of(timeZone)), amountChanged, dateChanged, home);
             repository.update(userId, id, item.name(), amount, item.tag());
@@ -295,11 +304,11 @@ public class BillService {
         lock(userId, sessionId);
         if (repository.photoImport(userId, hash) != null) throw new ApiException(409, "이미 등록한 사진이에요. 등록된 내역을 확인해 주세요.");
         if (documentHash != null && repository.documentExists(userId,documentHash)) throw new ApiException(409,"이미 등록된 고지서예요. 등록된 내역을 수정해 주세요.");
-        var result = registerMonthly(userId, sessionId, writableMonth(month, timeZone), timeZone, BillInput.monthlyCreate(body));
-        long id = Long.parseLong(result.id());
+        var period = writableMonth(month, timeZone);
+        long id = registerMonthlyRecord(userId, period, timeZone, BillInput.monthlyCreate(body), true);
         repository.rememberPhoto(userId, hash, id);
         if (documentHash != null) repository.rememberDocument(userId, documentHash, id);
-        return result;
+        return response(repository.find(userId,id), repository.payment(id, period), period);
     }
 
     public Long findActiveHomeManagement(long userId, Long linkedId) {
@@ -379,10 +388,12 @@ public class BillService {
                                   boolean active, Boolean homeManaged, LocalDate estimatedDueDate, BillRepository.MemoReference memo) {
         Instant paidAt = payment == null ? null : payment.paidAt();
         LocalDate dueDate = payment == null ? estimatedDueDate : payment.dueDate();
+        boolean monthlyOnly = item.photoImported() && item.homeContractKind() == null && !Boolean.TRUE.equals(homeManaged);
         return new BillResponse(Long.toString(item.id()), item.name(), item.tag(),
             payment == null ? item.defaultAmount() : payment.amount(), paidAt != null, Objects.toString(paidAt, null),
-            month.toString(), item.defaultAmount(), active, payment != null, Objects.toString(item.terminationDate(), null),
+            month.toString(), item.defaultAmount(), monthlyOnly || active, payment != null,
+            monthlyOnly ? null : Objects.toString(item.terminationDate(), null),
             Objects.toString(dueDate, null), payment == null ? "" : Objects.toString(payment.memo(), ""),
-            memo == null ? null : memo.id(), memo == null ? null : memo.title(), homeManaged);
+            memo == null ? null : memo.id(), memo == null ? null : memo.title(), homeManaged, monthlyOnly);
     }
 }

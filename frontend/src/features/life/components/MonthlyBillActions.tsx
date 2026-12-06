@@ -35,8 +35,8 @@ export function MonthlyBillActions({ bill, owner, sessionKey, month, timeZone, h
       void run(() => setMonthlyBillPaid(bill.id, month, timeZone, !bill.paid), bill.paid ? '납부를 취소했어요.' : '납부 완료로 표시했어요.',
         () => invalidateMonthlyBillsMonth(client, owner, sessionKey, month))
     }}>{bill.paid ? '납부 취소' : '납부 완료'}</Button>}
-    {!housing && !bill.homeManaged && bill.active && !bill.terminationDate && <Button variant="line" disabled={busy} onClick={() => { setTerminating(true); setError('') }}>정기 지출 해지</Button>}
-    {bill.terminationDate && <p role="status">해지 적용일: {bill.terminationDate}</p>}
+    {!bill.monthlyOnly && !housing && !bill.homeManaged && bill.active && !bill.terminationDate && <Button variant="line" disabled={busy} onClick={() => { setTerminating(true); setError('') }}>정기 지출 해지</Button>}
+    {!bill.monthlyOnly && bill.terminationDate && <p role="status">해지 적용일: {bill.terminationDate}</p>}
     {terminating && <form aria-label="고정 지출 해지" onSubmit={(event) => {
       event.preventDefault()
       if (!date || date < dateInZone(Date.now(), timeZone)) { setError('해지 적용일은 오늘 이후로 입력해 주세요.'); return }

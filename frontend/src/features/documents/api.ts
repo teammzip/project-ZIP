@@ -37,11 +37,43 @@ export async function registerBillPhoto(draftId: string, input: BillConfirmation
   return (await apiClient.post<RegisteredBill>(`/documents/bills/${draftId}/register`, input)).data
 }
 
+export const INCOME_DOCUMENT_LABELS = {
+  INTEREST: '이자', PENSION: '연금', RENT: '임대 수입', OTHER: '기타 고정 수입', UNKNOWN: '',
+} as const
+export type IncomePreview = {
+  draftId: string; kind: keyof typeof INCOME_DOCUMENT_LABELS | 'SALARY'; amount: number | null; receivedDate: string | null
+}
+type IncomeConfirmation = { cat: string; amount: number; receivedDate: string }
+export type RegisteredIncome = { id: string; month: string }
+
+export async function readIncomeDocument(file: File, timeZone: string) {
+  const photo = ['image/jpeg', 'image/png'].includes(file.type)
+  if (!file.size || (!photo && file.type !== 'application/pdf') || (!photo && file.size > PHOTO_LIMIT_BYTES)) {
+    throw new Error('2MB 이하의 PDF·JPG·PNG 파일을 선택해 주세요.')
+  }
+  const upload = photo && file.size > PHOTO_LIMIT_BYTES
+    ? await shrinkPhoto(file, { maxSide: 2400, maxBytes: PHOTO_LIMIT_BYTES, quality: 0.9 })
+    : file
+  const form = new FormData()
+  form.append('file', upload)
+  return (await apiClient.post<IncomePreview | { id: string; registeredMonth: string }>('/documents/incomes/preview', form, {
+    params: { timeZone }, timeout: 45000,
+  })).data
+}
+
+export async function registerIncomeDocument(draftId: string, input: IncomeConfirmation) {
+  return (await apiClient.post<RegisteredIncome>(`/documents/incomes/${draftId}/register`, input)).data
+}
+
 export async function readReportPhoto(photo: File) {
   const upload = photo.size > REPORT_PHOTO_LIMIT.bytes
     ? await shrinkPhoto(photo, { maxSide: 2400, maxBytes: REPORT_PHOTO_LIMIT.bytes, quality: 0.9 })
     : photo
   return readPhoto<{ draftId: string; text: string }>('/documents/reports/preview', upload, REPORT_PHOTO_LIMIT)
+}
+
+export function rotateReportPhoto(photo: File, rotation: 90 | 180 | 270) {
+  return shrinkPhoto(photo, { maxSide: 2400, maxBytes: REPORT_PHOTO_LIMIT.bytes, quality: 0.9, rotation })
 }
 
 export type BillReportMemo = { memoId: string | null; title: string; body: string; checklist: boolean; revision: string }

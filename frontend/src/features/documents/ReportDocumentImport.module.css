@@ -1,0 +1,67 @@
+.review {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.review legend {
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+
+.review p {
+  margin: 0;
+}
+
+.groupTitle,
+.other summary {
+  font-weight: 600;
+}
+
+.other summary {
+  cursor: pointer;
+}
+
+.other .items,
+.review .other p {
+  margin-block-start: 0.5rem;
+}
+
+.items {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.items .charge {
+  grid-template-columns: auto minmax(0, 1fr) minmax(6rem, 28%);
+}
+
+.amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.review .items textarea {
+  min-height: 0;
+  field-sizing: content;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

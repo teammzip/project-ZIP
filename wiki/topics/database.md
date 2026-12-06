@@ -97,6 +97,10 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 2026-11-29 `V5`는 문서 인식 확인용 `document_import_drafts`를 추가하고 `V6`는 수기 신고서 OCR의 외부 전송을 개인정보 처리방침에 처음 반영했습니다. `V8`은 신고서 제공자를 OCR.space로 바꾼 처리방침 본문을 반영합니다. 회원의 기존 동의 기록과 버전을 유지합니다. [문서 초안 마이그레이션](../../db/flyway/V5__document_import_drafts.sql) · [최초 OCR 안내](../../db/flyway/V6__document_ocr_terms.sql) · [OCR.space 처리방침 갱신](../../db/flyway/V8__ocr_space_privacy.sql) · [문서 데이터 흐름](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
+2026-12-06 `V13`은 수입 증빙의 동일 파일 재등록을 검사하는 `income_document_imports`와 처리방침의 수입 증빙 전송 안내를 추가합니다. 파일 키는 수입 기록 또는 회원이 삭제될 때 함께 삭제됩니다. [V13 마이그레이션](../../db/flyway/V13__income_document_imports.sql) · [수입 증빙 데이터 흐름](service-integrations.md#수입-증빙-인식)
+
+2026-12-06 로컬 MySQL 9.6의 `zip_test`는 V12까지 성공 상태였으며, 백업 후 V13 한 건을 적용했습니다. Flyway 이력의 V13 성공, 회원·수입·월급 설정·월별 연결 행 수 보존, 파일 키의 회원별 유일성과 수입 연결의 유일성, 처리방침 문구 반영을 확인했습니다.
+
 2026-12-02 `KAN-211`의 대상으로 지정한 `zip`을 [백엔드 기본 MySQL 주소](../../backend/README.md#운영-배포-설정)에서 조회했으나 MySQL이 스키마를 찾지 못했습니다(`1049`). 로컬 실행 설정의 `zip_test`와 검증용 격리 `zip`은 이 확인 범위에서 제외했습니다. 실제 `zip` 인스턴스의 접속 위치가 확인되면 `flyway_schema_history`에서 `V5`~`V8`의 성공 여부와 체크섬을 확인하고, 적용 전 백업과 현재 회원·게시글 키를 대조합니다. [KAN-211](https://teamzip1234.atlassian.net/browse/KAN-211)
 
 ### V4 백업 복원과 V5~V8 격리 검증
@@ -149,6 +153,12 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 - H2 테스트 표(`map-favorites-fixture.sql`)에도 칸을 추가했습니다.
 
 검증: DB 정적 검사 8개, `mysqlTest`(`mysql:8.0.46`)에서 `V4` 기준 DB의 V11 채우기(남은 리뷰는 작성자, 지워진 리뷰는 `NULL`)와 MySQL 조회를 확인했습니다. 격리 MySQL 9.6 검사는 실행하지 않았습니다. [V11](../../db/flyway/V11__place_review_report_author.sql) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## 수기 신고서 V5 이후 로컬 Flyway 이력 정리
+
+2026-12-06 로컬 `zip_test`의 V5는 문서 초안 테이블, 회원 외래 키, 만료 조회 인덱스를 추가했습니다. 고지서와 신고서 초안은 같은 테이블에서 종류와 회원으로 구분합니다. V5 적용 뒤 V6~V12의 이력을 확인한 결과, V12의 알림 컬럼 6개가 이미 들어 있고 Flyway에는 등록되지 않은 상태였습니다. [V5](../../db/flyway/V5__document_import_drafts.sql) · [V12](../../db/flyway/V12__notification_types.sql)
+
+백업 복원본에서 V6~V11을 적용했습니다. 기존 6개 컬럼의 순서·형식·NULL 허용 여부·기본값을 V12와 대조하고, Flyway에서 `target=12`와 `skipExecutingMigrations=true`를 사용해 해당 버전만 이력에 기록했습니다. 같은 절차를 백업한 로컬 `zip_test`에 적용했습니다. 일반 실행으로 V12까지 다시 확인했을 때 적용할 마이그레이션은 0건이었고, 초안·회원·고지서·메모·AI 대화·알림 등의 행 수와 알림 설정 집계값이 유지됐습니다. [적용 상태별 복구 절차](../../db/migrations/README.md#월세-알림에서-noti_rent-컬럼을-찾을-수-없을-때) · [Flyway 기존 적용 이력 기록](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-skip-executing-migrations-setting)
 
 ## 알림 종류별 받기 칸 (V12)
 

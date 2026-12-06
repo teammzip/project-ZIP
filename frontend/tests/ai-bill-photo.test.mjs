@@ -16,13 +16,17 @@ function setup(fail = false, shrinkPhoto = async (file) => file, decisionError) 
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/features/ai/components/BillPhotoQuestion.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { exports, FormData, require: (name) => {
-    if (name === 'react') return { useState(initial) { const slot = index++; if (!(slot in values)) values[slot] = initial; return [values[slot], (value) => { values[slot] = value }] } }
+    if (name === 'react') return {
+      useState(initial) { const slot = index++; if (!(slot in values)) values[slot] = initial; return [values[slot], (value) => { values[slot] = value }] },
+      useRef: (current) => ({ current }),
+      useEffect() {},
+    }
     if (name === '@tanstack/react-query') return { useQueryClient: () => ({ invalidateQueries: async () => { invalidations++ } }) }
     if (name === '@/features/auth') return { useAuthStore }
     if (name === '@/features/life/useBillingTimeZone') return { useBillingTimeZone: () => ({ choice: { source: 'address', timeZone: 'Asia/Seoul' }, resolving: false }) }
     if (name === '@/features/life/useLocalMonth') return { useLocalMonth: () => ({ timeZone: 'Asia/Seoul', currentMonth: '2026-11' }) }
+    if (name === '@/features/life/monthlyPeriod') return require('../src/features/life/monthlyPeriod.ts')
     if (name === '@/components/ui') return { Button: 'button' }
-    if (name === '@/features/documents/BillReportPrompt') return { BillReportPrompt: 'bill-report-prompt' }
     if (name === '../api') return { AI_REPLY_TIMEOUT: 45_000, createConversation: async () => '9' }
     if (name === '@/lib/apiClient') return { getErrorMessage: (e) => e.message, apiClient: { post: async (...args) => {
       calls.push(args)
@@ -70,15 +74,16 @@ test('압축한 고지서와 질문을 전송하고 동의한 경우에만 가�
   assert.equal(ui.calls[0][2].params.timeZone, 'Asia/Seoul')
   assert.ok(ui.exchanges[0][1].includes('42000원'))
   assert.equal(ui.invalidations(), 0)
-  assert.equal(ui.exchanges[0][2], false)
-  assert.ok(!ui.nodes().some((n) => n.type === 'bill-report-prompt'))
+  assert.equal(ui.exchanges[0][2].registered, false)
+  assert.equal(ui.exchanges[0][2].conversationId, '9')
+  assert.equal(ui.exchanges[0][2].bill, undefined)
   ui.nodes().find((n) => n.type === 'button' && n.props.children === '가계부에 등록').props.onClick()
   await new Promise(setImmediate)
   assert.equal(ui.calls[1][0], '/ai/conversations/9/bill-photo/draft-1/decision')
   assert.deepEqual(JSON.parse(JSON.stringify(ui.calls[1][1])), { register: true })
-  assert.equal(ui.exchanges[1][2], true)
-  assert.equal(ui.invalidations(), 1)
-  assert.deepEqual(ui.nodes().find((n) => n.type === 'bill-report-prompt').props.bill, { id: '42', month: '2026-11' })
+  assert.equal(ui.exchanges[1][2].registered, true)
+  assert.equal(ui.invalidations(), 2)
+  assert.deepEqual(ui.exchanges[1][2].bill, { id: '42', month: '2026-11' })
 })
 test('인식 실패 시 등록 성공 답변을 만들지 않고 다시 시도할 수 있다', async () => {
   const ui = setup(true); ui.open(); ui.pick(new File(['bill'], 'bill.png', { type: 'image/png' }))
@@ -109,7 +114,7 @@ test('등록 안 함은 취소 API를 호출하고 가계부를 갱신하지 않
   await new Promise(setImmediate)
   assert.equal(ui.calls[1][1].register, false)
   assert.equal(ui.invalidations(), 0)
-  assert.ok(!ui.nodes().some((n) => n.type === 'bill-report-prompt'))
+  assert.equal(ui.exchanges[1][2].bill, undefined)
 })
 
 test('등록 응답이 끊기면 동일한 확인 요청을 다시 보낸다', async () => {
@@ -122,7 +127,7 @@ test('등록 응답이 끊기면 동일한 확인 요청을 다시 보낸다', a
   register()
   await new Promise(setImmediate)
   assert.equal(ui.calls[2][0], ui.calls[1][0])
-  assert.equal(ui.invalidations(), 1)
+  assert.equal(ui.invalidations(), 2)
 })
 
 test('초안이 만료되면 사진 선택 없이 같은 사진으로 다시 읽을 수 있다', async () => {

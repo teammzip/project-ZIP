@@ -4,9 +4,10 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public final class HousingOnboardingRequest {
-    private static final Set<String> SAVE_FIELDS = Set.of("action", "address", "birth", "salary", "timeZone", "home");
+    private static final Set<String> SAVE_FIELDS = Set.of("action", "address", "birth", "salary", "salaryDocument", "timeZone", "home");
     private static final Object OMITTED = new Object();
     private final Submission submission;
 
@@ -18,7 +19,8 @@ public final class HousingOnboardingRequest {
             submission = new Skip();
         } else if ("save".equals(action) && SAVE_FIELDS.containsAll(body.keySet())) {
             submission = new Save(body.getOrDefault("address", OMITTED), body.getOrDefault("birth", OMITTED),
-                body.getOrDefault("salary", OMITTED), body.getOrDefault("timeZone", OMITTED), body.getOrDefault("home", OMITTED));
+                body.getOrDefault("salary", OMITTED), body.getOrDefault("salaryDocument", OMITTED),
+                body.getOrDefault("timeZone", OMITTED), body.getOrDefault("home", OMITTED));
         } else {
             submission = null;
         }
@@ -33,7 +35,7 @@ public final class HousingOnboardingRequest {
 
     record Skip() implements Submission {}
 
-    record Save(Object rawAddress, Object rawBirth, Object rawSalary, Object rawTimeZone, Object rawHome) implements Submission {
+    record Save(Object rawAddress, Object rawBirth, Object rawSalary, Object rawSalaryDocument, Object rawTimeZone, Object rawHome) implements Submission {
         String address() {
             return rawAddress == OMITTED ? null : SettingsInput.text(rawAddress, "집 주소", 200, false);
         }
@@ -50,8 +52,25 @@ public final class HousingOnboardingRequest {
 
         Map<String, Object> salaryFields() { return fields(rawSalary); }
 
+        SalaryDocument salaryDocument() {
+            if (rawSalaryDocument == OMITTED) return null;
+            var document = fields(rawSalaryDocument);
+            if (hasSalary() || !document.keySet().equals(Set.of("draftId", "amount", "receivedDate"))) {
+                throw SettingsInput.bad("수입은 직접 입력 또는 문서 중 하나로 확인해 주세요.");
+            }
+            var id = SettingsInput.text(document.get("draftId"), "문서 확인 번호", 36, false);
+            var date = SettingsInput.text(document.get("receivedDate"), "수령일", 10, false);
+            try {
+                return new SalaryDocument(UUID.fromString(id), document.get("amount"), date);
+            } catch (IllegalArgumentException error) {
+                throw SettingsInput.bad("수입 문서를 다시 읽어 주세요.");
+            }
+        }
+
         HomeAnswers home() { return rawHome == OMITTED ? null : HomeAnswers.from(fields(rawHome)); }
     }
+
+    record SalaryDocument(UUID id, Object amount, String receivedDate) {}
 
     record HomeAnswers(Object kind, Object deposit, Object rent, Object mgmtIncluded, Object mgmtFee,
         Object contractFee, Object loan) {

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AmountInput, Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
 import { saveLedger, deleteLedger, type LedgerKind, type LedgerRow } from '../ledgerApi'
-import { invalidateLedgerIncomeMonths, invalidateLedgerSpendMonths, invalidateSalaryIncome, ledgerIncomeOptions, ledgerSpendOptions, salarySettingsKey } from '../ledgerQueries'
-import { getSalary } from '../salaryApi'
+import { invalidateLedgerIncomeMonths, invalidateLedgerSpendMonths, ledgerIncomeOptions, ledgerSpendOptions } from '../ledgerQueries'
 import type { IncomeType } from '../types'
 import { useLedgerMonth } from '../ledgerMonth'
+import { useLedgerSheet } from '../useLedgerSheet'
+import { dateInZone } from '../monthlyPeriod'
 import { groupByDate } from '../ledgerSummary'
 import { showLedgerToast } from '../ledgerToast'
 import { useLedgerCategorySettings } from '../ledgerCategories'
@@ -25,13 +26,14 @@ import { returnedMemoDraft, openLedgerMemo, clearMemoDraft, discardMemoDraft, re
 
 const incomeSettingsPath = '/my/settings?section=income'
 
-export function ServerMoneyLog({ kind, incomeType = 'fixed' }: { kind: LedgerKind; incomeType?: IncomeType }) {
+export function ServerMoneyLog({ kind, incomeType = 'fixed', recordRequest }: { kind: LedgerKind; incomeType?: IncomeType; recordRequest?: string }) {
   const user = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
-  return <AccountMoneyLog key={`${user}:${sessionKey}:${kind}:${incomeType}`} kind={kind} incomeType={incomeType} />
+  return <AccountMoneyLog key={`${user}:${sessionKey}:${kind}:${incomeType}`} kind={kind} incomeType={incomeType} recordRequest={recordRequest} />
 }
 
-function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: IncomeType }) {
+function AccountMoneyLog({ kind, incomeType, recordRequest }: { kind: LedgerKind; incomeType: IncomeType; recordRequest?: string }) {
   const user = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
+  const { hash, search } = useLocation()
   // 고른 달 · 시간대는 가계부 머리(LedgerShell)가 정함
   const { month, timeZone, ready, choose } = useLedgerMonth()
   const [resume] = useState(() => returnedMemoDraft(user, kind, kind === 'income' ? incomeType : undefined))
@@ -39,21 +41,31 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: I
   const query = useQuery(kind === 'spend' ? ledgerSpendOptions(user, sessionKey, month, timeZone, ready)
     : ledgerIncomeOptions(user, sessionKey, incomeType, month, timeZone, ready))
   const rows = query.data ?? []
+  const fixedIncome = kind === 'income' && incomeType === 'fixed'
+  const documentOnly = fixedIncome && new URLSearchParams(search).get('source') === 'document'
+  const history = documentOnly ? rows.filter((row) => row.documentImported) : rows
   const totals = new Map<string, number>()
   rows.forEach((row) => totals.set(row.cat, (totals.get(row.cat) ?? 0) + row.amount))
   const groups = [...totals].sort((a, b) => b[1] - a[1]).map(([name, amount], index) => ({ name, amount, color: BREAKDOWN_COLORS[index % BREAKDOWN_COLORS.length] }))
   const [editing, setEditing] = useState<LedgerRow | undefined>(() => resume?.row as LedgerRow | undefined)
   const [formVersion, setFormVersion] = useState(0)
   // 모바일 기록 창: 메모를 쓰고 돌아왔으면 열린 채로
-  const [sheet, setSheet] = useState(!!resume)
+  const [sheet, setSheet] = useLedgerSheet(!!resume, recordRequest)
   const sign = kind === 'income' ? '+' : '−'
   const typeLabel = kind === 'income' ? '수입' : '지출'
-  const formTitle = `${title} ${editing ? '수정' : '기록'}`
+  const formTitle = kind === 'income' && !editing ? '수입 기록하기' : `${title} ${editing ? '수정' : '기록'}`
   const signedIn = !!user && !!sessionKey
   const state = !signedIn ? <p className={ledger.state}>로그인 후 조회해 주세요.</p>
     : !ready || query.isPending ? <p className={ledger.state} role="status">불러오는 중이에요.</p>
       : query.isError ? <p className={ledger.state} role="alert">{getErrorMessage(query.error, '조회하지 못했어요.')} <Button variant="line" onClick={() => void query.refetch()}>다시 조회</Button></p>
         : null
+  const target = !state && fixedIncome && history.some((row) => row.documentImported && hash === `#income-document-${row.id}`) ? hash.slice(1) : null
+  useEffect(() => {
+    if (!target) return
+    const row = document.getElementById(target)
+    row?.focus({ preventScroll: true })
+    row?.scrollIntoView({ block: 'center' })
+  }, [target])
   return <LedgerSplit
     sheetOpen={sheet}
     onSheetOpenChange={setSheet}
@@ -64,35 +76,39 @@ function AccountMoneyLog({ kind, incomeType }: { kind: LedgerKind; incomeType: I
     </>}
     formTitle={formTitle}
     form={<>
-      {signedIn && ready && <LedgerForm key={`${user}:${sessionKey}:${kind}:${incomeType}:${timeZone}:${formVersion}`} kind={kind} incomeType={incomeType} timeZone={timeZone} row={editing}
-        onDone={(date) => { if (date) choose(date.slice(0, 7)); setEditing(undefined); setFormVersion((value) => value + 1); setSheet(false) }} />}
-      <p className={ledger.formNote}>{kind === 'spend' ? '정기적인 비용은 고정 지출에 기록해 주세요.' : '수입은 실제로 받은 날짜에 기록해 주세요.'}</p>
+      {signedIn && ready && <LedgerForm key={`${user}:${sessionKey}:${kind}:${incomeType}:${timeZone}:${formVersion}`} kind={kind} incomeType={incomeType} timeZone={timeZone} month={month} row={editing}
+          onDone={(date) => { if (date) choose(date.slice(0, 7)); setEditing(undefined); setFormVersion((value) => value + 1); setSheet(false) }} />}
+      <p className={ledger.formNote}>{kind === 'spend' ? '정기적인 비용은 고정 지출에 기록해 주세요.' : '직접 입력한 수입은 수령일이 속한 달에 반영돼요.'}</p>
     </>}
   >
-    {!state && <LedgerHistory count={rows.length}>
-      {rows.length ? <ul className={ledger.days} aria-label={`선택 월 ${title}`}>{groupByDate(rows, (row) => row.date).map((day) =>
+    {!state && <LedgerHistory count={history.length} title={documentOnly ? '문서 등록 내역' : undefined}
+      action={fixedIncome && <Link className={common.link} to={`?month=${month}${documentOnly ? '' : '&source=document'}`}>
+        {documentOnly ? '모든 고정 수입 보기' : '문서 등록만 보기'}
+      </Link>}>
+      {history.length ? <ul className={ledger.days} aria-label={documentOnly ? '선택 월 문서 등록 내역' : `선택 월 ${title}`}>{groupByDate(history, (row) => row.date).map((day) =>
         <LedgerDay key={day.date ?? 'none'} date={day.date} total={day.total} sign={sign}>{day.items.map((row) => {
-          // 월급 줄: 가계부 수정은 그 달 금액 · 메모만(2026-12-05, PR #200), 다음 달부터 금액은 수입 정보 창(수정 모드)에서
           const salaryRow = row.salaryManaged || (row.salaryCategory ?? (kind === 'income' && incomeType === 'fixed' && row.cat === '월급'))
-          return <LedgerItem key={row.id} category={row.cat} color={groups.find((group) => group.name === row.cat)?.color}
+          const anchor = row.documentImported ? `income-document-${row.id}` : undefined
+          return <LedgerItem key={row.id} id={anchor} current={target === anchor} category={row.cat} color={groups.find((group) => group.name === row.cat)?.color}
             title={row.memoTitle?.trim() || row.memo?.trim() || row.cat} type={typeLabel} date={row.date} amount={row.amount} sign={sign}
             details={<>
+              {row.documentImported && <small>문서로 등록</small>}
               {row.memoId && <a href={`/my/memo?id=${encodeURIComponent(row.memoId)}`} className={common.link}>메모 열기</a>}
               {/* 2026-12-03: 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶(다음 달부터 금액) */}
               {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보 설정</Link>}
             </>}>
             <details className={styles.fixedExpenseActions}><summary aria-label={`${row.cat} 기록 설정`} title="기록 설정"><LedgerIcon name="more" size={18} /></summary><div className={styles.fixedExpenseActionList}>
               <Button variant="line" onClick={() => { setEditing(row); setFormVersion((value) => value + 1); setSheet(true) }}>수정</Button>
-              <DeleteRecord kind={kind} incomeType={incomeType} row={row} clearsSalary={salaryRow} />
+              <DeleteRecord kind={kind} incomeType={incomeType} row={row} salaryRow={salaryRow} />
             </div></details>
           </LedgerItem>
         })}</LedgerDay>)}</ul>
-        : <p className={ledger.state}>이 달에는 기록이 없어요. 첫 {title}을 기록해 보세요.</p>}
+        : <p className={ledger.state}>{documentOnly ? '이 달에는 문서로 등록한 수입이 없어요. 조회 월을 바꿔 확인할 수 있어요.' : `이 달에는 기록이 없어요. 첫 ${title}을 기록해 보세요.`}</p>}
     </LedgerHistory>}
   </LedgerSplit>
 }
 
-function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerKind; incomeType: IncomeType; timeZone: string; row?: LedgerRow; onDone: (date?: string) => void }) {
+function LedgerForm({ kind, incomeType, timeZone, month, row, onDone }: { kind: LedgerKind; incomeType: IncomeType; timeZone: string; month: string; row?: LedgerRow; onDone: (date?: string) => void }) {
   const owner = useAuthStore((state) => state.user?.id)
   const sessionKey = useAuthStore((state) => state.sessionKey)
   const [resume] = useState(() => {
@@ -102,7 +118,10 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
   const scope = kind === 'spend' ? 'spend' : incomeType === 'fixed' ? 'fixed-income' : 'other-income'
   const { categories: cats, loading: loadingCategories, failed: categoriesFailed, salaryLabel = '월급' } = useLedgerCategorySettings(scope)
   const [amount, setAmount] = useState(resume?.values.amount ?? String(row?.amount ?? '')), [cat, setCat] = useState(resume?.values.cat ?? row?.cat ?? cats[0]?.name ?? '')
-  const [date, setDate] = useState(() => resume?.values.date ?? row?.date ?? new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()))
+  const [date, setDate] = useState(() => {
+    const today = dateInZone(Date.now(), timeZone)
+    return resume?.values.date ?? row?.date ?? (kind === 'income' && month < today.slice(0, 7) ? `${month}-01` : today)
+  })
   const memo = row?.memo ?? ''
   const memoId = resume?.memoId ?? row?.memoId, memoTitle = resume?.memoTitle ?? row?.memoTitle
   const [adding, setAdding] = useState(false)
@@ -112,16 +131,8 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
   const selectedCat = cat === row?.cat || cats.some((item) => item.name === cat) ? cat : cats[0]?.name ?? ''
   const categoriesUnavailable = !row && (loadingCategories || categoriesFailed)
   const salaryCategory = kind === 'income' && incomeType === 'fixed' && selectedCat === salaryLabel
-  const salary = useQuery({
-    queryKey: salarySettingsKey(owner, sessionKey),
-    queryFn: ({ signal }) => getSalary(signal),
-    enabled: salaryCategory && !!owner && !!sessionKey,
-    retry: false,
-  })
-  const salaryRegistered = !!(salary.data?.startMonth || salary.data?.draft)
-  // 이미 들어간 월급 줄 수정: 날짜 · 분류는 그대로, 그 달 금액 · 메모만(가장 최근 월급이면 서버가 수입 정보 금액도 맞춤)
   const salaryEdit = !!row && salaryCategory && row.cat === selectedCat && (row.salaryManaged || row.salaryCategory || row.cat === '월급')
-  const salaryBlocked = salaryCategory && !salaryEdit && (salary.isPending || salaryRegistered || !!row)
+  const salaryBlocked = salaryCategory && !!row && !salaryEdit
   const title = kind === 'spend' ? '기타 지출' : incomeType === 'fixed' ? '고정 수입' : '기타 수입'
   return <form className={`${styles.quick} ${styles.quickPanel}`} aria-label="수입·기타 지출 기록" onSubmit={async (event) => {
     event.preventDefault(); if (pending.current || categoriesUnavailable || !selectedCat || salaryBlocked) return
@@ -132,7 +143,6 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
       else await saveLedger(kind, timeZone, body, row?.id)
       clearMemoDraft(resume)
       if (kind === 'spend') await invalidateLedgerSpendMonths(client, owner, sessionKey, date, row?.date ?? date)
-      else if (salaryCategory) await invalidateSalaryIncome(client, owner, sessionKey)
       else await invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, date, row?.date ?? date)
       showLedgerToast(`${selectedCat} ${won(Number(amount))} ${row ? '수정했어요' : '기록했어요'}`)
       onDone(date)
@@ -151,10 +161,7 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
         if (!owner) return
         openLedgerMemo({ key: resume?.key, owner, kind, incomeType: kind === 'income' ? incomeType : undefined, recordId: row?.id, row, month: date.slice(0, 7), label: `${title} · ${date} · ${selectedCat}`, values: { amount, date, cat: selectedCat }, memoId, memoTitle })
       }}><span>메모 (선택)</span><b className={styles.quickAdd}>{memoId ? memoTitle?.trim() || '제목 없는 메모' : '메모 작성'}</b></button></div>
-    {salaryEdit ? <p className={common.note}>가장 최근 월급이면 <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보</Link> 금액도 같이 바뀌어요. 지난 달 월급은 그 달만 바뀌어요.</p>
-      : salaryCategory && <p className={common.note}>{salary.isPending ? '수입 정보를 확인하는 중이에요.' : salaryRegistered || row
-      ? <>월급은 <Link to={incomeSettingsPath} className={common.link}>마이페이지 수입 정보</Link>에서 관리해 주세요.</>
-      : '첫 월급을 기록하면 이 금액과 수령일을 마이페이지 월 수입에도 저장해요.'}</p>}
+    {salaryCategory && <p className={common.note}>이 월급은 해당 월에만 반영돼요. 매달 받을 금액은 <Link to={incomeSettingsPath} className={common.link}>수입 정보</Link>에서 설정해 주세요.</p>}
     <Button type="submit" block disabled={busy || salaryBlocked || categoriesUnavailable || !selectedCat || !date || !(Number(amount) > 0)}>{busy ? '저장 중' : row ? '저장' : '기록하기'}</Button>
     {row && <Button variant="line" disabled={busy} onClick={async () => {
       try { if (resume) await discardMemoDraft(resume); onDone() }
@@ -165,20 +172,17 @@ function LedgerForm({ kind, incomeType, timeZone, row, onDone }: { kind: LedgerK
   </form>
 }
 
-function DeleteRecord({ kind, incomeType, row, clearsSalary }: { kind: LedgerKind; incomeType: IncomeType; row: LedgerRow; clearsSalary: boolean }) {
+function DeleteRecord({ kind, incomeType, row, salaryRow }: { kind: LedgerKind; incomeType: IncomeType; row: LedgerRow; salaryRow: boolean }) {
   const owner = useAuthStore((state) => state.user?.id), sessionKey = useAuthStore((state) => state.sessionKey)
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const pending = useRef(false), client = useQueryClient()
   return <div><Button variant="line" disabled={busy} onClick={async () => {
-    if (pending.current || !window.confirm(clearsSalary ? '이 월급 기록과 마이페이지 수입 정보를 함께 삭제할까요?' : '이 기록을 삭제할까요?')) return
+    if (pending.current || !window.confirm(salaryRow ? '이 달의 월급 기록을 삭제할까요?' : '이 기록을 삭제할까요?')) return
     pending.current = true; setBusy(true); setError('')
     try {
       await deleteLedger(kind, row.id)
-      await Promise.all([
-        kind === 'spend' ? invalidateLedgerSpendMonths(client, owner, sessionKey, row.date)
-          : invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, row.date),
-        ...(clearsSalary ? [client.invalidateQueries({ queryKey: salarySettingsKey(owner, sessionKey), exact: true })] : []),
-      ])
+      if (kind === 'spend') await invalidateLedgerSpendMonths(client, owner, sessionKey, row.date)
+      else await invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, row.date)
       showLedgerToast(`${row.cat} 기록을 삭제했어요`)
     }
     catch (cause) {
