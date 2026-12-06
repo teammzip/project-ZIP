@@ -14,8 +14,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * 1분마다 이번 달 계약 지출(월세 · 계약 관리비 · 대출 이자)을 자동 등록.
- * 2026-12-02 부터 모든 계약 회원을 잠그고 확인하는 대신, 저장 시간대별로 이번 달을 계산해 아직 기록이 빠진 회원만 한 번의 조회로 골라요
- * (BillRepository.autoCandidates). 고른 회원은 예전과 같은 autoRegisterSavedZone 이 잠금 안에서 다시 확인하고 등록해요.
+ * 모든 계약 회원을 잠그고 확인하는 대신, 저장 시간대별로 이번 달을 계산해 아직 기록이 빠진 회원만 한 번의 조회로 골라요
+ * (BillRepository.autoCandidates). 고른 회원은 autoRegisterSavedZone 이 잠금 안에서 다시 확인하고 등록해요.
  */
 @Configuration
 @EnableScheduling

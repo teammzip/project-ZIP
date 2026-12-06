@@ -66,7 +66,7 @@ public class OcrSpaceClient {
         var page = result.path("ParsedResults").path(0);
         var text = page.path("ParsedText");
         if (page.path("FileParseExitCode").asInt() != 1 || !text.isString()) throw failed();
-        String recognized = text.asText().strip();
+        String recognized = text.asString().strip();
         if ("*[No text detected]*".equals(recognized)) return "";
         // Engine 3 can return an empty Markdown table when it cannot read any of its cells.
         return recognized.contains("|") && recognized.matches("[|:\\-\\s]+") ? "" : recognized;

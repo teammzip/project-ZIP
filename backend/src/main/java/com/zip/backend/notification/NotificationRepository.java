@@ -81,7 +81,7 @@ public class NotificationRepository {
         return jdbc.update("""
             UPDATE user_sanctions SET seen_at = ?
             WHERE user_id = ? AND sanction_type = 'WARNING' AND seen_at IS NULL
-              AND id IN (SELECT n.ref_id FROM notifications n WHERE n.user_id = ? AND n.read_at IS NOT NULL AND """ + " " + WARNING_NOTI + ")",
+              AND id IN (SELECT n.ref_id FROM notifications n WHERE n.user_id = ? AND n.read_at IS NOT NULL AND""" + " " + WARNING_NOTI + ")",
             Timestamp.from(now), userId, userId);
     }
 
@@ -112,8 +112,8 @@ public class NotificationRepository {
 
     /**
      * 더 볼 필요가 없는 안 읽은 월세 알림을 지운 것으로 표시: 그 달 월세를 냈거나,
-     * 그 달 월세 기록 자체가 없어진 경우 (내 집 정보에서 전세로 바꾸면 미납 월세 기록이 지워짐 — 2026-11-29 추가).
-     * 알림 목록 조회마다 하던 것을 2026-12-02 부터 납부 처리 · 내 집 정보 저장 때만 해요 (NotificationService.refreshRent).
+     * 그 달 월세 기록 자체가 없어진 경우 (내 집 정보에서 전세로 바꾸면 미납 월세 기록이 지워짐).
+     * 납부 처리 · 내 집 정보 저장 때 불러요 (NotificationService.refreshRent).
      */
     public void dismissSettledRent(long userId, Instant now) {
         jdbc.update("""

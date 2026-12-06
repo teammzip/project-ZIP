@@ -65,8 +65,8 @@ public class BillPhotoController {
                 if (!root.path("readable").asBoolean(false)) throw new ApiException(422,"금액·납부 기한을 명확히 읽지 못했어요. 선명한 고지서를 올리거나 직접 등록해 주세요.");
                 var amount=root.path("amount");
                 if (!amount.isIntegralNumber() || !amount.canConvertToLong()) throw BillInput.bad("금액을 읽지 못했어요.");
-                preview=new BillPhotoResponse.Preview(root.path("name").asText(), root.path("tag").asText(),
-                    amount.longValue(), root.path("dueDate").asText());
+                preview=new BillPhotoResponse.Preview(root.path("name").asString(), root.path("tag").asString(),
+                    amount.longValue(), root.path("dueDate").asString());
                 input=new LinkedHashMap<>();
                 input.put("name",preview.name()); input.put("tag",preview.tag());
                 input.put("amount",preview.amount()); input.put("dueDate",preview.dueDate());
@@ -120,8 +120,8 @@ public class BillPhotoController {
             BillResponse bill = null;
             if(decision.register()) {
                 Map<String,Object> input=new LinkedHashMap<>();
-                input.put("name",inputJson.path("name").asText()); input.put("tag",inputJson.path("tag").asText());
-                input.put("amount",inputJson.path("amount").longValue()); input.put("dueDate",inputJson.path("dueDate").asText());
+                input.put("name",inputJson.path("name").asString()); input.put("tag",inputJson.path("tag").asString());
+                input.put("amount",inputJson.path("amount").longValue()); input.put("dueDate",inputJson.path("dueDate").asString());
                 bill=bills.registerPhoto(user,session,(String)draft.get("period_ym"),(String)draft.get("time_zone"),(String)draft.get("photo_hash"),(String)draft.get("document_hash"),input);
             }
             String answer=bill!=null?bill.month()+" 고지서를 가계부에 등록했어요.":"가계부에 등록하지 않았어요.";
