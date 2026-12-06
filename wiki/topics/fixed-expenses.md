@@ -199,3 +199,5 @@ PR #132의 격리 MySQL·WebKit 검증에서 계약월 월세·별도 관리비 
 2026-11-26 `dev` `6bdff48`에서 [OpenAPI](../../backend/openapi.yaml)의 `SalarySettings`와 [월급 응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/SalarySettingsResponse.java)의 여섯 필드와 초안이 없을 때의 `draft` 생략을 대조했습니다.
 
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
+
+2026-12-06 확인: 백엔드 최적화 1단계로 이 주제의 서버 코드에서 Jackson 3 지원 중단 `asText()`를 같은 동작의 `asString()`으로 바꾸고 컴파일 경고 · 안 쓰는 import · 주석의 변경 이력을 정리했습니다. API · SQL 결과 · 동작은 그대로입니다(백엔드 테스트 468 통과). [변경 기록](../log.md)
