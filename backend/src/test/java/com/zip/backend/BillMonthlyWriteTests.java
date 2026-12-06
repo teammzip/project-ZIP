@@ -39,17 +39,21 @@ class BillMonthlyWriteTests {
     @Autowired JwtDecoder decoder;
     @MockitoBean GeminiClient gemini;
     String token, month;
+    // 납부 기한은 "오늘 이후"만 받으므로 실제 오늘 기준으로 잡음 (예전 2026-12-05 고정값은 그날이 지나자 실패했음, 2026-12-06)
+    String due, laterDue;
     long user, session, conversationId;
     @BeforeEach void seed() {
         token=auth.socialLogin("GOOGLE","monthly-write","write@example.com","월별등록").accessToken();
         var jwt=decoder.decode(token); user=Long.parseLong(jwt.getSubject()); session=Long.parseLong(jwt.getClaimAsString("sid"));
         month=YearMonth.now(ZoneOffset.UTC).toString();
+        due=java.time.LocalDate.now(ZoneOffset.UTC).toString();
+        laterDue=YearMonth.parse(month).atEndOfMonth().toString();
         conversationId=Long.parseLong((String)ai.create(user,"AI_PAGE","bill").get("id"));
         when(gemini.enabled()).thenReturn(true);
     }
-    Map<String,Object> input(long amount) { return Map.of("name","전기","tag","공과금","amount",amount,"dueDate","2026-12-05"); }
+    Map<String,Object> input(long amount) { return Map.of("name","전기","tag","공과금","amount",amount,"dueDate",due); }
     @Test void registrationWithoutNameUsesCategoryAsDisplayName() {
-        var saved=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(Map.of("tag","통신","amount",30000,"dueDate","2026-12-05")));
+        var saved=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(Map.of("tag","통신","amount",30000,"dueDate",due)));
         assertEquals("통신",saved.name());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
     }
@@ -124,12 +128,12 @@ class BillMonthlyWriteTests {
         var previous=YearMonth.parse(month).minusMonths(1);
         jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (?,?,?)",id,previous.toString(),30000);
         jdbc.update("UPDATE bill_payments SET paid_at=CURRENT_TIMESTAMP WHERE bill_item_id=? AND period_ym=?",id,month);
-        var update=monthlyUpdate(Map.of("amount",45000,"dueDate","2026-12-10"));
+        var update=monthlyUpdate(Map.of("amount",45000,"dueDate",laterDue));
         assertEquals(409,assertThrows(ApiException.class,()->service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",update)).status());
         assertEquals(40000L,jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=? AND period_ym=?",Long.class,id,month));
         jdbc.update("UPDATE bill_payments SET paid_at=NULL WHERE bill_item_id=? AND period_ym=?",id,month);
         var edited=service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",update);
-        assertEquals(45000L,edited.amount()); assertEquals("2026-12-10",edited.dueDate()); assertFalse(edited.paid());
+        assertEquals(45000L,edited.amount()); assertEquals(laterDue,edited.dueDate()); assertFalse(edited.paid());
         assertEquals(30000L,jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=? AND period_ym=?",Long.class,id,previous.toString()));
         assertEquals(45000L,jdbc.queryForObject("SELECT default_amount FROM bill_items WHERE id=?",Long.class,id));
         var separate=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(input(50000)));
@@ -138,7 +142,7 @@ class BillMonthlyWriteTests {
     @Test void unregisteredMonthAndOtherUsersCannotBeEdited() {
         long id=Long.parseLong(service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(input(40000))).id());
         var previous=YearMonth.parse(month).minusMonths(1);
-        var update=monthlyUpdate(Map.of("amount",100,"dueDate","2026-12-01"));
+        var update=monthlyUpdate(Map.of("amount",100,"dueDate",due));
         assertEquals(404,assertThrows(ApiException.class,()->service.updateMonthly(user,session,id,previous,"UTC",update)).status());
         String other=auth.socialLogin("GOOGLE","monthly-other","other@example.com","다른회원").accessToken();
         var jwt=decoder.decode(other);
@@ -155,19 +159,19 @@ class BillMonthlyWriteTests {
     @Test void invalidInputsAndFutureMonthsAreRejectedBeforeSaving() throws Exception {
         for (String payload: List.of("{\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":-1,\"dueDate\":\"2026-12-01\"}",
             "{\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":1,\"dueDate\":\"2026-02-30\"}",
-            "{\"tag\":\"공과금\",\"amount\":\"1000\",\"dueDate\":\"2026-12-05\"}",
-            "{\"tag\":\"공과금\",\"amount\":1.5,\"dueDate\":\"2026-12-05\"}",
-            "{\"amount\":1000,\"dueDate\":\"2026-12-05\"}",
-            "{\"tag\":\"공과금\",\"amount\":null,\"dueDate\":\"2026-12-05\"}",
-            "{\"tag\":\"공과금\",\"name\":null,\"amount\":1000,\"dueDate\":\"2026-12-05\"}",
-            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\"2026-12-05\",\"unknown\":true}",
-            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\"2026-12-05\",\"memo\":null}",
-            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\"2026-12-05\",\"memoId\":null}")) {
+            "{\"tag\":\"공과금\",\"amount\":\"1000\",\"dueDate\":\""+due+"\"}",
+            "{\"tag\":\"공과금\",\"amount\":1.5,\"dueDate\":\""+due+"\"}",
+            "{\"amount\":1000,\"dueDate\":\""+due+"\"}",
+            "{\"tag\":\"공과금\",\"amount\":null,\"dueDate\":\""+due+"\"}",
+            "{\"tag\":\"공과금\",\"name\":null,\"amount\":1000,\"dueDate\":\""+due+"\"}",
+            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\""+due+"\",\"unknown\":true}",
+            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\""+due+"\",\"memo\":null}",
+            "{\"tag\":\"공과금\",\"amount\":1000,\"dueDate\":\""+due+"\",\"memoId\":null}")) {
             mvc.perform(post("/api/bills/monthly").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json").content(payload)).andExpect(status().isBadRequest());
         }
         mvc.perform(post("/api/bills/monthly").param("month",YearMonth.parse(month).plusMonths(1).toString()).param("timeZone","UTC")
                 .header("Authorization","Bearer "+token).contentType("application/json")
-                .content("{\"tag\":\"공과금\",\"amount\":40000,\"dueDate\":\"2026-12-05\"}"))
+                .content("{\"tag\":\"공과금\",\"amount\":40000,\"dueDate\":\""+due+"\"}"))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("미래 월에는 등록할 수 없어요."));
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_items",Integer.class));
     }
@@ -228,7 +232,7 @@ class BillMonthlyWriteTests {
 
     MockMultipartFile photo() { return new MockMultipartFile("photo","bill.png","image/png",new byte[]{(byte)137,80,78,71,13,10,26,10,0}); }
     String analyze(MockMultipartFile file) throws Exception {
-        return analyze(file, 42000, "2026-12-05");
+        return analyze(file, 42000, due);
     }
     String analyze(MockMultipartFile file, long amount, String dueDate) throws Exception {
         String response=mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(file).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token))
@@ -247,7 +251,7 @@ class BillMonthlyWriteTests {
             .header("Authorization","Bearer "+token).contentType("application/json").content("{\"register\":"+register+"}"));
     }
     @Test void photoRequiresConsentAndRetryDoesNotDuplicate() throws Exception {
-        when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"사진전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
+        when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"사진전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\""+due+"\"}");
         var id=analyze(photo());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
         assertEquals("PENDING",jdbc.queryForObject("SELECT state FROM bill_photo_drafts WHERE id=?",String.class,id));
@@ -303,7 +307,7 @@ class BillMonthlyWriteTests {
     }
 
     @Test void cancellationExpiryAndWrongTopicDoNotRegister() throws Exception {
-        when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
+        when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\""+due+"\"}");
         var cancelled=analyze(photo());
         decide(cancelled,false).andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(2)))
             .andExpect(jsonPath("$.registered").value(false)).andExpect(jsonPath("$.reply.role").value("ASSISTANT"))
@@ -317,7 +321,7 @@ class BillMonthlyWriteTests {
         mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(photo()).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
     }
     @Test void anotherOwnerCannotConfirmDraft() throws Exception {
-        when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
+        when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\""+due+"\"}");
         var id=analyze(photo());
         String other=auth.socialLogin("GOOGLE","draft-other","draft-other@example.com","다른회원").accessToken();
         mvc.perform(post("/api/ai/conversations/"+conversationId+"/bill-photo/"+id+"/decision").header("Authorization","Bearer "+other)
@@ -333,7 +337,7 @@ class BillMonthlyWriteTests {
     @Test void providerTimeoutLeavesNoDraftOrBillAndAllowsRetry() throws Exception {
         when(gemini.billImage(any(),anyString(),anyString(),anyString()))
             .thenThrow(new org.springframework.web.client.ResourceAccessException("synthetic provider timeout"))
-            .thenReturn("{\"readable\":true,\"name\":\"합성전기요금\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
+            .thenReturn("{\"readable\":true,\"name\":\"합성전기요금\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\""+due+"\"}");
         mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(photo()).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token))
             .andExpect(status().isBadGateway());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_drafts",Integer.class));
@@ -369,13 +373,13 @@ class BillMonthlyWriteTests {
         var saved=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(body));
         assertEquals("이번 달 전기요금",saved.memo());
         long id=Long.parseLong(saved.id());
-        service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",monthlyUpdate(Map.of("amount",45000,"dueDate","2026-12-05","memo","수정 메모")));
+        service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",monthlyUpdate(Map.of("amount",45000,"dueDate",due,"memo","수정 메모")));
         assertEquals("수정 메모",jdbc.queryForObject("SELECT memo FROM bill_payments WHERE bill_item_id=?",String.class,id));
     }
     @Test void chatSaveFailureRollsBackBillAndPhotoImport() throws Exception {
         when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenAnswer(call -> {
             jdbc.update("DELETE FROM ai_conversations WHERE id=?",conversationId);
-            return "{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}";
+            return "{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\""+due+"\"}";
         });
         mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(photo()).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isNotFound());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_items",Integer.class));
@@ -383,7 +387,7 @@ class BillMonthlyWriteTests {
         assertEquals(0,jdbc.queryForObject("SELECT question_count FROM ai_usage_daily WHERE user_id=?",Integer.class,user));
     }
     @Test void sameRecognizedDocumentFromAnotherPhotoIsBlockedButDifferentBillIsAllowed() throws Exception {
-        String document="{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\",\"issuer\":\"한국전력\",\"billReference\":\"INV-123\",\"billingMonth\":\"2026-11\"}";
+        String document="{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\""+due+"\",\"issuer\":\"한국전력\",\"billReference\":\"INV-123\",\"billingMonth\":\"2026-11\"}";
         jdbc.update("UPDATE ai_usage_daily SET question_count=0 WHERE user_id=?",user);
         when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn(document);
         decide(analyze(photo()),true).andExpect(status().isOk());
