@@ -17,7 +17,7 @@ type Props = {
 type Drag = { from: number; over: number; dy: number; step: number }
 
 /** 가계부 카테고리 관리 창. 한 줄 = 손잡이(≡) · 이름 · 이름 수정 · 삭제.
- * 순서는 손잡이를 끌어서 바꾸고(마우스 · 터치), 키보드는 손잡이에서 ↑ ↓ 키 (2026-12-05: ↑↓ 버튼 대신).
+ * 순서는 손잡이를 끌어서 바꾸고(마우스 · 터치), 키보드는 손잡이에서 ↑ ↓ 키.
  * 놓으면 'move'(끈 카테고리를 놓은 자리의 카테고리 위치로) 한 번만 저장 */
 export function LedgerCategoryDialog({ scope, onClose, onAdded, onRenamed }: Props) {
   const { categories, loading, failed, retry, change } = useLedgerCategorySettings(scope)

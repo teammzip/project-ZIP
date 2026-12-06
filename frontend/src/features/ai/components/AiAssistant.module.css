@@ -3,7 +3,7 @@
   position: relative;
   display: flex;
   gap: 20px;
-  height: calc(100dvh - var(--bottom-nav-height) - 76px - 16px);
+  height: calc(100dvh - var(--bottom-nav-height) - 64px - 32px); /* AiChat.module.css 와 같은 기준 */
   min-height: 360px;
   margin-bottom: calc(-1 * (var(--bottom-nav-height) + 84px));
 }

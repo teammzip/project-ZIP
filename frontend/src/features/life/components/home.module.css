@@ -17,7 +17,7 @@
   padding: 18px 20px;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  /* 카드 색을 옅게 깐 바탕 · 숫자도 카드 색 (2026-12-05: 요약은 눈에 띄게) */
+  /* 카드 색을 옅게 깐 바탕 · 숫자도 카드 색 */
   background: color-mix(in srgb, var(--tone) 8%, #fff);
   box-shadow: 0 1px 3px rgb(22 35 58 / 0.05);
   color: var(--b-ink, var(--color-text));

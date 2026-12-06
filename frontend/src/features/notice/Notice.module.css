@@ -121,17 +121,6 @@
   font-weight: 900;
   letter-spacing: 0.08em;
 }
-.bannerCount {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  padding: 2px 9px;
-  border-radius: 99px;
-  color: #fff;
-  background: rgba(31, 36, 48, 0.55);
-  font-size: 11px;
-  font-weight: 700;
-}
 
 /* 본문: 가운데 정렬 */
 .cardBody {
@@ -269,5 +258,3 @@ a.cardMore:hover { text-decoration: underline; }
 }
 .previewStage .card { width: min(500px, 100%); box-shadow: var(--shadow-modal); }
 .previewNote { color: var(--color-muted); font-size: 12px; }
-
-.reopen { justify-self: start; }

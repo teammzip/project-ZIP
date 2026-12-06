@@ -12,7 +12,7 @@ import type { CalEvent, CustomPreset, EventCategory } from './types'
 /* 서버 모드 일정 동기화 (frontend/API.md 3장). 화면은 지금처럼 useLifeStore 를 쓰고 여기서 서버와 맞춰요.
  * - 일정: 공통 엔진(lib/listSync) — 바뀐 일정을 기억해 두었다가 보내고, 실패해도 잃지 않음
  * - 카테고리 · 항목 버튼: 저장소가 알려 주는 동작(추가 · 이름 바꾸기 · 지우기)을 차례대로 서버에 보냄.
- *   일정은 카테고리를 이름으로 보내서, 카테고리 저장이 끝난 뒤에 보내요(없는 이름이라고 거절되지 않게).
+ * 일정은 카테고리를 이름으로 보내서, 카테고리 저장이 끝난 뒤에 보내요(없는 이름이라고 거절되지 않게).
  * - 서버와 맞춘 적 없는 브라우저의 직접 만든 카테고리 · 항목 버튼 · 일정은 처음 한 번 서버로 옮겨요. */
 
 type ServerEvent = { id: string; date: string; time: string; title: string; category: string | null; done: boolean; anniv: boolean; yearly: boolean }

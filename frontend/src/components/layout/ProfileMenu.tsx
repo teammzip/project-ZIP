@@ -11,7 +11,7 @@ type Props = {
   onClose: () => void
 }
 
-/** 프로필 메뉴 (팀장님 시안 components/profile-menu.js): 왼쪽 메뉴 맨 아래(모바일은 위쪽)의 프로필 사진을 누르면 열림.
+/** 프로필 메뉴: 왼쪽 메뉴 맨 아래(모바일은 위쪽)의 프로필 사진을 누르면 열림.
  * 프로필 보기(작은 창) · 설정(내 정보) · 로그아웃 */
 export function ProfileMenu({ open, onClose }: Props) {
   const user = useAuthStore((s) => s.user)

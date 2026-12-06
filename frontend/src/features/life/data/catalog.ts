@@ -26,8 +26,6 @@ export const OTHER_INCOME_CATS: Category[] = [
   { name: '기타', color: 'var(--color-muted)' },
 ]
 
-export const INCOME_CATS = [...FIXED_INCOME_CATS, ...OTHER_INCOME_CATS]
-
 export const SPEND_CATS: Category[] = [
   { name: '식비', color: 'var(--color-teal)' },
   { name: '생활용품', color: 'var(--color-pink)' },

@@ -1,6 +1,6 @@
 import home from './home.module.css'
 
-/** 홈 요약 카드 이름 앞 아이콘 칸 (카드 색 옅은 바탕 + 카드 색 선 아이콘). 2026-12-05 홈 현황 시안 */
+/** 홈 요약 카드 이름 앞 아이콘 칸 (카드 색 옅은 바탕 + 카드 색 선 아이콘) */
 export type StatIconName = 'calendar' | 'check' | 'weather' | 'heart'
 
 const PATHS: Record<StatIconName, string[]> = {

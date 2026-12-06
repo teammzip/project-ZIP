@@ -3,7 +3,8 @@
 .chat {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - var(--bottom-nav-height) - 76px - 16px); /* 맨 아래 16px: 입력줄과 하단 메뉴 사이 간격 */
+  /* 모바일 머리(로고 줄만, AI 화면은 인사 줄 숨김) 64px + 하단 메뉴 + 맨 아래 32px(가운데 홈 단추가 메뉴 위로 26px 솟음) */
+  height: calc(100dvh - var(--bottom-nav-height) - 64px - 32px);
   margin-bottom: calc(-1 * (var(--bottom-nav-height) + 84px));
   min-height: 360px;
 }

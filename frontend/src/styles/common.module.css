@@ -1,56 +1,6 @@
-/* 앱 안 여러 화면이 같이 쓰는 모양: 2단 배치, 폼, 칩, 태그, 빈 목록, 진행 막대, 합계 칸, 삭제 버튼.
- * import common from '@/styles/common.module.css' 로 가져와 className={common.form} 처럼 씁니다.
- * (한 화면에서만 쓰는 모양은 그 컴포넌트 옆 Xxx.module.css 에 두세요) */
-
-/* ---------- 배치 ---------- */
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.col {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-
 .stack {
   display: grid;
   gap: 16px;
-}
-
-/* 좁은 카드(폼 등)는 넓은 화면에서 가운데에 */
-.narrow {
-  width: 100%;
-  max-width: 640px;
-  margin-inline: auto;
-  justify-self: center;
-}
-
-.pageTitle {
-  margin: 4px 0 2px;
-  font-size: 22px;
-  font-weight: 800;
-}
-
-.pageTitle small {
-  margin-left: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pageTitle small {
-    display: block;
-    margin: 4px 0 0;
-  }
 }
 
 /* ---------- 폼 ---------- */
@@ -113,12 +63,6 @@
   width: 18px;
   height: 18px;
   accent-color: var(--color-primary);
-}
-
-/* 입력칸 + 버튼 한 줄 (할 일 추가, 댓글 등) */
-.inline {
-  display: flex;
-  gap: 6px;
 }
 
 .select {
@@ -209,39 +153,6 @@
   color: var(--color-pink);
 }
 
-.tagPurple {
-  background: #f1efff;
-  color: var(--color-purple);
-}
-
-/* 분류 색 점이 붙은 칩 (style={{ '--c': 색 }}) */
-/* 색 점 + 이름 칩. 바탕 · 여백은 변수로 (브랜드 화면은 바탕 없이 점 + 글자만) */
-.dotChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: var(--dotchip-pad, 5px 11px);
-  border-radius: 999px;
-  background: var(--dotchip-bg, #f3f4f9);
-  color: var(--dotchip-color, inherit);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.dotChip::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.dotChipSmall {
-  padding: var(--dotchip-pad, 2px 9px);
-  font-size: 12px;
-}
-
 /* ---------- 목록 ---------- */
 .empty {
   padding: 16px 0;
@@ -264,12 +175,6 @@
   color: var(--color-pink);
 }
 
-.count {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
 /* 진행 막대: <div className={bar}><i style={{ width: '50%' }} /></div> */
 .bar {
   height: 8px;
@@ -285,12 +190,6 @@
   border-radius: 99px;
   background: var(--color-primary);
   transition: width 0.2s;
-}
-
-.sub {
-  margin-bottom: 14px;
-  font-size: 12px;
-  color: var(--color-muted);
 }
 
 /* 합계 칸 3개 (전체 | 납부 | 남음 등) */
@@ -373,19 +272,4 @@
 .notiText small {
   font-size: 12px;
   color: var(--color-muted);
-}
-
-.badge {
-  padding: 3px 8px;
-  border-radius: 99px;
-  background: #f1efff;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-purple);
-  white-space: nowrap;
-}
-
-.badgeHot {
-  background: #fff0f3;
-  color: var(--color-pink);
 }

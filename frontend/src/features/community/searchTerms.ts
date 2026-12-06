@@ -9,7 +9,7 @@ import { searchLocalPosts } from './postSearch'
 import { communityApi } from './server'
 import type { Post } from './types'
 
-/** 검색 기록이 적을 때 채우는 기본 단어 (예전 고정 목록) */
+/** 검색 기록이 적을 때 채우는 기본 단어 */
 export const DEFAULT_TERMS = ['세탁방', '배수구', '냉장고', '이사', '약국', '분리배출', '월세', '곰팡이']
 export const SHOW = 8
 const WINDOW_DAYS = 7

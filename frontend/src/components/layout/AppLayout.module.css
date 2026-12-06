@@ -137,6 +137,7 @@
 }
 
 .mobLogo,
+.mobMenu,
 .mobIcons,
 .bottomNav,
 .menuBackdrop,
@@ -192,17 +193,21 @@
     display: none;
   }
 
-  /* 모바일 머리: 첫 줄 로고 | 아이콘, 둘째 줄 날짜 · 인사 */
+  /* 모바일 머리: 첫 줄 [빈 칸 | 로고(정가운데) | 아이콘], 둘째 줄 날짜 · 인사.
+   * 양옆 칸을 같은 너비(1fr)로 두어 오른쪽 아이콘 수와 상관없이 로고가 화면 가운데 */
   .header {
-    flex-wrap: wrap;
-    row-gap: 12px;
-    padding: 12px 16px 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    row-gap: 18px; /* 로고 줄과 인사 줄 사이를 넉넉히 */
+    padding: 14px 16px 18px;
   }
 
   .mobLogo {
     display: flex;
+    grid-row: 1;
+    grid-column: 2;
     align-items: center;
-    order: 0;
   }
 
   .mobLogo img {
@@ -212,8 +217,17 @@
   }
 
   .hello {
-    flex-basis: 100%;
-    order: 2;
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  /* AI 화면: 로고 줄만 (아래 여백도 작게, AiChat 높이 계산의 머리 64px 안) */
+  .headerCompact {
+    padding-bottom: 10px;
+  }
+
+  .headerCompact .hello {
+    display: none;
   }
 
   .date {
@@ -222,7 +236,9 @@
 
   /* 인사는 로고 아래 자기 줄 */
   .greeting {
+    margin-top: 4px;
     font-size: 20px;
+    line-height: 1.35;
   }
 
   /* 하단 메뉴 + AI 버튼만큼 아래 여백 */
@@ -231,9 +247,18 @@
   }
 
   /* 오른쪽 위 아이콘: 알림 · 내 정보 · ☰ */
+  .mobMenu {
+    display: grid;
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: start;
+  }
+
   .mobIcons {
     display: flex;
-    order: 1;
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
     gap: 8px;
   }
 
@@ -380,7 +405,7 @@
 
   .menuPanel {
     position: fixed;
-    inset: 0 0 0 auto;
+    inset: 0 auto 0 0;
     z-index: 30;
     display: block;
     width: 100%;
@@ -449,6 +474,23 @@
   }
 
 
+  /* 계정 칸의 사진 · 이름: 누르면 프로필 메뉴 */
+  .menuProfile {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 0;
+    border-radius: var(--radius-md);
+    text-align: left;
+  }
+
+  .menuProfile:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+
   .menuWho {
     flex: 1;
     min-width: 0;
@@ -471,7 +513,18 @@
 
 @keyframes slideIn {
   from {
-    transform: translateX(24px);
+    transform: translateX(-24px);
     opacity: 0;
   }
+}
+
+/* 모바일 머리 메모 · 알림 창 (홈의 판을 그대로 넣음) · 메모 수 배지는 파랑 */
+.quickSheet {
+  width: min(720px, 100%);
+  padding: 40px 6px 6px;
+  background: #fff;
+}
+
+.mobCountMemo {
+  background: var(--color-primary);
 }

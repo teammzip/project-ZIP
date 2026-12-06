@@ -25,7 +25,7 @@ const ANNIV_COLOR = '#ff5a7e'
 /** 일정이 속한 필터: 기념일 > 카테고리 (없거나 지운 카테고리는 미분류) */
 const filterKeyOf = (ev: CalEvent, names: string[]) => (ev.anniv ? ANNIV_KEY : ev.category && names.includes(ev.category) ? ev.category : UNCATEGORIZED)
 
-/** 목록 보기: 오늘 할 일 · 이번 주 할 일 · 선택한 날 · 전체 (백엔드 담당 시안 PR #12) */
+/** 목록 보기: 오늘 할 일 · 이번 주 할 일 · 선택한 날 · 전체 */
 export type CalMode = 'today' | 'week' | 'day' | 'pending' | 'all'
 const MODES: CalMode[] = ['today', 'week', 'day', 'pending', 'all']
 

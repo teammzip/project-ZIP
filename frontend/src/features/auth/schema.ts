@@ -59,5 +59,3 @@ export const changePasswordSchema = z
 
 export type LoginValues = z.infer<typeof loginSchema>
 export type SignupValues = z.infer<typeof signupSchema>
-export type NewPasswordValues = z.infer<typeof newPasswordSchema>
-export type ChangePasswordValues = z.infer<typeof changePasswordSchema>
