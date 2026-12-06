@@ -105,7 +105,7 @@ export function MonthlyFixedExpense() {
             {day.items.map((bill) => {
               const isMonthlyContractCost = bill.id.startsWith('rent:') || (data.contractKind === 'monthly' && bill.homeManaged)
               return <LedgerItem key={bill.id} category={bill.tag} color={categories.find((category) => category.name === bill.tag)?.color}
-                title={bill.name} type="고정 지출" amount={bill.amount} sign="−"
+                title={bill.name} type={bill.monthlyOnly ? '월별 고지서' : '고정 지출'} amount={bill.amount} sign="−"
                 details={<>
                   <small>{bill.paid ? '납부 완료' : isMonthlyContractCost || bill.snapshot ? '미납' : '미납·예정'}{!bill.active ? ' · 해지' : ''} · 납부 기한: {bill.dueDate ?? '미등록'}</small>
                   {!isMonthlyContractCost && bill.paidAt && <small>납부: {formatLocalTime(bill.paidAt, data.timeZone)}</small>}
@@ -143,9 +143,12 @@ function MonthlyBillMenu({ bill, owner, sessionKey, month, timeZone, housing, co
       <MonthlyBillActions bill={bill} owner={owner} sessionKey={sessionKey} month={month} timeZone={timeZone} housing={housing} menuOpen={open} />
       {bill.homeManaged && bill.active ? (
         <Button variant="line" onClick={onEditContract}>계약 관리비 수정</Button>
-      ) : housing || bill.homeManaged ? null : contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid ? <span>납부 완료 · 수정 불가</span> : (
-        <MonthlyBillEditor owner={owner} sessionKey={sessionKey} month={month} timeZone={timeZone} bill={bill} menuOpen={open} />
-      )}
+      ) : !housing && !bill.homeManaged && <>
+        {contractBlocked ? <span>계약 기간 밖 · 수정 불가</span> : bill.paid && <span>납부 완료 · 수정 불가</span>}
+        {!bill.paid && (!contractBlocked || bill.monthlyOnly) &&
+          <MonthlyBillEditor owner={owner} sessionKey={sessionKey} month={month} timeZone={timeZone}
+            bill={bill} menuOpen={open} canEdit={!contractBlocked} />}
+      </>}
     </div>
   </details>
 }

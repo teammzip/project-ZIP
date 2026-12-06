@@ -78,6 +78,8 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
     '../breakdown': '../src/features/life/breakdown.ts',
     './CategoryBreakdown': '../src/features/life/components/CategoryBreakdown.tsx',
     '../ledgerSummary': '../src/features/life/ledgerSummary.ts',
+    '../monthlyPeriod': '../src/features/life/monthlyPeriod.ts',
+    '../useLedgerSheet': '../src/features/life/useLedgerSheet.ts',
     './LedgerLayout': '../src/features/life/components/LedgerLayout.tsx',
   }
   const track = (create) => (type, props, key) => {
@@ -90,6 +92,7 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
     if (name === 'react/jsx-runtime') return { ...jsxRuntime, jsx: track(jsxRuntime.jsx), jsxs: track(jsxRuntime.jsxs) }
     if (name === 'react-router-dom') return {
       Link: ({ to, children }) => React.createElement('a', { href: to }, children),
+      useLocation: () => ({ search: '', hash: '' }),
       useNavigate: () => (to) => navigations.push(to),
     }
     if (name === '@tanstack/react-query') return {
@@ -129,7 +132,7 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
     }
     return require(name)
   }
-  vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, window: { confirm: () => true }, require: load })
+  vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, URLSearchParams, window: { confirm: () => true }, require: load })
   return { html: () => renderToStaticMarkup(exports.ServerMoneyLog({ kind, incomeType })), options, buttons, navigations, submits, toasts, chosen }
 }
 
@@ -268,16 +271,16 @@ test('일반 수입을 등록하거나 삭제하면 그 달과 합계만 무효�
   }
 })
 
-test('첫 월급 등록은 고정 수입·합계·월급 설정을, 월급 삭제는 삭제 월·합계·월급 설정을 무효화한다', async () => {
+test('가계부 월급 등록·삭제는 해당 월 기록과 합계만 무효화한다', async () => {
   const { ledgerIncomeOptions, incomeSummaryOptions, ledgerSpendOptions, salarySettingsKey } = ledgerQueries()
   const row = { id: '42', date: '2026-11-01', cat: '월급', amount: 1200, memo: '', salaryManaged: true }
   const previousMonth = ledgerIncomeOptions('1', 'session', 'fixed', '2026-10', 'Asia/Seoul', true).queryKey
   const affected = [
     ledgerIncomeOptions('1', 'session', 'fixed', '2026-11', 'Asia/Seoul', true).queryKey,
     incomeSummaryOptions('1', 'session', 'Asia/Seoul', '2026-11', true).queryKey,
-    salarySettingsKey('1', 'session'),
   ]
   const unaffected = [
+    previousMonth, salarySettingsKey('1', 'session'),
     ledgerIncomeOptions('1', 'session', 'other', '2026-11', 'Asia/Seoul', true).queryKey,
     ledgerSpendOptions('1', 'session', '2026-11', 'Asia/Seoul', true).queryKey,
     salarySettingsKey('1', 'old-session'), salarySettingsKey('2', 'session'),
@@ -287,7 +290,7 @@ test('첫 월급 등록은 고정 수입·합계·월급 설정을, 월급 삭�
     const calls = []
     const mutate = async (...args) => { calls.push(args) }
     try {
-      for (const key of [previousMonth, ...affected, ...unaffected]) client.setQueryData(key, [])
+      for (const key of [...affected, ...unaffected]) client.setQueryData(key, [])
       const ui = view({ data: [row], isPending: false }, '1', 'income', {
         client, draft: { values: { date: row.date, amount: '1200' } }, category: '월급',
         ledgerApi: { saveLedger: mutate, deleteLedger: mutate },
@@ -297,7 +300,6 @@ test('첫 월급 등록은 고정 수입·합계·월급 설정을, 월급 삭�
       else await ui.submits[0]({ preventDefault() {} })
       assert.equal(calls.length, 1)
       for (const key of affected) assert.equal(client.getQueryState(key).isInvalidated, true)
-      assert.equal(client.getQueryState(previousMonth).isInvalidated, !remove)
       for (const key of unaffected) assert.equal(client.getQueryState(key).isInvalidated, false)
     } finally { client.clear() }
   }

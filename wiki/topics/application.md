@@ -218,7 +218,9 @@ flowchart LR
 
 ## 인증과 토큰 재발급
 
-성공 시 백엔드는 `/oauth/callback#token=<accessToken>`으로 리디렉션합니다. 프론트는 URL 프래그먼트에서 토큰을 읽고 주소에서 제거한 뒤, 그 토큰으로 `GET /api/auth/me`를 호출합니다. 기존 `?token=...` 주소에 들어오면 주소에서 토큰을 제거하며, 로그인에는 프래그먼트의 토큰만 사용합니다. 실패 메시지는 `?error=...`로 전달됩니다. [API 계약](../../frontend/API.md#소셜-로그인) · [콜백 페이지](../../frontend/src/pages/auth/OAuthCallbackPage.tsx) · [백엔드 리디렉션](../../backend/src/main/java/com/zip/backend/auth/OAuthLoginHandler.java)
+Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JWT를 검증합니다. 보호 API를 요청할 때 MySQL의 활성 세션과 회원 상태를 확인하고, 회원 역할로 관리자 API 접근을 제한합니다. 비밀번호는 BCrypt로 해시합니다. 프론트 로그인 상태는 Zustand로 관리하며 액세스 토큰을 로그인 유지 선택에 따라 `localStorage` 또는 `sessionStorage`에 보관합니다. [Spring Security 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) · [JWT 발급](../../backend/src/main/java/com/zip/backend/auth/TokenService.java) · [프론트 인증 상태](../../frontend/src/features/auth/store/authStore.ts)
+
+소셜 로그인 성공 시 백엔드는 `/oauth/callback#token=<accessToken>`으로 리디렉션합니다. 프론트는 URL 프래그먼트에서 토큰을 읽고 주소에서 제거한 뒤, 그 토큰으로 `GET /api/auth/me`를 호출합니다. 기존 `?token=...` 주소에 들어오면 주소에서 토큰을 제거하며, 로그인에는 프래그먼트의 토큰만 사용합니다. 실패 메시지는 `?error=...`로 전달됩니다. [API 계약](../../frontend/API.md#소셜-로그인) · [콜백 페이지](../../frontend/src/pages/auth/OAuthCallbackPage.tsx) · [백엔드 리디렉션](../../backend/src/main/java/com/zip/backend/auth/OAuthLoginHandler.java)
 
 약관 동의가 필요한 소셜 회원의 `/welcome` 화면은 회원가입·계정 찾기와 같은 `AccountLayout`을 사용합니다. 다른 계정으로 시작하려면 이 화면에서 로그아웃할 수 있습니다. [PR #153](https://github.com/teammzip/project-ZIP/pull/153) · [라우터](../../frontend/src/app/router.tsx) · [계정 화면 레이아웃](../../frontend/src/components/layout/AccountLayout.tsx)
 
@@ -241,6 +243,8 @@ flowchart LR
 ## 서버 데이터와 브라우저 저장
 
 서버 모드에서 서버가 관리하는 기록은 API 응답을 기준으로 표시합니다. 설정의 ‘내가 쓴 글’은 [본인 게시글 수](community-operations.md#본인-게시글-수)를 참고하세요.
+
+프론트 API 조회는 TanStack Query의 브라우저 메모리 캐시를 사용합니다. 앱의 기본 `staleTime`은 30초이며, 조회별로 조정합니다. 백엔드에서는 기능별 프로세스 메모리 캐시를 사용합니다. 카카오 장소 검색은 [장소 검색과 저장 리스트](map-place-ids.md#장소-검색과-저장-리스트), 커뮤니티 추천 검색어는 [동네 글과 조회 집계](community-operations.md#동네-글과-조회-집계)를 참고하세요. 2026-12-05 `cb331d1` 기준 앱 의존성·설정에서 Redis나 Caffeine은 확인되지 않았습니다. [QueryClient 설정](../../frontend/src/lib/queryClient.ts) · [백엔드 의존성](../../backend/build.gradle)
 
 2026-11-28 적용. 홈 지출 위젯과 가계부 기타 지출 화면의 `/api/ledger/spend`는 `['ledger', 회원 ID, 세션, 'spend', 월, 시간대]`와 조회 옵션을 공유합니다. 동시에 조회하면 같은 요청을 공유하며, 화면 이동 후에도 캐시가 남습니다. 앱 기본값인 최신 상태 30초와 미사용 캐시 보관 5분을 사용하며, 화면을 열어 둔 동안 60초마다 재조회합니다. [기타 지출 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts) · [홈 지출](../../frontend/src/features/life/components/HomeWidgets.tsx#L187) · [가계부 조회](../../frontend/src/features/life/components/ServerMoneyLog.tsx#L38) · [앱 조회 기본값](../../frontend/src/lib/queryClient.ts)
 
@@ -311,7 +315,7 @@ flowchart LR
 
 화면 코드에서 오류가 나면 최상위 경로의 `errorElement`가 앱 전체의 빈 화면 대신 [오류 화면](../../frontend/src/pages/RouteErrorPage.tsx)을 보여 줍니다(2026-11-25). 화면 파일은 주소에 처음 갈 때 받으므로, 새 버전 배포 뒤 옛 화면을 열어 둔 사용자는 사라진 파일을 받지 못할 수 있습니다. 이 오류는 [옛 파일 판별](../../frontend/src/lib/staleChunk.ts)이 브라우저별 문구로 알아보고, 이 탭에서 10초 안에 다시 하지 않았을 때만 한 번 자동 새로고침합니다. 그 밖의 오류는 새로고침 · 홈으로 가기를 안내하고 개발자 도구에 원인을 남깁니다. [라우터](../../frontend/src/app/router.tsx) · [검증](../../frontend/tests/route-error.test.mjs)
 
-모바일(900px 이하)의 ☰ 전체 메뉴는 PC 사이드바 항목(홈 · AI · 동네 · 커뮤니티 · 마이페이지)에 알림 · 공지사항을 더한 칸입니다. 2026-11-28부터 동작이 두 가지 바뀌었습니다.
+모바일(900px 이하)의 ☰ 전체 메뉴에는 홈·AI·동네·커뮤니티·마이페이지와 알림·공지사항이 있습니다. 수입 기록 바로가기는 [AI의 전체 주제](fixed-expenses.md#고정-수입-문서-가져오기)에서 열 수 있습니다. 메뉴 칸 표시와 닫기에는 2026-11-28부터 아래 기준을 적용합니다.
 - **파란 칸은 하나만:** 지금 있는 화면에 맞는 칸 하나만 파랗게 표시합니다. 주소가 겹치면 더 구체적인 칸을 고릅니다. 예를 들어 `/my/noti`에서는 알림만 켜지고 마이페이지는 꺼집니다. 다른 `/my/*` 화면에서는 마이페이지가 켜집니다.
 - **누르면 항상 닫힘:** 칸을 누르면 메뉴가 닫힙니다. 지금 있는 화면의 칸을 눌러도 닫혀서 그 화면이 바로 보입니다.
 
@@ -321,4 +325,4 @@ flowchart LR
 
 2026-12-03 확인: 같은 날 알림 종류별 받기로 [알림 생성 서비스](../../backend/src/main/java/com/zip/backend/notification/NotificationService.java) · 일정 · 월세 알림 · 공지 일괄 알림이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 종류 스위치를 함께 확인합니다([알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)). 월급 등록 규칙은 같은 날 바꿨다가 PR #189 동작으로 되돌렸습니다([월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 화면은 내 정보에 종류별 스위치 · `?sheet=home`, 가계부 월급 · 월세 줄 아래 수정 링크, "이번 달 남은 일정" 숫자 기준을 바꿨습니다. 응답 DTO · 레이어 구조 · 공통 오류 처리 방식은 그대로입니다.
 
-2026-12-05: 가계부 월급 줄도 `PUT /api/ledger/income/{id}`로 그 달 금액 · 메모를 고칠 수 있습니다(날짜가 다르면 `400`, 분류 변경은 `409`, 가장 최근 월급 줄이면 수입 정보 금액도 같이 바뀜). 화면은 [가계부 수입](../../frontend/src/features/life/components/ServerMoneyLog.tsx) 기록 설정 메뉴의 "수정". [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
+가계부의 월급 기록 설정 메뉴에서 **수정**을 누르면 `PUT /api/ledger/income/{id}`로 해당 월의 금액과 메모를 바꿉니다. [월별 직접 입력 규칙](fixed-expenses.md#가계부의-월별-직접-입력)

@@ -7,6 +7,12 @@ CREATE TABLE incomes (
  category_id BIGINT NOT NULL REFERENCES ledger_categories(id), amount BIGINT NOT NULL,
  income_date DATE NOT NULL, memo VARCHAR(100), income_type VARCHAR(10) DEFAULT 'OTHER' NOT NULL
 );
+CREATE TABLE income_document_imports (
+ user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ file_hash CHAR(64) NOT NULL,
+ income_id BIGINT NOT NULL UNIQUE REFERENCES incomes(id) ON DELETE CASCADE,
+ PRIMARY KEY (user_id, file_hash)
+);
 CREATE TABLE expenses (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id),
  category_id BIGINT NOT NULL REFERENCES ledger_categories(id), amount BIGINT NOT NULL,

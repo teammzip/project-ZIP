@@ -7,16 +7,21 @@ import com.zip.backend.bills.BillInput;
 import com.zip.backend.bills.BillRepository;
 import com.zip.backend.bills.BillService;
 import com.zip.backend.common.ApiException;
+import com.zip.backend.ledger.LedgerService;
 import com.zip.backend.memo.MemoService;
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,10 +29,15 @@ import tools.jackson.databind.json.JsonMapper;
 public class DocumentImportService {
     private static final Map<String, String> BILL_NAMES = Map.of(
         "ELECTRICITY", "전기요금", "GAS", "가스요금", "WATER", "수도요금", "MANAGEMENT", "관리비");
+    private static final Set<String> INCOME_KINDS = Set.of("SALARY", "INTEREST", "PENSION", "RENT", "OTHER", "UNKNOWN");
 
     public record BillPreview(String draftId, String kind, Long amount, String dueDate, String issuer, String billingMonth) {}
     public record ReportPreview(String draftId, String text) {}
+    public sealed interface IncomeReadResult permits IncomePreview, RegisteredIncomeDocument {}
+    public record IncomePreview(String draftId, String kind, Long amount, String receivedDate) implements IncomeReadResult {}
+    public record RegisteredIncomeDocument(String id, String registeredMonth) implements IncomeReadResult {}
     public record BillConfirmation(String month, String kind, String name, JsonNode amount, String dueDate) {}
+    public record IncomeConfirmation(String cat, JsonNode amount, String receivedDate) {}
     public record ReportConfirmation(String title, String body) {}
 
     private final GeminiClient gemini;
@@ -36,12 +46,13 @@ public class DocumentImportService {
     private final BillService bills;
     private final BillRepository billRepository;
     private final MemoService memos;
+    private final LedgerService ledger;
     private final DocumentImportDrafts drafts;
     private final Clock clock;
     private final JsonMapper json;
 
     public DocumentImportService(GeminiClient gemini, OcrSpaceClient ocr, AiService ai, BillService bills,
-                                 BillRepository billRepository, MemoService memos, DocumentImportDrafts drafts,
+                                 BillRepository billRepository, MemoService memos, LedgerService ledger, DocumentImportDrafts drafts,
                                  Clock clock, JsonMapper json) {
         this.gemini = gemini;
         this.ocr = ocr;
@@ -49,6 +60,7 @@ public class DocumentImportService {
         this.bills = bills;
         this.billRepository = billRepository;
         this.memos = memos;
+        this.ledger = ledger;
         this.drafts = drafts;
         this.clock = clock;
         this.json = json;
@@ -96,13 +108,54 @@ public class DocumentImportService {
 
     public ReportPreview readReport(long user, long session, DocumentPhoto photo) {
         if (!ocr.enabled()) throw new ApiException(503, "수기 신고서 OCR이 아직 연결되지 않았어요.", "OCR_DISABLED");
-        String text = useAnalysis(user, () -> {
+        return useAnalysis(user, () -> {
             String recognized = ocr.read(photo);
-            if (recognized.isBlank()) throw new ApiException(422, "읽을 수 있는 글자가 없어요. 초점이 맞고 그림자가 없는 사진으로 다시 시도해 주세요.");
-            return recognized;
+            if (recognized.isBlank()) throw new ApiException(422, "읽을 수 있는 글자가 없어요. 사진의 방향과 초점을 확인한 뒤 다시 시도해 주세요.");
+            String id = drafts.create(user, session, DocumentImportDrafts.Kind.REPORT, null, null, null);
+            return new ReportPreview(id, recognized);
         });
-        String id = drafts.create(user, session, DocumentImportDrafts.Kind.REPORT, null, null, null);
-        return new ReportPreview(id, text);
+    }
+
+    public IncomeReadResult readIncome(long user, long session, String timeZone, DocumentPhoto file) {
+        LocalDate today;
+        try { today = LocalDate.now(clock.withZone(ZoneId.of(timeZone))); }
+        catch (DateTimeException error) { throw new ApiException(400, "시간대를 확인해 주세요."); }
+        String hash = file.sha256();
+        var registered = drafts.registeredIncome(user, hash);
+        if (registered != null) return new RegisteredIncomeDocument(registered.id(), registered.month());
+        if (!gemini.enabled()) throw new ApiException(503, "수입 문서 인식이 아직 연결되지 않았어요. 직접 기록을 이용해 주세요.", "AI_DISABLED");
+        return useAnalysis(user, () -> {
+            var root = readIncomeJson(file);
+            String kind = root.path("kind").asText("");
+            if ("UNSUPPORTED".equals(kind)) throw new ApiException(422, "실제로 지급된 원화 수입 한 건이 담긴 문서를 올려 주세요.");
+            if (!INCOME_KINDS.contains(kind)) throw incomeRecognitionFailed();
+            var rawAmount = root.path("amount");
+            Long amount = rawAmount.isIntegralNumber() && rawAmount.canConvertToLong()
+                && rawAmount.longValue() > 0 && rawAmount.longValue() <= 999999999 ? rawAmount.longValue() : null;
+            LocalDate date = validField(() -> BillInput.dueDate(root.path("receivedDate").asText("")));
+            String draftId = drafts.create(user, session, DocumentImportDrafts.Kind.INCOME, timeZone, hash, null);
+            return new IncomePreview(draftId, kind, amount, date != null && !date.isAfter(today) ? date.toString() : null);
+        });
+    }
+
+    private JsonNode readIncomeJson(DocumentPhoto file) {
+        try {
+            var root = json.readTree(gemini.fixedIncomeDocument(file.bytes(), file.mime()));
+            if (root != null && root.isObject() && root.path("kind").isString()) return root;
+        } catch (RuntimeException error) {
+            if (error instanceof RestClientResponseException response && response.getStatusCode().value() == 429) {
+                throw new ApiException(503, "AI 사용 한도에 도달했어요. 잠시 뒤 다시 시도하거나 직접 기록해 주세요.", "AI_QUOTA");
+            }
+        }
+        throw incomeRecognitionFailed();
+    }
+
+    private static ApiException incomeRecognitionFailed() {
+        return new ApiException(502, "수입 문서를 읽지 못했어요. 잠시 후 다시 시도해 주세요.", "AI_FAILED");
+    }
+
+    private static ApiException duplicateIncomeFile() {
+        return new ApiException(409, "이미 등록한 파일이에요. 고정 수입 내역을 확인해 주세요.");
     }
 
     private <T> T useAnalysis(long user, Supplier<T> action) {
@@ -115,6 +168,34 @@ public class DocumentImportService {
     private static <T> T validField(Supplier<T> field) {
         try { return field.get(); }
         catch (ApiException error) { return null; }
+    }
+
+    @Transactional
+    public DocumentImportDrafts.Saved registerIncome(long user, long session, UUID id, IncomeConfirmation input) {
+        var amount = input.amount();
+        return registerIncome(user, session, id, input.cat(),
+            amount != null && amount.isIntegralNumber() ? amount.numberValue() : null, input.receivedDate(), true);
+    }
+
+    @Transactional
+    public void registerOnboardingSalary(long user, long session, UUID id, Object amount, String receivedDate) {
+        registerIncome(user, session, id, "월급", amount, receivedDate, false);
+    }
+
+    private DocumentImportDrafts.Saved registerIncome(long user, long session, UUID id, String cat, Object amount, String receivedDate, boolean replay) {
+        var draft = drafts.lock(user, session, id, DocumentImportDrafts.Kind.INCOME);
+        String existingId = drafts.registeredIncomeId(user, draft.photoHash());
+        if (draft.saved() != null) {
+            if (!replay && existingId != null) throw duplicateIncomeFile();
+            if (draft.saved().id().equals(existingId)) return draft.saved();
+            throw new ApiException(410, "이 인식 결과로 등록한 수입이 삭제됐어요. 파일을 다시 읽어 주세요.");
+        }
+        if (existingId != null) throw duplicateIncomeFile();
+        long incomeId = ledger.importFixedIncome(user, session, draft.timeZone(), amount, receivedDate, cat);
+        drafts.recordIncomeFile(user, draft.photoHash(), incomeId);
+        var saved = new DocumentImportDrafts.Saved(Long.toString(incomeId), YearMonth.from(LocalDate.parse(receivedDate)).toString());
+        drafts.complete(id, saved);
+        return saved;
     }
 
     @Transactional

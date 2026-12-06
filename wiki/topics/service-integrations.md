@@ -20,6 +20,10 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 서버 모드의 약관 화면은 공개 `GET /api/terms`에서 현재 문서를 읽습니다. 아직 응답을 받지 못했거나 서버 이용이 어려우면 화면에 포함된 문구를 표시합니다. [약관 조회](../../frontend/src/features/legal/api.ts) · [약관 API](../../backend/src/main/java/com/zip/backend/legal/TermsController.java)
 
+## 데이터 초기화와 AI 대화 삭제
+
+2026-12-06부터 내 정보의 데이터 초기화 확인 창은 서버에 저장한 AI 대화도 모든 기기에서 삭제된다고 안내합니다. 서버 모드에서는 `DELETE /api/ai/conversations`가 성공한 뒤 이 기기의 기록을 초기화합니다. 요청이 실패하면 기기 기록을 보존하고 같은 창에서 다시 시도할 수 있습니다. 모의 모드에서는 서버 호출 없이 이 기기의 기록을 초기화합니다. [설정 화면](../../frontend/src/pages/my/SettingsPage.tsx) · [AI 대화 API](../../frontend/src/features/ai/api.ts) · [브라우저 검증](../../frontend/e2e/settings-notifications.spec.ts)
+
 ## AI 대화 응답 DTO
 
 2026-11-29에 대화 목록은 `AiConversationResponse`로, 메시지 목록과 질문·답변 저장 결과는 `AiMessageResponse`로 타입화했습니다. 목록의 ID와 수정 시각은 문자열이며, 값이 없는 `title`과 `topic`은 각각 `null`로 보냅니다. `entryPoint`도 목록에 포함됩니다. [대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
@@ -66,7 +70,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 미리보기용 4개 추출값은 기존 `input_json` 형식으로 검증·저장합니다. 등록 결정은 초안과 세션의 소유자를 확인한 트랜잭션 안에서 등록 또는 취소를 처리합니다. [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [계약 검증](project-status.md#검증된-부분)
 
-2026-12-05 실제 MySQL 서버에서 AI 대화의 "가계부에 등록" · "등록 안 함"이 모두 500("서버에서 문제가 생겼어요")으로 끝나던 문제를 고쳤습니다. 등록 결정이 초안의 만료 시각을 `queryForList` 결과에서 `(Timestamp)`로 바꿨는데, MySQL 드라이버(Connector/J)는 `DATETIME`을 `LocalDateTime`으로 돌려줘서 형 변환 오류가 났습니다(H2 테스트는 `Timestamp`라 드러나지 않음). 이제 저장할 때와 같은 변환(`Timestamp`)으로 만료 시각만 다시 읽습니다. 납부 기한이 오늘보다 앞인 고지서는 등록 대신 400 "납부 기한은 해당 시간대의 오늘 이후로 입력해 주세요."로 안내합니다(기존 규칙). 검증: MySQL 8 `billPhotoDecisionReadsDraftExpiryOnMySql`(만료 전 등록 400 · 등록 안 함 200 · 만료 뒤 410). [등록 결정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+2026-12-05 실제 MySQL 서버에서 AI 대화의 "가계부에 등록" · "등록 안 함"이 모두 500("서버에서 문제가 생겼어요")으로 끝나던 문제를 고쳤습니다. 등록 결정이 초안의 만료 시각을 `queryForList` 결과에서 `(Timestamp)`로 바꿨는데, MySQL 드라이버(Connector/J)는 `DATETIME`을 `LocalDateTime`으로 돌려줘서 형 변환 오류가 났습니다(H2 테스트는 `Timestamp`라 드러나지 않음). 이제 저장할 때와 같은 변환(`Timestamp`)으로 만료 시각만 다시 읽습니다. 등록은 [월별 고지서 등록 규칙](fixed-expenses.md#가계부에서-고지서-등록)을 따릅니다. MySQL 회귀 테스트는 만료 전 등록·취소와 만료 뒤 410을 확인합니다. [등록 결정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 고지서가 등록된 뒤 사용자가 납부하거나 해지하는 동작은 [월별 고정 지출의 전용 요청](fixed-expenses.md#납부해지-요청-dto)으로 처리합니다.
 
@@ -80,13 +84,17 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 수기 신고서를 수정하면 같은 메모 ID의 내용이 바뀌며 다음 메모 동기화에서 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
-서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. AI 수기 신고서는 OCR.space의 `POST /parse/image`에 1MB 이하 JPG·PNG 한 장과 `OCREngine=3`을 보내 `ParsedResults[].ParsedText`를 읽습니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 미리보기에는 원본을 표시합니다. API 키는 서버의 `OCR_SPACE_API_KEY`로 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. OCR.space 호출 제한과 실패, 빈 인식 결과는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요청·응답](https://ocr.space/ocrapi)
+서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. AI 수기 신고서는 OCR.space의 `POST /parse/image`에 1MB 이하 JPG·PNG 한 장과 `OCREngine=3`, `isTable=true`, `detectOrientation=true`를 보내 표 인식과 자동 회전을 요청하고 `ParsedResults[].ParsedText`를 읽습니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 사용자가 사진을 회전하면 해당 방향으로 전송합니다. API 키는 서버의 `OCR_SPACE_API_KEY`로 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. OCR.space 호출 제한과 실패, 빈 인식 결과, 초안 저장 실패는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요청·응답](https://ocr.space/ocrapi) · [표 인식 방식](https://ocr.space/tablerecognition)
 
 문서 확인 요청은 30분 동안 회원·문서 종류에 속한 초안으로 승인합니다. 이미지와 OCR 본문은 ZIP의 임시 테이블에 저장하지 않습니다. 테이블에는 만료 시각, 고지서 중복 검사 해시와 시간대, 저장 결과 식별자를 남깁니다. 만료 행은 해당 회원이 다시 문서를 읽을 때 정리되며 회원 삭제 시 연관 행도 삭제됩니다. 확인한 본문은 고지서에 연결된 메모로 저장하며 가계부 고지서 행에 일부를 반영합니다. Gemini 대화 기록에는 본문을 추가하지 않습니다. OCR.space는 사진과 인식 결과를 처리 후 삭제하며 서버의 API 접근 IP 로그를 한 달간 보관한다고 안내합니다. [초안 저장](../../backend/src/main/java/com/zip/backend/documents/DocumentImportDrafts.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안) · [처리방침 동기화](../../db/flyway/V8__ocr_space_privacy.sql) · [공급자 처리방침](https://ocr.space/privacypolicy)
 
 2026-11-29 기존 Google Cloud 환경을 점검했을 때 로컬 기본 인증은 완료됐고 조회한 프로젝트는 Document AI API가 비활성이고 Cloud Billing에 연결되어 있지 않았습니다. 후속 요청으로 수기 신고서 제공자를 OCR.space로 변경했습니다. [Google Cloud 설정 점검 기록](../log.md#2026-11-29-record--document-ai-로컬-인증과-프로젝트-확인) · [서버 설정과 실제 API 점검 방법](../../backend/README.md#수기-신고서-ocr-연결) · [OCR 요청 및 실제 API 테스트](../../backend/src/test/java/com/zip/backend/documents/OcrSpaceClientTests.java)
 
 가계부 가져오기와 AI 대화의 고지서 확정은 직접 등록과 같은 월별 등록 서비스를 사용합니다. 관리비는 선택한 등록 월의 기록으로 중복 확인하며, 중복으로 거부된 경우에는 청구와 등록 결과를 저장하지 않습니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록) · [문서 확정 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [AI 확정 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+
+### 수입 증빙 인식
+
+급여명세서 등 실제 수입 한 건의 PDF·JPG·PNG를 **수입 문서 읽기**를 눌렀을 때만 Google Gemini로 보냅니다. 한 파일의 서버 전송 한도는 2MB이며 큰 사진은 브라우저에서 줄입니다. Gemini는 분류와 실제 수령액·수령일을 반환합니다. 실제 수입이 없는 문서, 외화, 연간 합계나 여러 수령 건을 담은 문서는 거절하도록 요청합니다. AI 대화와 회원별 일일 한도를 공유하며 인식 또는 초안 저장 실패 시 차감을 되돌립니다. 원본과 문서 전문은 ZIP 저장소나 AI 대화 이력에 남기지 않습니다. 미리보기는 30분 유효하고 성공한 파일의 해시를 회원·수입 기록과 연결합니다. [이미 등록한 파일](fixed-expenses.md#고정-수입-문서-가져오기)은 Gemini 전송과 사용량 차감 전에 확인합니다. 지급 증빙은 민감정보를 가려 올리도록 안내하며, [V13](../../db/flyway/V13__income_document_imports.sql)과 [프론트 처리방침](../../frontend/src/features/legal/content.ts)에 외부 전송 항목을 반영했습니다. [인식 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
 
 ### 사진 등록 재시도
 
@@ -104,15 +112,23 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 2026-11-29 `b6c0a31`에서 군포시가 공개한 상·하수도 요금 견본의 납부 영역을 잘라 수용가·납부 식별정보를 가린 뒤 같은 두 API로 보냈습니다. 실제 Gemini 응답에서 총납부액 `25,700원`과 납부기한 `2023-07-31`이 모두 일치했습니다. 가계부는 수도(`WATER`), 발행처 `군포시`, 청구 연월 `2023-07`도 반환했습니다. 인쇄된 과거 기한은 판독값과 대조하고, 등록 시에는 테스트용 미래 기한으로 수정해 H2의 미납 지출을 확인했습니다. AI 대화 미리보기는 취소했습니다. [군포시 제공 견본을 실은 보도](https://news.nate.com/view/20230802n26401) · [가계부 등록](fixed-expenses.md#가계부에서-고지서-등록)
 
-고지서 가져오기의 Gemini 요청 스키마와 가계부 등록은 최종 납부액을 한 금액으로 처리합니다. 같은 군포시 이미지로 OCR.space Engine 3을 직접 호출한 결과, 상수도 `18,200원`, 정액요금 `2,400원`, 하수도 `0원`, 지하수 `0원`, 물이용부담금 `5,100원`에 해당하는 이름과 숫자를 읽었습니다. 표의 이름 열과 금액 열은 텍스트에서 서로 다른 구간에 나왔고, 상단의 군포시를 `공주시`로 잘못 읽은 곳도 있었습니다. ZIP의 수기 신고서 경로는 OCR 결과를 편집 가능한 본문으로 반환합니다. 요금 명세를 가계부에 구조화하려면 요금명과 금액을 연결하는 해석과 확인 단계가 필요합니다. [Gemini 고지서 스키마](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [문서 미리보기와 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+고지서 가져오기의 Gemini 요청 스키마와 가계부 등록은 최종 납부액을 한 금액으로 처리합니다. 표 인식 옵션을 적용하기 전 같은 군포시 이미지로 OCR.space Engine 3을 직접 호출한 결과, 상수도 `18,200원`, 정액요금 `2,400원`, 하수도 `0원`, 지하수 `0원`, 물이용부담금 `5,100원`에 해당하는 이름과 숫자를 읽었습니다. 표의 이름 열과 금액 열은 텍스트에서 서로 다른 구간에 나왔고, 상단의 군포시를 `공주시`로 잘못 읽은 곳도 있었습니다. 현재 수기 신고서에서는 [원본을 대조하고 항목을 선택](ledger-memos.md#수기-신고서-초안)해 고지서의 일반 메모로 저장합니다. [Gemini 고지서 스키마](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [문서 미리보기와 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
 
 ### 수기 신고서 OCR.space 검증
 
-AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 생성하는 단계입니다. OCR.space에 사진을 보내는 동작은 AI의 별도 수기 신고서 화면에서 등록된 고지서를 선택하고 사진을 올린 뒤 **글자 읽기**를 눌러 실행합니다. 편집 단위는 메모 제목과 본문입니다. 가계부에서 고지서를 삭제하면 [신고서 캐시도 해당 월을 기준으로 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+2026-12-06 로컬 `zip_test`에서 **글자 읽기**의 일반 서버 오류를 조사했습니다. OCR.space는 합성 이미지를 읽었고, `POST /api/documents/reports/preview`가 인식 후 초안을 만들 때 사용하는 `document_import_drafts` 테이블은 로컬 MySQL에 없었습니다(`42S02`, `1146`). 백업 후 Flyway 기준을 V4로 기록하고 V5를 적용했습니다. 이후 기존 설정을 보존하며 [V12까지 실제 스키마와 이력을 맞췄습니다](database.md#수기-신고서-v5-이후-로컬-flyway-이력-정리). [초안 마이그레이션](../../db/flyway/V5__document_import_drafts.sql)
 
-등록이 성공하면 AI 대화는 **고정 지출에서 확인**, 가계부 가져오기는 미납 등록 안내를 표시하며 두 경로에서 [수기 신고서 작성 여부](ledger-memos.md#수기-신고서-초안)를 묻습니다. AI 대화는 등록 응답의 `reply.card.data.bill`에서 월과 고지서 ID를 가져옵니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [AI 고지서 클라이언트 응답](../../frontend/src/features/ai/api.ts) · [가계부 등록 완료 화면](../../frontend/src/features/documents/BillDocumentImport.tsx)
+같은 날짜에 로컬 `localhost:3000`의 `502 Bad Gateway` 신고를 별도로 조사했습니다. Vite의 `/api` 프록시를 연결할 수 없는 백엔드 주소로 지정한 격리 재현에서 `502`, `text/plain`, 빈 본문, 터미널의 `ECONNREFUSED`를 확인했습니다. 백엔드가 OCR 처리에 실패했을 때는 `502` JSON에 `code: OCR_FAILED`를 담고, OCR.space의 HTTP `429`는 `429 OCR_LIMIT`로 전달합니다. 실제 요청의 응답 본문과 같은 시각의 Vite `http proxy error` 로그로 두 경로를 구분합니다. 신고 시점 로그는 확인하지 못했으며, 점검 중 3000번과 8080번은 모두 인증 없는 요청에 같은 Spring `401` JSON을 반환했습니다. 합성 이미지의 OCR.space 직접 호출은 성공했고, 별도 Java 실호출에서는 공급자 `429`를 확인했습니다. [Vite 프록시 설정](../../frontend/vite.config.ts) · [OCR 오류 처리](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [오류 응답 형식](../../backend/src/main/java/com/zip/backend/common/ApiExceptionHandler.java)
 
-**고정 지출에서 확인**으로 이동하면 가계부의 [월별 고정 지출 재조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)를 사용합니다. 수기 신고서는 [읽기 전용 고지서 목록](ledger-memos.md#가계부-기록과-회원별-분류)을 읽습니다.
+격리 H2에서 초안 테이블 누락으로 `500`과 일일 횟수 차감을 재현했습니다. OCR 결과와 초안 ID가 모두 준비될 때 인식이 성공한 것으로 처리하도록 바꾼 뒤, 저장 실패 시 횟수 복구와 테이블 복원 후 같은 사진 재시도를 확인했습니다. 실제 OCR.space 합성 JPEG 호출을 포함해 관련 테스트 15개가 통과했습니다. 복구한 로컬 MySQL에서 신고서 초안을 삽입하고 다시 읽은 뒤 트랜잭션을 롤백해 검증 행이 남지 않은 것을 확인했습니다. [미리보기 회귀 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java) · [실제 OCR 호출 테스트](../../backend/src/test/java/com/zip/backend/documents/OcrSpaceClientTests.java)
+
+V5의 만료 열은 `DATETIME`입니다. 격리 MySQL에서 수입 문서 인식 직후 확정 요청이 `410`을 반환하는 문제를 확인했습니다. 만료 시각을 기록하거나 지난 초안을 정리할 때 JDBC 타입을 명시해 `setTimestamp`와 `getTimestamp`가 같은 시간대 변환을 사용하도록 수정했습니다. 고지서와 수기 신고서도 같은 초안 저장소를 사용합니다. [초안 만료 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportDrafts.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [MySQL Connector/J 시간대 변환](https://dev.mysql.com/doc/connector-j/en/connector-j-time-instants.html)
+
+AI 대화의 고지서 등록은 Gemini 인식값으로 고정 지출을 만듭니다. 현재 대화가 있으면 같은 대화방에 사진 인식과 등록 결과를 저장합니다. 신고서 사진은 [작성 여부 선택](ledger-memos.md#수기-신고서-초안) 후 **글자 읽기**를 눌렀을 때 OCR.space로 전송합니다. 회원이 확인하고 체크한 인식 항목을 고지서 메모에 저장합니다. 가계부에서 고지서를 삭제하면 [신고서 캐시도 해당 월을 기준으로 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+
+AI 대화는 등록 응답 또는 저장된 메시지 카드의 `data.bill`에서 고지서 ID와 등록 월을 읽습니다. 등록 월이 없는 이전 카드에서는 고정 지출 링크를 제공합니다. 사진과 인식 결과는 대화 메시지에 넣지 않습니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [대화 카드 복원](../../frontend/src/features/ai/api.ts)
+
+**고정 지출에서 확인**으로 이동하면 가계부의 [월별 고정 지출 재조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)를 사용합니다. 대화 안의 신고서 편집기는 해당 고지서의 메모를 직접 조회합니다. 도구 모음에서 신고서를 열어 고지서를 고르면 [읽기 전용 고지서 목록](ledger-memos.md#가계부-기록과-회원별-분류)을 사용합니다.
 
 2026-11-29 `b6c0a31` 기준 로컬 작업 트리에서 실제 OCR.space Engine 3을 ZIP의 신고서 미리보기 API로 호출했습니다. 손글씨 획으로 만든 합성 양식과 이를 작게 줄이고 기울인 JPEG 모두 `가스`, `48,570`, `2026-11-29`를 반환했습니다. 인식 본문을 확인하고 저장한 뒤 다시 수정했을 때, 임시 H2의 월별 고정 지출과 메모 목록에서 같은 메모 ID와 수정 내용을 확인했습니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안)
 
@@ -123,6 +139,14 @@ AI 대화의 고지서 등록 확정은 Gemini 인식값으로 고정 지출을 
 2026-11-29 재확인. Google Cloud Document AI는 사용량과 관계없이 프로젝트에 Cloud Billing 연결이 필요합니다. Enterprise Document OCR 가격표는 처음 1,000페이지를 무료로 표시합니다. [Document AI 설정 요건](https://docs.cloud.google.com/document-ai/docs/setup) · [Enterprise Document OCR 가격표](https://cloud.google.com/products/document-ai/pricing)
 
 OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에서 Engine 3의 월 한도는 1,000회이며 업로드 크기는 파일당 1MB입니다. 제공자 비교 때 공개 데모 키로 개인정보가 없는 합성 PNG를 `POST /parse/image`에 보내 인쇄 제목과 손으로 그린 `가스`를 확인했습니다. 금액과 날짜를 추가한 두 번째 견본 호출은 공유 데모 키 한도(`HTTP 429`, `E584`)에 걸렸습니다. [OCR.space 무료 API](https://ocr.space/ocrapi) · [한국어 필기 지원](https://ocr.space/blog/free-handwriting-ocr/)
+
+### 한국어 고지서의 OCR 대안
+
+2026-12-06 공식 문서를 비교했습니다. 공과금 고지서는 한국어 인쇄체·필기와 함께 청구 항목에 올바른 금액이 연결되는지가 중요합니다. Azure Document Intelligence `prebuilt-layout`은 한국어 필기와 표 셀의 행·열을 지원합니다. F0는 월 500페이지, 파일당 4MB와 분석 2페이지로 제한되며 Azure 구독이 필요합니다. 일반 신규 계정 등록에는 카드가 필요합니다. [Azure 요금](https://azure.microsoft.com/en-us/pricing/details/document-intelligence/) · [필기 언어](https://learn.microsoft.com/en-sg/azure/ai-services/document-intelligence/language-support/ocr?view=doc-intel-4.0.0) · [표 구조](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/prebuilt/layout?view=doc-intel-4.0.0#tables) · [서비스 제한](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/service-limits?view=doc-intel-4.0.0) · [가입 조건](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account)
+
+Google Cloud Vision `DOCUMENT_TEXT_DETECTION`은 한국어 필기를 지원하고 월 처음 1,000단위가 무료입니다. Cloud Billing 연결이 필요하며, 응답의 텍스트 위치를 사용해 고지서 항목과 금액을 묶어야 합니다. [요금](https://cloud.google.com/vision/pricing) · [한국어 지원](https://docs.cloud.google.com/vision/docs/languages#handwriting-scripts) · [연결과 응답](https://docs.cloud.google.com/vision/docs/handwriting)
+
+PaddleOCR-VL은 한국어와 표를 지원하고, 공식 호스팅 API는 Baidu AI Studio 액세스 토큰이 필요합니다. 2026-09-08 중국어 한도 문서는 사용자·모델별 하루 20,000페이지, 2026-02-10 영문 문서는 3,000페이지로 안내하므로 적용 한도는 실제 계정에서 다시 확인해야 합니다. 자체 배포는 PaddleOCR 한국어 PP-OCRv5 모델과 PP-StructureV3를 조합할 수 있고, 호출 과금 없이 자체 연산 자원으로 처리합니다. 실제 ZIP 고지서 정확도와 호스팅 API의 국내 계정 발급 조건은 실측하지 않았습니다. [PaddleOCR-VL 언어와 표](https://www.paddleocr.ai/main/en/version3.x/algorithm/PaddleOCR-VL/PaddleOCR-VL.html) · [API 인증](https://www.paddleocr.ai/latest/en/version3.x/inference_deployment/serving/paddleocr_official_api/overview.html) · [최신 중국어 한도](https://ai.baidu.com/ai-doc/AISTUDIO/Xmjclapam) · [영문 한도](https://ai.baidu.com/ai-doc/AISTUDIO/pmjcld5qm) · [자체 실행 한국어 모델](https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html) · [자체 실행 표 인식](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)
 
 ### AI 화면에서 수기 신고서 등록·수정 검토
 

@@ -567,6 +567,12 @@
   border-bottom: 1px solid #f0f2f6;
 }
 
+.item[aria-current='true'] {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--l-primary);
+  outline-offset: 2px;
+}
+
 /* 날짜 묶음의 마지막 거래는 아래 선 없음 (다음 날짜 머리 줄 바로 앞 · 목록 끝) */
 .dayHead:not(:first-child) {
   margin-top: 6px;

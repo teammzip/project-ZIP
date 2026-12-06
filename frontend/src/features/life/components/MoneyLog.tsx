@@ -12,6 +12,7 @@ import { useLifeStore } from '../store'
 import type { IncomeType, MoneyRecord } from '../types'
 import { BREAKDOWN_COLORS } from '../breakdown'
 import { useLedgerMonth } from '../ledgerMonth'
+import { useLedgerSheet } from '../useLedgerSheet'
 import { groupByDate } from '../ledgerSummary'
 import { showLedgerToast } from '../ledgerToast'
 import { CategoryBreakdown } from './CategoryBreakdown'
@@ -47,10 +48,13 @@ const TEXT: Record<Kind, { title: string; catLabel: string; memoPh: string; note
 /** 수입 · 기타 지출 기록: 고른 달(가계부 머리)의 카테고리 분석 · 기록 폼 · 날짜별 거래 내역 (두 화면이 모양이 같아서 하나로 씀)
  * - PC: 왼쪽 분석 60% · 오른쪽 기록 폼 40%, 아래 거래 내역
  * - 모바일: 분석 → "＋ ○○ 기록" 버튼(아래에서 올라오는 창) → 거래 내역 */
-export function MoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?: IncomeType }) {
-  return isMockApi ? <LocalMoneyLog kind={kind} incomeType={incomeType} /> : <ServerMoneyLog key={`${kind}:${incomeType}`} kind={kind} incomeType={incomeType} />
+type Props = { kind: Kind; incomeType?: IncomeType; recordRequest?: string }
+
+export function MoneyLog({ kind, incomeType = 'fixed', recordRequest }: Props) {
+  return isMockApi ? <LocalMoneyLog kind={kind} incomeType={incomeType} recordRequest={recordRequest} />
+    : <ServerMoneyLog key={`${kind}:${incomeType}`} kind={kind} incomeType={incomeType} recordRequest={recordRequest} />
 }
-function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?: IncomeType }) {
+function LocalMoneyLog({ kind, incomeType = 'fixed', recordRequest }: Props) {
   const owner = useAuthStore((state) => state.user?.id)
   const [resume, setResume] = useState(() => returnedMemoDraft(owner, kind, kind === 'income' ? incomeType : undefined))
   const memos = useMemoStore((state) => state.memos)
@@ -62,7 +66,7 @@ function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?
     memoPh: incomeType === 'fixed' ? '예) 월급, 예금 이자' : '예) 주말 카페 알바, 부모님 용돈',
     note: incomeType === 'fixed' ? '월급·이자 등 정기적으로 들어오는 수입을 받은 날짜에 기록해요.' : '부수입·용돈 등 일정하지 않은 수입을 기록해요.',
   } : TEXT.spend
-  const formTitle = `${t.title} 기록`
+  const formTitle = kind === 'income' ? '수입 기록하기' : `${t.title} 기록`
   const scope = kind === 'income' ? incomeType === 'fixed' ? 'fixed-income' : 'other-income' : 'spend'
   const cats = useLedgerCategories(scope)
   const categoryDrag = useCategoryDrag(scope)
@@ -80,7 +84,7 @@ function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?
   ) : records
   const [form, setForm] = useState({ date: resume?.values.date ?? todayStr(), cat: resume?.values.cat ?? cats[0]?.name ?? '', amount: resume?.values.amount ?? '', memo: resume?.values.memo ?? '' })
   const selectedCat = cats.some((item) => item.name === form.cat) ? form.cat : cats[0]?.name ?? ''
-  const [sheet, setSheet] = useState(!!resume)
+  const [sheet, setSheet] = useLedgerSheet(!!resume, recordRequest)
   useEffect(() => rememberLedgerValues(resume, form), [resume, form])
 
   const rows = visibleRecords
@@ -95,9 +99,13 @@ function LocalMoneyLog({ kind, incomeType = 'fixed' }: { kind: Kind; incomeType?
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (kind === 'income' && incomeType === 'fixed' && selectedCat === '월급') { showLedgerToast('월급은 계정·설정의 수입 정보에서 관리해 주세요.', 'error'); return }
     const amount = Math.round(Number(form.amount))
     if (!selectedCat || !form.date || !(amount > 0)) return
+    if (kind === 'income' && incomeType === 'fixed' && selectedCat === '월급'
+      && visibleRecords.some((record) => record.cat === '월급' && record.date.slice(0, 7) === form.date.slice(0, 7))) {
+      showLedgerToast('이 달에 월급이 이미 있어요.', 'error')
+      return
+    }
     add({ date: form.date, cat: selectedCat, amount, memo: form.memo.trim(), ...(resume?.memoId ? { memoId: resume.memoId, memoTitle: resume.memoTitle } : {}), ...(kind === 'income' ? { incomeType } : {}) })
     clearMemoDraft(resume); setResume(undefined)
     choose(form.date.slice(0, 7)) // 기록한 날짜의 달로 이동해서 바로 보이게 (미래 달은 이동하지 않음)

@@ -41,18 +41,24 @@ type Session = { key: string; initial?: { id: string; msgs: ChatMsg[] } }
 function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
   const queryClient = useQueryClient()
   const [search, setSearch] = useSearchParams()
-  const canOpenReport = !isMockApi && !!userId
-  const reportOpen = canOpenReport && search.get('report') === '1'
+  const canOpenDocuments = !isMockApi && !!userId
+  const reportOpen = canOpenDocuments && search.get('report') === '1'
+  const incomeMode = reportOpen ? undefined : search.get('income')
+  const incomeOpen = incomeMode === 'menu' || (canOpenDocuments && incomeMode === '1')
   const reportMonth = search.get('month')
   const reportBill = search.get('bill')
-  const showReport = (open: boolean) => {
+  const chatReport = canOpenDocuments && search.get('report') === 'chat' && reportMonth && reportBill
+    ? { month: reportMonth, id: reportBill } : undefined
+  const showTool = (tool?: 'report' | 'income') => {
     const next = new URLSearchParams(search)
-    if (open) next.set('report', '1')
+    next.delete('income')
+    if (tool === 'report') next.set('report', '1')
     else {
       next.delete('report')
       next.delete('month')
       next.delete('bill')
     }
+    if (tool === 'income') next.set('income', 'menu')
     setSearch(next)
   }
   const listKey = ['ai', 'conversations', userId]
@@ -84,14 +90,14 @@ function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
   }
 
   const startNew = () => {
-    if (reportOpen) showReport(false)
+    if (reportOpen || chatReport || incomeOpen) showTool()
     setSession({ key: `new-${Date.now()}` })
     setActiveId(null)
     setDrawer(false)
   }
 
   const select = (id: string) => {
-    if (reportOpen) showReport(false)
+    if (reportOpen || chatReport || incomeOpen) showTool()
     setDrawer(false)
     if (id === activeId || loadingId) return
     setNotice('')
@@ -173,14 +179,19 @@ function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
               </svg>
             </button>
           </div>
-          {canOpenReport && <Button variant="line" aria-expanded={reportOpen} onClick={() => showReport(!reportOpen)}>{reportOpen ? 'AI 대화로 돌아가기' : '수기 신고서'}</Button>}
+          {canOpenDocuments && <div className={styles.documentTools}>
+            {reportOpen ? <Button variant="line" onClick={() => showTool()}>AI 대화로 돌아가기</Button>
+              : <Button variant="line" onClick={() => showTool('report')}>수기 신고서</Button>}
+          </div>}
         </div>
         {reportOpen && <div className={styles.report}>
           <ReportDocumentImport key={`${reportMonth}:${reportBill}`} initialMonth={reportMonth} initialBill={reportBill} />
         </div>}
         {loadingId && !reportOpen && <p className={styles.loading} role="status">대화를 불러오는 중…</p>}
         {!loadingId && (
-          <AiChat key={session.key} {...props} className={cx(styles.chat, reportOpen && styles.hiddenChat)} initial={session.initial} onActivity={onActivity} />
+          <AiChat key={session.key} {...props} className={cx(styles.chat, reportOpen && styles.hiddenChat)} initial={session.initial}
+            initialReport={chatReport} incomeOpen={incomeOpen} startIncomeDocument={incomeMode === '1'}
+            canImportIncome={canOpenDocuments} onOpenIncome={() => showTool('income')} onCloseIncome={() => showTool()} onActivity={onActivity} />
         )}
       </div>
     </div>

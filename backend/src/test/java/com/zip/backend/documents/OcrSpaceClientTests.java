@@ -4,6 +4,7 @@ import com.zip.backend.common.ApiException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.HttpMethod;
@@ -29,9 +30,9 @@ class OcrSpaceClientTests {
         server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST)).andExpect(header("apikey", "test-ocr-key"))
             .andExpect(content().contentTypeCompatibleWith(MediaType.MULTIPART_FORM_DATA))
             .andExpect(content().string(allOf(containsString("name=\"file\"; filename=\"report.png\""),
-                containsString("Content-Type: image/png"), containsString("\r\nABC\r\n"),
-                containsString("name=\"OCREngine\""), containsString("\r\n3\r\n"),
-                containsString("name=\"isOverlayRequired\""), containsString("\r\nfalse\r\n"))))
+                containsString("Content-Type: image/png"), containsString("\r\nABC\r\n"))))
+            .andExpect(content().multipartDataContains(Map.of(
+                "OCREngine", "3", "isOverlayRequired", "false", "detectOrientation", "true", "isTable", "true")))
             .andRespond(withSuccess("""
                 {"OCRExitCode":1,"IsErroredOnProcessing":false,"ParsedResults":[
                   {"FileParseExitCode":"1","ParsedText":"  신고인 가상\\n가스 48,570원\\n"}]}
@@ -44,6 +45,15 @@ class OcrSpaceClientTests {
         server.expect(requestTo(ENDPOINT)).andRespond(withSuccess("""
             {"OCRExitCode":1,"IsErroredOnProcessing":false,"ParsedResults":[
               {"FileParseExitCode":"1","ParsedText":"  *[No text detected]*\\n"}]}
+            """, MediaType.APPLICATION_JSON));
+        assertEquals("", client.read(PHOTO));
+        server.verify();
+    }
+
+    @Test void treatsAnUnreadableTableAsEmptyText() {
+        server.expect(requestTo(ENDPOINT)).andRespond(withSuccess("""
+            {"OCRExitCode":1,"IsErroredOnProcessing":false,"ParsedResults":[
+              {"FileParseExitCode":1,"ParsedText":"| | | | | |\\n| :----"}]}
             """, MediaType.APPLICATION_JSON));
         assertEquals("", client.read(PHOTO));
         server.verify();

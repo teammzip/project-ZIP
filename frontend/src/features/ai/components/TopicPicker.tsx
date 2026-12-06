@@ -5,7 +5,7 @@ import styles from './TopicPicker.module.css'
 const groups = [
   { name: '살림', ids: ['trash', 'cook', 'clean'] },
   { name: '동네·주거', ids: ['nearby', 'contract', 'landlord'] },
-  { name: '생활비·가계부', ids: ['bill', 'summary'] },
+  { name: '생활비·가계부', ids: ['bill', 'summary'], hasIncome: true },
   { name: '도움말', ids: ['guide', 'qna'] },
 ]
 
@@ -42,9 +42,10 @@ type Props = {
   disabled?: boolean
   triggerRef: RefObject<HTMLButtonElement | null>
   onPick: (topic: Topic) => void
+  onIncome?: () => void
 }
 
-export function TopicPicker({ activeId, suggestPhoto, disabled, triggerRef, onPick }: Props) {
+export function TopicPicker({ activeId, suggestPhoto, disabled, triggerRef, onPick, onIncome }: Props) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
 
@@ -107,10 +108,16 @@ export function TopicPicker({ activeId, suggestPhoto, disabled, triggerRef, onPi
           <h2 id={id + '-title'}>전체 주제</h2>
           <button type="button" className={styles.close} popoverTarget={id} popoverTargetAction="hide" autoFocus aria-label="전체 주제 닫기">×</button>
         </header>
-        {groups.map(({ name, ids }) => (
+        {groups.map(({ name, ids, hasIncome }) => (
           <section key={name} className={styles.group}>
             <h3>{name}</h3>
-            <div className={styles.keywords}>{ids.map(renderTopic)}</div>
+            <div className={styles.keywords}>
+              {ids.map(renderTopic)}
+              {hasIncome && onIncome && <button type="button" className={styles.keyword} disabled={disabled} onClick={() => {
+                panel.current?.hidePopover()
+                onIncome()
+              }}>수입 기록하기</button>}
+            </div>
           </section>
         ))}
       </div>

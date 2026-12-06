@@ -51,6 +51,13 @@
   gap: 4px;
 }
 
+.documentTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
 .report {
   width: 100%;
   max-width: 920px;

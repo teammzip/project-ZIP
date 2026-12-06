@@ -30,6 +30,7 @@ type Options = {
   maxBytes?: number
   /** 처음 JPEG 품질 (0~1). 한도를 넘으면 조금씩 낮춤 */
   quality?: number
+  rotation?: 0 | 90 | 180 | 270
 }
 
 async function decode(file: File): Promise<CanvasImageSource & { width: number; height: number }> {
@@ -51,29 +52,32 @@ async function decode(file: File): Promise<CanvasImageSource & { width: number; 
 const toJpeg = (canvas: HTMLCanvasElement, quality: number) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
 
-export async function shrinkPhoto(file: File, { maxSide = 1600, maxBytes = PHOTO_LIMIT_BYTES - 64 * 1024, quality = 0.85 }: Options = {}): Promise<File> {
+export async function shrinkPhoto(file: File, { maxSide = 1600, maxBytes = PHOTO_LIMIT_BYTES - 64 * 1024, quality = 0.85, rotation = 0 }: Options = {}): Promise<File> {
   if (!PHOTO_TYPES.includes(file.type) || typeof document === 'undefined') return file
   let image: Awaited<ReturnType<typeof decode>> | undefined
   try {
     image = await decode(file)
-    if (!needsShrink(file.size, image.width, image.height, maxSide, maxBytes)) return file
+    if (!rotation && !needsShrink(file.size, image.width, image.height, maxSide, maxBytes)) return file
+    const quarterTurn = rotation === 90 || rotation === 270
     let side = maxSide
     // 품질을 0.1 씩 낮추고, 그래도 크면 긴 변을 20% 씩 줄여 다시 (최대 8번)
     for (let tries = 0, q = quality; tries < 8; tries++) {
       const { width, height } = fitSize(image.width, image.height, side)
       const canvas = document.createElement('canvas')
-      canvas.width = width
-      canvas.height = height
+      canvas.width = quarterTurn ? height : width
+      canvas.height = quarterTurn ? width : height
       const ctx = canvas.getContext('2d')
       if (!ctx) return file
       ctx.fillStyle = '#fff' // PNG 의 투명한 부분이 검게 나오지 않게
-      ctx.fillRect(0, 0, width, height)
-      ctx.drawImage(image, 0, 0, width, height)
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.translate(canvas.width / 2, canvas.height / 2)
+      ctx.rotate(rotation * Math.PI / 180)
+      ctx.drawImage(image, -width / 2, -height / 2, width, height)
       const blob = await toJpeg(canvas, q)
       if (!blob) return file
       if (blob.size <= maxBytes) {
         // 다시 저장한 게 오히려 크고 원본이 한도 안이면 원본을 씀
-        if (blob.size >= file.size && file.size <= maxBytes) return file
+        if (!rotation && blob.size >= file.size && file.size <= maxBytes) return file
         return new File([blob], jpegName(file.name), { type: 'image/jpeg', lastModified: Date.now() })
       }
       if (q > 0.6) q = Math.round((q - 0.1) * 100) / 100

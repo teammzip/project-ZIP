@@ -8,7 +8,8 @@ public record BillResponse(
     long defaultAmount, boolean active, boolean snapshot, String terminationDate, String dueDate, String memo,
     @JsonInclude(JsonInclude.Include.NON_NULL) String memoId,
     @JsonInclude(JsonInclude.Include.NON_NULL) String memoTitle,
-    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean homeManaged
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean homeManaged,
+    boolean monthlyOnly
 ) {
     public record Monthly(
         String month, String currentMonth, String timeZone, String periodFrom, String periodThrough, String queriedAt,

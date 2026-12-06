@@ -4,6 +4,7 @@ import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.auth.AuthService;
 import com.zip.backend.auth.UserResponse;
 import com.zip.backend.common.ApiException;
+import com.zip.backend.documents.DocumentImportService;
 import com.zip.backend.ledger.SalaryService;
 import java.time.Clock;
 import java.util.LinkedHashMap;
@@ -22,17 +23,19 @@ public class HousingOnboardingService {
     private final HomeInfoService homes;
     private final SettingsRepository settings;
     private final SalaryService salaries;
+    private final DocumentImportService documents;
     private final Clock clock;
     private final JsonMapper json;
 
     public HousingOnboardingService(JdbcTemplate jdbc, AuthRepository accounts, AuthService auth, HomeInfoService homes,
-            SettingsRepository settings, SalaryService salaries, Clock clock, JsonMapper json) {
+            SettingsRepository settings, SalaryService salaries, DocumentImportService documents, Clock clock, JsonMapper json) {
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.auth = auth;
         this.homes = homes;
         this.settings = settings;
         this.salaries = salaries;
+        this.documents = documents;
         this.clock = clock;
         this.json = json;
     }
@@ -59,7 +62,10 @@ public class HousingOnboardingService {
         if (birth != null) {
             ProfileBirth.save(jdbc, user, ProfileBirth.parse(birth, clock));
         }
-        if (answers.hasSalary()) {
+        var salaryDocument = answers.salaryDocument();
+        if (salaryDocument != null) {
+            documents.registerOnboardingSalary(user, session, salaryDocument.id(), salaryDocument.amount(), salaryDocument.receivedDate());
+        } else if (answers.hasSalary()) {
             salaries.saveOnboarding(user, session, answers.salaryTimeZone(), answers.salaryFields());
         }
         var home = answers.home();

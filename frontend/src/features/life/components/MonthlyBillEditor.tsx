@@ -15,8 +15,8 @@ import common from '@/styles/common.module.css'
 import styles from './life.module.css'
 import { returnedMemoDraft, openLedgerMemo, clearMemoDraft, discardMemoDraft, rememberLedgerValues } from '../ledgerMemoNavigation'
 
-type Props = { owner: string | undefined; sessionKey: string | null; month: string; timeZone: string; bill?: ServerBill; menuOpen?: boolean }
-export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, menuOpen = true }: Props) {
+type Props = { owner: string | undefined; sessionKey: string | null; month: string; timeZone: string; bill?: ServerBill; menuOpen?: boolean; canEdit?: boolean }
+export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, menuOpen = true, canEdit = true }: Props) {
   const client = useQueryClient()
   const [resume, setResume] = useState(() => {
     const draft = returnedMemoDraft(owner, 'bill')
@@ -37,7 +37,8 @@ export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, me
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const keepingDeadline = !!bill?.snapshot && dueDate === bill.dueDate
-  const today = useBillFormToday(timeZone, menuOpen && editing && !keepingDeadline)
+  const restrictDeadline = !bill?.monthlyOnly && !keepingDeadline
+  const today = useBillFormToday(timeZone, menuOpen && canEdit && editing && restrictDeadline)
   useEffect(() => rememberLedgerValues(resume, { amount, dueDate, tag, memo }), [resume, amount, dueDate, tag, memo])
   const run = async (task: () => Promise<ServerBill>) => {
     if (pending.current) return
@@ -59,8 +60,8 @@ export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, me
     finally { pending.current = false; setBusy(false) }
   }
   const save = () => {
-    if (categoryUnavailable) return
-    if (dueDate && !keepingDeadline && dueDate < dateInZone(Date.now(), timeZone)) { setError('납부 기한은 오늘 이후로 입력해 주세요.'); return }
+    if (categoryUnavailable || !canEdit) return
+    if (dueDate && restrictDeadline && dueDate < dateInZone(Date.now(), timeZone)) { setError('납부 기한은 오늘 이후로 입력해 주세요.'); return }
     if (!/^\d+$/.test(amount) || !Number.isSafeInteger(Number(amount)) || !dueDate || (!bill && !selectedTag)) {
       setError('분류·원 단위 정수 금액·납부 기한을 확인해 주세요.'); return
     }
@@ -68,7 +69,11 @@ export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, me
     else void run(() => registerMonthlyBill(month, timeZone, { ...(bill ? { name: bill.name } : {}), tag: bill?.tag ?? selectedTag, amount: Number(amount), dueDate, memo, ...(memoId ? { memoId } : {}) }))
   }
   const remove = async () => {
-    if (pending.current || !bill?.snapshot || bill.paid || !window.confirm(`${month} 기록을 삭제할까요? 연결된 메모도 함께 삭제됩니다. 다른 달의 기록과 정기 지출은 유지됩니다.`)) return
+    if (pending.current || !bill?.snapshot || bill.paid) return
+    const question = bill.monthlyOnly
+      ? `${month} 고지서를 삭제할까요? 연결된 메모도 함께 삭제됩니다.`
+      : `${month} 기록을 삭제할까요? 연결된 메모도 함께 삭제됩니다. 다른 달의 기록과 정기 지출은 유지됩니다.`
+    if (!window.confirm(question)) return
     pending.current = true
     setBusy(true); setError(''); setNotice('')
     try {
@@ -84,9 +89,9 @@ export function MonthlyBillEditor({ owner, sessionKey, month, timeZone, bill, me
     setError(''); setNotice(''); setEditing(true)
   }
   return <div className={styles.monthlyEditor}>
-    {!editing && <Button variant="line" onClick={begin} disabled={busy}>{bill ? bill.snapshot ? '수정' : '등록' : '직접 등록'}</Button>}
-    {!editing && bill?.snapshot && !bill.paid && <Button variant="line" disabled={busy} onClick={() => void remove()}>{busy ? '삭제 중' : '이번 달 기록 삭제'}</Button>}
-    {editing && <form className={cx(styles.quick, styles.quickPanel)} onSubmit={(e) => { e.preventDefault(); save() }} aria-label="고정 지출 기록하기">
+    {canEdit && !editing && <Button variant="line" onClick={begin} disabled={busy}>{bill ? bill.snapshot ? '수정' : '등록' : '직접 등록'}</Button>}
+    {(!canEdit || !editing) && bill?.snapshot && !bill.paid && <Button variant="line" disabled={busy} onClick={() => void remove()}>{busy ? '삭제 중' : bill.monthlyOnly ? '고지서 삭제' : '이번 달 기록 삭제'}</Button>}
+    {canEdit && editing && <form className={cx(styles.quick, styles.quickPanel)} onSubmit={(e) => { e.preventDefault(); save() }} aria-label="고정 지출 기록하기">
       {!bill && <label className={styles.quickAmount}><span className={styles.quickLabel}>금액</span><span className={styles.quickAmountRow}><AmountInput value={amount} max={9007199254740991} onValueChange={setAmount} placeholder="0" aria-label="금액 (원)" disabled={busy} /><span>원</span></span></label>}
       {!bill && <>
         <div className={styles.quickCatHead}><span className={styles.quickLabel}>카테고리</span>

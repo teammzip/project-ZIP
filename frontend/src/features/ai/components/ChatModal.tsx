@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button, Modal } from '@/components/ui'
 import { loadMonthlyBudget } from '@/features/life'
 import { useAuthStore } from '@/features/auth/store/authStore'
+import type { RegisteredBill } from '@/features/documents/api'
 import { askAi, createConversation, loadLatestConversation, recordExchange } from '../api'
 import { useChatStore, type ChatMsg } from '../store'
 import { BUDGET_LOAD_ERROR, SUMMARY_ASK, chatMessageText, chatReply, getTopicSuggestion, topicById, usesAiReply, type AiContext, type Topic } from '../topics'
@@ -10,6 +11,7 @@ import { BudgetSummaryCard } from './BudgetSummaryCard'
 import styles from './Ai.module.css'
 import { SelectedTopicChip, SuggestedTopicChip, TopicPicker } from './TopicPicker'
 import { BillPhotoQuestion } from './BillPhotoQuestion'
+import { BillReportFollowUp } from './BillReportFollowUp'
 import { UsageGuide } from './UsageGuide'
 import { NearbySearch } from './NearbySearch'
 import { NEARBY_PROMPT } from '../nearbySearch'
@@ -32,6 +34,7 @@ export function ChatModal({ open, onClose, opening, ctx }: Props) {
   const [text, setText] = useState('')
   const [topic, setTopic] = useState<Topic | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
+  const [askReport, setAskReport] = useState<RegisteredBill>()
   const summarySelected = topic?.id === 'summary'
   const body = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -214,17 +217,20 @@ export function ChatModal({ open, onClose, opening, ctx }: Props) {
       <div className={guideStyles.conversation} hidden={guideOpen}>
         <div className={styles.chatBody} ref={body} aria-live="polite">
           {msgs.map((m, i) => (
-            <Bubble key={i} msg={m} onGoBudget={closeChat} disabled={busy} onPickTopic={pick} />
+            <Bubble key={i} msg={m} askReport={!!m.reportBill && m.reportBill === askReport} onGoBudget={closeChat} disabled={busy} onPickTopic={pick} />
           ))}
           {busy && <div className={`${styles.msg} ${styles.bot} ${styles.typing}`}>답변을 쓰는 중…</div>}
         </div>
         <div className={styles.chatTopics}>
           <TopicPicker activeId={topic?.id} disabled={busy} triggerRef={topicTrigger} onPick={pick} />
         </div>
-        {topic?.id === 'bill' && <BillPhotoQuestion key={userId} entryPoint="HOME_MODAL" onExchange={(question, answer, registered) => {
-          useChatStore.getState().push({ role: 'user', text: question })
-          useChatStore.getState().push({ role: 'bot', text: answer, billRegistered: registered })
-        }} />}
+        {topic?.id === 'bill' && <BillPhotoQuestion key={userId} entryPoint="HOME_MODAL" getConversationId={() => useChatStore.getState().conversationId}
+          onExchange={(question, answer, { conversationId, registered, bill }) => {
+            setConversationId(conversationId)
+            if (bill) setAskReport(bill)
+            push({ role: 'user', text: question })
+            push({ role: 'bot', text: answer, billRegistered: registered, reportBill: bill })
+          }} />}
         {topic && <SelectedTopicChip topic={topic} onClear={() => setTopic(null)} />}
         <form className={styles.chatForm} onSubmit={submit}>
           <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={80} placeholder={summarySelected ? '보내기를 눌러 수입 대비 지출을 확인하세요' : topic?.input?.placeholder ?? '궁금한 키워드나 질문을 입력하세요'} aria-label={topic?.input?.label ?? 'AI에게 보낼 메시지'} autoComplete="off" disabled={summarySelected} />
@@ -237,18 +243,23 @@ export function ChatModal({ open, onClose, opening, ctx }: Props) {
   )
 }
 
-function Bubble({ msg, onGoBudget, disabled, onPickTopic }: {
+function Bubble({ msg, askReport, onGoBudget, disabled, onPickTopic }: {
   msg: ChatMsg
+  askReport: boolean
   onGoBudget: () => void
   disabled: boolean
   onPickTopic: (topic: Topic, keyword: string) => void
 }) {
   const navigate = useNavigate()
   return (
-    <div className={`${styles.msg} ${msg.role === 'bot' ? styles.bot : styles.user} ${msg.card || msg.nearbyKeyword ? styles.hasCard : ''}`}>
+    <div className={`${styles.msg} ${msg.role === 'bot' ? styles.bot : styles.user} ${msg.card || msg.nearbyKeyword || msg.reportBill ? styles.hasCard : ''}`}>
       {msg.nearbyKeyword ? <NearbySearch key={msg.nearbyKeyword} keyword={msg.nearbyKeyword} /> : msg.text}
       {msg.suggestion && <SuggestedTopicChip suggestion={msg.suggestion} disabled={disabled} onPick={onPickTopic} />}
-      {msg.billRegistered && <Button variant="line" onClick={() => { onGoBudget(); navigate('/my/budget/expense') }}>고정 지출에서 확인</Button>}
+      {msg.billRegistered && <Button variant="line" onClick={() => {
+        onGoBudget()
+        navigate(msg.reportBill ? `/my/budget/expense?month=${encodeURIComponent(msg.reportBill.month)}` : '/my/budget/expense')
+      }}>고정 지출에서 확인</Button>}
+      {msg.reportBill && <BillReportFollowUp key={`${msg.reportBill.month}:${msg.reportBill.id}`} bill={msg.reportBill} initialMode={askReport ? 'ask' : 'closed'} />}
       {msg.card && (
         <BudgetSummaryCard
           card={msg.card}

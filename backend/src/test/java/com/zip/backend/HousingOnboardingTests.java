@@ -1,5 +1,9 @@
 package com.zip.backend;
 
+import com.zip.backend.ai.GeminiClient;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.json.JsonMapper;
 import com.zip.backend.auth.AuthService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,15 +20,20 @@ import org.springframework.test.web.servlet.ResultActions;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Sql({"/auth-fixture.sql", "/home-info-fixture.sql", "/ledger-fixture.sql"})
+@Sql({"/auth-fixture.sql", "/home-info-fixture.sql", "/ledger-fixture.sql", "/document-import-fixture.sql"})
 class HousingOnboardingTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired AuthService auth;
+    @Autowired JsonMapper json;
+    @MockitoBean GeminiClient gemini;
     private String token;
 
     @BeforeEach void account() {
@@ -54,6 +63,31 @@ class HousingOnboardingTests {
         for (String table : new String[]{"user_personal_info", "salary_settings", "salary_records", "incomes", "home_contracts"}) {
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class), table);
         }
+    }
+
+    @Test void documentSalaryRollsBackWithInvalidSurveyAndCanBeSavedOnRetry() throws Exception {
+        when(gemini.enabled()).thenReturn(true);
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"SALARY","amount":2700000,"receivedDate":"2026-01-22"}
+            """);
+        var image = new MockMultipartFile("file", "salary.png", "image/png", new byte[]{(byte)137,80,78,71,13,10,26,10});
+        var response = mvc.perform(multipart("/api/documents/incomes/preview").file(image)
+            .param("timeZone", "Asia/Seoul").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String salary = """
+            "salaryDocument":{"draftId":"%s","amount":2800000,"receivedDate":"2026-01-22"}
+            """.formatted(json.readTree(response).path("draftId").asText()).strip();
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
+        submit("{\"action\":\"save\"," + salary + ",\"home\":{\"kind\":\"monthly\",\"rent\":-1}}").andExpect(status().isBadRequest());
+        for (String table : new String[]{"salary_settings", "salary_records", "incomes", "income_document_imports"}) {
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class), table);
+        }
+        read("/api/auth/me").andExpect(jsonPath("$.firstLogin").value(true));
+        submit("{\"action\":\"save\"," + salary + "}").andExpect(status().isOk()).andExpect(jsonPath("$.firstLogin").value(false));
+        submit("{\"action\":\"save\"," + salary + "}").andExpect(status().isOk());
+        read("/api/me/salary").andExpect(jsonPath("$.monthlyAmount").value(2800000)).andExpect(jsonPath("$.paymentDay").value(22));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE income_date='2026-01-22' AND amount=2800000", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports", Integer.class));
     }
 
     @Test void partialAnswersPersistAndReplayDoesNotOverwrite() throws Exception {

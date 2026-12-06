@@ -29,6 +29,18 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-06
+- Codex — 월별 고정 지출의 정상 저장 테스트에서 유효한 납부 기한을 실행일 기준으로 계산합니다. 백엔드 기본 검사 467건 통과, OCR 외부 연동 1건 건너뜀. [월별 등록 검증](wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)
+- Codex — 고정 수입 조회에 문서 등록 표시를 추가하고, 기존 파일 확인 시 연결된 거래 ID를 반환합니다. [가계부 조회와 문서 등록](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- Codex — 이미 등록한 수입 문서는 미리보기에서 기존 수령 월을 반환하고, 재인식과 중복 저장을 막습니다. 검증은 H2 23건과 격리 MySQL 2건을 통과했습니다. [수입 문서 가져오기](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- Codex — 사진 고지서를 선택한 달의 독립 지출로 저장하고, 수정과 삭제가 다른 달 금액에 영향을 주지 않도록 했습니다. [월별 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
+- Codex — 수기 신고서 OCR에 표 인식과 방향 감지를 요청해 고지서의 사용량과 청구 항목을 확인할 수 있게 했습니다. [OCR 요청](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+- Codex — 문서 초안의 저장·만료 조회에 일관된 JDBC 시간 변환을 사용해 MySQL에서 새 초안이 즉시 만료되는 문제를 수정했습니다. [OCR 서버 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
+- Codex — 가계부 고정 수입과 AI 대화에서 수입 증빙 PDF·사진을 읽고 확인한 내용을 수령 월의 고정 수입으로 저장합니다. (DB: `V13__income_document_imports.sql`) [수입 문서 가져오기](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- Codex — 문서로 확인한 월급은 해당 월 기록을 갱신하고 최신 수령 월을 마이페이지 월 수입에 반영합니다. 문서 중복과 메모만 수정했을 때의 수입 설정 덮어쓰기를 막았습니다. [수입 문서 등록 규칙](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- Codex — 확인한 월급 문서를 설문 답변과 한 트랜잭션으로 저장하고, 가계부의 직접 월급 등록·수정·삭제를 해당 월에 적용합니다. [월별 직접 입력](wiki/topics/fixed-expenses.md#가계부의-월별-직접-입력)
+- Codex — 로컬 MySQL에 누락된 OCR 초안 테이블(V5)을 적용했고, 수기 신고서 초안 저장에 실패하면 일일 인식 횟수를 복구합니다. [OCR 오류와 재시도 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
+
 ### 2026-12-05
 - 곽성미 — 실제 MySQL 서버에서 AI 고지서 "가계부에 등록" · "등록 안 함"이 500으로 끝나던 문제를 고쳤습니다(초안 만료 시각을 `DATETIME` → `LocalDateTime`인데 `Timestamp`로 바꾸던 형 변환). MySQL 8 검사 추가. [AI 대화 고지서](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
 - jgkim7848-lab — 가계부에 들어간 월급 줄도 그 달 금액 · 메모를 고칠 수 있습니다(`PUT /api/ledger/income/{id}`, 날짜 · 분류는 그대로). 가장 최근 월급 줄을 고치면 내 정보 수입 정보 금액도 같이 바뀝니다(지난 달 줄은 그 달만). 그전 409 차단을 금액 수정만 허용으로 바꿈. 검증: 백엔드 417(1개 건너뜀). [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)
@@ -203,6 +215,10 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-06
+- Codex — 로컬 V5 적용 뒤 V6~V11을 적용하고, 이미 반영된 V12 알림 컬럼을 보존하며 Flyway 이력을 맞췄습니다. [스키마 확인과 복구](wiki/topics/database.md#수기-신고서-v5-이후-로컬-flyway-이력-정리)
+- Codex — 로컬 `zip_test`를 백업하고 V13을 적용했습니다. Flyway 이력, 파일 중복 방지 키, 기존 행 수 보존을 확인했습니다. (DB: `V13__income_document_imports.sql`) [마이그레이션 점검](wiki/topics/database.md#마이그레이션-정합성-점검)
+
 ### 2026-12-05
 - Codex — `noti_rent` 컬럼 누락의 V12 복구 절차와, V11에서 V12로 올린 뒤 월세 알림이 다시 동작하는 MySQL 회귀 검사를 추가했습니다. [복구 절차](db/migrations/README.md#월세-알림에서-noti_rent-컬럼을-찾을-수-없을-때)
 - Codex — Windows PowerShell의 Flyway 환경변수 설정과 적용 전 조회 방법을 추가했습니다. [설정 방법](db/migrations/README.md#마이그레이션-환경변수-설정)
@@ -308,6 +324,16 @@
 `frontend/` — React 앱
 
 ### 2026-12-06
+- Codex — AI의 수입 버튼 스타일을 통일하고, 문서 등록 결과와 가계부에서 월별 문서 등록 내역을 볼 수 있게 했습니다. [수입 문서 확인](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- Codex — **수입 기록하기**를 앱 전체 메뉴에서 AI **전체 주제**로 옮기고 직접 입력과 문서 가져오기를 연결했습니다. [현재 수입 화면 경로](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- Codex — 수기 신고서에서 OCR로 읽은 요금 항목과 금액을 한 번에 선택하고, 주소·안내문·손글씨는 기타 인식 내용에서 필요한 줄만 선택할 수 있습니다. [수기 신고서 검토](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- Codex — 이미 등록한 수입 문서에 등록 월을 표시하고 가계부 링크를 제공합니다. 별도 WebKit에서 수입 문서 흐름 5건을 확인했습니다. [수입 문서 안내](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- Codex — AI 대화에서 고지서 등록 월을 선택하고 등록된 월로 이동합니다. 월별 고지서 설정에는 **고지서 삭제**를 제공합니다. [가계부와 AI 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
+- Codex — 수기 신고서 사진을 회전·확대해 인식 항목을 확인하고, 체크한 내용만 고지서 메모에 저장합니다. [수기 신고서 검토](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- Codex — 고지서 등록 답변에서 수기 신고서 작성 여부를 선택하고 같은 AI 대화에서 편집할 수 있게 했습니다. [수기 신고서 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- Codex — 모바일 전체 메뉴와 가계부에서 수입 직접 입력과 문서 등록을 한 화면에 제공했습니다. 이후 문서 등록 위치는 [현재 화면 경로](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)에서 확인할 수 있습니다.
+- Codex — 월급 문서 등록을 첫 주거 설문과 마이페이지 수입 정보에 연결하고 당시 모바일 전체 메뉴에서 가계부의 직접 입력을 열었습니다. 이후 경로는 [현재 수입 화면](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)에서 확인할 수 있습니다.
+- Codex — 데이터 초기화에서 서버 AI 대화 삭제 실패를 안내하고 재시도할 수 있게 했습니다. 수입 정보 화면과 공통 조회 훅을 분리해 Fast Refresh 경고를 해결했습니다. [AI 대화](wiki/topics/service-integrations.md#데이터-초기화와-ai-대화-삭제) · [수입 정보](wiki/topics/fixed-expenses.md#월급-설정-응답-dto)
 - 곽성미 — 모바일 머리를 [☰ | 가운데 로고 | 메모 · 알림]으로 정리했습니다. 메모 · 알림은 누르면 창으로 열리고, 프로필은 ☰ 메뉴의 계정 칸에서 엽니다(메뉴는 왼쪽에서 열림). 로고 줄 · 인사 줄 · 마이페이지 제목 사이 간격을 넓히고, AI 화면은 인사 줄을 숨겨 입력줄이 하단 메뉴 · 홈 단추에 가리지 않게 했습니다. 커뮤니티 동네 범위(우리 동네 · 주변 동네 · 전체)는 모바일에서 제목 아래 한 줄 토글로 키웠습니다. [모바일 머리](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 
 ### 2026-12-05

@@ -10,6 +10,7 @@ import type { HousingLoan, LoanCharge, LoanTerms } from '@/features/loan/interes
 import type { ContractKind } from '@/features/onboarding/store'
 import type { ServerBill } from './billsApi'
 import type { SalaryInput } from './salaryApi'
+import type { ReviewedSalaryDocument } from '@/features/documents/IncomeDocumentImport'
 import { useLifeStore } from './store'
 
 type Contract = { kind: ContractKind; deposit: number; mgmtIncluded: boolean; mgmtFee: number; contractFee: number }
@@ -23,6 +24,7 @@ export type HousingOnboardingInput = { action: 'skip' } | {
   address?: string
   birth?: string
   salary?: Omit<SalaryInput, 'paymentDay'> & { paymentDay?: number }
+  salaryDocument?: ReviewedSalaryDocument
   timeZone?: string
   home?: Pick<HomeInput, 'kind'> & Partial<Pick<HomeInput, 'deposit' | 'rent' | 'mgmtIncluded' | 'mgmtFee' | 'contractFee'>> & { loan?: SurveyLoanDraft }
 }

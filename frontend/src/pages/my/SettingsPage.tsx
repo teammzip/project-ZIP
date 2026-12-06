@@ -20,13 +20,12 @@ import common from '@/styles/common.module.css'
 import styles from './SettingsPage.module.css'
 
 /** 이 기기에 저장된 앱 기록(일정·가계부·알림·커뮤니티 글·AI 대화·메모·프로필·설정)을 처음 상태로 */
-function resetAppData() {
+function resetLocalAppData() {
   useLoanStore.getState().resetCurrentUser()
   withoutCalendarSync(() => useLifeStore.getState().reset()) // 이 기기 사본만 비움 (서버 일정은 지우지 않고 다시 받음)
   useCommunityStore.getState().reset()
   useReportStore.getState().reset()
   useChatStore.getState().reset()
-  void deleteAllConversations()
   withoutMemoSync(() => useMemoStore.getState().reset()) // 이 기기 사본만 비움 (서버 메모는 지우지 않고 다시 받음)
   useProfileStore.getState().reset()
   useMapStore.getState().resetAll()
@@ -83,6 +82,8 @@ export function SettingsPage() {
   const closeSanctions = closeSheetParam
   const [toast, setToast] = useState('')
   const [notiOpen, setNotiOpen] = useState(false)
+  const [resetting, setResetting] = useState(false)
+  const [resetError, setResetError] = useState('')
   const name = user?.nickname ?? '자취생'
   // 받은 경고 · 정지가 있으면 계정 · 설정에 내역 줄을 보여 줌
   const sanctions = useMySanctions(user?.nickname)
@@ -92,6 +93,28 @@ export function SettingsPage() {
   const notify = (text: string) => {
     setToast(text)
     setTimeout(() => setToast((t) => (t === text ? '' : t)), 1800)
+  }
+  const closeReset = () => {
+    if (resetting) return
+    setResetError('')
+    close()
+  }
+  const resetData = async () => {
+    if (resetting) return
+    const session = useAuthStore.getState().sessionKey
+    setResetting(true)
+    setResetError('')
+    try {
+      await deleteAllConversations()
+      if (useAuthStore.getState().sessionKey !== session) return
+      resetLocalAppData()
+      close()
+      notify('처음 상태로 되돌렸어요.')
+    } catch (error) {
+      setResetError(getErrorMessage(error, '데이터를 초기화하지 못했어요. 다시 시도해 주세요.'))
+    } finally {
+      setResetting(false)
+    }
   }
 
   return (
@@ -220,7 +243,7 @@ export function SettingsPage() {
             <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
               로그아웃
             </button>
-            <button type="button" onClick={() => setSheet('reset')} title="이 기기에 저장된 기록을 처음 상태로">
+            <button type="button" onClick={() => setSheet('reset')}>
               데이터 초기화
             </button>
             <button type="button" className={styles.danger} onClick={() => setSheet('withdraw')}>
@@ -276,22 +299,17 @@ export function SettingsPage() {
         <PasswordChangeForm />
       </Modal>
 
-      <Modal open={sheet === 'reset'} onClose={close} title="데이터 초기화">
+      <Modal open={sheet === 'reset'} onClose={closeReset} title="데이터 초기화">
         <div className={styles.dialog}>
-          <h3>모든 데이터를 초기화할까요?</h3>
-          <p>일정, 가계부, 알림 읽음 상태, 커뮤니티 글, AI 대화, 메모, 프로필, 설정을 이 기기에서 처음 상태로 되돌려요.</p>
+          <h3>데이터를 초기화할까요?</h3>
+          <p>이 기기에 저장된 앱 기록을 처음 상태로 되돌려요.</p>
+          {!isMockApi && <p>서버의 AI 대화도 모두 삭제돼요. 삭제한 대화는 다른 기기에서도 볼 수 없어요.</p>}
+          {resetError && <p role="alert" className={styles.error}>{resetError}</p>}
           <div className={styles.dialogActions}>
-            <Button variant="line" onClick={close}>
+            <Button variant="line" disabled={resetting} onClick={closeReset}>
               취소
             </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                resetAppData()
-                close()
-                notify('처음 상태로 되돌렸어요.')
-              }}
-            >
+            <Button variant="danger" loading={resetting} onClick={() => void resetData()}>
               초기화하기
             </Button>
           </div>
@@ -320,7 +338,7 @@ function WithdrawDialog({ open, onClose }: { open: boolean; onClose: () => void 
   const confirm = () =>
     withdraw.mutate(undefined, {
       onSuccess: () => {
-        resetAppData()
+        resetLocalAppData()
         useLifeStore.persist.clearStorage()
         useMemoStore.persist.clearStorage()
         useChatStore.persist.clearStorage()

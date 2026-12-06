@@ -51,10 +51,11 @@ export function LedgerPanelHead({ title, sub, action }: { title: string; sub?: R
 }
 
 /** 거래 내역 판: 제목 + 날짜별 묶음 목록(children) */
-export function LedgerHistory({ title = '거래 내역', count, children }: { title?: string; count?: number; children: ReactNode }) {
+export function LedgerHistory({ title = '거래 내역', count, action, children }: { title?: string; count?: number; action?: ReactNode; children: ReactNode }) {
   return <section className={cx(s.panel, s.history)} aria-label={title}>
     <div className={s.panelHead}>
       <h3 className={s.panelTitle}>{title}{count ? <small className={s.panelCount}>{count}건</small> : null}</h3>
+      {action}
     </div>
     {children}
   </section>
@@ -77,7 +78,9 @@ export function LedgerDay({ date, total, sign, children }: { date: string | null
 const shortDate = (date?: string | null) => date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일` : date
 
 /** 거래 한 줄:분류 아이콘 · 이름 · (분류 · 수입/지출 · 날짜) · 메모/링크 · 금액(수입 파랑 +, 지출 코랄 −) · 설정 메뉴(children) */
-export function LedgerItem({ category, color, title, type, date, amount, sign, details, children }: {
+export function LedgerItem({ id, current, category, color, title, type, date, amount, sign, details, children }: {
+  id?: string
+  current?: boolean
   category: string
   color?: string
   title: ReactNode
@@ -88,7 +91,7 @@ export function LedgerItem({ category, color, title, type, date, amount, sign, d
   details?: ReactNode
   children?: ReactNode
 }) {
-  return <li className={s.item}>
+  return <li id={id} tabIndex={id ? -1 : undefined} aria-current={current || undefined} className={s.item}>
     <span className={s.itemIcon} style={color ? { '--c': color } as CSSProperties : undefined}><CategoryIcon name={category} /></span>
     <div className={s.itemBody}>
       <b className={s.itemTitle}>{title}</b>
