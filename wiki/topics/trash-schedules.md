@@ -51,3 +51,5 @@ PR #160에서 `CalendarBoard`에 회원별 일정 초안 복구가 추가됐습�
 일정 화면을 열 때 일정 분류와 프리셋은 [회원의 초기화 상태에 따라 조회](calendar-notifications.md#일정-분류프리셋-조회-최적화)합니다. 일정 저장 후 알림 반영은 [일정 알림 목록](calendar-notifications.md#알림-목록-조회-부하-줄이기)에서 처리합니다. 배출표는 카드가 펼쳐졌을 때 `GET /api/trash-schedules/me`로 회원 주소에 해당하는 자료를 조회합니다. [배출표 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
 
 2026-12-05 확인: 일정 화면의 "우리 동네 배출표 보기"는 글자 줄 대신 연한 파란 버튼(오른쪽 화살표, 펼치면 위로)이고, 넓은 화면(1281px 이상)에서는 할 일 목록과 함께 달력 왼쪽 칸에 있습니다. 펼칠 때만 `GET /api/trash-schedules/me`를 부르는 동작과 표 · 출처 표시는 그대로입니다. [배출표](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx) · [달력 배치](../../frontend/src/features/life/components/calendar.module.css)
+
+2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
