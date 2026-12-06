@@ -98,6 +98,8 @@
 
 금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [요청 스키마](../../backend/openapi.yaml#L2745) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
+일반 고정 지출을 수동 등록하거나 납부 기한을 바꿀 때는 요청 시간대의 오늘부터 입력할 수 있습니다. 정상 저장 테스트는 실행일의 UTC 날짜를 기준으로 유효한 납부 기한을 만들고, 과거 기한 거절과 시간대 경계는 고정 시계로 확인합니다. 사진으로 가져온 고지서의 과거 기한은 [월별 고지서 등록](#가계부에서-고지서-등록) 규칙을 따릅니다. [납부 기한 검증](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L297) · [월별 등록 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+
 ## 가계부에서 고지서 등록
 
 고지서에 연결한 메모를 작성·수정하거나 선택 월의 고지서와 함께 삭제하면 다음 메모 조회에 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)

@@ -38,18 +38,21 @@ class BillMonthlyWriteTests {
     @Autowired com.zip.backend.ai.AiService ai;
     @Autowired JwtDecoder decoder;
     @MockitoBean GeminiClient gemini;
-    String token, month;
+    String token, month, manualDueDate;
+    LocalDate today;
     long user, session, conversationId;
     @BeforeEach void seed() {
         token=auth.socialLogin("GOOGLE","monthly-write","write@example.com","월별등록").accessToken();
         var jwt=decoder.decode(token); user=Long.parseLong(jwt.getSubject()); session=Long.parseLong(jwt.getClaimAsString("sid"));
-        month=YearMonth.now(ZoneOffset.UTC).toString();
+        today = LocalDate.now(ZoneOffset.UTC);
+        month = YearMonth.from(today).toString();
+        manualDueDate = today.plusDays(1).toString();
         conversationId=Long.parseLong((String)ai.create(user,"AI_PAGE","bill").get("id"));
         when(gemini.enabled()).thenReturn(true);
     }
-    Map<String,Object> input(long amount) { return Map.of("name","전기","tag","공과금","amount",amount,"dueDate","2026-12-05"); }
+    Map<String,Object> input(long amount) { return Map.of("name","전기","tag","공과금","amount",amount,"dueDate",manualDueDate); }
     @Test void registrationWithoutNameUsesCategoryAsDisplayName() {
-        var saved=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(Map.of("tag","통신","amount",30000,"dueDate","2026-12-05")));
+        var saved=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(Map.of("tag","통신","amount",30000,"dueDate",manualDueDate)));
         assertEquals("통신",saved.name());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
     }
@@ -124,12 +127,13 @@ class BillMonthlyWriteTests {
         var previous=YearMonth.parse(month).minusMonths(1);
         jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount) VALUES (?,?,?)",id,previous.toString(),30000);
         jdbc.update("UPDATE bill_payments SET paid_at=CURRENT_TIMESTAMP WHERE bill_item_id=? AND period_ym=?",id,month);
-        var update=monthlyUpdate(Map.of("amount",45000,"dueDate","2026-12-10"));
+        String updatedDueDate = today.plusDays(2).toString();
+        var update=monthlyUpdate(Map.of("amount",45000,"dueDate",updatedDueDate));
         assertEquals(409,assertThrows(ApiException.class,()->service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",update)).status());
         assertEquals(40000L,jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=? AND period_ym=?",Long.class,id,month));
         jdbc.update("UPDATE bill_payments SET paid_at=NULL WHERE bill_item_id=? AND period_ym=?",id,month);
         var edited=service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",update);
-        assertEquals(45000L,edited.amount()); assertEquals("2026-12-10",edited.dueDate()); assertFalse(edited.paid());
+        assertEquals(45000L,edited.amount()); assertEquals(updatedDueDate,edited.dueDate()); assertFalse(edited.paid());
         assertEquals(30000L,jdbc.queryForObject("SELECT amount FROM bill_payments WHERE bill_item_id=? AND period_ym=?",Long.class,id,previous.toString()));
         assertEquals(45000L,jdbc.queryForObject("SELECT default_amount FROM bill_items WHERE id=?",Long.class,id));
         var separate=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(input(50000)));
@@ -174,7 +178,7 @@ class BillMonthlyWriteTests {
     @Test void unregisteredMonthAndOtherUsersCannotBeEdited() {
         long id=Long.parseLong(service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(input(40000))).id());
         var previous=YearMonth.parse(month).minusMonths(1);
-        var update=monthlyUpdate(Map.of("amount",100,"dueDate","2026-12-01"));
+        var update=monthlyUpdate(Map.of("amount",100,"dueDate",manualDueDate));
         assertEquals(404,assertThrows(ApiException.class,()->service.updateMonthly(user,session,id,previous,"UTC",update)).status());
         String other=auth.socialLogin("GOOGLE","monthly-other","other@example.com","다른회원").accessToken();
         var jwt=decoder.decode(other);
@@ -208,7 +212,7 @@ class BillMonthlyWriteTests {
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_items",Integer.class));
     }
     @Test void monthlyEndpointsPreserveRequiredNullsAndOmitInapplicableFields() throws Exception {
-        String dueDate = LocalDate.now(ZoneOffset.UTC).plusDays(1).toString();
+        String dueDate = manualDueDate;
         mvc.perform(post("/api/bills/monthly").param("month",month).param("timeZone","UTC")
                 .header("Authorization","Bearer "+token).contentType("application/json")
                 .content("{\"tag\":\"공과금\",\"amount\":1000.0,\"dueDate\":\"" + dueDate + "\"}"))
@@ -405,7 +409,7 @@ class BillMonthlyWriteTests {
         var saved=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(body));
         assertEquals("이번 달 전기요금",saved.memo());
         long id=Long.parseLong(saved.id());
-        service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",monthlyUpdate(Map.of("amount",45000,"dueDate","2026-12-05","memo","수정 메모")));
+        service.updateMonthly(user,session,id,YearMonth.parse(month),"UTC",monthlyUpdate(Map.of("amount",45000,"dueDate",manualDueDate,"memo","수정 메모")));
         assertEquals("수정 메모",jdbc.queryForObject("SELECT memo FROM bill_payments WHERE bill_item_id=?",String.class,id));
     }
     @Test void chatSaveFailureRollsBackBillAndPhotoImport() throws Exception {

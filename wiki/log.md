@@ -1472,3 +1472,8 @@
 ## [2026-12-06] record | 공용 API 문서와 배출표 근거 동기화
 
 - Second Brain 검사에서 두 공용 API 문서가 배출표 위키의 확인 대상으로 표시됐습니다. `f6ab660`에서 배출표 API와 화면 동작을 대조하고 응답 형식, 오류 후 다시 조회, 관련 코드와 테스트 링크를 갱신했습니다. [배출표 응답 계약](topics/trash-schedules.md#배출표-응답-dto)
+
+## [2026-12-06] record | Backend Test의 고정 납부일 수정
+
+- GitHub Actions와 로컬에서 `BillMonthlyWriteTests`의 같은 다섯 실패를 확인했습니다. 정상 등록 테스트의 납부 기한이 `2026-12-05`로 고정되어 UTC 12월 6일에 과거 기한 검증으로 거절됐습니다. 정상 입력은 실행일의 UTC 날짜에서 계산하도록 바꿨고, 과거 기한 차단과 시간대 경계는 기존 고정 시계로 검사합니다. [실패한 Actions 작업](https://github.com/teammzip/project-ZIP/actions/runs/47590349121/job/145895014928) · [월별 등록 검증](topics/fixed-expenses.md#월별-등록수정-요청-dto)
+- 수정 후 로컬의 월별 고정 지출 테스트 28건이 통과했습니다. 백엔드 기본 검사 468건 중 467건이 통과했고, 외부 연결용 환경 설정이 필요한 OCR.space 테스트 1건은 건너뛰었습니다. [월별 등록 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [백엔드 검사 구성](../.github/workflows/test.yml)
