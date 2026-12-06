@@ -140,6 +140,9 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 
 
 2026-12-05 확인: 홈 날씨 카드는 색 바탕 그라데이션 대신 옅은 파랑 바탕 · 구름 아이콘 칸 · 같은 글자 크기(지역 · 최저 · 최고 · 강수 13px, 출처 11px, 모바일은 한 줄 말줄임)로 바꿨습니다. Open-Meteo · OpenStreetMap 요청 · 위치 선택 순서 · 출처 표시는 그대로입니다. [날씨 카드](../../frontend/src/features/weather/WeatherCard.tsx)
+
+2026-12-06 확인: 모바일 AI 화면은 머리의 인사 줄을 숨기고 대화 칸 높이를 `100dvh - 하단 메뉴 - 64px - 32px`로 맞춰 입력줄이 하단 메뉴 · 홈 단추에 가리지 않게 했습니다(`AiChat.module.css` · `AiAssistant.module.css`). AI 요청 · 응답 · 사진 첨부와 Gemini 연동은 그대로입니다. [앱 구조](application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+
 ## 외부 API의 운영 조건
 
 2026-11-28 정적 확인. 공개 Nominatim은 ZIP 전체 사용자의 요청을 합쳐 초당 최대 1회로 제한합니다. 설문 검색과 홈 날씨 위치 조회의 캐시와 호출 간격은 각각 브라우저에서 관리하므로 전체 요청량을 제어할 수 없습니다. 운영에서 공개 API를 사용하려면 전체 호출 제한과 캐시를 적용할 수 있는 경로 및 제공자 교체 방법을 마련해야 합니다. Open-Meteo 무료 API는 비상업적 이용 조건이 적용됩니다. 실제 배포 설정과 요청량은 확인하지 않았습니다. [설문 동네 검색](../../frontend/src/features/onboarding/AddressSearch.tsx) · [홈 날씨 요청](../../frontend/src/features/weather/api.ts) · [Nominatim 정책](https://operations.osmfoundation.org/policies/nominatim/) · [Open-Meteo 이용 조건](https://open-meteo.com/en/terms)
