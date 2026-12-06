@@ -189,6 +189,21 @@ public class AuthRepository {
         return keys.getKey().longValue();
     }
 
+    /** 요청마다 하는 로그인 확인을 한 번의 조회로: 세션이 살아 있고 회원이 있으면 역할 · 상태 · 지금 걸린 정지 여부 */
+    public record RequestAccount(String role, String status, boolean activeSuspension) {}
+
+    public Optional<RequestAccount> requestAccount(long sessionId, long userId, Instant now) {
+        Timestamp at = Timestamp.from(now);
+        return jdbc.query("""
+            SELECT u.role, u.status,
+              EXISTS (SELECT 1 FROM user_sanctions s WHERE s.user_id = u.id AND %s) AS active_suspension
+            FROM auth_sessions a JOIN users u ON u.id = a.user_id
+            WHERE a.id = ? AND a.user_id = ? AND a.revoked_at IS NULL AND a.expires_at > ?
+            """.formatted(Sql.ACTIVE_SUSPENSION),
+            (rs, row) -> new RequestAccount(rs.getString("role"), rs.getString("status"), rs.getBoolean("active_suspension")),
+            at, at, sessionId, userId, at).stream().findFirst();
+    }
+
     public boolean sessionActive(long sessionId, long userId, Instant now) {
         return jdbc.queryForObject("""
             SELECT COUNT(*) FROM auth_sessions WHERE id = ? AND user_id = ?

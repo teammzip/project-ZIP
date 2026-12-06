@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-06
+- 곽성미 — 백엔드 최적화 3단계: 자주 불리는 API의 요청당 SQL 개수를 재 보니 데이터가 늘어도 개수가 그대로라 N+1은 없었습니다. 로그인한 요청마다 하던 확인 조회 3번(세션 · 회원 · 지금 걸린 정지)을 한 번의 조회(`AuthRepository.requestAccount`)로 합쳐, 인증이 필요한 모든 API에서 요청당 SQL이 2개 줄었습니다(예: 일정 목록 4 → 2, 알림 6 → 4). 정지 기록 없이 상태만 SUSPENDED인 드문 경우는 예전 규칙으로 그대로 판단합니다. 주기적으로 다시 불리는 API의 SQL 개수 상한 테스트(`QueryBudgetTests`)를 추가했습니다.
 - 곽성미 — 백엔드 최적화 2단계: 여러 파일에 반복된 코드를 공용 도우미로 모았습니다. 토큰의 회원 · 세션 번호 읽기(`common/Jwts`, 25개 파일 50여 곳), DATETIME → Instant(`Sql.instant`), 한국 시간대(`Zones.KOREA`), 제어 문자 패턴 두 종류(`Text.CONTROL` · `CONTROL_EXCEPT_LINES`), 숫자 ID 검사와 "○○을(를) 찾을 수 없어요"(`Ids`), 닉네임 2~12자 규칙(`auth/Nicknames`). 동작 · 응답 변경 없음.
 - 곽성미 — 백엔드 최적화 1단계: Jackson 3에서 지원 중단된 `JsonNode.asText()`를 같은 동작의 `asString()`으로 바꾸고(32곳), 텍스트 블록 끝 공백 · 안 쓰는 import 2개 · 주석의 변경 이력(날짜 · 예전에는)을 정리했습니다. `-Xlint:all` 경고 33 → 0. 동작 변경 없음.
 - Codex — 월별 고정 지출의 정상 저장 테스트에서 유효한 납부 기한을 실행일 기준으로 계산합니다. 백엔드 기본 검사 467건 통과, OCR 외부 연동 1건 건너뜀. [월별 등록 검증](wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)

@@ -1,0 +1,88 @@
+package com.zip.backend;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+import com.zip.backend.auth.AuthService;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.datasource.DelegatingDataSource;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** 자주 불리는(주기 갱신) API 가 한 번에 보내는 SQL 개수 상한. 로그인 확인 1개 + 조회 몇 개 — 늘어나면 실패 */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(QueryBudgetTests.Counting.class)
+@Sql({"/auth-fixture.sql", "/home-info-fixture.sql", "/ledger-fixture.sql", "/document-import-fixture.sql"})
+class QueryBudgetTests {
+    static final AtomicInteger STATEMENTS = new AtomicInteger();
+
+    @TestConfiguration
+    static class Counting {
+        @Bean
+        static BeanPostProcessor countingDataSource() {
+            return new BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(Object bean, String name) {
+                    if (!(bean instanceof DataSource ds) || bean instanceof DelegatingDataSource) return bean;
+                    return new DelegatingDataSource(ds) {
+                        @Override public Connection getConnection() throws SQLException { return wrap(super.getConnection()); }
+                        @Override public Connection getConnection(String u, String p) throws SQLException { return wrap(super.getConnection(u, p)); }
+                    };
+                }
+            };
+        }
+
+        static Connection wrap(Connection target) {
+            return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+                String n = method.getName();
+                if (n.equals("prepareStatement") || n.equals("createStatement") || n.equals("prepareCall")) STATEMENTS.incrementAndGet();
+                try { return method.invoke(target, args); } catch (InvocationTargetException e) { throw e.getCause(); }
+            });
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired AuthService auth;
+
+    /** 두 번째 호출(기본값 만들기 같은 첫 호출 비용이 빠진 평소 상태)의 SQL 개수 */
+    int statements(String token, MockHttpServletRequestBuilder request) throws Exception {
+        mvc.perform(request.header("Authorization", "Bearer " + token));
+        STATEMENTS.set(0);
+        int status = mvc.perform(request.header("Authorization", "Bearer " + token)).andReturn().getResponse().getStatus();
+        assertThat(status).isEqualTo(200);
+        return STATEMENTS.get();
+    }
+
+    @Test
+    void polledApisStayWithinStatementBudget() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "query-budget", "query-budget@example.com", "예산회원").accessToken();
+        String month = YearMonth.now(ZoneId.of("Asia/Seoul")).toString();
+        assertThat(statements(token, get("/api/auth/me"))).isLessThanOrEqualTo(3);
+        assertThat(statements(token, get("/api/events"))).isLessThanOrEqualTo(2);
+        assertThat(statements(token, get("/api/memos"))).isLessThanOrEqualTo(2);
+        assertThat(statements(token, get("/api/notifications"))).isLessThanOrEqualTo(4);
+        assertThat(statements(token, get("/api/bills/monthly").param("month", month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(4);
+        assertThat(statements(token, get("/api/ledger/spend").param("month", month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(2);
+        assertThat(statements(token, get("/api/ledger/income").param("month", month).param("timeZone", "Asia/Seoul").param("incomeType", "fixed"))).isLessThanOrEqualTo(5);
+        assertThat(statements(token, get("/api/me/home-info"))).isLessThanOrEqualTo(10);
+    }
+}

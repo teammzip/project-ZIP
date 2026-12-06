@@ -90,13 +90,18 @@ public class SecurityConfiguration {
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
                     long userId = Jwts.userId(token);
                     long sessionId = Jwts.sessionId(token);
-                    if (!repository.sessionActive(sessionId, userId, clock.instant())) {
-                        throw new org.springframework.security.oauth2.core.OAuth2AuthenticationException("invalid_token");
-                    }
-                    var user = repository.findById(userId).orElseThrow(() ->
+                    var now = clock.instant();
+                    // 세션 · 회원 · 지금 걸린 정지를 한 번에 확인 (요청마다 3번 하던 조회를 1번으로)
+                    var account = repository.requestAccount(sessionId, userId, now).orElseThrow(() ->
                         new org.springframework.security.oauth2.core.OAuth2AuthenticationException("invalid_token"));
-                    if (repository.suspended(user, clock.instant())) throw new SuspendedAuthenticationException();
-                    return new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_" + user.role())));
+                    if (account.activeSuspension()) throw new SuspendedAuthenticationException();
+                    // 드문 경우: 정지 기록 없이 상태만 SUSPENDED 이면 예전 규칙(기록이 다 끝났으면 다시 ACTIVE)으로 판단
+                    if ("SUSPENDED".equals(account.status())) {
+                        var user = repository.findById(userId).orElseThrow(() ->
+                            new org.springframework.security.oauth2.core.OAuth2AuthenticationException("invalid_token"));
+                        if (repository.suspended(user, now)) throw new SuspendedAuthenticationException();
+                    }
+                    return new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_" + account.role())));
                 })));
         if (socialClients.getIfAvailable() != null) { // only when GOOGLE_CLIENT_ID is configured
             http.oauth2Login(login -> login
