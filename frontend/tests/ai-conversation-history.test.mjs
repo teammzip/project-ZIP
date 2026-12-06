@@ -66,6 +66,7 @@ test('이전 대화에서 잘못된 지출 요약은 답변을 보존하고 고�
     { role: 'ASSISTANT', text: '추천', card: { type: 'LINK', data: { to: '/ai', topicId: 'clean', keyword: '곰팡이' } } },
     { role: 'ASSISTANT', text: '가계부 안내', card: { type: 'LINK', data: { to: '/my/budget/expense', label: '확인' } } },
     { role: 'ASSISTANT', text: '고지서 등록', card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '42' } } } },
+    { role: 'ASSISTANT', text: '고지서 등록', card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '43', month: '2026-11' } } } },
   ] }) })
   const msgs = await api.loadConversation('9')
   assert.equal(msgs[0].text, '이전 요약')
@@ -74,6 +75,8 @@ test('이전 대화에서 잘못된 지출 요약은 답변을 보존하고 고�
   assert.equal(msgs[1].suggestion.keyword, '곰팡이')
   assert.equal(msgs[2].billRegistered, undefined)
   assert.equal(msgs[3].billRegistered, true)
+  assert.equal(msgs[3].reportBill, undefined)
+  assert.deepEqual(JSON.parse(JSON.stringify(msgs[4].reportBill)), { id: '43', month: '2026-11' })
 })
 
 test('대화 저장은 현재 카드 모양과 카드 생략을 유지한다', async () => {

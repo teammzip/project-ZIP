@@ -64,14 +64,18 @@ function readSpendCard(data: unknown): SavedSpendCard | undefined {
 
 const toMsg = (m: ServerMessage): ChatMsg => {
   const link = m.card?.type === 'LINK' ? m.card.data as {
-    to?: string; topicId?: unknown; keyword?: unknown; nearbyKeyword?: unknown; bill?: { id?: unknown }
+    to?: string; topicId?: unknown; keyword?: unknown; nearbyKeyword?: unknown; bill?: { id?: unknown; month?: unknown }
   } | null : null
+  const bill = link?.to === '/my/budget/expense' ? link.bill : undefined
   const card = m.card?.type === 'SPEND_SUMMARY' ? readSpendCard(m.card.data) : undefined
   return {
     role: m.role === 'USER' ? 'user' : 'bot',
     text: m.text,
     ...(card ? { card } : {}),
-    ...(link?.to === '/my/budget/expense' && typeof link.bill?.id === 'string' ? { billRegistered: true } : {}),
+    ...(typeof bill?.id === 'string' ? {
+      billRegistered: true,
+      ...(typeof bill.month === 'string' ? { reportBill: { id: bill.id, month: bill.month } } : {}),
+    } : {}),
     ...(link?.to === '/ai' && typeof link.topicId === 'string' && typeof link.keyword === 'string'
       ? { suggestion: { topicId: link.topicId, keyword: link.keyword } }
       : {}),
@@ -173,12 +177,8 @@ export async function deleteConversation(id: string): Promise<void> {
   await apiClient.delete(`/ai/conversations/${encodeURIComponent(id)}`)
 }
 
-/** 내 AI 대화를 모두 지움 (데이터 초기화) */
+/** 내 AI 대화를 모두 지움 (데이터 초기화). 실패하면 화면에서 재시도할 수 있다. */
 export async function deleteAllConversations(): Promise<void> {
   if (isMockApi) return
-  try {
-    await apiClient.delete('/ai/conversations')
-  } catch {
-    // 서버에 닿지 않으면 다음에 다시 시도해도 됨
-  }
+  await apiClient.delete('/ai/conversations')
 }

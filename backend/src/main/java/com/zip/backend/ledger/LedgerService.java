@@ -72,18 +72,21 @@ public class LedgerService {
         String salaryManaged = in ? "s.income_id IS NOT NULL" : "FALSE";
         String salaryJoin = in ? "LEFT JOIN salary_records s ON s.user_id = r.user_id AND s.income_id = r.id" : "";
         String incomeFilter = in ? "AND r.income_type = ?" : "";
+        String documentImported = fixed ? "d.income_id IS NOT NULL" : "FALSE";
+        String documentJoin = fixed ? "LEFT JOIN income_document_imports d ON d.income_id = r.id AND d.user_id = r.user_id" : "";
         String sql = """
             SELECT r.id, r.amount, %1$s AS record_date, r.memo, c.name,
-                   %2$s AS salary_managed, m.id AS memo_id, m.title AS memo_title
+                   %2$s AS salary_managed, m.id AS memo_id, m.title AS memo_title, %6$s AS document_imported
             FROM %3$s r
             JOIN ledger_categories c ON c.id = r.category_id
             LEFT JOIN memos m ON m.user_id = r.user_id AND m.ledger_source = ?
                              AND m.ledger_key = CONCAT(r.id, '')
             %4$s
+            %7$s
             WHERE r.user_id = ? AND %1$s >= ? AND %1$s <= ?
             %5$s
             ORDER BY %1$s DESC, r.id DESC
-            """.formatted(dateColumn, salaryManaged, recordsTable, salaryJoin, incomeFilter);
+            """.formatted(dateColumn, salaryManaged, recordsTable, salaryJoin, incomeFilter, documentImported, documentJoin);
 
         return jdbc.query(sql, (rs, n) -> {
             String category = rs.getString("name");
@@ -91,19 +94,29 @@ public class LedgerService {
             String memoId = rs.getString("memo_id");
             return new LedgerRow(rs.getString("id"), rs.getLong("amount"), rs.getDate("record_date").toString(),
                 salaryCategory ? salaryLabel : category, Objects.toString(rs.getString("memo"), ""),
-                salaryCategory, rs.getBoolean("salary_managed"), memoId,
+                salaryCategory, rs.getBoolean("salary_managed"), rs.getBoolean("document_imported"), memoId,
                 memoId == null ? null : Objects.toString(rs.getString("memo_title"), ""));
         }, args.toArray());
     }
 
     @Transactional
     public void create(long user, long session, LedgerWriteRequest request) {
-        save(user, session, null, request);
+        save(user, session, null, request, false);
+    }
+
+    @Transactional
+    public long importFixedIncome(long user, long session, String timeZone, Object amount, String date, String category) {
+        var body = new LedgerWriteBody();
+        body.amount = amount;
+        body.date = date;
+        body.cat = category;
+        body.setIncomeType("fixed");
+        return save(user, session, null, prepareWrite("income", timeZone, body), true);
     }
 
     @Transactional
     public void update(long user, long session, long id, LedgerWriteRequest request) {
-        save(user, session, id, request);
+        save(user, session, id, request, false);
     }
 
     LedgerWriteRequest prepareWrite(String kind, String zone, LedgerWriteBody body) {
@@ -128,7 +141,7 @@ public class LedgerService {
             : new LedgerWriteRequest.Spend(fields);
     }
 
-    private void save(long user, long session, Long id, LedgerWriteRequest request) {
+    private long save(long user, long session, Long id, LedgerWriteRequest request, boolean fromDocument) {
         String incomeType = request instanceof LedgerWriteRequest.Income income ? income.incomeType() : null;
         boolean in = incomeType != null;
         String kind = in ? "income" : "spend";
@@ -139,17 +152,23 @@ public class LedgerService {
         String memoText = fields.memo();
         lock(user, session);
         boolean ledgerSalary = in && "FIXED".equals(incomeType) && ("월급".equals(cat) || categories.salaryLabel(user).equals(cat));
-        // 2026-12-05: 이미 들어간 월급 줄은 그 달 금액 · 메모만 고칠 수 있음(날짜 · 분류는 그대로).
-        // 가장 최근 월급 줄이면 수입 정보 금액도 같이 바뀜(SalaryService.followLedgerEdit)
+        if (ledgerSalary && fromDocument) {
+            long salaryCategory = categories.resolveCategoryId("INCOME", "월급");
+            long result = salary.confirmDocumentSalary(user, salaryCategory, amount, date, fields.today());
+            memos.updateLabel(user, kind, Long.toString(result), "고정 수입 · " + date + " · " + categories.salaryLabel(user));
+            return result;
+        }
+        // Ledger edits affect only the existing month's record.
         boolean salaryEdit = in && id != null && salaryRecord(user, id);
         if (salaryEdit) {
             if (!ledgerSalary) throw new ApiException(409, "월급 기록은 분류를 바꿀 수 없어요.");
-            if (!date.equals(jdbc.queryForObject("SELECT income_date FROM incomes WHERE id=? AND user_id=?", java.sql.Date.class, id, user).toLocalDate())) {
-                throw bad("월급 날짜는 수입 정보의 수령일로 정해져요. 금액만 고칠 수 있어요.");
+            var previous = jdbc.queryForObject("SELECT income_date FROM incomes WHERE id=? AND user_id=?", java.sql.Date.class, id, user);
+            if (!date.equals(previous.toLocalDate())) {
+                throw bad("월급 기록은 해당 월의 금액과 메모만 고칠 수 있어요.");
             }
         } else if (ledgerSalary) {
-            if (id != null) throw new ApiException(409, "월급은 마이페이지의 수입 정보에서 설정해 주세요.");
-            salary.requireFirstLedgerSalary(user, date);
+            if (id != null) throw new ApiException(409, "기존 내역은 월급으로 바꿀 수 없어요. 월급을 직접 기록해 주세요.");
+            salary.requireEmptySalaryMonth(user, date);
         }
         String table = in ? "incomes" : "expenses";
         String beforeMemo = null;
@@ -160,6 +179,9 @@ public class LedgerService {
             beforeMemo = existingMemos.get(0);
         }
         long category = categories.resolveCategoryId(in ? "INCOME" : "EXPENSE", ledgerSalary ? "월급" : cat);
+        if ("FIXED".equals(incomeType) && !ledgerSalary) {
+            requireDistinctDocumentIncome(user, id, category, amount, date, fromDocument);
+        }
         String dateColumn = in ? "income_date" : "expense_date";
         var args = new ArrayList<Object>(List.of(category, amount, java.sql.Date.valueOf(date), memoText));
         if (in) args.add(incomeType);
@@ -181,10 +203,19 @@ public class LedgerService {
         } else if (!Objects.equals(beforeMemo, memoText)) {
             memos.save(user, kind, id.toString(), label, memoText);
         }
-        if (salaryEdit) salary.followLedgerEdit(user, id, amount);
-        if (ledgerSalary && !salaryEdit) {
-            salary.registerLedgerSalary(user, amount, date, fields.today());
-            salary.linkLedgerSalary(user, date, id);
+        if (ledgerSalary && !salaryEdit) salary.linkLedgerSalary(user, date, id);
+        return id;
+    }
+
+    private void requireDistinctDocumentIncome(long user, Long id, long category, long amount, LocalDate date, boolean fromDocument) {
+        // Document confirmation checks all fixed records; direct entry only checks document-backed records.
+        var join = fromDocument ? "" : "JOIN income_document_imports d ON d.income_id=i.id AND d.user_id=i.user_id";
+        if (jdbc.queryForObject("""
+            SELECT COUNT(*) FROM incomes i %s
+            WHERE i.user_id=? AND i.income_type='FIXED' AND i.category_id=?
+              AND i.amount=? AND i.income_date=? AND i.id<>?
+            """.formatted(join), Integer.class, user, category, amount, date, id == null ? 0L : id) > 0) {
+            throw new ApiException(409, "같은 분류·금액·수령일의 고정 수입이 이미 있어요. 가계부 내역을 확인해 주세요.");
         }
     }
 
@@ -193,7 +224,7 @@ public class LedgerService {
         boolean in = income(kind);
         long key = BillInput.id(id);
         lock(user, session);
-        if (in) salary.clearForLedgerDeletion(user, key);
+        if (in) salary.recordLedgerDeletion(user, key);
         if (jdbc.update("DELETE FROM " + (in ? "incomes" : "expenses") + " WHERE id=? AND user_id=?", key, user) == 0) {
             throw new ApiException(404, "기록을 찾을 수 없어요.");
         }

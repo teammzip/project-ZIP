@@ -443,6 +443,8 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 경고 알림의 `ref_id`는 경고 번호(`user_sanctions.id`)입니다. 경고 안내 창의 "확인했어요"(`POST /api/me/warnings/seen`)는 같은 경고의 알림을 읽음으로 바꾸고, 알림 읽음(`PATCH /api/notifications/read`, 전부 읽음 포함)은 읽은 경고 알림의 경고에 `seen_at`을 남겨 안내 창이 다시 뜨지 않게 합니다. 화면도 경고 알림을 읽으면 로그인 정보의 `unseenWarnings`에서 그 경고를 빼고, 안내 창을 확인하면 알림 목록을 다시 받습니다. [회원 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [알림 저장소](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [알림 이동](../../frontend/src/features/life/notifications.ts) · [내역 창 열기](../../frontend/src/pages/my/SettingsPage.tsx) · [경고 안내 창](../../frontend/src/features/moderation/components/WarnNotice.tsx) · [서버 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java) · [화면 테스트](../../frontend/tests/notification-links.test.mjs)
 
+내 정보에서 [데이터 초기화](service-integrations.md#데이터-초기화와-ai-대화-삭제)를 해도 회원의 서버 경고·정지 기록은 보존됩니다. 모의 모드도 기기의 제재 기록을 별도 저장소에 유지합니다. [모의 제재 저장소](../../frontend/src/features/moderation/store.ts)
+
 2026-12-03 로컬 작업본을 격리 MySQL 8.0.46·Spring·독립 헤드리스 Chromium에서 확인했습니다. 합성 작성자·신고 회원·관리자로 글 숨김·직접 삭제, 댓글 숨김과 장소 리뷰 삭제를 실행했습니다. 글·리뷰 알림은 조치 내역으로, 댓글 알림은 원래 글로 이동했습니다. 경고창 확인과 경고 알림 읽기는 각각 DB의 `user_sanctions.seen_at`과 `notifications.read_at`을 함께 채웠습니다. 신고 회원은 작성자의 알림과 조치 내역을 볼 수 없었고, 작성자 알림 ID로 읽음 요청을 보내도 두 값은 바뀌지 않았습니다. 별도 폐기용 MySQL 통합 검사 12개로 V10 예전 알림 링크와 V11 리뷰 신고 작성자 보강도 확인했습니다. [알림 화면](../../frontend/src/features/life/components/NotiCenter.tsx) · [경고 확인](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [MySQL 통합 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 ### 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰

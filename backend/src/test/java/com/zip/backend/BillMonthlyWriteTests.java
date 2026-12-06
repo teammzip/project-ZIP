@@ -135,6 +135,42 @@ class BillMonthlyWriteTests {
         var separate=service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(input(50000)));
         assertNotEquals(created.id(),separate.id()); // category/name alone cannot identify a bill
     }
+
+    @Test void photoBillsUseOnlyTheirRecordedMonthAndDoNotBecomeRecurringExpenses() throws Exception {
+        var selected = YearMonth.parse(month);
+        var previous = selected.minusMonths(1);
+        var pastDue = previous.atEndOfMonth().toString();
+        var oldBill = service.registerPhoto(user, session, previous.toString(), "UTC", "1".repeat(64),
+            Map.of("name", "전기", "tag", "공과금", "amount", 28000, "dueDate", pastDue));
+        assertTrue(oldBill.monthlyOnly());
+        assertEquals(pastDue, oldBill.dueDate());
+        mvc.perform(get("/api/bills/monthly").param("month", month).param("timeZone", "UTC")
+            .header("Authorization", "Bearer " + token)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+
+        var newBill = service.registerPhoto(user, session, month, "UTC", "2".repeat(64),
+            Map.of("name", "전기", "tag", "공과금", "amount", 43000, "dueDate", selected.atEndOfMonth().toString()));
+        assertNotEquals(oldBill.id(), newBill.id());
+        assertEquals(43000, newBill.amount());
+        // Older imports could share the same item ID with an unpaid record in another month.
+        jdbc.update("INSERT INTO bill_payments(bill_item_id,period_ym,amount,due_date) VALUES (?,?,?,?)",
+            Long.parseLong(oldBill.id()), month, 36000, java.sql.Date.valueOf(selected.atEndOfMonth()));
+        var corrected = service.updateMonthly(user, session, Long.parseLong(oldBill.id()), previous, "UTC",
+            monthlyUpdate(Map.of("amount", 29000, "dueDate", previous.atDay(20).toString())));
+        assertEquals(29000, corrected.amount());
+        assertEquals(previous.atDay(20).toString(), corrected.dueDate());
+        mvc.perform(post("/api/bills/monthly/" + oldBill.id() + "/termination")
+            .param("timeZone", "UTC").header("Authorization", "Bearer " + token).contentType("application/json")
+            .content("{\"effectiveDate\":\"" + selected.atEndOfMonth() + "\"}")).andExpect(status().isConflict());
+        service.deleteMonthly(user, session, Long.parseLong(oldBill.id()), previous.toString(), "UTC");
+
+        assertTrue(service.monthly(user, previous, "UTC").items().isEmpty());
+        assertEquals(List.of(36000L, 43000L), service.monthly(user, selected, "UTC").items().stream()
+            .map(bill -> bill.amount()).toList());
+        var manual = service.registerMonthly(user, session, previous, "UTC",
+            monthlyCreate(Map.of("name", "전기", "tag", "공과금", "amount", 16000, "dueDate", selected.atEndOfMonth().toString())));
+        assertFalse(manual.monthlyOnly());
+        assertNotEquals(oldBill.id(), manual.id());
+    }
     @Test void unregisteredMonthAndOtherUsersCannotBeEdited() {
         long id=Long.parseLong(service.registerMonthly(user,session,YearMonth.parse(month),"UTC",monthlyCreate(input(40000))).id());
         var previous=YearMonth.parse(month).minusMonths(1);

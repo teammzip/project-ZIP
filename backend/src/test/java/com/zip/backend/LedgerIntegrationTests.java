@@ -82,7 +82,7 @@ class LedgerIntegrationTests {
         mvc.perform(get("/api/ledger/spend").param("month", month).param("timeZone", "UTC").header("Authorization", "Bearer " + other))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].cat").value("식비"));
     }
-    @Test void renamingSalaryKeepsItLinkedToSalarySettings() throws Exception {
+    @Test void renamedSalaryStillUsesTheSameMonthlyDuplicateRule() throws Exception {
         changeCategory("fixed-income", """
             {"action":"rename","name":"월급","target":"급여"}
             """).andExpect(status().isOk()).andExpect(jsonPath("$.salaryLabel").value("급여"));
@@ -94,7 +94,7 @@ class LedgerIntegrationTests {
         mvc.perform(get("/api/ledger/income").param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].cat").value("급여")).andExpect(jsonPath("$[0].salaryCategory").value(true));
         mvc.perform(get("/api/me/salary").header("Authorization","Bearer "+token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(5000));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.startMonth").value(""));
     }
     @Test void incomeIsPartitionedByTypeAndMonthAndSummaryUsesBothTypes() throws Exception {
         for(String type:new String[]{"fixed","other"}) mvc.perform(post("/api/ledger/income").param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json").content(body(1000,"임대 수입",type))).andExpect(status().isCreated());
@@ -215,12 +215,12 @@ class LedgerIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ledger_categories WHERE name='새 분류'", Integer.class));
     }
 
-    @Test void failedSalaryLinkRollsBackIncomeMemoAndSalarySettings() throws Exception {
+    @Test void failedSalaryLinkRollsBackIncomeAndMemo() throws Exception {
         mvc.perform(post("/api/ledger/income").param("timeZone", "UTC").header("Authorization", "Bearer " + token)
             .contentType("application/json").content(body(1000, "용돈", "other").replace("검증", "")))
             .andExpect(status().isCreated());
         long incomeId = jdbc.queryForObject("SELECT id FROM incomes", Long.class);
-        // Occupy the monthly link so the last write fails after the income, memo and settings inserts.
+        // Occupy the monthly link so the last write fails after the income and memo inserts.
         jdbc.update("INSERT INTO salary_records (user_id, period_ym, income_id) SELECT user_id, ?, id FROM incomes WHERE id=?",
             month, incomeId);
 
@@ -247,7 +247,7 @@ class LedgerIntegrationTests {
             """, String.class));
     }
 
-    @Test void concurrentFirstSalarySavesCommitOneConsistentRecord() throws Exception {
+    @Test void concurrentSameMonthSalarySavesCommitOneRecordWithoutCreatingSettings() throws Exception {
         String secondSession = auth.socialLogin("GOOGLE", "ledger-user", "ledger@example.com", "가계부").accessToken();
         assertEquals(List.of(201, 409), concurrentStatuses(
             () -> postLedgerRecord("income", token, body(5000, "월급", "fixed")),
@@ -255,9 +255,9 @@ class LedgerIntegrationTests {
 
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM memos", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM salary_settings", Integer.class));
         assertEquals(1, jdbc.queryForObject("""
             SELECT COUNT(*) FROM incomes i
-            JOIN salary_settings s ON s.user_id=i.user_id AND s.amount=i.amount
             JOIN salary_records r ON r.user_id=i.user_id AND r.income_id=i.id AND r.period_ym=?
             JOIN memos m ON m.user_id=i.user_id AND m.ledger_source='income' AND m.ledger_key=CONCAT(i.id, '')
             """, Integer.class, month));

@@ -4,6 +4,7 @@ export type ServerBill = {
   id: string; name: string; tag: string; month: string
   amount: number; defaultAmount: number; paid: boolean; paidAt: string | null
   homeManaged?: boolean; active: boolean; snapshot: boolean; dueDate: string | null; memo: string
+  monthlyOnly?: boolean
   terminationDate?: string | null
   memoId?: string; memoTitle?: string
 }

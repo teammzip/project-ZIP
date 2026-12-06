@@ -257,6 +257,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 ```
 
 - 설문 금액은 원 단위입니다. `salary.paymentDay`를 생략하면 월급 초안을 저장합니다.
+- 월급 문서를 읽고 확인했으면 `salaryDocument: { draftId, amount, receivedDate }`를 보냅니다. `salary`와 함께 보내면 `400`입니다. 월급 설정·수령 월 기록·문서 결과를 설문 답변과 함께 저장합니다. 다른 답변 저장이 실패하면 문서 확정도 되돌립니다.
 - 전세 계약에서 입력한 대출 조건은 `home.loan`으로 보냅니다. 조건 일부만 보내면 대출 초안으로 보관합니다. 대출 정보가 없으면 `home.loan`을 생략합니다.
 
 ---
@@ -388,7 +389,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 #### 계약 기간 및 수정일부터 미납·예정 변경 반영
 
-월별 가계부 신규 등록·수정은 등록된 계약의 시작~종료 월 범위를 서버에서 검사합니다. 납부 기한도 계약 월 범위 안이어야 합니다. 계약이 미등록이면 기존 독립 고지서 등록은 유지합니다. 내 집 정보 자체(미래 계약 설정 포함)는 저장할 수 있습니다. 수정 시 같은 고정 지출 ID의 오늘 이후 미납·예정 기록만 갱신하며 납부 완료·삭제·과거 기한 기록은 자동 갱신하지 않습니다. 새 납부일이 오늘 이전으로 바뀌는 대상이 있으면 400으로 전체 저장을 취소합니다. DB 07 마이그레이션이 필요합니다. 과거의 무조건 스냅샷 보존 안내는 이 규칙으로 대체합니다.
+월별 가계부 신규 등록·수정은 등록된 계약의 시작~종료 월 범위를 서버에서 검사합니다. 납부 기한도 계약 월 범위 안이어야 합니다. 계약이 미등록이면 기존 독립 고지서 등록은 유지합니다. 내 집 정보 자체(미래 계약 설정 포함)는 저장할 수 있습니다. 일반 정기 지출을 수정하면 같은 고정 지출 ID의 오늘 이후 미납·예정 기록만 갱신하며 납부 완료·삭제·과거 기한 기록은 자동 갱신하지 않습니다. 새 납부일이 오늘 이전으로 바뀌는 대상이 있으면 400으로 전체 저장을 취소합니다. DB 07 마이그레이션이 필요합니다. 사진 고지서는 [등록된 월에서만 수정](#가계부에서-고지서-가져오기-2026-11-29)합니다.
 
 #### 계약 기간 및 유형 전환 보완 (2026-11-18)
 
@@ -403,7 +404,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 #### 고정 지출 납부 · 해지 (2026-11-19)
 
 - **납부·취소**는 `PUT /api/bills/monthly/{id}/payment?month=YYYY-MM&timeZone=Asia/Seoul`에 `{"paid": true}` 또는 `{"paid": false}`를 보냅니다. ID는 숫자 항목 ID 또는 월별 응답의 `rent:YYYY-MM`, `interest:{loanId}:YYYY-MM`입니다. 반복 납부는 최초 납부 시각을 유지하고 취소는 납부 시각을 `NULL`로 복원합니다. 미등록·삭제 기록은 `404`, 미래 월은 `400`입니다.
-- **일반 고정 지출 해지**는 `POST /api/bills/monthly/{id}/termination?timeZone=...`에 `{"effectiveDate": "YYYY-MM-DD"}` 형식으로 요청 시간대의 오늘 또는 미래에 해당하는 실제 날짜를 보냅니다. 적용일 당일부터 미납·예정 건을 취소 표시하고 납부 완료 및 적용일 이전 기록은 보존합니다. 월세·이자·계약 관리비의 종료는 내 집 정보에서 관리합니다. 월별 응답의 `terminationDate`는 해지 적용일입니다. 기존 DB에서는 `20261119_01_bill_termination.sql`이 적용되어 있어야 합니다.
+- **일반 고정 지출 해지**는 `POST /api/bills/monthly/{id}/termination?timeZone=...`에 `{"effectiveDate": "YYYY-MM-DD"}` 형식으로 요청 시간대의 오늘 또는 미래에 해당하는 실제 날짜를 보냅니다. 적용일 당일부터 미납·예정 건을 취소 표시하고 납부 완료 및 적용일 이전 기록은 보존합니다. 월세·이자·계약 관리비의 종료는 내 집 정보에서 관리합니다. 월별 고지서의 해지 요청은 `409`이며 선택 월의 삭제 경로를 사용합니다. 월별 응답의 `terminationDate`는 해지 적용일입니다. 기존 DB에서는 `20261119_01_bill_termination.sql`이 적용되어 있어야 합니다.
 
 두 요청 모두 성공하면 본문 없이 `204`를 반환합니다. 필드의 생략·`null`·추가 필드, 문자열 `"false"`, 숫자 또는 잘못된 날짜 형식은 `400`입니다. [납부·해지 요청 DTO](../wiki/topics/fixed-expenses.md#납부해지-요청-dto)
 
@@ -412,6 +413,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 #### 가계부에서 고지서 가져오기 (2026-11-29)
 
 `POST /api/documents/bills/preview?month=YYYY-MM&timeZone=Asia/Seoul`에 `photo`(JPG·PNG, 최대 2MB)를 multipart로 보냅니다. `draftId`, `kind`, `amount`, `dueDate`, `issuer`, `billingMonth`를 반환합니다. 판독할 수 없는 값은 빈 분류 또는 `null`로 반환합니다. `kind`는 `ELECTRICITY`, `GAS`, `WATER`, `MANAGEMENT` 중 하나를 확인 화면에서 선택합니다.
+
+사진 고지서는 선택한 달의 금액과 납부 기한을 저장합니다. 실제 납부 기한이 이미 지났어도 기록할 수 있습니다. 월별 응답의 `monthlyOnly: true` 항목은 등록 월에만 표시되며, 수정과 삭제는 해당 월에 적용됩니다. AI 대화에서 등록한 경우에도 같은 규칙을 따릅니다. [월별 고지서](../wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
 
 `POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 납부 기한과 계약 기간 제약이 적용되며 중복 사진·고지서 또는 [주거비 등록 충돌](../wiki/topics/fixed-expenses.md#주거비-중복-등록)은 `409`입니다. 초안은 해당 회원이 30분 동안 확정할 수 있으며 유효 시간 안에 성공한 초안을 재요청하면 같은 결과를 반환합니다. 미리보기 저장 실패 시 인식 사용량을 되돌리고, 확정 저장 실패 시 청구와 중복 확인 키를 롤백합니다. 인식 결과가 만료된 경우 같은 사진을 다시 읽을 수 있습니다. 등록 성공 뒤 **작성하기**를 선택하면 응답의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [OpenAPI](../backend/openapi.yaml) · [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
@@ -435,11 +438,21 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 ```json
 { "id": "77", "date": "2026-10-20", "cat": "식비", "amount": 8500, "memo": "점심 제육덮밥",
-  "salaryCategory": false, "salaryManaged": false }
+  "salaryCategory": false, "salaryManaged": false, "documentImported": false }
 ```
-거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`가 포함됩니다. 월급 줄(`salaryManaged` 또는 `월급` 분류 고정 수입)의 `PUT`은 금액 · 메모만 바꿀 수 있어요(날짜가 다르면 `400`, 분류를 바꾸면 `409`, 가장 최근 월급 줄이면 `/api/me/salary` 금액도 같이 바뀜, 2026-12-05). 연결 메모가 있으면 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
+거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`, `documentImported`가 포함됩니다. `documentImported`는 회원의 등록 문서와 연결된 고정 수입에만 `true`입니다. 직접 등록·수정·삭제는 해당 월의 거래에 적용합니다. 같은 달 월급을 또 등록하면 `409`입니다. 월급의 `PUT`은 금액과 메모를 바꿉니다. 날짜 변경은 `400`, 분류 변경은 `409`입니다. 삭제한 달은 자동 등록에서 건너뜁니다. 연결 메모에는 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
 
 ---
+
+### 고정 수입 문서 가져오기
+
+설문과 마이페이지 수입 정보에서 월급 문서를 읽을 수 있습니다. 설문은 확인 결과를 설문 저장 요청에 포함합니다. 수입 정보와 AI 대화는 아래 확정 API를 호출합니다.
+
+`POST /api/documents/incomes/preview?timeZone=IANA`에 2MB 이하 PDF·JPG·PNG 한 파일을 multipart `file`로 보냅니다. 응답 `{draftId, kind, amount, receivedDate}`에는 인식한 분류(`SALARY`, `INTEREST`, `PENSION`, `RENT`, `OTHER`, `UNKNOWN`)와 실제 수령액·수령일을 담습니다. 모호하거나 유효하지 않은 금액·날짜는 `null`입니다. 확인 전에는 고정 수입이 생기지 않습니다.
+
+같은 회원이 이미 등록한 파일은 `200`과 `{id, registeredMonth}`를 반환합니다. 새 초안을 만들거나 Gemini를 호출하지 않습니다. `id`는 연결된 수입 기록의 ID이며 등록 월은 그 기록의 수령일을 기준으로 합니다.
+
+`POST /api/documents/incomes/{draftId}/register`에 `{cat, amount, receivedDate}`를 보내면 실제 수령일의 고정 수입으로 저장하고 `{id, month}`를 반환합니다. 월급 문서는 해당 월의 기존 직접·자동 월급 한 건을 갱신하며, 최신 수령 월 문서로 월 수입과 수령일을 설정합니다. 같은 파일, 이미 문서로 등록했거나 월급 기록이 여러 건인 달, 분류·금액·수령일이 같은 월급 외 고정 수입에는 `409`를 반환합니다. 유효한 같은 초안의 재요청에는 등록 결과를 반환합니다. 초안의 유효 기간은 30분입니다. [고정 수입 화면과 저장 규칙](../wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기) · [OpenAPI](../backend/openapi.yaml)
 
 ### 회원별 카테고리·표시 순서
 
@@ -734,11 +747,13 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 #### 수기 신고서 초안 (2026-11-29)
 
-`POST /api/documents/reports/preview`는 multipart `photo`(JPG·PNG, 최대 1,000,000바이트)를 OCR.space Engine 3에 보내 `{draftId, text}`를 반환합니다. 화면은 1MB를 넘는 사진을 줄여서 전송합니다. 읽을 글이 없으면 `422`, 회원 한도는 `429 AI_LIMIT`, 공급자 한도는 `429 OCR_LIMIT`, 공급자 오류는 `502 OCR_FAILED`, 키 미설정은 `503 OCR_DISABLED`입니다. 인식 결과 확정 시간은 30분입니다.
+`POST /api/documents/reports/preview`는 multipart `photo`(JPG·PNG, 최대 1,000,000바이트)를 OCR.space Engine 3에 보내 `{draftId, text}`를 반환합니다. `text`는 일반 텍스트와 Markdown 표가 포함될 수 있습니다. 화면은 1MB를 넘는 사진을 줄이고 사용자가 회전한 방향으로 전송합니다. 읽을 글이 없으면 `422`, 회원 한도는 `429 AI_LIMIT`, 공급자 한도는 `429 OCR_LIMIT`, 공급자 오류는 `502 OCR_FAILED`, 키 미설정은 `503 OCR_DISABLED`입니다. 인식 결과 확정 시간은 30분입니다.
 
 AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을 사용합니다. `GET /api/documents/reports/bills/{billId}?month=YYYY-MM`은 선택한 고지서의 `{memoId?, title, body, checklist, revision}`을 반환합니다. 같은 주소의 `PUT`에 `{title, body, revision, draftId?}`를 보내면 고지서 메모를 등록하거나 같은 메모를 수정합니다. 처음 메모를 연결할 때 필요한 `draftId`는 인식 API에서 받습니다. 제목은 60자, 본문은 5,000자까지 저장할 수 있습니다. 저장 후 월별 고지서의 `memoId`와 `memoTitle`로 같은 메모를 열 수 있습니다. `memo`에는 본문의 처음 최대 200자가 들어갑니다. 재전송한 초안이 같은 고지서 메모에 이미 반영됐으면 기존 메모를 반환합니다. 다른 화면에서 메모를 수정한 경우 `409 REPORT_MEMO_CHANGED`이며 최신 메모를 다시 조회합니다. [OpenAPI](../backend/openapi.yaml)
 
 독립 메모를 만들던 기존 `POST /api/documents/reports/{draftId}/save`는 `{title, body}`를 받아 `{id, month: null}`을 반환합니다. [OpenAPI](../backend/openapi.yaml)
+
+편집기는 인식 결과를 [검토 체크리스트](../wiki/topics/ledger-memos.md#수기-신고서-초안)로 보여 주고 체크한 내용만 기존 본문에 추가해 `body`에 담습니다.
 
 > **2026-11-19 백엔드 구현 · 프론트 연결**: 아래 API와 홈 메모 순서 API가 모두 있어요. 서버 모드에서는 `features/memo/sync.ts`가 들어올 때 서버 메모를 받고, 고친 것을 0.5초 모았다가 저장해요(화면은 그대로 `useMemoStore`). 자세한 서버 규칙은 [backend/IMPLEMENTATION.md](../backend/IMPLEMENTATION.md#메모).
 

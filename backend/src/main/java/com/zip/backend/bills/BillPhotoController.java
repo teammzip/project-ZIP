@@ -124,7 +124,7 @@ public class BillPhotoController {
                 input.put("amount",inputJson.path("amount").longValue()); input.put("dueDate",inputJson.path("dueDate").asText());
                 bill=bills.registerPhoto(user,session,(String)draft.get("period_ym"),(String)draft.get("time_zone"),(String)draft.get("photo_hash"),(String)draft.get("document_hash"),input);
             }
-            String answer=decision.register()?"확인하신 고지서를 가계부 고정 지출에 등록했어요.":"가계부에 등록하지 않았어요.";
+            String answer=bill!=null?bill.month()+" 고지서를 가계부에 등록했어요.":"가계부에 등록하지 않았어요.";
             var exchange=ai.record(user,conversationId,decision.register()?"가계부에 등록해 주세요.":"등록하지 않을게요.",answer,
                 bill==null?null:new AiCardData.RegisteredBillLink(bill));
             long replyId = Long.parseLong(exchange.reply().id());

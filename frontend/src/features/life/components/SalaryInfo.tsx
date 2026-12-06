@@ -1,32 +1,19 @@
 import { useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { AmountInput, Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
+import { SalaryDocumentButton } from '@/features/documents/IncomeDocumentImport'
 import { useHousingSurveyStore } from '@/features/onboarding/store'
 import { isMockApi } from '@/lib/apiMode'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
-import { getSalary, saveSalary, type SalarySettings } from '../salaryApi'
-import { invalidateSalaryIncome, salarySettingsKey } from '../ledgerQueries'
+import { saveSalary, type SalarySettings } from '../salaryApi'
+import { invalidateSalaryIncome } from '../ledgerQueries'
 import { useBillingTimeZone } from '../useBillingTimeZone'
+import { deviceTimeZone } from '../monthlyPeriod'
+import { useSalarySettings } from '../useSalarySettings'
 import common from '@/styles/common.module.css'
 import styles from './SalaryInfo.module.css'
-
-/** 내 정보의 '수입 정보' 줄에 보일 한 줄 요약 (월급 금액 · 받는 날). 수입 정보 창과 같은 조회를 씀 */
-export function useSalarySummary() {
-  const owner = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
-  const storedSurvey = useHousingSurveyStore((s) => s.survey)
-  const query = useQuery({ queryKey: salarySettingsKey(owner, sessionKey), queryFn: ({ signal }) => getSalary(signal), enabled: !isMockApi && !!owner && !!sessionKey, staleTime: 0, retry: false })
-  if (isMockApi) {
-    const survey = owner && storedSurvey?.userId === owner ? storedSurvey : null
-    return survey?.income ? `${survey.incomePeriod === 'annual' ? '연' : '월'} 수입 ${won(survey.income)}` : '월 수입 · 연 수입 · 매월 받는 날짜'
-  }
-  const s = query.data
-  if (!s) return query.isError ? '수입 정보를 불러오지 못했어요' : '월 수입 · 연 수입 · 매월 받는 날짜'
-  if (s.draft) return `${s.draft.incomePeriod === 'annual' ? '연' : '월'} 수입 ${won(s.draft.amount)} · 받는 날짜를 정하면 자동 등록돼요`
-  if (!s.startMonth || !s.amount) return '아직 등록하지 않았어요 · 눌러서 입력'
-  return `${s.incomePeriod === 'annual' ? '연' : '월'} 수입 ${won(s.amount)} · 매월 ${s.paymentDay}일`
-}
 
 /** onOpenHome: 내 집 정보 창 열기 (월급 날짜 계산에 내 집 주소의 시간대가 필요해서 서로 오갈 수 있게) */
 export function SalaryInfo({ startEditing = false, onOpenHome }: { startEditing?: boolean; onOpenHome?: () => void }) {
@@ -34,7 +21,7 @@ export function SalaryInfo({ startEditing = false, onOpenHome }: { startEditing?
   const storedSurvey = useHousingSurveyStore((s) => s.survey)
   const survey = owner && storedSurvey?.userId === owner ? storedSurvey : null
   const { choice, resolving } = useBillingTimeZone()
-  const query = useQuery({ queryKey: salarySettingsKey(owner, sessionKey), queryFn: ({ signal }) => getSalary(signal), enabled: !isMockApi && !!owner && !!sessionKey, staleTime: 0, retry: false })
+  const query = useSalarySettings(owner, sessionKey)
   return <section aria-label="수입 정보"><h4>수입 정보</h4>
     {isMockApi ? <><p>{survey ? `${survey.incomePeriod === 'annual' ? '연 수입' : '월 수입'} ${won(survey.income)}` : '등록된 수입 정보가 없어요.'}</p><p className={common.note}>수입 정보 수정과 월급 자동 등록은 서버 연결 모드에서 사용할 수 있어요.</p></> : query.isError ? <div role="alert"><p>{getErrorMessage(query.error, '수입 정보를 불러오지 못했어요.')}</p><Button onClick={() => void query.refetch()}>다시 조회</Button></div> : query.data ? <SalaryForm key={`${owner}:${sessionKey}`} settings={query.data} timeZone={choice?.timeZone} resolving={resolving} startEditing={startEditing} onOpenHome={onOpenHome} /> : <p role="status">불러오는 중이에요.</p>}
     {onOpenHome && <p className={common.note}>월세 · 관리비 · 대출 같은 고정 지출은 <button type="button" className={common.link} onClick={onOpenHome}>내 집 정보 ›</button>에서 바꿔요.</p>}
@@ -51,6 +38,8 @@ function SalaryForm({ settings, timeZone, resolving, startEditing, onOpenHome }:
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const pending = useRef(false), client = useQueryClient()
   return <div className={common.stack}>
+    <SalaryDocumentButton timeZone={timeZone ?? deviceTimeZone()} disabled={busy}
+      onRegistered={() => { setEditing(false); setError(''); setNotice('') }} />
     {!editing ? <><dl className={styles.details}>
       <div><dt>수입 기준</dt><dd>{(draft?.incomePeriod ?? settings.incomePeriod) === 'annual' ? '연 수입' : '월 수입'}</dd></div>
       <div><dt>수입 금액 (원)</dt><dd>{draft ? won(draft.amount) : settings.startMonth ? won(settings.amount) : '미등록'}</dd></div>

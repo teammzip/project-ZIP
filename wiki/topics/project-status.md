@@ -1,5 +1,11 @@
 # 구현·검증 현황
 
+2026-12-06 수입 문서는 첫 주거 설문과 내 수입 정보, AI 대화에서 등록하고, 가계부의 직접 등록은 수령 월의 기록에 적용하도록 변경했습니다. 설문 실패 시 롤백과 다음 달 자동 등록의 보존, 기등록 파일 재선택 시 기존 수령 월 안내와 이동을 검증했습니다. AI의 **전체 주제**에서 문서 가져오기와 직접 입력을 함께 열고 가계부에서 월별 문서 등록 거래를 조회합니다. [화면과 저장 규칙](fixed-expenses.md#고정-수입-문서-가져오기)
+
+2026-12-06 로컬 `zip_test`에 V13을 적용했습니다. 격리 MySQL에서 같은 달 월급 갱신, 중복 파일 차단, 월 수입 반영을 확인했고 별도 WebKit에서 모바일 전체 메뉴·가계부·AI 대화의 수입 등록을 확인했습니다. [수입 문서 검증](../log.md#2026-12-06-record--수입-기록-통합과-로컬-v13-적용)
+
+2026-12-06 로컬 `backend`의 `04b0a43` 기준 작업 트리에서 백엔드 458개, Testcontainers MySQL 8.0.46 테스트 19개, 프론트 테스트 320개, Chromium 화면 테스트 15개가 통과했습니다. 실제 Spring·격리 MySQL 가계부 시나리오와 로컬 HTTPS의 메일·세션 갱신·서버 재시작 후 사진 보존 시나리오도 각 1개 통과했습니다. DB 정적 검사 8개, 격리 MySQL 9.6의 스키마·업그레이드·데이터 보존 검사, 프론트 타입 검사·운영 빌드·린트가 통과했습니다. Chrome에서 [데이터 초기화 실패](service-integrations.md#데이터-초기화와-ai-대화-삭제)를 수정 전 재현하고 수정 후 같은 시나리오의 재시도를 확인했습니다. 환경 설정이 필요한 실제 OCR.space 호출 테스트 1개는 건너뛰었습니다. [자동 검증 구성](../../.github/workflows/test.yml) · [초기화 회귀 테스트](../../frontend/e2e/settings-notifications.spec.ts) · [로컬 HTTPS 시나리오](../../frontend/e2e-https/staging.spec.ts)
+
 2026-12-05 추가 확인. GitHub `dev`의 PR #202 병합 커밋 `66d4373`에서 Tests가 통과했습니다. 이 버전은 PR #201의 [가계부·홈 화면 개편](application.md#가계부-화면-2026-12-05-리디자인)과 실제 MySQL에서 발생하던 [AI 고지서 등록 결정 오류 수정](service-integrations.md#ai-대화-고지서-응답-dto)을 포함합니다. [PR #201](https://github.com/teammzip/project-ZIP/pull/201) · [PR #202](https://github.com/teammzip/project-ZIP/pull/202) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47501148076)
 
 2026-12-05 확인. GitHub `dev`의 PR #200 병합 커밋 `c2beab5`에서 Tests 작업 5개가 통과했습니다. 가계부에 등록된 월급의 금액·메모 수정과 최신 월급 수정 시 수입 정보 반영은 [월급 자동 등록](fixed-expenses.md#월급-자동-등록)에 정리했습니다. [PR #200](https://github.com/teammzip/project-ZIP/pull/200) · [Tests 실행 결과](https://github.com/teammzip/project-ZIP/actions/runs/47465468568)

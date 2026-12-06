@@ -2,7 +2,7 @@ import { apiClient } from '@/lib/apiClient'
 
 export type LedgerKind = 'income' | 'spend'
 type IncomeType = 'fixed' | 'other'
-export type LedgerRow = { id: string; amount: number; date: string; cat: string; memo: string; memoId?: string; memoTitle?: string; salaryManaged: boolean; salaryCategory: boolean }
+export type LedgerRow = { id: string; amount: number; date: string; cat: string; memo: string; memoId?: string; memoTitle?: string; salaryManaged: boolean; salaryCategory: boolean; documentImported?: boolean }
 type LedgerWriteFields = { amount: number; date: string; cat: string; memo?: string; memoId?: string }
 type LedgerWrite =
   | [kind: 'income', timeZone: string, body: LedgerWriteFields & { incomeType: IncomeType }, id?: string]

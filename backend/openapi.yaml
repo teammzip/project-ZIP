@@ -379,12 +379,16 @@ paths:
     put:
       tags: [설정 · 동네]
       summary: 첫 주거 설문 저장 또는 건너뛰기
+      description: 확인한 월급 문서는 설문의 다른 답변과 같은 트랜잭션에서 확정합니다.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/HousingOnboardingInput' } } }
       responses:
         '200': { description: 설문 상태가 반영된 회원 정보, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { description: 월급 문서 확인 결과 만료 }
   /api/regions:
     get:
       tags: [설정 · 동네]
@@ -626,6 +630,82 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '410': { description: 인식 초안의 30분 유효 시간이 지남 }
 
+  /api/documents/incomes/preview:
+    post:
+      tags: [가계부, AI]
+      summary: 고정 수입 증빙 읽기
+      description: Gemini가 수입 분류, 원화 실제 수령액과 수령일을 반환합니다. 확인 전에는 거래를 만들지 않습니다. 같은 회원이 이미 등록한 파일이면 재인식 없이 기존 기록의 월을 반환합니다.
+      parameters:
+        - $ref: '#/components/parameters/TimeZone'
+      requestBody:
+        required: true
+        description: 2MB 이하의 PDF·JPG·PNG 한 파일
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: 등록 전 미리보기 또는 이미 등록된 파일의 기록 월
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [draftId, kind]
+                    properties:
+                      draftId: { type: string, format: uuid }
+                      kind: { type: string, enum: [SALARY, INTEREST, PENSION, RENT, OTHER, UNKNOWN] }
+                      amount: { type: integer, nullable: true, minimum: 1, maximum: 999999999 }
+                      receivedDate: { type: string, format: date, nullable: true }
+                  - type: object
+                    required: [id, registeredMonth]
+                    properties:
+                      id: { $ref: '#/components/schemas/RecordId' }
+                      registeredMonth: { type: string, example: '2026-01' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { description: 실제 수입 한 건을 나타내는 원화 증빙이 아님 }
+        '429': { description: 회원 일일 사용량 한도 }
+        '502': { description: Gemini 인식 실패 }
+        '503': { description: Gemini 설정 없음 또는 공급자 한도 }
+
+  /api/documents/incomes/{id}/register:
+    post:
+      tags: [가계부, AI]
+      summary: 확인한 수입을 수령일의 고정 수입으로 등록
+      description: 월급은 수령 월의 기존 직접·자동 기록 한 건을 갱신하거나 새로 등록합니다. 최신 월급 문서의 금액과 수령일은 마이페이지의 월 소득 설정에 반영합니다. 같은 파일이나 이미 문서로 확인된 월급, 여러 월급이 있는 달, 또는 분류·금액·수령일이 같은 고정 수입은 409를 반환합니다. 같은 초안을 유효 시간 안에 다시 확정하면 기존 결과를 반환합니다.
+      parameters:
+        - $ref: '#/components/parameters/DocumentDraftId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cat, amount, receivedDate]
+              properties:
+                cat: { type: string, maxLength: 24 }
+                amount: { type: integer, minimum: 1, maximum: 999999999 }
+                receivedDate: { type: string, format: date }
+      responses:
+        '200':
+          description: 저장한 고정 수입과 수령 월
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, month]
+                properties:
+                  id: { type: string }
+                  month: { $ref: '#/components/schemas/Month' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { description: 초안이 만료됐거나 확정한 기록이 삭제됨 }
+
   /api/documents/reports/preview:
     post:
       tags: [AI]
@@ -642,7 +722,7 @@ paths:
                 photo: { type: string, format: binary }
       responses:
         '200':
-          description: 편집할 OCR 본문
+          description: 검토할 OCR 본문 (텍스트 또는 Markdown 표)
           content:
             application/json:
               schema:
@@ -809,6 +889,7 @@ paths:
     post:
       tags: [월세 · 고정 지출]
       summary: 일반 고정 지출 해지 적용일 지정
+      description: 월별 사진 고지서는 선택한 달의 삭제 경로를 사용합니다.
       parameters:
         - $ref: '#/components/parameters/RecordId'
         - $ref: '#/components/parameters/TimeZone'
@@ -836,6 +917,7 @@ paths:
     post:
       tags: [가계부]
       summary: 수입 등록
+      description: 수령일이 속한 달의 거래를 추가합니다. 월급은 회원과 수령 월별 한 건이며 반복 월급 설정을 생성하지 않습니다.
       parameters: [{ $ref: '#/components/parameters/TimeZone' }]
       requestBody: { $ref: '#/components/requestBodies/LedgerIncome' }
       responses:
@@ -848,6 +930,7 @@ paths:
     put:
       tags: [가계부]
       summary: 수입 수정
+      description: 월급 기록은 해당 월의 금액과 메모를 바꿉니다.
       parameters: [{ $ref: '#/components/parameters/TimeZone' }]
       requestBody: { $ref: '#/components/requestBodies/LedgerIncome' }
       responses:
@@ -858,6 +941,7 @@ paths:
     delete:
       tags: [가계부]
       summary: 수입 삭제
+      description: 월급 기록을 삭제하면 해당 월의 자동 재등록을 건너뜁니다. 반복 월급 설정은 유지합니다.
       responses:
         '204': { description: 삭제 완료 }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -2590,6 +2674,8 @@ components:
         - type: object
           additionalProperties: false
           required: [action]
+          not:
+            required: [salary, salaryDocument]
           properties:
             action: { type: string, enum: [save] }
             address: { type: string, maxLength: 200 }
@@ -2606,6 +2692,15 @@ components:
                 amount: { type: integer, format: int64, minimum: 0, maximum: 11999999988 }
                 incomePeriod: { type: string, enum: [monthly, annual] }
                 paymentDay: { type: integer, minimum: 1, maximum: 31, description: 생략하면 월급 초안만 저장 }
+            salaryDocument:
+              type: object
+              description: 수입 문서 미리보기에서 확인한 월급. salary와 동시에 보낼 수 없습니다.
+              additionalProperties: false
+              required: [draftId, amount, receivedDate]
+              properties:
+                draftId: { type: string, format: uuid }
+                amount: { type: integer, minimum: 1, maximum: 999999999 }
+                receivedDate: { type: string, format: date }
             home:
               type: object
               additionalProperties: false
@@ -2728,7 +2823,7 @@ components:
     # 월세 · 고정 지출
     Bill:
       type: object
-      required: [id, name, amount, tag, paid, paidAt, month, defaultAmount, active, snapshot, dueDate, terminationDate, memo]
+      required: [id, name, amount, tag, paid, paidAt, month, defaultAmount, active, snapshot, dueDate, terminationDate, memo, monthlyOnly]
       properties:
         id: { type: string, example: '5' }
         name: { type: string, example: 전기 }
@@ -2740,6 +2835,7 @@ components:
         defaultAmount: { type: integer, minimum: 0, maximum: 9007199254740991, description: 미생성 월의 예정 기본 금액 }
         active: { type: boolean, description: false이면 해지된 항목의 기존 월 기록 }
         snapshot: { type: boolean, description: true이면 저장된 월별 금액, false이면 기본 금액 기반 예정액 }
+        monthlyOnly: { type: boolean, description: true이면 사진으로 등록한 해당 월의 독립 고지서 }
         dueDate: { type: string, format: date, nullable: true }
         terminationDate: { type: string, format: date, nullable: true }
         memo: { type: string, maxLength: 200 }
@@ -2834,7 +2930,7 @@ components:
     # 가계부
     LedgerRow:
       type: object
-      required: [id, date, cat, amount, memo, salaryCategory, salaryManaged]
+      required: [id, date, cat, amount, memo, salaryCategory, salaryManaged, documentImported]
       properties:
         id: { $ref: '#/components/schemas/RecordId' }
         date: { type: string, format: date }
@@ -2845,6 +2941,7 @@ components:
         memoTitle: { type: string }
         salaryCategory: { type: boolean }
         salaryManaged: { type: boolean }
+        documentImported: { type: boolean, description: 등록한 수입 문서와 연결된 고정 수입이면 true }
     LedgerIncomeInput:
       type: object
       additionalProperties: false

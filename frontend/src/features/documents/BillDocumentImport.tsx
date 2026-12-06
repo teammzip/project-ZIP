@@ -70,7 +70,7 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
   return <div className={common.stack}>
     {!open && canImport && <div><Button variant="line" onClick={() => { setOpen(true); setRegisteredBill(null) }}>고지서 가져오기</Button></div>}
     {registeredBill && <>
-      <p role="status">{registeredBill.month} 고정 지출에 미납으로 등록했어요.</p>
+      <p role="status">{registeredBill.month} 고지서를 미납으로 등록했어요.</p>
       <BillReportPrompt bill={registeredBill} />
     </>}
     {open && <form className={common.form} aria-label="고지서 가져오기" onSubmit={(event) => {

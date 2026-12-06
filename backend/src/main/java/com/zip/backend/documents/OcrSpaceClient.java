@@ -48,6 +48,8 @@ public class OcrSpaceClient {
         parts.add("file", new HttpEntity<>(photo.bytes(), fileHeaders));
         parts.add("OCREngine", "3");
         parts.add("isOverlayRequired", "false");
+        parts.add("detectOrientation", "true");
+        parts.add("isTable", "true");
 
         JsonNode result;
         try {
@@ -65,7 +67,9 @@ public class OcrSpaceClient {
         var text = page.path("ParsedText");
         if (page.path("FileParseExitCode").asInt() != 1 || !text.isString()) throw failed();
         String recognized = text.asText().strip();
-        return "*[No text detected]*".equals(recognized) ? "" : recognized;
+        if ("*[No text detected]*".equals(recognized)) return "";
+        // Engine 3 can return an empty Markdown table when it cannot read any of its cells.
+        return recognized.contains("|") && recognized.matches("[|:\\-\\s]+") ? "" : recognized;
     }
 
     private static ApiException failed() {

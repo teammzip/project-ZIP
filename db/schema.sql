@@ -1092,8 +1092,8 @@ INSERT IGNORE INTO `terms_documents` (`doc_type`, `version`, `title`, `content`,
 5. 처리 위탁 및 국외 이전
 서비스 운영을 위해 아래 업무를 외부 업체에 맡기거나 국외로 이전합니다. 업체가 새로 정해지거나 바뀌면 이 방침을 고치고 서비스 안 공지로 알립니다.
 · 서버·데이터 보관: 서비스 출시 전에 클라우드 업체와 보관 국가를 확정해 이 방침에 적고 알립니다. 현재는 팀 개발 서버(대한민국)에서만 운영합니다.
-· AI 답변 생성(국외 이전): Google LLC (미국) · Gemini API
-- 이전 항목: AI에게 보낸 질문 내용, 첨부한 사진(고지서 등)
+· AI 답변 생성과 고지서·수입 문서 인식(국외 이전): Google LLC (미국) · Gemini API
+- 이전 항목: AI에게 보낸 질문 내용, 선택한 고지서 사진과 수입 증빙 PDF·사진
 - 이전 시점·방법: AI 기능을 쓸 때마다 암호화된 통신(HTTPS)으로 전송
 - 보유 기간: 답변을 만든 뒤 Google의 Gemini API 이용 정책에 따른 기간
 · 수기 신고서 문자 인식(국외 이전): a9t9 software GmbH(독일) · OCR.space. 유럽(프랑스·독일·핀란드) 서버에서 처리합니다. 문의는 team@ocr.space로 보낼 수 있습니다.
@@ -1115,7 +1115,7 @@ INSERT IGNORE INTO `terms_documents` (`doc_type`, `version`, `title`, `content`,
 - 이전 항목: 받는 사람 이메일 주소, 인증번호 등 메일 내용
 - 이전 시점·방법: 이메일 인증, 아이디·비밀번호 찾기 메일을 보낼 때마다 암호화된 통신으로 전송
 - 보유 기간: Google의 개인정보 처리방침에 따른 기간
-· 국외 이전을 원하지 않으면 해당 기능을 쓰지 않을 수 있습니다. 선택 기능은 AI 답변, 사진으로 고지서·수기 신고서 읽기, 지도·날씨입니다. 이메일 발송은 가입과 본인 확인에 필요해서, 거부하면 가입할 수 없습니다.
+· 국외 이전을 원하지 않으면 해당 기능을 쓰지 않을 수 있습니다. 선택 기능은 AI 답변, 고지서·수입 증빙·수기 신고서 읽기, 지도·날씨입니다. 이메일 발송은 가입과 본인 확인에 필요해서, 거부하면 가입할 수 없습니다.
 
 6. 파기 절차 및 방법
 보유 기간이 끝나거나 처리 목적을 이룬 개인정보는 지체 없이 파기합니다.
@@ -1242,4 +1242,14 @@ CREATE TABLE IF NOT EXISTS `document_import_drafts` (
   PRIMARY KEY (`id`),
   KEY `ix_document_import_owner_expiry` (`user_id`, `expires_at`),
   CONSTRAINT `fk_document_import_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `income_document_imports` (
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `file_hash` CHAR(64) NOT NULL,
+  `income_id` BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (`user_id`, `file_hash`),
+  UNIQUE KEY `uq_income_document_record` (`income_id`),
+  CONSTRAINT `fk_income_document_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_income_document_record` FOREIGN KEY (`income_id`) REFERENCES `incomes` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

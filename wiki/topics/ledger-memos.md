@@ -36,7 +36,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 `LedgerController`는 JWT에서 회원·세션 ID를 읽고, 등록·수정 JSON을 `LedgerWriteBody`로 받습니다. 이 DTO는 검증할 때까지 JSON 값의 원래 자료형을 보존합니다. 허용하지 않는 필드, 지출에 포함된 `incomeType`, 문자열·소수 금액과 명시적 `memo: null`은 거부합니다. `memo`를 생략하면 빈 문자열을 사용합니다. 검증을 통과하면 수입용 `LedgerWriteRequest.Income` 또는 지출용 `LedgerWriteRequest.Spend`로 변환합니다. 등록은 본문 없이 `201`, 수정·삭제는 본문 없이 `204`를 반환합니다. [가계부 API](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [HTTP 요청 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerWriteBody.java) · [저장 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerWriteRequest.java)
 
-`LedgerService`의 공개 등록·수정·삭제 메서드에서 각각 트랜잭션을 시작합니다. 회원 행을 잠근 뒤 세션을 다시 확인하고 소유권과 저장 규칙을 적용합니다. 등록·수정 중 발생한 거래·분류·메모 변경과 첫 월급 설정·원본 연결은 같은 트랜잭션에 포함됩니다. [가계부 서비스](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)
+`LedgerService`의 공개 등록·수정·삭제 메서드에서 각각 트랜잭션을 시작합니다. 회원 행을 잠근 뒤 세션을 다시 확인하고 소유권과 저장 규칙을 적용합니다. 거래·분류·메모 변경과 월급의 월별 연결은 같은 트랜잭션에 포함됩니다. [가계부 서비스](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)
 
 2026-11-30부터 수입·기타 지출 수정에서 거래 ID와 회원 ID로 기존 메모를 조회해 소유권과 메모 값을 함께 확인합니다. 성공한 수정 한 건의 대상 거래 SELECT가 두 번에서 한 번으로 줄었습니다. 결과가 없으면 기존과 같은 `404`를 반환하고, 결과 한 행의 메모가 SQL `NULL`이면 정상 수정합니다. 빈 메모로 수정하면 연결 메모를 갱신합니다. 2026-12-05부터 [월급 기록의 금액과 메모 수정](fixed-expenses.md#월급-자동-등록)도 이 저장 경로를 사용합니다. [수정 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L146) · [메모·소유권 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
@@ -46,7 +46,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 고정 지출 분류 이름을 바꿀 때 기존 지출의 분류도 갱신합니다. 일반 분류를 월세·전세·대출 이자·관리비로 바꾸거나 주거비 종류를 바꾸는 요청은 `409`를 반환합니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록)
 
-가계부 통합 테스트는 메모 연결이 거부될 때 거래 등록·수정과 새 분류가 롤백되는 경우, 월급 원본 연결이 실패할 때 수입·메모·월급 설정이 롤백되는 경우를 검증합니다. 각기 다른 세션에서 동시에 올린 지출은 각각의 메모를 유지하고, 첫 월급 동시 등록은 한 건만 성공합니다. 서로 다른 회원이 같은 새 분류로 저장하는 경우도 검사합니다. `backend`에서 아래 명령을 실행하면 H2 MySQL 호환 모드에서 이 테스트들을 다시 실행할 수 있습니다. [가계부 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
+가계부 통합 테스트는 메모 연결이 거부될 때 거래 등록·수정과 새 분류가 롤백되는 경우, 월급의 월별 연결이 실패할 때 수입과 메모가 롤백되는 경우를 검증합니다. 각기 다른 세션에서 동시에 올린 지출은 각각의 메모를 유지하고, 같은 달 월급 동시 등록은 한 건만 성공합니다. 서로 다른 회원이 같은 새 분류로 저장하는 경우도 검사합니다. `backend`에서 아래 명령을 실행하면 H2 MySQL 호환 모드에서 이 테스트들을 다시 실행할 수 있습니다. [가계부 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
 ```powershell
 .\gradlew.bat test --tests 'com.zip.backend.LedgerIntegrationTests'
@@ -64,7 +64,9 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 2026-12-04 적용. 일반 수입을 등록·삭제하거나 같은 달에서 수정하면 거래 날짜가 속한 월을, 날짜를 다른 달로 옮기면 이전 월과 새 월을 무효화합니다. 같은 회원·세션·수입 유형의 해당 월을 시간대별로 갱신합니다. 홈과 내 정보가 공유하는 수입 합계는 집계 월과 이전 11개월 중 변경 월이 포함되는 캐시를 갱신합니다. 대상의 활성 조회는 다시 요청하고 남아 있는 비활성 캐시는 무효화합니다. 요청이 실패하면 무효화하지 않습니다. [공통 캐시 키와 갱신 조건](../../frontend/src/features/life/ledgerQueries.ts) · [가계부 저장·삭제](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [캐시 회귀 테스트](../../frontend/tests/ledger.test.mjs)
 
-첫 월급을 가계부에 등록하거나 내 정보에서 월급 설정을 저장하면 자동 등록의 영향을 반영하기 위해 같은 회원·세션의 고정 수입 목록, 수입 합계, 월급 설정을 갱신합니다. 가계부에서 월급을 삭제하면 삭제 월과 해당 월을 포함하는 합계 및 월급 설정을 갱신합니다. 월급 연동이 변해도 기타 수입 목록과 지출 조회는 갱신 대상에서 빠집니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
+내 정보에서 월급 설정을 저장하면 같은 회원·세션의 고정 수입 목록, 수입 합계, 월급 설정을 갱신합니다. 가계부의 직접 월급 등록·수정·삭제는 해당 월과 그 달을 포함하는 합계를 갱신합니다. [월별 직접 입력](fixed-expenses.md#가계부의-월별-직접-입력)
+
+문서에서 월급을 확정할 때도 같은 월급 관련 캐시를 갱신합니다. 월급 외 문서 수입은 수령 월의 고정 수입 목록과 해당 달을 포함하는 합계를 갱신합니다. 문서 등록 결과는 동일한 월별 목록에서 저장된 거래를 읽습니다. [고정 수입 문서 가져오기](fixed-expenses.md#고정-수입-문서-가져오기)
 
 가계부의 고정 지출 탭에서 납부하거나 해지할 때는 [월별 고정 지출의 전용 요청](fixed-expenses.md#납부해지-요청-dto)을 사용합니다.
 
@@ -113,9 +115,11 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 수기 신고서 초안
 
-AI 대화와 가계부 가져오기에서 고지서 등록에 성공하면 **수기 신고서를 작성할까요?**를 표시합니다. **작성하기**를 선택하면 서버가 반환한 등록 월과 고지서 ID를 선택한 상태로 AI 편집 화면을 엽니다. **나중에**를 선택하면 안내를 닫고 등록한 고지서를 유지합니다. 이후 고정 지출 행의 설정에서 같은 신고서 화면을 열 수 있습니다. 신고서 사진은 업로드 후 **글자 읽기**를 누를 때 OCR.space로 전송합니다. [작성 여부 안내](../../frontend/src/features/documents/BillReportPrompt.tsx) · [AI 고지서 확인](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [가계부 고지서 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx)
+AI 대화에서 고지서 등록에 성공하면 등록 답변 아래에 **수기 신고서를 작성할까요?**를 표시합니다. **작성하기**는 응답의 등록 월과 고지서 ID로 같은 답변 안에서 편집기를 엽니다. **나중에**를 누르거나 이전 대화를 다시 열면 해당 답변의 **수기 신고서 열기**로 이어갈 수 있습니다. 가계부 가져오기에서 **작성하기**를 선택하면 방금 등록한 고지서의 편집기를 AI 대화창에 엽니다. 고정 지출 행의 설정과 AI 도구 모음에서도 같은 신고서를 열 수 있습니다. 사진은 사용자가 **글자 읽기**를 눌렀을 때 OCR.space로 전송합니다. [대화 안의 편집기](../../frontend/src/features/ai/components/BillReportFollowUp.tsx) · [작성 여부 안내](../../frontend/src/features/documents/BillReportPrompt.tsx) · [가계부 고지서 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx)
 
-서버 모드의 **AI → 수기 신고서**에서 월과 등록된 고지서를 선택합니다. 사진에서 읽은 텍스트는 기존 본문 뒤에 추가되며, 사용자는 원본을 보면서 제목과 본문을 수정하거나 인식 전 내용으로 되돌릴 수 있습니다. 처음 연결할 때는 인식 초안 ID를 보내고, 저장된 텍스트 메모는 AI에서 바로 편집할 수 있습니다. 고정 지출 행의 **메모 열기**는 동일한 메모 ID로 이동합니다. 제목은 최대 60자, 본문은 최대 5,000자이며 기존 체크리스트는 메모 화면에서 편집합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [메모 화면](../../frontend/src/pages/my/MemoPage.tsx) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
+서버 모드의 **AI → 수기 신고서**에서 월과 등록된 고지서를 선택합니다. 사진을 좌우로 회전하거나 크게 열어 사용량, 요금, 검침값 등을 확인할 수 있습니다. **글자 읽기** 후 OCR 표, 같은 줄 또는 바로 다음 줄에서 확인한 요금 항목명과 원화 금액을 한 행으로 묶습니다. 항목명과 금액은 각각 수정할 수 있고, 한 번 체크하면 두 값이 한 줄로 저장됩니다. 주소, 안내문, 사용량, 손글씨 등은 처음에 접힌 **기타 인식 내용**에서 필요한 줄만 선택하거나 직접 추가할 수 있습니다. 모든 줄은 처음에 체크가 해제되어 있습니다. 인식 결과를 취소하면 사진을 다시 맞추고 읽을 수 있습니다. 하나 이상 체크하면 선택한 줄만 기존 본문 뒤에 추가해 일반 텍스트 메모로 저장합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [검토 항목 변환](../../frontend/src/features/documents/reportItems.ts) · [변환 테스트](../../frontend/tests/report-items.test.mjs) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
+
+처음 메모를 연결할 때는 인식 초안 ID를 보내고, 저장된 텍스트 메모는 AI에서 바로 편집할 수 있습니다. 고정 지출 행의 **메모 열기**는 동일한 메모 ID로 이동합니다. 제목은 최대 60자, 본문은 최대 5,000자이며 기존 체크리스트 형식의 메모는 메모 화면에서 편집합니다. [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [메모 화면](../../frontend/src/pages/my/MemoPage.tsx)
 
 서버는 고지서가 해당 회원 소유이고 선택한 월에 등록되어 있는지 확인합니다. 신규 저장은 기존 `memos`에 메모를 만들고 `ledger_source='bill'`과 `ledger_key='고지서 항목 ID:월'`로 연결합니다. 기존 메모를 편집할 때는 같은 ID를 사용합니다. 저장·수정·삭제는 회원 잠금을 공유하고, 신고서 저장은 조회한 `revision`을 대조해 충돌 시 최신 메모를 다시 열도록 안내합니다. 같은 고지서에 이미 적용한 인식 초안을 다시 보내면 기존 메모를 반환합니다. 납부를 완료한 고지서에도 신고서 메모를 편집할 수 있으며, 고지서 행에는 [본문 앞부분](fixed-expenses.md#가계부에서-고지서-등록)을 반영합니다. PR #162의 독립 저장 API로 만든 초안은 일반 메모로 열립니다. [고지서 메모 저장](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java) · [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [연결 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [메모 스키마](../../db/schema.sql#L322) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)
 

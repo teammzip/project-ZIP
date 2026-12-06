@@ -19,6 +19,9 @@ import { deviceTimeZone } from '@/features/life/monthlyPeriod'
 import { isMockApi } from '@/lib/apiMode'
 import { apiClient, getErrorMessage } from '@/lib/apiClient'
 import { loadHomeInfo, type HousingOnboardingInput } from '@/features/life/homeApi'
+import { SalaryDocumentButton, type ReviewedSalaryDocument } from '@/features/documents/IncomeDocumentImport'
+import { salarySettingsKey } from '@/features/life/ledgerQueries'
+import { won } from '@/lib/date'
 
 const num = (v: string) => Math.max(0, Number(v) || 0)
 
@@ -48,6 +51,7 @@ export function SurveyPage() {
   }, [])
   const [kind, setKind] = useState<ContractKind | null>(null)
   const [incomePeriod, setIncomePeriod] = useState<IncomePeriod>('monthly')
+  const [salaryDocument, setSalaryDocument] = useState<ReviewedSalaryDocument | null>(null)
   const [mgmtIncluded, setMgmtIncluded] = useState<boolean | null>(null)
   const [hasLoan, setHasLoan] = useState<boolean | null>(null)
   const [f, setF] = useState({ birth: '', deposit: '', rent: '', mgmtFee: '', contractFee: '', loanAmount: '', income: '', incomePaymentDay: '', loanAnnualRate: '', loanPaymentDay: '', loanStartDate: '' })
@@ -64,7 +68,7 @@ export function SurveyPage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (saving) return
-    if (!Number.isSafeInteger(Number(f.income)) || Number(f.income) < 0 || Number(f.income) > (incomePeriod === 'annual' ? 11999999988 : 999999999) || (incomePeriod === 'annual' && Number(f.income) > 0 && Number(f.income) < 12) || !Number.isInteger(Number(f.incomePaymentDay || 25)) || Number(f.incomePaymentDay || 25) < 1 || Number(f.incomePaymentDay || 25) > 31) {
+    if (!salaryDocument && (!Number.isSafeInteger(Number(f.income)) || Number(f.income) < 0 || Number(f.income) > (incomePeriod === 'annual' ? 11999999988 : 999999999) || (incomePeriod === 'annual' && Number(f.income) > 0 && Number(f.income) < 12) || !Number.isInteger(Number(f.incomePaymentDay || 25)) || Number(f.incomePaymentDay || 25) < 1 || Number(f.incomePaymentDay || 25) > 31)) {
       setError('월·연 수입 금액과 매월 받는 날짜(1~31일)를 확인해 주세요.'); return
     }
     if (f.birth && age === null) {
@@ -115,7 +119,7 @@ export function SurveyPage() {
     const sameSession = () => useAuthStore.getState().sessionKey === sessionKey && useAuthStore.getState().user?.id === user.id
     try {
       if (!isMockApi) {
-        const zone = f.income === '' || f.incomePaymentDay === '' ? undefined : await resolveBillingTimeZone({
+        const zone = salaryDocument || f.income === '' || f.incomePaymentDay === '' ? undefined : await resolveBillingTimeZone({
           address: { label: selectedAddress || user.address, point: selectedPoint ?? undefined },
           deviceZone: deviceTimeZone(), signal: new AbortController().signal, addressZone: addressTimeZone, locationZone: locationTimeZone,
         })
@@ -124,7 +128,7 @@ export function SurveyPage() {
           action: 'save',
           ...(selectedAddress ? { address: selectedAddress } : {}),
           ...(f.birth ? { birth: f.birth } : {}),
-          ...(f.income !== '' ? { salary: { amount: answers.income, incomePeriod, ...(zone ? { paymentDay: answers.incomePaymentDay } : {}) } } : {}),
+          ...(salaryDocument ? { salaryDocument } : f.income !== '' ? { salary: { amount: answers.income, incomePeriod, ...(zone ? { paymentDay: answers.incomePaymentDay } : {}) } } : {}),
           ...(zone ? { timeZone: zone.timeZone } : {}),
           ...(kind ? { home: {
             kind,
@@ -149,6 +153,7 @@ export function SurveyPage() {
         updateUser(savedUser)
         void queryClient.invalidateQueries({ queryKey: ['monthly-bills'] })
         void queryClient.invalidateQueries({ queryKey: ['ledger'] })
+        void queryClient.invalidateQueries({ queryKey: salarySettingsKey(user.id, sessionKey), exact: true })
         return
       }
       if (selectedAddress) {
@@ -194,7 +199,7 @@ export function SurveyPage() {
     { label: '생년월일', ok: age !== null },
     { label: '사는 곳', ok: !!selectedAddress },
     { label: '계약 정보', ok: !!kind },
-    { label: '수입', ok: !!f.income },
+    { label: '수입', ok: !!salaryDocument || !!f.income },
   ]
   const doneCount = done ? steps.length : steps.filter((st) => st.ok).length
 
@@ -331,19 +336,26 @@ export function SurveyPage() {
 
             <section className={styles.sec}>
               <h2><i aria-hidden="true">💰</i>수입</h2>
-              <div className={styles.yn} role="group" aria-label="수입 기준">
-                {([['monthly', '월 수입'], ['annual', '연 수입']] as const).map(([period, label]) => (
-                  <button key={period} type="button" className={cx(styles.ynBtn, incomePeriod === period && styles.kindOn)} aria-pressed={incomePeriod === period} onClick={() => setIncomePeriod(period)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <label>
-                {incomePeriod === 'monthly' ? '월 수입 (원)' : '연 수입 (원)'}
-                <AmountInput value={f.income} onValueChange={(value) => set('income', value)} max={incomePeriod === 'monthly' ? 999999999 : 11999999988} placeholder={incomePeriod === 'monthly' ? '예) 2,500,000' : '예) 30,000,000'} />
-              </label>
-              {f.income !== '' && <label>매월 월급 받는 날짜<input type="number" min="1" max="31" step="1" value={f.incomePaymentDay} onChange={(e) => set('incomePaymentDay', e.target.value)} />일</label>}
-              <p>월·연 수입 금액을 월급으로 사용해요. 연 수입은 12로 나누고 남는 원 단위 금액은 12월에 더해요. 서버 연결 시 수령일이 된 월급을 고정 수입에 자동 등록하며, 짧은 달에는 말일로 처리해요.</p>
+              {!isMockApi && <SalaryDocumentButton timeZone={deviceTimeZone()} disabled={saving}
+                onReviewed={(document) => { setSalaryDocument(document); setError('') }} />}
+              {salaryDocument ? <div className={common.stack}>
+                <p role="status">문서에서 확인한 월 수입 {won(salaryDocument.amount)} · 수령일 {salaryDocument.receivedDate}. 설문 완료 시 저장돼요.</p>
+                <div><Button variant="line" disabled={saving} onClick={() => { setSalaryDocument(null); setError('') }}>문서 선택 취소</Button></div>
+              </div> : <>
+                <div className={styles.yn} role="group" aria-label="수입 기준">
+                  {([['monthly', '월 수입'], ['annual', '연 수입']] as const).map(([period, label]) => (
+                    <button key={period} type="button" className={cx(styles.ynBtn, incomePeriod === period && styles.kindOn)} aria-pressed={incomePeriod === period} onClick={() => setIncomePeriod(period)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <label>
+                  {incomePeriod === 'monthly' ? '월 수입 (원)' : '연 수입 (원)'}
+                  <AmountInput value={f.income} onValueChange={(value) => set('income', value)} max={incomePeriod === 'monthly' ? 999999999 : 11999999988} placeholder={incomePeriod === 'monthly' ? '예) 2,500,000' : '예) 30,000,000'} />
+                </label>
+                {f.income !== '' && <label>매월 월급 받는 날짜<input type="number" min="1" max="31" step="1" value={f.incomePaymentDay} onChange={(e) => set('incomePaymentDay', e.target.value)} />일</label>}
+                <p>월·연 수입 금액을 월급으로 사용해요. 연 수입은 12로 나누고 남는 원 단위 금액은 12월에 더해요. 서버 연결 시 수령일이 된 월급을 고정 수입에 자동 등록하며, 짧은 달에는 말일로 처리해요.</p>
+              </>}
             </section>
 
             {error && <p role="alert">{error}</p>}

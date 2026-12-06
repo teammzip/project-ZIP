@@ -2,17 +2,22 @@ package com.zip.backend.tools;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.bills.BillRepository;
 import com.zip.backend.bills.BillService;
 import com.zip.backend.calendar.CalendarService;
 import com.zip.backend.common.ApiExceptionHandler;
 import com.zip.backend.common.Sql;
+import com.zip.backend.documents.OcrSpaceClient;
 import com.zip.backend.maintenance.ScheduledJobMetrics;
 import com.zip.backend.notification.NotificationRepository;
 import com.zip.backend.notification.NotificationService;
@@ -48,6 +53,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -56,6 +62,7 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -103,6 +110,8 @@ class MySqlIntegrationTests {
     @Autowired com.zip.backend.bills.BillRepository bills;
     @Autowired CalendarService calendar;
     @Autowired TransactionTemplate transactions;
+    @MockitoBean GeminiClient gemini;
+    @MockitoBean OcrSpaceClient ocr;
 
     @Test
     void calendarCategoryAndPresetListsKeepDefaultsSeparateOnMySql() throws Exception {
@@ -279,6 +288,98 @@ class MySqlIntegrationTests {
     }
 
     @Test
+    void fixedIncomeDocumentConfirmationPersistsAndDeletesTheFileKeyOnMySql() throws Exception {
+        assertThat(history(jdbc)).contains("13:SQL");
+        assertThat(jdbc.queryForObject("SELECT content FROM terms_documents WHERE doc_type='PRIVACY' AND version='2026-10-18'", String.class))
+            .contains("수입 증빙 PDF·사진");
+        String token = login("mysqldocs");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id=?", Long.class, "mysqldocs");
+        when(gemini.enabled()).thenReturn(true);
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"PENSION","amount":320000,"receivedDate":"2026-01-15"}
+            """);
+        var photo = new MockMultipartFile("file", "pension.png", "image/png", new byte[]{(byte)137,80,78,71,13,10,26,10,0});
+        String draft = JsonPath.read(mvc.perform(multipart("/api/documents/incomes/preview").file(photo).param("timeZone", "UTC")
+            .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.draftId");
+        String body = "{\"cat\":\"연금\",\"amount\":320000,\"receivedDate\":\"2026-01-15\"}";
+        String record = id(call(token, post("/api/documents/incomes/{id}/register", draft), body)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.month").value("2026-01")));
+        call(token, post("/api/documents/incomes/{id}/register", draft), body)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(record));
+        mvc.perform(multipart("/api/documents/incomes/preview").file(photo).param("timeZone", "Asia/Seoul")
+            .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.registeredMonth").value("2026-01"))
+            .andExpect(jsonPath("$.id").value(record)).andExpect(jsonPath("$.draftId").doesNotExist());
+        call(token, get("/api/ledger/income").param("month", "2026-01").param("timeZone", "UTC"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(record))
+            .andExpect(jsonPath("$[0].documentImported").value(true));
+        assertThat(jdbc.queryForObject("SELECT amount FROM incomes WHERE id=? AND user_id=? AND income_type='FIXED'",
+            Long.class, record, user)).isEqualTo(320000L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports WHERE user_id=?", Integer.class, user)).isEqualTo(1);
+        call(token, delete("/api/ledger/income/{id}", record), null).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports WHERE user_id=?", Integer.class, user)).isZero();
+    }
+
+    @Test
+    void salaryDocumentUpdatesExistingMonthAndBlocksADifferentFileForThatMonthOnMySql() throws Exception {
+        String token = login("mysqlsd");
+        String ledger = "/api/ledger/income";
+        call(token, post(ledger).param("timeZone", "UTC"), """
+            {"cat":"월급","incomeType":"fixed","date":"2026-01-25","amount":2500000,"memo":"수령 확인"}
+            """).andExpect(status().isCreated());
+        call(token, get("/api/me/salary"), null).andExpect(status().isOk()).andExpect(jsonPath("$.startMonth").value(""));
+        String record = JsonPath.read(call(token, get(ledger).param("month", "2026-01").param("timeZone", "UTC"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].documentImported").value(false))
+            .andReturn().getResponse().getContentAsString(), "$[0].id");
+        when(gemini.enabled()).thenReturn(true);
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"SALARY","amount":2800000,"receivedDate":"2026-01-23"}
+            """);
+        String path = "/api/documents/incomes";
+        String body = "{\"cat\":\"월급\",\"amount\":2800000,\"receivedDate\":\"2026-01-23\"}";
+        for (byte sample : new byte[]{1, 2}) {
+            var photo = new MockMultipartFile("file", "salary.png", "image/png", new byte[]{(byte)137,80,78,71,13,10,26,10,sample});
+            String draft = JsonPath.read(mvc.perform(multipart(path + "/preview").file(photo).param("timeZone", "UTC")
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.draftId");
+            var result = call(token, post(path + "/{id}/register", draft), body);
+            if (sample == 1) result.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(record));
+            else result.andExpect(status().isConflict());
+        }
+        call(token, get(ledger).param("month", "2026-01").param("timeZone", "UTC"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].date").value("2026-01-23")).andExpect(jsonPath("$[0].amount").value(2800000))
+            .andExpect(jsonPath("$[0].memo").value("수령 확인")).andExpect(jsonPath("$[0].documentImported").value(true));
+        call(token, get("/api/me/salary"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.monthlyAmount").value(2800000)).andExpect(jsonPath("$.paymentDay").value(23));
+    }
+
+    @Test
+    void reportDraftCanImmediatelyBeSavedToItsBillOnMySql() throws Exception {
+        String token = login("mysqlreport");
+        var month = YearMonth.now(ZoneOffset.UTC);
+        String bill = id(call(token, post("/api/bills/monthly").param("month", month.toString()).param("timeZone", "UTC"), """
+            {"name":"가상 가스요금","tag":"공과금","amount":48250,"dueDate":"%s"}
+            """.formatted(LocalDate.now(ZoneOffset.UTC).plusDays(3))).andExpect(status().isOk()));
+        String path = "/api/documents/reports/bills/" + bill;
+        String revision = JsonPath.read(call(token, get(path).param("month", month.toString()), null)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.revision");
+        when(ocr.enabled()).thenReturn(true);
+        when(ocr.read(any())).thenReturn("가스요금 48250원");
+        var photo = new MockMultipartFile("photo", "report.png", "image/png", new byte[]{(byte)137,80,78,71,13,10,26,10,0});
+        String draft = JsonPath.read(mvc.perform(multipart("/api/documents/reports/preview").file(photo)
+            .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString(), "$.draftId");
+
+        call(token, put(path).param("month", month.toString()), """
+            {"title":"확인한 고지서","body":"가스요금 48250원","revision":"%s","draftId":"%s"}
+            """.formatted(revision, draft)).andExpect(status().isOk()).andExpect(jsonPath("$.memoId").isNotEmpty());
+        call(token, get(path).param("month", month.toString()), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.body").value("가스요금 48250원"));
+    }
+
+    @Test
     void version12RestoresHomeInfoAndRentRemindersWhilePreservingExistingSettings() throws Exception {
         String schema = "zip_before_v12";
         var existing = createDatabase(schema);
@@ -369,6 +470,17 @@ class MySqlIntegrationTests {
         runMigration("baseline", LEGACY);
         assertThat(history(legacy)).containsExactly("4:BASELINE");
 
+        Flyway.configure().dataSource(dataSource(LEGACY)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("5").load().migrate();
+        assertThat(history(legacy)).containsExactly("4:BASELINE", "5:SQL");
+        legacy.update("INSERT INTO users (id, login_id, nickname) VALUES (502, 'legacy502', '초안 회원')");
+        var billDraft = UUID.randomUUID().toString();
+        var reportDraft = UUID.randomUUID().toString();
+        legacy.update("""
+            INSERT INTO document_import_drafts (id, user_id, kind, expires_at)
+            VALUES (?, 500, 'BILL', NOW() + INTERVAL 30 MINUTE), (?, 502, 'REPORT', NOW() + INTERVAL 30 MINUTE)
+            """, billDraft, reportDraft);
+
         runMigration("migrate", LEGACY);
         List<String> freshHistory = history(jdbc);
         List<String> laterMigrations = freshHistory.subList(BASELINE_SCRIPTS.size(), freshHistory.size());
@@ -384,6 +496,10 @@ class MySqlIntegrationTests {
             String.class)).containsExactly("900:sanctions:800", "901:sanctions:-", "902:-:-");
         assertThat(legacy.queryForList("SELECT CONCAT(id, ':', COALESCE(target_user_id, '-')) FROM place_review_reports ORDER BY id", String.class))
             .containsExactly("1100:500", "1101:-");
+        assertThat(legacy.queryForList("SELECT kind FROM document_import_drafts ORDER BY kind", String.class))
+            .containsExactly("BILL", "REPORT");
+        legacy.update("DELETE FROM users WHERE id = 502");
+        assertThat(legacy.queryForList("SELECT id FROM document_import_drafts", String.class)).containsExactly(billDraft);
         assertReferenceData(legacy);
     }
 
@@ -628,15 +744,24 @@ class MySqlIntegrationTests {
         Long topic = jdbc.queryForObject("SELECT id FROM ai_topics WHERE code='bill'", Long.class);
         jdbc.update("INSERT INTO ai_conversations (user_id, topic_id, entry_point, title) VALUES (?, ?, 'AI_PAGE', '고지서')", userId, topic);
         Long conversation = jdbc.queryForObject("SELECT MAX(id) FROM ai_conversations WHERE user_id = ?", Long.class, userId);
-        String input = "{\"name\":\"아파트 관리비\",\"tag\":\"공과금\",\"amount\":194660,\"dueDate\":\"2018-04-30\"}";
-        String sql = "INSERT INTO bill_photo_drafts (id, user_id, conversation_id, period_ym, time_zone, photo_hash, document_hash, input_json, expires_at) VALUES (?, ?, ?, '2026-12', 'Asia/Seoul', ?, NULL, ?, ?)";
-        jdbc.update(sql, "live-draft", userId, conversation, "a".repeat(64), input, java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(1800)));
-        jdbc.update(sql, "old-draft", userId, conversation, "b".repeat(64), input, java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)));
+        var current = YearMonth.now(ZoneId.of("Asia/Seoul"));
+        var period = current.minusMonths(1).toString();
+        var dueDate = current.minusMonths(1).atEndOfMonth().toString();
+        String input = "{\"name\":\"가스요금\",\"tag\":\"공과금\",\"amount\":194660,\"dueDate\":\"%s\"}".formatted(dueDate);
+        String sql = "INSERT INTO bill_photo_drafts (id, user_id, conversation_id, period_ym, time_zone, photo_hash, document_hash, input_json, expires_at) VALUES (?, ?, ?, ?, 'Asia/Seoul', ?, NULL, ?, ?)";
+        var now = Instant.now();
+        var validUntil = java.sql.Timestamp.from(now.plusSeconds(1800));
+        jdbc.update(sql, "live-draft", userId, conversation, period, "a".repeat(64), input, validUntil);
+        jdbc.update(sql, "old-draft", userId, conversation, period, "b".repeat(64), input, java.sql.Timestamp.from(now.minusSeconds(60)));
+        jdbc.update(sql, "cancel-draft", userId, conversation, period, "c".repeat(64), input, validUntil);
         String path = "/api/ai/conversations/" + conversation + "/bill-photo/";
-        // 만료 전: 등록 안 함은 바로 처리, 등록은 지난 납부 기한이라 400 안내(500 아님)
-        call(owner, post(path + "live-draft/decision"), "{\"register\":true}").andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.message").value("납부 기한은 해당 시간대의 오늘 이후로 입력해 주세요."));
-        call(owner, post(path + "live-draft/decision"), "{\"register\":false}").andExpect(status().isOk())
+        call(owner, post(path + "live-draft/decision"), "{\"register\":true}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.reply.card.data.bill.monthlyOnly").value(true))
+            .andExpect(jsonPath("$.reply.card.data.bill.month").value(period))
+            .andExpect(jsonPath("$.reply.card.data.bill.dueDate").value(dueDate));
+        call(owner, get("/api/bills/monthly").param("month", current.toString()).param("timeZone", "Asia/Seoul"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        call(owner, post(path + "cancel-draft/decision"), "{\"register\":false}").andExpect(status().isOk())
             .andExpect(jsonPath("$.registered").value(false));
         // 만료 뒤: 410
         call(owner, post(path + "old-draft/decision"), "{\"register\":false}").andExpect(status().isGone());

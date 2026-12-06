@@ -48,22 +48,24 @@ $env:ZIP_MIGRATION_DB_PASSWORD = $migrationAccount.GetNetworkCredential().Passwo
 .\gradlew.bat -PflywayUseBackendTarget flywayInfo
 ```
 
-V12가 `Pending`이면 백업하고 백엔드를 중지한 뒤 동일한 옵션으로 `flywayMigrate`를 실행합니다. 이후 같은 옵션의 `flywayInfo`에서 `Success`를 확인합니다.
+V12가 `Pending`이면 [컬럼 존재 여부를 확인한 뒤](#월세-알림에서-noti_rent-컬럼을-찾을-수-없을-때) 해당 복구 절차를 따릅니다.
 
 ### 월세 알림에서 `noti_rent` 컬럼을 찾을 수 없을 때
 
 월세 알림 예약 작업의 `Unknown column 's.noti_rent' in 'on clause'`와 내 집 정보 조회의 `Unknown column 'noti_event' in 'field list'`는 백엔드가 접속한 DB의 `user_settings`에 종류별 알림 설정 컬럼이 없을 때 발생합니다. [V12](../flyway/V12__notification_types.sql)가 종류별 알림 컬럼 6개를 함께 추가합니다. 화면의 일반 서버 오류 문구로는 원인을 구분하기 어려우므로 `GET /api/me/home-info`에 대응하는 백엔드 로그의 `Caused by`를 확인합니다.
 
 1. [대상 비교 절차](#백엔드와-같은-db-사용)로 백엔드와 Flyway가 같은 MySQL 호스트·포트·DB를 가리키는지 확인합니다. 마이그레이션 작업에는 별도 계정을 사용합니다.
-2. 해당 DB의 `flywayInfo`에서 V12가 `Pending`이면 백업 후 앱을 중지하고 위의 `flywayMigrate`를 실행합니다. `flywayInfo`에서 V12 `Success`와 아래 조회에서 6개 컬럼을 확인한 뒤 앱을 시작합니다.
-3. V12가 `Success`인데 컬럼이 없으면 앱과 마이그레이션의 접속 대상을 다시 대조합니다. 같은 DB에서도 결과가 다르면 Flyway 이력과 실제 스키마의 차이를 백업 복원본에서 확인합니다.
+2. 해당 DB의 `flywayInfo`와 아래 컬럼 조회를 함께 확인합니다. V12가 `Pending`이고 컬럼 6개가 모두 없으면 백업 후 앱을 중지하고 `flywayMigrate`를 실행합니다. V12 `Success`와 컬럼 6개를 확인한 뒤 앱을 시작합니다.
+3. V12가 `Pending`이고 6개 컬럼이 이미 있다면 백업 복원본에서 V12 정의와 실제 컬럼의 순서·형식·NULL 허용 여부·기본값을 대조합니다. 모두 일치하면 선행 버전까지만 실행한 뒤 V12에 한해 Flyway의 `skipExecutingMigrations`로 이력을 기록할 수 있습니다. 일부 컬럼만 있거나 정의가 다르면 복원본에서 차이를 먼저 정리합니다. [로컬 복구 사례](../../wiki/topics/database.md#수기-신고서-v5-이후-로컬-flyway-이력-정리) · [Flyway 설정](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-skip-executing-migrations-setting)
+4. V12가 `Success`인데 컬럼이 없으면 앱과 마이그레이션의 접속 대상을 다시 대조합니다. 같은 DB에서도 결과가 다르면 Flyway 이력과 실제 스키마의 차이를 백업 복원본에서 확인합니다.
 
 ```sql
-SELECT COLUMN_NAME
+SELECT COLUMN_NAME, ORDINAL_POSITION, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
 FROM information_schema.COLUMNS
 WHERE TABLE_SCHEMA = DATABASE()
   AND TABLE_NAME = 'user_settings'
-  AND COLUMN_NAME IN ('noti_event', 'noti_rent', 'noti_comment', 'noti_notice', 'noti_support', 'noti_moderation');
+  AND COLUMN_NAME IN ('noti_event', 'noti_rent', 'noti_comment', 'noti_notice', 'noti_support', 'noti_moderation')
+ORDER BY ORDINAL_POSITION;
 ```
 
 ## Flyway 도입 전 기존 DB 적용 순서

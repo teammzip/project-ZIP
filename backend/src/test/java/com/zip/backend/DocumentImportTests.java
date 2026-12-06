@@ -176,6 +176,24 @@ class DocumentImportTests {
         assertEquals(0, count("document_import_drafts"));
     }
 
+    @Test void reportPreviewCanRetryWithoutLosingUsageWhenDraftStorageIsUnavailable() throws Exception {
+        when(ocr.read(any())).thenReturn("가스 48,250원");
+        jdbc.execute("ALTER TABLE document_import_drafts RENAME TO unavailable_document_import_drafts");
+        try {
+            mvc.perform(multipart(REPORT + "/preview").file(photo(0)).header("Authorization", token))
+                .andExpect(status().isInternalServerError());
+            assertEquals(0, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+        } finally {
+            jdbc.execute("ALTER TABLE unavailable_document_import_drafts RENAME TO document_import_drafts");
+        }
+
+        mvc.perform(multipart(REPORT + "/preview").file(photo(0)).header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.draftId").isNotEmpty())
+            .andExpect(jsonPath("$.text").value("가스 48,250원"));
+        assertEquals(1, count("document_import_drafts"));
+        assertEquals(1, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+    }
+
     @Test void reportRegistrationAndEditingShareTheRegisteredBillMemo() throws Exception {
         when(gemini.utilityBill(any(), anyString())).thenReturn("{\"kind\":\"WATER\"}");
         String billDraft = draftId(billPreview(photo(0)).andExpect(status().isOk()));
