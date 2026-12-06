@@ -1477,3 +1477,8 @@
 
 - GitHub Actions와 로컬에서 `BillMonthlyWriteTests`의 같은 다섯 실패를 확인했습니다. 정상 등록 테스트의 납부 기한이 `2026-12-05`로 고정되어 UTC 12월 6일에 과거 기한 검증으로 거절됐습니다. 정상 입력은 실행일의 UTC 날짜에서 계산하도록 바꿨고, 과거 기한 차단과 시간대 경계는 기존 고정 시계로 검사합니다. [실패한 Actions 작업](https://github.com/teammzip/project-ZIP/actions/runs/47590349121/job/145895014928) · [월별 등록 검증](topics/fixed-expenses.md#월별-등록수정-요청-dto)
 - 수정 후 로컬의 월별 고정 지출 테스트 28건이 통과했습니다. 백엔드 기본 검사 468건 중 467건이 통과했고, 외부 연결용 환경 설정이 필요한 OCR.space 테스트 1건은 건너뛰었습니다. [월별 등록 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [백엔드 검사 구성](../.github/workflows/test.yml)
+
+## [2026-12-06] record | 수입 문서 추가 이후 DTO와 조회 비용 검토
+
+- 로컬 `backend`의 `c258d8c`와 `origin/dev`의 `7bfda71`에서 앞선 성능 최적화 커밋 `cb331d1`이 포함된 것을 확인했습니다. 현행 회원 수정·커뮤니티 요청의 HTTP 타입과 사진 고지서의 내부 저장 경계를 대조했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)
+- 새 수입 문서 화면은 결과 한 건을 보여 줄 때 월별 고정 수입 목록을 사용하며, 서버 목록 요청에서 월급 동기화가 실행됩니다. 기존 월급 동기화·신고서 캐시·메모 전송·AI 대화 조회 후보도 현행 구현에서 확인했습니다. [최적화 후보](topics/application.md#dto와-별도로-검토할-최적화) · [확인 기준](topics/project-status.md#개선-우선순위-검토)

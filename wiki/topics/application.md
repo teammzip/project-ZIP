@@ -116,13 +116,17 @@ flowchart LR
 
 #### 후속 DTO 후보
 
-2026-12-05 로컬 `backend`의 `c97a2f4`와 작업 트리를 점검했습니다. `PATCH /api/auth/me`는 프로필 꾸미기와 소셜 동의·주소 수정을 본문 키로 분기하며, 프론트의 단일 타입은 두 종류의 필드를 섞을 수 있습니다. 기존 필드 생략·명시적 `null` 처리와 오류 상태를 보존하면서 요청 경계와 프론트 타입에 허용 조합을 명시할 후보입니다. 공감 등록·해제는 같은 `liked`·`likes` 응답 DTO를 공유할 수 있습니다. 인기 검색어 기록은 `term` 검증과 `204` 응답을 보존하는 작은 후보입니다. [프로필 분기](../../backend/src/main/java/com/zip/backend/auth/AuthController.java#L47) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts#L73) · [커뮤니티 요청과 응답](../../backend/src/main/java/com/zip/backend/community/CommunityController.java)
+2026-12-06 로컬 `backend`의 `c258d8c`와 `origin/dev`의 `7bfda71`을 확인했습니다. `PATCH /api/auth/me`는 프로필 편집과 소셜 첫 동의·주소 변경을 본문 키로 분기하며, 프론트 타입은 각 분기의 필드를 섞을 수 있습니다. 기존 필드 생략·명시적 `null`, 동의 1회 제한과 오류 상태를 보존하면서 허용 조합을 요청 DTO·프론트 타입·OpenAPI에 명시할 후보입니다. [프로필 분기](../../backend/src/main/java/com/zip/backend/auth/AuthController.java#L47) · [프로필 필드 검증](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java#L13) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts#L74)
+
+공감 등록·해제는 공통 `liked`·`likes` 응답 DTO로 반환 필드와 자료형을 고정할 수 있습니다. 인기 검색어 기록 요청은 정규화 뒤 1~40자 검사, 실패 `400`, 성공·중복 `204`를 보존하는 소규모 후보입니다. [커뮤니티 요청과 응답](../../backend/src/main/java/com/zip/backend/community/CommunityController.java) · [검색어 정규화](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L59)
+
+사진 고지서의 문서 가져오기 확정에는 `BillConfirmation`이 있고 수입 문서 미리보기는 신규 인식과 기존 등록 결과를 `IncomeReadResult`의 두 응답 타입으로 구분합니다. 사진 고지서의 후속 작업은 가계부·AI 진입점이 서비스에 넘기는 내부 `Map`을 검증된 월별 기록 값으로 통일하는 것입니다. 두 진입점의 금액과 납부일 검증, 중복 판단 순서, 잠금과 롤백을 확인해야 합니다. [문서 DTO](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L34) · [AI 고지서 확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L125) · [고지서 저장](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L303)
 
 2026-12-04 로컬 `backend`의 `2b576e5`와 GitHub `dev`의 `c300308`을 대조했습니다. 두 커밋의 파일 내용은 같습니다. 내 집 정보·대출 저장, 월급 설정 저장, 배출표 응답, 가계부 메모 초안 준비, 종류별 알림 설정 DTO가 반영되어 있습니다. [커밋 비교](https://github.com/teammzip/project-ZIP/compare/2b576e5...c300308)
 
 고정 지출의 월별 등록·수정과 [납부·해지 요청 DTO](fixed-expenses.md#납부해지-요청-dto), [관리자 요약 통계 응답 DTO](community-operations.md#관리자-요약-통계-응답-dto)를 적용했습니다.
 
-새 AI 대화 생성은 문자열 `id` 한 개만 반환합니다. 이 경우 DTO의 이점은 작습니다. 현재 서버 `201`과 OpenAPI `200`, 대화 목록의 `entryPoint`와 `title`·`topic`의 `null` 표기를 우선 대조합니다. [대화 생성 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34) · [대화 OpenAPI](../../backend/openapi.yaml#L1211)
+새 AI 대화 생성은 문자열 `id` 한 개만 반환합니다. 이 경우 DTO의 이점은 작습니다. 현재 서버 `201`과 OpenAPI `200`, 대화 목록의 `entryPoint`와 `title`·`topic`의 `null` 표기를 우선 대조합니다. [대화 생성 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34) · [대화 OpenAPI](../../backend/openapi.yaml#L1295)
 
 행정구역과 동네 관련 조회·인증은 [응답 DTO 적용 기록](community-operations.md#행정구역주변-동네동네-인증-응답-dto)을 참고합니다. DTO를 적용할 때는 JSON 필드명·자료형·금액 단위·필드 생략과 `null`·검증 오류 상태를 기존 HTTP 테스트로 비교합니다. 요청 `record`가 있는 API도 실제 계약과 대조합니다.
 
@@ -166,10 +170,11 @@ flowchart LR
 - 월별 고정 지출 공통 조회는 서버가 등록이 필요하다고 판단한 경우에만 후속 요청을 합니다. 가계부·홈·내 정보의 조회 주기와 납부 후 월별 캐시 조건은 공통 조회 옵션에서 정합니다. [재조회에서 자동 등록 호출 줄이기](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기) · [공통 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts#L74)
 - 일정 분류·프리셋 목록은 같은 회원의 필요한 항목만 읽고, 초기화된 회원은 잠금 없이 조회합니다. 기본 항목은 분류별로 한 번 묶고, 분류 등록은 INSERT의 생성 키와 저장값으로 응답합니다. [일정 분류·프리셋 조회 최적화](calendar-notifications.md#일정-분류프리셋-조회-최적화)
 - 고정 지출 기록 삭제에 [선택 월 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용했습니다. 금액·납부일 수정과 해지는 여러 달에 영향을 줄 수 있어 갱신 범위도 여러 달입니다. [서버 수정 전파와 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
-- [기타 수입 목록에서 월급 동기화를 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)했습니다. 고정 수입 목록과 수입 합계의 미도래·이미 반영된 달은 동기화 비용을 측정할 후보입니다. 최적화할 경우 중복 등록, 삭제한 월의 재생성 방지, 시간대 경계, 동시 저장을 대조합니다. [고정 수입 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L133)
+- [기타 수입 목록에서 월급 동기화를 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)했습니다. 고정 수입 목록과 수입 합계의 미도래·이미 반영된 달은 동기화 비용을 측정할 후보입니다. 최적화할 경우 중복 등록, 삭제한 월의 재생성 방지, 시간대 경계, 동시 저장을 대조합니다. [고정 수입 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L159)
+- 수입 문서 등록 결과와 기등록 문서 안내는 고정 수입 월별 목록에서 표시할 한 건을 찾습니다. 같은 목록 캐시를 공유하며, 목록 요청을 보내면 그 달 목록과 월급 동기화가 실행됩니다. 등록 응답에 표시 필드를 포함할지, 회원과 수입 ID로 최신 한 건을 읽을지 비교합니다. 기등록 문서의 금액·분류·수령일이 등록 후 수정됐을 때도 현재 값을 표시하는지 확인합니다. [수입 문서 등록 결과](../../frontend/src/features/documents/IncomeDocumentImport.tsx#L54) · [고정 수입 목록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L57)
 - 메모는 포커스 복귀나 갱신 때 [조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)로 목록이 같은지 확인해 본문·체크리스트 재전송을 줄입니다. 홈 설정은 매번 조회하며, 공통 목록 엔진은 오래된 응답보다 진행 중에 끝난 저장·삭제를 우선합니다.
 - 메모 자동 저장의 `PATCH`는 고정이나 폴더만 바꿔도 본문·체크리스트를 함께 전송합니다. 마지막으로 저장한 값과 비교해 편집한 필드만 보내는 후보입니다. 작성 중인 재편집, 빈 본문·빈 체크리스트, 폴더 해제, 여러 기기의 편집 병합을 확인합니다. [메모 저장 요청](../../frontend/src/features/memo/sync.ts#L122)
-- 수기 신고서의 고지서 선택은 같은 월별 고정 지출 GET을 별도 키로 읽고, 신고서 저장은 고정 지출과 고지서 선택 캐시 전체를 무효화합니다. 저장 후 갱신을 같은 회원·세션·월에 한정하고, 자동 등록을 실행하는 일반 화면과 읽기 전용 신고서의 차이를 보존하면서 조회 사본 공유를 검토합니다. [신고서 고지서 조회](../../frontend/src/features/documents/ReportDocumentImport.tsx#L27) · [저장 후 갱신](../../frontend/src/features/documents/ReportDocumentImport.tsx#L117) · [월별 공통 조회](../../frontend/src/features/life/ledgerQueries.ts#L75)
+- 수기 신고서의 고지서 선택은 월별 고정 지출 GET을 별도 키로 읽고, 신고서 저장은 고정 지출과 고지서 선택 캐시 전체를 무효화합니다. 저장한 회원·세션·월과 선택한 고지서 메모만 갱신하고 저장 응답의 최신 `revision`을 활용할 후보입니다. 일반 화면의 자동 등록과 신고서 선택의 읽기 전용 동작을 보존합니다. [신고서 고지서 조회](../../frontend/src/features/documents/ReportDocumentImport.tsx#L32) · [저장 후 갱신](../../frontend/src/features/documents/ReportDocumentImport.tsx#L136) · [월별 공통 조회](../../frontend/src/features/life/ledgerQueries.ts#L75)
 - AI에서 대화를 열면 저장된 메시지 배열 전체를 시간순으로 읽습니다. 긴 대화가 많은 경우 최근 메시지를 먼저 보여 주고 ID 커서로 이전 메시지를 추가하는 후보입니다. 답변 생성에 쓰는 최근 문맥 조회와는 별도입니다. [대화 메시지 조회](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java#L77)
 - OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 11월 29일 기준 댓글 응답 스키마에는 서버가 보내는 `reported`·`parentId`가 없고, 서버는 최상위 댓글의 `parentId`를 `null`로 보냅니다. AI 대화 목록 스키마에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 허용이 빠져 있고, 대화 생성 상태는 문서가 `200`, 서버가 `201`입니다. 일정 조회는 브라우저 호출에 맞춰 문서를 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [OpenAPI](../../backend/openapi.yaml) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L36) · [AI 대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L40)
 
