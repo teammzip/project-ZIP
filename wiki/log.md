@@ -1468,3 +1468,7 @@
 
 - AI 수입 메뉴의 입력·문서 버튼을 같은 스타일로 맞췄습니다. 문서를 확정하거나 기존 파일을 읽으면 서버에 저장된 분류·금액·수령일을 표시하고, 수령 월의 정확한 가계부 거래로 연결합니다. V13에 저장된 회원·거래 연결로 가계부의 **문서로 등록** 표시와 월별 필터를 제공하며 스키마 변경은 필요하지 않습니다. [수입 문서 확인](topics/fixed-expenses.md#고정-수입-문서-가져오기) · [API 계약](../frontend/API.md#고정-수입-문서-가져오기)
 - H2 51건과 격리 MySQL 2건, 프론트 테스트 322건과 린트·빌드, 개인정보가 없는 별도 WebKit에서 모의 API를 사용한 시나리오 6건이 통과했습니다. 회원별 거래 조회와 실제 저장값, 초점 이동과 강조, 문서 등록 거래만 조회, 직접 입력 거래의 구분을 확인했습니다. [서버 테스트](../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 테스트](../frontend/e2e/income-document.spec.ts)
+
+## [2026-12-06] record | 공용 API 문서와 배출표 근거 동기화
+
+- Second Brain 검사에서 두 공용 API 문서가 배출표 위키의 확인 대상으로 표시됐습니다. `f6ab660`에서 배출표 API와 화면 동작을 대조하고 응답 형식, 오류 후 다시 조회, 관련 코드와 테스트 링크를 갱신했습니다. [배출표 응답 계약](topics/trash-schedules.md#배출표-응답-dto)
