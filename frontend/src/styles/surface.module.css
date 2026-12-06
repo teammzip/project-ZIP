@@ -134,7 +134,7 @@
 @media (max-width: 900px) {
   .myHead {
     --tab-gap: 20px;
-    gap: 10px;
+    gap: 16px;
   }
 
   .myTitle {

@@ -1477,3 +1477,8 @@
 
 - GitHub Actions와 로컬에서 `BillMonthlyWriteTests`의 같은 다섯 실패를 확인했습니다. 정상 등록 테스트의 납부 기한이 `2026-12-05`로 고정되어 UTC 12월 6일에 과거 기한 검증으로 거절됐습니다. 정상 입력은 실행일의 UTC 날짜에서 계산하도록 바꿨고, 과거 기한 차단과 시간대 경계는 기존 고정 시계로 검사합니다. [실패한 Actions 작업](https://github.com/teammzip/project-ZIP/actions/runs/47590349121/job/145895014928) · [월별 등록 검증](topics/fixed-expenses.md#월별-등록수정-요청-dto)
 - 수정 후 로컬의 월별 고정 지출 테스트 28건이 통과했습니다. 백엔드 기본 검사 468건 중 467건이 통과했고, 외부 연결용 환경 설정이 필요한 OCR.space 테스트 1건은 건너뛰었습니다. [월별 등록 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [백엔드 검사 구성](../.github/workflows/test.yml)
+
+## [2026-12-06] record | 모바일 머리 · AI 입력줄 · 커뮤니티 동네 범위
+
+- 모바일 머리를 ☰ 왼쪽 · 로고 가운데 · 메모 · 알림 오른쪽으로 정리하고 프로필은 ☰ 메뉴 계정 칸으로 옮겼습니다. 세로 간격을 넓히고, AI 화면 입력줄이 하단 메뉴와 겹치던 것과 커뮤니티 동네 범위 단추가 납작하던 것을 고쳤습니다. [앱 구조](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+- 이 PC 로컬 DB(3307)에 PR #204의 V13(`income_document_imports` · 개인정보 처리방침 문구)을 백업 뒤 적용하고 V13 기준 구조 점검 7개 PASS를 확인했습니다. 코드는 PR #204가 dev에 들어오면 받습니다.
