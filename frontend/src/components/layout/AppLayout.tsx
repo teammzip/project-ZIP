@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import logoIcon from '@/assets/images/app-icon.png'
 import logo from '@/assets/images/logo-zip.png'
-import { Button } from '@/components/ui'
+import { Button, Modal } from '@/components/ui'
 import { useAuthStore, useLogout } from '@/features/auth'
-import { useCalendarServerSync, useNotis } from '@/features/life'
-import { useMemoServerSync } from '@/features/memo'
+import { HomeNotiCard, useCalendarServerSync, useNotis } from '@/features/life'
+import { MemoWidget, useMemoServerSync, useMemoStore } from '@/features/memo'
 import { LedgerMemoResumeDialog } from '@/features/life/components/LedgerMemoResumeDialog'
 import { WarnNotice } from '@/features/moderation'
 import { NoticePopup } from '@/features/notice'
@@ -21,7 +21,7 @@ import styles from './AppLayout.module.css'
 /* 로그인 후 모든 화면의 틀
  * - PC: 왼쪽 좁은 아이콘 메뉴(맨 아래 프로필 사진 → 프로필 메뉴) + 본문. 오른쪽 요약 패널은 시안에서 빠짐
  * - PC · 모바일 공통: 오른쪽 아래에 AI 도우미 버튼이 떠 있음 (AI · 동네 화면 제외)
- * - 모바일(900px 이하): 하단 메뉴(커뮤니티·AI·홈·동네·마이페이지) + 그 위 AI 버튼 + 오른쪽 위 알림·프로필·☰ 전체 메뉴
+ * - 모바일(900px 이하): 하단 메뉴(커뮤니티·AI·홈·동네·마이페이지) + 그 위 AI 버튼 + 맨 위 가운데 로고, 오른쪽 메모 · 알림(누르면 창) · ☰ 전체 메뉴(프로필은 메뉴 안)
  * 각 화면은 <Outlet /> 자리에 그려집니다. */
 export function AppLayout() {
   const { pathname } = useLocation()
@@ -63,7 +63,7 @@ export function AppLayout() {
           </svg>
         </Link>
       )}
-      <MenuPanel open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <MenuPanel open={menuOpen} onClose={() => setMenuOpen(false)} onProfile={() => { setMenuOpen(false); setProfileOpen(true) }} />
       <ProfileMenu open={profileOpen} onClose={() => setProfileOpen(false)} />
       {/* 운영자에게 받은 경고를 아직 확인 안 했으면 한 번 보여 줌 (?demo=warn 이면 예시) */}
       <WarnNoticeForMe />
@@ -120,16 +120,24 @@ function Sidebar(props: ProfileProps) {
   )
 }
 
-function Header({ menuOpen, onToggleMenu, ...profile }: { menuOpen: boolean; onToggleMenu: () => void } & ProfileProps) {
+function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: () => void } & ProfileProps) {
   const user = useAuthStore((s) => s.user)
   const { badge: unread } = useNotis() // 알림 받기를 끄면 0 (빨간 점과 같은 기준)
+  const memoCount = useMemoStore((s) => s.memos.length)
+  const [sheet, setSheet] = useState<'memo' | 'noti' | null>(null)
   const now = useToday()
   const name = user?.nickname ?? '자취생'
-  // 홈은 "N월 현황" 옆에 알림 동그라미가 있어서 머리줄 종은 숨김 (같은 배지가 두 번 보이지 않게)
-  const onHome = useLocation().pathname === '/'
+  // 화면을 옮기면 메모 · 알림 창은 닫힘 (창 안의 링크로 이동했을 때)
+  const { pathname } = useLocation()
+  const [lastPath, setLastPath] = useState(pathname)
+  if (lastPath !== pathname) {
+    setLastPath(pathname)
+    setSheet(null)
+  }
 
   return (
-    <header className={styles.header}>
+    // AI 화면(모바일): 날짜 · 인사 줄을 숨겨 대화 칸을 넓힘 (입력줄이 하단 메뉴에 가리지 않게, 2026-12-06)
+    <header className={cx(styles.header, pathname === '/ai' && styles.headerCompact)}>
       {/* 모바일: 맨 위 줄 왼쪽 로고 (날짜 · 인사는 아래 줄로) */}
       <NavLink to="/" className={styles.mobLogo} aria-label="ZIP 홈">
         <img src={logo} alt="ZIP" />
@@ -142,24 +150,37 @@ function Header({ menuOpen, onToggleMenu, ...profile }: { menuOpen: boolean; onT
           안녕하세요, <b>{name}</b>님
         </p>
       </div>
-      {/* 모바일: 알림 · 프로필(메뉴) · ☰ 전체 메뉴 */}
+      {/* 모바일: 메모 · 알림(누르면 홈의 메모 판 · 알림 판을 창으로) · ☰ 전체 메뉴. 프로필은 ☰ 메뉴의 계정 칸에서 */}
       <div className={styles.mobIcons}>
-        {!onHome && <NavLink to="/my/noti" className={({ isActive }) => cx(styles.mobIcon, isActive && styles.mobOn)} aria-label={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'} title="알림">
+        <button type="button" className={cx(styles.mobIcon, sheet === 'memo' && styles.mobOn)} onClick={() => setSheet('memo')} aria-haspopup="dialog" aria-label={`메모 ${memoCount}개 보기`} title="메모">
+          <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 4h10l4 4v12H5z" />
+            <path d="M15 4v4h4M8.5 12h7M8.5 16h5" />
+          </svg>
+          {memoCount > 0 && <span className={cx(styles.mobCount, styles.mobCountMemo)} aria-hidden="true">{memoCount > 99 ? '99+' : memoCount}</span>}
+        </button>
+        <button type="button" className={cx(styles.mobIcon, sheet === 'noti' && styles.mobOn)} onClick={() => setSheet('noti')} aria-haspopup="dialog" aria-label={unread > 0 ? `알림 보기, 안 읽은 알림 ${unread}개` : '알림 보기'} title="알림">
           <NavIcon name="bell" size={20} />
           {unread > 0 && <span className={styles.mobCount} aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
-        </NavLink>}
-        <ProfileButton {...profile} size={30} className={cx(styles.mobIcon, profile.profileOpen && styles.mobOn)} />
-        <button
-          type="button"
-          className={cx(styles.mobIcon, menuOpen && styles.menuBtnOpen)}
-          onClick={onToggleMenu}
-          aria-label={menuOpen ? '전체 메뉴 닫기' : '전체 메뉴 열기'}
-          aria-expanded={menuOpen}
-          aria-haspopup="true"
-        >
-          <NavIcon name={menuOpen ? 'close' : 'menu'} size={20} />
         </button>
       </div>
+      {/* 모바일: ☰ 전체 메뉴는 왼쪽 (로고 가운데 · 메모 · 알림 오른쪽으로 양옆 균형, 메뉴도 왼쪽에서 열림 — 2026-12-06) */}
+      <button
+        type="button"
+        className={cx(styles.mobIcon, styles.mobMenu, menuOpen && styles.menuBtnOpen)}
+        onClick={onToggleMenu}
+        aria-label={menuOpen ? '전체 메뉴 닫기' : '전체 메뉴 열기'}
+        aria-expanded={menuOpen}
+        aria-haspopup="true"
+      >
+        <NavIcon name={menuOpen ? 'close' : 'menu'} size={20} />
+      </button>
+      <Modal open={sheet === 'memo'} onClose={() => setSheet(null)} title="메모" className={styles.quickSheet}>
+        <MemoWidget />
+      </Modal>
+      <Modal open={sheet === 'noti'} onClose={() => setSheet(null)} title="알림" className={styles.quickSheet}>
+        <HomeNotiCard />
+      </Modal>
     </header>
   )
 }
@@ -189,8 +210,8 @@ function BottomNav() {
   )
 }
 
-/** 모바일 ☰ 전체 메뉴: 오른쪽에서 열리는 패널 (PC 사이드바와 같은 항목 + 알림) */
-function MenuPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** 모바일 ☰ 전체 메뉴: 왼쪽에서 열리는 패널 (PC 사이드바와 같은 항목 + 알림) */
+function MenuPanel({ open, onClose, onProfile }: { open: boolean; onClose: () => void; onProfile: () => void }) {
   const { pathname } = useLocation()
   const user = useAuthStore((s) => s.user)
   const { badge: unread } = useNotis() // 알림 받기를 끄면 0 (빨간 점과 같은 기준)
@@ -235,13 +256,15 @@ function MenuPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
             </Link>
           ))}
         </div>
-        {/* 내 계정: 누구로 로그인했는지 + 로그아웃 */}
+        {/* 내 계정: 누구로 로그인했는지(누르면 프로필 메뉴: 프로필 보기 · 설정) + 로그아웃. 모바일 머리의 프로필 단추 대신 (2026-12-06) */}
         <div className={styles.menuAccount}>
-          <Avatar name={name} size={40} />
-          <div className={styles.menuWho}>
-            <b>{name}</b>
-            <small>{user?.email}</small>
-          </div>
+          <button type="button" className={styles.menuProfile} onClick={onProfile} aria-haspopup="true" aria-label={`${name} 프로필 메뉴 열기`} data-profile-opener>
+            <Avatar name={name} size={40} />
+            <span className={styles.menuWho}>
+              <b>{name}</b>
+              <small>{user?.email}</small>
+            </span>
+          </button>
           <Button variant="line" onClick={() => logout.mutate()} loading={logout.isPending}>
             로그아웃
           </Button>
