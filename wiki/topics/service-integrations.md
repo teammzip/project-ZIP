@@ -2,6 +2,8 @@
 
 2026-11-24 확인 · [수집 기준](../raw/index.md#2026-11-24--작업과-검증-이력-보완) · [위키 색인](../index.md)
 
+소셜 로그인으로 처음 들어온 회원은 현재 약관 버전과 필수 동의 항목으로 [첫 동의 요청](application.md#회원-정보-수정-요청-dto)을 보냅니다. 주소는 선택입니다.
+
 | 영역 | 확인한 구현과 범위 |
 | --- | --- |
 | 이메일·소셜 로그인 | Google·Naver·Kakao는 설정된 제공자만 활성화됩니다. 아이디나 이메일이 없는 소셜 계정의 개인 정보 응답은 해당 필드를 `null`로 보냅니다. [가입·계정 찾기·소셜 로그인](application.md#인증과-토큰-재발급) · [내 개인 정보 응답](application.md#내-개인-정보-응답-dto) · [이메일 인증 서비스](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java)(메일 계정 발송 한도를 넘지 않게 서버 전체·IP별 상한, [발송 제한](application.md#인증과-토큰-재발급)) · [소셜 설정 코드](../../backend/src/main/java/com/zip/backend/auth/SocialOAuthConfiguration.java) |
@@ -96,6 +98,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 급여명세서 등 실제 수입 한 건의 PDF·JPG·PNG를 **수입 문서 읽기**를 눌렀을 때만 Google Gemini로 보냅니다. 한 파일의 서버 전송 한도는 2MB이며 큰 사진은 브라우저에서 줄입니다. Gemini는 분류와 실제 수령액·수령일을 반환합니다. 실제 수입이 없는 문서, 외화, 연간 합계나 여러 수령 건을 담은 문서는 거절하도록 요청합니다. AI 대화와 회원별 일일 한도를 공유하며 인식 또는 초안 저장 실패 시 차감을 되돌립니다. 원본과 문서 전문은 ZIP 저장소나 AI 대화 이력에 남기지 않습니다. 미리보기는 30분 유효하고 성공한 파일의 해시를 회원·수입 기록과 연결합니다. [이미 등록한 파일](fixed-expenses.md#고정-수입-문서-가져오기)은 Gemini 전송과 사용량 차감 전에 확인합니다. 지급 증빙은 민감정보를 가려 올리도록 안내하며, [V13](../../db/flyway/V13__income_document_imports.sql)과 [프론트 처리방침](../../frontend/src/features/legal/content.ts)에 외부 전송 항목을 반영했습니다. [인식 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
 
+[등록 결과 조회](fixed-expenses.md#고정-수입-문서-가져오기)는 저장된 수입 기록 ID로 DB의 거래 정보만 읽습니다. 파일 전송이나 Gemini 호출 없이 최신 금액·수령일·분류를 표시합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java)
+
 ### 사진 등록 재시도
 
 2026-12-05 적용. 가계부에서 미리보기 저장이 실패하면 차감한 인식 사용량을 되돌립니다. 두 등록 경로에서 확정 도중 문제가 생기면 청구, 사진·문서 중복 키와 등록 결과를 롤백합니다. 같은 사진을 다시 읽거나 유효한 초안을 다시 확정할 수 있습니다. 미확정 초안 만료 시 화면에 선택한 사진을 보관해 다시 읽을 수 있게 합니다. 이미 성공한 사진·문서의 중복 업로드는 `409`입니다. 가계부 월별 조회에 실패했을 때의 재시도 흐름은 [조회 상태와 기록 제한 안내](fixed-expenses.md#조회-상태와-기록-제한-안내)에서 다룹니다. [가계부 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 사진 화면](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [가계부 등록 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
@@ -147,6 +151,12 @@ OCR.space Engine 3은 한국어 손글씨를 지원합니다. 무료 플랜에�
 Google Cloud Vision `DOCUMENT_TEXT_DETECTION`은 한국어 필기를 지원하고 월 처음 1,000단위가 무료입니다. Cloud Billing 연결이 필요하며, 응답의 텍스트 위치를 사용해 고지서 항목과 금액을 묶어야 합니다. [요금](https://cloud.google.com/vision/pricing) · [한국어 지원](https://docs.cloud.google.com/vision/docs/languages#handwriting-scripts) · [연결과 응답](https://docs.cloud.google.com/vision/docs/handwriting)
 
 PaddleOCR-VL은 한국어와 표를 지원하고, 공식 호스팅 API는 Baidu AI Studio 액세스 토큰이 필요합니다. 2026-09-08 중국어 한도 문서는 사용자·모델별 하루 20,000페이지, 2026-02-10 영문 문서는 3,000페이지로 안내하므로 적용 한도는 실제 계정에서 다시 확인해야 합니다. 자체 배포는 PaddleOCR 한국어 PP-OCRv5 모델과 PP-StructureV3를 조합할 수 있고, 호출 과금 없이 자체 연산 자원으로 처리합니다. 실제 ZIP 고지서 정확도와 호스팅 API의 국내 계정 발급 조건은 실측하지 않았습니다. [PaddleOCR-VL 언어와 표](https://www.paddleocr.ai/main/en/version3.x/algorithm/PaddleOCR-VL/PaddleOCR-VL.html) · [API 인증](https://www.paddleocr.ai/latest/en/version3.x/inference_deployment/serving/paddleocr_official_api/overview.html) · [최신 중국어 한도](https://ai.baidu.com/ai-doc/AISTUDIO/Xmjclapam) · [영문 한도](https://ai.baidu.com/ai-doc/AISTUDIO/pmjcld5qm) · [자체 실행 한국어 모델](https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html) · [자체 실행 표 인식](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)
+
+### 수기 신고서 Azure 전환 계획
+
+2026-12-06 사용자 요청으로 수기 신고서 OCR의 공급자를 OCR.space에서 Azure로 전환할 예정입니다. 현재 코드에서는 `DocumentImportService.readReport`가 OCR.space를 호출합니다. 고지서와 수입 증빙을 인식하는 경로는 별도로 Gemini를 호출합니다. 현재 배포에서 Azure를 쓰거나 합성 문서를 Azure에 전송한 결과는 확인하지 않았습니다. [신고서와 증빙 인식 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+
+한국어 손글씨를 줄 단위로 읽는 현행 계약에는 Azure Document Intelligence `prebuilt-read`를 우선 비교합니다. 표 행·열 보존이 필요한 경우에는 [레이아웃 모델](#한국어-고지서의-ocr-대안)을 비교합니다. 합성 사진으로 한글 필기·인쇄체, 숫자·날짜, 빈 이미지, 시간 초과·한도 초과와 메모 저장을 확인합니다. 운영 전환 시 프론트 개인정보 처리방침 표시와 서버가 제공하는 DB의 현행 약관을 새 공급자·처리 리전에 맞게 함께 갱신합니다. [Azure 필기 언어](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/language-support/ocr?view=doc-intel-4.0.0) · [프론트 처리방침](../../frontend/src/features/legal/content.ts) · [기존 약관 마이그레이션](../../db/flyway/V8__ocr_space_privacy.sql)
 
 ### AI 화면에서 수기 신고서 등록·수정 검토
 

@@ -12,6 +12,14 @@ public class SalaryController {
     public SalaryController(SalaryService salary) { this.salary=salary; }
     @GetMapping
     public SalarySettingsResponse get(@AuthenticationPrincipal Jwt jwt) { return salary.getWithDraft(Jwts.userId(jwt)); }
+    @GetMapping("/months/{month}")
+    public SalaryMonthResponse month(@AuthenticationPrincipal Jwt jwt, @PathVariable String month, @RequestParam String timeZone) {
+        return salary.monthStatus(Jwts.userId(jwt), month, timeZone);
+    }
+    @PostMapping("/months/{month}/restore")
+    public SalaryMonthResponse restore(@AuthenticationPrincipal Jwt jwt, @PathVariable String month, @RequestParam String timeZone) {
+        return salary.restoreMonth(Jwts.userId(jwt), Jwts.sessionId(jwt), month, timeZone);
+    }
     @PutMapping
     public SalarySettingsResponse save(@AuthenticationPrincipal Jwt jwt, @RequestParam String timeZone,
         @RequestBody SalarySaveRequest request) {

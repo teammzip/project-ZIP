@@ -38,6 +38,8 @@
 
 ### 닉네임 변경과 글 · 댓글 표시
 
+`PATCH /api/auth/me`에서 닉네임을 변경할 때는 [회원 정보 수정 요청 DTO](application.md#회원-정보-수정-요청-dto)를 사용합니다. 서버 모드에서는 저장된 회원 응답을 받은 뒤 커뮤니티 표시를 갱신합니다.
+
 2026-12-03 확인(사용자 질문 "내 정보에서 닉네임을 바꾸면 커뮤니티 닉네임도 바뀌는지"): 글 · 댓글은 닉네임을 따로 저장하지 않고 조회할 때 `users.nickname`을 붙여 읽으므로(`CommunityRepository`의 `JOIN users`), 바꾸면 예전 글 · 댓글 · 목록 · 내가 쓴 글에도 새 닉네임이 보입니다. 신고 기록의 `target_author_snapshot`만 신고 당시 이름을 남깁니다. 같은 날 화면도 닉네임을 바꾸면 받아 둔 커뮤니티 목록 · 글을 다시 받게 했습니다(그전에는 30초 캐시 동안 옛 닉네임이 보일 수 있었음). 가짜 API 모드는 이 브라우저에 쓴 글의 작성자 이름을 그대로 둡니다. [회원 정보 수정 훅](../../frontend/src/features/auth/hooks/useAuthMutations.ts) · [테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java)
 
 ### 게시글 응답 DTO

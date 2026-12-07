@@ -445,11 +445,17 @@ class AuthIntegrationTests {
         mvc.perform(get(url)).andExpect(status().isNotFound());
         mvc.perform(get(url).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
         mvc.perform(patch("/api/auth/me").header("Authorization", "Bearer " + token)
-            .contentType("application/json").content("{\"avatarFileId\":\"" + id + "\"}"))
+            .contentType("application/json").content("{\"avatarFileId\":\"" + id + "\",\"avatarEmoji\":\"🐻\",\"avatarColor\":\"#123456\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").value(url));
         mvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
             .andExpect(status().isOk()).andExpect(jsonPath("$.avatarFileId").value(id));
+        mvc.perform(patch("/api/auth/me").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content("{\"bio\":\"소개를 바꿨어요\",\"avatarEmoji\":\"\",\"avatarColor\":\"\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.bio").value("소개를 바꿨어요"))
+            .andExpect(jsonPath("$.avatarFileId").value(id)).andExpect(jsonPath("$.avatarUrl").value(url))
+            .andExpect(jsonPath("$.avatarEmoji").value(org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.avatarColor").value(org.hamcrest.Matchers.nullValue()));
         mvc.perform(patch("/api/auth/me").header("Authorization", "Bearer " + token)
             .contentType("application/json").content("{\"avatarFileId\":null}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").isEmpty());

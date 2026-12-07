@@ -119,12 +119,11 @@ public class AuthService {
     }
 
     /**
-     * PATCH /api/auth/me. Three shapes (frontend/API.md): a nickname change, an address change (after consent), or a
-     * social user's first consent (address + all four agreements + the current termsVersion). Consent can only be
-     * given once; a plain nickname or address change never asks for consent again.
+     * Account details from PATCH /api/auth/me: address change after consent or first social consent
+     * with the current terms version. Either request may include a nickname.
      */
     @Transactional
-    public UserResponse updateMe(long userId, long sessionId, AuthRequests.UpdateMe request) {
+    public UserResponse updateMe(long userId, long sessionId, MemberUpdateRequest.AccountUpdate request) {
         repository.lockUser(userId);
         var now = clock.instant();
         if (!repository.sessionActive(sessionId, userId, now)) throw new ApiException(401, "로그인이 만료됐어요.");
@@ -243,7 +242,7 @@ public class AuthService {
     public UserResponse updateProfile(long userId, long sessionId, ProfilePatch patch) {
         repository.lockUser(userId);
         if (!repository.sessionActive(sessionId, userId, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
-        if (patch.has("nickname")) repository.updateNickname(userId, patch.value("nickname"));
+        if (patch.nickname() != null) repository.updateNickname(userId, patch.nickname());
         repository.updateProfile(userId, patch);
         return me(userId);
     }

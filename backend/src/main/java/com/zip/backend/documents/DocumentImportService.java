@@ -138,6 +138,10 @@ public class DocumentImportService {
         });
     }
 
+    public LedgerService.IncomeDocumentReceipt incomeReceipt(long user, long id) {
+        return ledger.incomeDocumentReceipt(user, id);
+    }
+
     private JsonNode readIncomeJson(DocumentPhoto file) {
         try {
             var root = json.readTree(gemini.fixedIncomeDocument(file.bytes(), file.mime()));

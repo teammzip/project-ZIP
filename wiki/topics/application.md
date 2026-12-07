@@ -116,7 +116,7 @@ flowchart LR
 
 #### 후속 DTO 후보
 
-2026-12-06 로컬 `backend`의 `c258d8c`와 `origin/dev`의 `7bfda71`을 확인했습니다. `PATCH /api/auth/me`는 프로필 편집과 소셜 첫 동의·주소 변경을 본문 키로 분기하며, 프론트 타입은 각 분기의 필드를 섞을 수 있습니다. 기존 필드 생략·명시적 `null`, 동의 1회 제한과 오류 상태를 보존하면서 허용 조합을 요청 DTO·프론트 타입·OpenAPI에 명시할 후보입니다. [프로필 분기](../../backend/src/main/java/com/zip/backend/auth/AuthController.java#L47) · [프로필 필드 검증](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java#L13) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts#L74)
+프로필 편집·회원 주소 변경·소셜 첫 동의는 [회원 정보 수정 요청 DTO](#회원-정보-수정-요청-dto)에 적용했습니다.
 
 공감 등록·해제는 공통 `liked`·`likes` 응답 DTO로 반환 필드와 자료형을 고정할 수 있습니다. 인기 검색어 기록 요청은 정규화 뒤 1~40자 검사, 실패 `400`, 성공·중복 `204`를 보존하는 소규모 후보입니다. [커뮤니티 요청과 응답](../../backend/src/main/java/com/zip/backend/community/CommunityController.java) · [검색어 정규화](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L59)
 
@@ -129,6 +129,13 @@ flowchart LR
 새 AI 대화 생성은 문자열 `id` 한 개만 반환합니다. 이 경우 DTO의 이점은 작습니다. 현재 서버 `201`과 OpenAPI `200`, 대화 목록의 `entryPoint`와 `title`·`topic`의 `null` 표기를 우선 대조합니다. [대화 생성 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34) · [대화 OpenAPI](../../backend/openapi.yaml#L1295)
 
 행정구역과 동네 관련 조회·인증은 [응답 DTO 적용 기록](community-operations.md#행정구역주변-동네동네-인증-응답-dto)을 참고합니다. DTO를 적용할 때는 JSON 필드명·자료형·금액 단위·필드 생략과 `null`·검증 오류 상태를 기존 HTTP 테스트로 비교합니다. 요청 `record`가 있는 API도 실제 계약과 대조합니다.
+
+#### 회원 정보 수정 요청 DTO
+
+2026-12-06 적용. `PATCH /api/auth/me`의 `MemberUpdateRequest`가 키의 조합과 실제 JSON 자료형을 확인한 뒤 프로필 수정 또는 주소·동의 입력을 서비스에 넘깁니다. 프론트 타입과 OpenAPI는 프로필 편집, 회원 주소 변경, 소셜 첫 동의를 각각 표현합니다. 프로필 꾸미기 필드를 주소나 약관과 섞으면 `400`입니다. 닉네임은 세 요청에서 사용할 수 있고 성공하면 공통 `UserResponse`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/auth/MemberUpdateRequest.java) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts) · [OpenAPI](../../backend/openapi.yaml#L2476) · [프론트 API](../../frontend/API.md#1-인증--내-정보-)
+
+- **프로필 편집**은 생략한 필드를 유지합니다. 소개에 `null`을 보내면 빈 문자열, 사진·캐릭터·배경색에 `null`을 보내면 연결 해제를 저장합니다. 캐릭터와 배경색의 빈 문자열도 값을 지웁니다. 다른 회원의 사진을 보냈을 때는 닉네임 변경도 롤백합니다. [필드 검증](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java) · [사진 및 롤백 검사](../../backend/src/test/java/com/zip/backend/AuthIntegrationTests.java)
+- **회원 주소 변경**은 동의한 회원이 비어 있지 않은 주소로 요청합니다. 같은 구에서는 동네 인증을 유지하고 구가 바뀌면 초기화합니다. **소셜 첫 동의**는 약관 네 항목을 모두 `true`로 보내고 현재 버전을 지정하며 주소는 선택입니다. 기존 요청의 주소나 동의 키에 명시적 `null`이 오면 그 값으로는 주소 변경이나 동의를 실행하지 않습니다. [회원 저장 서비스](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L127) · [동의·주소 통합 테스트](../../backend/src/test/java/com/zip/backend/ConsentAndProfileTests.java)
 
 #### 공통 회원 응답 DTO
 
@@ -160,7 +167,7 @@ flowchart LR
 
 2026-12-04 수입 캐시와 월별 집계, 고정 지출 재조회, 일정 분류·프리셋 최적화 커밋 `2b576e5`가 GitHub `dev`에 반영된 것을 확인했습니다. 아래 후속 후보에는 확인한 실행 경로와 검증 조건을 기록합니다. [커밋 비교](https://github.com/teammzip/project-ZIP/compare/2b576e5...c300308)
 
-- 가계부·월급 신규 등록에는 [생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 적용했습니다. 가계부 수정의 존재 확인과 기존 메모는 [한 번의 조회](ledger-memos.md#가계부-저장-트랜잭션)로 합쳤습니다. 수입 목록과 수입 합계가 호출하는 월급 동기화는 2026-11-29부터 자동 기록과 직접 입력한 월급을 대상 기간 단위로 한 번씩 조회합니다(그전에는 수령일이 지난 월마다 1~2번). 회원 잠금, 자동 월급 삭제 시 남긴 월 표시(`income_id: null`, 기간 조회가 `income_id`로 거르지 않아 그 달도 건너뜀), 직접 입력 월급의 중복 방지와 수령일 계산은 그대로입니다. [월급 조회 변경](ledger-memos.md#가계부월급-등록의-생성-키) 목록의 메모·월급 여부 일괄 조회는 이미 반영돼 있습니다. [가계부와 메모](ledger-memos.md#가계부-기록과-회원별-분류) · [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L151)
+- 가계부·월급 신규 등록에는 [생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 적용했습니다. 가계부 수정의 존재 확인과 기존 메모는 [한 번의 조회](ledger-memos.md#가계부-저장-트랜잭션)로 합쳤습니다. 목록은 연결 메모와 자동 월급 여부를 함께 읽습니다. [가계부와 메모](ledger-memos.md#가계부-기록과-회원별-분류)
 - 고정 지출 등록·수정의 계약·시간대 조회는 [한 번으로 통합했습니다](fixed-expenses.md#저장-시-계약시간대-조회). 관리비 등록의 중복 확인도 월별 기록과 판정에 필요한 열만 읽도록 좁혔습니다. [주거비 중복 등록](fixed-expenses.md#주거비-중복-등록)
 - 가계부 메모의 새 초안과 기본 폴더는 INSERT 생성 키를 사용합니다. 기존 초안·폴더를 찾는 조회, 회원 잠금, 개수 제한을 유지합니다. [가계부 메모 초안의 생성 키](ledger-memos.md#가계부-메모-초안의-생성-키)
 - 내 정보의 [회원 응답 조회](#회원-응답-조회-최적화)를 8~9회에서 2회로 줄였습니다. 로그인·가입·수정·설문 완료도 같은 조회를 사용합니다.
@@ -170,8 +177,8 @@ flowchart LR
 - 월별 고정 지출 공통 조회는 서버가 등록이 필요하다고 판단한 경우에만 후속 요청을 합니다. 가계부·홈·내 정보의 조회 주기와 납부 후 월별 캐시 조건은 공통 조회 옵션에서 정합니다. [재조회에서 자동 등록 호출 줄이기](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기) · [공통 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts#L74)
 - 일정 분류·프리셋 목록은 같은 회원의 필요한 항목만 읽고, 초기화된 회원은 잠금 없이 조회합니다. 기본 항목은 분류별로 한 번 묶고, 분류 등록은 INSERT의 생성 키와 저장값으로 응답합니다. [일정 분류·프리셋 조회 최적화](calendar-notifications.md#일정-분류프리셋-조회-최적화)
 - 고정 지출 기록 삭제에 [선택 월 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용했습니다. 금액·납부일 수정과 해지는 여러 달에 영향을 줄 수 있어 갱신 범위도 여러 달입니다. [서버 수정 전파와 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
-- [기타 수입 목록에서 월급 동기화를 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)했습니다. 고정 수입 목록과 수입 합계의 미도래·이미 반영된 달은 동기화 비용을 측정할 후보입니다. 최적화할 경우 중복 등록, 삭제한 월의 재생성 방지, 시간대 경계, 동시 저장을 대조합니다. [고정 수입 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L159)
-- 수입 문서 등록 결과와 기등록 문서 안내는 고정 수입 월별 목록에서 표시할 한 건을 찾습니다. 같은 목록 캐시를 공유하며, 목록 요청을 보내면 그 달 목록과 월급 동기화가 실행됩니다. 등록 응답에 표시 필드를 포함할지, 회원과 수입 ID로 최신 한 건을 읽을지 비교합니다. 기등록 문서의 금액·분류·수령일이 등록 후 수정됐을 때도 현재 값을 표시하는지 확인합니다. [수입 문서 등록 결과](../../frontend/src/features/documents/IncomeDocumentImport.tsx#L54) · [고정 수입 목록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L57)
+- [기타 수입 목록에서 월급 동기화를 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)했습니다. [고정 수입 목록과 수입 합계](ledger-memos.md#고정-수입-목록합계의-월급-동기화)는 수령일이 지난 월급이 비어 있을 때만 회원 잠금을 사용합니다.
+- [수입 문서 등록 결과와 기등록 파일 안내](fixed-expenses.md#고정-수입-문서-가져오기)는 거래 ID로 최신 고정 수입 한 건을 읽습니다. 결과 화면에 월별 목록을 내려받거나 월급 동기화를 실행할 필요가 없습니다. [수입 문서 등록 결과](../../frontend/src/features/documents/IncomeDocumentImport.tsx) · [단건 조회 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java)
 - 메모는 포커스 복귀나 갱신 때 [조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)로 목록이 같은지 확인해 본문·체크리스트 재전송을 줄입니다. 홈 설정은 매번 조회하며, 공통 목록 엔진은 오래된 응답보다 진행 중에 끝난 저장·삭제를 우선합니다.
 - 메모 자동 저장의 `PATCH`는 고정이나 폴더만 바꿔도 본문·체크리스트를 함께 전송합니다. 마지막으로 저장한 값과 비교해 편집한 필드만 보내는 후보입니다. 작성 중인 재편집, 빈 본문·빈 체크리스트, 폴더 해제, 여러 기기의 편집 병합을 확인합니다. [메모 저장 요청](../../frontend/src/features/memo/sync.ts#L122)
 - 수기 신고서의 고지서 선택은 월별 고정 지출 GET을 별도 키로 읽고, 신고서 저장은 고정 지출과 고지서 선택 캐시 전체를 무효화합니다. 저장한 회원·세션·월과 선택한 고지서 메모만 갱신하고 저장 응답의 최신 `revision`을 활용할 후보입니다. 일반 화면의 자동 등록과 신고서 선택의 읽기 전용 동작을 보존합니다. [신고서 고지서 조회](../../frontend/src/features/documents/ReportDocumentImport.tsx#L32) · [저장 후 갱신](../../frontend/src/features/documents/ReportDocumentImport.tsx#L136) · [월별 공통 조회](../../frontend/src/features/life/ledgerQueries.ts#L75)
@@ -221,6 +228,19 @@ flowchart LR
 - **미등록 월 지출을 등록하면서 납부하는 호출**을 월별 등록과 납부로 옮기면 두 요청이 됩니다. 등록 후 납부 요청이 실패할 수 있으므로, 사용자는 저장된 미납 기록에서 납부만 다시 시도할 수 있어야 합니다. [월별 등록](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L175) · [월별 납부](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
 - **알림 스위치의 서버 저장**을 도입하면 여러 기기와 서버의 알림 생성이 같은 설정을 따를 수 있습니다. 접속할 때 서버 값을 불러오고, 스위치 변경을 저장하지 못했을 때 마지막으로 저장된 상태를 보여 주는 흐름이 필요합니다. [현재 알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx#L293) · [서버 알림 설정 조회](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java#L75)
 
+### 2026-12-06 사용처 재확인
+
+- `TabNav`를 렌더링하는 곳은 마이페이지 레이아웃 한 곳이며 기본 밑줄 스타일을 사용합니다. 호출처가 없는 `pill`·`chip` 변형과 연결된 CSS 변수가 정리 후보입니다. [공통 탭](../../frontend/src/components/ui/TabNav.tsx) · [호출 화면](../../frontend/src/pages/my/MyLayout.tsx) · [스타일 변수](../../frontend/src/styles/surface.module.css)
+- 생활 설정의 전체 GET·PUT은 현재 프론트 호출이 없으며 OpenAPI·Postman·백엔드 테스트에서 확인됩니다. 외부 호출이 없는지 확인한 뒤 정리할 후보입니다. 내 집 정보의 내부 조회와 현재 화면이 호출하는 `PATCH /api/me/settings/notifications`는 사용 중입니다. [생활 설정 API](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [내 집 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [알림 화면 요청](../../frontend/src/features/life/settingsApi.ts)
+- 커뮤니티의 `homeTip`은 응답과 프론트 변환에 남아 있지만 화면에서는 읽지 않습니다. `posts.is_home_tip`과 인덱스에 연결되므로 API 호환과 기존 데이터 확인이 필요한 후속 정리입니다. 공개 지역 목록과 이웃 목록은 다른 동네 탐색에서 사용합니다. [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [커뮤니티 요청](../../frontend/src/features/community/server.ts)
+
+### 공통화와 기술 도입 후보
+
+- 커뮤니티 글과 지도 리뷰는 사진 확대를 별도로 구현합니다. 공통 사진 뷰어에서 이전·다음 이동, 키보드·터치 조작과 닫기 동작을 공유하는 후보입니다. [커뮤니티 뷰어](../../frontend/src/features/community/components/PhotoLightbox.tsx) · [지도 리뷰 뷰어](../../frontend/src/features/map/components/PlaceReviews.tsx)
+- 주소 검색·날씨 위치·납부 시간대에서 Nominatim을 각각 호출합니다. 주소 정규화와 좌표 조회·캐시를 공통화하는 후보입니다. 현재 위치 권한은 기능별 진입점에서 처리하고, 카카오 좌표 확인을 사용하는 동네 인증의 판단 규칙은 유지합니다. [주소 검색](../../frontend/src/features/onboarding/AddressSearch.tsx) · [날씨 위치](../../frontend/src/features/weather/api.ts) · [납부 시간대](../../frontend/src/features/life/billingTimeZoneApi.ts) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java)
+- 백엔드 DTO, OpenAPI, 프론트 요청 타입을 따로 수정하는 비용을 줄이기 위해 `openapi-typescript`를 회원 정보 수정이나 알림 설정부터 검토합니다. 기존 Axios의 인증·재시도는 유지하고 실제 HTTP 응답이 OpenAPI와 맞는지 CI에서 별도로 검사하는 방식입니다. [OpenAPI](../../backend/openapi.yaml) · [회원 요청 타입](../../frontend/src/features/auth/types.ts) · [타입 생성 문서](https://openapi-ts.dev/introduction)
+- 팀의 단일 VM 스테이징을 선택하면 Docker Compose로 실행 구성을 재현하고 기존 Actuator·Micrometer 지표와 복원 절차를 먼저 검증하는 후보입니다. 팀이 HTTPS를 직접 운영할 때 Caddy를 프록시 후보로 비교합니다. [스테이징 배포와 복원 기준](staging-rehearsal.md) · [Compose](https://docs.docker.com/compose/intro/compose-application-model/) · [Caddy HTTPS](https://caddyserver.com/docs/automatic-https)
+
 ## 인증과 토큰 재발급
 
 Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JWT를 검증합니다. 보호 API를 요청할 때 MySQL의 활성 세션 · 회원 상태 · 지금 걸린 정지를 한 번의 조회로 확인하고([요청마다 로그인 확인](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java), 2026-12-06), 회원 역할로 관리자 API 접근을 제한합니다. 비밀번호는 BCrypt로 해시합니다. 프론트 로그인 상태는 Zustand로 관리하며 액세스 토큰을 로그인 유지 선택에 따라 `localStorage` 또는 `sessionStorage`에 보관합니다. [Spring Security 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) · [JWT 발급](../../backend/src/main/java/com/zip/backend/auth/TokenService.java) · [프론트 인증 상태](../../frontend/src/features/auth/store/authStore.ts)
@@ -231,7 +251,7 @@ Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JW
 
 소셜 로그인은 `social_accounts`에서 제공자와 제공자 사용자 번호로 ZIP 회원을 찾습니다. 첫 로그인에는 `users.signup_provider`에 가입 제공자를 기록합니다. 회원 탈퇴로 `users` 행을 삭제하면 소셜 연결과 인증 세션도 외래 키로 삭제되며, 같은 소셜 계정으로 다시 로그인하면 새 ZIP 회원이 생성됩니다. 탈퇴 처리는 탈퇴 시각 기록, 영향을 받은 게시글의 공감·댓글 수 갱신, 커밋 이후 업로드 파일 정리도 수행합니다. [소셜 로그인과 탈퇴 처리](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [회원과 소셜 연결·세션 스키마](../../db/schema.sql) · [탈퇴 API 계약](../../frontend/API.md#회원-탈퇴)
 
-로그인·가입·소셜 인증 성공 시 서버가 재발급용 HttpOnly 쿠키를 발급합니다. 프론트는 만료에 따른 401 응답에서 `POST /api/auth/refresh`를 호출하고 원래 요청을 재시도합니다. 서버는 재발급 시 DB의 토큰 해시를 교체하며, 로그아웃이나 세션 만료 후에는 같은 세션의 재발급을 거부합니다. 프론트는 같은 세션의 동시 요청을 묶고, 지원 브라우저의 탭 간에는 Web Locks로 갱신을 조정합니다. 로그인 유지 선택 시 브라우저를 다시 열어도 세션 만료 전까지 복원할 수 있습니다. [인증 세션](../../backend/src/main/java/com/zip/backend/auth/AuthSessions.java) · [재발급 쿠키](../../backend/src/main/java/com/zip/backend/auth/RefreshCookie.java) · [인증 초기화](../../frontend/src/app/setupApi.ts) · [프론트 HTTP 처리](../../frontend/src/lib/apiClient.ts)
+로그인·가입·소셜 인증 성공 시 서버가 재발급용 HttpOnly 쿠키를 발급합니다. 프론트는 액세스 토큰의 만료 시각을 읽을 수 있고 만료까지 5초 이하라면, 보호 API를 보내기 전에 `POST /api/auth/refresh`를 완료합니다. 전송 뒤 Bearer 인증 401을 받으면 원래 요청을 한 번 재시도합니다. 서버는 재발급 시 DB의 토큰 해시를 교체하며, 로그아웃이나 세션 만료 후에는 같은 세션의 재발급을 거부합니다. 프론트는 같은 세션의 동시 요청을 묶고, 지원 브라우저의 탭 간에는 Web Locks로 갱신을 조정합니다. 갱신 중 계정이 바뀌면 이전 요청을 전송하지 않습니다. 로그인 유지 선택 시 브라우저를 다시 열어도 세션 만료 전까지 복원할 수 있습니다. [인증 세션](../../backend/src/main/java/com/zip/backend/auth/AuthSessions.java) · [재발급 쿠키](../../backend/src/main/java/com/zip/backend/auth/RefreshCookie.java) · [인증 초기화](../../frontend/src/app/setupApi.ts) · [프론트 HTTP 처리](../../frontend/src/lib/apiClient.ts) · [회귀 테스트](../../frontend/tests/auth-refresh.test.mjs)
 
 만료됐거나 로그아웃한 지 하루 지난 세션(`auth_sessions`)과 요청한 지 하루 지난 이메일 인증(`email_verifications`)은 서버가 6시간마다 지웁니다. 세션 행이 없으면 그 토큰은 무효라 결과가 같고, 인증번호(3분) · 인증 완료 값(30분) · 요청 제한(1시간)보다 깁니다(2026-11-24). [오래된 데이터 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupService.java)
 
@@ -239,6 +259,12 @@ Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JW
 - **인증 메일 발송 제한**은 이메일 주소마다 1분 1통·1시간 10통에 더해, 같은 IP에서 10분 5통·하루 20통, 서버 전체 시간당 100통·하루 400통입니다(2026-11-25). 주소를 바꿔 가며 보내는 가입 인증 남용을 막고, 메일 계정의 발송 한도에 걸려 모든 회원의 가입·계정 찾기가 멈추는 일을 막습니다. 서버 전체 상한을 먼저 확인해 막힐 요청이 IP 횟수를 쓰지 않으며, IP 제한은 서버 메모리에서 세므로 재시작하면 초기화됩니다. 프록시 뒤에서는 `server.forward-headers-strategy=native`(기본값, 환경 변수 `SERVER_FORWARD_HEADERS_STRATEGY`)로 `X-Forwarded-For`의 실제 IP를 읽습니다. Tomcat은 바로 연결한 곳이 내부 주소일 때만 이 헤더를 믿습니다. 같은 설정으로 `X-Forwarded-Proto: https`면 refresh 쿠키에 Secure가 붙고, 소셜 로그인의 `{baseUrl}`도 https 주소로 만들어집니다(2026-11-27). [프록시 헤더 검증](../../backend/src/test/java/com/zip/backend/ForwardedHeadersTests.java) 숫자는 [백엔드 설정](../../backend/README.md#처음-설정)의 환경 변수로 바꿉니다. [이메일 인증](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java) · [IP 제한](../../backend/src/main/java/com/zip/backend/common/IpWindowLimit.java) · [발송 요청](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailCheckController.java) · [검증](../../backend/src/test/java/com/zip/backend/RateLimitTests.java)
 - **가입과 계정 찾기**는 이메일 인증을 사용합니다. 이메일 가입과 소셜 첫 동의 화면은 주소 입력 없이 진행하며, 주소 입력은 [주거 설문과 내 집 정보](home-info.md#주소와-회원-설정)에서 할 수 있습니다. 서버는 가입과 첫 동의의 약관 버전과 동의 여부를 확인합니다. 2026-11-25에 두 API의 선택 `address`를 실제 요청 처리에 맞춰 문서화했습니다. [OpenAPI](../../backend/openapi.yaml) · [프론트 연동 계약](../../frontend/API.md#회원가입) · [가입 처리](../../backend/src/main/java/com/zip/backend/auth/signup/SignupService.java) · [첫 동의 처리](../../backend/src/main/java/com/zip/backend/auth/AuthController.java)
 - **약관 동의 후 회원 주소 변경**은 `PATCH /api/auth/me`로 처리합니다. 서버는 비어 있지 않은 최대 200자의 주소를 저장하고 주소에서 찾은 시·군·구를 회원의 동네에 반영합니다. [회원 주소 변경 API](../../frontend/API.md#회원-주소-변경) · [주소 저장 및 동네 갱신](../../backend/src/main/java/com/zip/backend/auth/AuthService.java)
+
+### 요청과 파일 접근 경계
+
+2026-12-07 로컬 `backend`의 `8846a6e` 병합 결과 기준으로, 보호 API는 Spring Security에서 Bearer JWT의 서명·만료·발급자를 검증합니다. 일반 요청에서는 MySQL 조회 한 번으로 세션과 회원 및 활성 제재를 확인하며, 회원 상태만 정지로 남은 경우에는 기존 추가 확인을 수행합니다. 관리자 경로는 DB에서 읽은 회원 역할로 제한합니다. 회원별 메모·가계부 요청은 인증된 회원 ID를 조회·수정 조건에 씁니다. 만료된 액세스 토큰의 재발급 요청은 SameSite=Lax·HttpOnly 쿠키와 세션 식별 헤더가 맞아야 하며, 성공하면 DB의 SHA-256 해시를 교체합니다. HTTPS로 인식되거나 Secure 설정이 켜지면 쿠키에 Secure가 붙습니다. [API 인증 필터](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) · [통합 조회](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java) · [재발급 경로](../../backend/src/main/java/com/zip/backend/auth/AuthController.java) · [쿠키](../../backend/src/main/java/com/zip/backend/auth/RefreshCookie.java) · [재발급 해시](../../backend/src/main/java/com/zip/backend/auth/TokenService.java) · [회원별 메모](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [회원별 가계부](ledger-memos.md#가계부-기록과-회원별-분류)
+
+일반 사진 업로드는 MIME과 ImageIO가 읽은 JPEG·PNG 포맷을 대조하고, 파일 크기와 해상도 및 회원별 업로드 상한을 확인한 뒤 픽셀을 다시 인코딩합니다. 사진 키는 서버가 생성한 UUID 형식이며 조회 대상이 업로드 디렉터리에 있는지 확인합니다. 프로필·공개 글·장소 리뷰에 연결된 사진은 공개 조회할 수 있고, 공개 연결이 없는 업로드는 소유자만 조회할 수 있습니다. 사진 응답에는 `nosniff`와 `no-store`를 지정합니다. 문서 인식 입력은 별도 검사 경로를 사용합니다. [사진 저장 및 공개 조건](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java) · [사진 응답 헤더](../../backend/src/main/java/com/zip/backend/files/ProfileFileController.java) · [문서 입력 검사](service-integrations.md#가계부-고지서와-수기-신고서-ocr) · [스테이징 HTTPS 검증](staging-rehearsal.md)
 
 ### 프로필 편집과 닉네임
 
@@ -319,6 +345,10 @@ Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JW
 라우터는 홈·지도·관리자 화면 등을 주소에 처음 접근할 때 불러옵니다. 공개 약관과 동네 목록(`GET /api/regions`, `GET /api/regions/{id}/neighbors`, 2026-11-24)은 로그인 전에도 열 수 있고, 서버는 관리자 API에서 관리자 역할을 검사합니다. [동네 목록 API](../../backend/src/main/java/com/zip/backend/region/RegionController.java) 공통 모달은 열릴 때 내부로 포커스를 옮기고, `Tab`과 `Shift+Tab`을 내부에서 순환시킵니다. 닫으면 기존 조작 요소로 포커스를 돌립니다. [라우터](../../frontend/src/app/router.tsx) · [공통 모달](../../frontend/src/components/ui/Modal.tsx) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java)
 
 화면 코드에서 오류가 나면 최상위 경로의 `errorElement`가 앱 전체의 빈 화면 대신 [오류 화면](../../frontend/src/pages/RouteErrorPage.tsx)을 보여 줍니다(2026-11-25). 화면 파일은 주소에 처음 갈 때 받으므로, 새 버전 배포 뒤 옛 화면을 열어 둔 사용자는 사라진 파일을 받지 못할 수 있습니다. 이 오류는 [옛 파일 판별](../../frontend/src/lib/staleChunk.ts)이 브라우저별 문구로 알아보고, 이 탭에서 10초 안에 다시 하지 않았을 때만 한 번 자동 새로고침합니다. 그 밖의 오류는 새로고침 · 홈으로 가기를 안내하고 개발자 도구에 원인을 남깁니다. [라우터](../../frontend/src/app/router.tsx) · [검증](../../frontend/tests/route-error.test.mjs)
+
+콘솔의 `RouteErrorPage.tsx:17`은 `useRouteError()`가 넘긴 예외를 `console.error(error)`로 출력하는 위치입니다. `Cannot read properties of null (reading 'useContext')`가 보이면 펼친 스택에서 `useContext`를 호출한 화면 또는 라이브러리를 확인합니다. React가 훅을 처리할 내부 객체가 없는 경우로, 렌더링 밖의 훅 호출과 React 모듈 중복을 우선 확인합니다. `npm ls react react-dom --all`에서 설치 버전을 확인할 수 있고, 로컬 개발에서는 `npm run dev -- --force`로 Vite의 의존성 캐시를 다시 생성할 수 있습니다. [오류 출력 코드](../../frontend/src/pages/RouteErrorPage.tsx#L17) · [React 훅 규칙](https://react.dev/warnings/invalid-hook-call-warning) · [Vite 의존성 캐시](https://vite.dev/guide/dep-pre-bundling#caching)
+
+로컬 개발에서 `/node_modules/.vite/deps/zustand_react_shallow.js?v=…`가 `504 Outdated Optimize Dep`이면 브라우저가 요청한 최적화 버전과 현재 Vite가 가진 번들이 어긋난 상태입니다. `AppLayout`은 `life` 모듈을 불러오고, 이 모듈에서 내보낸 `CalendarBoard`는 `zustand/react/shallow`를 가져옵니다. 이 의존성 로딩이 실패하면 라우터의 `AppLayout` 동적 로딩도 실패합니다. 프론트 개발 서버를 종료하고 `frontend`에서 `npm run dev -- --force`로 다시 실행한 뒤, 브라우저 개발자 도구 Network의 `Disable cache`를 켜고 새로고침합니다. [라우터의 AppLayout 로딩](../../frontend/src/app/router.tsx#L58) · [AppLayout의 life 가져오기](../../frontend/src/components/layout/AppLayout.tsx#L7) · [CalendarBoard의 Zustand 가져오기](../../frontend/src/features/life/components/CalendarBoard.tsx#L3) · [캐시 재생성](https://vite.dev/guide/dep-pre-bundling#caching)
 
 모바일(900px 이하)의 ☰ 전체 메뉴에는 홈·AI·동네·커뮤니티·마이페이지와 알림·공지사항이 있습니다. 수입 기록 바로가기는 [AI의 전체 주제](fixed-expenses.md#고정-수입-문서-가져오기)에서 열 수 있습니다. 메뉴 칸 표시와 닫기에는 2026-11-28부터 아래 기준을 적용합니다.
 - **파란 칸은 하나만:** 지금 있는 화면에 맞는 칸 하나만 파랗게 표시합니다. 주소가 겹치면 더 구체적인 칸을 고릅니다. 예를 들어 `/my/noti`에서는 알림만 켜지고 마이페이지는 꺼집니다. 다른 `/my/*` 화면에서는 마이페이지가 켜집니다.

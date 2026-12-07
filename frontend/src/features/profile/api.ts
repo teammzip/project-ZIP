@@ -1,11 +1,11 @@
 import { apiClient } from '@/lib/apiClient'
-import type { UpdateMeRequest } from '@/features/auth/types'
+import type { ProfileUpdateRequest } from '@/features/auth/types'
 import type { ProfileLook } from './types'
 import { useAuthStore } from '@/features/auth/store/authStore'
 
 /** Existing remote picture is preserved by omitting avatarFileId. Empty picture explicitly clears it. */
-export async function createProfilePatch(nickname: string, look: ProfileLook, sessionKey: string | null): Promise<UpdateMeRequest> {
-  const patch: UpdateMeRequest = {
+export async function createProfilePatch(nickname: string, look: ProfileLook, sessionKey: string | null): Promise<ProfileUpdateRequest> {
+  const patch: ProfileUpdateRequest = {
     nickname,
     bio: look.bio,
     avatarEmoji: look.avatarEmoji || null,

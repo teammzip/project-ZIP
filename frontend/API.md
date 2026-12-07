@@ -49,7 +49,7 @@
 
 ## 1. 인증 · 내 정보 ✅
 
-PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로그인), [회원 주소 변경](#회원-주소-변경)을 지원해요. 사용자 ID·권한 등 지원하지 않는 키를 보내면 400이에요.
+PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-줄-소개), [소셜 첫 약관 동의](#소셜-로그인), [회원 주소 변경](#회원-주소-변경) 중 하나를 보냅니다. 프로필의 소개·사진·캐릭터·배경색을 약관이나 회원 주소와 함께 보내거나, 사용자 ID·권한을 보내면 `400`입니다. 닉네임은 세 요청에 모두 사용할 수 있습니다. 성공 응답은 공통 회원 정보입니다. [회원 정보 수정 요청 DTO](../wiki/topics/application.md#회원-정보-수정-요청-dto)
 
 > 로그인·토큰 재발급·로그아웃·내 정보·비밀번호 변경·프로필·회원 탈퇴·구글/네이버/카카오 소셜 로그인·회원가입·이메일 인증·아이디 찾기·비밀번호 재설정을 지원해요. 메일은 Gmail SMTP를 사용해요. 개발 중에는 `MAIL_LOG_ONLY=true`로 메일 발송을 대신할 수 있어요.
 
@@ -110,7 +110,7 @@ PATCH `/api/auth/me`는 프로필 수정, [소셜 첫 약관 동의](#소셜-로
 
 ### 회원 주소 변경
 
-이미 약관에 동의한 회원은 `PATCH /api/auth/me`에 약관 필드 없이 `address`를 보냅니다. 서버는 앞뒤 공백을 제거해 비어 있지 않은 최대 200자의 주소를 `users.address`에 저장하고, 주소에서 시·군·구를 찾아 `users.region_id`를 갱신합니다. 마이페이지 ‘내 집 정보’의 상세주소는 [`PUT /api/me/home-info`](#내-집-정보-서버-연결-2026-11-15)에 `homeAddress`로 보냅니다.
+이미 약관에 동의한 회원은 `PATCH /api/auth/me`에 200자 이하의 `address`를 보냅니다. 서버는 앞뒤 공백을 제거한 뒤 비어 있지 않은 주소를 `users.address`에 저장하고, 주소에서 시·군·구를 찾아 `users.region_id`를 갱신합니다. 마이페이지 ‘내 집 정보’의 상세주소는 [`PUT /api/me/home-info`](#내-집-정보-서버-연결-2026-11-15)에 `homeAddress`로 보냅니다.
 
 ### 회원가입
 이메일 가입과 소셜 첫 동의 화면에서는 주소를 입력하지 않아요. 가입 후 [첫 주거 설문](#첫-주거-설문)에서 동네를 선택하거나 마이페이지의 ‘내 집 정보’에 상세주소를 입력할 수 있어요.
@@ -433,6 +433,10 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/ledger/income-summary?timeZone=Asia/Seoul` | — | 수입이 있는 최근 12개월의 `{ "YYYY-MM": 합계 }` |
 | GET | `/api/me/salary` | — | 월급 설정과 선택 초안 |
 | PUT | `/api/me/salary?timeZone=Asia/Seoul` | `{ amount, incomePeriod, paymentDay }` | 저장한 월급 설정 |
+| GET | `/api/me/salary/months/{YYYY-MM}?timeZone=Asia/Seoul` | — | 선택 월 월급의 반영 상태·수령일·현재 설정 금액 |
+| POST | `/api/me/salary/months/{YYYY-MM}/restore?timeZone=Asia/Seoul` | — | 삭제한 월급의 명시적 재등록 후 상태 |
+
+월급 반영 상태는 `{month, status, paymentDate, amount}`입니다. `status`는 `registered`(기록 있음), `unconfigured`(수령일 포함 설정 없음), `stopped`(0원 중단), `not-started`(설정 시작 전 월), `not-due`(수령일 전), `deleted`(해당 월 삭제 이력), `missing`(보충 조회 필요)입니다. `paymentDate`는 미설정·중단이면 `null`이며 금액은 현재 설정을 해당 월에 적용한 값입니다. 자동 조회는 삭제한 월을 재생성하지 않습니다. 명시적 재등록은 현재 설정 기간과 수령일이 된 삭제 월에만 허용하며 나머지는 `409`입니다. 이미 월급이 있는 달은 중복 생성 없이 성공합니다. [동작과 검증](../wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
 
 저장 본문은 `date`, `cat`, `amount`와 선택 `memo`, `memoId`를 받습니다. `incomeType`은 수입 저장에 필수이며 `fixed` 또는 `other`입니다. 수입 조회에서 생략하면 `fixed`를 사용합니다. 금액은 원 단위 양의 정수이며 `memo`는 최대 100자입니다.
 
@@ -453,6 +457,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 같은 회원이 이미 등록한 파일은 `200`과 `{id, registeredMonth}`를 반환합니다. 새 초안을 만들거나 Gemini를 호출하지 않습니다. `id`는 연결된 수입 기록의 ID이며 등록 월은 그 기록의 수령일을 기준으로 합니다.
 
 `POST /api/documents/incomes/{draftId}/register`에 `{cat, amount, receivedDate}`를 보내면 실제 수령일의 고정 수입으로 저장하고 `{id, month}`를 반환합니다. 월급 문서는 해당 월의 기존 직접·자동 월급 한 건을 갱신하며, 최신 수령 월 문서로 월 수입과 수령일을 설정합니다. 같은 파일, 이미 문서로 등록했거나 월급 기록이 여러 건인 달, 분류·금액·수령일이 같은 월급 외 고정 수입에는 `409`를 반환합니다. 유효한 같은 초안의 재요청에는 등록 결과를 반환합니다. 초안의 유효 기간은 30분입니다. [고정 수입 화면과 저장 규칙](../wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기) · [OpenAPI](../backend/openapi.yaml)
+
+등록 결과 화면과 이미 등록한 문서 안내는 `GET /api/documents/incomes/{id}`에서 현재 거래의 `{id, amount, date, cat}`을 읽습니다. `id`는 위 두 응답이 돌려준 수입 기록 ID입니다. 수령일의 월로 가계부 링크를 만들며 월이나 시간대 쿼리 파라미터는 필요하지 않습니다. 본인의 문서 연결 고정 수입이 없으면 `404`를 반환합니다. [등록 결과 조회](../wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
 
 ### 회원별 카테고리·표시 순서
 

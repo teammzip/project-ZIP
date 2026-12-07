@@ -23,12 +23,54 @@ export function bindAuth(binding: AuthBinding) {
   auth = binding
 }
 
+export function shouldRefreshAccessToken(token: string) {
+  try {
+    const payload = token.split('.')[1]
+    if (!payload) return false
+    const { exp } = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/')))
+    return typeof exp === 'number' && Number.isFinite(exp) && exp * 1000 <= Date.now() + 5_000
+  } catch {
+    return false
+  }
+}
+
+function refreshSession(binding: AuthBinding, key: string, token: string) {
+  if (pending?.key === key) return pending.promise
+  const promise = binding.refresh({ key, token }).catch((failure: unknown) => {
+    if (binding.getSession().key === key && isAxiosError<{ message?: string; code?: string }>(failure)) {
+      if (failure.response?.status === 401) binding.onUnauthorized()
+      if (failure.response?.status === 403 && failure.response.data?.code === 'SUSPENDED') {
+        binding.onSuspended(failure.response.data.message ?? '이용이 정지된 계정이에요.')
+      }
+    }
+    throw failure
+  }).finally(() => { if (pending?.promise === promise) pending = undefined })
+  pending = { key, promise }
+  return promise
+}
+
 apiClient.interceptors.request.use((config: AuthRequest) => {
-  const session = auth?.getSession()
+  const binding = auth
+  const session = binding?.getSession()
   if (config.zipRetried && session?.key !== config.zipSession) throw new Error('로그인 상태가 변경됐어요.')
-  if (session?.key && session.token) {
-    config.zipSession = session.key
-    config.headers.set('Authorization', `Bearer ${session.token}`)
+  if (!binding || !session?.key || !session.token) return config
+  const { key, token } = session
+  config.zipSession = key
+  config.headers.set('Authorization', `Bearer ${token}`)
+  if (!config.zipRetried && !config.signal?.aborted && shouldRefreshAccessToken(token)) {
+    // Capture the session synchronously, including for writes queued behind refresh.
+    const originalAdapter = config.adapter ?? apiClient.defaults.adapter
+    config.adapter = async (request) => {
+      request.adapter = originalAdapter
+      let current = binding.getSession()
+      if (current.key !== key) throw new Error('로그인 상태가 변경됐어요.')
+      if (current.token === token) await refreshSession(binding, key, token)
+      current = binding.getSession()
+      if (current.key !== key || !current.token) throw new Error('로그인 상태가 변경됐어요.')
+      if (request.signal?.aborted) throw new axios.CanceledError()
+      request.headers.set('Authorization', `Bearer ${current.token}`)
+      return axios.getAdapter(originalAdapter)(request)
+    }
   }
   return config
 }, (error) => { throw error }, { synchronous: true })
@@ -52,22 +94,7 @@ apiClient.interceptors.response.use(
       if (usedCurrentToken) binding.onUnauthorized()
       throw error
     }
-    if (usedCurrentToken) {
-      const key = session.key
-      if (pending?.key !== key) {
-        const promise = binding.refresh(session).catch((failure: unknown) => {
-          if (binding.getSession().key === key && isAxiosError<{ message?: string; code?: string }>(failure)) {
-            if (failure.response?.status === 401) binding.onUnauthorized()
-            if (failure.response?.status === 403 && failure.response.data?.code === 'SUSPENDED') {
-              binding.onSuspended(failure.response.data.message ?? '이용이 정지된 계정이에요.')
-            }
-          }
-          throw failure
-        }).finally(() => { if (pending?.promise === promise) pending = undefined })
-        pending = { key, promise }
-      }
-      await pending.promise
-    }
+    if (usedCurrentToken) await refreshSession(binding, session.key, session.token)
     return apiClient.request({ ...request, zipRetried: true } as AuthRequest)
   },
 )

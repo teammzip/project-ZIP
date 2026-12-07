@@ -18,7 +18,7 @@
 
 [실제 서버 브라우저 검사](project-status.md#실제-서버-브라우저-검사)는 두 회원이 각자 입력한 기타 지출을 조회하고, 두 번째 회원이 첫 번째 회원의 기록을 수정하면 실제 API가 `404`를 응답하는지 확인합니다. Spring 재시작 후 새 브라우저 세션으로 로그인해 수정한 금액을 다시 조회합니다. [가계부 시나리오](../../frontend/e2e-real/ledger.spec.ts)
 
-가계부에서 계약 조건을 변경할 때는 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)의 공통 편집 폼을 사용합니다. 전세 대출 조건은 [월별 고정 지출 위에 있는 대출 카드](fixed-expenses.md#전세-대출-카드-배치)에서 확인합니다.
+가계부에서 계약 조건을 변경할 때는 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)의 공통 편집 폼을 사용합니다. 회원 주소를 바꾸는 요청은 [주소와 회원 설정](home-info.md#주소와-회원-설정)을 참고하세요. 전세 대출 조건은 [월별 고정 지출 위에 있는 대출 카드](fixed-expenses.md#전세-대출-카드-배치)에서 확인합니다.
 
 AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래 목록과 별도로 월별 고정 지출에서 조회합니다. [고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto) · [월별 고정 지출](fixed-expenses.md#가계부에서-고지서-등록)
 
@@ -56,6 +56,12 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 2026-12-05부터 `GET /api/ledger/income?incomeType=other`는 월급 동기화 없이 해당 회원의 기타 수입 목록을 읽습니다. 이 요청에서 월급 동기화에 쓰던 회원 행 잠금과 월급 설정 조회를 생략합니다. 월급 기록은 고정 수입으로 저장되며, 고정 수입 목록(`incomeType=fixed` 또는 생략), [최근 12개월 수입 합계](#최근-12개월-수입-합계), 월급 설정 저장에서 수령일을 기준으로 동기화합니다. 기타 수입 화면만 열려 있으면 다음 월급 동기화 요청이 올 때 기록을 채웁니다. 목록의 응답 필드와 수입 유형별 프론트 캐시를 유지합니다. [수입 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L57) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [프론트 수입 조회](../../frontend/src/features/life/ledgerQueries.ts#L18)
 
+### 고정 수입 목록·합계의 월급 동기화
+
+2026-12-06부터 고정 수입 목록과 수입 합계는 요청 시간대의 오늘을 기준으로 같은 동기화 경로를 사용합니다. 월급 설정을 읽고, 수령일이 도래한 월의 `salary_records`를 한 번에 확인합니다. 등록 기록으로 모든 대상 월이 확인되면 동기화에 쓰는 DB 명령은 기존 5회에서 2회로 줄고, 설정이 없거나 동기화할 기간이 없으면 설정만 조회합니다. 등록 기록이 비어 있는 달이 있을 때는 예전에 직접 입력한 고정 수입의 월급도 확인합니다. `income_id`가 `NULL`인 달은 삭제된 월로 처리합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [목록과 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)
+
+채울 월이 있으면 새 쓰기 트랜잭션에서 회원 행을 먼저 잠그고 설정과 거래를 다시 확인합니다. 대기 중 다른 요청이 저장한 월급, 수정한 설정, 삭제 표시를 읽은 뒤 남은 월만 생성하고 커밋합니다. 설정 시작월부터 수령일이 지난 누락 월을 채우며, 선택한 목록의 월이나 최근 12개월 바깥의 누락 월도 같은 기준으로 처리합니다. 월말 수령일과 12월 연 수입 나머지, [월급 문서 확인](fixed-expenses.md#고정-수입-문서-가져오기)의 월별 기록도 같은 규칙을 사용합니다. [월급 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [MySQL 잠금 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
 ### 최근 12개월 수입 합계
 
 2026-12-04부터 `GET /api/ledger/income-summary`는 DB가 회원과 수입일로 범위를 자른 뒤 연·월별 `SUM(amount)`를 계산합니다. Java가 받는 집계 결과는 최대 12행입니다. 요청 시간대의 이번 달을 포함해 11개월 전 첫날부터 오늘까지의 고정·기타 수입을 더합니다. 수입이 없는 달은 생략하고, 조회 범위에 거래가 없으면 `{}`를 반환합니다. 집계 전에 월급 자동 등록을 동기화해 수령일이 지난 월급을 포함하고, 사용자가 삭제한 월급은 재등록 규칙에 따라 제외합니다. [집계 구현](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200) · [월급 규칙](fixed-expenses.md#월급-자동-등록) · [수입일 인덱스](database.md#가계부-수입-합계의-쿼리)
@@ -66,7 +72,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 내 정보에서 월급 설정을 저장하면 같은 회원·세션의 고정 수입 목록, 수입 합계, 월급 설정을 갱신합니다. 가계부의 직접 월급 등록·수정·삭제는 해당 월과 그 달을 포함하는 합계를 갱신합니다. [월별 직접 입력](fixed-expenses.md#가계부의-월별-직접-입력)
 
-문서에서 월급을 확정할 때도 같은 월급 관련 캐시를 갱신합니다. 월급 외 문서 수입은 수령 월의 고정 수입 목록과 해당 달을 포함하는 합계를 갱신합니다. 문서 등록 결과는 동일한 월별 목록에서 저장된 거래를 읽습니다. [고정 수입 문서 가져오기](fixed-expenses.md#고정-수입-문서-가져오기)
+문서에서 월급을 확정할 때도 같은 월급 관련 캐시를 갱신합니다. 월급 외 문서 수입은 수령 월의 고정 수입 목록과 해당 달을 포함하는 합계를 갱신합니다. [문서 등록 결과](fixed-expenses.md#고정-수입-문서-가져오기)는 회원·세션·수입 ID별 조회를 사용하며, 문서 확정이나 해당 수입의 수정·삭제가 성공하면 그 ID의 캐시를 갱신합니다. 고정 수입 분류 이름을 바꿀 때도 결과에 최신 분류를 반영합니다. [수입 캐시](../../frontend/src/features/life/ledgerQueries.ts) · [조회·갱신 테스트](../../frontend/tests/ledger.test.mjs)
 
 가계부의 고정 지출 탭에서 납부하거나 해지할 때는 [월별 고정 지출의 전용 요청](fixed-expenses.md#납부해지-요청-dto)을 사용합니다.
 
@@ -78,7 +84,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L85) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L97)
 
-2026-11-29부터 [월급 동기화](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)는 설정 시작월부터 이번 달까지의 `salary_records`와 직접 입력한 월급(고정 수입 · `월급` 분류)을 조회 두 번으로 모은 뒤 빠진 달만 등록합니다. 그전에는 달마다 조회를 1~2번 했고, 수입 화면이 1분마다 다시 불러 기간이 길수록 쿼리가 늘었습니다. 회원 잠금 · 생성 키 연결 · 중복 방지 규칙은 그대로입니다. [월급 조회 비용](database.md)
+2026-11-29에는 월급 동기화의 달별 조회를 기간 단위 조회로 묶었습니다. 2026-12-06부터는 [고정 수입 목록·합계의 월급 동기화](#고정-수입-목록합계의-월급-동기화)에서 월급을 채울 때만 회원 행을 잠급니다. [월급 조회 비용](database.md)
 
 2026-11-29 확인(인기 검색어 PR): [OpenAPI](../../backend/openapi.yaml) · [공용 API 문서](../../frontend/API.md) · [스키마](../../db/schema.sql)의 이번 변경(커뮤니티 `GET /api/posts/mine` · `GET · POST /api/posts/search-terms`, 인기 검색어 표 `post_search_terms`)을 대조했습니다. 가계부 · 메모 · 월급 API와 표에는 영향이 없습니다. 같은 날 수입 정보 창에 내 집 정보 링크 · 주소 안내를 더했지만 월급 저장 요청과 동기화 규칙은 그대로입니다([수입 정보 연결](fixed-expenses.md#월급-자동-등록)).
 

@@ -1,6 +1,8 @@
 package com.zip.backend.documents;
 
 import com.zip.backend.bills.BillInput;
+import com.zip.backend.common.ApiException;
+import com.zip.backend.ledger.LedgerService;
 import java.io.IOException;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -42,6 +44,18 @@ public class DocumentImportController {
     public DocumentImportDrafts.Saved registerIncome(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                                       @RequestBody DocumentImportService.IncomeConfirmation input) {
         return imports.registerIncome(user(jwt), session(jwt), id, input);
+    }
+
+    @GetMapping("/incomes/{id}")
+    public LedgerService.IncomeDocumentReceipt incomeReceipt(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        long incomeId;
+        try {
+            if (!id.matches("[1-9][0-9]*")) throw new NumberFormatException();
+            incomeId = Long.parseLong(id);
+        } catch (NumberFormatException error) {
+            throw new ApiException(400, "수입 기록 ID를 확인해 주세요.");
+        }
+        return imports.incomeReceipt(user(jwt), incomeId);
     }
 
     @PostMapping(path = "/reports/preview", consumes = "multipart/form-data")

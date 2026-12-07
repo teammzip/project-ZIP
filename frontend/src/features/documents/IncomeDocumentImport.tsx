@@ -5,18 +5,19 @@ import { Link } from 'react-router-dom'
 import { Button, Modal } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { useLedgerCategorySettings } from '@/features/life/ledgerCategories'
-import { invalidateLedgerIncomeMonths, invalidateSalaryIncome, ledgerIncomeOptions } from '@/features/life/ledgerQueries'
+import { incomeDocumentReceiptKey, invalidateIncomeDocumentReceipt, invalidateLedgerIncomeMonths, invalidateSalaryIncome } from '@/features/life/ledgerQueries'
 import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
 import common from '@/styles/common.module.css'
-import { INCOME_DOCUMENT_LABELS, readIncomeDocument, registerIncomeDocument, type IncomePreview, type RegisteredIncome } from './api'
+import { INCOME_DOCUMENT_LABELS, getIncomeDocumentReceipt, readIncomeDocument, registerIncomeDocument, type IncomePreview, type RegisteredIncome } from './api'
 import { DocumentPhotoInput } from './DocumentPhotoInput'
 import styles from './IncomeDocumentImport.module.css'
 
 export function AiIncomeDocumentImport({ startOpen }: { startOpen: boolean }) {
   const { choice } = useBillingTimeZone()
-  return <IncomeDocumentImport timeZone={choice?.timeZone} startOpen={startOpen} />
+  const session = useAuthStore((state) => state.sessionKey)
+  return <IncomeDocumentImport key={session} timeZone={choice?.timeZone} startOpen={startOpen} />
 }
 
 type Props = { timeZone?: string; startOpen?: boolean }
@@ -25,7 +26,7 @@ function IncomeDocumentImport({ timeZone, startOpen = false }: Props) {
   const [open, setOpen] = useState(startOpen)
   const [saved, setSaved] = useState<RegisteredIncome | null>(null)
   return <div className={common.stack}>
-    {saved && <IncomeDocumentReceipt record={saved} timeZone={timeZone} />}
+    {saved && <IncomeDocumentReceipt record={saved} />}
     {open ? <IncomeDocumentReview timeZone={timeZone} onClose={() => setOpen(false)} onSaved={(result) => {
       setSaved(result)
       setOpen(false)
@@ -42,7 +43,7 @@ export function SalaryDocumentButton({ timeZone, onReviewed, onRegistered, disab
   const [saved, setSaved] = useState<RegisteredIncome | null>(null)
   return <div className={common.stack}>
     <div><Button variant="line" disabled={disabled} onClick={() => { setSaved(null); setOpen(true) }}>수입 문서 가져오기</Button></div>
-    {saved && <IncomeDocumentReceipt record={saved} timeZone={timeZone} />}
+    {saved && <IncomeDocumentReceipt record={saved} />}
     <Modal open={open} onClose={() => setOpen(false)} title="월급 문서 가져오기">
       <IncomeDocumentReview salaryOnly timeZone={timeZone} onClose={() => setOpen(false)}
         onSaved={(record) => { setOpen(false); setSaved(record); onRegistered?.() }}
@@ -51,25 +52,29 @@ export function SalaryDocumentButton({ timeZone, onReviewed, onRegistered, disab
   </div>
 }
 
-function IncomeDocumentReceipt({ record, timeZone, existing }: { record: RegisteredIncome; timeZone?: string; existing?: boolean }) {
+function IncomeDocumentReceipt({ record, existing }: { record: RegisteredIncome; existing?: boolean }) {
   const owner = useAuthStore((state) => state.user?.id)
   const session = useAuthStore((state) => state.sessionKey)
   const query = useQuery({
-    ...ledgerIncomeOptions(owner, session, 'fixed', record.month, timeZone ?? '', !!timeZone),
-    select: (rows) => rows.find((row) => row.id === record.id),
-    refetchInterval: false,
+    queryKey: incomeDocumentReceiptKey(owner, session, record.id),
+    queryFn: ({ signal }) => getIncomeDocumentReceipt(record.id, signal),
+    enabled: !!owner && !!session,
+    gcTime: 0, staleTime: 0, retry: false,
   })
-  const row = query.data
+  if (!owner || !session) return null
+  const row = query.isError ? undefined : query.data
+  const month = row ? row.date.slice(0, 7) : record.month
+  const missing = isAxiosError(query.error) && query.error.response?.status === 404
   return <section className={styles.receipt} aria-label="수입 문서 등록 결과">
-    <p role="status">{record.month} 고정 수입에 {existing ? '이미 등록한 문서예요.' : '등록했어요.'}</p>
+    <p role="status">{month} 고정 수입에 {existing ? '이미 등록한 문서예요.' : '등록했어요.'}</p>
     {row ? <dl className={styles.receiptDetails}>
       <div><dt>분류</dt><dd>{row.cat}</dd></div>
       <div><dt>등록 금액</dt><dd>{won(row.amount)}</dd></div>
       <div><dt>수령일</dt><dd><time dateTime={row.date}>{row.date}</time></dd></div>
-    </dl> : (timeZone && query.isPending)
-      ? <p className={common.note}>저장된 내역을 불러오는 중이에요.</p>
-      : <p className={common.note}>가계부에서 현재 등록 내역을 확인해 주세요.</p>}
-    <Link className={common.link} to={`/my/budget/income?month=${record.month}#income-document-${record.id}`}>등록 내역 보기</Link>
+    </dl> : missing ? <p className={common.note}>등록한 수입 내역을 찾을 수 없어요.</p>
+      : query.isError ? <p role="alert" className={common.note}>등록 내역을 불러오지 못했어요. <Button variant="line" onClick={() => void query.refetch()}>다시 조회</Button></p>
+        : <p className={common.note}>저장된 내역을 불러오는 중이에요.</p>}
+    {row && <Link className={common.link} to={`/my/budget/income?month=${month}#income-document-${row.id}`}>등록 내역 보기</Link>}
   </section>
 }
 
@@ -115,6 +120,7 @@ function IncomeDocumentReview({ timeZone, onClose, onSaved, salaryOnly, onReview
         }
         const result = await registerIncomeDocument(document.draftId, { cat: selected, amount: document.amount, receivedDate: document.receivedDate })
         if (useAuthStore.getState().sessionKey !== session) return
+        void invalidateIncomeDocumentReceipt(client, owner, session, result.id)
         void (salaryOnly || selected === salaryLabel ? invalidateSalaryIncome(client, owner, session)
           : invalidateLedgerIncomeMonths(client, owner, session, 'fixed', result.month))
         if (mounted.current) onSaved(result)
@@ -176,7 +182,7 @@ function IncomeDocumentReview({ timeZone, onClose, onSaved, salaryOnly, onReview
     </>}
     {existing && (onReviewed
       ? <p role="status" className={common.note}>{existing.month} 고정 수입에 이미 등록한 문서예요. 다른 파일을 선택하거나 문서 없이 설문을 계속할 수 있어요.</p>
-      : <IncomeDocumentReceipt record={existing} timeZone={timeZone} existing />)}
+      : <IncomeDocumentReceipt record={existing} existing />)}
     {error && <p role="alert" className={common.formError}>{error}</p>}
     <Button variant="line" disabled={busy} onClick={onClose}>취소</Button>
   </form>

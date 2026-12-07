@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import vm from 'node:vm'
 import { test } from 'node:test'
+import { AxiosError } from 'axios'
 import ts from 'typescript'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -11,6 +12,40 @@ import { QueryClient, QueryObserver, queryOptions } from '@tanstack/react-query'
 const require = createRequire(import.meta.url)
 const jsxRuntime = require('react/jsx-runtime')
 const compile = (file) => ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText
+
+test('월급 상태는 선택 월과 시간대로 조회하고 명시적 재등록 성공 후 해당 월 수입을 갱신한다', async () => {
+  const components = {}, calls = [], invalidations = [], buttons = []
+  let state = { month: '2026-12', status: 'deleted', amount: 2700000, paymentDate: '2026-12-01' }
+  let fail = false
+  vm.runInNewContext(compile('../src/features/life/components/SalaryMonthNotice.tsx'), { exports: components, require: (name) => {
+    if (name === 'react') return { useRef: () => ({ current: false }), useState: (value) => [value, () => {}] }
+    if (name === '@tanstack/react-query') return { useQuery: (options) => {
+      assert.deepEqual([...options.queryKey], ['ledger', '1', 'session', 'income', 'fixed', 'salary-state', 'Asia/Seoul', '2026-12'])
+      return { data: state }
+    }, useQueryClient: () => 'client' }
+    if (name === '@/features/auth') return { useAuthStore: (select) => select({ user: { id: '1' }, sessionKey: 'session' }) }
+    if (name === '../salaryApi') return { restoreSalaryMonth: async (...args) => { calls.push(args); if (fail) throw new Error('실패') } }
+    if (name === '../ledgerQueries') return { invalidateLedgerIncomeMonths: async (...args) => invalidations.push(args) }
+    if (name === '@/components/ui') return { Button: (props) => { buttons.push(props); return React.createElement('button', { onClick: props.onClick }, props.children) } }
+    if (name === 'react-router-dom') return { Link: ({ to, children }) => React.createElement('a', { href: to }, children) }
+    if (name === '@/lib/date') return { won: (amount) => `${amount}원` }
+    if (name === '@/lib/apiClient') return { getErrorMessage: () => '요청 실패' }
+    if (name.endsWith('.css')) return { default: {} }
+    return require(name)
+  } })
+  const render = () => renderToStaticMarkup(React.createElement(components.SalaryMonthNotice, { month: '2026-12', timeZone: 'Asia/Seoul', onRetry() {} }))
+  assert.match(render(), /삭제한 이력/)
+  await buttons.pop().onClick()
+  assert.deepEqual(calls, [['2026-12', 'Asia/Seoul']])
+  assert.deepEqual(invalidations, [['client', '1', 'session', 'fixed', '2026-12-01']])
+  fail = true
+  render(); await buttons.pop().onClick()
+  assert.equal(invalidations.length, 1)
+  state = { ...state, status: 'not-due' }
+  assert.match(render(), /수령일.*아직 오지/)
+  state = { ...state, status: 'registered' }
+  assert.equal(render(), '')
+})
 
 test('가계부 API는 조회 시간대·유형을 전달하고 등록·수정·삭제 경로를 구분한다', async () => {
   const calls = [], exports = {}
@@ -39,6 +74,50 @@ function ledgerQueries(getLedger) {
   } })
   return exports
 }
+
+test('수입 문서 결과는 시간대 없이 수입 ID 한 건을 읽고 최신 수령 월로 연결한다', async () => {
+  const calls = [], api = {}, components = {}
+  const row = { id: '42', date: '2026-10-10', cat: '연금', amount: 17000 }
+  vm.runInNewContext(compile('../src/features/documents/api.ts'), { exports: api, require: (name) => name === '@/lib/apiClient'
+    ? { apiClient: { get: async (...args) => { calls.push(args); return { data: row } } } }
+    : { PHOTO_LIMIT_BYTES: 2_000_000 } })
+  const queries = ledgerQueries()
+  let receiptOptions
+  let result = { data: row }
+  vm.runInNewContext(compile('../src/features/documents/IncomeDocumentImport.tsx'), { exports: components, require: (name) => {
+    if (name === 'react') return { useState: (initial) => [initial === null ? { id: row.id, month: '2026-09' } : initial, () => {}] }
+    if (name === 'react-router-dom') return { Link: ({ to, children }) => React.createElement('a', { href: to }, children) }
+    if (name === '@tanstack/react-query') return { useQuery: (config) => {
+      receiptOptions = config
+      assert.deepEqual([...config.queryKey], ['ledger', '1', 'session', 'income-document', row.id])
+      return result
+    } }
+    if (name === '@/components/ui') return { Button: ({ children }) => React.createElement('button', null, children) }
+    if (name === '@/features/auth') return { useAuthStore: (select) => select({ user: { id: '1' }, sessionKey: 'session' }) }
+    if (name === '@/features/life/ledgerQueries') return queries
+    if (name === '@/features/life/useBillingTimeZone') return { useBillingTimeZone: () => ({}) }
+    if (name === '@/lib/date') return { won: (value) => `${value}원` }
+    if (name === './api') return api
+    if (name.startsWith('@/') || name.startsWith('./')) return { default: {} }
+    return require(name)
+  } })
+  const receipt = () => renderToStaticMarkup(components.AiIncomeDocumentImport({ startOpen: false }))
+  assert.match(receipt(), /2026-10 고정 수입/)
+  assert.match(receipt(), /my\/budget\/income\?month=2026-10#income-document-42/)
+  assert.match(receipt(), /17000원/)
+  const client = new QueryClient()
+  try {
+    assert.deepEqual(await client.fetchQuery(receiptOptions), row)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0][0], '/documents/incomes/42')
+    assert.deepEqual(Object.keys(calls[0][1]), ['signal'])
+  } finally { client.clear() }
+  result = { data: row, isError: true, error: new AxiosError('삭제', undefined, undefined, undefined, { status: 404 }) }
+  assert.match(receipt(), /등록한 수입 내역을 찾을 수 없어요/)
+  assert.doesNotMatch(receipt(), /income-document-42|17000원/)
+  result = { isError: true, error: new Error('연결 실패') }
+  assert.match(receipt(), /다시 조회/)
+})
 
 test('두 화면의 기타 지출 조회가 요청과 최신 응답을 공유한다', async () => {
   let requests = 0
@@ -108,6 +187,7 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
     if (name === '@/lib/cx') return { cx: (...values) => values.filter(Boolean).join(' ') }
     if (name === '../ledgerCategories') return { useLedgerCategorySettings: () => ({ categories: [{ name: category }], loading: false, failed: false }) }
     if (name === './LedgerCategoryDialog') return { LedgerCategoryDialog: () => null }
+    if (name === './SalaryMonthNotice') return { SalaryMonthNotice: () => null }
     if (name === '../ledgerApi') return ledgerApi ?? {}
     if (name === '../ledgerQueries') return ledgerQueries()
     if (name === '../salaryApi') return { getSalary() {} }
@@ -302,5 +382,30 @@ test('가계부 월급 등록·삭제는 해당 월 기록과 합계만 무효�
       for (const key of affected) assert.equal(client.getQueryState(key).isInvalidated, true)
       for (const key of unaffected) assert.equal(client.getQueryState(key).isInvalidated, false)
     } finally { client.clear() }
+  }
+})
+
+test('문서 수입을 수정·삭제하면 해당 회원과 세션의 수입 한 건 캐시도 갱신한다', async () => {
+  const { incomeDocumentReceiptKey } = ledgerQueries()
+  const row = { id: '42', date: '2026-11-01', cat: '연금', amount: 1200, memo: '', documentImported: true }
+  const receipt = (owner = '1', session = 'session', id = row.id) => incomeDocumentReceiptKey(owner, session, id)
+  const unaffected = [receipt('2'), receipt('1', 'other-session'), receipt('1', 'session', '43')]
+  for (const remove of [false, true]) {
+    for (const fails of [false, true]) {
+      const client = new QueryClient()
+      const mutate = async () => { if (fails) throw new Error('요청 실패') }
+      try {
+        for (const key of [receipt(), ...unaffected]) client.setQueryData(key, row)
+        const ui = view({ data: [row], isPending: false }, '1', 'income', {
+          client, draft: { row, recordId: row.id, values: { date: '2026-10-01', amount: '1600' } }, category: '연금',
+          ledgerApi: { saveLedger: mutate, deleteLedger: mutate },
+        })
+        ui.html()
+        if (remove) await ui.buttons.find((button) => button.children === '기록 삭제').onClick()
+        else await ui.submits[0]({ preventDefault() {} })
+        assert.equal(client.getQueryState(receipt()).isInvalidated, !fails)
+        for (const key of unaffected) assert.equal(client.getQueryState(key).isInvalidated, false)
+      } finally { client.clear() }
+    }
   }
 })

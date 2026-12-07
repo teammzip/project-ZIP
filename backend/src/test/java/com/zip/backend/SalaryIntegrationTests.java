@@ -12,11 +12,13 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -32,6 +34,7 @@ class SalaryIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired LedgerCategoryService categories;
     @Autowired LedgerMemoWriter memos;
+    @Autowired PlatformTransactionManager transactions;
     String token;
     long owner;
     @BeforeEach void seed() {
@@ -39,11 +42,64 @@ class SalaryIntegrationTests {
         owner=jdbc.queryForObject("SELECT user_id FROM auth_sessions ORDER BY id LIMIT 1",Long.class);
     }
     @Autowired tools.jackson.databind.json.JsonMapper json;
-    SalaryService at(String instant) { return new SalaryService(jdbc,authRepository,Clock.fixed(Instant.parse(instant),ZoneOffset.UTC),json); }
+    private LedgerService at(String instant) {
+        var clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
+        return new LedgerService(jdbc, authRepository, clock, memos,
+            new SalaryService(jdbc, authRepository, clock, json, transactions), categories);
+    }
 
     private org.springframework.test.web.servlet.ResultActions saveSalary(String body) throws Exception {
         return mvc.perform(put("/api/me/salary").param("timeZone", "UTC")
             .header("Authorization", "Bearer " + token).contentType("application/json").content(body));
+    }
+
+    @Test void salaryMonthStatusExplainsDeletedNotDueAndUnconfiguredMonths() throws Exception {
+        String month = YearMonth.now(ZoneOffset.UTC).toString();
+        mvc.perform(get("/api/me/salary/months/"+month).param("timeZone","UTC").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("unconfigured"));
+        jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,12000001,'annual',31,?)",owner,month);
+        var fixed = new SalaryService(jdbc, authRepository, Clock.fixed(Instant.parse("2026-02-27T12:00:00Z"),ZoneOffset.UTC), json, transactions);
+        jdbc.update("UPDATE salary_settings SET start_month='2026-01' WHERE user_id=?",owner);
+        var waiting = fixed.monthStatus(owner,"2026-02","UTC");
+        assertEquals("not-due",waiting.status());
+        assertEquals("2026-02-28",waiting.paymentDate());
+        assertEquals(1000000,waiting.amount());
+        jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,'2026-01',NULL)",owner);
+        assertEquals("deleted",fixed.monthStatus(owner,"2026-01","UTC").status());
+        assertEquals("not-started",fixed.monthStatus(owner,"2025-12","UTC").status());
+        auth.socialLogin("GOOGLE","month-other","month-other@example.test","다른회원");
+        long other = jdbc.queryForObject("SELECT id FROM users WHERE email='month-other@example.test'", Long.class);
+        assertEquals("unconfigured",fixed.monthStatus(other,"2026-01","UTC").status());
+        mvc.perform(get("/api/me/salary/months/"+month)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me/salary/months/not-a-month").param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isBadRequest());
+    }
+
+    @Test void explicitSalaryRestoreIsIdempotentAndKeepsSettingsAndOtherMonths() throws Exception {
+        var month = YearMonth.now(ZoneOffset.UTC);
+        jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,12000001,'annual',1,?)",owner,month.toString());
+        jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,NULL),(?,?,NULL)",owner,month.toString(),owner,month.minusMonths(1).toString());
+        String path = "/api/me/salary/months/"+month+"/restore";
+        String other = auth.socialLogin("GOOGLE","restore-other","restore-other@example.test","다른회원").accessToken();
+        mvc.perform(post(path).param("timeZone","UTC").header("Authorization","Bearer "+other)).andExpect(status().isConflict());
+        for(int i=0;i<2;i++) mvc.perform(post(path).param("timeZone","UTC").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("registered"));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?",Integer.class,owner));
+        assertEquals(1000000L+(month.getMonthValue()==12?1:0),jdbc.queryForObject("SELECT amount FROM incomes WHERE user_id=?",Long.class,owner));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id IS NULL",Integer.class,owner));
+        assertEquals(12000001L,jdbc.queryForObject("SELECT amount FROM salary_settings WHERE user_id=?",Long.class,owner));
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
+    }
+
+    @Test void failedSalaryRestorePreservesDeletionMarker() throws Exception {
+        String month=YearMonth.now(ZoneOffset.UTC).toString();
+        jdbc.update("INSERT INTO salary_settings(user_id,amount,payment_day,start_month) VALUES (?,2000000,1,?)",owner,month);
+        jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,NULL)",owner,month);
+        jdbc.execute("ALTER TABLE salary_records ADD CONSTRAINT reject_restored_link CHECK (income_id IS NULL)");
+        try {
+            mvc.perform(post("/api/me/salary/months/"+month+"/restore").param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isConflict());
+            assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?",Integer.class,owner));
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id IS NULL",Integer.class,owner));
+        } finally { jdbc.execute("ALTER TABLE salary_records DROP CONSTRAINT reject_restored_link"); }
     }
 
     @Test void salaryRequestDistinguishesMissingFieldsFromInvalidValues() throws Exception {
@@ -92,7 +148,7 @@ class SalaryIntegrationTests {
         String previous = LocalDate.parse(date).minusMonths(1).toString();
         mvc.perform(post("/api/ledger/income").param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
             .content(body.replace(date, previous))).andExpect(status().isCreated());
-        at(YearMonth.from(LocalDate.parse(date)).plusMonths(1).atDay(10) + "T12:00:00Z").sync(owner, "UTC");
+        at(YearMonth.from(LocalDate.parse(date)).plusMonths(1).atDay(10) + "T12:00:00Z").summary(owner, "UTC");
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM salary_settings",Integer.class));
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records",Integer.class));
     }
@@ -111,13 +167,13 @@ class SalaryIntegrationTests {
                 """)).andExpect(status().isCreated());
         long direct = jdbc.queryForObject("SELECT id FROM incomes WHERE income_date='2026-01-05'", Long.class);
         var service=at("2026-02-05T12:00:00Z");
-        service.sync(owner,"UTC"); service.sync(owner,"UTC");
+        service.summary(owner,"UTC"); service.summary(owner,"UTC");
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records",Integer.class));
         assertEquals(2500000L,jdbc.queryForObject("SELECT amount FROM incomes WHERE income_date='2026-02-01'",Long.class));
         mvc.perform(delete("/api/ledger/income/{id}", direct).header("Authorization", "Bearer " + token))
             .andExpect(status().isNoContent());
-        at("2026-03-05T12:00:00Z").sync(owner,"UTC");
+        at("2026-03-05T12:00:00Z").summary(owner,"UTC");
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE income_date<'2026-02-01'",Integer.class));
         assertEquals(2500000L,jdbc.queryForObject("SELECT amount FROM incomes WHERE income_date='2026-03-01'",Long.class));
         assertEquals(2500000L,jdbc.queryForObject("SELECT amount FROM salary_settings",Long.class));
@@ -191,7 +247,7 @@ class SalaryIntegrationTests {
         mvc.perform(put("/api/ledger/income/"+id).param("timeZone","UTC").header("Authorization","Bearer "+token).contentType("application/json")
             .content(edit.formatted(2400000,paid,"월급"))).andExpect(status().isNoContent());
         assertEquals(0L,jdbc.queryForObject("SELECT amount FROM salary_settings",Long.class));
-        at(YearMonth.now(ZoneOffset.UTC).plusMonths(1).atDay(5) + "T12:00:00Z").sync(owner, "UTC");
+        at(YearMonth.now(ZoneOffset.UTC).plusMonths(1).atDay(5) + "T12:00:00Z").summary(owner, "UTC");
         // 가계부에서 고친 금액(2,400,000원) 그대로, 0원 저장 뒤 다음 달은 안 만듦
         assertEquals(2400000L, jdbc.queryForObject("SELECT SUM(amount) FROM incomes WHERE user_id=?", Long.class, owner));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=?", Integer.class, owner));
@@ -235,10 +291,10 @@ class SalaryIntegrationTests {
     @Test void annualIncomeUsesMonthEndAndDecemberRemainderWithoutDuplicates() {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,12000001,'annual',31,'2026-01')",owner);
         var feb=at("2026-02-28T12:00:00Z");
-        feb.sync(owner,"UTC"); feb.sync(owner,"UTC");
+        feb.summary(owner,"UTC"); feb.summary(owner,"UTC");
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
         assertEquals("2026-02-28",jdbc.queryForObject("SELECT MAX(income_date) FROM incomes",java.sql.Date.class).toString());
-        at("2026-12-31T12:00:00Z").sync(owner,"UTC");
+        at("2026-12-31T12:00:00Z").summary(owner,"UTC");
         assertEquals(12,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
         assertEquals(12000001L,jdbc.queryForObject("SELECT SUM(amount) FROM incomes",Long.class));
         assertEquals(1000001L,jdbc.queryForObject("SELECT amount FROM incomes WHERE income_date='2026-12-31'",Long.class));
@@ -246,9 +302,9 @@ class SalaryIntegrationTests {
     @Test void futurePaydayIsExcludedAccordingToSelectedTimeZone() {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,1000000,'monthly',1,'2026-08')",owner);
         var service=at("2026-08-01T00:30:00Z");
-        service.sync(owner,"America/Los_Angeles");
+        service.summary(owner,"America/Los_Angeles");
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
-        service.sync(owner,"UTC");
+        service.summary(owner,"UTC");
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
     }
     @Test void incomeSummaryFollowsTheRequestedYearBoundaryAndSyncsOnlyEligibleSalary() {
@@ -271,9 +327,7 @@ class SalaryIntegrationTests {
             """, owner);
         jdbc.update("INSERT INTO salary_records (user_id, period_ym, income_id) VALUES (?, '2025-12', NULL)", owner);
 
-        var clock = Clock.fixed(Instant.parse("2026-01-01T00:30:00Z"), ZoneOffset.UTC);
-        var ledger = new LedgerService(jdbc, authRepository, clock, memos,
-            new SalaryService(jdbc, authRepository, clock, json), categories);
+        var ledger = at("2026-01-01T00:30:00Z");
 
         assertEquals(Map.of("2025-01", 100L, "2025-02", 200L, "2025-11", 2500L, "2025-12", 700L),
             ledger.summary(owner, "America/Los_Angeles"));
@@ -283,17 +337,55 @@ class SalaryIntegrationTests {
         assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE income_id IS NOT NULL", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE income_id IS NULL", Integer.class));
     }
+    @Test void fixedIncomeReadBackfillsPastMonthsWithoutReplacingLegacyOrDeletedSalary() {
+        long category = jdbc.queryForObject("SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='월급'", Long.class);
+        jdbc.update("""
+            INSERT INTO salary_settings(user_id, amount, income_period, payment_day, start_month)
+            VALUES (?, 2500, 'monthly', 31, '2025-11')
+            """, owner);
+        jdbc.update("""
+            INSERT INTO incomes(user_id, category_id, amount, income_date, income_type)
+            VALUES (?, ?, 1500, '2025-11-21', 'FIXED')
+            """, owner, category);
+        jdbc.update("INSERT INTO salary_records(user_id, period_ym, income_id) VALUES (?, '2025-12', NULL)", owner);
+
+        var ledger = at("2026-02-27T12:00:00Z");
+        assertTrue(ledger.list(owner, "income", "2026-02", "UTC", "fixed").isEmpty());
+        assertEquals(Map.of("2025-11", 1500L, "2026-01", 2500L), ledger.summary(owner, "UTC"));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=?", Integer.class, owner));
+        var monthEnd = at("2026-02-28T12:00:00Z");
+        var february = monthEnd.list(owner, "income", "2026-02", "UTC", "fixed");
+        assertEquals(1, february.size());
+        assertEquals("2026-02-28", february.get(0).date());
+        assertTrue(february.get(0).salaryManaged());
+    }
+    @Test void incomeReadCanRetryAfterAutomaticRegistrationRollsBack() {
+        jdbc.update("""
+            INSERT INTO salary_settings(user_id, amount, payment_day, start_month)
+            VALUES (?, 2500, 1, '2026-02')
+            """, owner);
+        var ledger = at("2026-02-01T12:00:00Z");
+        jdbc.execute("ALTER TABLE salary_records ADD CONSTRAINT reject_auto_link CHECK (income_id IS NULL)");
+        try {
+            assertThrows(DataIntegrityViolationException.class, () -> ledger.summary(owner, "UTC"));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?", Integer.class, owner));
+        } finally {
+            jdbc.execute("ALTER TABLE salary_records DROP CONSTRAINT reject_auto_link");
+        }
+        assertEquals(Map.of("2026-02", 2500L), ledger.summary(owner, "UTC"));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=?", Integer.class, owner));
+    }
     @Test void freshServiceCatchesUpMissedMonthsAndKeepsRecordsAcrossYearAndZoneChanges() {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,1000000,'monthly',31,'2026-11')",owner);
-        at("2026-11-30T12:00:00Z").sync(owner,"UTC");
+        at("2026-11-30T12:00:00Z").summary(owner,"UTC");
         // A fresh service instance represents losing all process-local state after restart.
-        at("2027-02-28T12:00:00Z").sync(owner,"UTC");
+        at("2027-02-28T12:00:00Z").summary(owner,"UTC");
         assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records",Integer.class));
         assertEquals(4000000L,jdbc.queryForObject("SELECT SUM(amount) FROM incomes",Long.class));
         assertEquals("2027-02-28",jdbc.queryForObject("SELECT MAX(income_date) FROM incomes",java.sql.Date.class).toString());
-        at("2027-03-01T00:30:00Z").sync(owner,"America/Los_Angeles");
-        at("2027-03-01T00:30:00Z").sync(owner,"Asia/Seoul");
-        at("2027-03-01T00:30:00Z").sync(owner,"UTC");
+        at("2027-03-01T00:30:00Z").summary(owner,"America/Los_Angeles");
+        at("2027-03-01T00:30:00Z").summary(owner,"Asia/Seoul");
+        at("2027-03-01T00:30:00Z").summary(owner,"UTC");
         assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM incomes",Integer.class));
         assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records",Integer.class));
     }

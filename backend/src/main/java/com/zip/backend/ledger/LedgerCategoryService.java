@@ -80,7 +80,11 @@ public class LedgerCategoryService {
     }
 
     String salaryLabel(long user) {
-        return salaryLabel(settings(user).getOrDefault("fixed-income", EMPTY));
+        return salaryLabelFromSettings(storedSettings(user));
+    }
+
+    String salaryLabelFromSettings(String value) {
+        return salaryLabel(parseSettings(value).getOrDefault("fixed-income", EMPTY));
     }
 
     private static String salaryLabel(Selection selection) {
@@ -125,8 +129,15 @@ public class LedgerCategoryService {
     }
 
     private Map<String, Selection> settings(long user) {
-        String value = jdbc.query("SELECT ledger_category_settings FROM user_settings WHERE user_id = ?",
+        return parseSettings(storedSettings(user));
+    }
+
+    private String storedSettings(long user) {
+        return jdbc.query("SELECT ledger_category_settings FROM user_settings WHERE user_id = ?",
             rs -> rs.next() ? rs.getString(1) : null, user);
+    }
+
+    private Map<String, Selection> parseSettings(String value) {
         return value == null ? new LinkedHashMap<>() : json.readValue(value, new TypeReference<LinkedHashMap<String, Selection>>() {});
     }
 

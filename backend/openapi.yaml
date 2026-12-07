@@ -672,6 +672,30 @@ paths:
         '502': { description: Gemini 인식 실패 }
         '503': { description: Gemini 설정 없음 또는 공급자 한도 }
 
+  /api/documents/incomes/{id}:
+    get:
+      tags: [가계부, AI]
+      summary: 문서로 등록한 고정 수입 한 건 조회
+      description: 로그인한 회원의 문서와 연결된 고정 수입을 ID로 조회합니다. 수령일, 금액과 분류는 현재 값이며 월급에는 회원별 표시 이름을 사용합니다. 월급 자동 등록을 실행하지 않습니다.
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: 문서와 연결된 현재 고정 수입
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, amount, date, cat]
+                properties:
+                  id: { $ref: '#/components/schemas/RecordId' }
+                  amount: { type: integer, format: int64 }
+                  date: { type: string, format: date }
+                  cat: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: 회원의 문서 연결 고정 수입을 찾을 수 없음 }
+
   /api/documents/incomes/{id}/register:
     post:
       tags: [가계부, AI]
@@ -1035,6 +1059,29 @@ paths:
       responses:
         '200': { description: 저장된 월급 설정, content: { application/json: { schema: { $ref: '#/components/schemas/SalarySettings' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/me/salary/months/{month}:
+    get:
+      tags: [가계부]
+      summary: 선택 월의 월급 반영 상태와 미반영 사유 조회
+      parameters:
+        - { name: month, in: path, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+        - { $ref: '#/components/parameters/TimeZone' }
+      responses:
+        '200': { description: 월급 반영 상태, content: { application/json: { schema: { $ref: '#/components/schemas/SalaryMonth' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/me/salary/months/{month}/restore:
+    post:
+      tags: [가계부]
+      summary: 삭제한 월급을 현재 수입 설정으로 명시적 재등록
+      description: 수령일이 도래했고 현재 자동 등록 기간에 해당하는 삭제 월만 허용합니다. 이미 월급이 있으면 중복 생성 없이 성공합니다. 회원 잠금 안에서 검사·재등록하며 실패 시 삭제 이력도 보존합니다.
+      parameters:
+        - { name: month, in: path, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+        - { $ref: '#/components/parameters/TimeZone' }
+      responses:
+        '200': { description: 재등록된 월급 상태, content: { application/json: { schema: { $ref: '#/components/schemas/SalaryMonth' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   # ───────────────────────── 6. 알림 ─────────────────────────
   /api/notifications:
@@ -2474,25 +2521,46 @@ components:
         ageOver14: { type: boolean, enum: [true] }
         termsVersion: { type: string, minLength: 1, example: '2026-10-18', description: 서버가 동의 대상 약관 버전인지 검증 }
     UpdateMeRequest:
-      type: object
       description: |
-        프로필 수정에는 nickname, bio, avatarFileId, avatarEmoji, avatarColor 중 하나 이상을 보냅니다.
-        생략한 프로필 필드는 유지하고, bio의 null은 빈 문자열로 처리합니다. 다른 선택 프로필 필드의 null은 기존 값을 지웁니다.
-        사진은 본인 소유의 삭제되지 않은 JPEG/PNG만 연결할 수 있습니다.
-        소셜 첫 동의에는 agreeTerms, agreePrivacy, agreePolicy, ageOver14를 모두 true로 보내고 유효한 termsVersion을 함께 보냅니다. 동의는 한 번만 가능합니다.
-        약관 동의를 마친 회원은 약관 필드 없이 address를 보내 회원 주소를 변경할 수 있습니다.
+        보내는 JSON 키로 프로필 수정, 회원 주소 변경, 소셜 첫 동의를 구분합니다.
+        회원 주소와 약관 필드는 프로필의 소개·사진·캐릭터·배경색 필드와 함께 보낼 수 없습니다.
+        기존 요청에서 address나 약관 필드가 null이면 해당 값은 주소 변경이나 동의를 실행하지 않습니다.
+        유효한 nickname만 실제 변경 값으로 남는 경우에는 닉네임을 수정합니다.
+      oneOf:
+        - $ref: '#/components/schemas/ProfileUpdateRequest'
+        - $ref: '#/components/schemas/MemberAddressUpdateRequest'
+        - $ref: '#/components/schemas/SocialConsentUpdateRequest'
+    ProfileUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: 생략한 필드는 유지합니다. bio의 null은 빈 문자열로 저장하고 사진·캐릭터·배경색의 null은 기존 값을 지웁니다.
       properties:
-        nickname: { type: string, minLength: 2, maxLength: 12 }
-        bio: { type: string, maxLength: 30, nullable: true }
-        avatarFileId: { type: string, nullable: true }
+        nickname: { type: string, description: '앞뒤 공백을 제거한 뒤 유니코드 코드 포인트 2~12자' }
+        bio: { type: string, nullable: true, description: '앞뒤 공백을 제거한 뒤 최대 30자' }
+        avatarFileId: { type: string, pattern: '^[1-9][0-9]*$', nullable: true, description: '본인 소유의 삭제되지 않은 JPEG/PNG 파일 ID' }
         avatarEmoji: { type: string, maxLength: 20, nullable: true }
-        avatarColor: { type: string, pattern: '^#[0-9a-fA-F]{6}$', nullable: true }
-        address: { type: string, maxLength: 200, nullable: true, description: '첫 동의에서는 선택이며, 생략하거나 null 또는 공백만 보내면 주소를 저장하지 않음. 현재 동의 화면에서는 생략. 주소 변경으로 보낼 때는 비어 있지 않은 주소가 필요.' }
+        avatarColor: { type: string, pattern: '^(#[0-9a-fA-F]{6})?$', nullable: true }
+    MemberAddressUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [address]
+      properties:
+        address: { type: string, minLength: 1, maxLength: 200, description: '이미 약관에 동의한 회원의 주소. 공백만 있는 값은 거절합니다.' }
+        nickname: { type: string, nullable: true, description: '함께 변경할 때는 앞뒤 공백 제거 후 유니코드 코드 포인트 2~12자' }
+    SocialConsentUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [agreeTerms, agreePrivacy, agreePolicy, ageOver14, termsVersion]
+      description: 유효한 약관 버전으로 한 번만 동의할 수 있습니다.
+      properties:
+        nickname: { type: string, nullable: true, description: '함께 변경할 때는 앞뒤 공백 제거 후 유니코드 코드 포인트 2~12자' }
+        address: { type: string, maxLength: 200, nullable: true, description: '생략하거나 null 또는 공백만 보내면 주소를 저장하지 않습니다.' }
         agreeTerms: { type: boolean, enum: [true] }
         agreePrivacy: { type: boolean, enum: [true] }
         agreePolicy: { type: boolean, enum: [true] }
         ageOver14: { type: boolean, enum: [true] }
-        termsVersion: { type: string, minLength: 1 }
+        termsVersion: { type: string, minLength: 1, maxLength: 20 }
 
     # 설정
     SettingsSaveRequest:
@@ -2987,6 +3055,15 @@ components:
           properties:
             amount: { type: integer, format: int64 }
             incomePeriod: { type: string, enum: [monthly, annual] }
+
+    SalaryMonth:
+      type: object
+      required: [month, status, paymentDate, amount]
+      properties:
+        month: { type: string, description: 선택한 월 YYYY-MM }
+        status: { type: string, enum: [registered, unconfigured, stopped, not-started, not-due, deleted, missing] }
+        paymentDate: { type: [string, 'null'], description: 현재 수입 설정의 수령일 YYYY-MM-DD }
+        amount: { type: integer, format: int64, description: 현재 설정으로 해당 월에 등록할 원 단위 금액. 연 수입은 12월 잔여 원 단위를 포함 }
 
     # 알림
     NotificationList:
