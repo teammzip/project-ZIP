@@ -3,8 +3,15 @@ package com.zip.backend;
 import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthService;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -12,6 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -19,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +48,7 @@ class IncomeDocumentImportTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @MockitoBean GeminiClient gemini;
+    @MockitoSpyBean Clock clock;
     String owner;
     String other;
 
@@ -106,6 +116,43 @@ class IncomeDocumentImportTests {
         assertEquals(1, count("incomes"));
     }
 
+    @Test void receiptReadsOnlyTheMembersCurrentDocumentIncomeWithoutSyncingSalary() throws Exception {
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"INTEREST","amount":15000,"receivedDate":"2026-01-15"}
+            """);
+        var photo = file("image/png", PNG);
+        String draft = draft(preview(photo, owner));
+        String record = json.readTree(confirm(draft, owner, "이자", RECEIVED_DATE, 15000).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString()).path("id").asText();
+        long user = jdbc.queryForObject("SELECT user_id FROM incomes WHERE id=?", Long.class, record);
+        jdbc.update("INSERT INTO salary_settings(user_id, amount, payment_day, start_month) VALUES (?, 2500, 1, ?)",
+            user, YearMonth.now(ZoneOffset.UTC).minusMonths(1).toString());
+
+        String receipt = PATH + "/{id}";
+        mvc.perform(get(receipt, record)).andExpect(status().isUnauthorized());
+        mvc.perform(get(receipt, record).header("Authorization", other)).andExpect(status().isNotFound());
+        mvc.perform(get(receipt, "0" + record).header("Authorization", owner)).andExpect(status().isBadRequest());
+        mvc.perform(get(receipt, record).header("Authorization", owner)).andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"id":"%s","date":"2026-01-15","amount":15000,"cat":"이자"}
+                """.formatted(record), org.springframework.test.json.JsonCompareMode.STRICT));
+        assertEquals(0, count("salary_records"));
+
+        mvc.perform(put("/api/ledger/income/{id}", record).param("timeZone", "UTC").header("Authorization", owner)
+            .contentType("application/json").content("""
+                {"cat":"연금","incomeType":"fixed","date":"2026-02-15","amount":17000,"memo":""}
+                """)).andExpect(status().isNoContent());
+        preview(photo, owner).andExpect(status().isOk()).andExpect(jsonPath("$.registeredMonth").value("2026-02"))
+            .andExpect(jsonPath("$.id").value(record)).andExpect(jsonPath("$.draftId").doesNotExist());
+        mvc.perform(get(receipt, record).header("Authorization", owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.date").value("2026-02-15")).andExpect(jsonPath("$.amount").value(17000))
+            .andExpect(jsonPath("$.cat").value("연금"));
+        verify(gemini).fixedIncomeDocument(any(), eq("image/png"));
+
+        mvc.perform(delete("/api/ledger/income/{id}", record).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(get(receipt, record).header("Authorization", owner)).andExpect(status().isNotFound());
+    }
+
     @Test void salaryDocumentReplacesSameMonthAndKeepsItsMemoAndLaterDocumentAsBasis() throws Exception {
         SalaryFixture fixtures = mockSalaryFiles();
         mvc.perform(put("/api/me/salary").param("timeZone", "UTC").header("Authorization", owner)
@@ -118,10 +165,17 @@ class IncomeDocumentImportTests {
             user, category);
         String record = jdbc.queryForObject("SELECT id FROM incomes WHERE income_date='2026-02-25'", String.class);
         jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,'2026-02',?)", user, record);
+        mvc.perform(get(PATH + "/{id}", record).header("Authorization", owner)).andExpect(status().isNotFound());
         String latest = draft(preview(fixtures.first(), owner));
         confirm(latest, owner, "월급", "2026-02-15", 2750000).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(record));
         assertEquals("기존 메모", jdbc.queryForObject("SELECT memo FROM incomes WHERE id=?", String.class, record));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE income_date BETWEEN '2026-02-01' AND '2026-02-28'", Integer.class));
+        mvc.perform(post("/api/me/ledger-categories").param("scope", "fixed-income").header("Authorization", owner)
+            .contentType("application/json").content("""
+                {"action":"rename","name":"월급","target":"급여"}
+                """)).andExpect(status().isOk());
+        mvc.perform(get(PATH + "/{id}", record).header("Authorization", owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.cat").value("급여")).andExpect(jsonPath("$.amount").value(2750000));
         String prior = draft(preview(fixtures.second(), owner));
         confirm(prior, owner, "월급", RECEIVED_DATE, 2300000).andExpect(status().isOk());
         mvc.perform(get("/api/me/salary").header("Authorization", owner))
@@ -131,6 +185,51 @@ class IncomeDocumentImportTests {
             .contentType("application/json").content("""
                 {"cat":"월급","incomeType":"fixed","date":"2026-02-16","amount":2750000}
                 """)).andExpect(status().isConflict());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"15, true", "31, false"})
+    void salaryDocumentPreservesDueMonthsWhenItChangesRecurringSettings(int oldPaymentDay, boolean currentMonthDue) throws Exception {
+        var today = Instant.parse("2026-12-15T12:00:00Z");
+        doReturn(Clock.fixed(today, ZoneOffset.UTC)).when(clock).withZone(ZoneId.of("UTC"));
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE email='income-owner@example.com'", Long.class);
+        var current = YearMonth.from(today.atZone(ZoneOffset.UTC));
+        var missing = current.minusMonths(3);
+        var documented = current.minusMonths(2).atDay(15);
+        var deleted = current.minusMonths(1);
+        jdbc.update("""
+            INSERT INTO salary_settings(user_id, amount, income_period, payment_day, start_month)
+            VALUES (?, 36000000, 'annual', ?, ?)
+            """, user, oldPaymentDay, missing.toString());
+        jdbc.update("INSERT INTO salary_records(user_id, period_ym, income_id) VALUES (?, ?, NULL)", user, deleted.toString());
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"SALARY","amount":2750000,"receivedDate":"%s"}
+            """.formatted(documented));
+        String draft = draft(preview(file("image/png", PNG), owner));
+
+        jdbc.execute("ALTER TABLE income_document_imports ADD CONSTRAINT force_import_failure CHECK (income_id < 0)");
+        try {
+            confirm(draft, owner, "월급", documented.toString(), 2750000).andExpect(status().isConflict());
+            assertEquals(0, count("incomes"));
+            assertEquals(1, count("salary_records"));
+            assertEquals(missing.toString(), jdbc.queryForObject("SELECT start_month FROM salary_settings WHERE user_id=?", String.class, user));
+        } finally {
+            jdbc.execute("ALTER TABLE income_document_imports DROP CONSTRAINT force_import_failure");
+        }
+
+        confirm(draft, owner, "월급", documented.toString(), 2750000).andExpect(status().isOk());
+        assertEquals(3000000L, jdbc.queryForObject("SELECT amount FROM incomes WHERE user_id=? AND income_date=?",
+            Long.class, user, missing.atDay(Math.min(oldPaymentDay, missing.lengthOfMonth()))));
+        assertEquals(2750000L, jdbc.queryForObject("SELECT amount FROM incomes WHERE user_id=? AND income_date=?",
+            Long.class, user, documented));
+        assertEquals(currentMonthDue ? 3 : 2, count("incomes"));
+        assertEquals(currentMonthDue ? 4 : 3, count("salary_records"));
+        assertEquals(2750000L, jdbc.queryForObject("SELECT amount FROM salary_settings WHERE user_id=?", Long.class, user));
+        assertEquals(current.toString(), jdbc.queryForObject("SELECT start_month FROM salary_settings WHERE user_id=?", String.class, user));
+        mvc.perform(get("/api/ledger/income").param("month", current.toString()).param("timeZone", "UTC").header("Authorization", owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].amount").value(currentMonthDue ? 3000000 : 2750000))
+            .andExpect(jsonPath("$[0].date").value(current.atDay(15).toString()));
     }
 
     @Test void exactFixedIncomeDuplicatesAreBlockedAcrossDifferentFilesAndDirectEntry() throws Exception {

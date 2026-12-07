@@ -70,15 +70,27 @@ export type SignupRequest = ConsentRequest & {
   address?: string
 }
 
-/** PATCH /auth/me — 닉네임 수정, 또는 소셜 첫 가입 때 동의 받기 (주소는 선택) */
-export type UpdateMeRequest = Partial<ConsentRequest> & {
+type ProfileUpdateFields = {
   nickname?: string
-  address?: string
   bio?: string | null
   avatarFileId?: string | null
   avatarEmoji?: string | null
   avatarColor?: string | null
 }
+
+type NoFields<Keys extends PropertyKey> = { [Key in Keys]?: never }
+
+export type ProfileUpdateRequest = {
+  [Key in keyof ProfileUpdateFields]-?: Required<Pick<ProfileUpdateFields, Key>> & ProfileUpdateFields
+}[keyof ProfileUpdateFields] & NoFields<keyof ConsentRequest | 'address'>
+
+type AccountUpdateFields = { nickname?: string | null } & NoFields<Exclude<keyof ProfileUpdateFields, 'nickname'>>
+type MemberAddressUpdateRequest = AccountUpdateFields & { address: string } & NoFields<keyof ConsentRequest>
+type SocialConsentUpdateRequest = AccountUpdateFields & { address?: string | null }
+  & Record<Exclude<keyof ConsentRequest, 'termsVersion'>, true> & Pick<ConsentRequest, 'termsVersion'>
+
+/** PATCH /auth/me — 프로필 수정, 회원 주소 변경, 소셜 첫 동의 중 하나 */
+export type UpdateMeRequest = ProfileUpdateRequest | MemberAddressUpdateRequest | SocialConsentUpdateRequest
 
 /** 이메일 인증 목적 (DB email_verifications.purpose 와 같음) */
 export type EmailPurpose = 'SIGNUP' | 'FIND_ID' | 'RESET_PASSWORD'

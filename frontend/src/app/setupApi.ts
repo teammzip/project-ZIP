@@ -1,6 +1,6 @@
 import { useAuthStore } from '@/features/auth'
 import { authApi, isMockApi } from '@/features/auth/api'
-import { bindAuth, publicAuthClient } from '@/lib/apiClient'
+import { bindAuth, publicAuthClient, shouldRefreshAccessToken } from '@/lib/apiClient'
 import { readSessionId, readSharedToken } from '@/features/auth/store/authStore'
 import { isAxiosError } from 'axios'
 import { useLifeStore } from '@/features/life/store'
@@ -45,7 +45,7 @@ async function refreshAccess(sessionKey: string | null, token: string | null) {
     const current = useAuthStore.getState()
     if (current.sessionKey !== sessionKey || current.token !== token) return
     const shared = current.remember ? readSharedToken(token) : null
-    if (shared && shared !== token) {
+    if (shared && shared !== token && !shouldRefreshAccessToken(shared)) {
       current.replaceToken(shared)
       return
     }

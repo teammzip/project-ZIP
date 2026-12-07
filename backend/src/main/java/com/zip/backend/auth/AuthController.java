@@ -4,7 +4,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import com.zip.backend.common.ApiException;
 import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -45,23 +44,13 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) { return auth.me(Jwts.userId(jwt)); }
 
-    private static final java.util.Set<String> CONSENT_KEYS =
-        java.util.Set.of("address", "agreeTerms", "agreePrivacy", "agreePolicy", "ageOver14", "termsVersion");
-
-    /**
-     * One endpoint, two jobs (frontend/API.md): a social user's first consent (address, agreements, termsVersion),
-     * otherwise a profile edit (nickname, bio, avatar...).
-     */
     @PatchMapping("/me")
-    public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> request) {
+    public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @RequestBody MemberUpdateRequest request) {
         long userId = Jwts.userId(jwt);
         long sessionId = Jwts.sessionId(jwt);
-        if (request.keySet().stream().anyMatch(CONSENT_KEYS::contains)) {
-            var consent = AuthRequests.UpdateMe.from(request);
-            if (!validator.validate(consent).isEmpty()) throw new ApiException(400, "입력한 정보의 길이를 확인해 주세요.");
-            return auth.updateMe(userId, sessionId, consent);
-        }
-        return auth.updateProfile(userId, sessionId, ProfilePatch.parse(request));
+        var change = request.validated(validator);
+        if (change instanceof ProfilePatch profile) return auth.updateProfile(userId, sessionId, profile);
+        return auth.updateMe(userId, sessionId, (MemberUpdateRequest.AccountUpdate) change);
     }
 
     @PostMapping("/logout")

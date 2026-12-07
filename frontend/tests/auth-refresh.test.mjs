@@ -10,11 +10,11 @@ const compiled = ts.transpileModule(source.replace('import.meta.env.VITE_API_BAS
   compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
 }).outputText
 
-function client(refresh, { acceptRefreshed = true } = {}) {
+function client(refresh, { acceptRefreshed = true, token = 'expired' } = {}) {
   const exports = {}
-  vm.runInNewContext(compiled, { exports, require: () => axios, Error })
+  vm.runInNewContext(compiled, { exports, require: () => axios, atob, Error })
   const { apiClient, bindAuth } = exports
-  let session = { key: 'first-session', token: 'expired' }
+  let session = { key: 'first-session', token }
   let refreshCount = 0
   let logoutCount = 0
   const sent = []
@@ -40,6 +40,38 @@ function client(refresh, { acceptRefreshed = true } = {}) {
   return { apiClient, sent, counts: () => [refreshCount, logoutCount],
     switchAccount: () => { session = { key: 'second-session', token: 'another-account' } } }
 }
+
+function expiredJwt() {
+  const claims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 })).toString('base64url')
+  return `header.${claims}.signature`
+}
+
+test('만료 시각을 아는 토큰은 월급 저장과 고정 지출 조회 전에 한 번 갱신한다', async () => {
+  const current = client(async () => {}, { token: expiredJwt() })
+  await Promise.all([
+    current.apiClient.put('/me/salary', { amount: 2500000, incomePeriod: 'monthly', paymentDay: 1 }),
+    current.apiClient.get('/bills/monthly', { params: { month: '2026-12', timeZone: 'Asia/Seoul' } }),
+  ])
+  assert.deepEqual(current.counts(), [1, 0])
+  assert.deepEqual(current.sent.map(({ header }) => header), ['Bearer refreshed', 'Bearer refreshed'])
+  assert.deepEqual(current.sent.map(({ method }) => method).sort(), ['get', 'put'])
+})
+
+test('요청 전 갱신 중 로그인 계정이 바뀌면 월급 저장을 전송하지 않는다', async () => {
+  let complete
+  let started
+  const refreshing = new Promise((resolve) => { started = resolve })
+  const current = client(() => {
+    started()
+    return new Promise((resolve) => { complete = resolve })
+  }, { token: expiredJwt() })
+  const write = current.apiClient.put('/me/salary', { amount: 2500000, incomePeriod: 'monthly', paymentDay: 1 })
+  await refreshing
+  current.switchAccount()
+  complete()
+  await assert.rejects(write, /로그인 상태가 변경/)
+  assert.deepEqual(current.sent, [])
+})
 
 test('동시에 만료된 조회와 저장 요청은 재발급을 공유하고 원래 요청을 한 번씩 재시도한다', async () => {
   const current = client(async () => {})

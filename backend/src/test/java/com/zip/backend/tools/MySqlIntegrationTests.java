@@ -191,18 +191,7 @@ class MySqlIntegrationTests {
                 .andExpect(jsonPath("$.length()").value(1)));
 
             // Wait until both requests have attempted the row lock before letting the save commit.
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            int waiters;
-            do {
-                waiters = jdbc.queryForObject("""
-                    SELECT COUNT(DISTINCT w.REQUESTING_ENGINE_LOCK_ID) FROM performance_schema.data_lock_waits w
-                    JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
-                    WHERE l.OBJECT_SCHEMA = DATABASE() AND l.OBJECT_NAME = 'users' AND l.LOCK_DATA = ?
-                    """, Integer.class, Long.toString(user));
-                if (waiters == 2) break;
-                Thread.sleep(25);
-            } while (System.nanoTime() < deadline);
-            assertThat(waiters).isEqualTo(2);
+            awaitMemberLockWaiters(user, 2);
 
             commit.countDown();
             var saved = save.get(10, TimeUnit.SECONDS);
@@ -214,6 +203,125 @@ class MySqlIntegrationTests {
         }
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_categories WHERE user_id = ?", Integer.class, user)).isEqualTo(6);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_presets WHERE user_id = ? AND is_custom = 0", Integer.class, user)).isEqualTo(30);
+    }
+
+    private void awaitMemberLockWaiters(long user, int expected) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        int waiters;
+        do {
+            waiters = jdbc.queryForObject("""
+                SELECT COUNT(DISTINCT w.REQUESTING_ENGINE_LOCK_ID) FROM performance_schema.data_lock_waits w
+                JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
+                WHERE l.OBJECT_SCHEMA = DATABASE() AND l.OBJECT_NAME = 'users' AND l.LOCK_DATA = ?
+                """, Integer.class, Long.toString(user));
+            if (waiters == expected) return;
+            Thread.sleep(25);
+        } while (System.nanoTime() < deadline);
+        assertThat(waiters).isEqualTo(expected);
+    }
+
+    @Test
+    void coveredSalaryMonthsDoNotWaitForTheMemberLock() throws Exception {
+        String token = login("mysqlsalread");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlsalread'", Long.class);
+        var month = YearMonth.now(ZoneOffset.UTC);
+        long category = jdbc.queryForObject("SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='월급'", Long.class);
+        jdbc.update("""
+            INSERT INTO salary_settings(user_id, amount, payment_day, start_month) VALUES (?, 2500, 1, ?)
+            """, user, month.minusMonths(2).toString());
+        jdbc.update("""
+            INSERT INTO incomes(user_id, category_id, amount, income_date, income_type)
+            VALUES (?, ?, 1800, ?, 'FIXED'), (?, ?, 2300, ?, 'FIXED')
+            """, user, category, month.minusMonths(2).atDay(10), user, category, month.atDay(1));
+        jdbc.update("""
+            INSERT INTO salary_records(user_id, period_ym, income_id)
+            SELECT user_id, ?, id FROM incomes WHERE user_id=? AND income_date=?
+            """, month.toString(), user, month.atDay(1));
+        jdbc.update("INSERT INTO salary_records(user_id, period_ym, income_id) VALUES (?, ?, NULL)",
+            user, month.minusMonths(1).toString());
+
+        var pool = Executors.newSingleThreadExecutor();
+        try (var connection = jdbc.getDataSource().getConnection(); var lock = connection.prepareStatement(Sql.LOCK_USER)) {
+            connection.setAutoCommit(false);
+            lock.setLong(1, user);
+            try (var rows = lock.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                var reads = pool.submit(() -> {
+                    call(token, get("/api/ledger/income").param("timeZone", "UTC").param("month", month.toString()), null)
+                        .andExpect(status().isOk()).andExpect(jsonPath("$[0].amount").value(2300));
+                    return call(token, get("/api/ledger/income-summary").param("timeZone", "UTC"), null)
+                        .andExpect(status().isOk()).andExpect(content().json("""
+                            {"%s":1800,"%s":2300}
+                            """.formatted(month.minusMonths(2), month), JsonCompareMode.STRICT));
+                });
+                reads.get(5, TimeUnit.SECONDS);
+            } finally {
+                connection.rollback();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=?", Integer.class, user)).isEqualTo(2);
+    }
+
+    @Test
+    void concurrentFixedIncomeAndSummaryReadsRegisterDueSalaryOnce() throws Exception {
+        String token = login("mysqlsalrace");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlsalrace'", Long.class);
+        var month = YearMonth.now(ZoneOffset.UTC);
+        jdbc.update("""
+            INSERT INTO salary_settings(user_id, amount, payment_day, start_month) VALUES (?, 2500, 1, ?)
+            """, user, month.toString());
+
+        var pool = Executors.newFixedThreadPool(2);
+        try (var connection = jdbc.getDataSource().getConnection(); var lock = connection.prepareStatement(Sql.LOCK_USER)) {
+            connection.setAutoCommit(false);
+            lock.setLong(1, user);
+            try (var rows = lock.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                var fixed = pool.submit(() -> call(token, get("/api/ledger/income")
+                    .param("timeZone", "UTC").param("month", month.toString()), null)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].salaryManaged").value(true)).andExpect(jsonPath("$[0].amount").value(2500)));
+                var totals = pool.submit(() -> call(token, get("/api/ledger/income-summary").param("timeZone", "UTC"), null)
+                    .andExpect(status().isOk()).andExpect(content().json("""
+                        {"%s":2500}
+                        """.formatted(month), JsonCompareMode.STRICT)));
+                awaitMemberLockWaiters(user, 2);
+                connection.commit();
+                fixed.get(10, TimeUnit.SECONDS);
+                totals.get(10, TimeUnit.SECONDS);
+            } finally {
+                connection.rollback();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?", Integer.class, user)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=?", Integer.class, user)).isEqualTo(1);
+    }
+
+    @Test
+    void deletedSalaryRestoresOnceUnderConcurrentRequests() throws Exception {
+        String token = login("mysalrestore");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysalrestore'",Long.class);
+        String month = YearMonth.now(ZoneOffset.UTC).toString();
+        jdbc.update("INSERT INTO salary_settings(user_id,amount,payment_day,start_month) VALUES (?,2700000,1,?)",user,month);
+        jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,NULL)",user,month);
+        call(token,get("/api/ledger/income").param("month",month).param("timeZone","UTC"),null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        call(token,get("/api/me/salary/months/"+month).param("timeZone","UTC"),null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("deleted"));
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var first=pool.submit(() -> call(token,post("/api/me/salary/months/"+month+"/restore").param("timeZone","UTC"),null).andExpect(status().isOk()));
+            var second=pool.submit(() -> call(token,post("/api/me/salary/months/"+month+"/restore").param("timeZone","UTC"),null).andExpect(status().isOk()));
+            first.get(15,TimeUnit.SECONDS); second.get(15,TimeUnit.SECONDS);
+        } finally { pool.shutdownNow(); }
+        call(token,get("/api/ledger/income").param("month",month).param("timeZone","UTC"),null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].amount").value(2700000));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id IS NOT NULL",Integer.class,user)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?",Integer.class,user)).isEqualTo(1);
     }
 
     @Test
@@ -314,10 +422,15 @@ class MySqlIntegrationTests {
         call(token, get("/api/ledger/income").param("month", "2026-01").param("timeZone", "UTC"), null)
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(record))
             .andExpect(jsonPath("$[0].documentImported").value(true));
+        call(token, get("/api/documents/incomes/{id}", record), null).andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"id":"%s","date":"2026-01-15","amount":320000,"cat":"연금"}
+                """.formatted(record), JsonCompareMode.STRICT));
         assertThat(jdbc.queryForObject("SELECT amount FROM incomes WHERE id=? AND user_id=? AND income_type='FIXED'",
             Long.class, record, user)).isEqualTo(320000L);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports WHERE user_id=?", Integer.class, user)).isEqualTo(1);
         call(token, delete("/api/ledger/income/{id}", record), null).andExpect(status().isNoContent());
+        call(token, get("/api/documents/incomes/{id}", record), null).andExpect(status().isNotFound());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports WHERE user_id=?", Integer.class, user)).isZero();
     }
 
@@ -325,19 +438,27 @@ class MySqlIntegrationTests {
     void salaryDocumentUpdatesExistingMonthAndBlocksADifferentFileForThatMonthOnMySql() throws Exception {
         String token = login("mysqlsd");
         String ledger = "/api/ledger/income";
+        var current = YearMonth.now(ZoneOffset.UTC);
+        var documentMonth = current.minusMonths(1);
+        String received = documentMonth.atDay(23).toString();
         call(token, post(ledger).param("timeZone", "UTC"), """
-            {"cat":"월급","incomeType":"fixed","date":"2026-01-25","amount":2500000,"memo":"수령 확인"}
-            """).andExpect(status().isCreated());
+            {"cat":"월급","incomeType":"fixed","date":"%s","amount":2500000,"memo":"수령 확인"}
+            """.formatted(documentMonth.atDay(25))).andExpect(status().isCreated());
         call(token, get("/api/me/salary"), null).andExpect(status().isOk()).andExpect(jsonPath("$.startMonth").value(""));
-        String record = JsonPath.read(call(token, get(ledger).param("month", "2026-01").param("timeZone", "UTC"), null)
+        String record = JsonPath.read(call(token, get(ledger).param("month", documentMonth.toString()).param("timeZone", "UTC"), null)
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].documentImported").value(false))
             .andReturn().getResponse().getContentAsString(), "$[0].id");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlsd'", Long.class);
+        jdbc.update("""
+            INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month)
+            VALUES (?,2500000,'monthly',1,?)
+            """, user, current.toString());
         when(gemini.enabled()).thenReturn(true);
         when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
-            {"kind":"SALARY","amount":2800000,"receivedDate":"2026-01-23"}
-            """);
+            {"kind":"SALARY","amount":2800000,"receivedDate":"%s"}
+            """.formatted(received));
         String path = "/api/documents/incomes";
-        String body = "{\"cat\":\"월급\",\"amount\":2800000,\"receivedDate\":\"2026-01-23\"}";
+        String body = "{\"cat\":\"월급\",\"amount\":2800000,\"receivedDate\":\"%s\"}".formatted(received);
         for (byte sample : new byte[]{1, 2}) {
             var photo = new MockMultipartFile("file", "salary.png", "image/png", new byte[]{(byte)137,80,78,71,13,10,26,10,sample});
             String draft = JsonPath.read(mvc.perform(multipart(path + "/preview").file(photo).param("timeZone", "UTC")
@@ -347,12 +468,16 @@ class MySqlIntegrationTests {
             if (sample == 1) result.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(record));
             else result.andExpect(status().isConflict());
         }
-        call(token, get(ledger).param("month", "2026-01").param("timeZone", "UTC"), null)
+        call(token, get(ledger).param("month", documentMonth.toString()).param("timeZone", "UTC"), null)
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].date").value("2026-01-23")).andExpect(jsonPath("$[0].amount").value(2800000))
+            .andExpect(jsonPath("$[0].date").value(received)).andExpect(jsonPath("$[0].amount").value(2800000))
             .andExpect(jsonPath("$[0].memo").value("수령 확인")).andExpect(jsonPath("$[0].documentImported").value(true));
         call(token, get("/api/me/salary"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.monthlyAmount").value(2800000)).andExpect(jsonPath("$.paymentDay").value(23));
+        call(token, get(ledger).param("month", current.toString()).param("timeZone", "UTC"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].amount").value(2500000))
+            .andExpect(jsonPath("$[0].date").value(current.atDay(1).toString()));
     }
 
     @Test

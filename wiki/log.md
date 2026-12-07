@@ -1478,6 +1478,11 @@
 - GitHub Actions와 로컬에서 `BillMonthlyWriteTests`의 같은 다섯 실패를 확인했습니다. 정상 등록 테스트의 납부 기한이 `2026-12-05`로 고정되어 UTC 12월 6일에 과거 기한 검증으로 거절됐습니다. 정상 입력은 실행일의 UTC 날짜에서 계산하도록 바꿨고, 과거 기한 차단과 시간대 경계는 기존 고정 시계로 검사합니다. [실패한 Actions 작업](https://github.com/teammzip/project-ZIP/actions/runs/47590349121/job/145895014928) · [월별 등록 검증](topics/fixed-expenses.md#월별-등록수정-요청-dto)
 - 수정 후 로컬의 월별 고정 지출 테스트 28건이 통과했습니다. 백엔드 기본 검사 468건 중 467건이 통과했고, 외부 연결용 환경 설정이 필요한 OCR.space 테스트 1건은 건너뛰었습니다. [월별 등록 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [백엔드 검사 구성](../.github/workflows/test.yml)
 
+## [2026-12-06] record | 수입 문서 추가 이후 DTO와 조회 비용 검토
+
+- 로컬 `backend`의 `c258d8c`와 `origin/dev`의 `7bfda71`에서 앞선 성능 최적화 커밋 `cb331d1`이 포함된 것을 확인했습니다. 현행 회원 수정·커뮤니티 요청의 HTTP 타입과 사진 고지서의 내부 저장 경계를 대조했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)
+- 새 수입 문서 화면은 결과 한 건을 보여 줄 때 월별 고정 수입 목록을 사용하며, 서버 목록 요청에서 월급 동기화가 실행됩니다. 기존 월급 동기화·신고서 캐시·메모 전송·AI 대화 조회 후보도 현행 구현에서 확인했습니다. [최적화 후보](topics/application.md#dto와-별도로-검토할-최적화) · [확인 기준](topics/project-status.md#개선-우선순위-검토)
+
 ## [2026-12-06] record | 모바일 머리 · AI 입력줄 · 커뮤니티 동네 범위
 
 - 모바일 머리를 ☰ 왼쪽 · 로고 가운데 · 메모 · 알림 오른쪽으로 정리하고 프로필은 ☰ 메뉴 계정 칸으로 옮겼습니다. 세로 간격을 넓히고, AI 화면 입력줄이 하단 메뉴와 겹치던 것과 커뮤니티 동네 범위 단추가 납작하던 것을 고쳤습니다. [앱 구조](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
@@ -1488,6 +1493,11 @@
 - import 그래프(main.tsx + 테스트가 여는 파일)로 닿지 않는 파일, 다른 파일이 안 쓰는 내보내기, CSS 모듈에서 어느 TS 도 안 쓰는 클래스를 찾아 지웠습니다. 기능 README 2개는 위키(`project-status.md`)가 링크해서 남겼습니다.
 - 주석은 변경 이력(날짜 · "예전에는" · 시안 출처 · PR 번호)만 걷어 내고, 왜 그렇게 짰는지 설명하는 주석과 실제 사실(2026-07-01 광주 · 전남 통합 등) · 형식 예시는 남겼습니다. 이력은 git · CHANGELOG · 위키에 있습니다.
 - 검증: 프론트 `tsc` · oxlint(기존 경고 1) · 단위 322 · 빌드, 지운 CSS 클래스를 쓰는 코드가 없는지(정리 전후 같은 결과) 확인, 모의 모드 390 · 1440px 캡처.
+
+## [2026-12-06] record | dev 모바일 개선과 프론트 정리 병합
+
+- PR #205와 #206이 들어간 `3486252`를 `backend`에 병합했습니다. 모바일 상단과 AI 입력줄, 커뮤니티 동네 범위 단추의 수정과 미사용 프론트 코드 정리를 반영했습니다. 위키 작업 로그에 두 브랜치의 기록을 모두 보존했습니다. [PR #205](https://github.com/teammzip/project-ZIP/pull/205) · [PR #206](https://github.com/teammzip/project-ZIP/pull/206) · [앱 구조](topics/application.md)
+- GitHub의 `dev` 검사 5개와 병합 작업본의 프론트 단위 322건, 타입 검사·빌드·린트, 모의 API를 사용한 별도 Chromium 시나리오 22건, DB 정적 8건이 통과했습니다. [dev 검사 결과](https://github.com/teammzip/project-ZIP/actions/runs/47593931954)
 
 ## [2026-12-06] record | 백엔드 최적화 1단계 (경고 · 안 쓰는 코드 · 주석 이력)
 
@@ -1510,3 +1520,56 @@
 - 4줄 이상 같은 묶음과 여러 파일에 같은 줄을 찾아, 똑같이 동작하는 것만 공용 도우미로 모았습니다: `common/Jwts`(`userId` · `sessionId`), `Sql.instant`, `common/Zones.KOREA`, `common/Text`(제어 문자 · 줄바꿈 · 탭 뺀 제어 문자 — 두 종류를 따로 둠), `common/Ids`(ID 패턴 · `parse` · `notFound`), `auth/Nicknames.require`(앞뒤 공백 제거 · 이모지 한 글자 · 2~12자, 같은 오류 문구).
 - 남은 반복(`@JsonInclude` · `@JsonCreator` · 필드 선언 · 요청 DTO의 `OMITTED`)은 자바 선언 형식이라 그대로 뒀습니다.
 - 검증: `-Xlint:all` 경고 0 · 안 쓰는 import 0, 백엔드 H2 테스트, CI `mysql`.
+
+## [2026-12-06] record | 회원 정보 수정 요청 DTO 적용
+
+- `PATCH /api/auth/me`에 요청 DTO를 적용했습니다. 프로필 필드의 생략과 명시적 `null`을 구분하고 주소·첫 동의의 기존 검증을 재사용합니다. 프로필 편집·주소 변경·소셜 첫 동의의 입력 조합을 OpenAPI와 프론트 타입에 표현했습니다. [요청 규칙](topics/application.md#회원-정보-수정-요청-dto) · [프론트 API](../frontend/API.md#1-인증--내-정보-)
+- 관련 백엔드 통합 테스트 63건과 프론트 테스트 322건이 통과했습니다. 백엔드 기본 검사 470건 중 469건이 통과했고 외부 OCR 테스트 1건은 건너뛰었습니다. 프론트 타입은 세 요청 형태를 받고 섞인 필드나 누락된 필수 동의를 거절했습니다. OpenAPI의 세 스키마 참조와 Second Brain 문서 누락 여부도 확인했습니다. [구현·검증 현황](topics/project-status.md#개선-우선순위-검토)
+
+## [2026-12-06] record | 고정 수입의 월별 거래와 반복 설정 재점검
+
+- `c35f50d`와 로컬 작업 트리에서 설문·수입 정보의 반복 설정, 가계부 직접 입력의 수령 월 범위, 문서 확정의 기존 거래 갱신과 반복 설정 변경을 대조했습니다. 문서 확정 전에 기존 설정의 지난 월을 동기화하지 않으면 미등록 월이 남을 수 있는 경로를 확인했습니다. 현 점검은 코드와 기존 검증 기록을 조회했으며 해당 순서를 실제 DB에서 재현하는 검증은 남아 있습니다. [문서 등록과 반복 설정](topics/fixed-expenses.md#고정-수입-문서-가져오기) · [월별 직접 입력](topics/fixed-expenses.md#가계부의-월별-직접-입력)
+
+## [2026-12-06] record | 고정 수입·수입 합계 조회의 월급 동기화 축소
+
+- 두 조회에서 요청 시간대의 오늘을 공유하고, 수령일이 지난 누락 월이 있을 때만 회원 행을 잠근 뒤 새 트랜잭션에서 재확인합니다. 최신 월급 문서에서 반복 설정을 바꿀 때는 지난달까지 누락분을 기존 금액으로 기록하고, 문서 확정이 실패하면 함께 롤백합니다. [목록·합계](topics/ledger-memos.md#고정-수입-목록합계의-월급-동기화) · [문서 확정](topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- MySQL 동시 조회의 잠금 생략과 한 건 등록, H2의 날짜 경계와 누락 월·삭제 기록·실패 후 재시도, 프론트 수입 캐시를 검증했습니다. [실행 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-06] record | 화면 오류 로그의 React useContext 예외 확인
+
+- `RouteErrorPage.tsx:17`은 라우터가 잡은 예외를 콘솔에 남깁니다. 설치된 React에서 렌더링 밖에 `useContext`를 호출해 같은 오류 문구를 재현했습니다. 로컬의 React와 React DOM은 모두 `19.3.1`이고 Vite의 React Router와 React DOM 번들은 같은 React 청크를 참조합니다. 오류 화면 테스트 4건이 통과했습니다. 브라우저 재현은 테스트 서버가 포트 바인딩에 실패해 완료하지 못했으며, 실제 호출부는 오류 당시 URL과 전체 스택에서 확인해야 합니다. [화면 오류 확인](topics/application.md#화면-접근과-공통-모달) · [오류 화면 테스트](../frontend/tests/route-error.test.mjs)
+
+## [2026-12-06] record | Vite 의존성 504와 AppLayout 로딩 실패
+
+- 추가 콘솔 로그에서 `CalendarBoard`의 Zustand 요청에 `504 Outdated Optimize Dep`가 발생한 뒤 `AppLayout`의 동적 로딩이 실패했습니다. 별도 캐시를 사용하는 Vite에서 첫 검색이 `zustand/react/shallow`를 찾았고, `AppLayout` 변환과 현재 버전의 Zustand 로딩이 성공했습니다. 신고에 나온 이전 버전 요청은 `ERR_OUTDATED_OPTIMIZED_DEP`로 거절됐습니다. 실행 중인 브라우저 세션의 복구는 확인하지 못했습니다. [화면 오류와 개발 서버 복구](topics/application.md#화면-접근과-공통-모달)
+
+## [2026-12-06] record | 미사용 경로와 기술 도입 후보 점검
+
+- `c35f50d`의 로컬 작업 트리에서 탭 변형의 호출처, 생활 설정 API와 홈 꿀팁 필드의 화면 사용 여부를 확인했습니다. 사진 뷰어와 위치 조회 공통화, OpenAPI 타입 생성, 스테이징 실행 구성은 도입 후보로 기록했습니다. 프로젝트 외부의 API 호출 여부와 운영 환경은 확인하지 않았습니다. [사용처 재확인](topics/application.md#2026-12-06-사용처-재확인) · [도입 후보](topics/application.md#공통화와-기술-도입-후보)
+- 사용자 요청으로 OCR.space를 Azure로 바꿀 계획을 기록했습니다. 현재 수기 신고서의 OCR.space 호출과 고지서·수입 증빙의 Gemini 호출을 대조했습니다. [전환 범위와 검증 항목](topics/service-integrations.md#수기-신고서-azure-전환-계획)
+
+## [2026-12-06] record | 월급 문서 확정 시 기존 수령일이 된 월 보존
+
+- 최신 월급 문서를 확정할 때 기존 설정의 누락 기록을 채우는 기준을 지난달 말에서 요청 시간대의 오늘로 바꿨습니다. 문서의 수령 월은 확정값을 저장하고, 나머지 달은 기존 수령일이 도래했는지에 따라 기존 금액 또는 새 설정을 적용합니다. [문서 월급 확정](topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- 변경 전에는 기존 수령일이 오늘인 경우 이번 달 누락 기록이 보충되지 않는 것을 H2에서 재현했습니다. 변경 후 기존 수령일 당일과 그 전, 삭제한 달 보존, 문서 연결 실패 시 롤백과 재시도를 포함한 관련 H2 55건이 통과했습니다. 격리 MySQL 8.0.46 테스트 24건에서 지난달 거래의 문서 갱신과 이번 달 기존 금액 보존, 같은 월 중복 차단을 확인했습니다. [H2 회귀 테스트](../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java#L148) · [MySQL 회귀 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L410)
+
+## [2026-12-06] record | 수입 문서 등록 결과 단건 조회
+
+- 문서 확정과 이미 등록한 파일의 결과 화면을 수입 ID 단건 조회로 전환했습니다. 거래 수정 뒤에는 현재 수령 월로 가계부를 열고, 문서와 연결된 거래를 수정하거나 삭제하면 해당 ID 캐시를 갱신합니다. [수입 문서 결과](topics/fixed-expenses.md#고정-수입-문서-가져오기) · [수입 캐시](topics/ledger-memos.md#수입-변경-후-캐시-갱신)
+- H2 66건, 격리 MySQL 24건, 프론트 324건과 OpenAPI·위키 동기화 검사를 확인했습니다. [검증 결과](topics/project-status.md#검증된-부분)
+
+## [2026-12-07] record | 수입 정보 저장과 고정 지출 조회의 토큰 만료 처리
+
+- 월급 설정 저장 `PUT /api/me/salary`와 월별 고정 지출 조회 `GET /api/bills/monthly`는 별도 요청입니다. 기존 프론트가 만료된 액세스 토큰을 먼저 보낸 뒤 401에서 갱신하는 동작을 재현했습니다. 공통 HTTP 클라이언트는 만료까지 5초 이하인 토큰을 요청 전에 갱신하고 같은 세션의 대기 요청을 합칩니다. 서버 Bearer 401에서의 1회 재시도와 로그인 변경 시 이전 요청 전송 차단을 유지합니다. [인증과 토큰 재발급](topics/application.md#인증과-토큰-재발급) · [재발급 회귀 테스트](../frontend/tests/auth-refresh.test.mjs)
+- 프론트 테스트 326건과 빌드·린트가 통과했습니다. 별도 WebKit과 일회용 MySQL 8.0.46에서 검증 계정의 액세스 토큰을 수입 정보 저장 전과 가계부 이동 전에 각각 만료시켰습니다. 두 번의 재발급, 월급 저장, 월별 고정 지출 조회가 모두 200이었고 보호 요청의 401은 없었습니다. 서울 시간대의 가계부 화면과 서버 목록에서 해당 월 월급이 270만 원 한 건으로 반영됐습니다.
+
+## [2026-12-07] record | 보안 아키텍처 분류와 dev 백엔드 최적화 병합
+
+- 로컬 코드와 설정에서 보호 API의 JWT·세션 검사, 관리자 권한, 회원별 데이터 조건과 업로드 공개 경계를 확인했습니다. [요청과 파일 접근 경계](topics/application.md#요청과-파일-접근-경계) · [팀 스테이징 검증](topics/staging-rehearsal.md)
+- PR #207이 들어간 `8846a6e`를 `backend`에 병합했습니다. 회원 정보 DTO와 월급 상태·재등록은 dev의 JWT 도우미와 함께 적용했고, 닉네임 공용 검증 및 양쪽 CHANGELOG·위키 기록을 보존했습니다. [PR #207](https://github.com/teammzip/project-ZIP/pull/207) · [CHANGELOG](../CHANGELOG.md)
+- 병합 시점 작업본은 H2 478건(외부 OCR 1건 건너뜀), 격리 MySQL 25건, 프론트 327건, 타입 검사·빌드·린트 및 DB 정적 8건을 통과했습니다. GitHub dev 검증도 5개 작업이 통과했습니다. [자동 검증 결과](https://github.com/teammzip/project-ZIP/actions/runs/47596812650)
+
+## [2026-12-07] record | PR #208 수입 문서 브라우저 테스트 복구
+
+- `04913d4`의 [PR #208 프론트엔드 검사](https://github.com/teammzip/project-ZIP/actions/runs/47753205960/job/146410575104)는 브라우저 단계에서 수입 문서 시나리오 4건이 실패했습니다. 모의 서버에 등록 결과의 단건 조회가 없어 `404`를 돌려주는 동작을 로컬에서 재현했습니다. [수입 문서 단건 조회](topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- 모의 서버가 실제 API 명세의 단건 응답으로 테스트에서 저장한 수입 거래를 반환하도록 보완했습니다. 별도 헤드리스 Chromium과 모의 API에서 실패한 4건을 포함해 Playwright 22건이 통과했습니다. 프론트 Node 테스트 327건과 린트·타입 검사·빌드도 통과했습니다. [브라우저 테스트](../frontend/e2e/income-document.spec.ts) · [변경 기록](../CHANGELOG.md#프론트엔드)

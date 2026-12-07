@@ -24,6 +24,14 @@ export function ledgerIncomeOptions(owner: string | undefined, sessionKey: strin
   })
 }
 
+export function incomeDocumentReceiptKey(owner: string | undefined, sessionKey: string | null, id: string) {
+  return ['ledger', owner, sessionKey, 'income-document', id] as const
+}
+
+export function invalidateIncomeDocumentReceipt(client: QueryClient, owner: string | undefined, sessionKey: string | null, id: string) {
+  return client.invalidateQueries({ queryKey: incomeDocumentReceiptKey(owner, sessionKey, id), exact: true })
+}
+
 /** 월별 수입 합계 (서버). 홈 월별 수입 그래프와 내 정보 "이번 달 수입·지출" 카드가 같은 키로 캐시를 나눠 써요 */
 export function incomeSummaryOptions(owner: string | undefined, sessionKey: string | null, timeZone: string, currentMonth: string, ready: boolean) {
   return queryOptions<Record<string, number>>({

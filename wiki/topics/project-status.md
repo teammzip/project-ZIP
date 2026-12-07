@@ -79,7 +79,9 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능에-적용할-계획), [마이그레이션 이력 관리](database.md#마이그레이션-정합성-점검), [프론트 조회 캐시](application.md#서버-데이터와-브라우저-저장), [백엔드 조회·동기화 비용](application.md#dto와-별도로-검토할-최적화)을 참고합니다.
 
-2026-12-05 로컬 `backend`의 `c97a2f4`와 미커밋 작업을 다시 대조해 [남은 DTO 적용 후보](application.md#후속-dto-후보)와 [조회·전송 최적화 후보](application.md#dto와-별도로-검토할-최적화)를 갱신했습니다. 우선 비교할 지표는 고정 수입·수입 합계의 월급 동기화 조회·잠금 횟수, 메모 편집 시 전송 필드, 수기 신고서 저장 후 재조회한 월입니다. 이 검토는 코드 경로 확인입니다.
+2026-12-06 로컬 `backend`의 `c258d8c`와 `origin/dev`의 `7bfda71`을 대조했습니다. 기타 수입·일정 목록·일정 알림·메모 조건부 조회 성능 변경 `cb331d1`은 두 참조에 포함됩니다. [남은 DTO 적용 후보](application.md#후속-dto-후보)와 [조회·전송 최적화 후보](application.md#dto와-별도로-검토할-최적화)는 현행 코드에서 확인했습니다. 우선 비교할 지표는 월급 동기화 잠금과 조회 횟수, 수입 문서 결과의 조회 건수, 수기 신고서 저장 후 재조회한 월, 메모 편집 요청 크기입니다. 운영 응답 시간은 측정하지 않았습니다.
+
+2026-12-06 [회원 정보 수정 요청 DTO](application.md#회원-정보-수정-요청-dto)를 적용했습니다. 인증·개인 정보·첫 주거 설문·동네 통합 테스트 63건에서 기존 JSON 오류 응답, 다른 회원 사진 연결 시 롤백, 사진·주소 필드의 생략과 `null`, 첫 동의 1회 제한을 확인했습니다. 백엔드 기본 검사 470건 중 469건이 통과했고 외부 연결이 필요한 OCR.space 테스트 1건은 건너뛰었습니다. 프론트 테스트 322건, 타입 검사·린트, OpenAPI 참조 및 Second Brain 문서 검사를 통과했습니다. [인증 통합 테스트](../../backend/src/test/java/com/zip/backend/AuthIntegrationTests.java) · [동의·주소 통합 테스트](../../backend/src/test/java/com/zip/backend/ConsentAndProfileTests.java)
 
 ### 백엔드 운영 감시 적용 순서
 
@@ -128,6 +130,10 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 2026-12-04 `backend`의 `1157ade` 기준 작업에서 최근 12개월 수입 합계를 DB 집계로 전환했습니다. 변경 전후 가계부·월급 H2 테스트 35개가 통과했습니다. 변경 후 H2 전체 423개 중 422개가 통과했고 기존 실서비스 OCR 테스트 1개는 건너뛰었습니다. MySQL 8.0.46 통합 테스트 13개와 관련 프론트 테스트 17개도 통과했습니다. 연말·시간대 경계, 다른 회원과 기간 밖 기록 제외, 빈 달, 자동 월급의 수령일·삭제·중복 방지, 32비트 범위를 넘는 합계를 확인했습니다. [수입 합계](ledger-memos.md#최근-12개월-수입-합계) · [H2 연말 검증](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L162) · [MySQL API 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L78) · [로컬 실행 계획](database.md#가계부-수입-합계의-쿼리)
 
 2026-12-05 [기타 수입 조회의 월급 동기화 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)을 검증했습니다. 변경 전에는 기타 수입을 조회하면 수령일이 지난 월급이 생성됐고, 변경 후에는 기타 수입의 JSON은 같고 월급 기록 생성은 고정 수입 조회 시 수행됐습니다. 반복 조회의 월급 중복 방지와 수입 합계 반영을 확인했습니다. 관련 H2 테스트 43개, 격리 MySQL 8.0.46 통합 테스트 14개, 프론트 테스트 20개가 통과했습니다. [월급 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L112) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [프론트 수입 캐시 검증](../../frontend/tests/ledger.test.mjs)
+
+2026-12-06 `c35f50d` 기준 작업에서 [고정 수입 목록·합계의 월급 동기화](ledger-memos.md#고정-수입-목록합계의-월급-동기화)를 줄였습니다. MySQL 8.0.46에서 다른 트랜잭션이 회원 행을 잠근 상태로 처리된 월의 두 조회가 완료되고, 누락 월을 동시에 읽어도 수입과 연결 행이 한 건씩 생성되는 것을 확인했습니다. H2에서 이전 직접 입력·삭제 기록, 말일·시간대·연말 기준, 자동 등록과 문서 확정의 실패 후 롤백과 재시도를 확인했습니다. H2 64개, 격리 MySQL 24개, 관련 프론트 27개가 통과했습니다. 운영 응답 시간은 측정하지 않았습니다. [MySQL 잠금 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L224) · [월급 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L291) · [문서 확정 검증](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java#L138)
+
+2026-12-06 `c35f50d` 기준 작업에서 [수입 문서 결과](fixed-expenses.md#고정-수입-문서-가져오기)를 수입 ID로 조회하도록 바꿨습니다. 본인의 문서 연결 거래, 월급 표시 이름, 수령일·금액·분류 수정과 월 이동, 일반 수입·타 회원·삭제된 거래의 `404`, 조회 중 월급 자동 등록 생략을 확인했습니다. 관련 H2 66건, 격리 MySQL 8.0.46 24건, 프론트 전체 324건과 타입 검사·변경 파일 린트가 통과했습니다. [서버 통합 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [프론트 요청과 캐시 테스트](../../frontend/tests/ledger.test.mjs)
 
 2026-12-04 `backend`의 `1157ade` 기준 작업에서 수입 저장·삭제 후 갱신을 좁혔습니다. 실제 TanStack Query 캐시와 가계부 저장·삭제 핸들러를 연결해 이전·새 월, 시간대, 최근 12개월 경계, 회원·세션·수입 유형 분리, 실패 시 갱신 방지를 검사했습니다. 첫 월급 등록과 삭제가 월급 설정을 갱신하는 범위도 확인했습니다. 프론트 전체 테스트 292개와 타입 검사·운영 빌드가 통과했습니다. [수입 변경 후 캐시 갱신](ledger-memos.md#수입-변경-후-캐시-갱신) · [가계부 캐시 검증](../../frontend/tests/ledger.test.mjs)
 

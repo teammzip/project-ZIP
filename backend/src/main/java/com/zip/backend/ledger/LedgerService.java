@@ -61,7 +61,7 @@ public class LedgerService {
         if (selected.isAfter(YearMonth.from(now))) throw bad("미래 월은 조회할 수 없어요.");
         String selectedIncomeType = in ? type(incomeType) : null;
         boolean fixed = "FIXED".equals(selectedIncomeType);
-        if (fixed) salary.sync(userId, timeZone);
+        if (fixed) salary.syncForRead(userId, now);
         var through = selected.atEndOfMonth().isAfter(now) ? now : selected.atEndOfMonth();
         var args = new ArrayList<Object>(List.of(kind, userId, java.sql.Date.valueOf(selected.atDay(1)), java.sql.Date.valueOf(through)));
         if (in) args.add(selectedIncomeType);
@@ -97,6 +97,24 @@ public class LedgerService {
                 salaryCategory, rs.getBoolean("salary_managed"), rs.getBoolean("document_imported"), memoId,
                 memoId == null ? null : Objects.toString(rs.getString("memo_title"), ""));
         }, args.toArray());
+    }
+
+    public record IncomeDocumentReceipt(String id, long amount, String date, String cat) {}
+
+    public IncomeDocumentReceipt incomeDocumentReceipt(long user, long id) {
+        return jdbc.query("""
+            SELECT i.id, i.amount, i.income_date, c.name, s.ledger_category_settings
+            FROM income_document_imports d
+            JOIN incomes i ON i.id=d.income_id AND i.user_id=d.user_id
+            JOIN ledger_categories c ON c.id=i.category_id
+            LEFT JOIN user_settings s ON s.user_id=i.user_id AND c.name='월급'
+            WHERE d.income_id=? AND d.user_id=? AND i.income_type='FIXED'
+            """, (rs, row) -> {
+            String category = rs.getString("name");
+            if (category.equals("월급")) category = categories.salaryLabelFromSettings(rs.getString("ledger_category_settings"));
+            return new IncomeDocumentReceipt(rs.getString("id"), rs.getLong("amount"),
+                rs.getObject("income_date", LocalDate.class).toString(), category);
+        }, id, user).stream().findFirst().orElseThrow(() -> new ApiException(404, "등록한 수입 내역을 찾을 수 없어요."));
     }
 
     @Transactional
@@ -246,7 +264,7 @@ public class LedgerService {
     public Map<String, Long> summary(long user, String timeZone) {
         var now = today(timeZone);
         var from = YearMonth.from(now).minusMonths(11).atDay(1);
-        salary.sync(user, timeZone);
+        salary.syncForRead(user, now);
         Map<String, Long> result = new LinkedHashMap<>();
         jdbc.query("""
             SELECT EXTRACT(YEAR FROM income_date) AS income_year,

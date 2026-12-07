@@ -6,7 +6,7 @@ import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
 import { saveLedger, deleteLedger, type LedgerKind, type LedgerRow } from '../ledgerApi'
-import { invalidateLedgerIncomeMonths, invalidateLedgerSpendMonths, ledgerIncomeOptions, ledgerSpendOptions } from '../ledgerQueries'
+import { invalidateIncomeDocumentReceipt, invalidateLedgerIncomeMonths, invalidateLedgerSpendMonths, ledgerIncomeOptions, ledgerSpendOptions } from '../ledgerQueries'
 import type { IncomeType } from '../types'
 import { useLedgerMonth } from '../ledgerMonth'
 import { useLedgerSheet } from '../useLedgerSheet'
@@ -23,6 +23,7 @@ import common from '@/styles/common.module.css'
 import styles from './life.module.css'
 import ledger from './ledger.module.css'
 import { returnedMemoDraft, openLedgerMemo, clearMemoDraft, discardMemoDraft, rememberLedgerValues } from '../ledgerMemoNavigation'
+import { SalaryMonthNotice } from './SalaryMonthNotice'
 
 const incomeSettingsPath = '/my/settings?section=income'
 
@@ -72,7 +73,10 @@ function AccountMoneyLog({ kind, incomeType, recordRequest }: { kind: LedgerKind
     analysis={<>
       <LedgerPanelHead title="카테고리 분석" sub={`${Number(month.slice(5))}월 ${title}`}
         action={signedIn && kind === 'income' && incomeType === 'fixed' ? <Link to={incomeSettingsPath} className={common.link}>월·연 수입 설정</Link> : undefined} />
-      {state ?? <CategoryBreakdown label={`${title} 카테고리 비중`} items={groups} count={rows.length} />}
+      {state ?? <>
+        {fixedIncome && !rows.some((row) => row.salaryCategory || row.salaryManaged) && <SalaryMonthNotice month={month} timeZone={timeZone} onRetry={() => void query.refetch()} />}
+        <CategoryBreakdown label={`${title} 카테고리 비중`} items={groups} count={rows.length} />
+      </>}
     </>}
     formTitle={formTitle}
     form={<>
@@ -143,7 +147,10 @@ function LedgerForm({ kind, incomeType, timeZone, month, row, onDone }: { kind: 
       else await saveLedger(kind, timeZone, body, row?.id)
       clearMemoDraft(resume)
       if (kind === 'spend') await invalidateLedgerSpendMonths(client, owner, sessionKey, date, row?.date ?? date)
-      else await invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, date, row?.date ?? date)
+      else await Promise.all([
+        invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, date, row?.date ?? date),
+        row?.documentImported && invalidateIncomeDocumentReceipt(client, owner, sessionKey, row.id),
+      ])
       showLedgerToast(`${selectedCat} ${won(Number(amount))} ${row ? '수정했어요' : '기록했어요'}`)
       onDone(date)
     } catch (cause) {
@@ -182,7 +189,10 @@ function DeleteRecord({ kind, incomeType, row, salaryRow }: { kind: LedgerKind; 
     try {
       await deleteLedger(kind, row.id)
       if (kind === 'spend') await invalidateLedgerSpendMonths(client, owner, sessionKey, row.date)
-      else await invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, row.date)
+      else await Promise.all([
+        invalidateLedgerIncomeMonths(client, owner, sessionKey, incomeType, row.date),
+        row.documentImported && invalidateIncomeDocumentReceipt(client, owner, sessionKey, row.id),
+      ])
       showLedgerToast(`${row.cat} 기록을 삭제했어요`)
     }
     catch (cause) {

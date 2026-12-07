@@ -73,6 +73,9 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
         saved = request.postDataJSON()
         return route.fulfill({ json: { id: '88', month: saved?.receivedDate.slice(0, 7) } })
       }
+      if (request.method() === 'GET' && url.pathname === `${documents}/88` && saved && !ledger) {
+        return route.fulfill({ json: { id: '88', cat: saved.cat, amount: saved.amount, date: saved.receivedDate } })
+      }
       return route.fulfill({ status: 404, json: {} })
     })
     const budget = '/my/budget/income'

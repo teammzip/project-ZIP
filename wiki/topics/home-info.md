@@ -92,7 +92,7 @@
 
 다른 기기에서 바꾼 알림 받기 설정은 앱을 열 때 내 집 정보 응답의 `settings.notiOn`에서 복원합니다. 내 집 정보 저장과 알림 전용 저장은 서버의 같은 회원 잠금을 사용하며, 내 집 정보 저장은 그 잠금 안에서 읽은 `noti_on` 값을 유지합니다. [내 집 정보 반영](../../frontend/src/features/life/homeApi.ts) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
-회원 주소 `users.address`와 내 집 상세주소는 별도로 저장합니다. ‘내 집 정보’ 화면의 상세주소는 계약 정보와 함께 `PUT /api/me/home-info`의 `homeAddress`로 전달합니다. 배출표는 내 집 주소로 시·군·구를 찾지 못하면 회원 주소를 확인합니다. [회원 주소 변경 API](../../frontend/API.md#회원-주소-변경) · [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [배출표 조회](trash-schedules.md)
+회원 주소 `users.address`와 내 집 상세주소는 별도로 저장합니다. 회원 주소 변경은 `PATCH /api/auth/me`의 `address`로, ‘내 집 정보’ 화면의 상세주소는 계약 정보와 함께 `PUT /api/me/home-info`의 `homeAddress`로 전달합니다. 배출표는 내 집 주소로 시·군·구를 찾지 못하면 회원 주소를 확인합니다. [회원 주소 변경 DTO](application.md#회원-정보-수정-요청-dto) · [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [배출표 조회](trash-schedules.md)
 
 2026-12-03부터 내 집 주소 칸 아래에 주소가 비어 있거나 지역을 찾지 못하면 회원 주소로 다시 찾는다고 안내합니다. [내 집 주소 입력](../../frontend/src/features/life/components/MyInfo.tsx#L264) · [배출표 응답 DTO](trash-schedules.md#배출표-응답-dto)
 

@@ -45,6 +45,7 @@ export type IncomePreview = {
 }
 type IncomeConfirmation = { cat: string; amount: number; receivedDate: string }
 export type RegisteredIncome = { id: string; month: string }
+export type IncomeDocumentReceipt = { id: string; amount: number; date: string; cat: string }
 
 export async function readIncomeDocument(file: File, timeZone: string) {
   const photo = ['image/jpeg', 'image/png'].includes(file.type)
@@ -63,6 +64,10 @@ export async function readIncomeDocument(file: File, timeZone: string) {
 
 export async function registerIncomeDocument(draftId: string, input: IncomeConfirmation) {
   return (await apiClient.post<RegisteredIncome>(`/documents/incomes/${draftId}/register`, input)).data
+}
+
+export async function getIncomeDocumentReceipt(id: string, signal?: AbortSignal) {
+  return (await apiClient.get<IncomeDocumentReceipt>(`/documents/incomes/${encodeURIComponent(id)}`, { signal })).data
 }
 
 export async function readReportPhoto(photo: File) {

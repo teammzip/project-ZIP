@@ -251,16 +251,16 @@ public class AuthRepository {
         var stored = jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM user_profiles p " + PROFILE_AVATAR_JOIN
             + " WHERE p.user_id = ?", this::profile, userId).stream().findFirst();
         var previous = stored.orElse(new Profile("", null, null, null, null));
-        String fileId = patch.has("avatarFileId") ? patch.value("avatarFileId") : previous.avatarFileId();
+        String fileId = patch.avatarFileId() == null ? previous.avatarFileId() : patch.avatarFileId().value();
         if (fileId != null && jdbc.queryForList("""
             SELECT id FROM uploaded_files WHERE id = ? AND user_id = ? AND deleted_at IS NULL
             AND mime_type IN ('image/jpeg', 'image/png') FOR UPDATE
             """, Long.class, Long.parseLong(fileId), userId).isEmpty()) {
             throw new com.zip.backend.common.ApiException(404, "사용할 수 있는 본인 사진 파일이 없어요.");
         }
-        String bio = patch.has("bio") ? patch.value("bio") : previous.bio();
-        String emoji = patch.has("avatarEmoji") ? patch.value("avatarEmoji") : previous.avatarEmoji();
-        String color = patch.has("avatarColor") ? patch.value("avatarColor") : previous.avatarColor();
+        String bio = patch.bio() == null ? previous.bio() : patch.bio();
+        String emoji = patch.avatarEmoji() == null ? previous.avatarEmoji() : patch.avatarEmoji().value();
+        String color = patch.avatarColor() == null ? previous.avatarColor() : patch.avatarColor().value();
         if (stored.isEmpty()) {
             jdbc.update("INSERT INTO user_profiles (user_id, bio, avatar_file_id, avatar_emoji, avatar_color) VALUES (?, ?, ?, ?, ?)",
                 userId, bio, fileId, emoji, color);

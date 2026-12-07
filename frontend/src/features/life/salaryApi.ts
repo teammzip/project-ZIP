@@ -8,3 +8,16 @@ export async function getSalary(signal?: AbortSignal) {
 export async function saveSalary(input: SalaryInput, timeZone: string) {
   return (await apiClient.put<SalarySettings>('/me/salary', input, { params: { timeZone } })).data
 }
+
+export type SalaryMonth = {
+  month: string
+  status: 'registered' | 'unconfigured' | 'stopped' | 'not-started' | 'not-due' | 'deleted' | 'missing'
+  paymentDate: string | null
+  amount: number
+}
+export async function getSalaryMonth(month: string, timeZone: string, signal?: AbortSignal) {
+  return (await apiClient.get<SalaryMonth>(`/me/salary/months/${month}`, { params: { timeZone }, signal })).data
+}
+export async function restoreSalaryMonth(month: string, timeZone: string) {
+  return (await apiClient.post<SalaryMonth>(`/me/salary/months/${month}/restore`, undefined, { params: { timeZone } })).data
+}

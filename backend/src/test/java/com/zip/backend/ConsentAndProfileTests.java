@@ -166,6 +166,37 @@ class ConsentAndProfileTests {
             .andExpect(jsonPath("$.address").value("서울 서대문구")).andExpect(jsonPath("$.nickname").value("새닉네임"));
     }
 
+    @Test void firstConsentAcceptsNicknameAndNullAddressAndLaterNullsPreserveAddress() throws Exception {
+        String token = socialToken();
+        updateMe(token, CONSENT.formatted("2026-10-18").replace(
+            "\"address\":\"서울 마포구 합정동\"", "\"address\":null,\"nickname\":\"처음별명\""))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("처음별명"))
+            .andExpect(jsonPath("$.address").value(""));
+        updateMe(token, "{\"address\":\"서울 마포구 합정동\",\"termsVersion\":null}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.address").value("서울 마포구 합정동"));
+        updateMe(token, "{\"nickname\":\"바꾼별명\",\"address\":null,\"agreeTerms\":null}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("바꾼별명"))
+            .andExpect(jsonPath("$.address").value("서울 마포구 합정동"));
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM user_term_agreements", Integer.class));
+    }
+
+    @Test void wrongJsonShapeOrMixedFieldsReturnsTheExistingErrors() throws Exception {
+        String token = socialToken();
+        for (String body : java.util.List.of("null", "[]", "\"문자열\"", "{")) {
+            updateMe(token, body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("요청 JSON 형식을 확인해 주세요."));
+        }
+        updateMe(token, "{\"address\":\"서울 마포구\",\"bio\":null}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("알 수 없는 항목이 있어요."));
+        updateMe(token, "{\"agreeTerms\":\"true\"}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("agreeTerms는 true/false여야 해요."));
+        updateMe(token, "{\"bio\":12}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("bio는 문자열이어야 해요."));
+        assertNull(jdbc.queryForObject("SELECT address FROM users", String.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM user_term_agreements", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM user_profiles", Integer.class));
+    }
+
     @Test void addressSetsRegionFromItsDistrictAndResetsVerificationWhenItChanges() throws Exception {
         String token = socialToken();
         updateMe(token, CONSENT.formatted("2026-10-18")).andExpect(status().isOk())
