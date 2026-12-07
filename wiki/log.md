@@ -1568,3 +1568,8 @@
 - 로컬 코드와 설정에서 보호 API의 JWT·세션 검사, 관리자 권한, 회원별 데이터 조건과 업로드 공개 경계를 확인했습니다. [요청과 파일 접근 경계](topics/application.md#요청과-파일-접근-경계) · [팀 스테이징 검증](topics/staging-rehearsal.md)
 - PR #207이 들어간 `8846a6e`를 `backend`에 병합했습니다. 회원 정보 DTO와 월급 상태·재등록은 dev의 JWT 도우미와 함께 적용했고, 닉네임 공용 검증 및 양쪽 CHANGELOG·위키 기록을 보존했습니다. [PR #207](https://github.com/teammzip/project-ZIP/pull/207) · [CHANGELOG](../CHANGELOG.md)
 - 병합 시점 작업본은 H2 478건(외부 OCR 1건 건너뜀), 격리 MySQL 25건, 프론트 327건, 타입 검사·빌드·린트 및 DB 정적 8건을 통과했습니다. GitHub dev 검증도 5개 작업이 통과했습니다. [자동 검증 결과](https://github.com/teammzip/project-ZIP/actions/runs/47596812650)
+
+## [2026-12-07] record | PR #208 수입 문서 브라우저 테스트 복구
+
+- `04913d4`의 [PR #208 프론트엔드 검사](https://github.com/teammzip/project-ZIP/actions/runs/47753205960/job/146410575104)는 브라우저 단계에서 수입 문서 시나리오 4건이 실패했습니다. 모의 서버에 등록 결과의 단건 조회가 없어 `404`를 돌려주는 동작을 로컬에서 재현했습니다. [수입 문서 단건 조회](topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- 모의 서버가 실제 API 명세의 단건 응답으로 테스트에서 저장한 수입 거래를 반환하도록 보완했습니다. 별도 헤드리스 Chromium과 모의 API에서 실패한 4건을 포함해 Playwright 22건이 통과했습니다. 프론트 Node 테스트 327건과 린트·타입 검사·빌드도 통과했습니다. [브라우저 테스트](../frontend/e2e/income-document.spec.ts) · [변경 기록](../CHANGELOG.md#프론트엔드)

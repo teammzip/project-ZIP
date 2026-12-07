@@ -134,6 +134,8 @@ AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다.
 
 AI와 수입 정보는 문서 확정 직후와 이미 등록한 파일을 다시 선택했을 때 수입 ID로 현재 거래 한 건의 분류·금액·수령일을 읽습니다. 이 조회는 월급 자동 등록을 실행하지 않습니다. **등록 내역 보기**는 최종 수령 월에서 해당 거래를 강조합니다. 수령일을 다른 달로 옮긴 경우에도 새 월을 엽니다. 삭제된 거래는 찾을 수 없다는 안내를 표시하고, 일시적으로 조회에 실패하면 다시 시도할 수 있습니다. 첫 설문에서 이미 등록한 파일을 선택한 경우 파일을 바꾸거나 문서 없이 계속할 수 있습니다. 재선택은 새 초안이나 수입 기록을 만들지 않고 Gemini도 호출하지 않습니다. [공통 문서 확인 화면](../../frontend/src/features/documents/IncomeDocumentImport.tsx) · [단건 조회 API](../../frontend/API.md#고정-수입-문서-가져오기)
 
+브라우저 테스트는 `GET /api/documents/incomes/{id}`의 모의 응답으로 등록된 거래의 분류·금액·수령일을 표시하고 해당 가계부 행으로 이동하는지 확인합니다. 새 문서의 등록과 이미 등록한 파일의 재선택에 같은 단건 조회 경로를 사용합니다. [브라우저 테스트](../../frontend/e2e/income-document.spec.ts) · [API 명세](../../backend/openapi.yaml)
+
 AI 수입 메뉴의 **문서 등록 내역 보기**와 가계부 고정 수입의 **문서 등록만 보기**에서 조회 월별로 문서 등록 거래를 모아 봅니다. 가계부는 문서와 연결된 거래에 **문서로 등록**을 표시합니다. 원본은 [수입 증빙 보관 범위](service-integrations.md#수입-증빙-인식)에 따릅니다. [가계부 거래 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [가계부 거래 API](../../frontend/API.md#5-가계부-수입--기타-지출-)
 
 같은 파일과, 분류·금액·수령일이 같은 월급 외 고정 수입의 중복 등록을 막습니다. 같은 초안을 재요청하면 기존 결과를 돌려줍니다. 파일 키와 고정 수입, 월급 설정, 초안 결과는 한 트랜잭션에서 저장하며 등록한 수입을 삭제하면 파일 키도 함께 삭제됩니다. [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [문서 확정 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [전송·보관 범위](service-integrations.md#수입-증빙-인식)
