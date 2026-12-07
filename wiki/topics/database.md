@@ -197,3 +197,5 @@ V12(알림 종류별 칸)를 로컬 실제 DB `zip`에 적용한 뒤 사용자 �
 2026-12-05 확인: [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)이 월급 줄의 금액 · 메모 수정을 허용하도록 바뀌었지만 DB 구조 · `salary_records` 연결은 그대로입니다(수정은 `incomes` 행의 `amount` · `memo`, 가장 최근 월급이면 `salary_settings.amount`도 바꿈). [월급 줄 수정](fixed-expenses.md#월급-자동-등록)
 
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
+
+2026-12-06 확인: 백엔드 최적화 2·3단계로 이 주제의 서버 코드에서 반복되던 토큰 번호 읽기 · DATETIME 변환 · 한국 시간대 · 제어 문자 · 숫자 ID 검사를 공용 도우미(`common/Jwts` · `Sql.instant` · `Zones` · `Text` · `Ids`)로 모았고, 요청마다 하던 로그인 확인을 조회 1번으로 줄였습니다. API · SQL 결과 · 동작은 그대로입니다. [변경 기록](../log.md)

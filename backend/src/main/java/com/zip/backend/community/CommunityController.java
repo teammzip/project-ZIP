@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import static com.zip.backend.common.Jwts.userId;
 
 /** 커뮤니티 API (frontend/API.md 7장 · openapi.yaml "커뮤니티"). 모두 로그인 후 요청 */
 @RestController
@@ -17,8 +18,6 @@ public class CommunityController {
         this.community = community;
         this.searchTerms = searchTerms;
     }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     @GetMapping("/api/posts")
     public PostResponse.Page posts(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String scope,

@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import com.zip.backend.common.Jwts;
 
 @RestController
 @RequestMapping("/api/bills")
@@ -11,11 +12,8 @@ public class BillController {
     private final BillService service;
     private final BillSettlementService settlement;
     public BillController(BillService service,BillSettlementService settlement) { this.service = service; this.settlement=settlement; }
-    private long user(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
-    private long session(Jwt jwt) { return Long.parseLong(jwt.getClaimAsString("sid")); }
-
-    // 예전 일반 고정 지출 API(GET · POST /api/bills, PATCH · DELETE /api/bills/{id}, PUT /api/bills/{id}/payments/{month})는
-    // 화면이 월별 API 로 바뀐 뒤 쓰이지 않아 2026-11-28 에 지웠다. 화면은 아래 /monthly 만 쓴다.
+    private long user(Jwt jwt) { return Jwts.userId(jwt); }
+    private long session(Jwt jwt) { return Jwts.sessionId(jwt); }
 
     @PostMapping("/monthly/auto-register")
     @ResponseStatus(HttpStatus.NO_CONTENT)

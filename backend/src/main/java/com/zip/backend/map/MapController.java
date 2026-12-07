@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import static com.zip.backend.common.Jwts.userId;
 
 /** 지도 API (backend/openapi.yaml "지도" 태그 9개). 모두 로그인 후 요청 */
 @RestController
@@ -13,8 +14,6 @@ public class MapController {
     private final MapService map;
 
     public MapController(MapService map) { this.map = map; }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     @GetMapping("/api/places/categories")
     public List<PlaceResponse.Category> categories() { return map.categories(); }

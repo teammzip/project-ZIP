@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import static com.zip.backend.common.Jwts.userId;
 
 /** 고객센터 (frontend/API.md 13장). /api/support/** 는 로그인 회원, /api/admin/support/** 는 ADMIN 만 */
 @RestController
@@ -12,8 +13,6 @@ public class SupportController {
     private final SupportService support;
 
     public SupportController(SupportService support) { this.support = support; }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     /** 내 문의 (최근 것부터) */
     @GetMapping("/api/support/inquiries")

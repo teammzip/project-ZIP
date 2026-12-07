@@ -280,7 +280,7 @@ class BillMonthlyWriteTests {
             .andExpect(jsonPath("$.reply.text").isString()).andExpect(jsonPath("$.reply.createdAt").isString())
             .andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath())
             .andReturn().getResponse().getContentAsString();
-        return tools.jackson.databind.json.JsonMapper.builder().build().readTree(response).path("draftId").asText();
+        return tools.jackson.databind.json.JsonMapper.builder().build().readTree(response).path("draftId").asString();
     }
     org.springframework.test.web.servlet.ResultActions decide(String id,boolean register) throws Exception {
         return mvc.perform(post("/api/ai/conversations/"+conversationId+"/bill-photo/"+id+"/decision")

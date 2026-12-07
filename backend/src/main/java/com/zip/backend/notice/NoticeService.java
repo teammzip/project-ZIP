@@ -6,9 +6,9 @@ import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import static com.zip.backend.common.Ids.ID;
 
 /**
  * 공지사항 (frontend/API.md 14장). 누구나(로그인 회원) 목록 · 내용을 보고, 관리자만 쓰고 · 고치고 · 지워요.
@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NoticeService {
     static final int TITLE_MAX = 100, BODY_MAX = 5000, LIST_MAX = 100, POPUP_MAX = 5;
-    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
 
     private final NoticeRepository repository;
     private final Clock clock;

@@ -77,7 +77,7 @@ public class DocumentImportService {
     }
 
     private BillPreview createBillPreview(long user, long session, String timeZone, String photoHash, JsonNode root) {
-        String kind = root.path("kind").asText("");
+        String kind = root.path("kind").asString("");
         if ("UNSUPPORTED".equals(kind)) throw new ApiException(422, "전기·가스·수도·관리비 고지서 한 장을 올려 주세요.");
         if (!BILL_NAMES.containsKey(kind)) kind = "";
         String documentHash = kind.isEmpty() ? null : BillDocumentIdentity.from(root);
@@ -87,9 +87,9 @@ public class DocumentImportService {
         var rawAmount = root.path("amount");
         Long amount = rawAmount.isIntegralNumber() && rawAmount.canConvertToLong()
             ? validField(() -> BillInput.amount(rawAmount.longValue())) : null;
-        String dueDate = validField(() -> BillInput.dueDate(root.path("dueDate").asText()).toString());
-        String issuer = validField(() -> BillInput.text(root.path("issuer").asText(), "발행처", 200));
-        String billingMonth = validField(() -> BillInput.month(root.path("billingMonth").asText()).toString());
+        String dueDate = validField(() -> BillInput.dueDate(root.path("dueDate").asString()).toString());
+        String issuer = validField(() -> BillInput.text(root.path("issuer").asString(), "발행처", 200));
+        String billingMonth = validField(() -> BillInput.month(root.path("billingMonth").asString()).toString());
         String id = drafts.create(user, session, DocumentImportDrafts.Kind.BILL, timeZone, photoHash, documentHash);
         return new BillPreview(id, kind, amount, dueDate, issuer, billingMonth);
     }
@@ -126,13 +126,13 @@ public class DocumentImportService {
         if (!gemini.enabled()) throw new ApiException(503, "수입 문서 인식이 아직 연결되지 않았어요. 직접 기록을 이용해 주세요.", "AI_DISABLED");
         return useAnalysis(user, () -> {
             var root = readIncomeJson(file);
-            String kind = root.path("kind").asText("");
+            String kind = root.path("kind").asString("");
             if ("UNSUPPORTED".equals(kind)) throw new ApiException(422, "실제로 지급된 원화 수입 한 건이 담긴 문서를 올려 주세요.");
             if (!INCOME_KINDS.contains(kind)) throw incomeRecognitionFailed();
             var rawAmount = root.path("amount");
             Long amount = rawAmount.isIntegralNumber() && rawAmount.canConvertToLong()
                 && rawAmount.longValue() > 0 && rawAmount.longValue() <= 999999999 ? rawAmount.longValue() : null;
-            LocalDate date = validField(() -> BillInput.dueDate(root.path("receivedDate").asText("")));
+            LocalDate date = validField(() -> BillInput.dueDate(root.path("receivedDate").asString("")));
             String draftId = drafts.create(user, session, DocumentImportDrafts.Kind.INCOME, timeZone, hash, null);
             return new IncomePreview(draftId, kind, amount, date != null && !date.isAfter(today) ? date.toString() : null);
         });

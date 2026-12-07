@@ -62,7 +62,7 @@ class IncomeDocumentImportTests {
         confirm(first, owner, "이자", "9999-12-31", 18000).andExpect(status().isBadRequest());
         String response = confirm(first, owner, "이자", RECEIVED_DATE, 18000).andExpect(status().isOk())
             .andExpect(jsonPath("$.month").value(MONTH)).andReturn().getResponse().getContentAsString();
-        String recordId = json.readTree(response).path("id").asText();
+        String recordId = json.readTree(response).path("id").asString();
         confirm(first, owner, "이자", RECEIVED_DATE, 18000).andExpect(status().isOk()).andExpect(content().json(response));
         confirm(second, owner, "이자", RECEIVED_DATE, 18000).andExpect(status().isConflict());
         preview(file, owner).andExpect(status().isOk())
@@ -178,7 +178,7 @@ class IncomeDocumentImportTests {
     }
 
     private String draft(ResultActions result) throws Exception {
-        return json.readTree(result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("draftId").asText();
+        return json.readTree(result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("draftId").asString();
     }
 
     private ResultActions confirm(String id, String token, String cat, String date, int amount) throws Exception {

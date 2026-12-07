@@ -1494,8 +1494,29 @@
 - 주석은 변경 이력(날짜 · "예전에는" · 시안 출처 · PR 번호)만 걷어 내고, 왜 그렇게 짰는지 설명하는 주석과 실제 사실(2026-07-01 광주 · 전남 통합 등) · 형식 예시는 남겼습니다. 이력은 git · CHANGELOG · 위키에 있습니다.
 - 검증: 프론트 `tsc` · oxlint(기존 경고 1) · 단위 322 · 빌드, 지운 CSS 클래스를 쓰는 코드가 없는지(정리 전후 같은 결과) 확인, 모의 모드 390 · 1440px 캡처.
 
-
 ## [2026-12-06] record | dev 모바일 개선과 프론트 정리 병합
 
 - PR #205와 #206이 들어간 `3486252`를 `backend`에 병합했습니다. 모바일 상단과 AI 입력줄, 커뮤니티 동네 범위 단추의 수정과 미사용 프론트 코드 정리를 반영했습니다. 위키 작업 로그에 두 브랜치의 기록을 모두 보존했습니다. [PR #205](https://github.com/teammzip/project-ZIP/pull/205) · [PR #206](https://github.com/teammzip/project-ZIP/pull/206) · [앱 구조](topics/application.md)
 - GitHub의 `dev` 검사 5개와 병합 작업본의 프론트 단위 322건, 타입 검사·빌드·린트, 모의 API를 사용한 별도 Chromium 시나리오 22건, DB 정적 8건이 통과했습니다. [dev 검사 결과](https://github.com/teammzip/project-ZIP/actions/runs/47593931954)
+
+## [2026-12-06] record | 백엔드 최적화 1단계 (경고 · 안 쓰는 코드 · 주석 이력)
+
+- 사용자 요청으로 백엔드 최적화를 3단계로 나눔: 1단계 안전한 정리(동작 변경 없음) · 2단계 중복 코드 정리 · 3단계 측정 기반 성능.
+- 1단계 조사: Java 소스를 주석 · 문자열 · 텍스트 블록을 빼고 읽어 안 쓰는 import · private 멤버 · 이름을 안 부르는 타입 · 안 부르는 메서드를 찾았고, 실제로 지울 것은 `MapRequests`의 import 2개뿐이었습니다(나머지 후보는 주석 단어 · `@JsonGetter` 같은 오탐). `application.properties`의 `zip.*` 설정은 모두 코드가 읽습니다.
+- `-Xlint:all`로 컴파일해 경고 33개(Jackson 3 `asText` 지원 중단 32 · 텍스트 블록 끝 공백 1)를 없앴습니다. `asText()` · `asText(String)`은 jackson-databind 3.1.7 소스에서 `asString()` · `asString(String)`을 그대로 부르는 별칭이고 하위 클래스가 덮어쓰지 않는 것을 확인했습니다. 텍스트 블록 끝 공백은 바로 뒤에 `" "`를 붙여서 SQL 결과가 같습니다.
+- 주석: 실제 사실(2026-07-01 광주 · 전남 통합) · 형식 예시(`"calendar:2026-11-24"`)는 두고, 변경 이력만 걷어 냈습니다.
+
+## [2026-12-06] record | 백엔드 최적화 3단계 (요청당 SQL 줄이기)
+
+- 테스트에서 DataSource를 감싸 요청 한 번에 나가는 SQL 개수를 셌습니다. 데이터 0개와 5개(일정 · 지출 · 수입 · 메모)에서 개수가 같아 N+1은 없었습니다.
+- 가장 큰 공통 비용은 로그인 확인이었습니다. 요청마다 세션 → 회원 → 정지 여부를 따로 읽던 3번을 `AuthRepository.requestAccount` 한 번(세션 · 회원 JOIN + 정지 EXISTS)으로 합쳤습니다. MySQL EXPLAIN: 세션 · 회원은 PRIMARY const, 정지는 `user_sanctions.user_id` 인덱스.
+- 요청당 SQL(전 → 후): 알림 6 → 4, 이번 달 고지서 6 → 4, 고정 수입 7 → 5, 기타 수입 · 지출 · 일정 · 메모 · 메모 폴더 4 → 2, 수입 요약 6 → 4, 내 정보 5 → 3, 설정 5 → 3, 내 집 정보 12 → 10.
+- 정지 기록 없이 `status`만 SUSPENDED인 경우는 예전처럼 회원을 읽어 기존 규칙(기록이 다 끝났으면 다시 ACTIVE)으로 판단합니다.
+- 내 집 정보의 `housing_loans` 두 번 읽기는 정산 로직을 건드려야 하고 주기 갱신 API가 아니라 그대로 뒀습니다.
+- 회귀 방지: `QueryBudgetTests`가 주기 갱신 API의 SQL 개수 상한을 확인합니다. 검증: 백엔드 H2 테스트 전체 통과, CI `mysql`.
+
+## [2026-12-06] record | 백엔드 최적화 2단계 (중복 코드 모음)
+
+- 4줄 이상 같은 묶음과 여러 파일에 같은 줄을 찾아, 똑같이 동작하는 것만 공용 도우미로 모았습니다: `common/Jwts`(`userId` · `sessionId`), `Sql.instant`, `common/Zones.KOREA`, `common/Text`(제어 문자 · 줄바꿈 · 탭 뺀 제어 문자 — 두 종류를 따로 둠), `common/Ids`(ID 패턴 · `parse` · `notFound`), `auth/Nicknames.require`(앞뒤 공백 제거 · 이모지 한 글자 · 2~12자, 같은 오류 문구).
+- 남은 반복(`@JsonInclude` · `@JsonCreator` · 필드 선언 · 요청 DTO의 `OMITTED`)은 자바 선언 형식이라 그대로 뒀습니다.
+- 검증: `-Xlint:all` 경고 0 · 안 쓰는 import 0, 백엔드 H2 테스트, CI `mysql`.

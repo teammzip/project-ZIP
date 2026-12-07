@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import com.zip.backend.common.Jwts;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -42,7 +43,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public UserResponse me(@AuthenticationPrincipal Jwt jwt) { return auth.me(Long.parseLong(jwt.getSubject())); }
+    public UserResponse me(@AuthenticationPrincipal Jwt jwt) { return auth.me(Jwts.userId(jwt)); }
 
     private static final java.util.Set<String> CONSENT_KEYS =
         java.util.Set.of("address", "agreeTerms", "agreePrivacy", "agreePolicy", "ageOver14", "termsVersion");
@@ -53,8 +54,8 @@ public class AuthController {
      */
     @PatchMapping("/me")
     public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> request) {
-        long userId = Long.parseLong(jwt.getSubject());
-        long sessionId = Long.parseLong(jwt.getClaimAsString("sid"));
+        long userId = Jwts.userId(jwt);
+        long sessionId = Jwts.sessionId(jwt);
         if (request.keySet().stream().anyMatch(CONSENT_KEYS::contains)) {
             var consent = AuthRequests.UpdateMe.from(request);
             if (!validator.validate(consent).isEmpty()) throw new ApiException(400, "입력한 정보의 길이를 확인해 주세요.");
@@ -67,20 +68,20 @@ public class AuthController {
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void logout(@AuthenticationPrincipal Jwt jwt, HttpServletRequest servlet, HttpServletResponse response,
         @CookieValue(value = RefreshCookie.NAME, required = false) String credential) {
-        long id = Long.parseLong(jwt.getClaimAsString("sid"));
-        auth.logout(Long.parseLong(jwt.getSubject()), id);
+        long id = Jwts.sessionId(jwt);
+        auth.logout(Jwts.userId(jwt), id);
         cookie.clear(servlet, response, id, credential);
     }
 
     @DeleteMapping("/me")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void withdraw(@AuthenticationPrincipal Jwt jwt) {
-        auth.withdraw(Long.parseLong(jwt.getSubject()), Long.parseLong(jwt.getClaimAsString("sid")));
+        auth.withdraw(Jwts.userId(jwt), Jwts.sessionId(jwt));
     }
 
     @PatchMapping("/me/password")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AuthRequests.ChangePassword request) {
-        auth.changePassword(Long.parseLong(jwt.getSubject()), Long.parseLong(jwt.getClaimAsString("sid")), request);
+        auth.changePassword(Jwts.userId(jwt), Jwts.sessionId(jwt), request);
     }
 }

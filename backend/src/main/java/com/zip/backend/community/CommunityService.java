@@ -10,10 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import static com.zip.backend.common.Text.CONTROL_EXCEPT_LINES;
+import com.zip.backend.common.Ids;
 
 /**
  * 커뮤니티 (frontend/API.md 7장). 모두 로그인 후 요청이고, 정지된 회원의 토큰은 보안 설정에서 이미 막혀요.
@@ -33,8 +34,6 @@ public class CommunityService {
     private static final Set<String> CATEGORIES = Set.of("FREE", "TIP", "QUESTION", "TOWN");
     private static final Set<String> SCOPES = Set.of("here", "near", "all");
     private static final Set<String> REASONS = Set.of("ABUSE", "FALSE_INFO", "PRIVACY", "AD_ILLEGAL", "COPYRIGHT", "OTHER");
-    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
-    private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n\\t]]");
 
     private final CommunityRepository repository;
     private final ProfileFileService files;
@@ -79,8 +78,8 @@ public class CommunityService {
 
         List<Long> regions = null;
         if (browsing) {
-            long base = id(regionId, "동네");
-            if (!repository.regionExists(base)) throw notFound("동네");
+            long base = Ids.parse(regionId, "동네");
+            if (!repository.regionExists(base)) throw Ids.notFound("동네");
             regions = range.equals("here") ? List.of(base) : repository.regionWithNeighbors(base);
         } else if (!range.equals("all")) {
             var home = repository.userRegion(viewerId);
@@ -133,11 +132,11 @@ public class CommunityService {
     }
 
     public void recordView(String postId) {
-        if (!repository.incrementViews(id(postId, "글"))) throw notFound("글");
+        if (!repository.incrementViews(Ids.parse(postId, "글"))) throw Ids.notFound("글");
     }
 
     public PostResponse post(long viewerId, String postId) {
-        var row = repository.visiblePost(viewerId, id(postId, "글")).orElseThrow(() -> notFound("글"));
+        var row = repository.visiblePost(viewerId, Ids.parse(postId, "글")).orElseThrow(() -> Ids.notFound("글"));
         var ids = List.of(row.id());
         return post(row, viewerId, repository.comments(viewerId, ids).getOrDefault(row.id(), List.of()),
             repository.attachments(ids).getOrDefault(row.id(), List.of()));
@@ -157,8 +156,8 @@ public class CommunityService {
 
     @Transactional
     public PostResponse updatePost(long userId, String postId, CommunityRequests.PostInput input) {
-        long id = id(postId, "글");
-        requireOwner(repository.lockVisiblePostOwner(id).orElseThrow(() -> notFound("글")), userId, "글");
+        long id = Ids.parse(postId, "글");
+        requireOwner(repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글")), userId, "글");
         var valid = validPost(input);
         var attachments = validAttachments(userId, input == null ? null : input.attachmentIds(), id);
         repository.updatePost(id, valid.category(), valid.title(), valid.body());
@@ -170,16 +169,16 @@ public class CommunityService {
 
     @Transactional
     public void deletePost(long userId, String postId) {
-        long id = id(postId, "글");
-        requireOwner(repository.lockVisiblePostOwner(id).orElseThrow(() -> notFound("글")), userId, "글");
+        long id = Ids.parse(postId, "글");
+        requireOwner(repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글")), userId, "글");
         repository.deletePost(id, clock.instant(), userId, null);
     }
 
     @Transactional
     public Map<String, Object> like(long userId, String postId, boolean on) {
-        long id = id(postId, "글");
+        long id = Ids.parse(postId, "글");
         if (on) requireRegion(userId);
-        repository.lockVisiblePostOwner(id).orElseThrow(() -> notFound("글"));
+        repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
         if (on) repository.addLike(id, userId);
         else repository.removeLike(id, userId);
         return Map.of("liked", on, "likes", repository.likeCount(id));
@@ -189,10 +188,10 @@ public class CommunityService {
 
     @Transactional
     public PostResponse.Comment addComment(long userId, String postId, CommunityRequests.CommentInput input) {
-        long id = id(postId, "글");
+        long id = Ids.parse(postId, "글");
         requireRegion(userId);
         var body = validComment(input);
-        long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> notFound("글"));
+        long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
         var reply = replyTo(id, input);
         long commentId = repository.insertComment(id, userId, body, reply.parentId());
         var saved = repository.visibleComment(userId, commentId).orElseThrow();
@@ -202,8 +201,8 @@ public class CommunityService {
 
     @Transactional
     public PostResponse.Comment updateComment(long userId, String commentId, CommunityRequests.CommentInput input) {
-        long id = id(commentId, "댓글");
-        var lock = repository.lockVisibleComment(id).orElseThrow(() -> notFound("댓글"));
+        long id = Ids.parse(commentId, "댓글");
+        var lock = repository.lockVisibleComment(id).orElseThrow(() -> Ids.notFound("댓글"));
         requireOwner(lock.ownerId(), userId, "댓글");
         repository.updateComment(id, validComment(input));
         return comment(repository.visibleComment(userId, id).orElseThrow(), userId);
@@ -211,8 +210,8 @@ public class CommunityService {
 
     @Transactional
     public void deleteComment(long userId, String commentId) {
-        long id = id(commentId, "댓글");
-        var lock = repository.lockVisibleComment(id).orElseThrow(() -> notFound("댓글"));
+        long id = Ids.parse(commentId, "댓글");
+        var lock = repository.lockVisibleComment(id).orElseThrow(() -> Ids.notFound("댓글"));
         requireOwner(lock.ownerId(), userId, "댓글");
         repository.deleteComment(id, lock.postId(), clock.instant(), userId, null);
     }
@@ -227,11 +226,11 @@ public class CommunityService {
         var reason = input.reason();
         if (reason == null || !REASONS.contains(reason)) throw new ApiException(400, "신고 사유를 골라 주세요.");
         var detail = input.detail() == null ? "" : input.detail().strip();
-        if (detail.length() > 200 || CONTROL.matcher(detail).find()) throw new ApiException(400, "자세한 내용은 200자 이내로 입력해 주세요.");
+        if (detail.length() > 200 || CONTROL_EXCEPT_LINES.matcher(detail).find()) throw new ApiException(400, "자세한 내용은 200자 이내로 입력해 주세요.");
         if (reason.equals("OTHER") && detail.isEmpty()) throw new ApiException(400, "기타 사유는 자세한 내용을 적어 주세요.");
-        long targetId = id(input.targetId(), type.equals("POST") ? "글" : "댓글");
+        long targetId = Ids.parse(input.targetId(), type.equals("POST") ? "글" : "댓글");
         // 스냅샷은 실제 대상에서 복사 (클라이언트 값을 믿지 않음)
-        var target = repository.reportTarget(type, targetId).orElseThrow(() -> notFound(type.equals("POST") ? "글" : "댓글"));
+        var target = repository.reportTarget(type, targetId).orElseThrow(() -> Ids.notFound(type.equals("POST") ? "글" : "댓글"));
         if (target.authorId() == userId) throw new ApiException(400, "내가 쓴 글이나 댓글은 신고할 수 없어요.");
         try {
             repository.insertReport(userId, type, targetId, reason, detail.isEmpty() ? null : detail,
@@ -263,10 +262,10 @@ public class CommunityService {
     /** 관리자 글 삭제: 작성자와 상관없이 DELETED, 이 글과 댓글에 들어온 접수 중 신고는 '삭제함'(HIDDEN) */
     @Transactional
     public void adminDeletePost(long adminId, String postId, String reason) {
-        long id = id(postId, "글");
+        long id = Ids.parse(postId, "글");
         var why = deleteReason(reason);
-        repository.lockVisiblePostOwner(id).orElseThrow(() -> notFound("글"));
-        var target = repository.reportTarget("POST", id).orElseThrow(() -> notFound("글"));
+        repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
+        var target = repository.reportTarget("POST", id).orElseThrow(() -> Ids.notFound("글"));
         var now = clock.instant();
         repository.deletePost(id, now, adminId, why);
         // 글이 없어져 열 곳이 없으니 받은 경고 · 정지 내역 창(운영 정책 · 고객센터 안내)으로
@@ -278,10 +277,10 @@ public class CommunityService {
 
     @Transactional
     public void adminDeleteComment(long adminId, String commentId, String reason) {
-        long id = id(commentId, "댓글");
+        long id = Ids.parse(commentId, "댓글");
         var why = deleteReason(reason);
-        var lock = repository.lockVisibleComment(id).orElseThrow(() -> notFound("댓글"));
-        var target = repository.reportTarget("COMMENT", id).orElseThrow(() -> notFound("댓글"));
+        var lock = repository.lockVisibleComment(id).orElseThrow(() -> Ids.notFound("댓글"));
+        var target = repository.reportTarget("COMMENT", id).orElseThrow(() -> Ids.notFound("댓글"));
         var now = clock.instant();
         repository.deleteComment(id, lock.postId(), now, adminId, why);
         notifications.send(lock.ownerId(), adminId, NotificationService.SYSTEM, "운영 정책에 따라 내 댓글이 삭제됐어요",
@@ -292,9 +291,9 @@ public class CommunityService {
     /** 운영자 댓글 (커뮤니티에 "운영자" 표시). 관리자는 동네가 없어도 돼요 */
     @Transactional
     public PostResponse.Comment adminComment(long adminId, String postId, CommunityRequests.CommentInput input) {
-        long id = id(postId, "글");
+        long id = Ids.parse(postId, "글");
         var body = validComment(input);
-        long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> notFound("글"));
+        long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
         var reply = replyTo(id, input);
         long commentId = repository.insertComment(id, adminId, body, reply.parentId());
         var saved = repository.visibleComment(adminId, commentId).orElseThrow();
@@ -326,7 +325,7 @@ public class CommunityService {
     @Transactional
     public void adminResolve(long adminId, String targetType, String targetId, String status) {
         if (!"POST".equals(targetType) && !"COMMENT".equals(targetType)) throw new ApiException(400, "targetType 은 POST 또는 COMMENT 예요.");
-        resolve(adminId, new CommunityRepository.TargetRef(targetType, id(targetId, "신고 대상")), status);
+        resolve(adminId, new CommunityRepository.TargetRef(targetType, Ids.parse(targetId, "신고 대상")), status);
     }
 
     private void resolve(long adminId, CommunityRepository.TargetRef target, String status) {
@@ -390,11 +389,11 @@ public class CommunityService {
         if (input == null) throw new ApiException(400, "글 내용을 보내 주세요.");
         if (input.category() == null || !CATEGORIES.contains(input.category())) throw new ApiException(400, "글 주제를 골라 주세요.");
         var title = input.title() == null ? "" : input.title().strip();
-        if (title.isEmpty() || title.length() > TITLE_MAX || title.contains("\n") || CONTROL.matcher(title).find()) {
+        if (title.isEmpty() || title.length() > TITLE_MAX || title.contains("\n") || CONTROL_EXCEPT_LINES.matcher(title).find()) {
             throw new ApiException(400, "제목은 " + TITLE_MAX + "자 이내 한 줄로 입력해 주세요.");
         }
         var body = input.body() == null ? "" : input.body().strip();
-        if (body.isEmpty() || body.length() > BODY_MAX || CONTROL.matcher(body).find()) {
+        if (body.isEmpty() || body.length() > BODY_MAX || CONTROL_EXCEPT_LINES.matcher(body).find()) {
             throw new ApiException(400, "내용은 " + BODY_MAX + "자 이내로 입력해 주세요.");
         }
         return new PostValues(input.category(), title, body);
@@ -404,7 +403,7 @@ public class CommunityService {
     private static String deleteReason(String reason) {
         if (reason == null || reason.isBlank()) return null;
         var why = reason.strip();
-        if (why.length() > 200 || CONTROL.matcher(why).find()) throw new ApiException(400, "삭제 사유는 200자 이내로 입력해 주세요.");
+        if (why.length() > 200 || CONTROL_EXCEPT_LINES.matcher(why).find()) throw new ApiException(400, "삭제 사유는 200자 이내로 입력해 주세요.");
         return why;
     }
 
@@ -416,8 +415,8 @@ public class CommunityService {
     /** 같은 글의 보이는 댓글이어야 하고, 답글에 단 답글은 그 묶음의 맨 위 댓글로 (한 단계만) */
     private ReplyTo replyTo(long postId, CommunityRequests.CommentInput input) {
         if (input == null || input.parentId() == null || input.parentId().isBlank()) return NEW_COMMENT;
-        long parentId = id(input.parentId(), "답글을 달 댓글");
-        var target = repository.replyTarget(parentId).orElseThrow(() -> notFound("답글을 달 댓글"));
+        long parentId = Ids.parse(input.parentId(), "답글을 달 댓글");
+        var target = repository.replyTarget(parentId).orElseThrow(() -> Ids.notFound("답글을 달 댓글"));
         if (target.postId() != postId) throw new ApiException(400, "같은 글의 댓글에만 답글을 달 수 있어요.");
         return new ReplyTo(target.parentId() == null ? parentId : target.parentId(), target.authorId());
     }
@@ -439,7 +438,7 @@ public class CommunityService {
 
     private static String validComment(CommunityRequests.CommentInput input) {
         var body = input == null || input.body() == null ? "" : input.body().strip();
-        if (body.isEmpty() || body.length() > COMMENT_MAX || CONTROL.matcher(body).find()) {
+        if (body.isEmpty() || body.length() > COMMENT_MAX || CONTROL_EXCEPT_LINES.matcher(body).find()) {
             throw new ApiException(400, "댓글은 " + COMMENT_MAX + "자 이내로 입력해 주세요.");
         }
         return body;
@@ -450,7 +449,7 @@ public class CommunityService {
         if (raw == null || raw.isEmpty()) return List.of();
         if (raw.size() > ATTACHMENT_MAX) throw new ApiException(400, "사진은 최대 " + ATTACHMENT_MAX + "장까지 올릴 수 있어요.");
         var ids = new LinkedHashSet<Long>();
-        for (var value : raw) ids.add(id(value, "첨부 파일"));
+        for (var value : raw) ids.add(Ids.parse(value, "첨부 파일"));
         if (ids.size() != raw.size()) throw new ApiException(400, "같은 파일을 두 번 붙일 수 없어요.");
         var found = repository.files(new ArrayList<>(ids));
         long total = 0;
@@ -466,14 +465,7 @@ public class CommunityService {
         return List.copyOf(ids);
     }
 
-    private static long id(String value, String what) {
-        if (value == null || !ID.matcher(value).matches()) throw notFound(what);
-        return Long.parseLong(value);
-    }
 
-    private static ApiException notFound(String what) {
-        return new ApiException(404, what + "을(를) 찾을 수 없어요.");
-    }
 
     private static String cut(String value, int max) {
         return value == null || value.length() <= max ? value : value.substring(0, max);

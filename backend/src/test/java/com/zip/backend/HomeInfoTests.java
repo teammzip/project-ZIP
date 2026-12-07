@@ -58,7 +58,7 @@ class HomeInfoTests {
         assertTrue(settings.path("notiOn").asBoolean());
         assertTrue(settings.path("regionId").isNull());
         assertTrue(settings.path("regionLocation").isNull());
-        assertEquals("", settings.path("regionName").asText());
+        assertEquals("", settings.path("regionName").asString());
 
         jdbc.update("UPDATE users SET housing_loan_draft=? WHERE email=?",
             "{\"principal\":120000000.0,\"annualRate\":3.25}", "home-shape@example.com");

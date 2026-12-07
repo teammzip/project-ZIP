@@ -223,7 +223,7 @@ flowchart LR
 
 ## 인증과 토큰 재발급
 
-Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JWT를 검증합니다. 보호 API를 요청할 때 MySQL의 활성 세션과 회원 상태를 확인하고, 회원 역할로 관리자 API 접근을 제한합니다. 비밀번호는 BCrypt로 해시합니다. 프론트 로그인 상태는 Zustand로 관리하며 액세스 토큰을 로그인 유지 선택에 따라 `localStorage` 또는 `sessionStorage`에 보관합니다. [Spring Security 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) · [JWT 발급](../../backend/src/main/java/com/zip/backend/auth/TokenService.java) · [프론트 인증 상태](../../frontend/src/features/auth/store/authStore.ts)
+Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JWT를 검증합니다. 보호 API를 요청할 때 MySQL의 활성 세션 · 회원 상태 · 지금 걸린 정지를 한 번의 조회로 확인하고([요청마다 로그인 확인](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java), 2026-12-06), 회원 역할로 관리자 API 접근을 제한합니다. 비밀번호는 BCrypt로 해시합니다. 프론트 로그인 상태는 Zustand로 관리하며 액세스 토큰을 로그인 유지 선택에 따라 `localStorage` 또는 `sessionStorage`에 보관합니다. [Spring Security 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) · [JWT 발급](../../backend/src/main/java/com/zip/backend/auth/TokenService.java) · [프론트 인증 상태](../../frontend/src/features/auth/store/authStore.ts)
 
 소셜 로그인 성공 시 백엔드는 `/oauth/callback#token=<accessToken>`으로 리디렉션합니다. 프론트는 URL 프래그먼트에서 토큰을 읽고 주소에서 제거한 뒤, 그 토큰으로 `GET /api/auth/me`를 호출합니다. 기존 `?token=...` 주소에 들어오면 주소에서 토큰을 제거하며, 로그인에는 프래그먼트의 토큰만 사용합니다. 실패 메시지는 `?error=...`로 전달됩니다. [API 계약](../../frontend/API.md#소셜-로그인) · [콜백 페이지](../../frontend/src/pages/auth/OAuthCallbackPage.tsx) · [백엔드 리디렉션](../../backend/src/main/java/com/zip/backend/auth/OAuthLoginHandler.java)
 
@@ -333,3 +333,5 @@ Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JW
 가계부의 월급 기록 설정 메뉴에서 **수정**을 누르면 `PUT /api/ledger/income/{id}`로 해당 월의 금액과 메모를 바꿉니다. [월별 직접 입력 규칙](fixed-expenses.md#가계부의-월별-직접-입력)
 
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
+
+2026-12-06 확인: 백엔드 최적화 1단계로 이 주제의 서버 코드에서 Jackson 3 지원 중단 `asText()`를 같은 동작의 `asString()`으로 바꾸고 컴파일 경고 · 안 쓰는 import · 주석의 변경 이력을 정리했습니다. API · SQL 결과 · 동작은 그대로입니다(백엔드 테스트 468 통과). [변경 기록](../log.md)

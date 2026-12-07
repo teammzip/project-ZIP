@@ -15,9 +15,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import static com.zip.backend.common.Text.CONTROL;
+import static com.zip.backend.common.Ids.ID;
 
 /**
  * 회원 관리 · 경고 · 정지 (frontend/API.md 11장). 관리자 API 는 보안 설정에서 ADMIN 만 통과해요.
@@ -32,8 +33,6 @@ public class ModerationService {
     private static final Set<String> MEMBER_STATES = Set.of("ACTIVE", "SUSPENDED", "TEMPORARY", "PERMANENT");
     private static final Set<Integer> SUSPEND_DAYS = Set.of(1, 3, 5, 10);
     private static final Set<String> SORTS = Set.of("activity", "bans", "warns", "joined");
-    private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,18}");
-    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private final ModerationRepository repository;
     private final NotificationService notifications;

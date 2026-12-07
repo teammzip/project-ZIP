@@ -13,6 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import static com.zip.backend.common.Jwts.userId;
 
 /** AI chat with saved conversations (frontend/API.md section 8). Logged-in users only, and only their own conversations. */
 @RestController
@@ -24,8 +25,6 @@ public class AiController {
     private final AiService ai;
 
     public AiController(AiService ai) { this.ai = ai; }
-
-    private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }
 
     @GetMapping("/api/ai/conversations")
     public List<AiConversationResponse> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String entryPoint) {

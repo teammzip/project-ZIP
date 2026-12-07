@@ -74,8 +74,8 @@ public record AiExchangeRequest(@NotBlank @Size(max = 2000) String text,
     }
 
     private static String nonBlank(JsonNode node) {
-        if (!node.isString() || node.asText().isBlank()) throw invalidCard();
-        return node.asText();
+        if (!node.isString() || node.asString().isBlank()) throw invalidCard();
+        return node.asString();
     }
 
     private static void requireOnly(JsonNode data, Set<String> fields) {

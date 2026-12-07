@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
+import com.zip.backend.common.Jwts;
 
 @Configuration
 public class SecurityConfiguration {
@@ -49,8 +50,8 @@ public class SecurityConfiguration {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
             new JwtTimestampValidator(Duration.ZERO), new JwtIssuerValidator(issuer), jwt -> {
                 try {
-                    if (jwt.getExpiresAt() == null || Long.parseLong(jwt.getSubject()) <= 0
-                        || Long.parseLong(jwt.getClaimAsString("sid")) <= 0) throw new IllegalArgumentException();
+                    if (jwt.getExpiresAt() == null || Jwts.userId(jwt) <= 0
+                        || Jwts.sessionId(jwt) <= 0) throw new IllegalArgumentException();
                     return OAuth2TokenValidatorResult.success();
                 } catch (RuntimeException error) {
                     return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
@@ -87,15 +88,20 @@ public class SecurityConfiguration {
                 .authenticationEntryPoint((request, response, error) -> authenticationFailure(response, error))
                 .accessDeniedHandler((request, response, error) -> forbidden(response))
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
-                    long userId = Long.parseLong(token.getSubject());
-                    long sessionId = Long.parseLong(token.getClaimAsString("sid"));
-                    if (!repository.sessionActive(sessionId, userId, clock.instant())) {
-                        throw new org.springframework.security.oauth2.core.OAuth2AuthenticationException("invalid_token");
-                    }
-                    var user = repository.findById(userId).orElseThrow(() ->
+                    long userId = Jwts.userId(token);
+                    long sessionId = Jwts.sessionId(token);
+                    var now = clock.instant();
+                    // 세션 · 회원 · 지금 걸린 정지를 한 번에 확인 (요청마다 3번 하던 조회를 1번으로)
+                    var account = repository.requestAccount(sessionId, userId, now).orElseThrow(() ->
                         new org.springframework.security.oauth2.core.OAuth2AuthenticationException("invalid_token"));
-                    if (repository.suspended(user, clock.instant())) throw new SuspendedAuthenticationException();
-                    return new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_" + user.role())));
+                    if (account.activeSuspension()) throw new SuspendedAuthenticationException();
+                    // 드문 경우: 정지 기록 없이 상태만 SUSPENDED 이면 예전 규칙(기록이 다 끝났으면 다시 ACTIVE)으로 판단
+                    if ("SUSPENDED".equals(account.status())) {
+                        var user = repository.findById(userId).orElseThrow(() ->
+                            new org.springframework.security.oauth2.core.OAuth2AuthenticationException("invalid_token"));
+                        if (repository.suspended(user, now)) throw new SuspendedAuthenticationException();
+                    }
+                    return new JwtAuthenticationToken(token, List.of(new SimpleGrantedAuthority("ROLE_" + account.role())));
                 })));
         if (socialClients.getIfAvailable() != null) { // only when GOOGLE_CLIENT_ID is configured
             http.oauth2Login(login -> login

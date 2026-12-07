@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import com.zip.backend.common.Jwts;
 
 /** 공지사항 (frontend/API.md 14장). /api/notices 는 로그인 회원, /api/admin/notices 는 ADMIN 만 */
 @RestController
@@ -27,7 +28,7 @@ public class NoticeController {
     @PostMapping("/api/admin/notices")
     @ResponseStatus(HttpStatus.CREATED)
     public NoticeResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) NoticeService.NoticeInput input) {
-        return notices.create(Long.parseLong(jwt.getSubject()), input);
+        return notices.create(Jwts.userId(jwt), input);
     }
 
     @PatchMapping("/api/admin/notices/{id}")

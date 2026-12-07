@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.json.JsonMapper;
+import com.zip.backend.common.Jwts;
 
 @RestController
 @RequestMapping("/api/ai/conversations/{conversationId}/bill-photo")
@@ -37,7 +38,7 @@ public class BillPhotoController {
     @PostMapping(consumes="multipart/form-data")
     public BillPhotoResponse register(@AuthenticationPrincipal Jwt jwt, @PathVariable long conversationId, @RequestParam String month,
         @RequestParam String timeZone, @RequestParam(defaultValue="고지서의 금액과 납부 기한을 읽어 주세요.") String question, @RequestParam MultipartFile photo) throws IOException {
-        long user=Long.parseLong(jwt.getSubject()), session=Long.parseLong(jwt.getClaimAsString("sid"));
+        long user=Jwts.userId(jwt), session=Jwts.sessionId(jwt);
         if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");
         requireBillConversation(user,conversationId);
         ai.requireConversation(user,conversationId);
@@ -65,8 +66,8 @@ public class BillPhotoController {
                 if (!root.path("readable").asBoolean(false)) throw new ApiException(422,"금액·납부 기한을 명확히 읽지 못했어요. 선명한 고지서를 올리거나 직접 등록해 주세요.");
                 var amount=root.path("amount");
                 if (!amount.isIntegralNumber() || !amount.canConvertToLong()) throw BillInput.bad("금액을 읽지 못했어요.");
-                preview=new BillPhotoResponse.Preview(root.path("name").asText(), root.path("tag").asText(),
-                    amount.longValue(), root.path("dueDate").asText());
+                preview=new BillPhotoResponse.Preview(root.path("name").asString(), root.path("tag").asString(),
+                    amount.longValue(), root.path("dueDate").asString());
                 input=new LinkedHashMap<>();
                 input.put("name",preview.name()); input.put("tag",preview.tag());
                 input.put("amount",preview.amount()); input.put("dueDate",preview.dueDate());
@@ -96,7 +97,7 @@ public class BillPhotoController {
     public record Decision(boolean register) {}
     @PostMapping("/{draftId}/decision")
     public BillPhotoResponse.Decision decide(@AuthenticationPrincipal Jwt jwt,@PathVariable long conversationId,@PathVariable String draftId,@RequestBody Decision decision) {
-        long user=Long.parseLong(jwt.getSubject()),session=Long.parseLong(jwt.getClaimAsString("sid"));
+        long user=Jwts.userId(jwt),session=Jwts.sessionId(jwt);
         return tx.execute(status -> {
             auth.lockUser(user);
             if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");
@@ -120,8 +121,8 @@ public class BillPhotoController {
             BillResponse bill = null;
             if(decision.register()) {
                 Map<String,Object> input=new LinkedHashMap<>();
-                input.put("name",inputJson.path("name").asText()); input.put("tag",inputJson.path("tag").asText());
-                input.put("amount",inputJson.path("amount").longValue()); input.put("dueDate",inputJson.path("dueDate").asText());
+                input.put("name",inputJson.path("name").asString()); input.put("tag",inputJson.path("tag").asString());
+                input.put("amount",inputJson.path("amount").longValue()); input.put("dueDate",inputJson.path("dueDate").asString());
                 bill=bills.registerPhoto(user,session,(String)draft.get("period_ym"),(String)draft.get("time_zone"),(String)draft.get("photo_hash"),(String)draft.get("document_hash"),input);
             }
             String answer=bill!=null?bill.month()+" 고지서를 가계부에 등록했어요.":"가계부에 등록하지 않았어요.";
