@@ -28,7 +28,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value))
 const memo = (id, body, extra = {}) => ({ id, title: '', body, color: '노랑', pinned: false, checklist: false, items: [], createdAt: 1, updatedAt: 1, ...extra })
 
 function setup({ server: initial = [], local = [], synced = true, moved = [] } = {}) {
-  const server = { memos: new Map(), next: 100, home: null, calls: [], pulls: [], failures: [], gates: [], posts: 0, failPosts: new Set(), loseCompletionResponse: false, sendTag: true }
+  const server = { memos: new Map(), next: 100, home: null, calls: [], pulls: [], failures: [], gates: [], posts: 0, failPosts: new Set(), losePatchResponse: false, sendTag: true }
   for (const m of initial) server.memos.set(m.id, { ...m })
   const toServer = (m) => ({ ...m, id: String(m.id), createdAt: '2026-11-19T00:00:00Z', updatedAt: '2026-11-19T00:00:00Z' })
   async function respond(method, url, body) {
@@ -62,10 +62,11 @@ function setup({ server: initial = [], local = [], synced = true, moved = [] } =
     if (!server.memos.has(id)) throw http(404)
     if (method === 'PATCH') {
       const { complete, ...fields } = body
+      if (fields.folderId === '') fields.folderId = null
       const saved = { ...server.memos.get(id), ...fields, ...(complete ? { draft: false } : {}) }
       server.memos.set(id, saved)
-      if (complete && server.loseCompletionResponse) {
-        server.loseCompletionResponse = false
+      if (server.losePatchResponse) {
+        server.losePatchResponse = false
         throw network()
       }
       return toServer(saved)
@@ -249,8 +250,97 @@ test('폴더 삭제 전에 일시 실패한 편집은 미분류 상태로 다시
   assert.deepEqual(plain(t.store.getState().memos.map((m) => m.folderId)), [null, null])
   await t.runTimers()
   const patches = t.server.calls.filter(([method]) => method === 'PATCH')
-  assert.deepEqual(patches.map(([, path, payload]) => [path, payload.folderId]), [['/memos/1', '7'], ['/memos/1', '']])
+  assert.deepEqual(patches, [
+    ['PATCH', '/memos/1', { body: '저장할 편집' }],
+    ['PATCH', '/memos/1', { body: '저장할 편집' }],
+  ])
   assert.equal(t.server.memos.get(1).body, '저장할 편집')
+})
+
+test('고정만 바꾸면 큰 본문과 체크리스트를 보내지 않고 다른 기기의 편집을 적용한다', async () => {
+  const initial = memo(1, '가'.repeat(4000), { folderId: '7', items: [{ text: '원래 항목', done: false }] })
+  const t = setup({ server: [initial] })
+  t.start()
+  await t.settle()
+  t.server.memos.set(1, { ...initial, body: '다른 기기의 본문', items: [{ text: '다른 기기의 항목', done: true }] })
+  t.edit(1, { pinned: true })
+  await t.runTimers()
+  const patches = t.server.calls.filter(([method]) => method === 'PATCH')
+  assert.deepEqual(patches, [['PATCH', '/memos/1', { pinned: true }]])
+  assert.equal(Buffer.byteLength(JSON.stringify(patches[0][2])), 15)
+  const [saved] = t.store.getState().memos
+  assert.equal(saved.body, '다른 기기의 본문')
+  assert.deepEqual(plain(saved.items), [{ text: '다른 기기의 항목', done: true }])
+  assert.equal(saved.pinned, true)
+})
+
+test('같은 값은 보내지 않고 본문·항목·폴더 비우기와 고정 해제를 전송한다', async () => {
+  const item = { text: '항목', done: true }
+  const t = setup({ server: [memo(1, '본문', { folderId: '7', pinned: true, items: [item] })] })
+  t.start()
+  await t.settle()
+  t.edit(1, { body: '본문', items: [{ ...item }], updatedAt: 10 })
+  await t.runTimers()
+  assert.equal(t.server.calls.some(([method]) => method === 'PATCH'), false)
+  t.edit(1, { body: '', pinned: false })
+  t.edit(1, { items: [], folderId: null })
+  await t.runTimers()
+  assert.deepEqual(t.server.calls.filter(([method]) => method === 'PATCH'), [
+    ['PATCH', '/memos/1', { body: '', pinned: false, items: [], folderId: '' }],
+  ])
+})
+
+test('방식 전환은 실제로 표시할 내용을 함께 보내고 숨겨진 내용은 보존한다', async () => {
+  const items = [{ text: '본문', done: false }]
+  const t = setup({ server: [memo(1, '본문', { items })] })
+  t.start()
+  await t.settle()
+  t.server.memos.set(1, { ...t.server.memos.get(1), body: '다른 기기의 본문', items: [] })
+  t.edit(1, { checklist: true, items })
+  await t.runTimers()
+  assert.deepEqual(t.server.calls.filter(([method]) => method === 'PATCH'), [
+    ['PATCH', '/memos/1', { checklist: true, items }],
+  ])
+  assert.equal(t.server.memos.get(1).body, '다른 기기의 본문')
+})
+
+test('응답이 유실되면 그사이 원래 값으로 되돌린 필드와 새 편집으로 재시도한다', async () => {
+  const t = setup({ server: [memo(1, '원래')] })
+  t.start()
+  await t.settle()
+  const open = t.gate('PATCH')
+  t.server.losePatchResponse = true
+  t.edit(1, { body: '첫 편집' })
+  await t.runTimers(1)
+  t.edit(1, { body: '원래', pinned: true })
+  t.server.memos.set(1, { ...t.server.memos.get(1), color: '하늘' })
+  open()
+  await t.settle()
+  await t.runTimers()
+  assert.deepEqual(t.server.calls.filter(([method]) => method === 'PATCH'), [
+    ['PATCH', '/memos/1', { body: '첫 편집' }], ['PATCH', '/memos/1', { body: '원래', pinned: true }],
+  ])
+  assert.equal(t.server.memos.get(1).body, '원래')
+  assert.equal(t.store.getState().memos[0].color, '하늘')
+})
+
+test('서버가 거절한 메모는 초안에서 다시 바꾼 필드와 함께 부분 저장한다', async () => {
+  const t = setup({ server: [memo(1, '원래')] })
+  t.start()
+  await t.settle()
+  t.server.failures.push({ method: 'PATCH', error: http(400) })
+  t.edit(1, { title: '다시 저장할 제목' })
+  await t.runTimers()
+  const [draft] = t.exports.memoRecovery.useStore.getState().drafts
+  const recovered = { ...draft.item, ...t.exports.editMemoRecovery(draft.item, { pinned: true }) }
+  t.server.memos.set(1, { ...t.server.memos.get(1), body: '다른 기기의 본문' })
+  await t.exports.retryMemoDraft(recovered, draft.target)
+  await t.runTimers()
+  assert.deepEqual(t.server.calls.filter(([method]) => method === 'PATCH'), [
+    ['PATCH', '/memos/1', { title: '다시 저장할 제목' }],
+    ['PATCH', '/memos/1', { title: '다시 저장할 제목', pinned: true }],
+  ])
+  assert.equal(t.store.getState().memos[0].body, '다른 기기의 본문')
 })
 
 test('이전 서버의 태그 없는 목록과 재시작한 세션은 전체 목록을 받는다', async () => {
@@ -307,7 +397,7 @@ test('확정이 거절되거나 응답이 유실되어도 입력을 유지하고
   await assert.rejects(t.exports.completeLedgerMemo(1), /HTTP 400/)
   assert.equal(t.store.getState().memos[0].body, '보존할 입력')
   assert.equal(t.store.getState().memos[0].draft, true)
-  t.server.loseCompletionResponse = true
+  t.server.losePatchResponse = true
   await assert.rejects(t.exports.completeLedgerMemo(1), /network/)
   assert.equal(t.server.memos.get(1).draft, false)
   assert.equal(t.store.getState().memos[0].draft, true)
@@ -338,16 +428,19 @@ test('확정 전 시작한 조회가 늦게 돌아와도 메모를 초안으로 
   const openPull = t.gate('GET', true)
   t.refresh()
   await t.runTimers(1)
+  t.server.memos.set(1, { ...t.server.memos.get(1), body: '다른 기기의 본문' })
   await t.exports.completeLedgerMemo(1)
   openPull()
   await t.settle()
   assert.equal(t.store.getState().memos[0].draft, false)
   await t.runTimers()
   assert.equal(t.store.getState().memos[0].draft, false)
+  assert.equal(t.store.getState().memos[0].body, '다른 기기의 본문')
+  assert.deepEqual(t.server.calls.filter(([method]) => method === 'PATCH'), [['PATCH', '/memos/1', { complete: true }]])
 })
 
 test('처음 불러오기 전에 고친 내용도 서버 값으로 덮이지 않고 저장된다', async () => {
-  const t = setup({ server: [memo(1, '원래')], local: [memo(1, '원래')] })
+  const t = setup({ server: [memo(1, '원래', { color: '하늘' })], local: [memo(1, '원래')] })
   const openGet = t.gate('GET')
   t.start()
   await t.settle()
@@ -355,6 +448,7 @@ test('처음 불러오기 전에 고친 내용도 서버 값으로 덮이지 않
   openGet()
   await t.settle()
   assert.equal(t.store.getState().memos[0].body, '불러오기 전에 고침')
+  assert.equal(t.store.getState().memos[0].color, '하늘')
   await t.runTimers()
   assert.equal(t.server.memos.get(1).body, '불러오기 전에 고침')
 })
@@ -413,6 +507,25 @@ test('같은 메모 저장은 차례대로 가서 늦게 도착한 옛 내용이
   await t.runTimers()
   assert.equal(t.server.memos.get(1).body, '둘째')
   assert.deepEqual(t.server.calls.filter(([m]) => m === 'PATCH').map(([, , b]) => b.body), ['첫째', '둘째'])
+})
+
+test('새 메모는 전체 내용으로 생성하고 등록 요청 뒤에 바꾼 필드만 서버 ID로 보낸다', async () => {
+  const t = setup()
+  t.start()
+  await t.settle()
+  const open = t.gate('POST')
+  t.store.setState({ memos: [memo(9, '초기 본문', { title: '초기 제목' })] })
+  await t.settle()
+  t.edit(9, { pinned: true })
+  open()
+  await t.settle()
+  await t.runTimers()
+  assert.deepEqual(t.server.calls.filter(([method]) => method !== 'GET'), [
+    ['POST', '/memos', { title: '초기 제목', body: '초기 본문', color: '노랑', pinned: false, checklist: false, items: [], folderId: '' }],
+    ['PATCH', '/memos/100', { pinned: true }],
+  ])
+  assert.equal(t.store.getState().memos[0].id, 9)
+  assert.equal(t.server.memos.get(100).body, '초기 본문')
 })
 
 test('한 메모 저장이 실패해도 다른 메모의 기다리던 변경은 잃지 않는다', async () => {

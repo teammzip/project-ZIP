@@ -16,46 +16,39 @@ ZIP의 프론트엔드는 React·TypeScript·Vite로 구성됩니다. 실제 서
 
 ## 시스템 구성
 
-내부 상태·지표 경로는 별도 관리 포트에서만 수집기 인증을 받습니다. 일반 API 포트의 `/actuator` 경로는 접근을 거부합니다. [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시)
+2026-12-08 로컬 `backend`의 `05da2e7`과 로컬 `origin/dev`의 `8846a6e`를 기준으로 확인했습니다. React 화면과 API 서버가 분리된 구조이며, 서버는 도메인별 패키지를 한 Spring Boot JAR로 배포하는 모놀리스입니다. 인증·가계부·커뮤니티 등의 도메인은 같은 JVM과 MySQL을 사용합니다. 내 집 정보를 저장할 때 백엔드의 관리비 변경 코드가 고정 지출 서비스를 직접 호출하는 흐름이 한 예입니다. [서버 시작점](../../backend/src/main/java/com/zip/backend/BackendApplication.java) · [서버 빌드](../../backend/build.gradle) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [고정 지출 동기화](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java)
 
-2026-11-29 로컬 `backend`의 `55e4d47` 기준입니다. 운영 구성에서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공합니다. 백엔드는 한 인스턴스로 운영하는 것을 전제로 합니다. 예약 작업 3개는 백엔드 프로세스에서 실행되며, 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. 지도 타일과 기본 주소 검색·날씨는 브라우저에서 호출합니다. 서버의 수기 신고서 인식은 OCR.space를 사용합니다. 배포 방식과 팀 DB 적용 상태는 [구현·검증 현황](project-status.md)에서 확인합니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [프론트 운영 빌드](../../frontend/README.md#운영-빌드) · [DB 관계도](../../db/README.md#관계도-erd) · [문서 인식 흐름](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+배포 문서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공하고 백엔드는 한 인스턴스로 시작하도록 안내합니다. 예약 작업 세 개는 이 인스턴스에서 실행되며 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. Actuator 상태·Micrometer 지표는 인증된 별도 관리 포트에서 노출하며, 관리 포트는 기본값에서 꺼져 있습니다. 스테이징 문서의 Nginx와 호스팅 구성은 배포 후보이며 실제 배포와 복원 결과는 미확인입니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시) · [스테이징 리허설](staging-rehearsal.md)
 
 ```mermaid
-flowchart LR
-    subgraph Browser["브라우저 (React · Vite 빌드)"]
-        UI["화면 dist/"]
-    end
-    subgraph Domain["한 도메인 (https)"]
-        Static["정적 파일 · 없는 주소는 index.html"]
-        Api["/api/** · /login/oauth2/code/**"]
-    end
-    subgraph Backend["Spring Boot 백엔드 (1대)"]
-        App["API · Spring Security · JWT"]
-        Jobs["예약 작업 3개<br/>계약 자동 등록 · 월세 알림 · 데이터 정리"]
-    end
-    DB[("MySQL zip")]
-    Files[("업로드 폴더 ZIP_UPLOAD_DIR")]
-    Kakao["카카오 로컬 API<br/>장소 검색 · 동네 인증"]
-    Gemini["Google Gemini<br/>AI 대화 · 고지서 인식"]
-    OCR["OCR.space<br/>수기 신고서 인식"]
-    Mail["메일 서버 SMTP<br/>인증 메일"]
-    OAuth["Google · Naver · Kakao 로그인"]
-    OSM["OpenStreetMap<br/>지도 타일 · Nominatim 주소 검색"]
-    Meteo["Open-Meteo<br/>날씨 · 시간대"]
+flowchart TB
+    Browser["브라우저 · React 19 · TypeScript · Vite"]
+    HTTPS["동일 출처 HTTPS · 정적 화면 · API · OAuth 콜백"]
+    Browser --> HTTPS
+    HTTPS --> Backend
 
-    UI --> Static
-    UI --> Api
-    Api --> App
-    App --> DB
-    App --> Files
-    Jobs --> DB
-    App --> Kakao
-    App --> Gemini
-    App --> OCR
-    App --> Mail
-    App <--> OAuth
-    UI --> OSM
-    UI --> Meteo
+    subgraph Backend["백엔드 · Java 17 · Spring Boot 4.1 · 단일 JAR"]
+        direction TB
+        API["Spring MVC REST · Spring Security · JWT"]
+        subgraph Modules["도메인 모듈"]
+            direction LR
+            Auth["인증 · 회원"]
+            Home["내 집 · 계약 · 고정 지출"]
+            Ledger["가계부 · 메모"]
+            Calendar["일정 · 알림"]
+            Life["커뮤니티 · 지도 · 배출표"]
+            AI["AI · 문서 인식"]
+            Auth ~~~ Home ~~~ Ledger
+            Calendar ~~~ Life ~~~ AI
+        end
+        API --> Modules
+        Modules ~~~ Jobs["계약 자동 등록 · 월세 알림 · 데이터 정리"]
+    end
+
+    Backend --> DB[("MySQL 8 · 공유 DB<br/>JdbcTemplate · 일부 JPA · Flyway")]
+    Backend --> Files[("업로드 디스크<br/>프로필 · 글 · 리뷰 사진")]
+    Backend --> ServerAPIs["서버 외부 연동<br/>Gemini · OCR.space · 카카오 로컬<br/>SMTP · Google/Naver/Kakao OAuth"]
+    Browser --> BrowserAPIs["브라우저 직접 연동<br/>OpenStreetMap · Nominatim · Open-Meteo"]
 ```
 
 ## API 데이터 계약과 DTO
@@ -118,15 +111,15 @@ flowchart LR
 
 프로필 편집·회원 주소 변경·소셜 첫 동의는 [회원 정보 수정 요청 DTO](#회원-정보-수정-요청-dto)에 적용했습니다.
 
-공감 등록·해제는 공통 `liked`·`likes` 응답 DTO로 반환 필드와 자료형을 고정할 수 있습니다. 인기 검색어 기록 요청은 정규화 뒤 1~40자 검사, 실패 `400`, 성공·중복 `204`를 보존하는 소규모 후보입니다. [커뮤니티 요청과 응답](../../backend/src/main/java/com/zip/backend/community/CommunityController.java) · [검색어 정규화](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L59)
+[게시글 공감·취소 응답 DTO](community-operations.md#게시글-공감-응답-dto)는 2026-12-08에 적용했습니다. 인기 검색어 기록 요청은 정규화 뒤 1~40자 검사, 실패 `400`, 성공·중복 `204`를 보존하는 소규모 후보입니다. [커뮤니티 요청](../../backend/src/main/java/com/zip/backend/community/CommunityController.java#L47) · [검색어 정규화](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L59)
 
-사진 고지서의 문서 가져오기 확정에는 `BillConfirmation`이 있고 수입 문서 미리보기는 신규 인식과 기존 등록 결과를 `IncomeReadResult`의 두 응답 타입으로 구분합니다. 사진 고지서의 후속 작업은 가계부·AI 진입점이 서비스에 넘기는 내부 `Map`을 검증된 월별 기록 값으로 통일하는 것입니다. 두 진입점의 금액과 납부일 검증, 중복 판단 순서, 잠금과 롤백을 확인해야 합니다. [문서 DTO](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L34) · [AI 고지서 확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L125) · [고지서 저장](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L303)
+가계부와 AI 사진 고지서의 [공통 저장 입력 DTO](fixed-expenses.md#사진-고지서의-공통-저장-입력)는 2026-12-07에 적용했습니다. 수입 문서 미리보기는 신규 인식과 기존 등록 결과를 `IncomeReadResult`의 두 응답 타입으로 구분합니다. [문서 DTO](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L34)
 
 2026-12-04 로컬 `backend`의 `2b576e5`와 GitHub `dev`의 `c300308`을 대조했습니다. 두 커밋의 파일 내용은 같습니다. 내 집 정보·대출 저장, 월급 설정 저장, 배출표 응답, 가계부 메모 초안 준비, 종류별 알림 설정 DTO가 반영되어 있습니다. [커밋 비교](https://github.com/teammzip/project-ZIP/compare/2b576e5...c300308)
 
 고정 지출의 월별 등록·수정과 [납부·해지 요청 DTO](fixed-expenses.md#납부해지-요청-dto), [관리자 요약 통계 응답 DTO](community-operations.md#관리자-요약-통계-응답-dto)를 적용했습니다.
 
-새 AI 대화 생성은 문자열 `id` 한 개만 반환합니다. 이 경우 DTO의 이점은 작습니다. 현재 서버 `201`과 OpenAPI `200`, 대화 목록의 `entryPoint`와 `title`·`topic`의 `null` 표기를 우선 대조합니다. [대화 생성 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34) · [대화 OpenAPI](../../backend/openapi.yaml#L1295)
+새 AI 대화 생성과 가계부 메모 초안 준비 응답은 문자열 `id` 한 개를 반환하며, 응답 DTO 추가의 우선순위가 낮습니다. AI 대화 생성의 HTTP 상태 코드와 대화 목록 필드 차이는 [OpenAPI 계약 검토](#dto와-별도로-검토할-최적화)를 참고합니다. [대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34) · [가계부 메모 초안 준비](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L37)
 
 행정구역과 동네 관련 조회·인증은 [응답 DTO 적용 기록](community-operations.md#행정구역주변-동네동네-인증-응답-dto)을 참고합니다. DTO를 적용할 때는 JSON 필드명·자료형·금액 단위·필드 생략과 `null`·검증 오류 상태를 기존 HTTP 테스트로 비교합니다. 요청 `record`가 있는 API도 실제 계약과 대조합니다.
 
@@ -179,11 +172,13 @@ flowchart LR
 - 고정 지출 기록 삭제에 [선택 월 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용했습니다. 금액·납부일 수정과 해지는 여러 달에 영향을 줄 수 있어 갱신 범위도 여러 달입니다. [서버 수정 전파와 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
 - [기타 수입 목록에서 월급 동기화를 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)했습니다. [고정 수입 목록과 수입 합계](ledger-memos.md#고정-수입-목록합계의-월급-동기화)는 수령일이 지난 월급이 비어 있을 때만 회원 잠금을 사용합니다.
 - [수입 문서 등록 결과와 기등록 파일 안내](fixed-expenses.md#고정-수입-문서-가져오기)는 거래 ID로 최신 고정 수입 한 건을 읽습니다. 결과 화면에 월별 목록을 내려받거나 월급 동기화를 실행할 필요가 없습니다. [수입 문서 등록 결과](../../frontend/src/features/documents/IncomeDocumentImport.tsx) · [단건 조회 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java)
-- 메모는 포커스 복귀나 갱신 때 [조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)로 목록이 같은지 확인해 본문·체크리스트 재전송을 줄입니다. 홈 설정은 매번 조회하며, 공통 목록 엔진은 오래된 응답보다 진행 중에 끝난 저장·삭제를 우선합니다.
-- 메모 자동 저장의 `PATCH`는 고정이나 폴더만 바꿔도 본문·체크리스트를 함께 전송합니다. 마지막으로 저장한 값과 비교해 편집한 필드만 보내는 후보입니다. 작성 중인 재편집, 빈 본문·빈 체크리스트, 폴더 해제, 여러 기기의 편집 병합을 확인합니다. [메모 저장 요청](../../frontend/src/features/memo/sync.ts#L122)
-- 수기 신고서의 고지서 선택은 월별 고정 지출 GET을 별도 키로 읽고, 신고서 저장은 고정 지출과 고지서 선택 캐시 전체를 무효화합니다. 저장한 회원·세션·월과 선택한 고지서 메모만 갱신하고 저장 응답의 최신 `revision`을 활용할 후보입니다. 일반 화면의 자동 등록과 신고서 선택의 읽기 전용 동작을 보존합니다. [신고서 고지서 조회](../../frontend/src/features/documents/ReportDocumentImport.tsx#L32) · [저장 후 갱신](../../frontend/src/features/documents/ReportDocumentImport.tsx#L136) · [월별 공통 조회](../../frontend/src/features/life/ledgerQueries.ts#L75)
+- 메모는 포커스 복귀나 갱신 때 [조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)로 목록이 같은지 확인해 본문·체크리스트 재전송을 줄입니다. 서버는 목록 전체를 읽고 JSON 해시를 만든 뒤 `304` 여부를 결정합니다. 메모가 많은 회원에서 DB 조회량과 해시 비용을 측정한 뒤, 변경을 빠짐없이 반영하는 목록 버전을 검토합니다. 홈 설정은 매번 조회하며, 공통 목록 엔진은 오래된 응답보다 진행 중에 끝난 저장·삭제를 우선합니다. [조건부 조회 구현](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L45)
+- 메모 자동 저장은 [변경 필드만 전송](ledger-memos.md#메모-자동-저장의-변경-필드)합니다. 전송량 비교는 본문 길이와 수정한 필드에 따라 요청 본문 크기를 확인합니다.
+- 수기 신고서 저장에 [선택 월 목록 갱신](ledger-memos.md#저장-후-해당-월만-갱신)을 적용했습니다. 고지서 삭제가 같은 목록 갱신 조건을 사용합니다. [삭제 후 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)
+- 고정 수입의 [월급 미반영 안내](fixed-expenses.md#미반영-안내의-추가-조회-줄이기)는 이전 달의 주기 조회를 줄이고 서버에서 거래와 삭제 이력을 한 SQL 문으로 판정합니다.
+- 내 집 정보 GET은 같은 트랜잭션에서 이자 정산과 응답 조립이 각각 대출 설정을 읽습니다. 조회 경로에 한해서 같은 대출 값을 공유할 수 있습니다. 정산 뒤 생성된 이자, 비활성 대출, 대출을 변경한 뒤의 응답을 검증합니다. [내 집 정보 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L40) · [대출과 정산](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L147)
 - AI에서 대화를 열면 저장된 메시지 배열 전체를 시간순으로 읽습니다. 긴 대화가 많은 경우 최근 메시지를 먼저 보여 주고 ID 커서로 이전 메시지를 추가하는 후보입니다. 답변 생성에 쓰는 최근 문맥 조회와는 별도입니다. [대화 메시지 조회](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java#L77)
-- OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 11월 29일 기준 댓글 응답 스키마에는 서버가 보내는 `reported`·`parentId`가 없고, 서버는 최상위 댓글의 `parentId`를 `null`로 보냅니다. AI 대화 목록 스키마에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 허용이 빠져 있고, 대화 생성 상태는 문서가 `200`, 서버가 `201`입니다. 일정 조회는 브라우저 호출에 맞춰 문서를 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [OpenAPI](../../backend/openapi.yaml) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L36) · [AI 대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L40)
+- OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 2026-12-07 재확인 결과 댓글 스키마에 서버가 보내는 `reported`·`parentId`가 빠져 있고, 최상위 댓글의 `parentId`는 `null`입니다. AI 대화 목록 스키마에는 `entryPoint`와 `title`·`topic`의 `null` 허용이 빠져 있고, 대화 생성 상태는 문서가 `200`, 서버가 `201`입니다. 일정 조회는 브라우저 호출에 맞춰 문서를 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [댓글 OpenAPI](../../backend/openapi.yaml#L3110) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L38) · [AI 대화 OpenAPI](../../backend/openapi.yaml#L1342) · [AI 대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34)
 
 ## 화면에서 호출하지 않는 API
 
@@ -245,6 +240,8 @@ flowchart LR
 
 Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JWT를 검증합니다. 보호 API를 요청할 때 MySQL의 활성 세션 · 회원 상태 · 지금 걸린 정지를 한 번의 조회로 확인하고([요청마다 로그인 확인](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java), 2026-12-06), 회원 역할로 관리자 API 접근을 제한합니다. 비밀번호는 BCrypt로 해시합니다. 프론트 로그인 상태는 Zustand로 관리하며 액세스 토큰을 로그인 유지 선택에 따라 `localStorage` 또는 `sessionStorage`에 보관합니다. [Spring Security 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) · [JWT 발급](../../backend/src/main/java/com/zip/backend/auth/TokenService.java) · [프론트 인증 상태](../../frontend/src/features/auth/store/authStore.ts)
 
+BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고, HS256(HMAC-SHA-256)은 공유 비밀키로 액세스 JWT의 무결성을 검증합니다. 재발급 토큰은 `SecureRandom`으로 생성하고, MySQL에는 대조용 SHA-256 해시를 보관합니다. JWT의 기본 사용 시간은 15분입니다. 전송 중 데이터 보호는 [동일 출처 HTTPS 배포 설정](../../backend/README.md#운영-배포-설정)이 담당합니다. [비밀번호와 JWT 검증](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) · [재발급 토큰 생성·해시](../../backend/src/main/java/com/zip/backend/auth/TokenService.java) · [기본 만료 설정](../../backend/src/main/resources/application.properties)
+
 소셜 로그인 성공 시 백엔드는 `/oauth/callback#token=<accessToken>`으로 리디렉션합니다. 프론트는 URL 프래그먼트에서 토큰을 읽고 주소에서 제거한 뒤, 그 토큰으로 `GET /api/auth/me`를 호출합니다. 기존 `?token=...` 주소에 들어오면 주소에서 토큰을 제거하며, 로그인에는 프래그먼트의 토큰만 사용합니다. 실패 메시지는 `?error=...`로 전달됩니다. [API 계약](../../frontend/API.md#소셜-로그인) · [콜백 페이지](../../frontend/src/pages/auth/OAuthCallbackPage.tsx) · [백엔드 리디렉션](../../backend/src/main/java/com/zip/backend/auth/OAuthLoginHandler.java)
 
 약관 동의가 필요한 소셜 회원의 `/welcome` 화면은 회원가입·계정 찾기와 같은 `AccountLayout`을 사용합니다. 다른 계정으로 시작하려면 이 화면에서 로그아웃할 수 있습니다. [PR #153](https://github.com/teammzip/project-ZIP/pull/153) · [라우터](../../frontend/src/app/router.tsx) · [계정 화면 레이아웃](../../frontend/src/components/layout/AccountLayout.tsx)
@@ -291,7 +288,7 @@ Spring Security의 OAuth2 Resource Server가 `Authorization: Bearer`의 HS256 JW
 
 ### 저장하지 못한 메모·일정 복구
 
-2026-11-29 적용. 서버 모드에서 일반 메모·일정의 생성 또는 수정이 4xx로 거절되면(401·408·429 제외), 목록은 서버 값을 다시 읽고 입력과 실패 사유는 회원별 브라우저 초안으로 보관합니다. 화면에서 **초안 열기**를 눌러 편집하고 **다시 저장**으로 전송합니다. 서버에서 원래 항목을 찾을 수 없으면 새 항목으로 저장할 수 있습니다. 저장 성공 또는 초안 삭제 시 목록에서 사라집니다. [공통 동기화](../../frontend/src/lib/listSync.ts) · [복구 화면](../../frontend/src/components/SaveRecovery.tsx)
+2026-11-29 적용. 서버 모드에서 일반 메모·일정의 생성 또는 수정이 4xx로 거절되면(401·408·429 제외), 목록은 서버 값을 다시 읽고 입력과 실패 사유는 회원별 브라우저 초안으로 보관합니다. 화면에서 **초안 열기**를 눌러 편집하고 **다시 저장**으로 전송합니다. 서버에서 원래 항목을 찾을 수 없으면 새 항목으로 저장할 수 있습니다. 저장 성공 또는 초안 삭제 시 목록에서 사라집니다. 2026-12-08 이후 메모 수정의 복구 범위는 [메모 자동 저장의 변경 필드](ledger-memos.md#메모-자동-저장의-변경-필드)를 참고합니다. [공통 동기화](../../frontend/src/lib/listSync.ts) · [복구 화면](../../frontend/src/components/SaveRecovery.tsx)
 
 초안은 이 브라우저의 `zip-memo-save-drafts:user:<회원 ID>` 또는 `zip-event-save-drafts:user:<회원 ID>`에 남으며, 같은 계정으로 다시 로그인하면 열 수 있습니다. 계정이 바뀌면 복구 화면을 초기화하고 이전 로그인 세션의 늦은 응답도 현재 회원에게 적용하지 않습니다. **데이터 초기화**는 현재 회원의 복구 초안도 지웁니다. 가계부 연결 메모의 확정은 [기존 가계부 초안 절차](ledger-memos.md)를 따릅니다. [초안 저장소](../../frontend/src/lib/saveRecovery.ts) · [Playwright 검증](../../frontend/e2e/save-recovery.spec.ts)
 

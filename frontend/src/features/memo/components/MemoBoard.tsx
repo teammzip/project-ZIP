@@ -9,8 +9,8 @@ import { getErrorMessage } from '@/lib/apiClient'
 import { MEMO_COLORS } from '../constants'
 import { colorOf, previewLines, searchText, sortMemos, titleOf, whenText } from '../lib'
 import { useMemoStore } from '../store'
-import { completeLedgerMemo, memoRecovery, retryMemoDraft } from '../sync'
-import type { Memo, MemoFolder } from '../types'
+import { completeLedgerMemo, editMemoRecovery, memoRecovery, retryMemoDraft } from '../sync'
+import type { Memo, MemoChanges, MemoFolder } from '../types'
 import { useMemoFolders } from '../folders'
 import styles from './Memo.module.css'
 
@@ -19,7 +19,7 @@ import styles from './Memo.module.css'
 export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMemoEdit }: {
   editableLedgerMemoId?: string
   onLedgerMemoSaved?: (memo: Memo) => void
-  onLedgerMemoEdit?: (memo: Memo) => void
+  onLedgerMemoEdit?: (changes: MemoChanges) => void
 } = {}) {
   const memos = useMemoStore((s) => s.memos)
   const add = useMemoStore((s) => s.add)
@@ -61,7 +61,8 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
   return (
     <div className={cx(styles.app, !!asked && !!current && styles.editing)}>
       {!editableLedgerMemoId && <SaveRecovery name="메모" className={styles.recoveryRow} store={memoRecovery} titleOf={titleOf} retry={retryMemoDraft}
-        renderEditor={(memo, change, saving) => <MemoEditor memo={memo} folders={folders.folders} foldersReady={!folders.loading && !folders.error} recovery={{ change, saving }} />}
+        renderEditor={(memo, change, saving) => <MemoEditor memo={memo} folders={folders.folders} foldersReady={!folders.loading && !folders.error}
+          recovery={{ change: (patch) => change(editMemoRecovery(memo, patch)), saving }} />}
       />}
       <aside className={styles.side}>
         <div className={styles.sideHead}>
@@ -163,8 +164,8 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
 
 function MemoEditor({ memo, folders, foldersReady, onBack, onDeleted, onSaved, onEdit, recovery }: {
   memo: Memo; folders: MemoFolder[]; foldersReady: boolean; onBack?: () => void; onDeleted?: () => void
-  onSaved?: (memo: Memo) => void; onEdit?: (memo: Memo) => void
-  recovery?: { change: (patch: Partial<Memo>) => void; saving: boolean }
+  onSaved?: (memo: Memo) => void; onEdit?: (changes: MemoChanges) => void
+  recovery?: { change: (patch: MemoChanges) => void; saving: boolean }
 }) {
   const update = useMemoStore((s) => s.update)
   const remove = useMemoStore((s) => s.remove)
@@ -177,14 +178,13 @@ function MemoEditor({ memo, folders, foldersReady, onBack, onDeleted, onSaved, o
   const pendingSave = useRef(false)
   const itemRefs = useRef<Array<HTMLInputElement | null>>([])
   const now = useToday().getTime()
-  const set = (patch: Partial<Memo>) => {
+  const set = (patch: MemoChanges) => {
     if (recovery) return recovery.change(patch)
     if (pendingSave.current) return
     setSaved(false)
     update(memo.id, patch)
-    const edited = useMemoStore.getState().memos.find((entry) => entry.id === memo.id)
-    if (edited && onEdit) {
-      try { onEdit(edited) }
+    if (onEdit) {
+      try { onEdit(patch) }
       catch { setSaveError('작성 중인 내용을 이 탭에 보관하지 못했어요. 화면을 이동하기 전에 저장해 주세요.') }
     }
   }

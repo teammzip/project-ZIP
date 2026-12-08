@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { getMonthlyBills, type MonthlyBills } from './billsApi'
 import { getIncomeSummary, getLedger, type LedgerRow } from './ledgerApi'
+import { getSalaryMonth } from './salaryApi'
 import type { IncomeType } from './types'
 
 function incomeListKey(owner: string | undefined, sessionKey: string | null, incomeType: IncomeType) {
@@ -21,6 +22,18 @@ export function ledgerIncomeOptions(owner: string | undefined, sessionKey: strin
     queryFn: ({ signal }) => getLedger('income', month, timeZone, incomeType, signal),
     enabled: !!owner && !!sessionKey && ready,
     gcTime: 0, staleTime: 0, refetchInterval: 60_000, retry: false,
+  })
+}
+
+export function salaryMonthOptions(owner: string | undefined, sessionKey: string | null, month: string, timeZone: string, currentMonth: string) {
+  const isCurrentMonth = month === currentMonth
+  return queryOptions({
+    queryKey: [...incomeListKey(owner, sessionKey, 'fixed'), 'salary-state', timeZone, month],
+    queryFn: ({ signal }) => getSalaryMonth(month, timeZone, signal),
+    enabled: !!owner && !!sessionKey,
+    retry: false, gcTime: 0, staleTime: 0,
+    refetchInterval: isCurrentMonth ? 60_000 : 300_000,
+    refetchOnWindowFocus: !isCurrentMonth,
   })
 }
 
@@ -105,13 +118,19 @@ export function reportBillMemoKey(sessionKey: string | null, month: string, bill
   return ['report-bill-memo', sessionKey, month, billId] as const
 }
 
-export function invalidateDeletedMonthlyBill(client: QueryClient, owner: string | undefined, sessionKey: string | null, month: string, billId: string) {
+export function invalidateMonthlyBillLists(client: QueryClient, owner: string | undefined, sessionKey: string | null, month: string) {
   return Promise.all([
     invalidateMonthlyBillsMonth(client, owner, sessionKey, month),
     client.invalidateQueries({
       queryKey: reportBillOptionsKey(owner, sessionKey),
       predicate: ({ queryKey }) => queryKey.at(-1) === month,
     }),
+  ])
+}
+
+export function invalidateDeletedMonthlyBill(client: QueryClient, owner: string | undefined, sessionKey: string | null, month: string, billId: string) {
+  return Promise.all([
+    invalidateMonthlyBillLists(client, owner, sessionKey, month),
     client.invalidateQueries({ queryKey: reportBillMemoKey(sessionKey, month, billId) }),
   ])
 }

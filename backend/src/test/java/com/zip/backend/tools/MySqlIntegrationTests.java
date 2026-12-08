@@ -302,6 +302,65 @@ class MySqlIntegrationTests {
     }
 
     @Test
+    void incomeSourceMigrationKeepsLegacyRowsUnknownOnMySql() throws SQLException {
+        String schema = "zip_income_source_v13";
+        var previous = createDatabase(schema);
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("13").load().migrate();
+        previous.update("INSERT INTO users(id,login_id,nickname) VALUES (500,'source500','경로검증')");
+        long category = previous.queryForObject("SELECT id FROM ledger_categories WHERE kind='INCOME' AND name='월급'",Long.class);
+        previous.update("INSERT INTO incomes(id,user_id,category_id,amount,income_date,income_type) VALUES (500,500,?,2400000,'2026-12-01','FIXED')",category);
+        previous.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (500,'2026-12',500)");
+        runMigration("migrate",schema);
+        assertThat(history(previous)).contains("14:SQL");
+        assertThat(previous.queryForObject("SELECT registration_source FROM incomes WHERE id=500",String.class)).isEqualTo("unknown");
+        assertThat(previous.queryForObject("SELECT amount FROM incomes WHERE id=500",Long.class)).isEqualTo(2400000L);
+        assertThat(previous.queryForObject("SELECT income_id FROM salary_records WHERE user_id=500",Long.class)).isEqualTo(500L);
+    }
+
+    @Test
+    void deletedSalaryAcceptsOneNewManualRecordOnMySql() throws Exception {
+        String token = login("mysalnew");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysalnew'",Long.class);
+        var today = LocalDate.now(ZoneOffset.UTC);
+        String month = YearMonth.from(today).toString();
+        jdbc.update("INSERT INTO salary_settings(user_id,amount,payment_day,start_month) VALUES (?,2700000,1,?)",user,month);
+        call(token,get("/api/ledger/income").param("month",month).param("timeZone","UTC"),null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].registrationSource").value("salary-settings"));
+        long original = jdbc.queryForObject("SELECT id FROM incomes WHERE user_id=?",Long.class,user);
+        call(token,delete("/api/ledger/income/"+original),null).andExpect(status().isNoContent());
+        jdbc.update("UPDATE salary_settings SET amount=0 WHERE user_id=?",user);
+        call(token,get("/api/me/salary/months/"+month).param("timeZone","UTC"),null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("deleted"));
+        String body = """
+            {"cat":"월급","amount":2900000,"date":"%s","incomeType":"fixed"}
+            """.formatted(today);
+        var pool = Executors.newFixedThreadPool(2);
+        var start = new CountDownLatch(1);
+        try {
+            Callable<Integer> create = () -> {
+                if (!start.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("Salary registration did not start");
+                return call(token,post("/api/ledger/income").param("timeZone","UTC"),body).andReturn().getResponse().getStatus();
+            };
+            var first = pool.submit(create);
+            var second = pool.submit(create);
+            start.countDown();
+            assertThat(List.of(first.get(15,TimeUnit.SECONDS),second.get(15,TimeUnit.SECONDS)))
+                .containsExactlyInAnyOrder(201,409);
+        } finally { pool.shutdownNow(); }
+        long fresh = jdbc.queryForObject("SELECT id FROM incomes WHERE user_id=?",Long.class,user);
+        assertThat(fresh).isNotEqualTo(original);
+        assertThat(jdbc.queryForObject("SELECT income_id FROM salary_records WHERE user_id=? AND period_ym=?",Long.class,user,month)).isEqualTo(fresh);
+        assertThat(jdbc.queryForObject("SELECT amount FROM salary_settings WHERE user_id=?",Long.class,user)).isZero();
+        call(token,get("/api/ledger/income").param("month",month).param("timeZone","UTC"),null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].amount").value(2900000))
+            .andExpect(jsonPath("$[0].registrationSource").value("direct"));
+        call(token,get("/api/ledger/income-summary").param("timeZone","UTC"),null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$['"+month+"']").value(2900000));
+    }
+
+    @Test
     void deletedSalaryRestoresOnceUnderConcurrentRequests() throws Exception {
         String token = login("mysalrestore");
         long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysalrestore'",Long.class);
@@ -471,13 +530,42 @@ class MySqlIntegrationTests {
         call(token, get(ledger).param("month", documentMonth.toString()).param("timeZone", "UTC"), null)
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].date").value(received)).andExpect(jsonPath("$[0].amount").value(2800000))
-            .andExpect(jsonPath("$[0].memo").value("수령 확인")).andExpect(jsonPath("$[0].documentImported").value(true));
+            .andExpect(jsonPath("$[0].memo").value("수령 확인")).andExpect(jsonPath("$[0].documentImported").value(true))
+            .andExpect(jsonPath("$[0].registrationSource").value("document"));
         call(token, get("/api/me/salary"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.monthlyAmount").value(2800000)).andExpect(jsonPath("$.paymentDay").value(23));
         call(token, get(ledger).param("month", current.toString()).param("timeZone", "UTC"), null)
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].amount").value(2500000))
             .andExpect(jsonPath("$[0].date").value(current.atDay(1).toString()));
+        // Deleting the documented salary releases its file key and keeps only the automatic-registration marker.
+        call(token, delete(ledger + "/{id}", record), null).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports WHERE user_id=?",Integer.class,user)).isZero();
+        call(token, get(ledger).param("month", documentMonth.toString()).param("timeZone", "UTC"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        var samePhoto = new MockMultipartFile("file", "salary.png", "image/png", new byte[]{(byte)137,80,78,71,13,10,26,10,1});
+        int usageBeforeRetry = jdbc.queryForObject("SELECT question_count FROM ai_usage_daily WHERE user_id=?",Integer.class,user);
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenThrow(
+            new org.springframework.web.client.HttpServerErrorException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE));
+        mvc.perform(multipart(path + "/preview").file(samePhoto).param("timeZone", "UTC")
+            .header("Authorization", "Bearer " + token)).andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"));
+        assertThat(jdbc.queryForObject("SELECT question_count FROM ai_usage_daily WHERE user_id=?",Integer.class,user)).isEqualTo(usageBeforeRetry);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports WHERE user_id=?",Integer.class,user)).isZero();
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"SALARY","amount":2800000,"receivedDate":"%s"}
+            """.formatted(received));
+        String reread = JsonPath.read(mvc.perform(multipart(path + "/preview").file(samePhoto).param("timeZone", "UTC")
+            .header("Authorization", "Bearer " + token)).andExpect(status().isOk()).andExpect(jsonPath("$.id").doesNotExist())
+            .andReturn().getResponse().getContentAsString(), "$.draftId");
+        String fresh = id(call(token, post(path + "/{id}/register", reread), body).andExpect(status().isOk()));
+        assertThat(fresh).isNotEqualTo(record);
+        call(token, post(path + "/{id}/register", reread), body).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(fresh));
+        assertThat(jdbc.queryForObject("SELECT income_id FROM salary_records WHERE user_id=? AND period_ym=?",Long.class,user,documentMonth.toString()))
+            .isEqualTo(Long.valueOf(fresh));
+        call(token, get(ledger).param("month", documentMonth.toString()).param("timeZone", "UTC"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(fresh)).andExpect(jsonPath("$[0].documentImported").value(true));
     }
 
     @Test

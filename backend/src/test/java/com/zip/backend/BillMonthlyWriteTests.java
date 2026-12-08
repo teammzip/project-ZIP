@@ -2,6 +2,7 @@ package com.zip.backend;
 
 import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthService;
+import com.zip.backend.bills.BillInput.PhotoRegistration;
 import com.zip.backend.bills.BillService;
 import com.zip.backend.common.ApiException;
 import java.time.*;
@@ -77,7 +78,8 @@ class BillMonthlyWriteTests {
         assertEquals(409, assertThrows(ApiException.class,
             () -> service.registerMonthly(user, session, selected, "UTC", monthlyCreate(photo))).status());
         assertEquals(409, assertThrows(ApiException.class,
-            () -> service.registerPhoto(user, session, month, "UTC", "b".repeat(64), photo)).status());
+            () -> service.registerPhoto(user, session, month, "UTC", "b".repeat(64), null,
+                new PhotoRegistration("아파트 관리비", "공과금", 51000, due))).status());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_imports", Integer.class));
         assertEquals(saved.id(), service.registerMonthly(user, session, selected.minusMonths(1), "UTC", first).id());
 
@@ -144,15 +146,15 @@ class BillMonthlyWriteTests {
         var selected = YearMonth.parse(month);
         var previous = selected.minusMonths(1);
         var pastDue = previous.atEndOfMonth().toString();
-        var oldBill = service.registerPhoto(user, session, previous.toString(), "UTC", "1".repeat(64),
-            Map.of("name", "전기", "tag", "공과금", "amount", 28000, "dueDate", pastDue));
+        var oldBill = service.registerPhoto(user, session, previous.toString(), "UTC", "1".repeat(64), null,
+            new PhotoRegistration("전기", "공과금", 28000, pastDue));
         assertTrue(oldBill.monthlyOnly());
         assertEquals(pastDue, oldBill.dueDate());
         mvc.perform(get("/api/bills/monthly").param("month", month).param("timeZone", "UTC")
             .header("Authorization", "Bearer " + token)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
 
-        var newBill = service.registerPhoto(user, session, month, "UTC", "2".repeat(64),
-            Map.of("name", "전기", "tag", "공과금", "amount", 43000, "dueDate", selected.atEndOfMonth().toString()));
+        var newBill = service.registerPhoto(user, session, month, "UTC", "2".repeat(64), null,
+            new PhotoRegistration("전기", "공과금", 43000, selected.atEndOfMonth().toString()));
         assertNotEquals(oldBill.id(), newBill.id());
         assertEquals(43000, newBill.amount());
         // Older imports could share the same item ID with an unpaid record in another month.

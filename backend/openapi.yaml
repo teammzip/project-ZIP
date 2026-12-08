@@ -669,8 +669,8 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '422': { description: 실제 수입 한 건을 나타내는 원화 증빙이 아님 }
         '429': { description: 회원 일일 사용량 한도 }
-        '502': { description: Gemini 인식 실패 }
-        '503': { description: Gemini 설정 없음 또는 공급자 한도 }
+        '502': { description: Gemini 요청 실패·빈 응답·잘못된 인식 응답(AI_FAILED). 삭제에 따른 중복 차단이 아니며 실패한 사용량은 반환됨 }
+        '503': { description: Gemini 설정 없음(AI_DISABLED)·공급자 한도(AI_QUOTA)·공급자 일시 이용 불가(AI_UNAVAILABLE). 공급자 503은 빠른 첫 실패에 한해 한 번 재시도 }
 
   /api/documents/incomes/{id}:
     get:
@@ -2380,9 +2380,10 @@ components:
         application/json:
           schema:
             type: object
+            required: [liked, likes]
             properties:
               liked: { type: boolean }
-              likes: { type: integer }
+              likes: { type: integer, minimum: 0 }
 
   schemas:
     BillReportMemo:
@@ -3010,6 +3011,10 @@ components:
         salaryCategory: { type: boolean }
         salaryManaged: { type: boolean }
         documentImported: { type: boolean, description: 등록한 수입 문서와 연결된 고정 수입이면 true }
+        registrationSource:
+          type: string
+          enum: [direct, salary-settings, document, unknown]
+          description: 고정 수입에만 반환하는 등록 경로. 직접 입력, 수입 정보 자동 등록, 문서 등록, 이전 경로 미확인 순입니다. 수정 시 보존하며 월급 문서로 갱신하면 document입니다. 기존 기록은 문서 연결 외의 경로를 추정하지 않습니다.
     LedgerIncomeInput:
       type: object
       additionalProperties: false
@@ -3061,8 +3066,8 @@ components:
       required: [month, status, paymentDate, amount]
       properties:
         month: { type: string, description: 선택한 월 YYYY-MM }
-        status: { type: string, enum: [registered, unconfigured, stopped, not-started, not-due, deleted, missing] }
-        paymentDate: { type: [string, 'null'], description: 현재 수입 설정의 수령일 YYYY-MM-DD }
+        status: { type: string, enum: [registered, unconfigured, stopped, not-started, not-due, deleted, missing], description: 실제 월급 기록과 해당 월 삭제 이력을 설정 상태보다 우선 판정합니다. 삭제한 월급은 가계부 입력 API로 새 거래를 등록할 수 있습니다. }
+        paymentDate: { type: string, nullable: true, description: 현재 수입 설정의 수령일 YYYY-MM-DD }
         amount: { type: integer, format: int64, description: 현재 설정으로 해당 월에 등록할 원 단위 금액. 연 수입은 12월 잔여 원 단위를 포함 }
 
     # 알림

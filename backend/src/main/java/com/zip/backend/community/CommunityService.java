@@ -7,7 +7,6 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.dao.DuplicateKeyException;
@@ -175,13 +174,13 @@ public class CommunityService {
     }
 
     @Transactional
-    public Map<String, Object> like(long userId, String postId, boolean on) {
+    public PostResponse.Like like(long userId, String postId, boolean on) {
         long id = Ids.parse(postId, "글");
         if (on) requireRegion(userId);
         repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
         if (on) repository.addLike(id, userId);
         else repository.removeLike(id, userId);
-        return Map.of("liked", on, "likes", repository.likeCount(id));
+        return new PostResponse.Like(on, repository.likeCount(id));
     }
 
     // ---------- 댓글 ----------

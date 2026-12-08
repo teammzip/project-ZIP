@@ -33,6 +33,8 @@ public record PostResponse(
 
     public record Author(String id, String nickname) {}
 
+    public record Like(boolean liked, int likes) {}
+
     public record Attachment(String id, String name, String type, long size, String url) {}
 
     public record Comment(String id, Author author, String body, boolean mine, boolean reported, boolean staff,

@@ -14,12 +14,21 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.util.LinkedHashMap;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
+import javax.net.ssl.SSLException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
@@ -27,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class DocumentImportService {
+    private static final Logger log = LoggerFactory.getLogger(DocumentImportService.class);
     private static final Map<String, String> BILL_NAMES = Map.of(
         "ELECTRICITY", "전기요금", "GAS", "가스요금", "WATER", "수도요금", "MANAGEMENT", "관리비");
     private static final Set<String> INCOME_KINDS = Set.of("SALARY", "INTEREST", "PENSION", "RENT", "OTHER", "UNKNOWN");
@@ -128,7 +138,7 @@ public class DocumentImportService {
             var root = readIncomeJson(file);
             String kind = root.path("kind").asString("");
             if ("UNSUPPORTED".equals(kind)) throw new ApiException(422, "실제로 지급된 원화 수입 한 건이 담긴 문서를 올려 주세요.");
-            if (!INCOME_KINDS.contains(kind)) throw incomeRecognitionFailed();
+            if (!INCOME_KINDS.contains(kind)) throw incomeRecognitionFailed("invalid_kind");
             var rawAmount = root.path("amount");
             Long amount = rawAmount.isIntegralNumber() && rawAmount.canConvertToLong()
                 && rawAmount.longValue() > 0 && rawAmount.longValue() <= 999999999 ? rawAmount.longValue() : null;
@@ -143,18 +153,78 @@ public class DocumentImportService {
     }
 
     private JsonNode readIncomeJson(DocumentPhoto file) {
+        String response;
         try {
-            var root = json.readTree(gemini.fixedIncomeDocument(file.bytes(), file.mime()));
-            if (root != null && root.isObject() && root.path("kind").isString()) return root;
+            response = requestIncome(file);
         } catch (RuntimeException error) {
-            if (error instanceof RestClientResponseException response && response.getStatusCode().value() == 429) {
-                throw new ApiException(503, "AI 사용 한도에 도달했어요. 잠시 뒤 다시 시도하거나 직접 기록해 주세요.", "AI_QUOTA");
+            if (error instanceof RestClientResponseException upstream) {
+                // Never log the upstream body, exception message, file, or member identifiers.
+                log.warn("Income document recognition failed: reason=upstream_http status={}", upstream.getStatusCode().value());
+                if (upstream.getStatusCode().value() == 429) {
+                    throw new ApiException(503, "AI 사용 한도에 도달했어요. 잠시 뒤 다시 시도하거나 직접 기록해 주세요.", "AI_QUOTA");
+                }
+                if (upstream.getStatusCode().value() == 503) {
+                    throw new ApiException(503, "AI 수입 문서 인식 서비스를 지금 이용할 수 없어요. 잠시 후 다시 시도하거나 수입을 직접 기록해 주세요.", "AI_UNAVAILABLE");
+                }
+                throw incomeRecognitionError();
             }
+            logIncomeRequestFailure(error);
+            throw incomeRecognitionError();
         }
-        throw incomeRecognitionFailed();
+        if (response == null || response.isBlank()) throw incomeRecognitionFailed("empty_response");
+        JsonNode root;
+        try {
+            root = json.readTree(response);
+        } catch (RuntimeException error) {
+            throw incomeRecognitionFailed("invalid_json");
+        }
+        if (root != null && root.isObject() && root.path("kind").isString()) return root;
+        throw incomeRecognitionFailed("invalid_response");
     }
 
-    private static ApiException incomeRecognitionFailed() {
+    private String requestIncome(DocumentPhoto file) {
+        long started = System.nanoTime();
+        try {
+            return gemini.fixedIncomeDocument(file.bytes(), file.mime());
+        } catch (RestClientResponseException error) {
+            // A second 30s read must still fit the browser's 45s request timeout.
+            if (error.getStatusCode().value() != 503 || System.nanoTime() - started >= 5_000_000_000L) throw error;
+            log.warn("Income document recognition retry: reason=upstream_http status=503 attempt=2");
+            try {
+                Thread.sleep(ThreadLocalRandom.current().nextLong(1000, 1251));
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw error;
+            }
+            return gemini.fixedIncomeDocument(file.bytes(), file.mime());
+        }
+    }
+
+    private static ApiException incomeRecognitionFailed(String reason) {
+        log.warn("Income document recognition failed: reason={}", reason);
+        return incomeRecognitionError();
+    }
+
+    private static void logIncomeRequestFailure(RuntimeException error) {
+        String failure = "unexpected";
+        StringBuilder types = new StringBuilder();
+        var visited = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
+        for (Throwable cause = error; cause != null && visited.size() < 8 && visited.add(cause); cause = cause.getCause()) {
+            if (!types.isEmpty()) types.append("->");
+            types.append(cause.getClass().getSimpleName());
+            if (failure.equals("unexpected")) {
+                if (cause instanceof SocketTimeoutException) failure = "timeout";
+                else if (cause instanceof UnknownHostException) failure = "dns";
+                else if (cause instanceof SSLException) failure = "tls";
+                else if (cause instanceof ConnectException) failure = "connection";
+                else if (cause instanceof HttpMessageConversionException) failure = "response_conversion";
+            }
+        }
+        // Log class names only: cause messages may include keys, URLs, or document data.
+        log.warn("Income document recognition failed: reason=upstream_request failure={} types={}", failure, types);
+    }
+
+    private static ApiException incomeRecognitionError() {
         return new ApiException(502, "수입 문서를 읽지 못했어요. 잠시 후 다시 시도해 주세요.", "AI_FAILED");
     }
 
@@ -209,11 +279,10 @@ public class DocumentImportService {
         if (input.kind() == null || !BILL_NAMES.containsKey(input.kind())) {
             throw new ApiException(400, "전기·가스·수도·관리비 중 고지서 종류를 선택해 주세요.");
         }
-        Map<String, Object> bill = new LinkedHashMap<>();
-        bill.put("name", input.name());
-        bill.put("tag", input.kind().equals("MANAGEMENT") ? BILL_NAMES.get(input.kind()) : "공과금");
-        bill.put("amount", input.amount() != null && input.amount().isIntegralNumber() ? input.amount().numberValue() : null);
-        bill.put("dueDate", input.dueDate());
+        String tag = input.kind().equals("MANAGEMENT") ? BILL_NAMES.get(input.kind()) : "공과금";
+        var amount = input.amount();
+        var bill = new BillInput.PhotoRegistration(input.name(), tag,
+            amount != null && amount.isIntegralNumber() ? amount.numberValue() : null, input.dueDate());
         var registered = bills.registerPhoto(user, session, input.month(), draft.timeZone(), draft.photoHash(), draft.documentHash(), bill);
         var saved = new DocumentImportDrafts.Saved(registered.id(), registered.month());
         drafts.complete(id, saved);

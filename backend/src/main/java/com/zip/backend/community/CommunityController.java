@@ -82,10 +82,10 @@ public class CommunityController {
     public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { community.deletePost(userId(jwt), id); }
 
     @PutMapping("/api/posts/{id}/like")
-    public Map<String, Object> like(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { return community.like(userId(jwt), id, true); }
+    public PostResponse.Like like(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { return community.like(userId(jwt), id, true); }
 
     @DeleteMapping("/api/posts/{id}/like")
-    public Map<String, Object> unlike(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { return community.like(userId(jwt), id, false); }
+    public PostResponse.Like unlike(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { return community.like(userId(jwt), id, false); }
 
     @PostMapping("/api/posts/{id}/comments")
     @ResponseStatus(HttpStatus.CREATED)

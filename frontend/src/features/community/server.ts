@@ -36,6 +36,8 @@ export type ServerPost = {
   comments?: ServerComment[]
 }
 
+type PostLikeResponse = Pick<ServerPost, 'liked' | 'likes'>
+
 const toComment = (c: ServerComment): Comment => ({ id: c.id, author: c.author.nickname, text: c.body, ownerId: c.author.id, reported: c.reported, staff: !!c.staff, parentId: c.parentId ?? undefined })
 
 export const toPost = (p: ServerPost): Post => ({
@@ -118,7 +120,7 @@ export const communityApi = {
   create: async (draft: PostDraft) => toPost((await apiClient.post<ServerPost>('/posts', await postBody(draft))).data),
   update: async (id: number, draft: PostDraft) => toPost((await apiClient.patch<ServerPost>(`/posts/${id}`, await postBody(draft))).data),
   remove: (id: number) => apiClient.delete(`/posts/${id}`),
-  like: async (id: number, on: boolean) => (await (on ? apiClient.put : apiClient.delete)<{ liked: boolean; likes: number }>(`/posts/${id}/like`)).data,
+  like: async (id: number, on: boolean) => (await (on ? apiClient.put : apiClient.delete)<PostLikeResponse>(`/posts/${id}/like`)).data,
   /** parentId: 답글이면 단 댓글 번호 */
   addComment: (postId: number, body: string, parentId?: string) => apiClient.post(`/posts/${postId}/comments`, parentId ? { body, parentId } : { body }),
   updateComment: (commentId: string, body: string) => apiClient.patch(`/comments/${commentId}`, { body }),

@@ -22,6 +22,7 @@
 | 실제 집 주소 | user_settings.home_address, 가입 주소·동네·설문 스냅샷과 구분 |
 | 주거 설문·대출·이자 | housing_surveys·housing_loans·loan_interest_charges, 과거 금액 스냅샷 보존 |
 | 고정·기타 수입 | incomes.income_type: FIXED·OTHER, 수입 분류 4개 추가 |
+| 고정 수입 등록 경로 | incomes.registration_source: 직접 입력·수입 정보 자동 등록·문서 등록·이전 경로 미확인 ([V14](flyway/V14__income_registration_source.sql)) |
 | 알림 삭제 | notifications.deleted_at |
 | AI 사용 방법 | guide 주제, ai_messages.card_type에 LINK 추가 |
 | 경고 확인·정지 해제 | user_sanctions.seen_at·revoked_at·revoked_by·revoke_reason |

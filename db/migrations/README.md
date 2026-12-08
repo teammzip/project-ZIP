@@ -142,6 +142,10 @@ mysql -u root -p --default-character-set=utf8mb4 zip --execute="source db/migrat
 - 구형 컬럼만 있으면 값을 유지하면서 `is_anniversary` · `repeat_yearly`로 이름을 바꿔요. 양쪽 컬럼이 있으면 모든 행의 값이 일치할 때 구형 컬럼을 제거해요. 값이 다르면 `conflicting_rows`가 표시되고 중단돼요. 백업과 일정 원본을 확인해 양쪽의 값이 일치하도록 조정한 뒤 다시 실행하세요.
 - 완료 후 `SHOW CREATE TABLE events`에서 정식 컬럼 두 개와 `ck_events_anniversary_flags`를 확인하세요. 최신 `schema.sql`로 생성한 새 DB에는 이미 반영돼 있어요.
 
+## 수입 등록 경로 V14
+
+고정 수입의 등록 경로를 표시하는 서버에는 [V14](../flyway/V14__income_registration_source.sql)가 필요합니다. 백업 후 위 Flyway 적용 절차로 `incomes.registration_source`를 추가하고 `flywayInfo`에서 V14 성공을 확인하세요. 미적용 상태에서 새 서버를 실행하면 컬럼 누락으로 수입 조회·저장이 실패합니다. 기존 거래는 `unknown`으로 보존하며, 과거 월급을 자동 등록이나 직접 입력으로 임의 분류하지 않습니다. [등록 경로와 삭제 안내](../../wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
+
 ## 마이그레이션을 새로 만들 때
 
 1. [`db/flyway/`](../flyway)에 가장 높은 버전보다 1 큰 정수 버전의 SQL을 추가합니다. 최신 파일이 `V8`이면 예를 들어 `V9__add_example.sql`로 만듭니다. 설명에 소문자 영문·숫자·밑줄을 사용합니다. JDBC URL이 고른 DB에서 실행되도록 `USE`와 DB 자체를 만드는 SQL은 빼세요. 기존 버전 파일의 내용과 이름은 유지합니다.

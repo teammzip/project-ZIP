@@ -46,7 +46,7 @@
 
 가계부에서 계약 관리비의 납부 상태를 바꾸면 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)이 적용됩니다. 내 정보 요약의 납부 비율은 해당 월의 공통 고정 지출 조회를 읽습니다. [내 정보의 납부 비율](../../frontend/src/features/life/components/MyInfo.tsx#L114)
 
-가계부에서 수동 등록한 일반 관리비의 변경은 계약에 반영되지 않습니다. 계약에 연결된 항목이 없을 때 내 집 정보에서 별도 관리비를 저장하면 이름과 분류가 모두 `관리비`인 활성 항목을 찾아 연결할 수 있습니다. 서버 모드의 신규 등록과 자동 등록은 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 따릅니다. 모의 모드에서는 이름과 분류가 모두 `관리비`인 항목의 수정 금액을 브라우저 설문에 저장합니다. [기존 항목 연결](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [모의 모드 편집](../../frontend/src/features/life/components/FixedExpense.tsx#L148)
+가계부에서 수동 등록한 일반 관리비의 변경은 계약에 반영되지 않습니다. 계약에 연결된 항목이 없을 때 내 집 정보에서 별도 관리비를 저장하면 이름과 분류가 모두 `관리비`인 활성 항목을 찾아 연결할 수 있습니다. 서버 모드의 신규 등록과 자동 등록은 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 따릅니다. [사진 고지서의 공통 저장 입력](fixed-expenses.md#사진-고지서의-공통-저장-입력)에도 같은 계약 관리비 중복 제한을 적용합니다. 모의 모드에서는 이름과 분류가 모두 `관리비`인 항목의 수정 금액을 브라우저 설문에 저장합니다. [기존 항목 연결](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [모의 모드 편집](../../frontend/src/features/life/components/FixedExpense.tsx#L148)
 
 내 정보의 지출 카드는 계약 편집 후에도 가계부와 같은 월별 목록을 읽습니다. 해당 월이 요청 시간대의 현재 월이면 저장된 계약 시간대의 변경 여부도 확인합니다. [공통 월별 조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
 

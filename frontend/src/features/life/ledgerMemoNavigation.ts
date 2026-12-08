@@ -2,16 +2,14 @@ import { useMemoStore } from '@/features/memo/store'
 import { isMockApi } from '@/lib/apiMode'
 import { apiClient } from '@/lib/apiClient'
 import { useAuthStore } from '@/features/auth/store/authStore'
-import type { Memo } from '@/features/memo'
-
-export type LedgerMemoInput = Pick<Memo, 'title' | 'body' | 'color' | 'pinned' | 'checklist' | 'items' | 'folderId'>
+import type { MemoChanges } from '@/features/memo/types'
 
 export type LedgerMemoDraft = {
   key: string; owner: string; kind: 'income' | 'spend' | 'bill'; incomeType?: 'fixed' | 'other'; month?: string
   recordId?: string; label: string; returnTo: string; values: Record<string, string>; row?: unknown
   memoId?: string; memoTitle?: string
   newMemo?: boolean
-  memoInput?: LedgerMemoInput
+  memoInput?: MemoChanges
   memoPending?: boolean
   paused?: boolean
   updatedAt?: number
@@ -69,10 +67,10 @@ export function resumeLedgerMemoDraft(draft: LedgerMemoDraft) {
   window.location.assign(ledgerMemoPending(draft) ? `/my/memo?ledgerDraft=${draft.key}` : ledgerMemoReturnUrl(draft))
 }
 
-export function rememberLedgerMemoInput(draft: LedgerMemoDraft, { title, body, color, pinned, checklist, items, folderId }: LedgerMemoInput) {
+export function rememberLedgerMemoInput(draft: LedgerMemoDraft, changes: MemoChanges) {
   const latest = readMemoDraft(draft.key, draft.owner)
   if (!latest) return
-  writeMemoDraft({ ...latest, memoPending: true, memoInput: { title, body, color, pinned, checklist, items, folderId } })
+  writeMemoDraft({ ...latest, memoPending: true, memoInput: { ...latest.memoInput, ...changes } })
 }
 
 export function rememberLedgerValues(draft: LedgerMemoDraft | undefined, values: Record<string, string>) {

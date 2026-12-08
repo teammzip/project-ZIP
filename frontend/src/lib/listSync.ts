@@ -22,8 +22,14 @@ export type ListSyncOptions<T extends { id: SyncId }, Extra> = {
   fetch: () => Promise<{ items: T[]; extra: Extra }>
   create: (item: T) => Promise<SyncId>
   update: (serverId: SyncId, item: T) => Promise<unknown>
+  /** 선택한 목록만 편집한 필드를 보내고 응답에 이후 편집을 얹음 */
+  partialUpdate?: {
+    changes: (before: T, after: T) => Partial<T>
+    save: (serverId: SyncId, changes: Partial<T>) => Promise<T | undefined>
+    apply: (item: T) => void
+  }
   keepRejectedUpdate?: (item: T) => boolean
-  onRejectedSave?: (item: T, target: SyncId | null, error: unknown) => void
+  onRejectedSave?: (item: T, target: SyncId | null, error: unknown, changes?: Partial<T>) => void
   /** 기다리던 요청과 응답을 시작 당시의 로그인 세션에 묶음 */
   isCurrentSession?: () => boolean
   remove: (serverId: SyncId) => Promise<unknown>
@@ -45,7 +51,7 @@ export type ListSync<T> = {
   /** 이 항목에 대한 요청이 다 끝날 때까지 */
   settled: (id: SyncId) => Promise<void>
   /** 자동 저장과 같은 순서로 명시적인 저장을 실행하고 성공 응답을 적용 */
-  saveNow: (id: SyncId, write: (serverId: SyncId, item: T) => Promise<T>, apply: (saved: T, unchanged: boolean) => void, missing: string) => Promise<T>
+  saveNow: (id: SyncId, write: (serverId: SyncId, item: T, changes?: Partial<T>) => Promise<T>, apply: (saved: T, unchanged: boolean) => void, missing: string) => Promise<T>
   retrySave: (item: T, target: SyncId | null) => Promise<void>
   schedulePull: (delay: number) => void
   /** 같이 보내는 다른 값이 실패했을 때: 거절이면 drop, 아니면 나중에 다시 */
@@ -96,6 +102,8 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
   const newIds = new Set<SyncId>() // 아직 서버에 없는 항목 (만들 차례)
   const rejectedCreates = new Map<SyncId, unknown>() // 서버 값을 받기 전까지 화면에 남을 수 있는 거절된 임시 항목
   const dirty = new Set<SyncId>() // 고쳤는데 아직 서버가 받지 않은 항목
+  const pendingChanges = new Map<SyncId, Partial<T>>()
+  const activePatches = new Set<SyncId>()
   const removed = new Set<SyncId>() // 지웠는데 아직 서버에서 안 지운 항목
   const chains = new Map<SyncId, Promise<void>>() // 항목마다 요청을 차례로
   const explicitWrites = new Set<SyncId>()
@@ -136,10 +144,23 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
   const serverId = (id: SyncId) => created.get(id) ?? id
   const waitFor = () => (o.waitFor ? o.waitFor().catch(() => {}) : Promise.resolve())
   const isCurrent = () => o.isCurrentSession?.() !== false
+  const clearDirty = (id: SyncId) => {
+    dirty.delete(id)
+    pendingChanges.delete(id)
+  }
+  const takeChanges = (id: SyncId) => {
+    const changes = pendingChanges.get(id)
+    pendingChanges.delete(id)
+    return changes
+  }
+  const restoreChanges = (id: SyncId, changes: Partial<T> | undefined) => {
+    if (changes && current(id) && !removed.has(id)) pendingChanges.set(id, { ...changes, ...pendingChanges.get(id) })
+  }
+  const withPendingChanges = (item: T, id: SyncId): T => ({ ...item, ...pendingChanges.get(id), id })
   const recover = (id: SyncId, target: SyncId | null, error: unknown) => {
     const latest = current(id)
-    if (latest && !removed.has(id)) o.onRejectedSave?.(latest, target, error)
-    dirty.delete(id)
+    if (latest && !removed.has(id)) o.onRejectedSave?.(latest, target, error, pendingChanges.get(id))
+    clearDirty(id)
   }
 
   const schedulePull = (delay: number) => {
@@ -175,6 +196,7 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
         newIds.delete(id)
         return
       }
+      const changes = takeChanges(id)
       try {
         const sid = await o.create(item)
         if (!isCurrent() || reset !== resetVersion) return
@@ -183,7 +205,7 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
         newIds.delete(id)
         failures = 0
         if (!isSynced()) markMoved(id)
-        if (current(id) === item) dirty.delete(id)
+        if (o.partialUpdate ? !pendingChanges.has(id) : current(id) === item) clearDirty(id)
         else if (current(id)) {
           dirty.add(id)
           saveLater(id)
@@ -191,6 +213,7 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
         finishMoving()
       } catch (error) {
         if (!isCurrent() || reset !== resetVersion) return
+        restoreChanges(id, changes)
         failed(error, () => {
           if (current(id) && !removed.has(id)) rejectedCreates.set(id, error)
           recover(id, null, error)
@@ -213,16 +236,27 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
       const reset = resetVersion
       const item = current(id)
       if (!item) return
+      const partial = o.partialUpdate
+      const changes = takeChanges(id)
+      if (partial && !changes) return clearDirty(id)
+      if (changes) activePatches.add(id)
       try {
-        await o.update(serverId(id), item)
+        const saved = changes && await partial?.save(serverId(id), changes)
+        if (!partial) await o.update(serverId(id), item)
         if (!isCurrent() || reset !== resetVersion) return
         writeVersion++
         failures = 0
-        if (current(id) === item) dirty.delete(id)
+        if (partial) {
+          if (saved && alive && current(id) && !removed.has(id)) withMuted(() => partial.apply(withPendingChanges(saved, id)))
+          if (!pendingChanges.has(id)) clearDirty(id)
+        } else if (current(id) === item) clearDirty(id)
       } catch (error) {
         if (!isCurrent() || reset !== resetVersion) return
+        restoreChanges(id, changes)
         if (rejected(error) && o.keepRejectedUpdate?.(item)) return
         failed(error, () => recover(id, serverId(id), error))
+      } finally {
+        activePatches.delete(id)
       }
     })
   }
@@ -250,7 +284,7 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
       writeVersion++
       failures = 0
       removed.delete(id)
-      dirty.delete(id)
+      clearDirty(id)
     })
   }
 
@@ -279,7 +313,8 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
         const id = localOf.get(m.id) ?? m.id
         if (removed.has(id)) continue
         const mine = dirty.has(id) || explicitWrites.has(id) ? localById.get(id) : undefined
-        merged.push(mine ?? { ...m, id })
+        merged.push(mine && (!o.partialUpdate || activePatches.has(id) || explicitWrites.has(id))
+          ? mine : withPendingChanges(m, id))
         mergedIds.add(id)
       }
       // 서버 값에 아직 없는 내 항목: 만들 차례인 것, 불러오는 동안 만들어진 것, 서버와 맞춘 적 없는 브라우저의 항목
@@ -293,7 +328,7 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
         merged.push(m)
         mergedIds.add(m.id)
       }
-      for (const id of dirty) if (!mergedIds.has(id)) dirty.delete(id) // 다른 기기에서 지운 항목
+      for (const id of dirty) if (!mergedIds.has(id)) clearDirty(id) // 다른 기기에서 지운 항목
       withMuted(() => o.write(merged, extra, (sid) => localOf.get(sid) ?? sid))
       rejectedCreates.clear()
       ready = true
@@ -326,13 +361,18 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
           recover(m.id, null, rejectedCreates.get(m.id))
           continue
         }
+        if (o.partialUpdate) {
+          const changes = o.partialUpdate.changes(was, m)
+          if (!Object.keys(changes).length) continue
+          pendingChanges.set(m.id, { ...pendingChanges.get(m.id), ...changes })
+        }
         dirty.add(m.id)
         if (ready) saveLater(m.id)
       }
     }
     for (const m of before) {
       if (kept.has(m.id)) continue
-      dirty.delete(m.id)
+      clearDirty(m.id)
       if (rejectedCreates.delete(m.id)) continue
       if (newIds.has(m.id) && !chains.has(m.id)) newIds.delete(m.id) // 서버에 만든 적 없음 → 지울 것도 없음
       else {
@@ -352,19 +392,24 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
     if (timer) clearTimer(timer)
     timers.delete(id)
     explicitWrites.add(id)
+    const reset = resetVersion
     return enqueue(id, async () => {
+      let changes: Partial<T> | undefined
       try {
         const item = current(id)
-        if (!alive || o.isMuted?.() || !item || newIds.has(id) || removed.has(id)) throw new Error(missing)
-        const saved = await write(serverId(id), item)
-        if (!alive || o.isMuted?.() || !current(id) || removed.has(id)) throw new Error(missing)
-        const unchanged = current(id) === item
-        withMuted(() => apply(saved, unchanged))
-        if (unchanged) dirty.delete(id)
+        if (!alive || o.isMuted?.() || reset !== resetVersion || !item || newIds.has(id) || removed.has(id)) throw new Error(missing)
+        changes = takeChanges(id)
+        const saved = await write(serverId(id), item, changes)
+        if (!alive || o.isMuted?.() || reset !== resetVersion || !current(id) || removed.has(id)) throw new Error(missing)
+        withMuted(() => apply(o.partialUpdate ? withPendingChanges(saved, id) : saved, current(id) === item))
+        if (o.partialUpdate ? !pendingChanges.has(id) : current(id) === item) clearDirty(id)
         writeVersion++
         return saved
       } catch (error) {
-        if (alive && !o.isMuted?.() && current(id) && !removed.has(id)) dirty.add(id)
+        if (alive && !o.isMuted?.() && reset === resetVersion && current(id) && !removed.has(id)) {
+          restoreChanges(id, changes)
+          if (!o.partialUpdate || pendingChanges.has(id)) dirty.add(id)
+        }
         throw error
       } finally {
         explicitWrites.delete(id)
@@ -416,6 +461,7 @@ export function startListSync<T extends { id: SyncId }, Extra>(o: ListSyncOption
       newIds.clear()
       rejectedCreates.clear()
       dirty.clear()
+      pendingChanges.clear()
       removed.clear()
     },
   }

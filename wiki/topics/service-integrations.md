@@ -70,7 +70,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 2026-11-30 `7624758`을 기준으로 AI 대화의 고지서 인식·등록 결정 응답을 `BillPhotoResponse`와 `BillPhotoResponse.Decision`으로 정의했습니다. 인식 응답의 `draftId`는 UUID 문자열이며, `Preview`는 항목명·분류·원 단위 정수·납부 기한 문자열을 담습니다. `reply`는 공통 `AiMessageResponse`를 사용합니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드에 등록된 고정 지출과 링크를 보내며, 취소는 `registered: false`를 보내고 카드를 생략합니다. 프론트 확인 화면은 `reply.text`를 표시합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoResponse.java) · [프론트 타입](../../frontend/src/features/ai/api.ts) · [응답 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
-미리보기용 4개 추출값은 기존 `input_json` 형식으로 검증·저장합니다. 등록 결정은 초안과 세션의 소유자를 확인한 트랜잭션 안에서 등록 또는 취소를 처리합니다. [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [계약 검증](project-status.md#검증된-부분)
+미리보기용 4개 추출값은 [공통 저장 입력 DTO](fixed-expenses.md#사진-고지서의-공통-저장-입력)로 검증하고 기존 `input_json` 형식으로 저장합니다. 확정에서는 기존 초안의 4개 필드를 같은 DTO로 읽고, 초안과 세션의 소유자를 확인한 트랜잭션 안에서 등록 또는 취소를 처리합니다. [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [계약 검증](project-status.md#검증된-부분)
 
 2026-12-05 실제 MySQL 서버에서 AI 대화의 "가계부에 등록" · "등록 안 함"이 모두 500("서버에서 문제가 생겼어요")으로 끝나던 문제를 고쳤습니다. 등록 결정이 초안의 만료 시각을 `queryForList` 결과에서 `(Timestamp)`로 바꿨는데, MySQL 드라이버(Connector/J)는 `DATETIME`을 `LocalDateTime`으로 돌려줘서 형 변환 오류가 났습니다(H2 테스트는 `Timestamp`라 드러나지 않음). 이제 저장할 때와 같은 변환(`Timestamp`)으로 만료 시각만 다시 읽습니다. 등록은 [월별 고지서 등록 규칙](fixed-expenses.md#가계부에서-고지서-등록)을 따릅니다. MySQL 회귀 테스트는 만료 전 등록·취소와 만료 뒤 410을 확인합니다. [등록 결정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
@@ -84,7 +84,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 ## 가계부 고지서와 수기 신고서 OCR
 
-수기 신고서를 수정하면 같은 메모 ID의 내용이 바뀌며 다음 메모 동기화에서 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
+수기 신고서를 수정하면 같은 메모 ID의 내용이 바뀌며 다음 메모 동기화에서 반영됩니다. 저장 직후 고지서 목록에 반영하는 범위는 [수기 신고서 저장 후 갱신](ledger-memos.md#저장-후-해당-월만-갱신)을 참고합니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
 서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. AI 수기 신고서는 OCR.space의 `POST /parse/image`에 1MB 이하 JPG·PNG 한 장과 `OCREngine=3`, `isTable=true`, `detectOrientation=true`를 보내 표 인식과 자동 회전을 요청하고 `ParsedResults[].ParsedText`를 읽습니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 사용자가 사진을 회전하면 해당 방향으로 전송합니다. API 키는 서버의 `OCR_SPACE_API_KEY`로 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. OCR.space 호출 제한과 실패, 빈 인식 결과, 초안 저장 실패는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요청·응답](https://ocr.space/ocrapi) · [표 인식 방식](https://ocr.space/tablerecognition)
 
@@ -99,6 +99,24 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 급여명세서 등 실제 수입 한 건의 PDF·JPG·PNG를 **수입 문서 읽기**를 눌렀을 때만 Google Gemini로 보냅니다. 한 파일의 서버 전송 한도는 2MB이며 큰 사진은 브라우저에서 줄입니다. Gemini는 분류와 실제 수령액·수령일을 반환합니다. 실제 수입이 없는 문서, 외화, 연간 합계나 여러 수령 건을 담은 문서는 거절하도록 요청합니다. AI 대화와 회원별 일일 한도를 공유하며 인식 또는 초안 저장 실패 시 차감을 되돌립니다. 원본과 문서 전문은 ZIP 저장소나 AI 대화 이력에 남기지 않습니다. 미리보기는 30분 유효하고 성공한 파일의 해시를 회원·수입 기록과 연결합니다. [이미 등록한 파일](fixed-expenses.md#고정-수입-문서-가져오기)은 Gemini 전송과 사용량 차감 전에 확인합니다. 지급 증빙은 민감정보를 가려 올리도록 안내하며, [V13](../../db/flyway/V13__income_document_imports.sql)과 [프론트 처리방침](../../frontend/src/features/legal/content.ts)에 외부 전송 항목을 반영했습니다. [인식 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
 
 [등록 결과 조회](fixed-expenses.md#고정-수입-문서-가져오기)는 저장된 수입 기록 ID로 DB의 거래 정보만 읽습니다. 파일 전송이나 Gemini 호출 없이 최신 금액·수령일·분류를 표시합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java)
+
+### 수입 문서 삭제 후 재등록 오류
+
+같은 점검 중 받은 `This feature is only available when you sign in to Chrome with your Google Account`는 Chrome DevTools의 AI assistance·Console insights 로그인 안내입니다. 프로젝트 프론트·백엔드 소스에는 해당 문구가 없으며 Chrome 공식 개발자 도구 문서에서 Chrome 계정 로그인을 AI 설명 기능의 요건으로 확인했습니다. 이 안내는 ZIP의 서버 Gemini API 인증이나 수입 문서 `502`의 원인으로 해석하지 않습니다. Chrome 로그인 없이 개발자 도구의 Network에서 실패한 요청의 Response를 확인할 수 있습니다. [Chrome Console insights](https://developer.chrome.com/docs/devtools/console/understand-messages) · [Chromium 안내 문구](https://chromium.googlesource.com/devtools/devtools-frontend/+/8027c6ed2ca18a45d1d4d57c5371d78ab1a6ddad/front_end/core/i18n/locales/en-GB.json)
+
+2026-12-08 사용자가 기존 수입 문서를 삭제한 뒤 같은 파일을 다시 읽을 때 `502`가 발생한다고 보고했습니다. 수입 거래 삭제는 V13의 외래 키 `ON DELETE CASCADE`로 파일 중복 키도 지웁니다. 같은 파일을 다시 읽으면 새 인식 요청과 초안을 만들고, 삭제 전 확정 초안을 재사용하면 `410`입니다. `409`는 등록 중복이고 `502 AI_FAILED`는 Gemini 요청 실패·빈 응답·유효하지 않은 인식 응답입니다. 원본 파일과 인식 전문을 보관하지 않으므로 삭제 후 재등록에는 새 외부 인식이 필요합니다. 사용자가 제공한 상태 코드만으로 실제 공급자 오류나 응답 내용을 확정하지 않았으며 재등록을 의도적으로 막는 흐름은 확인되지 않았습니다. [파일 연결과 삭제](../../db/flyway/V13__income_document_imports.sql) · [인식·확정 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [초안 저장소](../../backend/src/main/java/com/zip/backend/documents/DocumentImportDrafts.java)
+
+기존 코드는 인식 예외를 모두 같은 안내로 바꾸면서 세부 원인을 기록하지 않았습니다. 이제 서버 로그의 `Income document recognition failed`에 `upstream_http`와 공급자 HTTP 상태, `upstream_request`, `empty_response`, `invalid_json`, `invalid_response`, `invalid_kind` 중 해당 원인만 남깁니다. `upstream_request`는 HTTP 상태 예외 외의 런타임 예외로, 연결 문제만을 뜻하지 않습니다. `failure`로 `timeout`·`dns`·`tls`·`connection`·`response_conversion`·`unexpected`를 구분하고 `types`에 최대 8개 예외 클래스 이름만 남깁니다. 응답 본문·예외 메시지·원본·회원 식별자는 기록하지 않습니다. 공급자 `503`은 `503 AI_UNAVAILABLE`, 공급자 `429`는 `503 AI_QUOTA`, 나머지 요청 실패·빈 응답·잘못된 응답은 `502 AI_FAILED`를 반환합니다. 실패 시 새 수입·파일 중복 키를 만들지 않고 인식 사용량을 되돌립니다. 프론트는 실패한 파일을 유지해 **수입 문서 읽기**로 다시 시도합니다. [공통 문서 화면](../../frontend/src/features/documents/IncomeDocumentImport.tsx)
+
+후속 점검에서 사용자가 `upstream_request`를 보고했습니다. 같은 로컬 환경의 DNS·443 연결은 정상이며, 실제 Java `GeminiClient`로 개인정보 없는 합성 급여 PNG를 두 번 보냈을 때 모두 공급자 HTTP `503`이 반환됐습니다. 이는 사용자의 `upstream_request`와 다른 분기이므로 같은 원인이라고 확정하지 않았습니다. 세부 원인은 재시도 시 새 `failure`·`types` 로그로 확인해야 합니다. 현재 결과로 무조건 시간 제한을 늘리거나 TLS 검증을 해제하지 않습니다. 실제 문서 판독은 이 점검에서 성공하지 못했습니다. [실제 호출 검사](../../backend/src/test/java/com/zip/backend/ai/GeminiClientTests.java) · [Google 재시도 안내](https://aistudio.google.com/docs/troubleshooting#retry-strategy)
+
+이후 사용자가 `reason=upstream_http status=503`을 확인해 공급자의 일시 이용 불가 응답을 식별했습니다. 이 응답은 수입 삭제나 Chrome 로그인과 별개입니다. 수입 문서에서 첫 503이 5초 미만에 반환된 경우 1~1.25초 지연 후 한 번만 다시 호출합니다. 첫 실패가 늦거나 두 번째도 실패하면 즉시 오류를 반환합니다. 45초인 프론트 요청 제한과 30초인 Java 읽기 제한을 고려한 범위이며, 400·401·403·429 및 연결·인식 응답 예외에는 자동 재시도하지 않습니다. 계속된 503은 `AI_UNAVAILABLE`로 이용 불가·잠시 후 재시도·직접 기록을 안내합니다. ZIP 일일 한도는 내부 재시도 횟수에 관계없이 성공한 읽기 한 번만 차감하고 최종 실패 시 반환합니다. Google의 실제 API 과금 여부를 이 정책으로 보장하지는 않습니다. [공급자 503 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [Google 재시도 권고](https://aistudio.google.com/docs/troubleshooting#retry-strategy)
+
+추가 회귀 검증은 H2 25건 통과입니다. 5개 요청 실패 분류의 민감정보 비노출과 사용량 환급 외에 503 후 성공·연속 실패·인증/한도 오류 무재시도·늦은 503의 호출 제한을 확인했습니다. 실제 호출 검사는 명시적 환경변수가 있을 때만 수행하며 기본 검사에서는 1건을 건너뜁니다. DB 구조·기존 거래·프론트 화면 변경은 없습니다.
+
+최신 격리 MySQL 8.0.46 검사 1건도 통과했습니다. 문서 월급을 삭제한 뒤 공급자 503 지속 실패를 대체 응답으로 재현해 `503 AI_UNAVAILABLE`, 사용량 반환, 파일 중복 키 미생성, 같은 파일의 다음 읽기·새 ID 등록·월급 연결 갱신과 중복 방지를 실제 DB에서 확인했습니다. 검사 계정과 DB는 컨테이너 종료로 정리했습니다. 공급자의 실제 복구 여부는 이 검사로 판단하지 않습니다.
+
+검증: H2 수입 문서 통합 테스트 13건과 격리 MySQL 8.0.46의 문서 월급 테스트 1건 통과. H2에서 삭제 후 요청 실패·빈 응답·잘못된 JSON·지원하지 않는 분류를 `502`로 재현하고 사용량 환급, 같은 파일의 새 수입 ID 등록을 확인했습니다. 실제 MySQL에서도 삭제 후 빈 응답의 `502`와 사용량 환급, 같은 파일 재등록·중복 방지·월급 연결 갱신을 확인했습니다. 테스트 인식 응답은 대체값을 사용하고 일회용 DB와 검증 계정은 컨테이너 종료로 정리했습니다. 외부 Gemini 실제 호출과 사용자 문서 재현은 수행하지 않았습니다. [회귀 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [MySQL 검증 경로](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 ### 사진 등록 재시도
 

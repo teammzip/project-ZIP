@@ -20,8 +20,8 @@ public final class MonthlyBillRequest {
             String memoId = validatedMemoId();
             requireFields(tag != OMITTED);
             String memo = validatedMemo();
-            String displayName = name == OMITTED ? null : BillInput.text(name, "이름", 30);
-            String category = BillInput.text(tag, "분류", 24);
+            String displayName = name == OMITTED ? null : BillInput.monthlyName(name);
+            String category = BillInput.monthlyTag(tag);
             return new BillInput.MonthlyCreate(displayName == null ? category : displayName, category, details(memo, memoId));
         }
 

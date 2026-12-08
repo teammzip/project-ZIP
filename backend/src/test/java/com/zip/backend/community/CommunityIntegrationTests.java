@@ -238,11 +238,20 @@ class CommunityIntegrationTests {
     @Test void likesAndCommentsKeepCounts() throws Exception {
         String mapo = login("mapo01"), yongsan = login("yongsan1");
         String id = write(mapo, "FREE", "공감 테스트", "내용");
-        call(yongsan, put("/api/posts/{id}/like", id), null).andExpect(jsonPath("$.liked").value(true)).andExpect(jsonPath("$.likes").value(1));
-        call(yongsan, put("/api/posts/{id}/like", id), null).andExpect(jsonPath("$.likes").value(1)); // 두 번 눌러도 한 번
-        call(mapo, put("/api/posts/{id}/like", id), null).andExpect(jsonPath("$.likes").value(2));
-        call(yongsan, delete("/api/posts/{id}/like", id), null).andExpect(jsonPath("$.liked").value(false)).andExpect(jsonPath("$.likes").value(1));
-        call(yongsan, get("/api/posts/{id}", id), null).andExpect(jsonPath("$.liked").value(false));
+        call(yongsan, put("/api/posts/{id}/like", id), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"liked\":true,\"likes\":1}", JsonCompareMode.STRICT));
+        call(yongsan, put("/api/posts/{id}/like", id), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"liked\":true,\"likes\":1}", JsonCompareMode.STRICT));
+        call(mapo, put("/api/posts/{id}/like", id), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"liked\":true,\"likes\":2}", JsonCompareMode.STRICT));
+        call(yongsan, delete("/api/posts/{id}/like", id), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"liked\":false,\"likes\":1}", JsonCompareMode.STRICT));
+        call(mapo, delete("/api/posts/{id}/like", id), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"liked\":false,\"likes\":0}", JsonCompareMode.STRICT));
+        call(mapo, delete("/api/posts/{id}/like", id), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"liked\":false,\"likes\":0}", JsonCompareMode.STRICT));
+        call(yongsan, get("/api/posts/{id}", id), null).andExpect(jsonPath("$.liked").value(false))
+            .andExpect(jsonPath("$.likes").value(0));
 
         String response = call(yongsan, post("/api/posts/{id}/comments", id), "{\"body\":\" 감사해요! \"}")
             .andExpect(status().isCreated()).andExpect(jsonPath("$.body").value("감사해요!")).andExpect(jsonPath("$.mine").value(true))

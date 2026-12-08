@@ -30,6 +30,8 @@
 
 도입 여부를 정할 때는 같은 입력과 데이터로 API 결과, SQL 실행 횟수·실행 계획·응답 시간을 비교합니다. 쓰기 경로까지 전환한다면 대상 MySQL에서 회원별 접근 범위, 동시 요청, 롤백 및 중복 처리를 확인합니다. 정적 검토에서 실제 MySQL의 전환 전후 성능이나 회귀 테스트는 실행하지 않았습니다. [프로젝트 검증 현황](project-status.md#검증해야-될-부분) · [백엔드 검증 방법](../../backend/README.md)
 
+게시글 공감·취소는 공개 게시글 행을 잠근 뒤 같은 트랜잭션에서 공감 기록과 합계를 갱신하고 `posts.like_count`를 읽습니다. `post_likes`의 `(post_id, user_id)` 기본 키로 회원당 한 건을 보장합니다. 2026-12-08 응답 DTO는 이 합계를 정수로 전달합니다. [공감 저장 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L364) · [공감 응답 계약](community-operations.md#게시글-공감-응답-dto)
+
 ### 데이터 접근 방식 병행
 
 `c3ed411`에서 검토한 적용안은 기능별로 저장 경로를 정하고, 기존 JDBC 쿼리와 별도로 단순 CRUD가 반복되는 기능에 Spring Data JPA를 사용하는 것입니다. 기존 코드에서 첫 실험은 공지 목록·팝업 조회로 시작할 수 있습니다. 상세 조회 `get`은 현재 생성·수정 트랜잭션의 응답을 만드는 데도 호출되므로, 이를 JPA로 옮기는 시점에는 JDBC 쓰기 직후 조회까지 검증합니다. [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
@@ -49,6 +51,7 @@
 같은 SQL과 파라미터가 동일한 실행 계획으로 처리되면 MySQL 내부 작업량은 비슷할 것으로 예상합니다. 요청 전체에서는 SQL 실행 횟수, 읽어 오는 행과 컬럼, 애플리케이션의 결과 매핑과 JPA 엔티티 관리 비용을 비교합니다. JPA 전환에서는 연관 행별 추가 조회와 페이지 전체 건수를 세는 쿼리를 확인합니다. MyBatis에서 중첩 조회를 사용해도 행별 SQL이 생길 수 있습니다. [Hibernate 연관관계 조회](https://docs.hibernate.org/stable/orm/introduction/html_single/#association-fetching) · [Spring Data 페이지 조회](https://docs.spring.io/spring-data/jpa/reference/repositories/query-methods-details.html) · [MyBatis 결과 매핑](https://mybatis.org/mybatis-3/sqlmap-xml.html)
 
 - 가계부 수입은 월별 목록 SQL과 [월급 동기화](ledger-memos.md#고정-수입-목록합계의-월급-동기화)의 비용을 함께 측정합니다. 월급 설정은 회원 기본 키로, 월별 등록 기록은 `(user_id, period_ym)` 기본 키 범위로 읽습니다. 읽기에서 누락 월을 발견하면 MySQL `REPEATABLE READ`의 새 쓰기 트랜잭션에서 회원 행을 먼저 잠근 뒤 다시 확인합니다. 월급 설정 저장은 [요청 본문 검증](fixed-expenses.md#월급-설정-저장-요청-dto) 후 저장 트랜잭션에서 변경 전후에 동기화합니다. [수입·월급 스키마](../../db/schema.sql#L440) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
+- [월급 미반영 상태 조회](fixed-expenses.md#미반영-안내의-추가-조회-줄이기)는 월급 거래와 `(user_id, period_ym)`의 삭제 이력을 한 SQL 문에서 확인합니다. H2 2.4.240에서 바깥 `FROM` 없이 두 `EXISTS`를 쓰면 복구 트랜잭션 안의 두 번째 조회가 앞선 값을 재사용하는 경우를 확인했습니다. 현재 쿼리는 두 테이블에서 읽은 결과를 `UNION ALL`로 합칩니다. [상태 판정](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [복구 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 - [공지 응답 DTO](community-operations.md#공지-응답-dto)를 적용한 뒤에도 공통 SQL은 목록 조회에서 `n.body`를 읽습니다. 목록에서 본문 컬럼을 제외하는 비교는 JDBC에서도 가능합니다. 다수 회원에게 공지 알림을 보내는 경로는 현재 한 번의 `INSERT … SELECT`를 실행합니다. 커뮤니티는 페이지 크기보다 한 행을 더 조회해 다음 페이지 유무를 확인하므로 전체 건수 조회가 추가되는지 비교합니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [커뮤니티 목록](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
 - 같은 MySQL 버전·데이터·동시 요청 조건에서 API 응답 중앙값과 p95, 요청당 SQL 횟수, 주요 조회의 `EXPLAIN ANALYZE` 결과를 비교합니다. `c3ed411`의 경로를 정적으로 확인했으며 전환 전후 응답 시간과 실행 계획은 측정하지 않았습니다. [MySQL 실행 계획 안내](https://dev.mysql.com/doc/refman/8.4/en/explain.html)
 
@@ -90,6 +93,12 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 2026-11-28 쓰레기 배출일 알림을 없앤 뒤 `trash_schedules`는 일정 화면의 배출표 조회(`GET /api/trash-schedules/me`)만 씁니다. 표 구조는 그대로이고 [스키마](../../db/schema.sql)의 설명 주석만 고쳤습니다. `notifications.noti_type`의 `TRASH` 값은 예전 알림 때문에 남겼습니다. 오래된 알림 정리는 이제 종류와 상관없이 90일 지난 알림을 지웁니다. [서버 설정](../../backend/src/main/resources/application.properties)에서는 `zip.trash.reminder.*`를 지웠습니다. [배출일 알림](trash-schedules.md#배출일-알림)
 
 [배출표 마이그레이션](../../db/migrations/20261122_02_trash_schedules_nationwide.sql)과 [이웃 지역 마이그레이션](../../db/migrations/20261122_04_region_neighbors_nationwide.sql)은 각각 기존 배출표·이웃 목록을 교체합니다. 문서 기준 자료는 지역 249건, 배출표 6,218건, 방향별 이웃 관계 1,286건입니다. 개별 배포 환경의 적용 여부는 별도 확인이 필요합니다. 동네 목록의 기준은 프론트 [regions.ts](../../frontend/src/features/auth/data/regions.ts) 하나이고, [이웃 변환 스크립트](../../db/tools/region_neighbors_import.py)가 이웃 마이그레이션과 프론트 이웃 목록을 같은 데이터로 만듭니다. 셋이 어긋나면 [동기화 테스트](../../frontend/tests/region-data-sync.test.mjs)가 실패합니다(2026-11-24). [전국 자료 적용 결과](../../db/README.md#전국-지역--쓰레기-배출표--주변-동네) · [변경 기록](../../CHANGELOG.md#db)
+
+## 수입 등록 경로 V14
+
+2026-12-08 `V14__income_registration_source.sql`은 기존 `incomes`에 등록 경로 ENUM 한 열을 추가합니다. 기존 거래의 기본값은 `unknown`이며 데이터 갱신이나 경로 추정은 하지 않습니다. 기존 가계부 JDBC 저장·조회와 같은 트랜잭션에서 경로를 기록하고 읽으므로 새 저장소나 추가 조회는 만들지 않았습니다. [등록 경로와 검증](fixed-expenses.md#고정-수입-등록-경로와-삭제-안내) · [마이그레이션](../../db/flyway/V14__income_registration_source.sql) · [최신 스키마](../../db/schema.sql)
+
+격리 MySQL에서 V13의 거래와 월급 연결을 유지한 채 V14로 올렸습니다. 로컬 백엔드·Flyway 대상이 모두 `localhost:3306/zip_test`임을 확인하고, 저장소 밖 임시 폴더에 전체 백업한 뒤 V14를 적용했습니다. 이력 `14 Success`, 열의 기본값 `unknown`, 기존 수입 행 수·금액 합계·주요 값 체크섬 보존을 확인했습니다. 신규 DB는 Flyway 전체 적용으로, 기존 V13 DB는 백업 후 새 버전 적용으로 갱신합니다. [적용 방법](../../db/migrations/README.md#수입-등록-경로-v14)
 
 ## 마이그레이션 정합성 점검
 

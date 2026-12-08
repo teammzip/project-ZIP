@@ -53,23 +53,26 @@ public class SalaryService {
 
     private SalaryMonthResponse monthStatus(long user, YearMonth month, LocalDate now, SalarySettingsResponse settings) {
         if (month.isAfter(YearMonth.from(now))) throw new ApiException(400,"미래 월은 조회할 수 없어요.");
-        if (settings.startMonth().isEmpty()) return new SalaryMonthResponse(month.toString(), "unconfigured", null, 0);
-        if (settings.amount() == 0) return new SalaryMonthResponse(month.toString(), "stopped", null, 0);
         LocalDate date = payday(month, settings.paymentDay());
         long amount = monthlyAmount(settings, month);
-        String status;
         // Existing income takes priority over changed settings and deletion markers.
-        boolean registered = jdbc.queryForObject("""
-            SELECT COUNT(*) FROM incomes i JOIN ledger_categories c ON c.id=i.category_id
-            WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
-              AND i.income_date>=? AND i.income_date<?
-            """, Integer.class, user, month.atDay(1), month.plusMonths(1).atDay(1)) > 0;
-        if (registered) status = "registered";
-        else if (month.isBefore(YearMonth.parse(settings.startMonth()))) status = "not-started";
-        else if (date.isAfter(now)) status = "not-due";
-        else if (jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND period_ym=? AND income_id IS NULL",
-                Integer.class, user, month.toString()) > 0) status = "deleted";
-        else status = "missing";
+        String status = jdbc.queryForObject("""
+            SELECT CASE MAX(priority) WHEN 2 THEN 'registered' WHEN 1 THEN 'deleted' END
+            FROM (
+                (SELECT 2 AS priority FROM incomes i JOIN ledger_categories c ON c.id=i.category_id
+                    WHERE i.user_id=? AND i.income_type='FIXED' AND c.kind='INCOME' AND c.name='월급'
+                      AND i.income_date>=? AND i.income_date<?
+                    LIMIT 1)
+                UNION ALL
+                SELECT 1 AS priority FROM salary_records WHERE user_id=? AND period_ym=? AND income_id IS NULL
+            ) month_state
+            """, String.class, user, month.atDay(1), month.plusMonths(1).atDay(1), user, month.toString());
+        if (status == null) {
+            if (settings.startMonth().isEmpty()) return new SalaryMonthResponse(month.toString(), "unconfigured", null, 0);
+            if (settings.amount() == 0) return new SalaryMonthResponse(month.toString(), "stopped", null, 0);
+            status = month.isBefore(YearMonth.parse(settings.startMonth())) ? "not-started"
+                : date.isAfter(now) ? "not-due" : "missing";
+        }
         return new SalaryMonthResponse(month.toString(), status, date.toString(), amount);
     }
 
@@ -83,7 +86,10 @@ public class SalaryService {
         var settings = loadSettings(user);
         var state = monthStatus(user, selected, now, settings);
         if (state.status().equals("registered")) return state;
-        if (!state.status().equals("deleted")) throw new ApiException(409,"삭제한 월급만 다시 등록할 수 있어요. 수입 설정과 수령일을 확인해 주세요.");
+        if (!state.status().equals("deleted") || settings.amount() == 0 || settings.startMonth().isEmpty()
+                || selected.isBefore(YearMonth.parse(settings.startMonth())) || payday(selected, settings.paymentDay()).isAfter(now)) {
+            throw new ApiException(409,"삭제한 월급만 다시 등록할 수 있어요. 수입 설정과 수령일을 확인해 주세요.");
+        }
         jdbc.update("DELETE FROM salary_records WHERE user_id=? AND period_ym=? AND income_id IS NULL", user, month);
         registerMissingPaydays(user, now, settings);
         return monthStatus(user, selected, now, settings);
@@ -150,14 +156,14 @@ public class SalaryService {
         long incomeId;
         if (matching.isEmpty()) {
             incomeId = LedgerInsert.withGeneratedId(jdbc, """
-                INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type)
-                VALUES (?,?,?,?,'','FIXED')
+                INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type,registration_source)
+                VALUES (?,?,?,?,'','FIXED','document')
                 """, user, category, amount, received);
         } else {
             var existing = matching.get(0);
             if (existing.documented()) throw new ApiException(409, "이 달의 월급은 이미 문서로 등록했어요. 가계부의 월급 기록을 확인해 주세요.");
             incomeId = existing.id();
-            jdbc.update("UPDATE incomes SET amount=?,income_date=? WHERE id=? AND user_id=?", amount, received, incomeId, user);
+            jdbc.update("UPDATE incomes SET amount=?,income_date=?,registration_source='document' WHERE id=? AND user_id=?", amount, received, incomeId, user);
         }
         if (!managed(user, incomeId)) linkLedgerSalary(user, received, incomeId);
         if (!hasNewerDocumentSalary(user, nextMonth)) {
@@ -275,7 +281,7 @@ public class SalaryService {
         for (var date : missing) {
             long amount = monthlyAmount(settings, YearMonth.from(date));
             long id = LedgerInsert.withGeneratedId(jdbc,
-                "INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type) VALUES (?,?,?,?,'','FIXED')",
+                "INSERT INTO incomes(user_id,category_id,amount,income_date,memo,income_type,registration_source) VALUES (?,?,?,?,'','FIXED','salary-settings')",
                 user, categories.get(0), amount, java.sql.Date.valueOf(date));
             jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,?)", user, YearMonth.from(date).toString(), id);
         }

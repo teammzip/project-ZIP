@@ -14,6 +14,7 @@ vm.runInNewContext(ts.transpileModule(source('../src/features/life/ledgerQueries
     if (name === '@tanstack/react-query') return { queryOptions: (o) => o }
     if (name === './billsApi') return { getMonthlyBills: async (...a) => calls.push(['bills', ...a.slice(0, 2)]) }
     if (name === './ledgerApi') return { getIncomeSummary: async (...a) => calls.push(['income', a[0]]), getLedger: async () => [] }
+    if (name === './salaryApi') return {}
     throw new Error(name)
   },
 })

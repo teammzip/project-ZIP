@@ -20,3 +20,5 @@ export type Memo = {
   createdAt: number
   updatedAt: number
 }
+
+export type MemoChanges = Partial<Pick<Memo, 'title' | 'body' | 'color' | 'pinned' | 'checklist' | 'items' | 'folderId'>>
