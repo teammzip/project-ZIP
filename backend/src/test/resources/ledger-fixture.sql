@@ -5,7 +5,8 @@ CREATE TABLE ledger_categories (
 CREATE TABLE incomes (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id),
  category_id BIGINT NOT NULL REFERENCES ledger_categories(id), amount BIGINT NOT NULL,
- income_date DATE NOT NULL, memo VARCHAR(100), income_type VARCHAR(10) DEFAULT 'OTHER' NOT NULL
+ income_date DATE NOT NULL, memo VARCHAR(100), income_type VARCHAR(10) DEFAULT 'OTHER' NOT NULL,
+ registration_source VARCHAR(24) DEFAULT 'unknown' NOT NULL
 );
 CREATE TABLE income_document_imports (
  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

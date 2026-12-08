@@ -66,15 +66,20 @@ class DocumentImportTests {
         confirm(BILL, draft, "register", token, bill(billingMonth, -1)).andExpect(status().isBadRequest());
         confirm(BILL, draft, "register", token, bill(billingMonth, 50000).replace("50000", "50000.5"))
             .andExpect(status().isBadRequest());
+        confirm(BILL, draft, "register", token, bill(billingMonth, 50000).replace("50000", "18446744073709551616"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("금액은 0~9007199254740991원 정수여야 해요."));
+        String duplicateDraft = draftId(billPreview(photo(0)).andExpect(status().isOk()));
         String first = confirm(BILL, draft, "register", token, bill(billingMonth, 50000)).andExpect(status().isOk())
             .andExpect(jsonPath("$.month").value(billingMonth)).andReturn().getResponse().getContentAsString();
         confirm(BILL, draft, "register", token, bill(month, 20000)).andExpect(status().isOk()).andExpect(content().json(first));
+        confirm(BILL, duplicateDraft, "register", token, bill(billingMonth, -1)).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.message").value("이미 등록한 사진이에요. 등록된 내역을 확인해 주세요."));
         assertEquals(1, count("bill_payments"));
         assertEquals(50000L, jdbc.queryForObject("SELECT amount FROM bill_payments WHERE paid_at IS NULL", Long.class));
         assertEquals("수정한 수도요금", jdbc.queryForObject("SELECT name FROM bill_items WHERE tag='공과금'", String.class));
         billPreview(photo(0)).andExpect(status().isConflict());
         billPreview(photo(1)).andExpect(status().isConflict());
-        verify(gemini, times(2)).utilityBill(any(), anyString());
+        verify(gemini, times(3)).utilityBill(any(), anyString());
     }
 
     @Test void explicitUnsupportedBillIsRejectedAndUnknownFieldsCanBeEntered() throws Exception {

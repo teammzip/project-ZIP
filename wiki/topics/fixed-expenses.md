@@ -84,6 +84,8 @@
 
 2026-12-05 적용. **이번 달 기록 삭제**의 기준은 화면에서 선택한 월입니다. 삭제에 성공하면 가계부·홈·내 정보가 공유하는 조회와 수기 신고서의 고지서 목록 중 같은 회원·세션·월에 해당하는 시간대별 캐시를 무효화합니다. 해당 세션에서 삭제한 고지서의 신고서 상세도 무효화합니다. 일치하는 활성 조회는 바로 다시 요청하고 비활성 캐시는 다음에 사용할 때 조회합니다. 삭제를 취소하거나 서버 요청이 실패하면 갱신하지 않습니다. [삭제 요청과 갱신](../../frontend/src/features/life/components/MonthlyBillEditor.tsx) · [월별 캐시 조건](../../frontend/src/features/life/ledgerQueries.ts) · [서버 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L272) · [캐시 테스트](../../frontend/tests/monthly-bill-editor.test.mjs)
 
+2026-12-08부터 두 목록의 갱신 조건을 [수기 신고서 저장](ledger-memos.md#저장-후-해당-월만-갱신)과 공유합니다.
+
 월별 삭제는 청구에 삭제 시각을 기록하고 청구 행의 메모 요약을 비우며, `memos`에서 같은 회원·고정 지출 ID·월에 연결된 메모를 삭제합니다. 두 작업을 같은 트랜잭션으로 처리하고, 삭제 성공 후 메모 목록과 홈 메모를 갱신합니다. 수기 신고서에서 삭제된 월·고지서를 조회하거나 저장하면 `404`입니다. 월별 삭제 후에도 이전에 성공한 사진·문서의 중복 확인 키는 보존합니다. [월별 삭제](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java#L93) · [거래 연결 메모 삭제](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [수기 신고서 조회 조건](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java#L66) · [삭제·롤백 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java)
 
 ### 고정 지출 폼 날짜 갱신
@@ -115,6 +117,10 @@ AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다.
 가계부와 AI의 사진 고지서는 선택한 달의 금액·납부 기한을 새 항목에 저장합니다. 이미 지난 납부 기한도 실제 날짜로 기록할 수 있습니다. 계약 기간과 [주거비 중복 등록 제한](#주거비-중복-등록)은 적용합니다. 월별 응답의 `monthlyOnly`가 `true`면 등록된 달의 기록만 합산되고, 수정도 해당 월에만 적용합니다. 기존 사진 고지서는 `bill_photo_imports`의 연결로 식별합니다. 이 연결로 여러 달을 공유하던 항목도 기존 월별 금액을 보존하면서 각 달을 독립적으로 처리합니다. 내 집 정보에 이미 연결된 계약 관리비는 해당 설정을 따릅니다. [월별 등록 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [고지서 연결 조회](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java)
 
 월별 고지서의 설정 메뉴에서는 **고지서 삭제**를 선택할 수 있습니다. 납부 완료 항목은 납부 취소 후 삭제할 수 있습니다. 삭제할 때 선택한 월의 기록과 연결 메모를 함께 정리합니다. 해지 API에서 월별 고지서는 `409`를 반환합니다. [고지서 삭제 메뉴](../../frontend/src/features/life/components/MonthlyBillEditor.tsx) · [삭제 후 월별 캐시 갱신](#삭제-후-월별-캐시-갱신) · [다른 달 보존 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+
+### 사진 고지서의 공통 저장 입력
+
+2026-12-07 적용. 가계부의 편집값과 AI의 초안 인식값을 `BillInput.PhotoRegistration`으로 변환해 이름·분류·금액·납부 기한을 저장 서비스에 전달합니다. 가계부 HTTP 금액은 JSON 정수만 받아 원래 숫자의 정밀도를 보존한 채 범위를 검사합니다. AI 인식값은 미리보기 전에 검증합니다. 두 경로 모두 확정할 때 회원·세션과 사진·문서 중복을 먼저 확인하고, 등록 월을 검증한 뒤 공통 입력을 검증합니다. 금액은 0~9,007,199,254,740,991원이며 납부 기한은 실제 날짜입니다. 사진으로 가져온 과거 납부 기한과 선택 월에만 저장하는 규칙을 유지합니다. [공통 입력](../../backend/src/main/java/com/zip/backend/bills/BillInput.java#L39) · [가계부 확인](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L205) · [AI 확인](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L99) · [확정 순서](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L296)
 
 청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않습니다. 저장이 실패한 경우와 응답을 다시 받는 조건은 [사진 등록 재시도](service-integrations.md#사진-등록-재시도)를 참고하세요. [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
@@ -150,9 +156,31 @@ AI 수입 메뉴의 **문서 등록 내역 보기**와 가계부 고정 수입�
 
 2026-12-07 사용자 요청으로 수입 정보가 있는데 고정 수입이 없는 경로를 점검했습니다. 현재 설정이 있더라도 수령일 전이거나 사용자가 해당 월 월급을 지운 이력(`salary_records.income_id IS NULL`)이 있으면 자동 조회가 월급을 추가하지 않는 기존 규칙을 확인했습니다. 개인정보·금액은 점검 기록에 옮기지 않았으며 기존 회원 거래를 변경하지 않았습니다.
 
-고정 수입 목록에 월급이 없을 때 선택 월의 상태를 조회해 미설정·0원 중단·설정 시작 전·수령일 전·삭제 이력을 안내합니다. 삭제 이력이면 **삭제한 월급 다시 등록**으로 현재 수입 설정을 해당 월에 적용한 금액과 수령일을 보여 주고 명시적으로 재등록합니다. 자동 조회와 수입 정보 재저장은 삭제한 달을 계속 보존합니다. 현재 자동 등록 시작월 이전이나 수령일 전인 달은 재등록하지 않습니다. 연 수입의 12월 잔여 원 단위와 말일 보정은 기존 계산을 공유합니다. [월급 상태 API](../../backend/src/main/java/com/zip/backend/ledger/SalaryController.java) · [서버 검증·재등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [안내와 재등록 버튼](../../frontend/src/features/life/components/SalaryMonthNotice.tsx) · [API 계약](../../frontend/API.md#5-수입--기타-지출-)
+고정 수입 목록에 월급이 없을 때 선택 월의 상태를 조회해 미설정·0원 중단·설정 시작 전·수령일 전·삭제 이력을 안내합니다. 2026-12-07 최종 요청으로 별도 **새 월급 등록** 버튼과 전용 입력 상태를 제거했습니다. 삭제 이력의 안내문만 표시하고, 기존 **수입 기록하기**에서 월급을 선택해 금액·수령일·선택 메모를 입력하거나 기존 문서 등록을 사용합니다. 입력한 수령일의 월에 새 거래를 생성하며 오늘 이후의 날짜는 저장할 수 없습니다. 기존 수입 설정을 바꾸거나 중단했더라도 삭제 이력을 우선 안내합니다. 실제 월급이 이미 있으면 등록 상태가 우선합니다. 자동 조회와 수입 정보 재저장은 삭제한 달을 계속 보존합니다. [월급 상태 API](../../backend/src/main/java/com/zip/backend/ledger/SalaryController.java) · [상태 판정](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [삭제 안내](../../frontend/src/features/life/components/SalaryMonthNotice.tsx) · [기존 입력 양식](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [API 계약](../../frontend/API.md)
 
-재등록은 회원 잠금과 세션 검증 뒤 하나의 트랜잭션으로 처리합니다. 이미 기록한 월의 반복 요청은 중복 생성하지 않으며, 저장 실패 시 삭제 이력 제거와 새 수입을 함께 롤백합니다. 재등록 성공 후 해당 회원·세션의 선택 월 수입 목록·상태와 수입 합계를 다시 조회합니다. [H2 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [동시 요청 MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [프론트 테스트](../../frontend/tests/ledger.test.mjs)
+직접 입력은 `POST /api/ledger/income`으로 새 거래 ID를 발급하고 해당 월의 삭제 표시 연결을 새 ID로 갱신합니다. 사용자가 입력한 수령 월에만 반영하고 반복 설정은 보존합니다. 회원 잠금과 세션 검증 뒤 한 트랜잭션으로 처리하며 같은 달 중복 입력은 `409`입니다. 성공 후 해당 회원·세션의 저장 월 수입 목록·상태와 수입 합계를 다시 조회합니다. 문서 등록도 삭제 이력을 새 거래에 연결하며, 삭제된 문서는 같은 파일을 다시 읽어 등록할 수 있습니다. 삭제 전에 사용한 확정 초안은 `410`이며 재인식으로 만든 새 초안을 사용합니다. 문서의 반복 설정 반영과 기존 월급 갱신·중복 기준은 [문서 등록 규칙](#고정-수입-문서-가져오기)을 따릅니다. 기존 `/months/{month}/restore` API는 호환성을 위해 남아 있으나 화면은 호출하지 않습니다. [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [월별 연결](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [문서 확정](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [H2 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [문서 재등록 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [동시 요청 MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [프론트 테스트](../../frontend/tests/ledger.test.mjs)
+
+검증: 2026-12-07 별도 버튼 제거 후 관련 H2 53건, 프론트 가계부 14건과 빌드·린트가 통과했습니다. 일회용 MySQL 8.0.46에서 직접 입력과 문서 등록 테스트 2건을 통과했습니다. 직접 입력은 자동 월급 삭제 후 자동 등록을 중단하고 새 금액·수령일로 등록했으며, 동시 입력 두 건은 각각 `201`·`409`였습니다. 문서는 삭제 후 같은 파일을 다시 읽어 새 거래 ID로 등록하고, 반복 확정의 중복 방지와 월별 연결 갱신을 확인했습니다. 문서 인식 응답은 테스트 대체값을 사용하고 저장·삭제·재등록은 실제 MySQL에서 처리했습니다. 앞선 설정 값 복구 API의 동시 요청 테스트도 같은 날 통과한 이력이 있습니다. 이 작업에서 실제 브라우저 조작은 수행하지 않았습니다. 검증 데이터는 일회용 컨테이너와 테스트 DB에 한정하며 기존 로컬 회원의 삭제 이력은 변경하지 않았습니다.
+
+`GET /api/me/salary/months/{month}`는 미설정이나 월급 누락도 `200`과 상태값으로 응답합니다. 개발 화면에서 이 요청만 `404`이면 프론트 프록시가 연결한 백엔드에 신규 경로가 있는지 확인합니다. 2026-12-07 점검 당시 현재 소스와 컴파일 클래스에는 경로가 있었고, 앞서 만든 로컬 실행 JAR에는 경로가 없었습니다. JAR로 실행한다면 현재 소스로 다시 빌드한 실행본을 사용합니다. [서버 경로](../../backend/src/main/java/com/zip/backend/ledger/SalaryController.java#L14) · [개발 프록시](../../frontend/vite.config.ts#L19)
+
+#### 미반영 안내의 추가 조회 줄이기
+
+2026-12-08 적용. 월급 기록이 없을 때만 미반영 상태를 확인합니다. 가계부의 조회 시간대로 판단한 이번 달은 1분, 이전 달은 5분마다 상태를 갱신합니다. 이전 달은 탭으로 돌아올 때도 재조회하며, 월급을 등록·삭제하거나 수입 설정을 저장하면 [기존 캐시 갱신](ledger-memos.md#수입-변경-후-캐시-갱신)이 적용됩니다. 다른 기기에서 상태만 바뀌고 이전 달 화면을 계속 열어 두면 다음 주기까지 안내가 늦게 바뀔 수 있습니다. 고정 수입 목록의 자동 갱신은 1분 주기를 사용합니다. [상태 조회 옵션](../../frontend/src/features/life/ledgerQueries.ts) · [안내 표시 조건](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [프론트 회귀 테스트](../../frontend/tests/ledger.test.mjs)
+
+상태 API는 수입 설정을 한 번 읽고 월급 거래와 삭제 이력을 `UNION ALL`로 합친 SQL 한 문장에서 판정합니다. 월급 거래는 최대 한 건 확인합니다. 미반영 월의 업무 SQL은 3개에서 2개로 줄어듭니다. 실제 거래가 있으면 `registered`, 거래 없이 삭제 이력이 있으면 `deleted`가 먼저 적용됩니다. 수령일은 요청 시간대로 판단합니다. [상태 판정](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [SQL 개수 검사](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java) · [시간대 및 우선순위 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+
+### 고정 수입 등록 경로와 삭제 안내
+
+같은 수입 문서를 삭제 후 다시 읽을 때의 `502` 원인 구분과 재시도 검증은 [수입 문서 재등록 오류](service-integrations.md#수입-문서-삭제-후-재등록-오류)에서 관리합니다. 파일 중복 키를 삭제한 뒤 새 인식으로 등록하는 기존 규칙은 유지합니다.
+
+2026-12-08 사용자 요청으로 고정 수입 기록에 **등록 경로**를 표시합니다. 직접 입력은 `direct`, 수입 정보 설정의 자동 생성은 `salary-settings`, 문서 등록은 `document`를 `incomes.registration_source`에 저장하고 고정 수입 목록의 `registrationSource`로 반환합니다. 분류나 `salaryManaged`만으로 경로를 판정하지 않습니다. 일반 수정은 경로를 보존하며 기존 월급을 문서로 확인해 갱신하면 문서 등록으로 바뀝니다. 삭제 후 직접 입력·문서 등록은 새 거래의 해당 경로를 기록합니다. 기타 수입·기타 지출 목록에는 등록 경로 필드를 추가하지 않습니다. [조회·직접 입력](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [자동·문서 월급 저장](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [목록 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerRow.java) · [화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [API 계약](../../frontend/API.md)
+
+V14 이전 거래는 경로가 저장되지 않아 기본값 `unknown`이며 **이전 기록 · 경로 확인 불가**로 표시합니다. 기존 문서 연결이 남아 있으면 조회 시 문서 등록으로 확인합니다. 월급 연결만으로 자동 등록 또는 직접 입력이라고 추정해 기존 데이터를 변경하지 않습니다. 자동 등록 기록의 설명과 월급 삭제 확인창에는 삭제한 월이 수입 정보를 다시 저장해도 자동 등록되지 않으며 기존 수입 기록하기 또는 문서 등록을 이용해야 한다고 안내합니다. 삭제 후 상태 안내도 같은 규칙을 설명합니다. [V14](../../db/flyway/V14__income_registration_source.sql) · [삭제 상태 안내](../../frontend/src/features/life/components/SalaryMonthNotice.tsx)
+
+2026-12-08 검증: 관련 H2 54건, 프론트 가계부 15건, DB 정적 검사 8건과 빌드·린트가 통과했습니다. 격리 MySQL 8.0.46의 3개 테스트로 V13 거래·월급 연결 보존, 자동·직접·문서 경로와 삭제 후 재등록을 확인했습니다. 로컬 `zip_test`는 전체 백업 후 V14를 적용했으며 기존 수입의 행 수·금액 합계·주요 값 체크섬이 일치했습니다. 실제 브라우저 조작과 외부 문서 인식 호출은 수행하지 않았습니다. [H2](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [문서 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [MySQL](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면·삭제 확인 테스트](../../frontend/tests/ledger.test.mjs)
+
+2026-12-08 업로드 전 회귀 검사에서 API 모의 응답의 `registrationSource`와 화면의 `등록 경로` 표시를 대조했습니다. 설문·수입 정보·AI에서의 문서 등록, 직접 입력, 기존 등록 문서에서 가계부로 이동하는 흐름을 포함해 Chromium 22건이 통과했습니다. Spring·격리 MySQL을 연결한 가계부 브라우저 검사 1건은 계정별 금액과 서버 재시작 뒤 기록 보존을 확인했습니다. [수입 문서 브라우저 테스트](../../frontend/e2e/income-document.spec.ts) · [실제 서버 브라우저 테스트](../../frontend/e2e-real/ledger.spec.ts)
 
 ### 가계부의 월별 직접 입력
 

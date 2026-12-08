@@ -3,6 +3,10 @@ package com.zip.backend;
 import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthService;
 import java.nio.charset.StandardCharsets;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import javax.net.ssl.SSLHandshakeException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -12,6 +16,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -116,6 +129,156 @@ class IncomeDocumentImportTests {
         assertEquals(1, count("incomes"));
     }
 
+    @Test void deletedSalaryCanBeRegisteredAgainByReadingTheSameDocument() throws Exception {
+        doReturn(Clock.fixed(Instant.parse("2026-01-20T12:00:00Z"), ZoneOffset.UTC))
+            .when(clock).withZone(ZoneId.of("UTC"));
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"SALARY","amount":2300000,"receivedDate":"2026-01-15"}
+            """);
+        var photo = file("image/png", PNG);
+        String first = draft(preview(photo, owner));
+        String original = json.readTree(confirm(first, owner, "월급", RECEIVED_DATE, 2300000)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("id").asString();
+        long user = jdbc.queryForObject("SELECT user_id FROM incomes WHERE id=?",Long.class,original);
+        mvc.perform(delete("/api/ledger/income/{id}",original).header("Authorization",owner)).andExpect(status().isNoContent());
+        assertEquals(0,count("income_document_imports"));
+        mvc.perform(get("/api/ledger/income").param("month",MONTH).param("timeZone","UTC").header("Authorization",owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        confirm(first, owner, "월급", RECEIVED_DATE, 2300000).andExpect(status().isGone());
+        String reread = draft(preview(photo, owner).andExpect(jsonPath("$.id").doesNotExist()));
+        String fresh = json.readTree(confirm(reread, owner, "월급", "2026-01-16", 2800000)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("id").asString();
+        org.junit.jupiter.api.Assertions.assertNotEquals(original,fresh);
+        confirm(reread, owner, "월급", "2026-01-16", 2800000).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(fresh));
+        assertEquals(1,count("incomes"));
+        assertEquals(1,count("income_document_imports"));
+        assertEquals(Long.valueOf(fresh),jdbc.queryForObject("SELECT income_id FROM salary_records WHERE user_id=? AND period_ym=?",Long.class,user,MONTH));
+        mvc.perform(get("/api/ledger/income").param("month",MONTH).param("timeZone","UTC").header("Authorization",owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(fresh)).andExpect(jsonPath("$[0].amount").value(2800000))
+            .andExpect(jsonPath("$[0].date").value("2026-01-16")).andExpect(jsonPath("$[0].documentImported").value(true))
+            .andExpect(jsonPath("$[0].registrationSource").value("document"));
+        mvc.perform(get("/api/me/salary").header("Authorization",owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.monthlyAmount").value(2800000)).andExpect(jsonPath("$.paymentDay").value(16));
+        mvc.perform(post("/api/ledger/income").param("timeZone","UTC").header("Authorization",owner)
+            .contentType("application/json").content("""
+                {"cat":"월급","amount":2800000,"date":"2026-01-16","incomeType":"fixed"}
+                """)).andExpect(status().isConflict());
+        preview(photo, owner).andExpect(jsonPath("$.id").value(fresh)).andExpect(jsonPath("$.draftId").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"upstream", "empty", "invalid-json", "invalid-kind"})
+    void failedRecognitionAfterDeletionDoesNotBlockSameFileRetry(String failure) throws Exception {
+        String recognized = "{\"kind\":\"SALARY\",\"amount\":2300000,\"receivedDate\":\"2026-01-15\"}";
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn(recognized);
+        var photo = file("image/png", PNG);
+        String original = json.readTree(confirm(draft(preview(photo, owner)), owner, "월급", RECEIVED_DATE, 2300000)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("id").asString();
+        mvc.perform(delete("/api/ledger/income/{id}", original).header("Authorization", owner))
+            .andExpect(status().isNoContent());
+        if (failure.equals("upstream")) {
+            when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenThrow(new IllegalStateException("provider failure"));
+        } else {
+            when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn(switch (failure) {
+                case "empty" -> "";
+                case "invalid-json" -> "{";
+                default -> "{\"kind\":\"INVALID\"}";
+            });
+        }
+        preview(photo, owner).andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value("AI_FAILED"));
+        assertEquals(0, count("incomes"));
+        assertEquals(0, count("income_document_imports"));
+        assertEquals(1, count("document_import_drafts"));
+        assertEquals(1, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn(recognized);
+        String fresh = json.readTree(confirm(draft(preview(photo, owner)), owner, "월급", RECEIVED_DATE, 2300000)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("id").asString();
+        org.junit.jupiter.api.Assertions.assertNotEquals(original, fresh);
+        assertEquals(1, count("incomes"));
+        assertEquals(1, count("income_document_imports"));
+        assertEquals(2, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"timeout", "dns", "tls", "connection", "response_conversion"})
+    @ExtendWith(OutputCaptureExtension.class)
+    void requestFailureDiagnosticsExposeOnlyTypesAndKeepRetryAvailable(String failure, CapturedOutput output) throws Exception {
+        String sensitive = "private-provider-data-not-for-logs";
+        RuntimeException error = switch (failure) {
+            case "timeout" -> new ResourceAccessException(sensitive, new SocketTimeoutException(sensitive));
+            case "dns" -> new ResourceAccessException(sensitive, new UnknownHostException(sensitive));
+            case "tls" -> new ResourceAccessException(sensitive, new SSLHandshakeException(sensitive));
+            case "connection" -> new ResourceAccessException(sensitive, new ConnectException(sensitive));
+            default -> new org.springframework.web.client.RestClientException(sensitive,
+                new HttpMessageNotReadableException(sensitive, new org.springframework.mock.http.MockHttpInputMessage(new byte[0])));
+        };
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenThrow(error);
+        var photo = file("image/png", PNG);
+        preview(photo, owner).andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value("AI_FAILED"));
+        org.junit.jupiter.api.Assertions.assertTrue(output.getOut().contains("reason=upstream_request failure=" + failure));
+        org.junit.jupiter.api.Assertions.assertFalse(output.getAll().contains(sensitive));
+        assertEquals(0, count("incomes"));
+        assertEquals(0, count("income_document_imports"));
+        assertEquals(0, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("{\"kind\":\"INTEREST\",\"amount\":15000,\"receivedDate\":\"2026-01-15\"}");
+        draft(preview(photo, owner));
+        assertEquals(1, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+    }
+
+    @Test void transientProviderUnavailableRetriesOnceAndChargesOnlyOneRecognition() throws Exception {
+        when(gemini.fixedIncomeDocument(any(), eq("image/png")))
+            .thenThrow(new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE))
+            .thenReturn("{\"kind\":\"INTEREST\",\"amount\":15000,\"receivedDate\":\"2026-01-15\"}");
+        String id = draft(preview(file("image/png", PNG), owner));
+        verify(gemini, times(2)).fixedIncomeDocument(any(), eq("image/png"));
+        assertEquals(1, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+        assertEquals(1, count("document_import_drafts"));
+        assertEquals(0, count("incomes"));
+        confirm(id, owner, "이자", RECEIVED_DATE, 15000).andExpect(status().isOk());
+        assertEquals(1, count("incomes"));
+        assertEquals(1, count("income_document_imports"));
+    }
+
+    @Test void persistentProviderUnavailableStopsAfterTwoAttemptsAndAllowsManualRetry() throws Exception {
+        when(gemini.fixedIncomeDocument(any(), eq("image/png")))
+            .thenThrow(new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE));
+        var photo = file("image/png", PNG);
+        preview(photo, owner).andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"));
+        verify(gemini, times(2)).fixedIncomeDocument(any(), eq("image/png"));
+        assertEquals(0, count("document_import_drafts"));
+        assertEquals(0, count("incomes"));
+        assertEquals(0, count("income_document_imports"));
+        assertEquals(0, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+        when(gemini.fixedIncomeDocument(any(), eq("image/png")))
+            .thenReturn("{\"kind\":\"INTEREST\",\"amount\":15000,\"receivedDate\":\"2026-01-15\"}");
+        draft(preview(photo, owner));
+        assertEquals(1, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"400,502,AI_FAILED", "401,502,AI_FAILED", "403,502,AI_FAILED", "429,503,AI_QUOTA"})
+    void providerClientErrorsAreNotRetried(int providerStatus, int expectedStatus, String code) throws Exception {
+        when(gemini.fixedIncomeDocument(any(), eq("image/png")))
+            .thenThrow(new HttpClientErrorException(HttpStatus.valueOf(providerStatus)));
+        preview(file("image/png", PNG), owner).andExpect(status().is(expectedStatus))
+            .andExpect(jsonPath("$.code").value(code));
+        verify(gemini).fixedIncomeDocument(any(), eq("image/png"));
+        assertEquals(0, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+    }
+
+    @Test void slowProvider503DoesNotExtendTheBrowserRequestWithAnotherCall() throws Exception {
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenAnswer(invocation -> {
+            Thread.sleep(5100);
+            throw new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE);
+        });
+        preview(file("image/png", PNG), owner).andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"));
+        verify(gemini).fixedIncomeDocument(any(), eq("image/png"));
+        assertEquals(0, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily", Integer.class));
+    }
+
     @Test void receiptReadsOnlyTheMembersCurrentDocumentIncomeWithoutSyncingSalary() throws Exception {
         when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
             {"kind":"INTEREST","amount":15000,"receivedDate":"2026-01-15"}
@@ -168,6 +331,7 @@ class IncomeDocumentImportTests {
         mvc.perform(get(PATH + "/{id}", record).header("Authorization", owner)).andExpect(status().isNotFound());
         String latest = draft(preview(fixtures.first(), owner));
         confirm(latest, owner, "월급", "2026-02-15", 2750000).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(record));
+        assertEquals("document",jdbc.queryForObject("SELECT registration_source FROM incomes WHERE id=?",String.class,record));
         assertEquals("기존 메모", jdbc.queryForObject("SELECT memo FROM incomes WHERE id=?", String.class, record));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE income_date BETWEEN '2026-02-01' AND '2026-02-28'", Integer.class));
         mvc.perform(post("/api/me/ledger-categories").param("scope", "fixed-income").header("Authorization", owner)

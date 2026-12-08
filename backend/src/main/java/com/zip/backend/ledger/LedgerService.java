@@ -74,9 +74,11 @@ public class LedgerService {
         String incomeFilter = in ? "AND r.income_type = ?" : "";
         String documentImported = fixed ? "d.income_id IS NOT NULL" : "FALSE";
         String documentJoin = fixed ? "LEFT JOIN income_document_imports d ON d.income_id = r.id AND d.user_id = r.user_id" : "";
+        String registrationSource = fixed ? "CASE WHEN d.income_id IS NOT NULL THEN 'document' ELSE r.registration_source END" : "NULL";
         String sql = """
             SELECT r.id, r.amount, %1$s AS record_date, r.memo, c.name,
-                   %2$s AS salary_managed, m.id AS memo_id, m.title AS memo_title, %6$s AS document_imported
+                   %2$s AS salary_managed, m.id AS memo_id, m.title AS memo_title, %6$s AS document_imported,
+                   %8$s AS registration_source
             FROM %3$s r
             JOIN ledger_categories c ON c.id = r.category_id
             LEFT JOIN memos m ON m.user_id = r.user_id AND m.ledger_source = ?
@@ -86,7 +88,7 @@ public class LedgerService {
             WHERE r.user_id = ? AND %1$s >= ? AND %1$s <= ?
             %5$s
             ORDER BY %1$s DESC, r.id DESC
-            """.formatted(dateColumn, salaryManaged, recordsTable, salaryJoin, incomeFilter, documentImported, documentJoin);
+            """.formatted(dateColumn, salaryManaged, recordsTable, salaryJoin, incomeFilter, documentImported, documentJoin, registrationSource);
 
         return jdbc.query(sql, (rs, n) -> {
             String category = rs.getString("name");
@@ -94,7 +96,7 @@ public class LedgerService {
             String memoId = rs.getString("memo_id");
             return new LedgerRow(rs.getString("id"), rs.getLong("amount"), rs.getDate("record_date").toString(),
                 salaryCategory ? salaryLabel : category, Objects.toString(rs.getString("memo"), ""),
-                salaryCategory, rs.getBoolean("salary_managed"), rs.getBoolean("document_imported"), memoId,
+                salaryCategory, rs.getBoolean("salary_managed"), rs.getBoolean("document_imported"), rs.getString("registration_source"), memoId,
                 memoId == null ? null : Objects.toString(rs.getString("memo_title"), ""));
         }, args.toArray());
     }
@@ -204,9 +206,10 @@ public class LedgerService {
         var args = new ArrayList<Object>(List.of(category, amount, java.sql.Date.valueOf(date), memoText));
         if (in) args.add(incomeType);
         if (id == null) {
+            if (in) args.add(fromDocument ? "document" : "direct");
             args.add(user);
-            id = LedgerInsert.withGeneratedId(jdbc, "INSERT INTO " + table + " (category_id,amount," + dateColumn + ",memo" + (in ? ",income_type" : "")
-                + ",user_id) VALUES (?,?,?,?" + (in ? ",?" : "") + ",?)", args.toArray());
+            id = LedgerInsert.withGeneratedId(jdbc, "INSERT INTO " + table + " (category_id,amount," + dateColumn + ",memo" + (in ? ",income_type,registration_source" : "")
+                + ",user_id) VALUES (?,?,?,?" + (in ? ",?,?" : "") + ",?)", args.toArray());
         } else {
             args.add(id);
             args.add(user);

@@ -29,8 +29,17 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-08
+- Codex — 수입 문서 공급자 503에 제한된 1회 재시도와 AI_UNAVAILABLE 안내를 추가하고 최종 실패 시 ZIP 사용량을 반환합니다. H2 25건 통과. [503 대응](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+- Codex — 수입 문서의 upstream_request를 시간 초과·DNS·TLS·연결·응답 변환별로 구분하고 예외 클래스만 기록하도록 보완했습니다. 실제 합성 문서 호출에서는 공급자 503을 확인했습니다. [진단 범위](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+- Codex — 월급 미반영 상태의 거래와 삭제 이력을 한 SQL 문으로 판정합니다. [월급 미반영 조회](wiki/topics/fixed-expenses.md#미반영-안내의-추가-조회-줄이기)
+- Codex — 수입 문서 삭제 후 동일 파일 재등록의 502 실패·재시도를 검증하고 개인정보 없는 서버 진단 로그를 추가했습니다. [재등록 오류 점검](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+- Codex — 고정 수입의 직접 입력·수입 정보 자동 등록·문서 등록 경로를 저장·조회합니다. 관련 H2 54건과 격리 MySQL 3건 통과. [등록 경로](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
+- Codex — 게시글 공감·공감 취소에 공통 응답 DTO를 적용하고 OpenAPI에 두 필수 필드를 명시했습니다. [공감 응답](wiki/topics/community-operations.md#게시글-공감-응답-dto)
+
 ### 2026-12-07
-- Codex — 월별 월급 미반영 사유를 조회하고 삭제한 월급을 명시적으로 재등록할 수 있습니다. [월급 반영 상태](wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
+- Codex — 가계부와 AI 대화의 사진 고지서 등록에 공통 저장 입력 DTO를 적용했습니다. [사진 고지서 저장 입력](wiki/topics/fixed-expenses.md#사진-고지서의-공통-저장-입력)
+- Codex — 월급 미반영 사유를 조회하고 삭제한 월급을 기존 직접 입력·문서 등록으로 재등록할 수 있게 했습니다. 관련 H2 53건 통과. [월급 반영 상태](wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
 
 ### 2026-12-06
 - 곽성미 — 백엔드 최적화 3단계: 자주 불리는 API의 요청당 SQL 개수를 재 보니 데이터가 늘어도 개수가 그대로라 N+1은 없었습니다. 로그인한 요청마다 하던 확인 조회 3번(세션 · 회원 · 지금 걸린 정지)을 한 번의 조회(`AuthRepository.requestAccount`)로 합쳐, 인증이 필요한 모든 API에서 요청당 SQL이 2개 줄었습니다(예: 일정 목록 4 → 2, 알림 6 → 4). 정지 기록 없이 상태만 SUSPENDED인 드문 경우는 예전 규칙으로 그대로 판단합니다. 주기적으로 다시 불리는 API의 SQL 개수 상한 테스트(`QueryBudgetTests`)를 추가했습니다.
@@ -225,6 +234,9 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-08
+- Codex — 수입 등록 경로 컬럼을 추가하고 로컬 `zip_test` 전체 백업 후 적용·기존 수입 보존을 확인했습니다. (DB: `V14__income_registration_source.sql`) [V14 적용](wiki/topics/database.md#수입-등록-경로-v14)
+
 ### 2026-12-06
 - Codex — 로컬 V5 적용 뒤 V6~V11을 적용하고, 이미 반영된 V12 알림 컬럼을 보존하며 Flyway 이력을 맞췄습니다. [스키마 확인과 복구](wiki/topics/database.md#수기-신고서-v5-이후-로컬-flyway-이력-정리)
 - Codex — 로컬 `zip_test`를 백업하고 V13을 적용했습니다. Flyway 이력, 파일 중복 방지 키, 기존 행 수 보존을 확인했습니다. (DB: `V13__income_document_imports.sql`) [마이그레이션 점검](wiki/topics/database.md#마이그레이션-정합성-점검)
@@ -333,10 +345,17 @@
 
 `frontend/` — React 앱
 
+### 2026-12-08
+- Codex — 메모 자동 저장과 기존 메모의 초안 확정·복구에서 편집한 필드만 전송합니다. [메모 자동 저장](wiki/topics/ledger-memos.md#메모-자동-저장의-변경-필드)
+- Codex — 이전 달 월급 미반영 안내의 주기 조회를 1분에서 5분으로 조정하고 탭 복귀 시 갱신합니다. [월급 미반영 안내](wiki/topics/fixed-expenses.md#미반영-안내의-추가-조회-줄이기)
+- Codex — 수기 신고서 저장 후 해당 회원·세션·월의 고정 지출과 신고서 고지서 목록만 갱신합니다. [수기 신고서 저장 후 갱신](wiki/topics/ledger-memos.md#저장-후-해당-월만-갱신)
+- Codex — 고정 수입 기록에 등록 경로를 표시하고 월급 삭제 전후에 직접 입력·문서 등록을 통한 재등록을 안내합니다. 프론트 15건과 빌드·린트 통과. [화면과 삭제 안내](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
+- Codex — 수입 브라우저 테스트의 모의 응답과 화면 검증을 직접 입력·문서 등록 경로에 맞췄습니다. 브라우저 22건 통과. [등록 경로 검증](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
+
 ### 2026-12-07
 - Codex — 수입 문서 브라우저 테스트의 모의 서버에 등록 결과 단건 조회를 추가했습니다. [수입 문서 등록 결과](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
 - Codex — 액세스 토큰이 만료됐거나 만료를 앞두면 보호 API를 보내기 전에 갱신합니다. 수입 정보 저장과 월별 고정 지출 조회가 새 토큰을 사용합니다. [인증과 토큰 재발급](wiki/topics/application.md#인증과-토큰-재발급)
-- Codex — 고정 수입에서 월급 미반영 사유를 확인하고 재등록 후 선택 월 목록과 합계를 갱신합니다. [월급 미반영 안내](wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
+- Codex — 고정 수입에 월급이 없는 사유를 표시하고, 별도 재등록 버튼 없이 기존 수입 기록하기·문서 등록으로 삭제 월급을 재등록하도록 안내합니다. 프론트 가계부 14건과 빌드·린트 통과. [월급 미반영 안내](wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
 
 ### 2026-12-06
 - Codex — 수입 문서 결과 화면은 거래 한 건을 조회하고, 수령일을 수정한 경우 현재 수령 월의 가계부 기록으로 연결합니다. [수입 문서 결과](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)

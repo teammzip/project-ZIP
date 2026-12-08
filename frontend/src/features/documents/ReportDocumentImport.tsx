@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { Button, Card } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { readMonthlyBills } from '@/features/life/billsApi'
-import { reportBillMemoKey, reportBillOptionsKey } from '@/features/life/ledgerQueries'
+import { invalidateMonthlyBillLists, reportBillMemoKey, reportBillOptionsKey } from '@/features/life/ledgerQueries'
 import { selectedMonth } from '@/features/life/monthlyPeriod'
 import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
 import { useLocalMonth } from '@/features/life/useLocalMonth'
@@ -128,13 +128,13 @@ function ReportFields({ billId, month, initial, onReload }: { billId: string; mo
   const canSave = (draftId ? selectedItems.length > 0 : !!base.memoId) && !!title.trim() && !!memoBody.trim() && memoBody.length <= 5000
   const save = async () => {
     if (!canSave || pending.current || stale) return
-    const session = useAuthStore.getState().sessionKey
+    const { user, sessionKey } = useAuthStore.getState()
     pending.current = true
     setBusy('saving')
     setError('')
     try {
       const result = await saveBillReport(billId, month, { title, body: memoBody, revision: base.revision, ...(draftId ? { draftId } : {}) })
-      if (useAuthStore.getState().sessionKey !== session) return
+      if (useAuthStore.getState().sessionKey !== sessionKey) return
       setBase(result)
       setTitle(result.title)
       setBody(result.body)
@@ -143,8 +143,7 @@ function ReportFields({ billId, month, initial, onReload }: { billId: string; mo
       setPhoto(null)
       setTurnedPhoto(null)
       setSaved(true)
-      void client.invalidateQueries({ queryKey: ['monthly-bills'] })
-      void client.invalidateQueries({ queryKey: ['report-bill-options'] })
+      void invalidateMonthlyBillLists(client, user?.id, sessionKey, month)
       window.dispatchEvent(new Event('zip-memos-refresh'))
     } catch (cause) {
       setStale(axios.isAxiosError(cause) && cause.response?.data?.code === 'REPORT_MEMO_CHANGED')

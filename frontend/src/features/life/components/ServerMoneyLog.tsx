@@ -26,6 +26,8 @@ import { returnedMemoDraft, openLedgerMemo, clearMemoDraft, discardMemoDraft, re
 import { SalaryMonthNotice } from './SalaryMonthNotice'
 
 const incomeSettingsPath = '/my/settings?section=income'
+const incomeSourceLabels = { direct: '직접 입력', 'salary-settings': '수입 정보 자동 등록', document: '문서 등록', unknown: '이전 기록 · 경로 확인 불가' }
+const salaryDeletionNotice = '이 달의 월급을 삭제하면 수입 정보를 다시 저장해도 자동 등록되지 않아요. 다시 등록하려면 수입 기록하기 또는 문서 등록을 이용해 주세요.'
 
 export function ServerMoneyLog({ kind, incomeType = 'fixed', recordRequest }: { kind: LedgerKind; incomeType?: IncomeType; recordRequest?: string }) {
   const user = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
@@ -36,7 +38,7 @@ function AccountMoneyLog({ kind, incomeType, recordRequest }: { kind: LedgerKind
   const user = useAuthStore((s) => s.user?.id), sessionKey = useAuthStore((s) => s.sessionKey)
   const { hash, search } = useLocation()
   // 고른 달 · 시간대는 가계부 머리(LedgerShell)가 정함
-  const { month, timeZone, ready, choose } = useLedgerMonth()
+  const { month, currentMonth, timeZone, ready, choose } = useLedgerMonth()
   const [resume] = useState(() => returnedMemoDraft(user, kind, kind === 'income' ? incomeType : undefined))
   const title = kind === 'spend' ? '기타 지출' : incomeType === 'fixed' ? '고정 수입' : '기타 수입'
   const query = useQuery(kind === 'spend' ? ledgerSpendOptions(user, sessionKey, month, timeZone, ready)
@@ -74,7 +76,7 @@ function AccountMoneyLog({ kind, incomeType, recordRequest }: { kind: LedgerKind
       <LedgerPanelHead title="카테고리 분석" sub={`${Number(month.slice(5))}월 ${title}`}
         action={signedIn && kind === 'income' && incomeType === 'fixed' ? <Link to={incomeSettingsPath} className={common.link}>월·연 수입 설정</Link> : undefined} />
       {state ?? <>
-        {fixedIncome && !rows.some((row) => row.salaryCategory || row.salaryManaged) && <SalaryMonthNotice month={month} timeZone={timeZone} onRetry={() => void query.refetch()} />}
+        {fixedIncome && !rows.some((row) => row.salaryCategory || row.salaryManaged) && <SalaryMonthNotice month={month} currentMonth={currentMonth} timeZone={timeZone} onRetry={() => void query.refetch()} />}
         <CategoryBreakdown label={`${title} 카테고리 비중`} items={groups} count={rows.length} />
       </>}
     </>}
@@ -96,7 +98,8 @@ function AccountMoneyLog({ kind, incomeType, recordRequest }: { kind: LedgerKind
           return <LedgerItem key={row.id} id={anchor} current={target === anchor} category={row.cat} color={groups.find((group) => group.name === row.cat)?.color}
             title={row.memoTitle?.trim() || row.memo?.trim() || row.cat} type={typeLabel} date={row.date} amount={row.amount} sign={sign}
             details={<>
-              {row.documentImported && <small>문서로 등록</small>}
+              {fixedIncome && <small>등록 경로: {incomeSourceLabels[row.documentImported ? 'document' : row.registrationSource ?? 'unknown']}</small>}
+              {fixedIncome && row.registrationSource === 'salary-settings' && <small>{salaryDeletionNotice}</small>}
               {row.memoId && <a href={`/my/memo?id=${encodeURIComponent(row.memoId)}`} className={common.link}>메모 열기</a>}
               {/* 월세 줄처럼 아래 작은 링크로, 누르면 내 정보의 수입 정보 창을 수정 모드로 엶(다음 달부터 금액) */}
               {salaryRow && <Link to={`${incomeSettingsPath}&edit=income`} className={common.link}>수입 정보 설정</Link>}
@@ -184,7 +187,7 @@ function DeleteRecord({ kind, incomeType, row, salaryRow }: { kind: LedgerKind; 
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const pending = useRef(false), client = useQueryClient()
   return <div><Button variant="line" disabled={busy} onClick={async () => {
-    if (pending.current || !window.confirm(salaryRow ? '이 달의 월급 기록을 삭제할까요?' : '이 기록을 삭제할까요?')) return
+    if (pending.current || !window.confirm(salaryRow ? `이 달의 월급 기록을 삭제할까요?\n\n${salaryDeletionNotice}` : '이 기록을 삭제할까요?')) return
     pending.current = true; setBusy(true); setError('')
     try {
       await deleteLedger(kind, row.id)

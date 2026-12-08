@@ -36,6 +36,19 @@ public final class BillInput {
 
     public record MonthlyDetails(long amount, LocalDate dueDate, String memo, String memoId) {}
 
+    public record PhotoRegistration(String name, String tag, Number amount, String dueDate) {
+        MonthlyCreate validated() {
+            String displayName = monthlyName(name);
+            String category = monthlyTag(tag);
+            return new MonthlyCreate(displayName, category,
+                new MonthlyDetails(BillInput.amount(amount), BillInput.dueDate(dueDate), null, null));
+        }
+    }
+
+    static String monthlyName(Object name) { return text(name, "이름", 30); }
+
+    static String monthlyTag(Object tag) { return text(tag, "분류", 24); }
+
     public static MonthlyCreate monthlyCreate(Map<String, Object> body) {
         return MonthlyBillRequest.Create.from(body).validated();
     }

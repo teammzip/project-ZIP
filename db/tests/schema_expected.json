@@ -2546,6 +2546,16 @@
       "collation": ""
     },
     {
+      "table": "incomes",
+      "column": "registration_source",
+      "type": "enum('direct','salary-settings','document','unknown')",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
       "table": "salary_settings",
       "column": "user_id",
       "type": "bigint unsigned",

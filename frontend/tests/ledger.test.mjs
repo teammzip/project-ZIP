@@ -13,19 +13,17 @@ const require = createRequire(import.meta.url)
 const jsxRuntime = require('react/jsx-runtime')
 const compile = (file) => ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText
 
-test('월급 상태는 선택 월과 시간대로 조회하고 명시적 재등록 성공 후 해당 월 수입을 갱신한다', async () => {
-  const components = {}, calls = [], invalidations = [], buttons = []
+test('삭제 월급은 별도 버튼 없이 기존 수입 기록과 문서 등록을 안내한다', () => {
+  const components = {}, buttons = []
+  const queries = ledgerQueries()
   let state = { month: '2026-12', status: 'deleted', amount: 2700000, paymentDate: '2026-12-01' }
-  let fail = false
   vm.runInNewContext(compile('../src/features/life/components/SalaryMonthNotice.tsx'), { exports: components, require: (name) => {
-    if (name === 'react') return { useRef: () => ({ current: false }), useState: (value) => [value, () => {}] }
     if (name === '@tanstack/react-query') return { useQuery: (options) => {
       assert.deepEqual([...options.queryKey], ['ledger', '1', 'session', 'income', 'fixed', 'salary-state', 'Asia/Seoul', '2026-12'])
       return { data: state }
-    }, useQueryClient: () => 'client' }
+    } }
     if (name === '@/features/auth') return { useAuthStore: (select) => select({ user: { id: '1' }, sessionKey: 'session' }) }
-    if (name === '../salaryApi') return { restoreSalaryMonth: async (...args) => { calls.push(args); if (fail) throw new Error('실패') } }
-    if (name === '../ledgerQueries') return { invalidateLedgerIncomeMonths: async (...args) => invalidations.push(args) }
+    if (name === '../ledgerQueries') return queries
     if (name === '@/components/ui') return { Button: (props) => { buttons.push(props); return React.createElement('button', { onClick: props.onClick }, props.children) } }
     if (name === 'react-router-dom') return { Link: ({ to, children }) => React.createElement('a', { href: to }, children) }
     if (name === '@/lib/date') return { won: (amount) => `${amount}원` }
@@ -33,14 +31,11 @@ test('월급 상태는 선택 월과 시간대로 조회하고 명시적 재등�
     if (name.endsWith('.css')) return { default: {} }
     return require(name)
   } })
-  const render = () => renderToStaticMarkup(React.createElement(components.SalaryMonthNotice, { month: '2026-12', timeZone: 'Asia/Seoul', onRetry() {} }))
+  const render = () => renderToStaticMarkup(React.createElement(components.SalaryMonthNotice, { month: '2026-12', currentMonth: '2026-12', timeZone: 'Asia/Seoul', onRetry() {} }))
   assert.match(render(), /삭제한 이력/)
-  await buttons.pop().onClick()
-  assert.deepEqual(calls, [['2026-12', 'Asia/Seoul']])
-  assert.deepEqual(invalidations, [['client', '1', 'session', 'fixed', '2026-12-01']])
-  fail = true
-  render(); await buttons.pop().onClick()
-  assert.equal(invalidations.length, 1)
+  assert.match(render(), /수입 기록하기에서 월급을 선택하거나 문서를 등록/)
+  assert.doesNotMatch(render(), /새 월급 등록/)
+  assert.equal(buttons.length, 0)
   state = { ...state, status: 'not-due' }
   assert.match(render(), /수령일.*아직 오지/)
   state = { ...state, status: 'registered' }
@@ -66,14 +61,64 @@ test('가계부 API는 조회 시간대·유형을 전달하고 등록·수정·
   assert.deepEqual(calls.slice(2).map((call) => call.slice(0, 2)), [['post', '/ledger/spend'], ['put', '/ledger/spend/12'], ['delete', '/ledger/spend/12']])
 })
 
-function ledgerQueries(getLedger) {
+function ledgerQueries(getLedger, getSalaryMonth) {
   const exports = {}
   vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), { exports, require: (name) => {
     if (name === './ledgerApi') return { getLedger }
+    if (name === './salaryApi') return { getSalaryMonth }
     return { queryOptions }
   } })
   return exports
 }
+
+test('월급 안내는 조회 시간대의 이번 달에 1분, 지난 달에 5분 간격으로 조회한다', async () => {
+  const calls = []
+  const { salaryMonthOptions } = ledgerQueries(undefined, async (...args) => { calls.push(args); return { status: 'deleted' } })
+  const options = (current, zone = 'Asia/Seoul', session = 'session') => salaryMonthOptions('1', session, '2026-11', zone, current)
+  const current = options('2026-11', 'America/Los_Angeles')
+  const previous = options('2026-12')
+  assert.equal(current.refetchInterval, 60_000)
+  assert.equal(previous.refetchInterval, 300_000)
+  assert.equal(previous.refetchOnWindowFocus, true)
+  assert.equal(options('2026-12', 'Asia/Seoul', null).enabled, false)
+  const client = new QueryClient()
+  const observer = new QueryObserver(client, { ...previous, refetchOnMount: false })
+  try {
+    assert.deepEqual(await client.fetchQuery(previous), { status: 'deleted' })
+    assert.equal(calls.length, 1)
+    assert.deepEqual(calls[0].slice(0, 2), ['2026-11', 'Asia/Seoul'])
+    assert.ok(calls[0][2] instanceof AbortSignal)
+    const unsubscribe = observer.subscribe(() => {})
+    try {
+      client.getQueryCache().onFocus()
+      await new Promise(setImmediate)
+      assert.equal(calls.length, 2)
+    } finally { unsubscribe() }
+  } finally { client.clear() }
+})
+
+test('수입 설정을 저장하면 지난 달 안내도 같은 회원·세션에서 즉시 다시 조회한다', async () => {
+  const { salaryMonthOptions, invalidateSalaryIncome } = ledgerQueries()
+  const key = (month, owner = '1', session = 'session') => salaryMonthOptions(owner, session, month, 'Asia/Seoul', '2026-12').queryKey
+  const client = new QueryClient(), subscriptions = [], calls = []
+  const affected = [key('2026-11'), key('2026-12')]
+  const unaffected = [key('2026-11', '2'), key('2026-11', '1', 'other-session')]
+  try {
+    for (const queryKey of [...affected, ...unaffected]) {
+      client.setQueryData(queryKey, 'cached')
+      const observer = new QueryObserver(client, {
+        queryKey, staleTime: Infinity, queryFn: async () => { calls.push(queryKey); return 'refreshed' },
+      })
+      subscriptions.push(observer.subscribe(() => {}))
+    }
+    await invalidateSalaryIncome(client, '1', 'session')
+    assert.deepEqual(calls, affected)
+    for (const queryKey of unaffected) assert.equal(client.getQueryData(queryKey), 'cached')
+  } finally {
+    subscriptions.forEach((unsubscribe) => unsubscribe())
+    client.clear()
+  }
+})
 
 test('수입 문서 결과는 시간대 없이 수입 ID 한 건을 읽고 최신 수령 월로 연결한다', async () => {
   const calls = [], api = {}, components = {}
@@ -150,8 +195,8 @@ test('기타 지출 날짜를 옮기면 해당 회원·세션에서 이동 전�
   } finally { client.clear() }
 })
 
-function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, client, ledgerApi, category = '식비' } = {}) {
-  const exports = {}, options = [], buttons = [], navigations = [], submits = [], toasts = [], chosen = []
+function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, client, ledgerApi, category = '식비', confirm = () => true } = {}) {
+  const exports = {}, options = [], buttons = [], navigations = [], submits = [], toasts = [], chosen = [], confirmations = []
   // 실제 모듈을 같은 가짜 의존성으로 불러옴 (분석 · 날짜별 목록 · 화면 배치)
   const real = {
     '../breakdown': '../src/features/life/breakdown.ts',
@@ -212,9 +257,27 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
     }
     return require(name)
   }
-  vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, URLSearchParams, window: { confirm: () => true }, require: load })
-  return { html: () => renderToStaticMarkup(exports.ServerMoneyLog({ kind, incomeType })), options, buttons, navigations, submits, toasts, chosen }
+  vm.runInNewContext(compile('../src/features/life/components/ServerMoneyLog.tsx'), { exports, Intl, Date, URLSearchParams, window: { confirm: (message) => { confirmations.push(message); return confirm(message) } }, require: load })
+  return { html: () => renderToStaticMarkup(exports.ServerMoneyLog({ kind, incomeType })), options, buttons, navigations, submits, toasts, chosen, confirmations }
 }
+
+test('고정 수입 등록 경로를 구분하고 월급 삭제 전에 재등록 방법을 안내한다', async () => {
+  for (const [source, label] of [['salary-settings', '수입 정보 자동 등록'], ['direct', '직접 입력'], ['document', '문서 등록'], ['unknown', '경로 확인 불가']]) {
+    const row = { id: '1', date: '2026-11-01', cat: '월급', amount: 1200, memo: '', salaryManaged: true, registrationSource: source }
+    const ui = view({ data: [row] }, '1', 'income', { incomeType: 'fixed', confirm: () => false })
+    assert.match(ui.html(), new RegExp(label))
+    await ui.buttons.find((button) => button.children === '기록 삭제').onClick()
+    assert.match(ui.confirmations[0], /수입 정보를 다시 저장해도 자동 등록되지/)
+    assert.match(ui.confirmations[0], /수입 기록하기 또는 문서 등록/)
+  }
+  const legacy = view({ data: [{ id: '2', date: '2026-11-01', cat: '급여', amount: 1200, salaryManaged: true }] }, '1', 'income')
+  assert.match(legacy.html(), /경로 확인 불가/)
+  assert.doesNotMatch(legacy.html(), /수입 정보 자동 등록/)
+  const document = view({ data: [{ id: '3', date: '2026-11-01', cat: '연금', amount: 1200, documentImported: true }] }, '1', 'income')
+  assert.match(document.html(), /등록 경로: 문서 등록/)
+  const spend = view({ data: [{ id: '4', date: '2026-11-01', cat: '식비', amount: 1200 }] })
+  assert.doesNotMatch(spend.html(), /등록 경로/)
+})
 
 test('서버 월별 기록의 합계·설정 메뉴와 입력 폼을 표시한다', () => {
   const ui = view({ data: [{ id: '1', date: '2026-11-19', cat: '식비', amount: 1200, memo: '점심' }], isPending: false })
@@ -351,16 +414,18 @@ test('일반 수입을 등록하거나 삭제하면 그 달과 합계만 무효�
   }
 })
 
-test('가계부 월급 등록·삭제는 해당 월 기록과 합계만 무효화한다', async () => {
-  const { ledgerIncomeOptions, incomeSummaryOptions, ledgerSpendOptions, salarySettingsKey } = ledgerQueries()
+test('가계부 월급 등록·삭제는 해당 월 기록·안내와 합계만 무효화한다', async () => {
+  const { ledgerIncomeOptions, incomeSummaryOptions, ledgerSpendOptions, salarySettingsKey, salaryMonthOptions } = ledgerQueries()
   const row = { id: '42', date: '2026-11-01', cat: '월급', amount: 1200, memo: '', salaryManaged: true }
   const previousMonth = ledgerIncomeOptions('1', 'session', 'fixed', '2026-10', 'Asia/Seoul', true).queryKey
   const affected = [
     ledgerIncomeOptions('1', 'session', 'fixed', '2026-11', 'Asia/Seoul', true).queryKey,
     incomeSummaryOptions('1', 'session', 'Asia/Seoul', '2026-11', true).queryKey,
+    ...['Asia/Seoul', 'UTC'].map((zone) => salaryMonthOptions('1', 'session', '2026-11', zone, '2026-12').queryKey),
   ]
   const unaffected = [
     previousMonth, salarySettingsKey('1', 'session'),
+    salaryMonthOptions('1', 'session', '2026-10', 'Asia/Seoul', '2026-12').queryKey,
     ledgerIncomeOptions('1', 'session', 'other', '2026-11', 'Asia/Seoul', true).queryKey,
     ledgerSpendOptions('1', 'session', '2026-11', 'Asia/Seoul', true).queryKey,
     salarySettingsKey('1', 'old-session'), salarySettingsKey('2', 'session'),

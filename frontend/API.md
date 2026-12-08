@@ -436,15 +436,15 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/me/salary/months/{YYYY-MM}?timeZone=Asia/Seoul` | — | 선택 월 월급의 반영 상태·수령일·현재 설정 금액 |
 | POST | `/api/me/salary/months/{YYYY-MM}/restore?timeZone=Asia/Seoul` | — | 삭제한 월급의 명시적 재등록 후 상태 |
 
-월급 반영 상태는 `{month, status, paymentDate, amount}`입니다. `status`는 `registered`(기록 있음), `unconfigured`(수령일 포함 설정 없음), `stopped`(0원 중단), `not-started`(설정 시작 전 월), `not-due`(수령일 전), `deleted`(해당 월 삭제 이력), `missing`(보충 조회 필요)입니다. `paymentDate`는 미설정·중단이면 `null`이며 금액은 현재 설정을 해당 월에 적용한 값입니다. 자동 조회는 삭제한 월을 재생성하지 않습니다. 명시적 재등록은 현재 설정 기간과 수령일이 된 삭제 월에만 허용하며 나머지는 `409`입니다. 이미 월급이 있는 달은 중복 생성 없이 성공합니다. [동작과 검증](../wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
+월급 반영 상태는 `{month, status, paymentDate, amount}`입니다. `status`는 `registered`(기록 있음), `unconfigured`(수령일 포함 설정 없음), `stopped`(0원 중단), `not-started`(설정 시작 전 월), `not-due`(수령일 전), `deleted`(해당 월 삭제 이력), `missing`(보충 조회 필요)입니다. 실제 월급 기록, 삭제 이력을 설정 상태보다 우선 판정합니다. `unconfigured`·`stopped` 응답의 `paymentDate`는 `null`이며 나머지 날짜·금액은 현재 설정 기준 참고 값입니다. 자동 조회는 삭제한 월을 재생성하지 않습니다. 별도 재등록 버튼 없이 기존 **수입 기록하기**에서 `POST /api/ledger/income`으로 새 거래를 생성하거나 기존 문서 등록을 이용합니다. 직접 입력은 같은 달 월급이 있으면 `409`이며 반복 설정은 유지합니다. 문서 등록은 삭제한 월급의 같은 파일을 다시 읽어 등록할 수 있고, 삭제 전 확정 초안을 재사용하면 `410`입니다. 문서의 반복 설정·기존 월급 갱신·중복 규칙은 수입 문서 계약을 따릅니다. 호환용 `restore` API는 현재 설정 기간과 수령일이 된 삭제 월에만 허용하며 나머지는 `409`입니다. 이 API에서 이미 월급이 있는 달은 중복 생성 없이 성공합니다. [동작과 검증](../wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
 
 저장 본문은 `date`, `cat`, `amount`와 선택 `memo`, `memoId`를 받습니다. `incomeType`은 수입 저장에 필수이며 `fixed` 또는 `other`입니다. 수입 조회에서 생략하면 `fixed`를 사용합니다. 금액은 원 단위 양의 정수이며 `memo`는 최대 100자입니다.
 
 ```json
-{ "id": "77", "date": "2026-10-20", "cat": "식비", "amount": 8500, "memo": "점심 제육덮밥",
-  "salaryCategory": false, "salaryManaged": false, "documentImported": false }
+{ "id": "77", "date": "2026-10-20", "cat": "월급", "amount": 2300000, "memo": "10월 급여",
+  "salaryCategory": true, "salaryManaged": false, "documentImported": false, "registrationSource": "direct" }
 ```
-거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`, `documentImported`가 포함됩니다. `documentImported`는 회원의 등록 문서와 연결된 고정 수입에만 `true`입니다. 직접 등록·수정·삭제는 해당 월의 거래에 적용합니다. 같은 달 월급을 또 등록하면 `409`입니다. 월급의 `PUT`은 금액과 메모를 바꿉니다. 날짜 변경은 `400`, 분류 변경은 `409`입니다. 삭제한 달은 자동 등록에서 건너뜁니다. 연결 메모에는 `memoId`와 `memoTitle`도 반환합니다. [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
+거래 목록에는 `id`, `date`, `cat`, `amount`, `memo`, `salaryCategory`, `salaryManaged`, `documentImported`가 포함됩니다. `documentImported`는 회원의 등록 문서와 연결된 고정 수입에만 `true`입니다. 고정 수입의 `registrationSource`는 `direct`(직접 입력), `salary-settings`(수입 정보 자동 등록), `document`(문서 등록), `unknown`(이전 경로 미확인)입니다. 기타 수입·기타 지출에는 이 필드를 생략합니다. 거래 수정은 경로를 보존하며 월급을 문서로 갱신하면 `document`로 바뀝니다. 과거 기록은 문서 연결로 확인되는 경우 외에는 경로를 추정하지 않습니다. 직접 등록·수정·삭제는 해당 월의 거래에 적용합니다. 같은 달 월급을 또 등록하면 `409`입니다. 월급의 `PUT`은 금액과 메모를 바꿉니다. 날짜 변경은 `400`, 분류 변경은 `409`입니다. 삭제한 달은 자동 등록에서 건너뛰며 화면의 삭제 확인과 삭제 상태 안내에서 직접 입력·문서 등록을 통한 재등록을 안내합니다. 연결 메모에는 `memoId`와 `memoTitle`도 반환합니다. [등록 경로와 삭제 안내](../wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내) · [가계부 OpenAPI](../backend/openapi.yaml) · [프론트 요청 타입](src/features/life/ledgerApi.ts)
 
 ---
 
@@ -455,6 +455,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 `POST /api/documents/incomes/preview?timeZone=IANA`에 2MB 이하 PDF·JPG·PNG 한 파일을 multipart `file`로 보냅니다. 응답 `{draftId, kind, amount, receivedDate}`에는 인식한 분류(`SALARY`, `INTEREST`, `PENSION`, `RENT`, `OTHER`, `UNKNOWN`)와 실제 수령액·수령일을 담습니다. 모호하거나 유효하지 않은 금액·날짜는 `null`입니다. 확인 전에는 고정 수입이 생기지 않습니다.
 
 같은 회원이 이미 등록한 파일은 `200`과 `{id, registeredMonth}`를 반환합니다. 새 초안을 만들거나 Gemini를 호출하지 않습니다. `id`는 연결된 수입 기록의 ID이며 등록 월은 그 기록의 수령일을 기준으로 합니다.
+
+수입 기록을 삭제하면 파일 중복 키도 삭제되어 같은 파일을 새로 읽고 등록할 수 있습니다. 공급자 `503`은 첫 실패가 5초 미만일 때 1~1.25초 뒤 한 번만 재시도하고, 계속 실패하면 `503 AI_UNAVAILABLE`로 일시 이용 불가와 직접 입력을 안내합니다. 공급자 한도 `429`는 재시도 없이 `503 AI_QUOTA`, 나머지 요청 실패·빈 응답·잘못된 응답은 `502 AI_FAILED`입니다. 실패한 사용량은 되돌리며 자동 재시도까지 성공한 인식은 ZIP 일일 한도에서 한 번만 차감합니다. 파일을 유지한 채 읽기를 다시 시도할 수 있습니다. [진단과 검증 범위](../wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
 
 `POST /api/documents/incomes/{draftId}/register`에 `{cat, amount, receivedDate}`를 보내면 실제 수령일의 고정 수입으로 저장하고 `{id, month}`를 반환합니다. 월급 문서는 해당 월의 기존 직접·자동 월급 한 건을 갱신하며, 최신 수령 월 문서로 월 수입과 수령일을 설정합니다. 같은 파일, 이미 문서로 등록했거나 월급 기록이 여러 건인 달, 분류·금액·수령일이 같은 월급 외 고정 수입에는 `409`를 반환합니다. 유효한 같은 초안의 재요청에는 등록 결과를 반환합니다. 초안의 유효 기간은 30분입니다. [고정 수입 화면과 저장 규칙](../wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기) · [OpenAPI](../backend/openapi.yaml)
 

@@ -1,5 +1,15 @@
 # 구현·검증 현황
 
+2026-12-08 수입 문서의 공급자 503에 빠른 실패 한정 1회 재시도와 `503 AI_UNAVAILABLE` 안내를 추가했습니다. H2 25건과 격리 MySQL 1건으로 재시도 성공·지속 실패·사용량 반환·무재시도 조건·삭제 후 동일 파일 재등록을 확인했습니다. 실제 공급자의 복구 여부는 미확인입니다. [공급자 503 대응](service-integrations.md#수입-문서-삭제-후-재등록-오류)
+
+2026-12-08 수입 문서의 `upstream_request` 후속 점검으로 개인정보 없는 예외 종류·연결 실패 분류를 추가했습니다. H2 18건 통과, 선택적 실제 호출 검사 1건은 기본 검사에서 제외합니다. 별도로 실행한 실제 합성 문서 호출 두 번은 모두 공급자 503으로 실패했으며, 사용자가 경험한 요청 예외와 같은 원인인지는 미확인입니다. [진단 범위와 다음 확인](service-integrations.md#수입-문서-삭제-후-재등록-오류)
+
+2026-12-08 [수입 문서 삭제 후 재등록의 502](service-integrations.md#수입-문서-삭제-후-재등록-오류)를 점검했습니다. 삭제는 같은 파일의 새 등록을 허용하며, 502는 외부 인식 단계에서 발생합니다. H2 13건과 격리 MySQL 1건으로 실패 후 사용량 환급과 재등록을 확인하고 원본·응답 본문 없는 서버 진단 로그를 추가했습니다. 사용자가 경험한 공급자 실패의 세부 원인은 미확인입니다.
+
+2026-12-08 고정 수입에 [등록 경로와 월급 삭제 안내](fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)를 추가했습니다. 관련 H2 54건·프론트 15건·격리 MySQL 3건·DB 정적 검사 8건과 빌드·린트가 통과했습니다. 로컬 `zip_test`는 전체 백업 후 V14를 적용하고 기존 수입 보존을 확인했습니다. 이전 경로를 알 수 없는 거래는 추정하지 않습니다. 실제 브라우저 검증은 이번 작업에서 수행하지 않았습니다.
+
+2026-12-07 수입 설정이 고정 수입에 나타나지 않는 경우를 점검해 수령일 전·월별 삭제 이력에 따른 제외를 확인했습니다. 고정 수입 화면에 [미반영 사유와 삭제 월급 재등록](fixed-expenses.md#월급-미반영-사유와-명시적-재등록)을 안내합니다. 최종 요청에 따라 별도 **새 월급 등록** 버튼을 제거하고 기존 수입 기록하기 또는 문서 등록을 이용합니다. 설정이 없거나 자동 등록을 중단해도 삭제 이력을 안내합니다. 관련 H2 53건, 프론트 가계부 14건, 빌드·린트가 통과했습니다. 실제 브라우저 검증은 이번 작업에서 수행하지 않았습니다. 격리 MySQL 검증 결과는 관련 주제의 검증 문단을 참고합니다.
+
 2026-12-06 수입 문서는 첫 주거 설문과 내 수입 정보, AI 대화에서 등록하고, 가계부의 직접 등록은 수령 월의 기록에 적용하도록 변경했습니다. 설문 실패 시 롤백과 다음 달 자동 등록의 보존, 기등록 파일 재선택 시 기존 수령 월 안내와 이동을 검증했습니다. AI의 **전체 주제**에서 문서 가져오기와 직접 입력을 함께 열고 가계부에서 월별 문서 등록 거래를 조회합니다. [화면과 저장 규칙](fixed-expenses.md#고정-수입-문서-가져오기)
 
 2026-12-06 로컬 `zip_test`에 V13을 적용했습니다. 격리 MySQL에서 같은 달 월급 갱신, 중복 파일 차단, 월 수입 반영을 확인했고 별도 WebKit에서 모바일 전체 메뉴·가계부·AI 대화의 수입 등록을 확인했습니다. [수입 문서 검증](../log.md#2026-12-06-record--수입-기록-통합과-로컬-v13-적용)
@@ -83,6 +93,8 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 2026-12-06 [회원 정보 수정 요청 DTO](application.md#회원-정보-수정-요청-dto)를 적용했습니다. 인증·개인 정보·첫 주거 설문·동네 통합 테스트 63건에서 기존 JSON 오류 응답, 다른 회원 사진 연결 시 롤백, 사진·주소 필드의 생략과 `null`, 첫 동의 1회 제한을 확인했습니다. 백엔드 기본 검사 470건 중 469건이 통과했고 외부 연결이 필요한 OCR.space 테스트 1건은 건너뛰었습니다. 프론트 테스트 322건, 타입 검사·린트, OpenAPI 참조 및 Second Brain 문서 검사를 통과했습니다. [인증 통합 테스트](../../backend/src/test/java/com/zip/backend/AuthIntegrationTests.java) · [동의·주소 통합 테스트](../../backend/src/test/java/com/zip/backend/ConsentAndProfileTests.java)
 
+2026-12-07 로컬 `backend`(`797365b`)의 작업 트리와 로컬 `origin/dev` 참조(`8846a6e`)를 대조했습니다. 인증 요청당 조회를 줄인 커밋은 양쪽에 있고, 고정 수입·합계의 월급 동기화 축소와 수입 문서 결과 단건 조회는 작업 트리에서 확인했습니다. 같은 날 [사진 고지서 공통 저장 입력](fixed-expenses.md#사진-고지서의-공통-저장-입력)을 적용했고, 수기 신고서 저장 뒤 월별 재조회 범위는 후속 검토 대상입니다. 월급 상태의 추가 조회, 메모 전송, 긴 AI 대화의 비용은 [후속 최적화 후보](application.md#dto와-별도로-검토할-최적화)에 기록했습니다. [후속 DTO 후보](application.md#후속-dto-후보)
+
 ### 백엔드 운영 감시 적용 순서
 
 2026-12-04 `backend`의 `1157ade` 기준 작업에 Actuator와 Micrometer를 추가했습니다. 관리 HTTP 포트는 기본으로 꺼져 있습니다. 활성화하면 기본 바인딩은 루프백이고, 백엔드 회원 세션과 별도의 수집기 인증을 사용합니다. 생존 상태는 앱만, 준비 상태는 앱과 MySQL 연결을 확인합니다. [활성화와 접속 확인](../../backend/README.md#백엔드-운영-감시) · [Gradle 설정](../../backend/build.gradle) · [서버 설정](../../backend/src/main/resources/application.properties) · [관리 포트 인증](../../backend/src/main/java/com/zip/backend/maintenance/ManagementSecurityConfiguration.java)
@@ -92,6 +104,14 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 - 팀 스테이징 실제 배포·복원 리허설에서 내부 수집 경로를 연결하고 DB 장애와 복구 시 경보 발생·해제를 확인합니다. [관리 HTTP 통합 테스트](../../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java) · [Jira 출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10001)
 
 ## 검증된 부분
+
+2026-12-08 [메모 자동 저장의 변경 필드](ledger-memos.md#메모-자동-저장의-변경-필드)를 적용했습니다. 프론트 Node 테스트 338건, 타입 검사·변경 파일 린트, 메모·가계부·월별 고정 지출 삭제의 H2 통합 테스트 38건이 통과했습니다. 한글 4,000자와 체크 항목이 있는 합성 메모의 고정 요청은 이전 JSON 형식의 약 12KB에서 15바이트로 줄었습니다. 다른 기기가 수정한 본문·체크리스트 보존, 명시적인 비우기, 응답 유실 뒤 재편집, 새 메모 ID, 기존 메모 복구, 가계부 초안 확정을 확인했습니다. [메모 동기화 검사](../../frontend/tests/memo-sync.test.mjs) · [가계부 초안 입력 검사](../../frontend/tests/ledger-memo-navigation.test.mjs) · [메모 HTTP 검사](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
+
+2026-12-08 [월급 미반영 안내의 추가 조회](fixed-expenses.md#미반영-안내의-추가-조회-줄이기)를 줄였습니다. 프론트 Node 테스트 332건과 타입 검사·변경 파일 린트가 통과했습니다. 지난 달의 5분 간격, 탭 복귀와 수입 설정 저장 직후의 재조회, 등록·삭제 대상 월만 갱신하는 범위를 확인했습니다. H2 64건에서 미반영 월 조회의 인증 포함 SQL 상한 3개, 요청 시간대의 수령일 경계, 등록·삭제 상태 우선순위와 복구를 확인했습니다. 격리 MySQL 8.0.46 테스트 5건에서 동시 복구, 자동 생성, 직접 입력과 문서 월급 등록을 확인했습니다. [캐시 회귀 테스트](../../frontend/tests/ledger.test.mjs) · [SQL 개수 검사](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java) · [월급 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [MySQL 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+2026-12-08 [수기 신고서 저장 후 해당 월만 갱신](ledger-memos.md#저장-후-해당-월만-갱신)을 적용했습니다. 캐시 회귀 테스트에서 저장 월의 두 시간대에 활성 목록 4개를 배치해 모두 재조회하고, 다른 월·회원·세션의 목록 6개와 신고서 상세는 재조회하지 않는 것을 확인했습니다. 비활성 목록의 무효화, 연속 저장의 `revision`, 편집 충돌과 세션 전환도 확인했습니다. 프론트 Node 테스트 330건과 타입 검사·변경 파일 린트가 통과했습니다. [신고서 캐시 테스트](../../frontend/tests/report-document-import.test.mjs) · [삭제 캐시 테스트](../../frontend/tests/monthly-bill-editor.test.mjs)
+
+2026-12-08 [게시글 공감·취소 응답 DTO](community-operations.md#게시글-공감-응답-dto)를 적용했습니다. 백엔드 커뮤니티 테스트 30건에서 두 응답의 HTTP `200`과 정확한 JSON 필드, 회원별 중복 등록·취소, 마지막 공감 취소 뒤 합계 `0`을 확인했습니다. 프론트 커뮤니티 테스트 27건과 타입 검사·변경 파일 린트가 통과했습니다. 공용 OpenAPI에서 두 요청의 `200` 응답 참조와 필수 필드를 확인했습니다. [공감 통합 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java#L238) · [OpenAPI 응답](../../backend/openapi.yaml#L2377)
 
 2026-12-05 [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)를 적용했습니다. 관련 H2·서버 테스트 54개(외부 OCR 호출 1개 제외), 격리 MySQL 통합 테스트 18개, 프론트 테스트 312개와 타입 검사·린트, OpenAPI 계약 대조를 통과했습니다. 합성 메모 조회에서 목록이 같으면 12KB가 넘던 JSON 본문이 0바이트였습니다. 같은 초의 편집과 회원 분리, 폴더 해제, 고정 지출 연결 메모 삭제, 늦은 조회와 미전송 편집 보존을 확인했습니다. [메모 API 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [고정 지출 삭제 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java) · [프론트 동기화 테스트](../../frontend/tests/memo-sync.test.mjs)
 
@@ -134,6 +154,8 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 2026-12-06 `c35f50d` 기준 작업에서 [고정 수입 목록·합계의 월급 동기화](ledger-memos.md#고정-수입-목록합계의-월급-동기화)를 줄였습니다. MySQL 8.0.46에서 다른 트랜잭션이 회원 행을 잠근 상태로 처리된 월의 두 조회가 완료되고, 누락 월을 동시에 읽어도 수입과 연결 행이 한 건씩 생성되는 것을 확인했습니다. H2에서 이전 직접 입력·삭제 기록, 말일·시간대·연말 기준, 자동 등록과 문서 확정의 실패 후 롤백과 재시도를 확인했습니다. H2 64개, 격리 MySQL 24개, 관련 프론트 27개가 통과했습니다. 운영 응답 시간은 측정하지 않았습니다. [MySQL 잠금 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L224) · [월급 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L291) · [문서 확정 검증](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java#L138)
 
 2026-12-06 `c35f50d` 기준 작업에서 [수입 문서 결과](fixed-expenses.md#고정-수입-문서-가져오기)를 수입 ID로 조회하도록 바꿨습니다. 본인의 문서 연결 거래, 월급 표시 이름, 수령일·금액·분류 수정과 월 이동, 일반 수입·타 회원·삭제된 거래의 `404`, 조회 중 월급 자동 등록 생략을 확인했습니다. 관련 H2 66건, 격리 MySQL 8.0.46 24건, 프론트 전체 324건과 타입 검사·변경 파일 린트가 통과했습니다. [서버 통합 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [프론트 요청과 캐시 테스트](../../frontend/tests/ledger.test.mjs)
+
+2026-12-07 [사진 고지서 공통 저장 입력](fixed-expenses.md#사진-고지서의-공통-저장-입력) 적용 후 관련 H2 113건과 격리 MySQL 8.0.46 통합 26건이 통과했습니다. 가계부 확인의 범위 초과·소수 금액, 중복 사진과 잘못된 금액이 겹칠 때의 `409`, 두 경로의 롤백과 재시도를 확인했습니다. MySQL에서 기존 형식의 AI 초안 확정과 과거 납부 기한 보존, 취소, 만료 응답을 확인했습니다. [가계부 확인 테스트](../../backend/src/test/java/com/zip/backend/DocumentImportTests.java#L55) · [AI 재시도 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java#L312) · [MySQL 초안 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L906)
 
 2026-12-04 `backend`의 `1157ade` 기준 작업에서 수입 저장·삭제 후 갱신을 좁혔습니다. 실제 TanStack Query 캐시와 가계부 저장·삭제 핸들러를 연결해 이전·새 월, 시간대, 최근 12개월 경계, 회원·세션·수입 유형 분리, 실패 시 갱신 방지를 검사했습니다. 첫 월급 등록과 삭제가 월급 설정을 갱신하는 범위도 확인했습니다. 프론트 전체 테스트 292개와 타입 검사·운영 빌드가 통과했습니다. [수입 변경 후 캐시 갱신](ledger-memos.md#수입-변경-후-캐시-갱신) · [가계부 캐시 검증](../../frontend/tests/ledger.test.mjs)
 

@@ -8,6 +8,8 @@
 
 커뮤니티의 [행정구역·동네 인증 경로](community-operations.md#행정구역주변-동네동네-인증-응답-dto)와 달력에서 사용하는 일정·배출표 경로는 공용 OpenAPI의 서로 다른 절에 정의합니다. 고정 지출 삭제와 연결 메모 처리는 [월별 청구 경로](fixed-expenses.md#삭제-후-월별-캐시-갱신)에 정의합니다. [일정 OpenAPI](../../backend/openapi.yaml#L444)
 
+2026-12-08 공용 명세의 [게시글 공감 응답](community-operations.md#게시글-공감-응답-dto)은 커뮤니티 전용 `Like` 스키마입니다. 일정과 알림은 각 경로의 응답 정의를 사용합니다. [일정 API](../../backend/openapi.yaml#L441) · [알림 API](../../backend/openapi.yaml#L1087)
+
 - 완료 표시는 일반 수정 `PATCH /api/events/{id}`의 `done`으로 저장합니다. 완료로 바뀔 때만 `done_at`을 적고, 해제하면 지웁니다. 화면이 쓰지 않던 완료 전용 `PATCH /api/events/{id}/done`은 2026-11-28에 지웠습니다. [일정 API](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [완료 표시 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
 - 일정 화면에 할 일을 함께 표시합니다. 서버 모드에서는 일정·카테고리·항목 버튼을 각각 `/api/events`, `/api/event-categories`, `/api/event-presets`에서 회원별로 관리합니다. 일반 일정은 완료할 때 완료 시각을 저장하고, 완료를 해제하면 시각을 지웁니다. [일정 컨트롤러](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)

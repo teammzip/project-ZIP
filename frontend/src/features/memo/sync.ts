@@ -5,7 +5,7 @@ import { isMockApi } from '@/lib/apiMode'
 import { RETRY_DELAYS, SAVE_DELAY, startListSync, type SyncId } from '@/lib/listSync'
 import { createSaveRecovery } from '@/lib/saveRecovery'
 import { useMemoStore } from './store'
-import type { Memo, MemoItem } from './types'
+import type { Memo, MemoChanges, MemoItem } from './types'
 
 /* 서버 모드 메모 동기화 (frontend/API.md 12장). 화면은 지금처럼 useMemoStore 를 쓰고, 메모 목록은 공통 엔진(lib/listSync)이 서버와 맞춰요.
  * 여기서는 메모만의 것: 서버 모양 ↔ 화면 모양, 홈 메모 순서(새 메모가 서버 번호를 받은 뒤 서버 번호로 저장). */
@@ -32,13 +32,37 @@ const toMemo = (m: ServerMemo): Memo => ({
 
 const fields = (m: Memo) => ({ title: m.title, body: m.body, color: m.color, pinned: m.pinned, checklist: m.checklist, items: m.items, folderId: m.folderId ?? '' })
 
+function memoChanges(before: Memo, after: Memo): MemoChanges {
+  const changes: MemoChanges = {}
+  const changedMode = before.checklist !== after.checklist
+  if (before.title !== after.title) changes.title = after.title
+  if (before.body !== after.body || (changedMode && !after.checklist)) changes.body = after.body
+  if (before.color !== after.color) changes.color = after.color
+  if (before.pinned !== after.pinned) changes.pinned = after.pinned
+  if (changedMode) changes.checklist = after.checklist
+  if ((before.folderId ?? null) !== (after.folderId ?? null)) changes.folderId = after.folderId ?? null
+  if ((changedMode && after.checklist) || (before.items !== after.items && (
+    before.items.length !== after.items.length || after.items.some((item, index) =>
+      item.text !== before.items[index].text || item.done !== before.items[index].done)
+  ))) changes.items = after.items
+  return changes
+}
+
+type RecoveryMemo = Memo & { changedFields?: (keyof MemoChanges)[] }
+
+export function editMemoRecovery(memo: RecoveryMemo, patch: MemoChanges): Partial<RecoveryMemo> {
+  if (!memo.changedFields) return patch
+  const edited = Object.keys(memoChanges(memo, { ...memo, ...patch })) as (keyof MemoChanges)[]
+  return { ...patch, changedFields: [...new Set([...memo.changedFields, ...edited])] }
+}
+
 /** 화면에서 "이 기기 기록 초기화"처럼 서버에 보내면 안 되는 변경: 보내지 않고, 끝나면 서버 값을 다시 받음 */
 let externalChange: { mute: boolean; after: (() => void) | null } = { mute: false, after: null }
 let settleWrites: (() => Promise<void>) | null = null
 let removeMemoFolder: ((id: string) => void) | null = null
 let saveLedgerMemo: ((id: number) => Promise<Memo>) | null = null
 let retryMemoSave: ((item: Memo, target: SyncId | null) => Promise<void>) | null = null
-export const memoRecovery = createSaveRecovery<Memo>('zip-memo-save-drafts')
+export const memoRecovery = createSaveRecovery<RecoveryMemo>('zip-memo-save-drafts')
 const missingMemo = '저장할 메모를 찾을 수 없어요. 메모를 다시 열어 주세요.'
 
 export async function retryMemoDraft(item: Memo, target: SyncId | null) {
@@ -82,6 +106,18 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
   let homeWriteVersion = 0
   let homeTimer: ReturnType<typeof setTimeout> | null = null
   let writing = false
+  const deletedFolders = new Set<string>()
+  const withoutDeletedFolder = (memo: Memo): Memo => memo.folderId && deletedFolders.has(memo.folderId) ? { ...memo, folderId: null } : memo
+  const payload = ({ folderId, ...changes }: MemoChanges) => folderId === undefined || (folderId && deletedFolders.has(folderId))
+    ? changes : { ...changes, folderId: folderId ?? '' }
+  const applySaved = (saved: Memo) => {
+    const next = withoutDeletedFolder(saved)
+    const { memos } = useMemoStore.getState()
+    const current = memos.find((memo) => memo.id === saved.id)
+    if (!current || (current.draft === next.draft && current.ledgerContext === next.ledgerContext
+      && !Object.keys(memoChanges(current, next)).length)) return
+    useMemoStore.setState({ memos: memos.map((memo) => memo === current ? next : memo) })
+  }
   // Store the last server response in this login's sync instance, separate from optimistic edits.
   let snapshot: { tag: string; items: Memo[] } | undefined
   const memos = startListSync<Memo, MemoSyncExtra>({
@@ -94,7 +130,7 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
         const homeIds = homeDirty || extra.homeWriteVersion !== homeWriteVersion
           ? useMemoStore.getState().homeIds
           : extra.home.ids?.map((id) => Number(localOf(Number(id)))) ?? null
-        useMemoStore.setState({ memos: list, homeIds })
+        useMemoStore.setState({ memos: list.map(withoutDeletedFolder), homeIds })
       } finally {
         writing = false
       }
@@ -119,9 +155,23 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
       return { items, extra }
     },
     create: async (m) => Number((await apiClient.post<ServerMemo>('/memos', fields(m))).data.id),
-    update: (sid, m) => apiClient.patch(`/memos/${sid}`, fields(m)),
+    update: async (sid, m: RecoveryMemo) => {
+      const changes = m.changedFields ? Object.fromEntries(m.changedFields.map((key) => [key, m[key]])) : fields(m)
+      const body = payload(changes)
+      if (Object.keys(body).length) await apiClient.patch(`/memos/${sid}`, body)
+    },
+    partialUpdate: {
+      changes: memoChanges,
+      save: async (sid, changes) => {
+        const body = payload(changes)
+        if (Object.keys(body).length) return toMemo((await apiClient.patch<ServerMemo>(`/memos/${sid}`, body)).data)
+      },
+      apply: applySaved,
+    },
     keepRejectedUpdate: (memo) => !!memo.ledgerContext,
-    onRejectedSave: memoRecovery.record,
+    onRejectedSave: (memo, target, error, changes) => memoRecovery.record({
+      ...memo, changedFields: changes && Object.keys(changes) as (keyof MemoChanges)[],
+    }, target, error),
     remove: (sid) => apiClient.delete(`/memos/${sid}`),
     // 다른 회원으로 바뀌는 중에 저장소가 그 회원 사본으로 바뀌어도 보내지 않음
     isMuted: () => externalChange.mute || !isCurrentSession(),
@@ -140,17 +190,13 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
       const auth = useAuthStore.getState()
       if (!sessionKey || auth.sessionKey !== sessionKey || auth.user?.id !== userId) throw new Error('로그인 상태가 변경됐어요. 메모를 다시 열어 주세요.')
     }
-    const request = memos.saveNow(id, async (serverId, memo) => {
+    const request = memos.saveNow(id, async (serverId, _memo, changes) => {
       checkSession()
-      const { data } = await apiClient.patch<ServerMemo>(`/memos/${serverId}`, { ...fields(memo), complete: true })
+      const { data } = await apiClient.patch<ServerMemo>(`/memos/${serverId}`, { ...payload(changes ?? {}), complete: true })
       checkSession()
       if (data.draft !== false) throw new Error('메모 확정을 확인하지 못했어요. 다시 저장해 주세요.')
       return { ...toMemo(data), id }
-    }, (saved, unchanged) => {
-      useMemoStore.setState((state) => ({
-        memos: state.memos.map((memo) => memo.id === id ? (unchanged ? saved : { ...memo, draft: false }) : memo),
-      }))
-    }, missingMemo).finally(() => completions.delete(id))
+    }, applySaved, missingMemo).finally(() => completions.delete(id))
     completions.set(id, request)
     return request
   }
@@ -163,9 +209,10 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
   settleWrites = settle
 
   const unlinkFolder = (id: string) => {
+    deletedFolders.add(id)
     memos.applyServerChange(() => {
       useMemoStore.setState(({ memos }) => ({
-        memos: memos.map((memo) => memo.folderId === id ? { ...memo, folderId: null } : memo),
+        memos: memos.map(withoutDeletedFolder),
       }))
     })
     memos.schedulePull(0)

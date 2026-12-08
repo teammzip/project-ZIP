@@ -48,9 +48,10 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
           return route.fulfill({ status: 201, body: '' })
         }
         const rows = saved && saved.receivedDate.startsWith(url.searchParams.get('month') ?? '') && url.searchParams.get('incomeType') === 'fixed'
-          ? [{ id: '88', amount: saved.amount, date: saved.receivedDate, cat: saved.cat, memo: '', documentImported: !ledger }] : []
+          ? [{ id: '88', amount: saved.amount, date: saved.receivedDate, cat: saved.cat, memo: '',
+              documentImported: !ledger, registrationSource: ledger ? 'direct' : 'document' }] : []
         if (source === 'AI 전체 주제 문서' && rows.length) {
-          rows.push({ id: '99', amount: 7000, date: '2026-10-16', cat: '이자', memo: '', documentImported: false })
+          rows.push({ id: '99', amount: 7000, date: '2026-10-16', cat: '이자', memo: '', documentImported: false, registrationSource: 'direct' })
         }
         return route.fulfill({ json: rows })
       }
@@ -107,8 +108,9 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
       await dialog.getByLabel('금액 (원)').fill('175000')
       await dialog.getByLabel('날짜').fill('2026-10-15')
       await dialog.getByRole('button', { name: '기록하기', exact: true }).click()
-      await expect(page.getByRole('list', { name: '선택 월 고정 수입' }).getByText('월급', { exact: true })).toBeVisible()
-      await expect(page.getByText('문서로 등록', { exact: true })).toHaveCount(0)
+      const income = page.getByRole('list', { name: '선택 월 고정 수입' })
+      await expect(income.getByText('월급', { exact: true })).toBeVisible()
+      await expect(income.getByText('등록 경로: 직접 입력', { exact: true })).toBeVisible()
       expect(manualRequest).toMatchObject({ cat: '월급', amount: 175000, date: '2026-10-15', incomeType: 'fixed' })
       expect(analysisCalls).toBe(0)
       return
@@ -137,6 +139,7 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
       await receipt.getByRole('link', { name: '등록 내역 보기' }).click()
       await expect(page).toHaveURL(/\/my\/budget\/income\?month=2026-10#income-document-88$/)
       await expect(page.locator('#income-document-88')).toBeFocused()
+      await expect(page.locator('#income-document-88').getByText('등록 경로: 문서 등록', { exact: true })).toBeVisible()
       expect(confirmationCalls).toBe(0)
       return
     }
@@ -169,7 +172,7 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
     await expect(page.getByLabel('조회 월')).toHaveValue('2026-10')
     const record = page.locator('#income-document-88')
     await expect(record.getByText(ai ? '연금' : '월급', { exact: true })).toBeVisible()
-    await expect(record.getByText('문서로 등록', { exact: true })).toBeVisible()
+    await expect(record.getByText('등록 경로: 문서 등록', { exact: true })).toBeVisible()
     if (source === 'AI 전체 주제 문서') {
       await page.goto('/ai?income=menu')
       await page.getByRole('link', { name: '문서 등록 내역 보기' }).click()

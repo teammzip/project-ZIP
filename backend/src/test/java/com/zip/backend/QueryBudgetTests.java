@@ -83,6 +83,7 @@ class QueryBudgetTests {
         assertThat(statements(token, get("/api/bills/monthly").param("month", month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(4);
         assertThat(statements(token, get("/api/ledger/spend").param("month", month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(2);
         assertThat(statements(token, get("/api/ledger/income").param("month", month).param("timeZone", "Asia/Seoul").param("incomeType", "fixed"))).isLessThanOrEqualTo(5);
+        assertThat(statements(token, get("/api/me/salary/months/" + month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(3);
         assertThat(statements(token, get("/api/me/home-info"))).isLessThanOrEqualTo(10);
     }
 }

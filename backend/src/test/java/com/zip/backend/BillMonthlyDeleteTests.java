@@ -37,7 +37,8 @@ class BillMonthlyDeleteTests {
         var jwt=decoder.decode(token);
         user=Long.parseLong(jwt.getSubject()); session=Long.parseLong(jwt.getClaimAsString("sid"));
         month=YearMonth.now(ZoneOffset.UTC).toString();
-        var bill=service.registerPhoto(user,session,month,"UTC","a".repeat(64),"b".repeat(64),Map.of("tag","공과금","amount",40000,"dueDate",LocalDate.now(ZoneOffset.UTC).plusDays(10).toString()));
+        var bill=service.registerPhoto(user,session,month,"UTC","a".repeat(64),"b".repeat(64),
+            new BillInput.PhotoRegistration("공과금", "공과금", 40000, LocalDate.now(ZoneOffset.UTC).plusDays(10).toString()));
         id=Long.parseLong(bill.id());
     }
     @Test void deletionHidesRecordAndPreservesHistoryAndIdentity() throws Exception {

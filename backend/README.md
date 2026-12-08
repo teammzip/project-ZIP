@@ -51,6 +51,10 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 
 릴리스 전에 별도 마이그레이션 계정으로 `./gradlew flywayMigrate`를 실행하고, 성공한 뒤 앱을 시작해요. [Flyway 작업과 기존 DB 등록](../db/migrations/README.md#flyway로-적용하기)
 
+### 수입 문서 연결 점검
+
+수입 문서에서 `upstream_request`가 발생하면 서버 로그의 `failure`와 `types`로 시간 초과·DNS·TLS·연결·응답 변환을 구분합니다. 개인정보 없는 합성 급여 PNG의 실제 Gemini 연결 검사는 `GEMINI_API_KEY`와 `ZIP_LIVE_GEMINI_CHECK=true`를 환경변수로 설정한 뒤 `./gradlew test --tests '*GeminiClientTests.recognizesSyntheticIncomeWithoutMemberData' --rerun-tasks`로 실행합니다. 실제 API 사용량이 발생하며 원본 사용자 문서는 보내지 않습니다. 기본 테스트에서는 이 실제 호출을 건너뜁니다. [수입 문서 재등록 진단](../wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+
 ### 수기 신고서 OCR 연결
 
 [OCR.space 무료 키 발급](https://ocr.space/ocrapi/freekey)에서 받은 키를 백엔드 환경변수 `OCR_SPACE_API_KEY`로 설정합니다. 로컬에서는 Git으로 추적하지 않는 `backend/application-local.properties`에 `zip.ocr-space.api-key`로 넣을 수도 있습니다. 키는 Spring 서버에서 사용하며, 신고서 JPG·PNG 한 장을 OCR.space Engine 3에 보냅니다. 무료 플랜은 사진당 1MB, Engine 3은 월 1,000회입니다. [OCR.space API](https://ocr.space/ocrapi)

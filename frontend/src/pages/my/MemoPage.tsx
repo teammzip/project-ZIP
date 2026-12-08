@@ -94,7 +94,7 @@ function AccountMemoPage({ owner, draftKey }: { owner?: string; draftKey: string
   return <div className={common.stack}>
     {error && <p role="alert">{error}</p>}
     {(!draft || memoExists)
-      ? <MemoBoard editableLedgerMemoId={memoId} onLedgerMemoSaved={returnToLedger} onLedgerMemoEdit={draft ? (memo) => rememberLedgerMemoInput(draft, memo) : undefined} />
+      ? <MemoBoard editableLedgerMemoId={memoId} onLedgerMemoSaved={returnToLedger} onLedgerMemoEdit={draft ? (changes) => rememberLedgerMemoInput(draft, changes) : undefined} />
       : <p role="status">메모를 여는 중이에요.</p>}
   </div>
 }

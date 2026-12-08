@@ -9,7 +9,6 @@ import java.time.ZoneId;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -289,23 +288,19 @@ public class BillService {
         if (payment.deletedAt() == null) repository.deleteMonthly(userId, id, month, clock.instant());
     }
 
-    @Transactional
-    public BillResponse registerPhoto(long userId, long sessionId, String month, String timeZone, String hash, Map<String, Object> body) {
-        return registerPhoto(userId,sessionId,month,timeZone,hash,null,body);
-    }
-
     private void requireDueDate(LocalDate dueDate, String timeZone) {
         var today = LocalDate.ofInstant(clock.instant(), ZoneId.of(timeZone));
         if (dueDate.isBefore(today)) throw BillInput.bad("납부 기한은 해당 시간대의 오늘 이후로 입력해 주세요.");
     }
 
     @Transactional
-    public BillResponse registerPhoto(long userId, long sessionId, String month, String timeZone, String hash, String documentHash, Map<String, Object> body) {
+    public BillResponse registerPhoto(long userId, long sessionId, String month, String timeZone, String hash,
+                                      String documentHash, BillInput.PhotoRegistration input) {
         lock(userId, sessionId);
         if (repository.photoImport(userId, hash) != null) throw new ApiException(409, "이미 등록한 사진이에요. 등록된 내역을 확인해 주세요.");
         if (documentHash != null && repository.documentExists(userId,documentHash)) throw new ApiException(409,"이미 등록된 고지서예요. 등록된 내역을 수정해 주세요.");
         var period = writableMonth(month, timeZone);
-        long id = registerMonthlyRecord(userId, period, timeZone, BillInput.monthlyCreate(body), true);
+        long id = registerMonthlyRecord(userId, period, timeZone, input.validated(), true);
         repository.rememberPhoto(userId, hash, id);
         if (documentHash != null) repository.rememberDocument(userId, documentHash, id);
         return response(repository.find(userId,id), repository.payment(id, period), period);

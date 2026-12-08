@@ -8,7 +8,7 @@ import com.zip.backend.common.ApiException;
 import com.zip.backend.documents.DocumentPhoto;
 import java.io.IOException;
 import java.time.*;
-import java.util.*;
+import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -57,7 +57,7 @@ public class BillPhotoController {
         if (!ai.takeQuestion(user,date)) throw new ApiException(429,"오늘 AI 사용량을 모두 사용했어요.","AI_LIMIT");
         try {
             BillPhotoResponse.Preview preview;
-            Map<String,Object> input;
+            BillInput.PhotoRegistration input;
             String documentHash;
             try {
                 var qr=BillQrReader.read(bytes);
@@ -68,10 +68,8 @@ public class BillPhotoController {
                 if (!amount.isIntegralNumber() || !amount.canConvertToLong()) throw BillInput.bad("금액을 읽지 못했어요.");
                 preview=new BillPhotoResponse.Preview(root.path("name").asString(), root.path("tag").asString(),
                     amount.longValue(), root.path("dueDate").asString());
-                input=new LinkedHashMap<>();
-                input.put("name",preview.name()); input.put("tag",preview.tag());
-                input.put("amount",preview.amount()); input.put("dueDate",preview.dueDate());
-                BillInput.monthlyCreate(input);
+                input = new BillInput.PhotoRegistration(preview.name(), preview.tag(), preview.amount(), preview.dueDate());
+                input.validated();
             } catch (ApiException error) { throw error; }
             catch (RuntimeException error) { throw new ApiException(502,"AI 사진 인식에 실패했어요. 잠시 후 다시 시도하거나 직접 등록해 주세요."); }
             return tx.execute(status -> {
@@ -120,9 +118,8 @@ public class BillPhotoController {
             if(expiresAt==null || !expiresAt.toInstant().isAfter(clock.instant())) throw new ApiException(410,"인식 결과가 만료됐어요. 사진을 다시 올려 주세요.");
             BillResponse bill = null;
             if(decision.register()) {
-                Map<String,Object> input=new LinkedHashMap<>();
-                input.put("name",inputJson.path("name").asString()); input.put("tag",inputJson.path("tag").asString());
-                input.put("amount",inputJson.path("amount").longValue()); input.put("dueDate",inputJson.path("dueDate").asString());
+                var input = new BillInput.PhotoRegistration(inputJson.path("name").asString(),
+                    inputJson.path("tag").asString(), inputJson.path("amount").longValue(), inputJson.path("dueDate").asString());
                 bill=bills.registerPhoto(user,session,(String)draft.get("period_ym"),(String)draft.get("time_zone"),(String)draft.get("photo_hash"),(String)draft.get("document_hash"),input);
             }
             String answer=bill!=null?bill.month()+" 고지서를 가계부에 등록했어요.":"가계부에 등록하지 않았어요.";
