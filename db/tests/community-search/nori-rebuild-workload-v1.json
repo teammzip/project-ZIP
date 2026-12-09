@@ -1,0 +1,25 @@
+{
+  "version": "nori-rebuild-v1",
+  "frozenOn": "2026-12-08",
+  "initialPosts": 10160,
+  "batchRows": 256,
+  "settleTimeoutMs": 120000,
+  "settlePollMs": 100,
+  "searchProbeIntervalMs": 100,
+  "queries": {
+    "oldTitle": "도토리 출입증",
+    "oldBody": "은하수 통행증",
+    "newTitle": "단풍 출입증",
+    "newBody": "해바라기 통행증",
+    "hidden": "나비 우편함",
+    "deleted": "참새 출입증",
+    "moved": "노을 보관함",
+    "recategorized": "고래 보관함",
+    "preHidden": "등나무 봉투함",
+    "preDeleted": "강낭콩 열쇠함",
+    "lossCreated": "솔방울 명찰함",
+    "scanCreated": "오색딱따구리 우산꽂이",
+    "switchCreated": "버들치 연필꽂이",
+    "aliasCreated": "민들레 필통"
+  }
+}

@@ -64,6 +64,14 @@ $testPassword = Read-Host "Test password" -AsSecureString
 
 **2026-11-28**: 화면이 쓰지 않던 예전 일반 고정 지출 API(`GET · POST /api/bills`, `PATCH · DELETE /api/bills/{id}`, `PUT /api/bills/{id}/payments/{month}`)와 그 Postman 컬렉션 · 테스트를 지웠습니다. 화면은 월별 API(`/api/bills/monthly/**`)만 쓰고, 동작 규칙은 [frontend/API.md 4장](../frontend/API.md#4-월세--고정-지출-)과 [계약 고정 지출 위키](../wiki/topics/fixed-expenses.md)에 있습니다. 월별 API 는 `BillMonthlyTests` · `BillMonthlyWriteTests` · `BillMonthlyDeleteTests` · `BillIntegrationTests`(납부 · 해지 · 동시 납부)로 확인합니다.
 
+가계부와 AI 대화에서 사진 고지서를 확정할 때는 공통 저장 입력을 사용합니다. [사진 고지서의 공통 저장 입력](../wiki/topics/fixed-expenses.md#사진-고지서의-공통-저장-입력)
+
+AI 대화에서 등록·취소를 결정하는 요청은 `BillPhotoDecisionRequest`에서 JSON 불리언을 확인합니다. [등록·취소 요청 DTO](../wiki/topics/service-integrations.md#ai-고지서-등록취소-요청-dto)
+
+## 고정 수입과 수입 문서
+
+고정 수입 조회와 저장은 V14의 `incomes.registration_source`를 사용합니다. 월급의 미반영 상태 조회는 해당 월 거래와 삭제 이력을 확인하며, 문서 인식·확정과 등록 결과 단건 조회는 `/api/documents/incomes` 아래에 있습니다. [V14 적용](../db/migrations/README.md#수입-등록-경로-v14) · [API 계약](../frontend/API.md#고정-수입-문서-가져오기) · [월급 미반영과 재등록](../wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록) · [인식 실패와 재시도](../wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+
 ## 생활 설정 API 확인
 
 GET·PUT `/api/me/settings`는 Bearer Token이 필요하며 토큰 회원의 `user_settings`를 조회·저장합니다. 설정 행이 없을 때 GET은 행을 만들지 않고 `rent=0`, `rentDay=15`, `notiOn=true`와 미설정 주소·연월에 빈 문자열을 반환합니다. 첫 저장 시 행을 생성합니다.
@@ -165,7 +173,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | GET `/api/posts/neighbors` | "주변 동네" 탭 안내: 내 동네(`users.region_id`)와 이웃 동네 이름 `{ region, neighbors: [{ id, name, sido }] }`. 이웃은 같은 시 · 도 먼저 · 이름 순, 동네가 없으면 `region: null` |
 | GET `/api/posts/{id}` | 댓글(VISIBLE) · 첨부 포함, `mine` · `liked` · `reported` 는 토큰 기준 |
 | POST · PATCH · DELETE `/api/posts/{id}` | 쓰기는 동네(`region_id`)가 있어야 함(없으면 403 `REGION_REQUIRED`). 제목 100자 한 줄 · 본문 2000자. 수정 · 삭제는 내 글만(403), 삭제는 `status=DELETED` |
-| PUT · DELETE `/api/posts/{id}/like` | 한 번만 반영, `like_count` 를 서버가 맞춤 → `{ liked, likes }` |
+| PUT · DELETE `/api/posts/{id}/like` | 회원별 공감을 한 번만 반영하며 서버가 계산한 상태와 합계를 같은 DTO `{ liked, likes }`로 반환합니다. [공감 응답 DTO](../wiki/topics/community-operations.md#게시글-공감-응답-dto) |
 | POST `/api/posts/{id}/comments` · PATCH · DELETE `/api/comments/{id}` | 200자, 내 댓글만 수정 · 삭제, `comment_count` 를 서버가 맞춤 |
 | POST `/api/reports` | 대상 작성자 · 제목/댓글을 서버가 복사(스냅샷). 같은 대상 두 번 409, 내 글 · 댓글 400, 기타(OTHER)는 detail 필수 |
 
@@ -209,7 +217,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 | API | 현재 동작 |
 |---|---|
-| GET `/api/events?from=&to=` | 내 일정 (기간 400일 이내, 없으면 전부 최대 10,000개). 매년 반복 기념일은 늘 포함 |
+| GET `/api/events?from=&to=` | 내 일정 (기간 400일 이내, 없으면 전부 최대 10,000개). 매년 반복 기념일은 늘 포함. 이전 `If-None-Match`와 현재 `ETag`가 일치하면 본문 없이 `304`를 반환해요. [조건부 조회](../wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회) |
 | POST · PATCH · DELETE `/api/events/{id}` | `{ date, time, title, category, anniv, yearly, done, source }` — PATCH 는 보낸 칸만. 제목 60자, 시간 HH:MM 또는 ""(종일), `source` USER · RENT(만들 때만) |
 | (완료 표시) | PATCH `/api/events/{id}` 에 `{ done }` — 완료 시각(`done_at`)은 완료로 바뀔 때만 적고 해제하면 지움. 예전 전용 경로 `/done` 은 2026-11-28 에 지움 |
 | GET · POST `/api/event-categories`, PATCH · DELETE `/{id}` | 처음 쓸 때 기본 5개 + 미분류 생성. 이름 20자, 같은 이름 409, 미분류는 바꾸기 · 지우기 400 |
@@ -240,13 +248,14 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 ## 오래된 데이터 정리
 
-`com.zip.backend.maintenance` (DataCleanupService · DataCleanupScheduler). 서버 시작 2분 뒤, 그다음 6시간마다 계속 쌓이기만 하는 표를 정리해요. 지워도 동작이 바뀌지 않는 행만 지워요.
+`com.zip.backend.maintenance` (DataCleanupService · DataCleanupScheduler). 서버 시작 2분 뒤, 그다음 6시간마다 보관 기간이 지난 데이터를 정리해요.
 
 | 표 | 지우는 기준 | 안전한 이유 |
 |---|---|---|
 | `auth_sessions` | 만료됐거나 로그아웃한 지 하루 지난 세션 | 세션 행이 없으면 그 토큰은 무효 — 이미 만료 · 로그아웃이라 결과가 같음 |
 | `email_verifications` | 요청한 지 하루 지난 인증 | 인증번호 3분 · 인증 완료 값 30분 · 요청 제한(1시간 10번)보다 김 |
 | `notifications` | 알릴 시각이 90일 지난 알림(읽음 여부 무관) | 일정 · 월세 알림의 중복 방지는 최근 날짜만 봄. 예전 쓰레기 알림 · "배출 정보가 없어요" 안내도 다시 보낼 일이 없어서 같이 지움(2026-11-28 부터) |
+| `memos` | 휴지통으로 이동한 지 30일 이상 | 보관 기간이 끝나면 조회와 복원이 종료돼요. [메모 메뉴와 휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통) |
 
 - 설정: `zip.cleanup.enabled`(`DATA_CLEANUP_ENABLED`, 기본 true, 테스트는 false) · `zip.cleanup.notification-days`(`NOTIFICATION_KEEP_DAYS`, 기본 90).
 - **검증**: `DataCleanupTests`(지울 것 · 남길 것 · 두 번 실행해도 같음). 실제 MySQL 에서 같은 조건을 개수 세기로 확인.
@@ -295,19 +304,20 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 ## 메모
 
-`com.zip.backend.memo` (MemoController · MemoService · MemoRepository). 표는 `memos` · `user_settings.home_memo_ids` (DB 변경 없음). 규칙은 `frontend/API.md` 12장과 같아요.
+`com.zip.backend.memo` (MemoController · MemoService · MemoRepository). `memos`와 `user_settings.home_memo_ids`를 사용해요. 휴지통 시각은 [V17](../wiki/topics/database.md#메모-휴지통-v17)에서 추가했어요. 규칙은 `frontend/API.md` 12장과 같아요.
 
 | API | 현재 동작 |
 |---|---|
-| GET `/api/memos?q=` | 고정 우선·최근 수정 순. `q`는 제목·본문에서 검색하고 현재 목록의 `ETag`를 반환해요. `If-None-Match`가 일치하면 본문 없이 `304`로 응답해요. [조건부 조회](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회) |
+| GET `/api/memos` | 고정 우선·최근 수정 순이며 `q`는 제목·본문에서 검색해요. `includeTrash=true`면 보관 기간이 남은 휴지통 메모도 조회해요. `ETag`가 `If-None-Match`와 일치하면 메모 본문 조회를 생략하고 `304`로 응답해요. [조건부 조회](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회) |
 | POST `/api/memos` | `{ title, body, color, pinned, checklist, items }` (전부 선택) → 201. 회원당 1,000개까지 |
-| PATCH `/api/memos/{id}` | 보낸 칸만 바꿈 (`items` 는 통째로). 남의 메모 · 없는 메모 404 |
-| DELETE `/api/memos/{id}` | 204 |
+| PATCH `/api/memos/{id}` | 보낸 필드를 갱신합니다. `items`는 목록 전체를 교체합니다. `trashed: true`로 이동하고 `false`로 복원해요. [메모 자동 저장](../wiki/topics/ledger-memos.md#메모-자동-저장의-변경-필드) · [휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통) |
+| DELETE `/api/memos/{id}` | 204, 활성 메모 즉시 삭제 |
+| DELETE `/api/memos/trash/{id}` | 204, 휴지통 메모 영구 삭제 |
 | GET · PUT `/api/me/home-memos` | `HomeMemosResponse`에 `ids`를 항상 포함해요. 자동 표시 `null`, 선택 없음 `[]`, 직접 선택한 문자열 ID 배열을 구분해요. [홈 메모 설정 계약](../wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto) |
 
 - 길이: 제목 60자 한 줄, 글 5,000자, 체크 항목 한 줄 100자 · 200개. 색: 노랑 · 분홍 · 하늘 · 초록 · 보라 · 흰색.
 - `items` · `home_memo_ids` 는 JSON 글자로 저장하고 읽어요 (따옴표 · 역슬래시 포함 확인).
-- **검증**: `MemoIntegrationTests` 3개 + 격리 MySQL 에서 실제 백엔드로 JSON 칸 · CHECK · 홈 메모 순서 확인.
+- **검증**: [메모 통합 테스트](src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)와 [격리 MySQL 테스트](src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)에서 회원별 저장·조회, 메모 JSON 데이터와 홈 메모 순서를 확인합니다.
 
 ## 고객센터
 

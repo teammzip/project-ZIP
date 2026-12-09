@@ -37,8 +37,8 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
       if (url.pathname === '/api/ai/conversations') return route.fulfill({ json: [] })
       if (url.pathname === '/api/me/ledger-categories') return route.fulfill({ json: { custom: [], order: [], hidden: [], salaryLabel: null } })
       if (url.pathname === '/api/me/salary') return route.fulfill({ json: saved?.cat === '월급' && !ledger
-        ? { amount: saved.amount, monthlyAmount: saved.amount, startMonth: '2026-11', paymentDay: 15, incomePeriod: 'monthly' }
-        : { amount: 0, monthlyAmount: 0, startMonth: '', paymentDay: 25, incomePeriod: 'monthly' } })
+        ? { amount: saved.amount, monthlyAmount: saved.amount, startMonth: '2026-11', paymentDay: 15, incomePeriod: 'monthly', autoRegister: false }
+        : { amount: 0, monthlyAmount: 0, startMonth: '', paymentDay: 25, incomePeriod: 'monthly', autoRegister: false } })
       if (url.pathname === '/api/ledger/income-summary') return route.fulfill({ json: {} })
       if (url.pathname === '/api/ledger/income') {
         if (request.method() === 'POST') {
@@ -121,6 +121,7 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
       await usage.getByRole('button', { name: '수입 문서 가져오기' }).click()
       await usage.getByRole('link', { name: 'AI에서 수입 문서 열기' }).click()
     } else if (!ai) {
+      if (survey) await page.getByRole('combobox', { name: '월급 기록 방식' }).selectOption('automatic')
       await page.getByRole('button', { name: '수입 문서 가져오기', exact: true }).click()
     }
     const form = page.getByRole('form', { name: '수입 문서 가져오기' })
@@ -152,12 +153,12 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
     await form.getByLabel('실제 수령일').fill('2026-10-15')
     await confirm.click()
     if (survey) {
-      await expect(page.getByRole('status').filter({ hasText: '설문 완료 시 저장돼요' })).toBeVisible()
+      await expect(page.getByRole('status').filter({ hasText: '설문 완료 시' })).toBeVisible()
       expect(surveyRequest).toBeUndefined()
       expect(confirmationCalls).toBe(0)
       await page.getByRole('button', { name: '설문 완료', exact: true }).click()
       await expect(page).not.toHaveURL(/\/onboarding$/)
-      expect(surveyRequest).toEqual({ action: 'save', salaryDocument: { draftId, amount: 175000, receivedDate: '2026-10-15' } })
+      expect(surveyRequest).toMatchObject({ action: 'save', salaryDocument: { draftId, amount: 175000, receivedDate: '2026-10-15', autoRegister: true }, timeZone: expect.any(String) })
     } else {
       const receipt = page.getByRole('region', { name: '수입 문서 등록 결과' })
       await expect(receipt.getByRole('status')).toHaveText('2026-10 고정 수입에 등록했어요.')

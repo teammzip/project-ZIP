@@ -171,7 +171,7 @@ function LocalMoneyLog({ kind, incomeType = 'fixed', recordRequest }: Props) {
       <LedgerHistory count={rows.length}>
         {rows.length ? <ul className={ledger.days} aria-label={`선택 월 ${t.title}`}>{groupByDate(rows, (r) => r.date).map((day) =>
           <LedgerDay key={day.date ?? 'none'} date={day.date} total={day.total} sign={sign}>{day.items.map((r) => {
-            const memoTitle = r.memoId ? memos.find((memo) => String(memo.id) === r.memoId)?.title || r.memoTitle : undefined
+            const memoTitle = r.memoId ? memos.find((memo) => String(memo.id) === r.memoId && memo.trashedAt == null)?.title || r.memoTitle : undefined
             const name = memoTitle || r.memo || r.cat
             return <LedgerItem key={r.id} category={r.cat} color={catColorOf(r.cat)} title={name} type={kind === 'income' ? '수입' : '지출'} date={r.date} amount={r.amount} sign={sign}
               details={r.memoId ? <a href={`/my/memo?id=${encodeURIComponent(r.memoId)}`} className={common.link}>메모 열기</a> : undefined}>

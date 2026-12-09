@@ -29,7 +29,7 @@ export function useBillingTimeZone() {
       controller?.abort()
       controller = new AbortController()
       const signal = controller.signal
-      setResolution({ key })
+      // 같은 계정과 주소의 시간대를 다시 확인할 때는 열린 입력 양식을 유지한다.
       void resolveBillingTimeZone({
         address: { label, ...(lat !== undefined && lon !== undefined ? { point: { lat, lon } } : {}) },
         deviceZone: deviceTimeZone(), signal, addressZone: addressTimeZone, locationZone: locationTimeZone,

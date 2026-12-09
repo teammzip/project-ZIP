@@ -52,7 +52,7 @@
 
 - 가계부 수입은 월별 목록 SQL과 [월급 동기화](ledger-memos.md#고정-수입-목록합계의-월급-동기화)의 비용을 함께 측정합니다. 월급 설정은 회원 기본 키로, 월별 등록 기록은 `(user_id, period_ym)` 기본 키 범위로 읽습니다. 읽기에서 누락 월을 발견하면 MySQL `REPEATABLE READ`의 새 쓰기 트랜잭션에서 회원 행을 먼저 잠근 뒤 다시 확인합니다. 월급 설정 저장은 [요청 본문 검증](fixed-expenses.md#월급-설정-저장-요청-dto) 후 저장 트랜잭션에서 변경 전후에 동기화합니다. [수입·월급 스키마](../../db/schema.sql#L440) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
 - [월급 미반영 상태 조회](fixed-expenses.md#미반영-안내의-추가-조회-줄이기)는 월급 거래와 `(user_id, period_ym)`의 삭제 이력을 한 SQL 문에서 확인합니다. H2 2.4.240에서 바깥 `FROM` 없이 두 `EXISTS`를 쓰면 복구 트랜잭션 안의 두 번째 조회가 앞선 값을 재사용하는 경우를 확인했습니다. 현재 쿼리는 두 테이블에서 읽은 결과를 `UNION ALL`로 합칩니다. [상태 판정](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [복구 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
-- [공지 응답 DTO](community-operations.md#공지-응답-dto)를 적용한 뒤에도 공통 SQL은 목록 조회에서 `n.body`를 읽습니다. 목록에서 본문 컬럼을 제외하는 비교는 JDBC에서도 가능합니다. 다수 회원에게 공지 알림을 보내는 경로는 현재 한 번의 `INSERT … SELECT`를 실행합니다. 커뮤니티는 페이지 크기보다 한 행을 더 조회해 다음 페이지 유무를 확인하므로 전체 건수 조회가 추가되는지 비교합니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [커뮤니티 목록](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
+- [공지 목록의 본문 컬럼 제외](community-operations.md#공지-응답-dto)는 JDBC 조회 결과의 컬럼 수와 전송량을 줄이는 사례입니다. 다수 회원에게 공지 알림을 보내는 경로는 한 번의 `INSERT … SELECT`를 실행합니다. 커뮤니티는 페이지 크기보다 한 행을 더 조회해 다음 페이지 유무를 확인하므로 전체 건수 조회가 추가되는지 비교합니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [커뮤니티 목록](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
 - 같은 MySQL 버전·데이터·동시 요청 조건에서 API 응답 중앙값과 p95, 요청당 SQL 횟수, 주요 조회의 `EXPLAIN ANALYZE` 결과를 비교합니다. `c3ed411`의 경로를 정적으로 확인했으며 전환 전후 응답 시간과 실행 계획은 측정하지 않았습니다. [MySQL 실행 계획 안내](https://dev.mysql.com/doc/refman/8.4/en/explain.html)
 
 ### 도입을 판단하는 기준
@@ -100,6 +100,24 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 격리 MySQL에서 V13의 거래와 월급 연결을 유지한 채 V14로 올렸습니다. 로컬 백엔드·Flyway 대상이 모두 `localhost:3306/zip_test`임을 확인하고, 저장소 밖 임시 폴더에 전체 백업한 뒤 V14를 적용했습니다. 이력 `14 Success`, 열의 기본값 `unknown`, 기존 수입 행 수·금액 합계·주요 값 체크섬 보존을 확인했습니다. 신규 DB는 Flyway 전체 적용으로, 기존 V13 DB는 백업 후 새 버전 적용으로 갱신합니다. [적용 방법](../../db/migrations/README.md#수입-등록-경로-v14)
 
+## AI 메시지 조회 인덱스 V15
+
+2026-12-08의 `V15__ai_message_history_index.sql`은 `ai_messages`에 `(conversation_id, id)` 인덱스를 추가합니다. 대화 ID로 범위를 좁히고 메시지 ID 내림차순으로 정렬합니다. 화면에 최대 40개를 보내고, 이전 페이지가 있는지 확인하기 위해 SQL 결과를 최대 41행까지 가져옵니다. 이전 페이지는 `id < beforeId` 조건을 더합니다. 기존 메시지와 `(conversation_id, created_at)` 인덱스를 보존합니다. [V15 마이그레이션](../../db/flyway/V15__ai_message_history_index.sql) · [스키마](../../db/schema.sql) · [조회 SQL](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java) · [페이지 동작](service-integrations.md#대화-메시지-나눠-읽기)
+
+## 메모 목록 버전 V16
+
+2026-12-09의 `V16__memo_list_versions.sql`은 회원별 변경 값에 회원 ID 기본 키를 사용합니다. 기존 메모나 회원을 일괄 갱신할 필요 없이 최초 메모 변경에 버전 행이 생기고, 회원을 삭제하면 함께 정리됩니다. 버전 행에는 메모 내용 없이 변경마다 새 UUID만 기록합니다. 애플리케이션에서 메모를 직접 고치는 SQL 작업을 추가할 때도 변경 대상 회원의 버전을 같은 트랜잭션에서 갱신해야 합니다. [V16 마이그레이션](../../db/flyway/V16__memo_list_versions.sql) · [스키마](../../db/schema.sql) · [변경 처리](../../backend/src/main/java/com/zip/backend/memo/MemoListVersion.java) · [적용 절차](../../db/migrations/README.md#메모-목록-버전-v16)
+
+## 메모 휴지통 V17
+
+2026-12-09의 `V17__memo_trash.sql`은 `memos.trashed_at`과 만료된 행을 찾는 `idx_memos_trashed_user`를 추가합니다. 기존 데이터는 활성 상태를 유지합니다. 영구 삭제는 회원 잠금과 이동 시각 조건으로 복원과 경합하더라도 만료된 휴지통 메모에만 적용합니다. [V17 마이그레이션](../../db/flyway/V17__memo_trash.sql) · [적용 절차](../../db/migrations/README.md#메모-휴지통-v17) · [휴지통 동작](ledger-memos.md#메모-메뉴와-휴지통)
+
+## 월급 자동 등록 선택 V18
+
+2026-12-09 가입 설문의 방식 선택도 같은 `salary_settings.auto_register`를 저장합니다. 추가 컬럼 없이 설문과 수입 정보가 같은 설정을 조회하며, 이미 기록한 월급은 방식을 전환해도 보존합니다. 격리 MySQL의 실제 API와 SQL로 설문·전환·당월 수정·마감 후 거부·동시 중복 방지를 확인했습니다. [선택과 검증 범위](fixed-expenses.md#매달-실제-수령액-기록)
+
+2026-12-09의 `V18__salary_auto_registration_mode.sql`은 `salary_settings.auto_register`를 추가합니다. 기존 설정은 기본값 `1`로 자동 등록 방식을 유지합니다. 실제 수령액 기록을 선택한 회원은 이 값을 `0`으로 저장합니다. 월급 거래와 `salary_records`의 월별 연결은 그대로 보존합니다. [V18 마이그레이션](../../db/flyway/V18__salary_auto_registration_mode.sql) · [적용 절차](../../db/migrations/README.md#월급-자동-등록-선택-v18) · [설정과 거래 반영](fixed-expenses.md#매달-실제-수령액-기록)
+
 ## 마이그레이션 정합성 점검
 
 2026-11-28 `656c0b4` 기준 작업 트리에서 Flyway를 배포 전 단계로 도입했습니다. 신규 DB에서는 `V1` 스키마와 `V2`~`V4` 전국 참조 데이터를 적용합니다. 기존 DB는 백업 복원본에서 구형 SQL과 전국 데이터 적용 여부를 확인한 뒤 `flywayBaseline`으로 `V4`를 한 번 기록합니다. 다음 변경부터 `db/flyway`에 버전 파일을 추가하고 `flywayMigrate`가 적용과 체크섬 검증을 맡습니다. [적용 절차](../../db/migrations/README.md#flyway로-적용하기) · [기준 SQL](../../db/flyway/V1__schema.sql) · [Gradle 패키징](../../backend/build.gradle) · [실행 코드](../../backend/src/main/java/com/zip/backend/tools/DatabaseMigration.java) · [Flyway 이력](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/flyway-schema-history-table)
@@ -129,6 +147,8 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 통합 SQL은 구형 컬럼(`is_anniv`, `is_yearly`)만 있으면 값을 보존하며 `is_anniversary`, `repeat_yearly`로 이름을 바꿉니다. 두 쌍이 모두 있으면 모든 행의 값이 일치할 때만 구형 컬럼을 제거합니다. 값이 다르거나 컬럼 쌍이 불완전하면 사전 검사에서 중단됩니다. 신규 설치·구형 DB 전환·재실행 검증 결과는 변경 기록에 남아 있습니다. [통합 SQL](../../db/migrations/20261031_02_event_anniversaries.sql) · [격리 검증 코드](../../db/tests/run-isolated-mysql.cjs)
 
 ## 커뮤니티 인기 검색어 집계
+
+집계 순서로 뽑은 후보의 [공개 글 존재 확인](community-operations.md#인기-검색어-후보의-공개-글-확인)은 게시글 테이블에서 `EXISTS`로 판정합니다. 검색어 집계 테이블과 인덱스는 기존 구조를 사용합니다.
 
 2026-11-29 `post_search_terms`를 추가했습니다(Flyway `V7__post_search_terms.sql`, `schema.sql` · 감사 기대값 `schema_expected.json` · 15/20번 감사 SQL 갱신). 검색어(정리한 40자 이내) · 날짜 · 횟수만 두고 회원 ID는 없습니다. 기본 키 `(term, searched_on)`에 `INSERT … ON DUPLICATE KEY UPDATE`로 더하고, 최근 7일 합계 순으로 읽으며, 30일 지난 행은 서버가 인기 검색어를 새로 만들 때 지웁니다(`searched_on` 인덱스). 같은 날 내가 쓴 글 목록(`postsByUser`)은 기존 `posts` 표를 회원 · 공개 상태로 읽어 표 변경이 없습니다. 검증: DB 정적 검사 8, Docker MySQL 8.0 컨테이너에서 Flyway 새 설치 · 업그레이드(`mysqlTest`) 4. 이 PC에는 MySQL 9.6이 없어 `run-isolated-mysql.cjs`는 돌리지 않았습니다. [인기 검색어 표](../../db/flyway/V7__post_search_terms.sql) · [서버 집계](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java) · [내 글 목록](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [인기 검색어](community-operations.md#동네-글과-조회-집계)
 

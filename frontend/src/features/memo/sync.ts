@@ -10,7 +10,7 @@ import type { Memo, MemoChanges, MemoItem } from './types'
 /* 서버 모드 메모 동기화 (frontend/API.md 12장). 화면은 지금처럼 useMemoStore 를 쓰고, 메모 목록은 공통 엔진(lib/listSync)이 서버와 맞춰요.
  * 여기서는 메모만의 것: 서버 모양 ↔ 화면 모양, 홈 메모 순서(새 메모가 서버 번호를 받은 뒤 서버 번호로 저장). */
 
-type ServerMemo = Omit<Memo, 'id' | 'createdAt' | 'updatedAt'> & { id: string; items: MemoItem[]; createdAt: string; updatedAt: string }
+type ServerMemo = Omit<Memo, 'id' | 'createdAt' | 'updatedAt' | 'trashedAt'> & { id: string; items: MemoItem[]; createdAt: string; updatedAt: string; trashedAt?: string }
 
 type HomeMemosResponse = { ids: string[] | null }
 type MemoSyncExtra = { home: HomeMemosResponse; homeWriteVersion: number }
@@ -20,6 +20,7 @@ const toMemo = (m: ServerMemo): Memo => ({
   title: m.title,
   ledgerContext: m.ledgerContext,
   draft: m.draft,
+  trashedAt: m.trashedAt ? Date.parse(m.trashedAt) : undefined,
   folderId: m.folderId,
   body: m.body,
   color: m.color,
@@ -62,12 +63,25 @@ let settleWrites: (() => Promise<void>) | null = null
 let removeMemoFolder: ((id: string) => void) | null = null
 let saveLedgerMemo: ((id: number) => Promise<Memo>) | null = null
 let retryMemoSave: ((item: Memo, target: SyncId | null) => Promise<void>) | null = null
+export type MemoTrashAction = 'trash' | 'restore' | 'purge'
+let saveTrashAction: ((id: number, action: MemoTrashAction) => Promise<void>) | null = null
 export const memoRecovery = createSaveRecovery<RecoveryMemo>('zip-memo-save-drafts')
 const missingMemo = '저장할 메모를 찾을 수 없어요. 메모를 다시 열어 주세요.'
 
 export async function retryMemoDraft(item: Memo, target: SyncId | null) {
   if (!retryMemoSave) throw new Error('메모를 불러오는 중이에요. 잠시 뒤 다시 저장해 주세요.')
   await retryMemoSave(item, target)
+}
+
+export async function changeMemoTrash(id: number, action: MemoTrashAction) {
+  if (!isMockApi) {
+    if (!saveTrashAction) throw new Error('메모를 불러오는 중이에요. 잠시 뒤 다시 시도해 주세요.')
+    return saveTrashAction(id, action)
+  }
+  if (action === 'purge') useMemoStore.getState().remove(id)
+  else useMemoStore.setState(({ memos }) => ({
+    memos: memos.map((memo) => memo.id === id ? { ...memo, trashedAt: action === 'trash' ? Date.now() : undefined } : memo),
+  }))
 }
 
 export async function completeLedgerMemo(id: number): Promise<Memo> {
@@ -114,7 +128,7 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     const next = withoutDeletedFolder(saved)
     const { memos } = useMemoStore.getState()
     const current = memos.find((memo) => memo.id === saved.id)
-    if (!current || (current.draft === next.draft && current.ledgerContext === next.ledgerContext
+    if (!current || (current.draft === next.draft && current.ledgerContext === next.ledgerContext && current.trashedAt === next.trashedAt
       && !Object.keys(memoChanges(current, next)).length)) return
     useMemoStore.setState({ memos: memos.map((memo) => memo === current ? next : memo) })
   }
@@ -141,10 +155,13 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
       const previous = snapshot
       const version = homeWriteVersion
       const [list, home] = await Promise.all([
-        apiClient.get<ServerMemo[]>('/memos', previous ? {
-          headers: { 'If-None-Match': previous.tag },
-          validateStatus: (status) => status === 200 || status === 304,
-        } : undefined),
+        apiClient.get<ServerMemo[]>('/memos', {
+          params: { includeTrash: true },
+          ...(previous && {
+            headers: { 'If-None-Match': previous.tag },
+            validateStatus: (status) => status === 200 || status === 304,
+          }),
+        }),
         apiClient.get<HomeMemosResponse>('/me/home-memos'),
       ])
       const extra = { home: home.data, homeWriteVersion: version }
@@ -180,6 +197,27 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     clearTimer,
   })
   retryMemoSave = memos.retrySave
+
+  const updateTrash = async (id: number, action: MemoTrashAction) => {
+    try {
+      await memos.saveNow(id, async (serverId, item, changes) => {
+        if (action === 'purge') {
+          await apiClient.delete(`/memos/trash/${serverId}`)
+          return item
+        }
+        const { data } = await apiClient.patch<ServerMemo>(`/memos/${serverId}`, { ...payload(changes ?? {}), trashed: action === 'trash' })
+        const saved = toMemo(data)
+        if ((saved.trashedAt != null) !== (action === 'trash')) throw new Error('휴지통 상태를 확인하지 못했어요. 다시 시도해 주세요.')
+        return { ...saved, id }
+      }, (saved) => {
+        if (action === 'purge') useMemoStore.setState(({ memos }) => ({ memos: memos.filter((memo) => memo.id !== id) }))
+        else applySaved(saved)
+      }, '메모가 아직 저장되지 않았거나 다른 곳에서 변경됐어요. 잠시 뒤 다시 시도해 주세요.')
+    } finally {
+      memos.schedulePull(0)
+    }
+  }
+  saveTrashAction = updateTrash
 
   const completions = new Map<number, Promise<Memo>>()
   const complete = (id: number): Promise<Memo> => {
@@ -272,6 +310,7 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     if (removeMemoFolder === unlinkFolder) removeMemoFolder = null
     if (saveLedgerMemo === complete) saveLedgerMemo = null
     if (retryMemoSave === memos.retrySave) retryMemoSave = null
+    if (saveTrashAction === updateTrash) saveTrashAction = null
     unsubscribeHome()
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHide)
     if (typeof window !== 'undefined') {

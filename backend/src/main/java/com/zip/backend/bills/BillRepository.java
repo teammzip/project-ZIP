@@ -182,7 +182,7 @@ public class BillRepository {
     public record MemoReference(String id, String title) {}
 
     public MemoReference memoReference(long id, YearMonth month) {
-        var rows = jdbc.query("SELECT m.id,m.title FROM memos m JOIN bill_items b ON b.user_id=m.user_id WHERE b.id=? AND m.ledger_source='bill' AND m.ledger_key=?",
+        var rows = jdbc.query("SELECT m.id,m.title FROM memos m JOIN bill_items b ON b.user_id=m.user_id WHERE b.id=? AND m.ledger_source='bill' AND m.ledger_key=? AND m.trashed_at IS NULL",
             (rs, row) -> new MemoReference(rs.getString("id"), java.util.Objects.toString(rs.getString("title"), "")), id, id + ":" + month);
         return rows.isEmpty() ? null : rows.get(0);
     }
@@ -195,7 +195,7 @@ public class BillRepository {
         var args = new java.util.ArrayList<Object>(List.of(user));
         args.addAll(keys);
         var found = new java.util.HashMap<Long, MemoReference>();
-        jdbc.query("SELECT m.ledger_key,m.id,m.title FROM memos m WHERE m.user_id=? AND m.ledger_source='bill' AND m.ledger_key IN (" + marks + ")", rs -> {
+        jdbc.query("SELECT m.ledger_key,m.id,m.title FROM memos m WHERE m.user_id=? AND m.ledger_source='bill' AND m.trashed_at IS NULL AND m.ledger_key IN (" + marks + ")", rs -> {
             var key = rs.getString("ledger_key");
             found.put(Long.parseLong(key.substring(0, key.indexOf(':'))), new MemoReference(rs.getString("id"), java.util.Objects.toString(rs.getString("title"), "")));
         }, args.toArray());

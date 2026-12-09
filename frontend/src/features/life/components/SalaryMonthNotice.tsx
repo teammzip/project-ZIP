@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { won } from '@/lib/date'
@@ -15,6 +14,7 @@ export function SalaryMonthNotice({ month, timeZone, currentMonth, onRetry }: { 
   if (query.isPending) return null
   if (query.isError) return <p className={common.note} role="alert">월급 반영 상태를 확인하지 못했어요. <Button variant="line" onClick={() => void query.refetch()}>다시 확인</Button></p>
   if (!state || state.status === 'registered') return null
+  if (state.status === 'manual') return <p className={common.note} role="status">{month} 월급을 아직 기록하지 않았어요. 수입 기록하기에서 실제 받은 금액을 입력하거나 급여명세서를 등록해 주세요.</p>
   const message = state.status === 'deleted' ? `${month} 월급을 삭제한 이력이 있어 자동 등록하지 않았어요.`
     : state.status === 'not-due' ? `월급 수령일(${state.paymentDate})이 아직 오지 않았어요. 수령일이 되면 ${won(state.amount)}을 자동 등록해요.`
       : state.status === 'not-started' ? '수입 정보의 자동 등록 시작월보다 이전 달이에요.'
@@ -25,6 +25,6 @@ export function SalaryMonthNotice({ month, timeZone, currentMonth, onRetry }: { 
     <p>{message}</p>
     {state.status === 'deleted' ? <p>수입 정보를 다시 저장해도 이 달의 월급은 자동 등록되지 않아요. 수입 기록하기에서 월급을 선택하거나 문서를 등록해 다시 등록할 수 있어요.</p>
       : state.status === 'missing' ? <Button variant="line" onClick={onRetry}>다시 조회</Button>
-      : <Link to="/my/settings?section=income&edit=income" className={common.link}>수입 정보 확인</Link>}
+      : <p>거래 내역 상단의 수입 정보에서 기록 방식을 확인해 주세요.</p>}
   </div>
 }

@@ -3,6 +3,7 @@ package com.zip.backend.calendar;
 import static org.hamcrest.Matchers.aMapWithSize;
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -118,6 +120,66 @@ class CalendarIntegrationTests {
         call(me, delete("/api/events/{id}", id), null).andExpect(status().isNoContent());
         call(me, delete("/api/events/{id}", id), null).andExpect(status().isNotFound());
         call(null, get("/api/events"), null).andExpect(status().isUnauthorized());
+    }
+
+    @Test void eventListRevalidatesPerMemberAndDateRange() throws Exception {
+        String empty = eventListTag(null);
+        call(other, get("/api/events").header(HttpHeaders.IF_NONE_MATCH, empty), null)
+            .andExpect(status().isOk()).andExpect(content().json("[]"));
+        call(null, get("/api/events").header(HttpHeaders.IF_NONE_MATCH, empty), null)
+            .andExpect(status().isUnauthorized());
+        call(me, get("/api/events").param("from", "2026-11-01").header(HttpHeaders.IF_NONE_MATCH, empty), null)
+            .andExpect(status().isBadRequest());
+
+        create(me, "{\"date\":\"2024-02-29\",\"title\":\"🎉 생일\",\"anniv\":true,\"yearly\":true}");
+        String all = eventListTag(empty);
+        var range = call(me, get("/api/events").param("from", "2026-11-01").param("to", "2026-11-30")
+            .header(HttpHeaders.IF_NONE_MATCH, all), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].title").value("🎉 생일")).andReturn().getResponse();
+        String scoped = range.getHeader(HttpHeaders.ETAG);
+        assertNotNull(scoped);
+        assertNotEquals(all, scoped);
+        call(me, get("/api/events").param("from", "2026-11-01").param("to", "2026-11-30")
+            .header(HttpHeaders.IF_NONE_MATCH, scoped), null).andExpect(status().isNotModified())
+            .andExpect(header().string(HttpHeaders.ETAG, scoped)).andExpect(content().bytes(new byte[0]));
+    }
+
+    @Test void unchangedEventListHasNoBodyAndChangesCoverEventsAndCategories() throws Exception {
+        String empty = eventListTag(null);
+        String id = create(me, "{\"title\":\"택배 반품\",\"date\":\"2026-11-24\",\"category\":\"집 관리\"}");
+        String created = eventListTag(empty);
+        assertNotEquals(empty, created);
+        call(me, get("/api/events").header(HttpHeaders.IF_NONE_MATCH, "\"older\", " + created), null)
+            .andExpect(status().isNotModified()).andExpect(content().bytes(new byte[0]))
+            .andExpect(header().string(HttpHeaders.ETAG, created)).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+
+        call(me, patch("/api/events/{id}", id), "{\"title\":\"택배 찾기\",\"done\":true}").andExpect(status().isOk());
+        String updated = eventListTag(created);
+        assertNotEquals(created, updated);
+        long categoryId = jdbc.queryForObject("SELECT id FROM event_categories WHERE user_id=1 AND name='집 관리'", Long.class);
+        call(me, patch("/api/event-categories/{id}", categoryId), "{\"name\":\"정리\"}").andExpect(status().isNoContent());
+        String renamed = eventListTag(updated);
+        assertNotEquals(updated, renamed);
+        call(me, delete("/api/event-categories/{id}", categoryId), null).andExpect(status().isNoContent());
+        String uncategorized = eventListTag(renamed);
+        assertNotEquals(renamed, uncategorized);
+        call(me, get("/api/events").header(HttpHeaders.IF_NONE_MATCH, renamed), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].title").value("택배 찾기")).andExpect(jsonPath("$[0].done").value(true))
+            .andExpect(jsonPath("$[0].category").value("미분류"));
+        call(me, delete("/api/events/{id}", id), null).andExpect(status().isNoContent());
+        assertEquals(empty, eventListTag(uncategorized));
+    }
+
+    private String eventListTag(String previous) throws Exception {
+        var request = get("/api/events");
+        if (previous != null) request.header(HttpHeaders.IF_NONE_MATCH, previous);
+        var response = call(me, request, null).andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith("application/json"))
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+            .andReturn().getResponse();
+        String tag = response.getHeader(HttpHeaders.ETAG);
+        assertNotNull(tag);
+        return tag;
     }
 
     @Test void anniversariesHaveNoTimeCategoryOrDone() throws Exception {

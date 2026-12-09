@@ -3,28 +3,43 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import vm from 'node:vm'
+import { QueryClient, queryOptions } from '@tanstack/react-query'
 import ts from 'typescript'
 import { AxiosError } from 'axios'
 
 const require = createRequire(import.meta.url)
-function setup(fail = false, shrinkPhoto = async (file) => file, decisionError) {
+const compile = (path) => ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+}).outputText
+const queries = {}
+vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
+  exports: queries, require: (name) => name === '@tanstack/react-query' ? { queryOptions } : {},
+})
+const code = compile('../src/features/ai/components/BillPhotoQuestion.tsx')
+const fixed = (month, owner = 'owner', session = 'session') => queries.monthlyBillsOptions(owner, session, 'Asia/Seoul', month, true).queryKey
+const reports = (month, owner = 'owner', session = 'session') => [...queries.reportBillOptionsKey(owner, session), 'UTC', month]
+
+function setup(fail = false, shrinkPhoto = async (file) => file, decisionError, registeredBill = { id: '42', month: '2026-11' }) {
   const exports = {}, values = [], calls = [], exchanges = []
   let index = 0, invalidations = 0
   const auth = { user: { id: 'owner' }, sessionKey: 'session' }
+  const clock = { timeZone: 'Asia/Seoul', currentMonth: '2026-11' }
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })
+  const invalidate = client.invalidateQueries.bind(client)
+  client.invalidateQueries = (filters) => { invalidations++; return invalidate(filters) }
   const useAuthStore = (selector) => selector(auth)
   useAuthStore.getState = () => auth
-  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/features/ai/components/BillPhotoQuestion.tsx', import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText, { exports, FormData, require: (name) => {
+  vm.runInNewContext(code, { exports, FormData, require: (name) => {
     if (name === 'react') return {
       useState(initial) { const slot = index++; if (!(slot in values)) values[slot] = initial; return [values[slot], (value) => { values[slot] = value }] },
       useRef: (current) => ({ current }),
       useEffect() {},
     }
-    if (name === '@tanstack/react-query') return { useQueryClient: () => ({ invalidateQueries: async () => { invalidations++ } }) }
+    if (name === '@tanstack/react-query') return { useQueryClient: () => client }
     if (name === '@/features/auth') return { useAuthStore }
+    if (name === '@/features/life/ledgerQueries') return queries
     if (name === '@/features/life/useBillingTimeZone') return { useBillingTimeZone: () => ({ choice: { source: 'address', timeZone: 'Asia/Seoul' }, resolving: false }) }
-    if (name === '@/features/life/useLocalMonth') return { useLocalMonth: () => ({ timeZone: 'Asia/Seoul', currentMonth: '2026-11' }) }
+    if (name === '@/features/life/useLocalMonth') return { useLocalMonth: () => clock }
     if (name === '@/features/life/monthlyPeriod') return require('../src/features/life/monthlyPeriod.ts')
     if (name === '@/components/ui') return { Button: 'button' }
     if (name === '../api') return { AI_REPLY_TIMEOUT: 45_000, createConversation: async () => '9' }
@@ -35,7 +50,7 @@ function setup(fail = false, shrinkPhoto = async (file) => file, decisionError) 
       if (decisionError) { const error = decisionError; decisionError = undefined; throw error }
       const reply = args[1].register ? {
         text: '등록했어요.',
-        card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '42', month: '2026-11' } } },
+        card: { type: 'LINK', data: { to: '/my/budget/expense', bill: registeredBill } },
       } : { text: '등록하지 않았어요.' }
       return { data: { registered: args[1].register, reply } }
     } } }
@@ -53,14 +68,18 @@ function setup(fail = false, shrinkPhoto = async (file) => file, decisionError) 
   const open = () => nodes().find((n) => n.type === 'button').props.onClick()
   const pick = (file) => nodes().find((n) => n.props?.type === 'file').props.onChange({ target: { files: [file] } })
   const submit = async () => { nodes().find((n) => n.type === 'form').props.onSubmit({ preventDefault() {} }); await new Promise(setImmediate) }
-  return { nodes, open, pick, submit, calls, exchanges, invalidations: () => invalidations }
+  return { auth, clock, client, nodes, open, pick, submit, calls, exchanges, invalidations: () => invalidations }
 }
-test('압축한 고지서와 질문을 전송하고 동의한 경우에만 가계부를 갱신한다', async () => {
+test('압축한 고지서와 질문을 전송하고 성공 응답의 저장 월만 갱신한다', async () => {
+  const savedMonth = '2026-10'
   const ui = setup(false, async (file, options) => {
     assert.ok(file.size > 2 * 1024 * 1024)
     assert.equal(options.maxSide, 2400)
     return new File(['compressed bill'], 'bill.jpg', { type: 'image/jpeg' })
-  })
+  }, undefined, { id: '42', month: savedMonth })
+  const affected = [fixed(savedMonth), reports(savedMonth)]
+  const unaffected = [fixed('2026-11'), reports('2026-11'), fixed(savedMonth, 'other'), reports(savedMonth, 'owner', 'other-session')]
+  for (const key of [...affected, ...unaffected]) ui.client.setQueryData(key, 'cached')
   ui.open()
   ui.pick(new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'bill.png', { type: 'image/png' }))
   ui.nodes().find((n) => n.type === 'input' && n.props.maxLength === 2000)
@@ -83,8 +102,32 @@ test('압축한 고지서와 질문을 전송하고 동의한 경우에만 가�
   assert.deepEqual(JSON.parse(JSON.stringify(ui.calls[1][1])), { register: true })
   assert.equal(ui.exchanges[1][2].registered, true)
   assert.equal(ui.invalidations(), 2)
-  assert.deepEqual(ui.exchanges[1][2].bill, { id: '42', month: '2026-11' })
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.exchanges[1][2].bill)), { id: '42', month: savedMonth })
+  for (const key of affected) assert.equal(ui.client.getQueryState(key).isInvalidated, true)
+  for (const key of unaffected) assert.equal(ui.client.getQueryState(key).isInvalidated, false)
 })
+test('이전 등록 결과에 월이 없으면 확인 시점의 현재 월 대신 초안의 월을 갱신한다', async () => {
+  const ui = setup(false, undefined, undefined, { id: '42' })
+  const draftMonth = ui.clock.currentMonth
+  const nextMonth = '2026-12'
+  const affected = [fixed(draftMonth), reports(draftMonth)]
+  const unaffected = [fixed(nextMonth), reports(nextMonth)]
+  for (const key of [...affected, ...unaffected]) ui.client.setQueryData(key, 'cached')
+  ui.open()
+  ui.pick(new File(['bill'], 'bill.jpg', { type: 'image/jpeg' }))
+  ui.nodes().find((n) => n.type === 'input' && n.props.maxLength === 2000)
+    .props.onChange({ target: { value: '고지서를 확인해 주세요.' } })
+  await ui.submit()
+  assert.equal(ui.calls[0][2].params.month, draftMonth)
+  ui.clock.currentMonth = nextMonth
+  ui.nodes().find((n) => n.type === 'button' && n.props.children === '가계부에 등록').props.onClick()
+  await new Promise(setImmediate)
+  assert.equal(ui.exchanges[1][2].registered, true)
+  assert.equal(ui.exchanges[1][2].bill, undefined)
+  for (const key of affected) assert.equal(ui.client.getQueryState(key).isInvalidated, true)
+  for (const key of unaffected) assert.equal(ui.client.getQueryState(key).isInvalidated, false)
+})
+
 test('인식 실패 시 등록 성공 답변을 만들지 않고 다시 시도할 수 있다', async () => {
   const ui = setup(true); ui.open(); ui.pick(new File(['bill'], 'bill.png', { type: 'image/png' }))
   await ui.submit()
@@ -127,7 +170,18 @@ test('등록 응답이 끊기면 동일한 확인 요청을 다시 보낸다', a
   register()
   await new Promise(setImmediate)
   assert.equal(ui.calls[2][0], ui.calls[1][0])
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.calls[2][1])), { register: true })
   assert.equal(ui.invalidations(), 2)
+})
+
+test('AI 등록 응답을 받기 전에 세션이 바뀌면 캐시와 대화를 바꾸지 않는다', async () => {
+  const ui = setup(); ui.open(); ui.pick(new File(['bill'], 'bill.png', { type: 'image/png' })); await ui.submit()
+  ui.nodes().find((n) => n.type === 'button' && n.props.children === '가계부에 등록').props.onClick()
+  ui.auth.sessionKey = 'other-session'
+  await new Promise(setImmediate)
+  assert.equal(ui.calls.at(-1)[1].register, true)
+  assert.equal(ui.exchanges.length, 1)
+  assert.equal(ui.invalidations(), 0)
 })
 
 test('초안이 만료되면 사진 선택 없이 같은 사진으로 다시 읽을 수 있다', async () => {

@@ -32,7 +32,7 @@ const MODES: CalMode[] = ['today', 'week', 'day', 'pending', 'all']
 /** 일정 = 할 일
  * - 왼쪽: 큰 달력(월간 · 주간, 칸 안에 일정 막대)
  * - 오른쪽: 일정 기록하기(카테고리 항목 버튼 → 달력에서 날짜 누르기 / 직접 입력) + 할 일 목록
- * ?mode=today|week|day|pending|all 로 열면 그 목록 보기로 시작 (홈 · 내 정보 카드에서 씀. pending = 끝내지 않은 일정) */
+ * ?mode=today|week|day|pending|all 로 목록 보기를 고름. week 는 주간 달력도 함께 열고, date 가 있으면 그 날짜를 우선함. */
 export function CalendarBoard() {
   const { events, addEvent, categories } = useLifeStore(useShallow((s) => ({ events: s.events, addEvent: s.addEvent, categories: s.categories })))
   const now = useToday()
@@ -46,7 +46,7 @@ export function CalendarBoard() {
   const shown = useMemo(() => expandAnniversaries(events, view.y - 1, view.y + 1), [events, view.y])
   // 일정 목록은 보고 있는 해의 기념일만 (여러 해가 같은 날짜로 겹쳐 보이지 않게)
   const listed = useMemo(() => expandAnniversaries(events, view.y, view.y), [events, view.y])
-  const [calView, setCalView] = useState<'month' | 'week'>('month')
+  const [calView, setCalView] = useState<'month' | 'week'>(!initialDate && initialMode === 'week' ? 'week' : 'month')
   const [selected, setSelected] = useState(initialDate ?? today)
   const [mode, setMode] = useState<CalMode>(initialDate ? (initialDate === today ? 'today' : 'day') : initialMode && MODES.includes(initialMode) ? initialMode : 'today')
   const [query, setQuery] = useState('')
@@ -253,16 +253,16 @@ type GridProps = {
 function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCalView, selected, picking, categoryNames, onDay, onShift, onToday }: GridProps) {
   const { y, m } = view
   const today = todayStr()
+  const weekdays = calView === 'week' ? [...DOW.slice(1), DOW[0]] : DOW
   let start: Date
   let count: number
   let title: string
   if (calView === 'week') {
-    start = new Date(`${selected}T00:00:00`)
-    start.setDate(start.getDate() - start.getDay())
+    const week = weekRange(new Date(`${selected}T00:00:00`))
+    start = new Date(`${week.start}T00:00:00`)
     count = 7
-    const end = new Date(start)
-    end.setDate(end.getDate() + 6)
-    title = `${start.getFullYear()}.${pad(start.getMonth() + 1)}.${pad(start.getDate())} ~ ${pad(end.getMonth() + 1)}.${pad(end.getDate())}`
+    const endLabel = week.start.slice(0, 4) === week.end.slice(0, 4) ? week.end.slice(5) : week.end
+    title = `${week.start.replaceAll('-', '.')} ~ ${endLabel.replaceAll('-', '.')}`
   } else {
     const first = new Date(y, m, 1)
     start = new Date(y, m, 1 - first.getDay())
@@ -303,8 +303,8 @@ function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCa
       {filterBar}
       {picker}
       <div className={cx(cal.grid, calView === 'week' && cal.week, picking && cal.picking)}>
-        {DOW.map((d, i) => (
-          <div key={d} className={cx(cal.dow, i === 0 && cal.sun)}>
+        {weekdays.map((d) => (
+          <div key={d} className={cx(cal.dow, d === DOW[0] && cal.sun)}>
             {d}
           </div>
         ))}
@@ -361,7 +361,7 @@ function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCa
 type Slot = { ev: CalEvent | TrashEvent; joinPrev: boolean; joinNext: boolean } | null
 
 /** 달력 칸마다 일정을 줄(slot)에 배치. 같은 제목의 일정이 이어지는 날(예: 병원 예약 8~10일)은
- * 앞날과 같은 줄에 놓고 막대를 이어 붙임 (일요일은 줄이 바뀌니 잇지 않음, 쓰레기 배출은 잇지 않음) */
+ * 앞날과 같은 줄에 놓고 막대를 이어 붙임 (달력 행 경계와 쓰레기 배출은 잇지 않음) */
 function layoutSlots(dates: Date[], events: CalEvent[], trash: TrashEvent[]) {
   const out: Array<{ date: Date; ds: string; evs: Array<CalEvent | TrashEvent>; slots: Slot[] }> = []
   dates.forEach((date, n) => {
@@ -370,7 +370,7 @@ function layoutSlots(dates: Date[], events: CalEvent[], trash: TrashEvent[]) {
     const slots: Slot[] = []
     const prev = out[n - 1]
     const placed = new Set<CalEvent | TrashEvent>()
-    if (prev && date.getDay() !== 0) {
+    if (prev && n % 7 !== 0) {
       for (const ev of evs) {
         if (isTrash(ev)) continue
         const q = prev.slots.findIndex((p) => p && !p.joinNext && !isTrash(p.ev) && p.ev.title === ev.title)

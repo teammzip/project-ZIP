@@ -96,7 +96,7 @@ class OperationsMonitoringIntegrationTests {
         assertThat(get(appPort, METRICS, member).statusCode()).isEqualTo(403);
 
         var cleanup = mock(DataCleanupService.class);
-        when(cleanup.cleanup(any())).thenReturn(new DataCleanupService.Result(0, 0, 0));
+        when(cleanup.cleanup(any())).thenReturn(new DataCleanupService.Result(0, 0, 0, 0));
         new DataCleanupScheduler(cleanup, clock, jobMetrics).cleanup();
         var scrape = get(managementPort, METRICS, collector);
         assertThat(scrape.statusCode()).isEqualTo(200);

@@ -14,13 +14,27 @@
 
 ## 가계부 기록과 회원별 분류
 
+### 가계부 안에서 수입 정보 열기
+
+2026-12-09 최종 변경: 같은 모달을 여는 버튼을 **거래 내역 상단의 수입 정보** 하나로 통일했습니다. 분석 카드의 월급 기록 방식 버튼, 거래별 수입 정보 설정, 입력 양식·미반영 안내의 중복 설정 버튼을 없앴습니다. 분석 카드의 **수입 문서 가져오기**도 없애고 수입 정보 창에서만 제공합니다. 현재 방식과 당월 수정·중복 제한은 분석 카드에 안내합니다. 가입 설문과 수입 정보에서 공유하는 저장 규칙과 선택 직후 입력·문서 이용은 [월급 기록 방식](fixed-expenses.md#매달-실제-수령액-기록), 이미 기록한 월급의 수정 제한은 [당월 수정 경계](fixed-expenses.md#가계부의-월별-직접-입력)를 따릅니다. 아래 2026-12-08 설명·검증은 여러 진입점을 연결한 당시 이력이며 진입점 구성은 이 변경으로 대체합니다.
+
+모바일 기록 창을 닫고 수입 정보를 열어도 입력하던 금액·분류·날짜는 가계부 화면 상태에 보관하며 기록 창을 다시 열 때 복구합니다. 저장·수정 취소·다른 거래 편집을 시작하면 해당 임시 입력을 초기화합니다. 회원·세션·수입 종류별 화면을 벗어나면 보관하지 않으며 서버에 미등록 거래를 만들지 않습니다. 문서 등록이 끝나면 그 수령 월의 가계부로 돌아옵니다. [입력값 보관과 모달 연결](../../frontend/src/features/life/components/ServerMoneyLog.tsx)
+
+이번 진입점 정리 검증: Node 20건, 빌드·린트와 최종 독립 WebKit PC·모바일 8건이 통과했습니다. 버튼 중복 제거, 수정 중 저장 없이 직접 입력·문서 이용, 문서 읽기·취소 시 방식 보존, 방식 저장 실패 후 재시도, 문서 등록 월 복귀, 모바일 입력 보존과 키보드 초점 복귀를 확인했습니다. 브라우저 API·문서 인식은 합성 응답이며 이번 변경에서 실제 MySQL 쓰기와 외부 AI 호출은 재검증하지 않았습니다. [화면 회귀 검사](../../frontend/e2e/ledger-income-settings.spec.ts) · [설문·방식 회귀 검사](../../frontend/e2e/salary-registration-mode.spec.ts)
+
+2026-12-08 사용자 요청에 따라 서버 연결 가계부의 **월·연 수입 설정**, 월급 행의 **수입 정보 설정**, 입력 폼의 **수입 정보**, 미반영 안내의 **수입 정보 확인**은 계정 설정으로 이동하지 않고 현재 가계부 위에 공통 수입 정보 폼을 모달로 엽니다. 월급 행과 미반영 안내에서는 수정 상태로 시작합니다. 닫기 버튼·Escape·배경 클릭은 모달만 닫으며 조회 월·문서 필터·작성 중인 입력값을 유지합니다. 모바일 기록 창에서 열면 수입 정보가 위에 열리고 닫은 뒤 기록 창으로 돌아갑니다. 공통 모달이 키보드 초점을 창 안에 유지하고 닫을 때 열었던 버튼으로 돌립니다. 실제 수령액 방식에서 **수입 직접 입력**을 선택하면 기록 양식의 금액 입력으로 이동합니다. [가계부 수입 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [미반영 안내](../../frontend/src/features/life/components/SalaryMonthNotice.tsx) · [공통 수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) · [모달](../../frontend/src/components/ui/Modal.tsx)
+
+저장은 기존 `PUT /api/me/salary`와 회원·세션별 수입 설정 및 고정 수입 캐시 갱신을 그대로 사용하며, DB 구조와 자동 등록 규칙은 변경하지 않습니다. 마이페이지 계정 설정의 수입 정보 진입도 유지합니다. [월급 설정 계약](fixed-expenses.md#월급-설정-저장-요청-dto) · [화면 회귀 검사](../../frontend/e2e/ledger-income-settings.spec.ts)
+
+검증: 가계부 프론트 테스트 17건, 빌드·린트가 통과했습니다. 독립 WebKit의 PC(1280px)·모바일(390px) 시나리오 2건에서 연 수입 조회, 월 수입으로 변경·저장, 닫기·Escape 이후 URL과 조회 월 유지, 키보드 초점 복귀, 모바일 기록 창 위 모달과 작성 금액 보존을 확인했습니다. 브라우저 API는 합성 응답을 사용했으며 실제 MySQL 저장은 이번 화면 변경에서 재검증하지 않았습니다. 개인 Chrome·Edge와 실제 회원 데이터는 사용하지 않았습니다.
+
 [가계부 API](../../frontend/API.md#5-가계부-수입--기타-지출-)는 인증 토큰의 회원을 기준으로 수입·지출을 조회합니다. [동네 인증](community-operations.md#행정구역주변-동네동네-인증-응답-dto)의 행정구역과 인증 시각은 커뮤니티와 위치 기능에서 사용합니다.
 
 [실제 서버 브라우저 검사](project-status.md#실제-서버-브라우저-검사)는 두 회원이 각자 입력한 기타 지출을 조회하고, 두 번째 회원이 첫 번째 회원의 기록을 수정하면 실제 API가 `404`를 응답하는지 확인합니다. Spring 재시작 후 새 브라우저 세션으로 로그인해 수정한 금액을 다시 조회합니다. [가계부 시나리오](../../frontend/e2e-real/ledger.spec.ts)
 
 가계부에서 계약 조건을 변경할 때는 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)의 공통 편집 폼을 사용합니다. 회원 주소를 바꾸는 요청은 [주소와 회원 설정](home-info.md#주소와-회원-설정)을 참고하세요. 전세 대출 조건은 [월별 고정 지출 위에 있는 대출 카드](fixed-expenses.md#전세-대출-카드-배치)에서 확인합니다.
 
-AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래 목록과 별도로 월별 고정 지출에서 조회합니다. [고지서 등록 응답](service-integrations.md#ai-대화-고지서-응답-dto) · [월별 고정 지출](fixed-expenses.md#가계부에서-고지서-등록)
+AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래 목록과 별도로 월별 고정 지출에서 조회합니다. 저장된 메시지에서 신고서를 이어 열 때는 고지서 링크의 등록 월과 ID를 사용합니다. [고지서 카드 응답](service-integrations.md#저장된-ai-메시지의-카드-응답-dto) · [월별 고정 지출](fixed-expenses.md#가계부에서-고지서-등록)
 
 월별 고정 지출 화면에서 고지서 납부 상태를 바꾼 뒤에는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)에 따라 선택한 달의 청구와 메모 링크를 다시 읽습니다. 고지서 삭제 시에는 [선택 월에 연결한 메모를 함께 삭제](fixed-expenses.md#삭제-후-월별-캐시-갱신)하고 메모 목록과 홈 메모를 갱신합니다.
 
@@ -29,6 +43,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 수입·기타 지출은 `/api/ledger/{income|spend}`에서 회원·월별로 조회합니다. 수입은 고정과 기타로 나누고, 등록·수정·삭제 시 서버에서 소유권과 입력값을 확인합니다. 저장 본문에는 분류명 `cat`을 보내고 수입에는 `incomeType`도 필수입니다. 연결한 메모가 있으면 거래 목록에서 `memoId`와 `memoTitle`을 받습니다. 고정 지출은 납부 상태를 포함한 별도의 월별 API를 사용합니다. [수입·지출 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 API 계약](../../frontend/API.md#5-가계부-수입--기타-지출-) · [가계부 요청 타입](../../frontend/src/features/life/ledgerApi.ts) · [계약 고정 지출](fixed-expenses.md)
 
 수입·기타 지출 목록은 연결 메모를 회원·기록 종류·문자열 기록 ID로 조인합니다. 수입은 같은 쿼리에서 자동 등록 월급 여부도 조회합니다. 수입 · 기타 지출 목록과 월별 수입 합계는 이번 달을 볼 때 오늘까지 조회합니다(2026-12-03에 수입만 그 달 끝까지로 바꿨다가 같은 날 되돌림, [월급 자동 등록](fixed-expenses.md#월급-자동-등록)). 목록은 문자열 ID와 월급 플래그를 포함하는 `LedgerRow`를 반환합니다. 연결 메모가 없으면 `memoId`와 `memoTitle`을 생략합니다. 고정 수입 목록은 [월급 자동 등록을 동기화](#기타-수입-조회와-월급-동기화)하고 월급 표시 이름을 조회합니다. 회원이나 기록 종류가 다른 메모와 숫자 표기가 비슷한 메모 키를 구분하는지 통합 테스트에서 확인합니다. [목록 SQL](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/ledger/LedgerRow.java) · [조인 키 제약](../../db/schema.sql) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
+
+휴지통에 있는 메모는 거래 목록의 메모 링크에서 제외합니다. V17의 메모 휴지통 컬럼과 V18의 월급 자동 등록 컬럼이 없는 DB에서는 새 가계부 조회가 실패합니다. [가계부 조회 시 스키마 확인](../../db/migrations/README.md#가계부-조회에서-trashed_at-또는-auto_register를-찾을-수-없을-때)
 
 분류의 표시 순서·사용자 추가·기본 분류 숨김은 회원별로 저장합니다. 분류 이름을 바꾸면 같은 회원과 분류 그룹의 기존 기록에도 반영합니다. 분류를 지우면 선택 목록에서 빠지며 기존 거래와 마지막 분류명은 보존합니다. 서버에 저장된 분류 설정이 없는 경우에만 기존 브라우저 설정을 가져옵니다. [회원별 분류 API](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoriesController.java) · [분류 계약](../../frontend/API.md#회원별-카테고리표시-순서)
 
@@ -64,7 +80,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 최근 12개월 수입 합계
 
-2026-12-04부터 `GET /api/ledger/income-summary`는 DB가 회원과 수입일로 범위를 자른 뒤 연·월별 `SUM(amount)`를 계산합니다. Java가 받는 집계 결과는 최대 12행입니다. 요청 시간대의 이번 달을 포함해 11개월 전 첫날부터 오늘까지의 고정·기타 수입을 더합니다. 수입이 없는 달은 생략하고, 조회 범위에 거래가 없으면 `{}`를 반환합니다. 집계 전에 월급 자동 등록을 동기화해 수령일이 지난 월급을 포함하고, 사용자가 삭제한 월급은 재등록 규칙에 따라 제외합니다. [집계 구현](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200) · [월급 규칙](fixed-expenses.md#월급-자동-등록) · [수입일 인덱스](database.md#가계부-수입-합계의-쿼리)
+2026-12-04부터 `GET /api/ledger/income-summary`는 DB가 회원과 수입일로 범위를 자른 뒤 연·월별 `SUM(amount)`를 계산합니다. Java가 받는 집계 결과는 최대 12행입니다. 요청 시간대의 이번 달을 포함해 11개월 전 첫날부터 오늘까지의 고정·기타 수입을 더합니다. 수입이 없는 달은 생략하고, 조회 범위에 거래가 없으면 `{}`를 반환합니다. 자동 등록 방식에서는 집계 전에 수령일이 지난 월급을 동기화하고, 사용자가 삭제한 월은 재등록 규칙에 따라 제외합니다. [실제 수령액 기록 방식](fixed-expenses.md#매달-실제-수령액-기록)은 저장된 거래만 합산합니다. [집계 구현](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [월급 규칙](fixed-expenses.md#월급-자동-등록) · [수입일 인덱스](database.md#가계부-수입-합계의-쿼리)
 
 ### 수입 변경 후 캐시 갱신
 
@@ -106,7 +122,21 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 가계부에서 연 초안은 편집 내용을 같은 탭의 `sessionStorage`에 보관합니다. 같은 계정과 초안으로 다시 열면 그 내용을 복원하며, 탭을 완전히 닫거나 다른 기기에서 열 때는 서버에 반영된 내용까지 확인할 수 있습니다. **임시 입력 지우기**를 선택하면 그 키의 `draft:` 또는 `saved:` 메모를 삭제합니다. 이미 가계부 거래 ID로 연결한 메모는 이 삭제 대상에서 빠집니다. [편집 입력과 폐기](../../frontend/src/features/life/ledgerMemoNavigation.ts#L72) · [편집 복구](../../frontend/src/pages/my/MemoPage.tsx#L71) · [초안 삭제 범위](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L27)
 
-일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. 홈 위젯에는 [홈 메모 설정](#홈-메모-설정-응답-dto)이 적용됩니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
+일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. PC의 홈 카드에는 [홈 메모 설정](#홈-메모-설정-응답-dto)이 적용되고, 모바일에서는 [홈 메모 목록](#모바일-홈-메모-목록)을 엽니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
+
+### 메모 메뉴와 휴지통
+
+2026-12-09 마이페이지 메모 목록 제목 옆의 세 줄 버튼으로 왼쪽 메뉴를 엽니다. 메뉴에는 새 메모·새 폴더, 전체·고정·임시 메모·미분류·휴지통, 폴더 목록과 관리, 여러 메모 선택 삭제를 표시합니다. 임시 메모는 현재 작성 중인 가계부 초안을 보여 줍니다. [메모 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [메뉴 배치](../../frontend/src/features/memo/components/Memo.module.css) · [AI 사용 방법](../../frontend/src/features/ai/usageGuide.ts)
+
+메모 페이지에서 삭제를 확인하면 서버에 휴지통으로 이동한 시각을 저장합니다. 휴지통의 메모는 일반 목록·홈 메모·가계부의 메모 링크에서 빠지며, 휴지통에서 복원하거나 영구 삭제할 수 있습니다. 보관 기간은 이동 시각부터 30일입니다. 기간이 끝나면 서버의 목록과 복원 대상에서 제외되고, 기존 데이터 정리 작업(서버 시작 2분 뒤부터 6시간마다)이 행을 삭제합니다. 일반 메모와 휴지통을 합해 회원당 최대 1,000개를 보관합니다. [API](../../frontend/API.md#12-메모) · [이동과 복원](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [예약 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java) · [V17](database.md#메모-휴지통-v17)
+
+같은 가계부 거래에 새 메모를 연결하면 기존 휴지통 메모의 본문을 보존하고 거래 연결을 해제합니다. 이 경우 복원한 메모는 일반 메모가 됩니다. 가계부 화면에서 아직 유효한 같은 키의 초안을 직접 다시 열면 해당 초안을 복원합니다. 거래에서 연결 메모를 함께 정리하거나 작성 중인 가계부 기록 전체를 폐기하는 경로는 기존 계약을 따릅니다. [가계부 메모 저장](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [가계부 초안 열기](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java)
+
+격리 WebKit과 모의 응답으로 360px·1024px·1280px 화면의 메뉴, 폴더 생성, 임시 메모 필터, 새로고침 후 휴지통 표시, 복원과 영구 삭제를 확인했습니다. H2와 격리 MySQL 8.0에서 휴지통 이동·복원과 만료 처리를 확인했고, 격리 MySQL 9.6에서 V17을 포함한 새 스키마·업그레이드 정합성 검사를 통과했습니다. [화면 테스트](../../frontend/e2e/memo-create-folder.spec.ts) · [메모 API 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [자동 정리 테스트](../../backend/src/test/java/com/zip/backend/maintenance/DataCleanupTests.java) · [MySQL API 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+### 메모 목록에서 새 폴더 만들기
+
+[메모 메뉴](#메모-메뉴와-휴지통)에서 **새 메모**와 **새 폴더**를 같은 크기로 나란히 표시합니다. **새 폴더**를 누르고 이름을 저장하면 그 폴더가 열립니다. 이어서 **새 메모**를 누르면 열린 폴더에 메모가 생성됩니다. 메뉴의 **폴더 관리**에서 폴더 이름을 바꾸거나 삭제할 수 있습니다. [폴더 저장](../../frontend/src/features/memo/folders.ts)
 
 ### 메모 자동 저장의 변경 필드
 
@@ -141,7 +171,7 @@ AI 대화에서 고지서 등록에 성공하면 등록 답변 아래에 **수�
 
 #### 저장 후 해당 월만 갱신
 
-2026-12-08 적용. 수기 신고서를 등록하거나 수정하면 저장을 요청한 회원·세션·월의 고정 지출 목록과 신고서의 고지서 선택 목록을 시간대별로 무효화합니다. 화면에서 사용 중인 목록은 즉시 다시 요청하고 비활성 캐시는 다음 조회 때 갱신합니다. 신고서의 고지서 선택은 읽기 전용 GET을 계속 사용합니다. [신고서 편집기](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [월별 목록 갱신](../../frontend/src/features/life/ledgerQueries.ts) · [캐시 회귀 테스트](../../frontend/tests/report-document-import.test.mjs)
+2026-12-08 적용. 수기 신고서를 등록하거나 수정하면 저장을 요청한 회원·세션·월의 고정 지출 목록과 신고서의 고지서 선택 목록을 시간대별로 무효화합니다. 화면에서 사용 중인 목록은 즉시 다시 요청하고 비활성 캐시는 다음 조회 때 갱신합니다. 신고서의 고지서 선택은 읽기 전용 GET을 계속 사용합니다. [사진 고지서를 등록한 달](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)도 같은 함수로 갱신합니다. [신고서 편집기](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [월별 목록 갱신](../../frontend/src/features/life/ledgerQueries.ts) · [캐시 회귀 테스트](../../frontend/tests/report-document-import.test.mjs)
 
 저장한 편집기는 응답의 `revision`과 내용으로 다음 수정을 이어갑니다. 다른 편집기의 입력과 시작 `revision`을 유지하므로 동시 수정은 `REPORT_MEMO_CHANGED`로 확인합니다. 같은 세션에서 저장에 성공하면 연결된 메모도 기존 메모 동기화로 반영합니다. 저장 실패 또는 응답 전 세션 변경 시에는 목록 갱신과 메모 동기화를 실행하지 않습니다. [메모 동기화](../../frontend/src/features/memo/sync.ts)
 
@@ -153,7 +183,11 @@ AI 대화에서 고지서 등록에 성공하면 등록 답변 아래에 **수�
 
 ### 메모 목록의 조건부 조회
 
-2026-12-05부터 `GET /api/memos`는 회원 ID와 정렬된 목록의 응답 내용으로 `ETag`를 만듭니다. 첫 요청이나 지난 태그와 값이 다르면 `200`과 전체 목록, `If-None-Match`가 현재 태그와 일치하면 본문 없는 `304`를 반환합니다. 목록 내용 전체를 비교하므로 같은 초에 한 수정, 체크리스트 변경, 폴더 해제, 가계부 연결 메모 삭제도 다음 조회에서 반영됩니다. 서버는 요청마다 DB 목록을 읽고 응답 값으로 해시를 계산합니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [응답 계약](../../backend/openapi.yaml#L2024)
+2026-12-09부터 `GET /api/memos`는 회원 ID, 앞뒤 공백을 제거한 검색어, DB에 저장한 회원별 목록 버전으로 `ETag`를 만듭니다. `If-None-Match`가 일치하면 버전만 읽고 본문 없는 `304`를 반환합니다. 태그가 없거나 다르면 같은 DB 스냅샷에서 메모 목록을 읽어 `200`과 목록을 보냅니다. 검색 결과에 포함되지 않은 메모가 바뀌어도 회원 버전이 바뀌므로 새 결과를 내려줄 수 있습니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [조회 스냅샷](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [응답 계약](../../backend/openapi.yaml)
+
+메모 등록·수정·삭제, 체크리스트와 고정 상태, 폴더 삭제에 따른 미분류 전환, 가계부 초안의 생성·확정·폐기, 가계부·고지서 메모의 저장·연결·이름 변경·삭제는 메모 변경과 같은 트랜잭션에서 새 버전을 저장합니다. 같은 초에 일어난 편집도 새 버전을 받습니다. 기존 초안 재사용, 빈 폴더 삭제, 폴더 이름과 홈 메모 순서 변경은 메모 응답에 영향을 주지 않아 목록 태그를 유지합니다. [메모 저장](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [가계부 메모 저장](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [V16과 직접 DB 수정](database.md#메모-목록-버전-v16)
+
+메모 화면이 쓰는 `includeTrash=true` 태그는 기본 목록과 별개이며, 회원별 만료 개수도 반영합니다. 서버 정리 작업 전에 복원 기간이 끝나도 다음 조회에서 기존 응답을 재사용하지 않습니다. 휴지통 이동·복원·영구 삭제는 목록 버전을 갱신합니다. [조건부 조회와 휴지통 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
 
 프론트는 마지막 서버 목록과 태그를 로그인 세션의 메모리에 두고 포커스 복귀·갱신 때 사용합니다. `304`에도 미전송 편집과 서버 사본을 병합하고 [홈 메모 설정](#홈-메모-설정-응답-dto)은 별도로 읽습니다. 중복 조회는 진행 중인 요청 뒤 한 번 더 확인하고, 진행 중에 저장·삭제가 끝났다면 그 조회 결과를 건너뛰고 다시 확인합니다. 홈 메모 순서도 먼저 시작한 조회가 늦게 도착해 방금 저장한 값을 덮지 않습니다. [메모 동기화](../../frontend/src/features/memo/sync.ts) · [공통 목록 병합](../../frontend/src/lib/listSync.ts) · [검증 결과](project-status.md#검증된-부분)
 
@@ -162,6 +196,12 @@ AI 대화에서 고지서 등록에 성공하면 등록 답변 아래에 **수�
 2026-12-04부터 `GET · PUT /api/me/home-memos`가 공통 `HomeMemosResponse`로 `ids`를 항상 반환합니다. `null`이면 고정 메모 우선·최근 수정 순으로 최대 3개를 자동 표시하고, `[]`이면 표시할 메모가 없습니다. 직접 고른 메모는 문자열 ID 배열 순서대로 표시하며, 삭제된 메모는 조회 시 제외합니다. 직접 고른 메모가 모두 삭제돼도 조회 응답은 `[]`입니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/HomeMemosResponse.java) · [홈 위젯](../../frontend/src/features/memo/components/MemoWidget.tsx) · [동기화](../../frontend/src/features/memo/sync.ts)
 
 저장 요청에서 본문이나 `ids`를 생략하거나 `null`로 보내면 자동 표시를 저장합니다. 직접 고른 경우 서비스는 최대 3개인지, 중복 없이 모두 본인 메모인지 확인하고 회원 잠금 안에서 `user_settings.home_memo_ids`에 저장합니다. [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [OpenAPI](../../backend/openapi.yaml) · [프론트 API](../../frontend/API.md#12-메모-) · [검증 결과](project-status.md#검증된-부분)
+
+### 모바일 홈 메모 목록
+
+2026-12-08부터 모바일 상단의 메모 버튼은 모바일 알림처럼 세로 목록을 열고, 전체 메모를 고정 우선·최근 수정 순으로 보여 줍니다. 목록 안에서 스크롤하고, 제목을 누르면 마이페이지에서 해당 메모를 엽니다. **메모 전체 보기**와 빠른 메모 입력도 제공하며, PC 홈의 쪽지 카드는 저장된 선택과 순서를 사용합니다. 이전 모바일 화면은 세 번째 카드부터 CSS로 숨겨 최대 두 장만 보였습니다. [상단 버튼](../../frontend/src/components/layout/AppLayout.tsx) · [목록](../../frontend/src/features/memo/components/MemoWidget.tsx) · [목록 스타일](../../frontend/src/features/memo/components/MemoWidget.module.css) · [AI 사용 방법](../../frontend/src/features/ai/usageGuide.ts)
+
+격리 WebKit과 모의 서버 응답으로 모바일 390px의 메모 8개 세로 배치·스크롤·마지막 메모 열기, 360px의 빈 목록·빠른 저장·전체 보기, PC 1280px의 선택 카드 세 장을 검증했습니다. [화면 회귀 테스트](../../frontend/e2e/home-memos.spec.ts)
 
 ## 확인된 폴더 문제
 

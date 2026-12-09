@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-/* 처음 로그인 설문(우리 집 정보) 답변. 이 브라우저(localStorage)에만 저장함.
- * 서버가 생기면 user_settings 등으로 옮김 (frontend/API.md 참고). 금액은 모두 원 단위. */
+/* 첫 로그인 설문의 브라우저 캐시. 서버 연결 모드의 계약·수입 설정은 API 응답을 기준으로 조회한다.
+ * 모의 모드는 이 저장소를 사용한다. 금액은 모두 원 단위. */
 
 export type ContractKind = 'monthly' | 'jeonse'
 export type IncomePeriod = 'monthly' | 'annual'
@@ -36,6 +36,8 @@ export type HousingSurvey = {
   income: number
   incomePeriod: IncomePeriod
   incomePaymentDay?: number
+  /** false이면 실제 수령액을 매달 기록하며 월급을 자동 생성하지 않는다. */
+  incomeAutoRegister?: boolean
   /** 설문을 끝낸 시각 (ISO) */
   answeredAt: string
 }

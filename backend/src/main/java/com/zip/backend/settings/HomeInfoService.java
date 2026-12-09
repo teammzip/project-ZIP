@@ -40,8 +40,9 @@ public class HomeInfoService {
     @Transactional
     public HomeInfoResponse get(long user,long session) {
         lock(user,session);
-        settle(user);
-        return response(user);
+        var loan=loan(user);
+        settle(user,loan);
+        return response(user,loan);
     }
 
     @Transactional
@@ -57,7 +58,7 @@ public class HomeInfoService {
             throw new ApiException(400,"계약 종료 월을 확인해 주세요. 현재 월보다 이전인 계약 종료 월로는 저장할 수 없어요.");
         var previous=settings.read(user);
         var oldLoan=loan(user);
-        settle(user);
+        settle(user,oldLoan);
         var oldKinds=jdbc.query("SELECT contract_kind FROM home_contracts WHERE user_id=?",(rs,n)->rs.getString(1),user);
         int oldManagementDay=!oldKinds.isEmpty() && "jeonse".equals(oldKinds.get(0))?(oldLoan==null || !oldLoan.active()?15:oldLoan.paymentDay()):previous.day();
         var contracts=jdbc.query("SELECT management_bill_id FROM home_contracts WHERE user_id=?", (rs,row)->rs.getString(1),user);
@@ -85,13 +86,13 @@ public class HomeInfoService {
         jdbc.update("UPDATE home_contracts SET contract_kind=?,deposit=?,management_included=?,management_fee=?,contract_fee=?,management_bill_id=?,payment_effective_from=? WHERE user_id=?",
             input.kind(),input.deposit(),input.included(),input.fee(),input.contractFee(),managed,java.sql.Date.valueOf(today),user);
         // 계약 기간에 포함되는 이번 달 지출을 등록하고 이미 저장된 기록은 보존한다.
-        writeLoan(user,input.loan(),oldLoan,today);
+        var savedLoan=writeLoan(user,input.loan(),oldLoan,today);
         paymentChanges.apply(user,input,previous,oldLoan,managed,oldManagementDay);
         bills.autoRegisterSavedZone(user);
         // 바뀐 월세 금액 · 납부일을 안 읽은 월세 알림에도 반영하고, 지워진 달(전세 전환 등)의 알림은 정리
         notifications.refreshRent(user);
         jdbc.update("UPDATE users SET housing_loan_draft=NULL WHERE id=?", user);
-        return response(user);
+        return response(user,savedLoan);
     }
 
     @Transactional
@@ -112,28 +113,26 @@ public class HomeInfoService {
             throw new ApiException(400,"현재 날짜가 계약 기간 밖이에요. 내 집 정보를 확인해 주세요.");
         }
         var oldLoan=loan(user);
-        settle(user);
-        writeLoan(user,plan,oldLoan,today);
+        settle(user,oldLoan);
+        var savedLoan=writeLoan(user,plan,oldLoan,today);
         var input=new HomeInfoInput("jeonse",0,0,previous.day(),false,home.fee(),0,
             previous.moveIn(),previous.end(),null,plan);
         int oldDay=oldLoan!=null && oldLoan.active()?oldLoan.paymentDay():15;
         paymentChanges.apply(user,input,previous,oldLoan,home.managementBill(),oldDay);
         bills.autoRegisterSavedZone(user);
         jdbc.update("UPDATE users SET housing_loan_draft=NULL WHERE id=?", user);
-        return response(user);
+        return response(user,savedLoan);
     }
 
     private record LoanHome(Long managementBill,long fee,String zone) {}
 
-    private void writeLoan(long user,HomeInfoInput.Loan plan,HomeInfoResponse.Loan existing,LocalDate today) {
+    private HomeInfoResponse.Loan writeLoan(long user,HomeInfoInput.Loan plan,HomeInfoResponse.Loan existing,LocalDate today) {
         if (plan==null) {
-            if (existing==null) return;
+            if (existing==null) return null;
             jdbc.update("UPDATE housing_loans SET is_active=0 WHERE user_id=?",user);
             jdbc.update("DELETE FROM loan_interest_charges WHERE loan_id=? AND paid_at IS NULL AND charge_date>?",
                 existing.id(),java.sql.Date.valueOf(today));
-            return;
-        }
-        if (existing==null) {
+        } else if (existing==null) {
             jdbc.update("INSERT INTO housing_loans(id,user_id,principal,annual_rate,payment_day,start_date,is_active) VALUES (?,?,?,?,?,?,1)",
                 UUID.randomUUID().toString(),user,plan.principal(),plan.rate(),plan.day(),plan.start().toString());
         } else {
@@ -141,7 +140,9 @@ public class HomeInfoService {
             jdbc.update("UPDATE housing_loans SET principal=?,annual_rate=?,payment_day=?,start_date=?,is_active=1 WHERE user_id=?",
                 plan.principal(),plan.rate(),plan.day(),start,user);
         }
-        settle(user);
+        var savedLoan=loan(user);
+        settle(user,savedLoan);
+        return savedLoan;
     }
 
     private HomeInfoResponse.Loan loan(long user) {
@@ -151,8 +152,7 @@ public class HomeInfoService {
                 rs.getBoolean("is_active")), user).stream().findFirst().orElse(null);
     }
 
-    private void settle(long user) {
-        var plan=loan(user);
+    private void settle(long user,HomeInfoResponse.Loan plan) {
         if (plan==null || !plan.active()) return;
         var homes=jdbc.query("""
             SELECT c.contract_kind,c.billing_time_zone,s.move_in_ym,s.contract_end_ym,c.payment_effective_from
@@ -183,13 +183,12 @@ public class HomeInfoService {
 
     private record InterestTerm(String kind,String zone,String from,String through,LocalDate effective) {}
 
-    private HomeInfoResponse response(long user) {
+    private HomeInfoResponse response(long user,HomeInfoResponse.Loan loan) {
         var responseSettings = settingsService.get(user);
         var contract = jdbc.query("SELECT * FROM home_contracts WHERE user_id=?", (rs, row) ->
             new HomeInfoResponse.Contract(rs.getString("contract_kind"), rs.getLong("deposit"),
                 rs.getBoolean("management_included"), rs.getLong("management_fee"), rs.getLong("contract_fee"),
                 rs.getString("management_bill_id")), user).stream().findFirst().orElse(null);
-        var loan = loan(user);
         String draft = jdbc.queryForObject("SELECT housing_loan_draft FROM users WHERE id=?", String.class, user);
         var loanDraft = draft == null ? null : json.readValue(draft, HomeInfoResponse.LoanDraft.class);
         var charges = jdbc.query("""

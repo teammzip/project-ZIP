@@ -7,6 +7,7 @@ export type Memo = {
   title: string
   ledgerContext?: string | null
   draft?: boolean
+  trashedAt?: number
   folderId?: string | null
   /** 글 메모 내용 (checklist 가 false 일 때) */
   body: string

@@ -23,8 +23,8 @@ export type HousingOnboardingInput = { action: 'skip' } | {
   action: 'save'
   address?: string
   birth?: string
-  salary?: Omit<SalaryInput, 'paymentDay'> & { paymentDay?: number }
-  salaryDocument?: ReviewedSalaryDocument
+  salary?: SalaryInput | { amount: number; incomePeriod: 'monthly' | 'annual'; paymentDay?: number }
+  salaryDocument?: ReviewedSalaryDocument & { autoRegister?: boolean }
   timeZone?: string
   home?: Pick<HomeInput, 'kind'> & Partial<Pick<HomeInput, 'deposit' | 'rent' | 'mgmtIncluded' | 'mgmtFee' | 'contractFee'>> & { loan?: SurveyLoanDraft }
 }

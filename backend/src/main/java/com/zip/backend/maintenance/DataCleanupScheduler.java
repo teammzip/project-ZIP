@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** 오래된 세션 · 이메일 인증 · 알림 정리 (서버 시작 2분 뒤, 그다음 6시간마다). 끄기: zip.cleanup.enabled=false (테스트) */
+/** 오래된 세션 · 이메일 인증 · 알림 · 휴지통 정리 (서버 시작 2분 뒤, 그다음 6시간마다). 끄기: zip.cleanup.enabled=false (테스트) */
 @Configuration
 @EnableScheduling
 @ConditionalOnProperty(name = "zip.cleanup.enabled", havingValue = "true", matchIfMissing = true)
@@ -33,7 +33,8 @@ public class DataCleanupScheduler {
         try {
             var result = service.cleanup(clock.instant());
             if (result.total() > 0) {
-                log.info("오래된 데이터 정리: 세션 {}건 · 이메일 인증 {}건 · 알림 {}건", result.sessions(), result.emailVerifications(), result.notifications());
+                log.info("오래된 데이터 정리: 세션 {}건 · 이메일 인증 {}건 · 알림 {}건 · 메모 {}건",
+                    result.sessions(), result.emailVerifications(), result.notifications(), result.trashedMemos());
             }
             return true;
         } catch (RuntimeException error) {

@@ -82,7 +82,7 @@ public class LedgerService {
             FROM %3$s r
             JOIN ledger_categories c ON c.id = r.category_id
             LEFT JOIN memos m ON m.user_id = r.user_id AND m.ledger_source = ?
-                             AND m.ledger_key = CONCAT(r.id, '')
+                             AND m.ledger_key = CONCAT(r.id, '') AND m.trashed_at IS NULL
             %4$s
             %7$s
             WHERE r.user_id = ? AND %1$s >= ? AND %1$s <= ?
@@ -183,6 +183,7 @@ public class LedgerService {
         if (salaryEdit) {
             if (!ledgerSalary) throw new ApiException(409, "월급 기록은 분류를 바꿀 수 없어요.");
             var previous = jdbc.queryForObject("SELECT income_date FROM incomes WHERE id=? AND user_id=?", java.sql.Date.class, id, user);
+            SalaryService.requireOpenMonth(previous.toLocalDate(), fields.today());
             if (!date.equals(previous.toLocalDate())) {
                 throw bad("월급 기록은 해당 월의 금액과 메모만 고칠 수 있어요.");
             }

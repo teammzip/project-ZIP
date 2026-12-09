@@ -123,7 +123,7 @@ function Sidebar(props: ProfileProps) {
 function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: () => void } & ProfileProps) {
   const user = useAuthStore((s) => s.user)
   const { badge: unread } = useNotis() // 알림 받기를 끄면 0 (빨간 점과 같은 기준)
-  const memoCount = useMemoStore((s) => s.memos.length)
+  const memoCount = useMemoStore((s) => s.memos.filter((memo) => memo.trashedAt == null).length)
   const [sheet, setSheet] = useState<'memo' | 'noti' | null>(null)
   const now = useToday()
   const name = user?.nickname ?? '자취생'
@@ -150,7 +150,7 @@ function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: (
           안녕하세요, <b>{name}</b>님
         </p>
       </div>
-      {/* 모바일: 메모 · 알림(누르면 홈의 메모 판 · 알림 판을 창으로) · ☰ 전체 메뉴. 프로필은 ☰ 메뉴의 계정 칸에서 */}
+      {/* 모바일: 메모 · 알림 목록을 창으로 열고, 프로필은 전체 메뉴의 계정 칸에서 엶 */}
       <div className={styles.mobIcons}>
         <button type="button" className={cx(styles.mobIcon, sheet === 'memo' && styles.mobOn)} onClick={() => setSheet('memo')} aria-haspopup="dialog" aria-label={`메모 ${memoCount}개 보기`} title="메모">
           <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -176,7 +176,7 @@ function Header({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: (
         <NavIcon name={menuOpen ? 'close' : 'menu'} size={20} />
       </button>
       <Modal open={sheet === 'memo'} onClose={() => setSheet(null)} title="메모" className={styles.quickSheet}>
-        <MemoWidget />
+        <MemoWidget layout="list" onNavigate={() => setSheet(null)} />
       </Modal>
       <Modal open={sheet === 'noti'} onClose={() => setSheet(null)} title="알림" className={styles.quickSheet}>
         <HomeNotiCard />

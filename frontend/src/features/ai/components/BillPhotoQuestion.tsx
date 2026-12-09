@@ -4,12 +4,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import type { RegisteredBill } from '@/features/documents/api'
+import { invalidateMonthlyBillLists } from '@/features/life/ledgerQueries'
 import { apiClient, getErrorMessage } from '@/lib/apiClient'
 import { shrinkPhoto } from '@/lib/shrinkPhoto'
 import { selectedMonth } from '@/features/life/monthlyPeriod'
 import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
 import { useLocalMonth } from '@/features/life/useLocalMonth'
-import { AI_REPLY_TIMEOUT, createConversation, type BillPhotoDecisionResponse, type BillPhotoResponse, type EntryPoint } from '../api'
+import { AI_REPLY_TIMEOUT, createConversation, type BillPhotoDecisionRequest, type BillPhotoDecisionResponse, type BillPhotoResponse, type EntryPoint } from '../api'
 import common from '@/styles/common.module.css'
 import styles from './AiChat.module.css'
 
@@ -30,7 +31,7 @@ export function BillPhotoQuestion({ entryPoint, getConversationId, onExchange }:
   const [photo, setPhoto] = useState<File | null>(null)
   const [question, setQuestion] = useState('이 고지서의 금액과 납부 기한을 읽어 주세요.')
   const [registrationMonth, setRegistrationMonth] = useState<string | null>(null)
-  const [draft, setDraft] = useState<{ id: string; conversation: string; answer: string } | null>(null)
+  const [draft, setDraft] = useState<{ id: string; conversation: string; answer: string; month: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const active = useRef(true)
@@ -64,7 +65,7 @@ export function BillPhotoQuestion({ entryPoint, getConversationId, onExchange }:
       const { data } = await apiClient.post<BillPhotoResponse>(`/ai/conversations/${id}/bill-photo`, body, { params: { month, timeZone }, timeout: AI_REPLY_TIMEOUT })
       if (!current()) return
       onExchange(text, data.reply.text, { conversationId: id, registered: false })
-      setDraft({ id: data.draftId, conversation: id, answer: data.reply.text })
+      setDraft({ id: data.draftId, conversation: id, answer: data.reply.text, month })
       setOpen(false)
     } catch (e) { if (current()) setError(getErrorMessage(e, '고지서를 읽지 못했어요. 다시 시도해 주세요.')) }
     finally { setBusy(false) }
@@ -75,17 +76,21 @@ export function BillPhotoQuestion({ entryPoint, getConversationId, onExchange }:
     const current = () => active.current && useAuthStore.getState().user?.id === owner.userId && useAuthStore.getState().sessionKey === owner.sessionKey
     setBusy(true); setError('')
     try {
+      const decision: BillPhotoDecisionRequest = { register }
       const { data } = await apiClient.post<BillPhotoDecisionResponse>(
-        '/ai/conversations/' + draft.conversation + '/bill-photo/' + draft.id + '/decision', { register })
+        '/ai/conversations/' + draft.conversation + '/bill-photo/' + draft.id + '/decision', decision)
       if (!current()) return
+      const bill = data.reply.card?.data.bill
+      const savedMonth = typeof bill?.month === 'string' ? bill.month : ''
       onExchange(register ? '가계부에 등록해 주세요.' : '등록하지 않을게요.', data.reply.text, {
-        conversationId: draft.conversation, registered: data.registered, bill: data.registered ? data.reply.card?.data.bill : undefined,
+        conversationId: draft.conversation, registered: data.registered,
+        bill: data.registered && typeof bill?.id === 'string' && savedMonth ? { id: bill.id, month: savedMonth } : undefined,
       })
       setDraft(null)
       setPhoto(null)
       if (data.registered) {
-        void client.invalidateQueries({ queryKey: ['monthly-bills'] })
-        void client.invalidateQueries({ queryKey: ['report-bill-options'] })
+        // Older decision replies can omit the month locked in when the photo was read.
+        void invalidateMonthlyBillLists(client, userId, sessionKey, savedMonth || draft.month)
       }
     } catch (e) {
       if (!current()) return

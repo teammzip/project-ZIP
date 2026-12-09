@@ -22,7 +22,7 @@ ZIP의 프론트엔드는 React·TypeScript·Vite로 구성됩니다. 실제 서
 
 ```mermaid
 flowchart TB
-    Browser["브라우저 · React 19 · TypeScript · Vite"]
+    Browser["브라우저 · React 19 · TypeScript · Vite<br/>React Router · TanStack Query"]
     HTTPS["동일 출처 HTTPS · 정적 화면 · API · OAuth 콜백"]
     Browser --> HTTPS
     HTTPS --> Backend
@@ -32,24 +32,40 @@ flowchart TB
         API["Spring MVC REST · Spring Security · JWT"]
         subgraph Modules["도메인 모듈"]
             direction LR
-            Auth["인증 · 회원"]
-            Home["내 집 · 계약 · 고정 지출"]
-            Ledger["가계부 · 메모"]
-            Calendar["일정 · 알림"]
-            Life["커뮤니티 · 지도 · 배출표"]
-            AI["AI · 문서 인식"]
+            Auth["인증 · 회원<br/>Spring Security · JWT · OAuth2"]
+            Home["내 집 · 계약 · 고정 지출<br/>JdbcTemplate · java.time · @Transactional"]
+            Ledger["가계부 · 메모<br/>TanStack Query · JdbcTemplate · Spring Data JPA"]
+            Calendar["일정 · 알림<br/>React · JdbcTemplate · Spring Scheduling"]
+            Life["커뮤니티 · 지도 · 배출표<br/>TanStack Query · Leaflet · 카카오 로컬 · MySQL"]
+            AI["AI · 문서 인식<br/>Gemini · OCR.space · ZXing"]
             Auth ~~~ Home ~~~ Ledger
             Calendar ~~~ Life ~~~ AI
         end
         API --> Modules
-        Modules ~~~ Jobs["계약 자동 등록 · 월세 알림 · 데이터 정리"]
+        Modules ~~~ Jobs["계약 자동 등록 · 월세 알림 · 데이터 정리<br/>Spring @Scheduled"]
     end
 
     Backend --> DB[("MySQL 8 · 공유 DB<br/>JdbcTemplate · 일부 JPA · Flyway")]
-    Backend --> Files[("업로드 디스크<br/>프로필 · 글 · 리뷰 사진")]
+    Backend --> Files[("업로드 디스크 · Java ImageIO<br/>프로필 · 글 · 리뷰 사진")]
     Backend --> ServerAPIs["서버 외부 연동<br/>Gemini · OCR.space · 카카오 로컬<br/>SMTP · Google/Naver/Kakao OAuth"]
     Browser --> BrowserAPIs["브라우저 직접 연동<br/>OpenStreetMap · Nominatim · Open-Meteo"]
 ```
+
+### 기능별 사용 기술
+
+2026-12-08 로컬 `backend`의 `ac8bd97` 기준으로 각 기술의 실제 사용 경로를 확인했습니다.
+
+| 작업 | 사용 기술과 역할 |
+| --- | --- |
+| 공통 화면과 API | React·TypeScript·Vite로 화면을 빌드하고 React Router로 경로를 관리합니다. TanStack Query는 서버 조회 결과를 캐싱하고, Spring MVC가 REST API를 제공합니다. [프론트 진입점](../../frontend/src/app/App.tsx) · [백엔드 빌드](../../backend/build.gradle) |
+| 인증·회원·이메일 | Spring Security가 JWT를 검증하고 BCrypt로 비밀번호를 해시합니다. Google·Naver·Kakao는 OAuth2, 이메일 인증은 Spring Mail·SMTP를 사용합니다. [인증](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) · [소셜 로그인](../../backend/src/main/java/com/zip/backend/auth/SocialOAuthConfiguration.java) · [메일](../../backend/src/main/java/com/zip/backend/auth/emailcheck/MailService.java) |
+| 내 집·계약·고정 지출 | JdbcTemplate으로 저장하고 Spring 트랜잭션으로 계약과 지출 변경을 묶습니다. `java.time`으로 계약월·납부일·시간대를 계산하며 자동 등록에는 Spring Scheduling을 사용합니다. [내 집](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [자동 등록](../../backend/src/main/java/com/zip/backend/bills/ContractExpenseScheduler.java) |
+| 가계부·메모 | TanStack Query로 월별 가계부를 캐싱하고 MySQL SQL로 수입을 집계합니다. 가계부·메모 저장에 JdbcTemplate을 쓰고 메모 폴더에 Spring Data JPA를 사용합니다. [가계부 캐시](../../frontend/src/features/life/ledgerQueries.ts) · [수입 집계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoFolderRepository.java) |
+| 일정·알림 | React 일정 화면과 JdbcTemplate 기반 일정·알림 저장을 연결합니다. Spring `@Scheduled`로 월세 알림 생성 조건을 확인합니다. [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [일정 저장](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [월세 알림](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java) |
+| 커뮤니티·동네 인증 | TanStack Query로 게시글 목록을 조회하고 JdbcTemplate으로 저장합니다. 브라우저 Geolocation으로 위치를 읽고 백엔드의 동네 인증 API에 전달합니다. [게시글 조회](../../frontend/src/features/community/useCommunity.ts) · [게시글 저장](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [위치 조회](../../frontend/src/features/life/locateRegion.ts) |
+| 지도·날씨·배출표 | Leaflet이 OpenStreetMap 타일을 그리며 카카오 로컬 API는 서버에서 장소를 검색합니다. Nominatim·Open-Meteo는 브라우저의 위치·날씨 조회에 사용하고, 배출표는 적재한 공공데이터를 MySQL에서 조회합니다. [지도](../../frontend/src/features/map/components/LeafletMap.tsx) · [카카오 로컬](../../backend/src/main/java/com/zip/backend/map/KakaoLocalClient.java) · [날씨](../../frontend/src/features/weather/api.ts) · [배출표](trash-schedules.md) |
+| AI·문서 인식 | Gemini는 대화와 고지서·수입 증빙 인식, OCR.space는 수기 신고서 인식에 사용합니다. ZXing은 고지서 QR을 읽습니다. [AI 요청](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [문서 인식](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [QR 판독](../../backend/src/main/java/com/zip/backend/bills/BillQrReader.java) |
+| 저장소·운영 감시·검증 | MySQL·Flyway로 데이터와 스키마를 관리하고 Java ImageIO로 사진을 처리해 업로드 디스크에 둡니다. Actuator·Micrometer가 상태와 지표를 제공하며, GitHub Actions에서 JUnit·H2, Testcontainers·MySQL, Playwright 등으로 검사합니다. [DB와 마이그레이션](database.md) · [사진 처리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java) · [운영 감시](../../backend/README.md#백엔드-운영-감시) · [CI](../../.github/workflows/test.yml) |
 
 ## API 데이터 계약과 DTO
 
@@ -111,7 +127,9 @@ flowchart TB
 
 프로필 편집·회원 주소 변경·소셜 첫 동의는 [회원 정보 수정 요청 DTO](#회원-정보-수정-요청-dto)에 적용했습니다.
 
-[게시글 공감·취소 응답 DTO](community-operations.md#게시글-공감-응답-dto)는 2026-12-08에 적용했습니다. 인기 검색어 기록 요청은 정규화 뒤 1~40자 검사, 실패 `400`, 성공·중복 `204`를 보존하는 소규모 후보입니다. [커뮤니티 요청](../../backend/src/main/java/com/zip/backend/community/CommunityController.java#L47) · [검색어 정규화](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L59)
+[게시글 공감·취소 응답 DTO](community-operations.md#게시글-공감-응답-dto)는 PR #209에 반영됐습니다. [인기 검색어 기록 요청·목록 응답 DTO](community-operations.md#인기-검색어-요청응답-dto)는 2026-12-08 로컬 작업 트리에 적용했습니다.
+
+PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 DTO](service-integrations.md#저장된-ai-메시지의-카드-응답-dto)를 적용했습니다. 카드별 필수·선택 필드를 OpenAPI와 프론트에 명시하고, 이전 기록의 생략 필드와 원래 JSON을 보존합니다. [메시지 응답](../../backend/src/main/java/com/zip/backend/ai/AiMessageResponse.java) · [저장 데이터 읽기](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L215) · [카드 복원](../../frontend/src/features/ai/api.ts#L16)
 
 가계부와 AI 사진 고지서의 [공통 저장 입력 DTO](fixed-expenses.md#사진-고지서의-공통-저장-입력)는 2026-12-07에 적용했습니다. 수입 문서 미리보기는 신규 인식과 기존 등록 결과를 `IncomeReadResult`의 두 응답 타입으로 구분합니다. [문서 DTO](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L34)
 
@@ -119,9 +137,16 @@ flowchart TB
 
 고정 지출의 월별 등록·수정과 [납부·해지 요청 DTO](fixed-expenses.md#납부해지-요청-dto), [관리자 요약 통계 응답 DTO](community-operations.md#관리자-요약-통계-응답-dto)를 적용했습니다.
 
-새 AI 대화 생성과 가계부 메모 초안 준비 응답은 문자열 `id` 한 개를 반환하며, 응답 DTO 추가의 우선순위가 낮습니다. AI 대화 생성의 HTTP 상태 코드와 대화 목록 필드 차이는 [OpenAPI 계약 검토](#dto와-별도로-검토할-최적화)를 참고합니다. [대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34) · [가계부 메모 초안 준비](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L37)
+새 AI 대화 생성과 가계부 메모 초안 준비는 문자열 `id` 한 개를 반환합니다. 회원 게시글 수와 이메일 인증·계정 찾기·비밀번호 재설정 확인·토큰 갱신 응답도 단일 필드이므로 같은 계약을 수정할 때 타입을 검토합니다. 최근 12개월 수입 합계는 월이 키인 자료 형태를 사용합니다. AI 대화 생성의 HTTP 상태 코드와 대화 목록 필드 차이는 [OpenAPI 계약 검토](#dto와-별도로-검토할-최적화)를 참고합니다. [대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34) · [가계부 메모 초안 준비](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L37) · [인증 프론트 계약](../../frontend/src/features/auth/types.ts)
 
 행정구역과 동네 관련 조회·인증은 [응답 DTO 적용 기록](community-operations.md#행정구역주변-동네동네-인증-응답-dto)을 참고합니다. DTO를 적용할 때는 JSON 필드명·자료형·금액 단위·필드 생략과 `null`·검증 오류 상태를 기존 HTTP 테스트로 비교합니다. 요청 `record`가 있는 API도 실제 계약과 대조합니다.
+
+2026-12-09 로컬 `backend`(`ac8bd97`)의 작업 트리에서 남은 후보를 확인했습니다.
+
+- **AI 고지서 등록·취소 요청**은 2026-12-09에 적용했습니다. 입력에서 JSON 불리언을 확인한 뒤 등록 또는 취소를 처리합니다. [등록·취소 요청 DTO](service-integrations.md#ai-고지서-등록취소-요청-dto)
+- **내가 쓴 장소 리뷰 응답.** 컨트롤러가 `PlaceReviewRepository.MyReview`를 직접 반환합니다. 지도 응답 DTO에 이 계약을 두면 DB·카카오 리뷰 조회 행을 변경할 때 공개 필드를 따로 관리할 수 있습니다. 문자열 장소 키, 빈 본문, 최신순 정렬을 유지합니다. 이미 여섯 필드가 타입으로 정해져 있어 독립 변경의 우선순위는 낮습니다. [내 리뷰 응답](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java#L17) · [두 리뷰 소스의 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java#L27)
+
+메모 폴더 목록과 등록·이름 변경은 `{ id, name }` 레코드 하나를 공유합니다. 새 AI 대화의 생성 응답 `{ id }`와 함께 관련 계약을 변경할 때 타입의 위치를 정리할 수 있습니다. [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L22) · [대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34)
 
 #### 회원 정보 수정 요청 DTO
 
@@ -171,14 +196,24 @@ flowchart TB
 - 일정 분류·프리셋 목록은 같은 회원의 필요한 항목만 읽고, 초기화된 회원은 잠금 없이 조회합니다. 기본 항목은 분류별로 한 번 묶고, 분류 등록은 INSERT의 생성 키와 저장값으로 응답합니다. [일정 분류·프리셋 조회 최적화](calendar-notifications.md#일정-분류프리셋-조회-최적화)
 - 고정 지출 기록 삭제에 [선택 월 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용했습니다. 금액·납부일 수정과 해지는 여러 달에 영향을 줄 수 있어 갱신 범위도 여러 달입니다. [서버 수정 전파와 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L213)
 - [기타 수입 목록에서 월급 동기화를 생략](ledger-memos.md#기타-수입-조회와-월급-동기화)했습니다. [고정 수입 목록과 수입 합계](ledger-memos.md#고정-수입-목록합계의-월급-동기화)는 수령일이 지난 월급이 비어 있을 때만 회원 잠금을 사용합니다.
-- [수입 문서 등록 결과와 기등록 파일 안내](fixed-expenses.md#고정-수입-문서-가져오기)는 거래 ID로 최신 고정 수입 한 건을 읽습니다. 결과 화면에 월별 목록을 내려받거나 월급 동기화를 실행할 필요가 없습니다. [수입 문서 등록 결과](../../frontend/src/features/documents/IncomeDocumentImport.tsx) · [단건 조회 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java)
-- 메모는 포커스 복귀나 갱신 때 [조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)로 목록이 같은지 확인해 본문·체크리스트 재전송을 줄입니다. 서버는 목록 전체를 읽고 JSON 해시를 만든 뒤 `304` 여부를 결정합니다. 메모가 많은 회원에서 DB 조회량과 해시 비용을 측정한 뒤, 변경을 빠짐없이 반영하는 목록 버전을 검토합니다. 홈 설정은 매번 조회하며, 공통 목록 엔진은 오래된 응답보다 진행 중에 끝난 저장·삭제를 우선합니다. [조건부 조회 구현](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L45)
+- [수입 문서 등록 결과와 기등록 파일 안내](fixed-expenses.md#고정-수입-문서-가져오기)는 거래 ID로 최신 고정 수입 한 건을 읽습니다. 결과 화면에 월별 목록을 내려받거나 월급 동기화를 실행할 필요가 없습니다. [실제 수령액 기록](fixed-expenses.md#매달-실제-수령액-기록)으로 설정한 회원은 고정 수입 화면에서도 이 결과를 확인합니다. [수입 문서 등록 결과](../../frontend/src/features/documents/IncomeDocumentImport.tsx) · [단건 조회 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java)
+- 메모의 [조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)는 회원별 변경 값을 읽고 `304`를 판단합니다. 변경이 없으면 본문·체크리스트 조회와 JSON 변환이 생략됩니다. 홈 설정과 폴더는 별도 API로 읽습니다.
 - 메모 자동 저장은 [변경 필드만 전송](ledger-memos.md#메모-자동-저장의-변경-필드)합니다. 전송량 비교는 본문 길이와 수정한 필드에 따라 요청 본문 크기를 확인합니다.
 - 수기 신고서 저장에 [선택 월 목록 갱신](ledger-memos.md#저장-후-해당-월만-갱신)을 적용했습니다. 고지서 삭제가 같은 목록 갱신 조건을 사용합니다. [삭제 후 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)
 - 고정 수입의 [월급 미반영 안내](fixed-expenses.md#미반영-안내의-추가-조회-줄이기)는 이전 달의 주기 조회를 줄이고 서버에서 거래와 삭제 이력을 한 SQL 문으로 판정합니다.
-- 내 집 정보 GET은 같은 트랜잭션에서 이자 정산과 응답 조립이 각각 대출 설정을 읽습니다. 조회 경로에 한해서 같은 대출 값을 공유할 수 있습니다. 정산 뒤 생성된 이자, 비활성 대출, 대출을 변경한 뒤의 응답을 검증합니다. [내 집 정보 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L40) · [대출과 정산](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L147)
-- AI에서 대화를 열면 저장된 메시지 배열 전체를 시간순으로 읽습니다. 긴 대화가 많은 경우 최근 메시지를 먼저 보여 주고 ID 커서로 이전 메시지를 추가하는 후보입니다. 답변 생성에 쓰는 최근 문맥 조회와는 별도입니다. [대화 메시지 조회](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java#L77)
+- [공지 목록의 SQL 조회](community-operations.md#공지-응답-dto)에서 본문을 제외했습니다. [공지 목록 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java#L29)
+- 인기 검색어와 오타 교정 후보에 [공개 글 존재 확인](community-operations.md#인기-검색어-후보의-공개-글-확인)을 적용했습니다.
+- 내 집 정보의 [대출 설정 조회](home-info.md#대출-설정-조회와-정산)를 2회에서 1회로 줄였습니다. 저장에서도 변경 전·후의 대출 설정을 각각 재사용합니다.
+- AI 화면과 홈 AI 창은 최근 메시지 한 페이지를 요청합니다. AI 화면에서는 메시지 ID를 기준으로 이전 페이지를 열 수 있습니다. [대화 메시지 나눠 읽기](service-integrations.md#대화-메시지-나눠-읽기)
 - OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 2026-12-07 재확인 결과 댓글 스키마에 서버가 보내는 `reported`·`parentId`가 빠져 있고, 최상위 댓글의 `parentId`는 `null`입니다. AI 대화 목록 스키마에는 `entryPoint`와 `title`·`topic`의 `null` 허용이 빠져 있고, 대화 생성 상태는 문서가 `200`, 서버가 `201`입니다. 일정 조회는 브라우저 호출에 맞춰 문서를 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [댓글 OpenAPI](../../backend/openapi.yaml#L3110) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L38) · [AI 대화 OpenAPI](../../backend/openapi.yaml#L1342) · [AI 대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34)
+
+#### 2026-12-09 후속 조회·캐시 후보
+
+1. **사진 고지서 등록 후 저장 월만 갱신.** 2026-12-09 가계부와 AI의 사진 등록에 적용했습니다. [저장 월의 고정 지출·신고서 목록 갱신](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)
+2. **일정 목록의 전체 재전송 줄이기.** 2026-12-09 [일정 목록의 조건부 조회](calendar-notifications.md#일정-목록의-조건부-조회)를 적용했습니다. 기간별 로딩으로 확장할 때는 반복 기념일과 전체 일정 검색·집계를 다루고, 응답에서 빠진 일정과 삭제된 일정을 구분해야 합니다. [목록 병합](../../frontend/src/lib/listSync.ts#L303)
+3. **지도 저장 리스트 일반 조회에서 회원 잠금 줄이기.** 현재 목록 조회마다 회원 행을 잠그고 기본 리스트 생성과 리스트에 없는 즐겨찾기 배정을 확인합니다. 일반 읽기와 보정이 필요한 경로를 분리하면 이미 정리된 회원의 조회에서 잠금을 피할 수 있습니다. 두 기기의 최초 조회, 장소 저장·해제, 리스트 삭제가 겹칠 때 저장 결과와 소유권을 확인해야 합니다. [저장 리스트 조회와 수정](../../backend/src/main/java/com/zip/backend/map/MapService.java#L260)
+
+인기 검색어는 캐시를 새로 채울 때 후보별 `EXISTS`가 최대 30번 실행될 수 있습니다. 5분 캐시와 8개를 찾으면 끝나는 조건을 포함해 현재 쿼리 횟수와 실행 시간을 기록한 뒤, 같은 공개 글 판정과 순위를 보존하는 일괄 처리와 비교합니다. [인기 검색어 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L81)
 
 ## 화면에서 호출하지 않는 API
 
@@ -336,6 +371,8 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 확인: 프론트 단위 311(새 `ledger-summary.test.mjs` 9개 포함) · 타입 검사 · oxlint(기존 경고 1) · 빌드 · Playwright, 모의 모드 Chromium 1440px · 390px 캡처(수입 · 고정 지출 · 기타 지출, 390px 가로 넘침 0px · 아래 기록 창 · 저장 알림 · 월 이동 후 탭 이동 시 `?month=` 유지). 서버 모드 화면은 단위 테스트와 Playwright(고지서 가져오기 후 `조회 월` 이동)로만 확인했습니다. [단위 검사](../../frontend/tests/ledger-summary.test.mjs) · [가계부 화면 검사](../../frontend/tests/ledger.test.mjs) · [고정 지출 화면 검사](../../frontend/tests/monthly-bills-view.test.mjs)
 
 2026-12-06 사용자 요청으로 **모바일 머리**를 다시 정리했습니다. 첫 줄은 [☰ 전체 메뉴 | 가운데 로고 | 메모 · 알림] 3칸 격자(양옆 `1fr`)라 로고가 화면 정가운데에 오고, ☰ 메뉴 패널도 왼쪽에서 열립니다. 메모 · 알림 단추는 홈의 메모 판 · 알림 판(`MemoWidget` · `HomeNotiCard`)을 창으로 열고(메모 수 파란 배지 · 안 읽은 알림 빨간 배지), 모바일 홈의 "N월 현황" 옆 동그라미는 숨깁니다. 프로필 사진 단추는 머리에서 빼고 ☰ 메뉴 아래 계정 칸(사진 · 이름)을 누르면 프로필 메뉴가 열립니다. 둘째 줄 날짜 · 인사와 마이페이지 제목 · 탭 사이 간격을 넓혔고, AI 화면(`/ai`)은 인사 줄을 숨겨 대화 칸 높이 계산(머리 64px + 하단 메뉴 + 32px)이 맞도록 해 입력줄이 하단 메뉴 위로 26px 솟은 홈 단추에 가리지 않습니다. 커뮤니티 동네 범위 단추는 좁은 화면에서 제목 아래 한 줄을 꽉 채운 토글(14px, 위아래 10px)이고, PC는 제목 오른쪽 그대로 조금 키웠습니다. PC 화면은 그대로입니다. [앱 머리](../../frontend/src/components/layout/AppLayout.tsx) · [AI 채팅 높이](../../frontend/src/features/ai/components/AiChat.module.css) · [커뮤니티 머리](../../frontend/src/features/community/components/Community.module.css) 확인: 모의 모드 Chromium 360 · 390 · 420 · 1280px 캡처.
+
+2026-12-08부터 모바일 상단 메모 버튼은 [모바일 홈 메모 목록](ledger-memos.md#모바일-홈-메모-목록)을 엽니다. 홈의 **이번 주 일정** 카드는 [주간 일정](calendar-notifications.md#홈에서-이번-주-일정-열기)으로 연결됩니다.
 
 ## 화면 접근과 공통 모달
 

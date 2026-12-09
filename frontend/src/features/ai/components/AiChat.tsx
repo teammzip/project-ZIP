@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui'
 import { loadMonthlyBudget } from '@/features/life'
+import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
 import { SelectedTopicChip, SuggestedTopicChip, TopicPicker } from './TopicPicker'
-import { askAi, createConversation, recordExchange } from '../api'
+import { askAi, createConversation, loadConversation, recordExchange, type ConversationPage } from '../api'
 import type { ChatMsg, SavedSpendCard } from '../store'
 import { BUDGET_LOAD_ERROR, SUMMARY_ASK, chatMessageText, getTopicSuggestion, keywordReply, topicById, usesAiReply, type Topic, type TopicAction, type TopicSuggestion } from '../topics'
 import { budgetSummaryText } from '../budgetSummary'
@@ -27,7 +28,7 @@ type Props = {
   name: string
   className?: string
   /** AI 화면 왼쪽 목록에서 고른 대화: 그 말풍선을 보여 주고 같은 대화방에 이어서 물음 */
-  initial?: { id: string; msgs: ChatMsg[] }
+  initial?: { id: string } & ConversationPage
   initialReport?: RegisteredBill
   incomeOpen: boolean
   startIncomeDocument: boolean
@@ -42,7 +43,8 @@ const expensePath = (bill?: RegisteredBill) =>
   bill ? `/my/budget/expense?month=${encodeURIComponent(bill.month)}` : '/my/budget/expense'
 
 /** 서버에 저장된 말풍선 → 이 화면 말풍선 (지출 요약은 카드로, 고정 지출 등록은 바로 가기 버튼으로) */
-const fromSaved = (m: ChatMsg): Msg => ({
+const fromSaved = (m: ChatMsg & { id: string }): Msg => ({
+  id: m.id,
   role: m.role,
   text: m.card ? '' : m.text,
   budget: m.card,
@@ -59,6 +61,7 @@ type PhotoAttachment = { file: File; url: string }
 type AiRequest = { id: string | null; text: string; topic?: string; photo?: File }
 
 type Msg = {
+  id?: string
   role: 'user' | 'bot'
   text: string
   photo?: string
@@ -82,6 +85,11 @@ export function AiChat({ region, name, className, initial, initialReport, income
   const ctx = { region, name, hasPhoto: false }
 
   const [msgs, setMsgs] = useState<Msg[]>(() => initial?.msgs.map(fromSaved) ?? [])
+  const [olderMsgs, setOlderMsgs] = useState<Msg[]>([])
+  const [nextBeforeId, setNextBeforeId] = useState(initial?.nextBeforeId ?? null)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState('')
+  const olderRequest = useRef<AbortController | null>(null)
   const quotaRequest = msgs.at(-1)?.quotaRequest
   // 다른 화면에서 ?topic=trash&fill=치킨뼈 로 들어오면 그 분야를 바로 펼침
   const [guideSource, setGuideSource] = useState<'topic' | 'quota' | null>(() => params.get('topic') === 'guide' ? 'topic' : null)
@@ -92,8 +100,10 @@ export function AiChat({ region, name, className, initial, initialReport, income
   const nearbySelected = topic?.id === 'nearby'
   const [pending, setPending] = useState(false)
   const [plus, setPlus] = useState(false)
-  const [copied, setCopied] = useState(-1)
-  const endRef = useRef<HTMLDivElement>(null)
+  const [copied, setCopied] = useState<string>()
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const firstMessage = useRef<HTMLDivElement>(null)
+  const scrollAnchor = useRef<{ node: HTMLDivElement; top: number } | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const topicTrigger = useRef<HTMLButtonElement>(null)
   const incomeRecordButton = useRef<HTMLButtonElement>(null)
@@ -108,6 +118,7 @@ export function AiChat({ region, name, className, initial, initialReport, income
     const urls = photoUrls.current
     return () => {
       alive.current = false
+      olderRequest.current?.abort()
       for (const url of urls) URL.revokeObjectURL(url)
       urls.clear()
     }
@@ -134,9 +145,38 @@ export function AiChat({ region, name, className, initial, initialReport, income
     }
   }, [params, setParams])
 
-  useEffect(() => {
-    if (!guideOpen) endRef.current?.scrollIntoView({ block: 'end' })
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current
+    if (!guideOpen && scroll) scroll.scrollTop = scroll.scrollHeight
   }, [msgs, pending, guideOpen, incomeOpen, startIncomeDocument])
+
+  useLayoutEffect(() => {
+    const anchor = scrollAnchor.current
+    scrollAnchor.current = null
+    if (anchor && scrollRef.current) scrollRef.current.scrollTop += anchor.node.getBoundingClientRect().top - anchor.top
+  }, [olderMsgs])
+
+  const loadOlder = async () => {
+    const id = conversation.current
+    if (!id || !nextBeforeId || olderRequest.current) return
+    const request = new AbortController()
+    olderRequest.current = request
+    setHistoryLoading(true)
+    setHistoryError('')
+    try {
+      const page = await loadConversation(id, nextBeforeId, request.signal)
+      if (request.signal.aborted) return
+      const node = firstMessage.current
+      if (node) scrollAnchor.current = { node, top: node.getBoundingClientRect().top }
+      setOlderMsgs((previous) => [...page.msgs.map(fromSaved), ...previous])
+      setNextBeforeId(page.nextBeforeId)
+    } catch (error) {
+      if (!request.signal.aborted) setHistoryError(`이전 메시지를 불러오지 못했어요. ${getErrorMessage(error)}`)
+    } finally {
+      olderRequest.current = null
+      if (!request.signal.aborted) setHistoryLoading(false)
+    }
+  }
 
   const openIncome = () => {
     setPlus(false)
@@ -283,13 +323,13 @@ export function AiChat({ region, name, className, initial, initialReport, income
     })()
   }
 
-  const runAction = (a: TopicAction, text: string, i: number) => {
+  const runAction = (a: TopicAction, text: string, key: string) => {
     if (a.kind === 'link') return navigate(a.to)
     // 문자 복사: 첫 문단(안내)과 마지막 문단(※ 메모)을 빼고 본문만
     const body = text.split('\n\n').slice(1, -1).join('\n\n')
     navigator.clipboard.writeText(body).then(
-      () => setCopied(i),
-      () => setCopied(-1),
+      () => setCopied(key),
+      () => setCopied(undefined),
     )
   }
 
@@ -304,7 +344,15 @@ export function AiChat({ region, name, className, initial, initialReport, income
     <div className={cx(styles.chat, className)}>
       {guideOpen && <UsageGuide onBack={closeGuide} onNavigate={closeGuide} />}
       <div className={guideStyles.conversation} hidden={guideOpen}>
-        <div className={styles.scroll} role="log" aria-label="AI 대화">
+        <div ref={scrollRef} className={styles.scroll} role="log" aria-label="AI 대화">
+          {nextBeforeId && (
+            <div className={styles.history}>
+              <Button variant="line" disabled={historyLoading} onClick={() => void loadOlder()}>
+                {historyLoading ? '이전 메시지 불러오는 중…' : '이전 메시지 불러오기'}
+              </Button>
+              {historyError && <p role="alert">{historyError}</p>}
+            </div>
+          )}
           {!msgs.length && !initialReport && !incomeOpen && (
             <div className={styles.empty}>
               <b>무엇을 도와드릴까요?</b>
@@ -314,20 +362,23 @@ export function AiChat({ region, name, className, initial, initialReport, income
           {initialReport && <div className={cx(styles.msg, styles.bot, styles.detailMessage)}>
             <BillReportFollowUp bill={initialReport} initialMode="editing" />
           </div>}
-          {msgs.map((m, i) => (
-            <div key={i} className={cx(styles.msg, m.role === 'user' ? styles.user : styles.bot, (m.budget || m.nearbyKeyword || m.reportBill) && styles.detailMessage)}>
-              {m.photo && <img src={m.photo} alt="첨부한 사진" className={styles.sentPhoto} />}
-              {m.nearbyKeyword ? <NearbySearch keyword={m.nearbyKeyword} /> : m.text && <p>{m.text}</p>}
-              {m.budget && <BudgetSummaryCard card={m.budget} onGo={() => navigate('/my/budget')} />}
-              {m.suggestion && <SuggestedTopicChip suggestion={m.suggestion} disabled={pending} onPick={pickTopic} />}
-              {m.action && (
-                <button type="button" className={styles.actionBtn} onClick={() => runAction(m.action!, m.text, i)}>
-                  {copied === i ? '복사됐어요' : m.action.label}
-                </button>
-              )}
-              {m.reportBill && <BillReportFollowUp bill={m.reportBill} initialMode={m.askReport ? 'ask' : 'closed'} />}
-            </div>
-          ))}
+          {[...olderMsgs, ...msgs].map((m, i) => {
+            const key = m.id ?? `local-${i - olderMsgs.length}`
+            return (
+              <div key={key} ref={i === 0 ? firstMessage : undefined} className={cx(styles.msg, m.role === 'user' ? styles.user : styles.bot, (m.budget || m.nearbyKeyword || m.reportBill) && styles.detailMessage)}>
+                {m.photo && <img src={m.photo} alt="첨부한 사진" className={styles.sentPhoto} />}
+                {m.nearbyKeyword ? <NearbySearch keyword={m.nearbyKeyword} /> : m.text && <p>{m.text}</p>}
+                {m.budget && <BudgetSummaryCard card={m.budget} onGo={() => navigate('/my/budget')} />}
+                {m.suggestion && <SuggestedTopicChip suggestion={m.suggestion} disabled={pending} onPick={pickTopic} />}
+                {m.action && (
+                  <button type="button" className={styles.actionBtn} onClick={() => runAction(m.action!, m.text, key)}>
+                    {copied === key ? '복사됐어요' : m.action.label}
+                  </button>
+                )}
+                {m.reportBill && <BillReportFollowUp bill={m.reportBill} initialMode={m.askReport ? 'ask' : 'closed'} />}
+              </div>
+            )
+          })}
           {quotaRequest && (
             <div className={styles.quotaMenu} role="group" aria-label="AI 사용량 소진 시 선택할 수 있는 기능">
               <button ref={quotaGuideTrigger} type="button" onClick={() => { setGuideSource('quota'); setPlus(false) }}>사용 방법</button>
@@ -350,7 +401,6 @@ export function AiChat({ region, name, className, initial, initialReport, income
             </>}
             <div><Button variant="ghost" onClick={closeIncome}>수입 기록 닫기</Button></div>
           </div>}
-          <div ref={endRef} />
         </div>
 
         <TopicPicker activeId={topic?.id} suggestPhoto={!!photo} triggerRef={topicTrigger} onPick={pickTopic} onIncome={openIncome} />

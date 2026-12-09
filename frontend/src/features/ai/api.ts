@@ -13,13 +13,29 @@ export const AI_REPLY_TIMEOUT = 45_000
 export type EntryPoint = 'HOME_MODAL' | 'AI_PAGE'
 export type AiAnswer = { text: string; kind: 'reply' | 'gemini-quota' | 'unavailable' }
 
+type SavedSpendData = Pick<SpendCard, 'month' | 'total'> & Partial<Omit<SpendCard, 'month' | 'total'>>
+type SavedBillReference = Pick<RegisteredBill, 'id'> & Partial<Pick<RegisteredBill, 'month'>>
+type RegisteredBillCard = { type: 'LINK'; data: { to: '/my/budget/expense'; bill: SavedBillReference } }
+type JsonValue = null | string | number | boolean | JsonValue[] | { [key: string]: JsonValue }
+type SavedCard =
+  | { type: 'SPEND_SUMMARY'; data: SavedSpendData }
+  | { type: 'LINK'; data: { to: '/ai' } & TopicSuggestion }
+  | { type: 'LINK'; data: { to: '/map'; nearbyKeyword: string } }
+  | { type: 'LINK'; data: { to: string; label?: string } }
+  | RegisteredBillCard
+  | { type: string; data: JsonValue } // Older stored cards may have other fields or shapes.
+
 type ServerMessage = {
   id: string
   role: 'USER' | 'ASSISTANT'
   text: string
   createdAt: string
-  card?: { type: string; data: unknown }
+  card?: SavedCard
 }
+
+type ServerMessagePage = { messages: ServerMessage[]; nextBeforeId: string | null }
+type SavedMessage = ChatMsg & { id: string }
+export type ConversationPage = { msgs: SavedMessage[]; nextBeforeId: string | null }
 
 export type BillPhotoResponse = {
   draftId: string
@@ -27,11 +43,11 @@ export type BillPhotoResponse = {
   reply: ServerMessage
 }
 
+export type BillPhotoDecisionRequest = { register: boolean }
+
 export type BillPhotoDecisionResponse = {
   registered: boolean
-  reply: Omit<ServerMessage, 'card'> & {
-    card?: { type: 'LINK'; data: { to: '/my/budget/expense'; bill: RegisteredBill } }
-  }
+  reply: Omit<ServerMessage, 'card'> & { card?: RegisteredBillCard }
 }
 
 type ExchangeCard =
@@ -49,9 +65,14 @@ function isSpendRow(value: unknown): value is [string, number] {
   return Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && isAmount(value[1])
 }
 
-function readSpendCard(data: unknown): SavedSpendCard | undefined {
-  if (typeof data !== 'object' || data === null) return
-  const { month, total, fixed, income, prevTotal, rows = [], top = null } = data as Partial<Record<keyof SpendCard, unknown>>
+function cardObject(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>
+}
+
+function readSpendCard(value: unknown): SavedSpendCard | undefined {
+  const data = cardObject(value)
+  if (!data) return
+  const { month, total, fixed, income, prevTotal, rows = [], top = null } = data
   if (!isAmount(month) || month < 1 || month > 12 || !isAmount(total)) return
   if (!Array.isArray(rows) || !rows.every(isSpendRow)) return
   return {
@@ -62,13 +83,12 @@ function readSpendCard(data: unknown): SavedSpendCard | undefined {
   }
 }
 
-const toMsg = (m: ServerMessage): ChatMsg => {
-  const link = m.card?.type === 'LINK' ? m.card.data as {
-    to?: string; topicId?: unknown; keyword?: unknown; nearbyKeyword?: unknown; bill?: { id?: unknown; month?: unknown }
-  } | null : null
-  const bill = link?.to === '/my/budget/expense' ? link.bill : undefined
+const toMsg = (m: ServerMessage): SavedMessage => {
+  const link = m.card?.type === 'LINK' ? cardObject(m.card.data) : undefined
+  const bill = link?.to === '/my/budget/expense' ? cardObject(link.bill) : undefined
   const card = m.card?.type === 'SPEND_SUMMARY' ? readSpendCard(m.card.data) : undefined
   return {
+    id: m.id,
     role: m.role === 'USER' ? 'user' : 'bot',
     text: m.text,
     ...(card ? { card } : {}),
@@ -94,15 +114,15 @@ export async function createConversation(entryPoint: EntryPoint, topic?: string)
   }
 }
 
-/** 가장 최근 대화방과 그 말풍선 (없으면 null) */
+/** 가장 최근 대화방과 최근 말풍선 한 페이지 (없으면 null) */
 export async function loadLatestConversation(entryPoint: EntryPoint): Promise<{ id: string; msgs: ChatMsg[] } | null> {
   if (isMockApi) return null
   try {
     const list = await apiClient.get<Array<{ id: string }>>('/ai/conversations', { params: { entryPoint } })
     const latest = list.data[0]
     if (!latest) return null
-    const messages = await apiClient.get<ServerMessage[]>(`/ai/conversations/${latest.id}/messages`)
-    return { id: latest.id, msgs: messages.data.map(toMsg) }
+    const { msgs } = await loadConversation(latest.id)
+    return { id: latest.id, msgs }
   } catch {
     return null
   }
@@ -164,11 +184,14 @@ export async function listConversations(): Promise<ConversationSummary[]> {
   return (await apiClient.get<ConversationSummary[]>('/ai/conversations')).data
 }
 
-/** 목록에서 고른 대화의 말풍선 (GET /api/ai/conversations/{id}/messages). 실패하면 오류를 던져 화면이 안내해요 */
-export async function loadConversation(id: string): Promise<ChatMsg[]> {
-  if (isMockApi) return []
-  const { data } = await apiClient.get<ServerMessage[]>(`/ai/conversations/${encodeURIComponent(id)}/messages`)
-  return data.map(toMsg)
+/** 생략하면 최근 메시지, 기준 ID가 있으면 그보다 오래된 메시지 한 페이지를 반환합니다. */
+export async function loadConversation(id: string, beforeId?: string, signal?: AbortSignal): Promise<ConversationPage> {
+  if (isMockApi) return { msgs: [], nextBeforeId: null }
+  const { data } = await apiClient.get<ServerMessagePage>(`/ai/conversations/${encodeURIComponent(id)}/messages/page`, {
+    params: { beforeId },
+    signal,
+  })
+  return { msgs: data.messages.map(toMsg), nextBeforeId: data.nextBeforeId }
 }
 
 /** 대화 한 건 삭제 (DELETE /api/ai/conversations/{id}). 실패하면 오류를 그대로 던져서 화면이 안내해요 */

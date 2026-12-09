@@ -147,12 +147,25 @@ public class CommunityRepository {
     }
 
     List<PostRow> searchPosts(long viewerId, List<Long> regions, String category, String keyword, PostSort sort, int limit, int offset) {
-        var terms = keyword == null ? List.<SearchTerm>of() : SEARCH_WHITESPACE.splitAsStream(keyword)
-            .filter(term -> !term.isEmpty()).distinct()
-            .map(term -> new SearchTerm(Sql.likeContains(term), COMPACT_KOREAN_TERM.matcher(term).matches())).toList();
+        var terms = searchTerms(keyword);
         var phrase = keyword == null ? null : Sql.likeContains(keyword);
         boolean compactSingleQuery = keyword != null && COMPACT_KOREAN_TERM.matcher(keyword).matches();
         return posts(viewerId, regions, category, terms, phrase, compactSingleQuery, sort, limit, offset);
+    }
+
+    boolean hasVisiblePost(List<Long> regions, String category, String keyword) {
+        var sql = new StringBuilder("SELECT EXISTS (SELECT 1 FROM posts p");
+        var args = new ArrayList<Object>();
+        appendPostFilters(sql, args, regions, category, searchTerms(keyword));
+        sql.append(")");
+        return Boolean.TRUE.equals(jdbc.queryForObject(sql.toString(), Boolean.class, args.toArray()));
+    }
+
+    private static List<SearchTerm> searchTerms(String keyword) {
+        if (keyword == null) return List.of();
+        return SEARCH_WHITESPACE.splitAsStream(keyword)
+            .filter(term -> !term.isEmpty()).distinct()
+            .map(term -> new SearchTerm(Sql.likeContains(term), COMPACT_KOREAN_TERM.matcher(term).matches())).toList();
     }
 
     /** 제목 또는 (표시 줄을 뺀) 본문 LIKE 조건을 붙이고 물음표 값을 순서대로 넣어요 */
@@ -163,11 +176,8 @@ public class CommunityRepository {
         args.add(pattern);
     }
 
-    /** regions 가 null 이면 전체 동네. limit+1 개를 읽어 다음 쪽이 있는지 판단은 부르는 쪽에서. */
-    private List<PostRow> posts(long viewerId, List<Long> regions, String category, List<SearchTerm> terms, String phrase, boolean compactSingleQuery,
-        PostSort sort, int limit, int offset) {
-        var sql = new StringBuilder(POST_SQL).append(" WHERE p.status = 'VISIBLE'");
-        var args = new ArrayList<Object>(List.of(viewerId, viewerId));
+    private static void appendPostFilters(StringBuilder sql, List<Object> args, List<Long> regions, String category, List<SearchTerm> terms) {
+        sql.append(" WHERE p.status = 'VISIBLE'");
         if (regions != null) {
             sql.append(" AND p.region_id IN (").append(Sql.marks(regions)).append(")");
             args.addAll(regions);
@@ -183,6 +193,14 @@ public class CommunityRepository {
             appendMatch(sql, args, true, term.ignoreSpaces(), term.pattern());
             sql.append(")");
         }
+    }
+
+    /** regions 가 null 이면 전체 동네. limit+1 개를 읽어 다음 쪽이 있는지 판단은 부르는 쪽에서. */
+    private List<PostRow> posts(long viewerId, List<Long> regions, String category, List<SearchTerm> terms, String phrase, boolean compactSingleQuery,
+        PostSort sort, int limit, int offset) {
+        var sql = new StringBuilder(POST_SQL);
+        var args = new ArrayList<Object>(List.of(viewerId, viewerId));
+        appendPostFilters(sql, args, regions, category, terms);
         sql.append(" ORDER BY ");
         switch (sort) {
             case VIEWS -> sql.append("p.view_count DESC, ");

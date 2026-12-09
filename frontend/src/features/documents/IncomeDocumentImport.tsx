@@ -36,8 +36,8 @@ function IncomeDocumentImport({ timeZone, startOpen = false }: Props) {
 
 export type ReviewedSalaryDocument = { draftId: string; amount: number; receivedDate: string }
 
-export function SalaryDocumentButton({ timeZone, onReviewed, onRegistered, disabled }: {
-  timeZone: string; onReviewed?: (document: ReviewedSalaryDocument) => void; onRegistered?: () => void; disabled?: boolean
+export function SalaryDocumentButton({ timeZone, autoRegister, onReviewed, onRegistered, disabled, beforeRegister }: {
+  timeZone: string; autoRegister?: boolean; onReviewed?: (document: ReviewedSalaryDocument) => void; onRegistered?: (record: RegisteredIncome) => void; disabled?: boolean; beforeRegister?: () => Promise<void>
 }) {
   const [open, setOpen] = useState(false)
   const [saved, setSaved] = useState<RegisteredIncome | null>(null)
@@ -45,8 +45,8 @@ export function SalaryDocumentButton({ timeZone, onReviewed, onRegistered, disab
     <div><Button variant="line" disabled={disabled} onClick={() => { setSaved(null); setOpen(true) }}>수입 문서 가져오기</Button></div>
     {saved && <IncomeDocumentReceipt record={saved} />}
     <Modal open={open} onClose={() => setOpen(false)} title="월급 문서 가져오기">
-      <IncomeDocumentReview salaryOnly timeZone={timeZone} onClose={() => setOpen(false)}
-        onSaved={(record) => { setOpen(false); setSaved(record); onRegistered?.() }}
+      <IncomeDocumentReview salaryOnly timeZone={timeZone} autoRegister={autoRegister} beforeRegister={beforeRegister} onClose={() => setOpen(false)}
+        onSaved={(record) => { setOpen(false); setSaved(record); onRegistered?.(record) }}
         onReviewed={onReviewed ? (document) => { onReviewed(document); setOpen(false) } : undefined} />
     </Modal>
   </div>
@@ -78,9 +78,10 @@ function IncomeDocumentReceipt({ record, existing }: { record: RegisteredIncome;
   </section>
 }
 
-function IncomeDocumentReview({ timeZone, onClose, onSaved, salaryOnly, onReviewed }: {
+function IncomeDocumentReview({ timeZone, onClose, onSaved, salaryOnly, autoRegister, onReviewed, beforeRegister }: {
   timeZone?: string; onClose: () => void; onSaved: (result: RegisteredIncome) => void
-  salaryOnly?: boolean; onReviewed?: (document: ReviewedSalaryDocument) => void
+  salaryOnly?: boolean; autoRegister?: boolean; onReviewed?: (document: ReviewedSalaryDocument) => void
+  beforeRegister?: () => Promise<void>
 }) {
   const owner = useAuthStore((state) => state.user?.id)
   const client = useQueryClient()
@@ -118,6 +119,8 @@ function IncomeDocumentReview({ timeZone, onClose, onSaved, salaryOnly, onReview
           onReviewed(document)
           return
         }
+        await beforeRegister?.()
+        if (useAuthStore.getState().sessionKey !== session) return
         const result = await registerIncomeDocument(document.draftId, { cat: selected, amount: document.amount, receivedDate: document.receivedDate })
         if (useAuthStore.getState().sessionKey !== session) return
         void invalidateIncomeDocumentReceipt(client, owner, session, result.id)
@@ -173,7 +176,7 @@ function IncomeDocumentReview({ timeZone, onClose, onSaved, salaryOnly, onReview
         onChange={(event) => setAmount(event.target.value)} /></label>
       <label>실제 수령일<input required type="date" max={lastDate} value={date} disabled={busy}
         onChange={(event) => setDate(event.target.value)} /></label>
-      {(salaryOnly || selected === salaryLabel) && <p className={common.note}>해당 월의 기존 월급은 확인한 금액과 수령일로 갱신해요. 최신 월급 문서는 마이페이지 월 수입에도 반영돼요.</p>}
+      {(salaryOnly || selected === salaryLabel) && <p className={common.note}>해당 월의 기존 월급은 확인한 금액과 수령일로 갱신해요.{autoRegister === false ? ' 실제 수령 월에만 반영돼요.' : ' 월급 자동 등록을 사용하면 최신 문서가 월 수입 설정에도 반영돼요.'}</p>}
       <Button type="submit" disabled={!canRegister}>{busy ? '등록 중' : onReviewed ? '설문에 사용' : salaryOnly ? '월급 문서 등록' : '고정 수입에 등록'}</Button>
     </> : <>
       <p className={common.note}>급여명세서 등 수입 증빙을 한 건씩 읽어요. 읽기를 누르면 Google Gemini로 파일을 보내요. 주민번호와 계좌번호 등은 가린 뒤 올려 주세요.</p>

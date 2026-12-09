@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
@@ -20,9 +21,9 @@ const settle = async () => {
 const http = (status) => Object.assign(new Error(`HTTP ${status}`), { response: { status } })
 const DEFAULTS = ['집 관리', '청소·빨래', '돈·계약', '건강·생활', '연락·행정']
 
-function setup({ events = [], local = {}, synced = true } = {}) {
+function setup({ events = [], local = {}, synced = true, conditional = false } = {}) {
   // ---- 가짜 서버 ----
-  const server = { cats: [], presets: [], events: new Map(), next: 500, calls: [] }
+  const server = { cats: [], presets: [], events: new Map(), next: 500, calls: [], eventResponses: [], conditional }
   const addCat = (name, system = false) => server.cats.push({ id: String(server.next++), name, ico: system ? '📌' : '🏷️', system, items: [] })
   DEFAULTS.forEach((n) => addCat(n))
   addCat('미분류', true)
@@ -83,6 +84,16 @@ function setup({ events = [], local = {}, synced = true } = {}) {
   }
   void catName
   const api = Object.fromEntries(['get', 'post', 'patch', 'put', 'delete'].map((m) => [m, (url, body) => respond(m.toUpperCase(), url, body).then((data) => ({ data }))]))
+  api.get = async (url, config) => {
+    const data = await respond('GET', url, config?.headers)
+    if (url !== '/events') return { data }
+    const tag = server.conditional ? `W/"${createHash('sha256').update(JSON.stringify(data)).digest('hex')}"` : undefined
+    const status = tag && config?.headers?.['If-None-Match'] === tag ? 304 : 200
+    if (config && !config.validateStatus(status)) throw http(status)
+    server.eventResponses.push({ status, tag })
+    await server.waitForEventResponse?.()
+    return { data: status === 304 ? '' : data, status, headers: tag ? { etag: tag } : {} }
+  }
 
   // ---- 진짜 생활 저장소 (회원 · 저장소만 가짜) ----
   let auth = { user: { id: 'u1' }, sessionKey: 't' }
@@ -122,6 +133,7 @@ function setup({ events = [], local = {}, synced = true } = {}) {
   const timers = []
   const setTimer = (fn) => (timers.push(fn), timers.length)
   const clearTimer = (n) => (timers[n - 1] = null)
+  const window = new EventTarget()
   const sync = evaluate('../src/features/life/calendarSync.ts', {
     react: { useEffect: () => {} },
     '@/features/auth/store/authStore': { useAuthStore },
@@ -132,7 +144,7 @@ function setup({ events = [], local = {}, synced = true } = {}) {
     './calendarHooks': hooks,
     './data/presets': presets,
     './store': storeModule,
-  })
+  }, { window })
   const runTimers = async (rounds = 6) => {
     for (let r = 0; r < rounds; r++) {
       const due = timers.splice(0).filter(Boolean)
@@ -147,7 +159,7 @@ function setup({ events = [], local = {}, synced = true } = {}) {
     auth = { user: id ? { id } : null, sessionKey: id ? 't2' : null }
     authListeners.forEach((l) => l(auth, previous))
   }
-  return { server, store, start, settle, runTimers, sync, switchUser, saved, calls: (m, path) => server.calls.filter(([cm, u]) => cm === m && u.startsWith(path)) }
+  return { server, store, start, settle, runTimers, sync, switchUser, saved, focus: () => window.dispatchEvent(new Event('focus')), calls: (m, path) => server.calls.filter(([cm, u]) => cm === m && u.startsWith(path)) }
 }
 
 test('서버 카테고리 · 일정을 받아 화면 저장소에 넣는다', async () => {
@@ -157,6 +169,68 @@ test('서버 카테고리 · 일정을 받아 화면 저장소에 넣는다', as
   const s = t.store.getState()
   assert.deepEqual(plain(s.categories.map((c) => c.name)), [...DEFAULTS, '미분류'])
   assert.deepEqual(plain(s.events.map((e) => [e.id, e.title, e.category])), [[1, '택배 반품', '연락·행정']])
+})
+
+test('같은 세션에서 304면 서버 목록을 재사용하고 바뀐 일정은 다시 내려받는다', async () => {
+  const t = setup({ conditional: true, events: [
+    { id: 1, date: '2026-11-24', title: '택배 반품' },
+    { id: 2, date: '2024-02-29', title: '생일', anniv: true, yearly: true },
+  ] })
+  const stop = t.start()
+  await t.settle()
+  const firstTag = t.server.eventResponses[0].tag
+  assert.equal(t.calls('GET', '/events')[0][2], undefined)
+
+  t.focus()
+  await t.runTimers()
+  assert.deepEqual(t.calls('GET', '/events')[1][2], { 'If-None-Match': firstTag })
+  assert.equal(t.server.eventResponses[1].status, 304)
+  assert.deepEqual(plain(t.store.getState().events.map((event) => event.title)), ['택배 반품', '생일'])
+
+  t.server.events.delete(1)
+  t.server.events.set(3, { id: 3, title: '새 일정', date: '2026-12-01', time: '', category: null, done: false })
+  t.focus()
+  await t.runTimers()
+  assert.equal(t.server.eventResponses[2].status, 200)
+  assert.notEqual(t.server.eventResponses[2].tag, firstTag)
+  assert.deepEqual(plain(t.store.getState().events.map((event) => event.title)), ['생일', '새 일정'])
+
+  t.server.conditional = false
+  t.focus()
+  await t.runTimers()
+  t.focus()
+  await t.runTimers()
+  assert.equal(t.calls('GET', '/events').at(-1)[2], undefined, 'ETag가 없는 응답 이후에는 전체 조회')
+
+  t.server.conditional = true
+  t.focus()
+  await t.runTimers()
+  stop()
+  t.switchUser('u1')
+  const stopNextSession = t.start()
+  await t.settle()
+  assert.equal(t.calls('GET', '/events').at(-1)[2], undefined, '새 로그인에는 이전 ETag를 재사용하지 않음')
+  stopNextSession()
+})
+
+test('304가 뒤늦게 도착해도 입력 중인 일정 편집을 되돌리지 않는다', async () => {
+  const t = setup({ conditional: true, events: [{ id: 1, date: '2026-11-24', title: '서버에 저장된 제목' }] })
+  const stop = t.start()
+  await t.settle()
+
+  let release
+  t.server.waitForEventResponse = () => new Promise((resolve) => { release = resolve })
+  t.focus()
+  await t.runTimers(1)
+  assert.equal(t.server.eventResponses.at(-1).status, 304)
+  t.store.getState().updateEvent({ ...t.store.getState().events[0], title: '아직 보내지 않은 제목' })
+  t.server.waitForEventResponse = undefined
+  release()
+  await t.settle()
+  assert.equal(t.store.getState().events[0].title, '아직 보내지 않은 제목')
+  await t.runTimers()
+  assert.equal(t.server.events.get(1).title, '아직 보내지 않은 제목')
+  stop()
 })
 
 test('카테고리를 만들자마자 그 카테고리 일정을 넣어도 카테고리가 먼저 저장된다', async () => {

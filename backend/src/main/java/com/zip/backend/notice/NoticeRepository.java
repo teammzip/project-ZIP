@@ -19,27 +19,33 @@ public class NoticeRepository {
 
     public record NoticeRow(long id, String title, String body, boolean pinned, boolean popup, String author, Instant createdAt, Instant updatedAt) {}
 
-    private static final String SELECT = """
-        SELECT n.id, n.title, n.body, n.is_pinned, n.is_popup, u.nickname, n.created_at, n.updated_at
-        FROM notices n LEFT JOIN users u ON u.id = n.created_by""";
+    private static final String SUMMARY_COLUMNS =
+        "n.id, n.title, n.is_pinned, n.is_popup, u.nickname, n.created_at, n.updated_at";
+    private static final String FROM = " FROM notices n LEFT JOIN users u ON u.id = n.created_by";
+    private static final String SELECT_SUMMARY = "SELECT " + SUMMARY_COLUMNS + FROM;
+    private static final String SELECT_WITH_BODY = "SELECT " + SUMMARY_COLUMNS + ", n.body" + FROM;
 
-    private static NoticeRow row(ResultSet rs, int n) throws SQLException {
-        return new NoticeRow(rs.getLong("id"), rs.getString("title"), rs.getString("body"), rs.getBoolean("is_pinned"), rs.getBoolean("is_popup"), rs.getString("nickname"),
+    private static NoticeRow row(ResultSet rs, String body) throws SQLException {
+        return new NoticeRow(rs.getLong("id"), rs.getString("title"), body, rs.getBoolean("is_pinned"), rs.getBoolean("is_popup"), rs.getString("nickname"),
             rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
+    }
+
+    private static NoticeRow rowWithBody(ResultSet rs, int index) throws SQLException {
+        return row(rs, rs.getString("body"));
     }
 
     /** 고정 먼저, 그다음 새 것부터 */
     public List<NoticeRow> list(int limit) {
-        return jdbc.query(SELECT + " ORDER BY n.is_pinned DESC, n.created_at DESC, n.id DESC LIMIT ?", NoticeRepository::row, limit);
+        return jdbc.query(SELECT_SUMMARY + " ORDER BY n.is_pinned DESC, n.created_at DESC, n.id DESC LIMIT ?", (rs, index) -> row(rs, null), limit);
     }
 
     /** 앱을 열면 팝업으로 보여 줄 공지 (새 것부터) */
     public List<NoticeRow> popups(int limit) {
-        return jdbc.query(SELECT + " WHERE n.is_popup = TRUE ORDER BY n.created_at DESC, n.id DESC LIMIT ?", NoticeRepository::row, limit);
+        return jdbc.query(SELECT_WITH_BODY + " WHERE n.is_popup = TRUE ORDER BY n.created_at DESC, n.id DESC LIMIT ?", NoticeRepository::rowWithBody, limit);
     }
 
     public Optional<NoticeRow> find(long id) {
-        return jdbc.query(SELECT + " WHERE n.id = ?", NoticeRepository::row, id).stream().findFirst();
+        return jdbc.query(SELECT_WITH_BODY + " WHERE n.id = ?", NoticeRepository::rowWithBody, id).stream().findFirst();
     }
 
     public long insert(long adminId, String title, String body, boolean pinned, boolean popup, Instant now) {

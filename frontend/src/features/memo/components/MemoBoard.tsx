@@ -9,10 +9,25 @@ import { getErrorMessage } from '@/lib/apiClient'
 import { MEMO_COLORS } from '../constants'
 import { colorOf, previewLines, searchText, sortMemos, titleOf, whenText } from '../lib'
 import { useMemoStore } from '../store'
-import { completeLedgerMemo, editMemoRecovery, memoRecovery, retryMemoDraft } from '../sync'
+import { changeMemoTrash, completeLedgerMemo, editMemoRecovery, memoRecovery, retryMemoDraft, type MemoTrashAction } from '../sync'
 import type { Memo, MemoChanges, MemoFolder } from '../types'
 import { useMemoFolders } from '../folders'
 import styles from './Memo.module.css'
+
+const menuIcons = {
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  all: 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5',
+  pinned: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z',
+  drafts: 'M14 3H5v18h14V8zm0 0v5h5M8 12h8m-8 4h5',
+  unfiled: 'M3 5h7l2 2h9v12H3z',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
+}
+
+function MenuIcon({ icon }: { icon: keyof typeof menuIcons }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={menuIcons[icon]} />
+  </svg>
+}
 
 /** 메모장: PC 는 왼쪽 목록 | 오른쪽 쓰기, 모바일은 목록 → 누르면 쓰기 화면.
  * 열린 메모는 주소의 ?id= 로 정해서 홈 위젯에서 바로 열 수 있음. 쓰는 대로 자동 저장 */
@@ -21,12 +36,19 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
   onLedgerMemoSaved?: (memo: Memo) => void
   onLedgerMemoEdit?: (changes: MemoChanges) => void
 } = {}) {
-  const memos = useMemoStore((s) => s.memos)
+  const stored = useMemoStore((s) => s.memos)
+  const memos = stored.filter((memo) => memo.trashedAt == null)
+  const trashed = stored.filter((memo) => memo.trashedAt != null).sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0))
   const add = useMemoStore((s) => s.add)
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [folder, setFolder] = useState('all')
-  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [creatingFolder, setCreatingFolder] = useState(false)
+  const [trashRequest, setTrashRequest] = useState<{ action: 'trash' | 'purge'; ids: number[] } | null>(null)
+  const [trashError, setTrashError] = useState('')
+  const [trashBusy, setTrashBusy] = useState(false)
+  const changingTrash = useRef(false)
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const selectedMemos = memos.filter((memo) => selectedIds.includes(memo.id))
@@ -43,20 +65,78 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
   const isMobile = useMediaQuery('(max-width: 900px)')
   const now = useToday().getTime()
 
-  const sorted = sortMemos(memos.filter((m) => folder === 'all' || (folder === 'pinned' ? m.pinned : folder === 'unfiled' ? !m.folderId : m.folderId === folder)))
+  const views = [
+    { id: 'all', label: '전체 메모', count: memos.length },
+    { id: 'pinned', label: '고정 메모', count: memos.filter((memo) => memo.pinned).length },
+    { id: 'drafts', label: '임시 메모', count: memos.filter((memo) => memo.draft).length },
+    { id: 'unfiled', label: '미분류', count: memos.filter((memo) => !memo.folderId).length },
+    { id: 'trash', label: '휴지통', count: trashed.length },
+  ] as const
+  const viewingTrash = folder === 'trash'
+  const sorted = viewingTrash ? trashed : sortMemos(memos.filter((memo) => {
+    switch (folder) {
+      case 'all': return true
+      case 'pinned': return memo.pinned
+      case 'drafts': return !!memo.draft
+      case 'unfiled': return !memo.folderId
+      default: return memo.folderId === folder
+    }
+  }))
   const asked = Number(params.get('id')) || null
   // PC 는 고른 메모가 없으면 맨 위 메모를 바로 보여 줌, 모바일은 목록부터
   const current = editableLedgerMemoId
     ? memos.find((m) => String(m.id) === editableLedgerMemoId)
-    : memos.find((m) => m.id === asked) ?? (isMobile ? undefined : sorted[0])
+    : viewingTrash ? undefined : memos.find((m) => m.id === asked) ?? (isMobile ? undefined : sorted[0])
   const open = (id: number | null) => {
     const next = new URLSearchParams(params)
     if (id) next.set('id', String(id)); else next.delete('id')
     setParams(next, { replace: true })
   }
+  const selectFolder = (id: string) => {
+    cancelSelection()
+    setTrashError('')
+    setFolder(id)
+    setQuery('')
+    open(null)
+  }
 
   const q = query.trim().toLowerCase()
   const list = q ? sorted.filter((m) => searchText(m).includes(q)) : sorted
+  const title = views.find((view) => view.id === folder)?.label ?? folders.folders.find((entry) => entry.id === folder)?.name ?? '폴더'
+  const toggleSelection = () => {
+    if (selecting) cancelSelection()
+    else { setSelecting(true); open(null) }
+  }
+  const confirmTrash = (action: 'trash' | 'purge', ids: number[]) => {
+    setTrashError('')
+    setTrashRequest({ action, ids })
+  }
+  const applyTrash = async (action: MemoTrashAction, ids: number[]) => {
+    if (changingTrash.current) return
+    changingTrash.current = true
+    setTrashBusy(true)
+    setTrashError('')
+    const results = await Promise.allSettled(ids.map((id) => changeMemoTrash(id, action)))
+    const remaining = ids.filter((_, index) => results[index].status === 'rejected')
+    const failure = results.find((result) => result.status === 'rejected')
+    if (failure) setTrashError(getErrorMessage(failure.reason, '메모를 처리하지 못했어요. 다시 시도해 주세요.'))
+    if (action !== 'restore') setTrashRequest(remaining.length ? { action, ids: remaining } : null)
+    if (action === 'trash' && asked && ids.includes(asked) && !remaining.includes(asked)) {
+      if (String(asked) === editableLedgerMemoId) {
+        const next = new URLSearchParams(params)
+        next.delete('ledgerDraft')
+        next.delete('id')
+        setParams(next, { replace: true })
+      } else open(null)
+    }
+    if (selecting) {
+      setSelectedIds(remaining)
+      if (!remaining.length) cancelSelection()
+    }
+    changingTrash.current = false
+    setTrashBusy(false)
+  }
+  const trashTitle = trashRequest?.action === 'purge' ? '메모 영구 삭제' : '휴지통으로 이동'
 
   return (
     <div className={cx(styles.app, !!asked && !!current && styles.editing)}>
@@ -66,39 +146,36 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
       />}
       <aside className={styles.side}>
         <div className={styles.sideHead}>
-          <h2>
-            {folder === 'all' ? '전체 메모' : folder === 'pinned' ? '고정 메모' : folder === 'unfiled' ? '미분류' : folders.folders.find((f) => f.id === folder)?.name ?? '폴더'} <small>{sorted.length}개</small>
-          </h2>
-          <Button
-            disabled={selecting}
-            onClick={() => {
-              setQuery('')
-              const id = add('', false, folders.folders.some((f) => f.id === folder) ? folder : null)
-              if (folder === 'pinned') useMemoStore.getState().update(id, { pinned: true })
-              open(id)
-            }}
-          >
-            + 새 메모
-          </Button>
-        </div>
-        <div className={styles.folderActions}>
-          <FolderPanel folders={folders} memos={memos} selected={folder} onSelect={(id) => { cancelSelection(); setFolder(id); setQuery(''); open(null) }} />
-          {folder !== 'all' && <Button variant="line" onClick={() => { cancelSelection(); setFolder('all'); setQuery(''); open(null) }}>전체 메모</Button>}
-          <button type="button" className={cx(styles.folderSettings, styles.deleteSelection)} aria-label="메모 선택 삭제" title="메모 선택 삭제" aria-pressed={selecting} disabled={!memos.length} onClick={() => { if (selecting) cancelSelection(); else { setSelecting(true); open(null) } }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></svg>
+          <h2 className={styles.sideTitle}>{title} <small>{sorted.length}개</small></h2>
+          <button type="button" className={styles.folderSettings} aria-label="메모 메뉴" title="메모 메뉴" aria-haspopup="dialog" aria-expanded={menuOpen} disabled={trashBusy} onClick={(event) => {
+            event.currentTarget.focus()
+            setMenuOpen(true)
+            window.dispatchEvent(new Event('zip-memos-refresh'))
+          }}>
+            <MenuIcon icon="menu" />
           </button>
         </div>
+        {viewingTrash && <p className={styles.trashNote}>휴지통으로 이동한 메모는 30일 후 자동으로 영구 삭제돼요.</p>}
+        {trashError && !trashRequest && <p role="alert">{trashError}</p>}
         {selecting && <div className={styles.selectionActions}>
           <span role="status">{selectedMemos.length}개 선택</span>
           <Button variant="line" onClick={cancelSelection}>취소</Button>
-          <Button variant="danger" disabled={!selectedMemos.length} onClick={() => setConfirmDeleteAll(true)}>선택 삭제</Button>
+          <Button variant="danger" disabled={!selectedMemos.length} onClick={() => confirmTrash('trash', selectedMemos.map((memo) => memo.id))}>휴지통으로 이동</Button>
         </div>}
         <input type="search" className={styles.search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="메모 검색" aria-label="메모 검색" />
         <div className={styles.list}>
-          {list.length === 0 && <p className={styles.none}>{q ? '찾는 메모가 없어요.' : '아직 메모가 없어요. 새 메모를 만들어 보세요.'}</p>}
+          {list.length === 0 && <p className={styles.none}>{q ? '찾는 메모가 없어요.' : viewingTrash ? '휴지통이 비어 있어요.' : folder === 'drafts' ? '작성 중인 임시 메모가 없어요.' : '아직 메모가 없어요. 메뉴에서 새 메모를 만들어 보세요.'}</p>}
           {list.map((m) => {
             const c = colorOf(m.color)
             const preview = previewLines(m, (d) => (d ? '✓ ' : '· ')).join('  ')
+            if (viewingTrash) return <article key={m.id} className={styles.trashItem} aria-label={titleOf(m)}>
+              <b>{titleOf(m)}</b>
+              {preview && <small>{preview}</small>}
+              <div className={styles.trashActions}>
+                <Button variant="line" disabled={trashBusy} onClick={() => void applyTrash('restore', [m.id])}>복원</Button>
+                <Button variant="danger" disabled={trashBusy} onClick={() => confirmTrash('purge', [m.id])}>영구 삭제</Button>
+              </div>
+            </article>
             return (
               <div key={m.id} className={cx(selecting && styles.selectableMemo)}>
               {selecting && <input type="checkbox" aria-label={`${titleOf(m)} 삭제 선택`} checked={selectedIds.includes(m.id)} onChange={() => toggleSelected(m.id)} />}
@@ -132,44 +209,47 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
         </div>
       </aside>
 
-      <section className={styles.editor} style={current ? ({ '--memo-bg': colorOf(current.color).bg, '--memo-line': colorOf(current.color).line } as CSSProperties) : undefined} aria-label="메모 쓰기">
+      {!viewingTrash && <section className={styles.editor} style={current ? ({ '--memo-bg': colorOf(current.color).bg, '--memo-line': colorOf(current.color).line } as CSSProperties) : undefined} aria-label="메모 쓰기">
         {current?.draft && <p role="status">작성 중인 임시 메모예요. ‘저장’을 누르면 일반 메모로 전환돼요.</p>}
         {current?.ledgerContext && !editableLedgerMemoId && <p>가계부 · {current.ledgerContext}</p>}
         {current ? (
-          <MemoEditor key={current.id} memo={current} folders={folders.folders} foldersReady={!folders.loading && !folders.error} onBack={() => open(null)} onDeleted={() => open(null)} onSaved={onLedgerMemoSaved} onEdit={onLedgerMemoEdit} />
+          <MemoEditor key={current.id} memo={current} folders={folders.folders} foldersReady={!folders.loading && !folders.error} onBack={() => open(null)} onDelete={() => confirmTrash('trash', [current.id])} onSaved={onLedgerMemoSaved} onEdit={onLedgerMemoEdit} />
         ) : (
           <div className={styles.empty}>
             <b>메모를 골라 보세요</b>
             <p>왼쪽 목록에서 메모를 누르거나 새 메모를 만들어요.</p>
           </div>
         )}
-      </section>
-      <Modal open={confirmDeleteAll} onClose={() => setConfirmDeleteAll(false)} title="선택 메모 삭제" className={styles.confirm}>
-        <h3>선택한 메모 {selectedMemos.length}개를 삭제할까요?</h3>
-        <p>선택한 메모만 삭제돼요. 가계부에 연결된 메모도 포함되며, 삭제한 메모는 되돌릴 수 없어요.</p>
+      </section>}
+      {menuOpen && <MemoMenu folders={folders} memos={memos} views={views} selected={folder} onClose={() => setMenuOpen(false)}
+        onSelect={selectFolder} onNewFolder={() => setCreatingFolder(true)} canSelect={!viewingTrash && !!sorted.length && !editableLedgerMemoId}
+        selecting={selecting} onToggleSelection={toggleSelection} onNewMemo={() => {
+          if (viewingTrash || folder === 'drafts') selectFolder('all')
+          setQuery('')
+          const id = add('', false, folders.folders.some((entry) => entry.id === folder) ? folder : null)
+          if (folder === 'pinned') useMemoStore.getState().update(id, { pinned: true })
+          open(id)
+        }} />}
+      {creatingFolder && <FolderNameDialog save={folders.save} onClose={() => setCreatingFolder(false)} onCreated={(created) => selectFolder(created.id)} />}
+      <Modal open={!!trashRequest} onClose={() => { if (!changingTrash.current) { setTrashRequest(null); setTrashError('') } }} title={trashTitle} className={styles.confirm}>
+        <h3>{trashTitle}</h3>
+        <p>{trashRequest?.action === 'purge' ? '영구 삭제한 메모는 복원할 수 없어요.' : `메모 ${trashRequest?.ids.length ?? 0}개를 휴지통으로 옮길까요? 30일 동안 복원할 수 있어요.`}</p>
+        {trashError && <p role="alert">{trashError}</p>}
         <div className={styles.confirmActions}>
-          <Button variant="line" onClick={() => setConfirmDeleteAll(false)}>취소</Button>
-          <Button variant="danger" disabled={!selectedMemos.length} onClick={() => {
-            const store = useMemoStore.getState()
-            selectedMemos.forEach((memo) => store.remove(memo.id))
-            setConfirmDeleteAll(false)
-            cancelSelection()
-            open(null)
-          }}>선택 삭제</Button>
+          <Button variant="line" disabled={trashBusy} onClick={() => { setTrashRequest(null); setTrashError('') }}>취소</Button>
+          <Button variant="danger" loading={trashBusy} onClick={() => { if (trashRequest) void applyTrash(trashRequest.action, trashRequest.ids) }}>{trashRequest?.action === 'purge' ? '영구 삭제' : trashTitle}</Button>
         </div>
       </Modal>
     </div>
   )
 }
 
-function MemoEditor({ memo, folders, foldersReady, onBack, onDeleted, onSaved, onEdit, recovery }: {
-  memo: Memo; folders: MemoFolder[]; foldersReady: boolean; onBack?: () => void; onDeleted?: () => void
+function MemoEditor({ memo, folders, foldersReady, onBack, onDelete, onSaved, onEdit, recovery }: {
+  memo: Memo; folders: MemoFolder[]; foldersReady: boolean; onBack?: () => void; onDelete?: () => void
   onSaved?: (memo: Memo) => void; onEdit?: (changes: MemoChanges) => void
   recovery?: { change: (patch: MemoChanges) => void; saving: boolean }
 }) {
   const update = useMemoStore((s) => s.update)
-  const remove = useMemoStore((s) => s.remove)
-  const [confirmDel, setConfirmDel] = useState(false)
   const [moving, setMoving] = useState(false)
   const [completing, setSaving] = useState(false)
   const saving = completing || !!recovery?.saving
@@ -250,10 +330,10 @@ function MemoEditor({ memo, folders, foldersReady, onBack, onDeleted, onSaved, o
         <button type="button" className={styles.tool} aria-pressed={memo.checklist} disabled={saving} onClick={toggleChecklist} title="체크리스트로 바꾸기">
           <span>{memo.checklist ? '글로 바꾸기' : '체크리스트'}</span>
         </button>
-        {onDeleted && <button type="button" className={cx(styles.tool, styles.danger)} disabled={saving} onClick={() => setConfirmDel(true)} title="메모 삭제">
-          <span>삭제</span>
+        {onDelete && <button type="button" className={cx(styles.tool, styles.danger)} disabled={saving} onClick={onDelete} aria-label="메모 삭제" title="메모 삭제">
+          <MenuIcon icon="trash" /><span>삭제</span>
         </button>}
-        {!recovery && (onSaved || memo.ledgerContext) && <Button disabled={saving} onClick={() => void save()}>{saving ? '저장 중' : '저장'}</Button>}
+        {!recovery && (onSaved || memo.ledgerContext || memo.draft) && <Button disabled={saving} onClick={() => void save()}>{saving ? '저장 중' : '저장'}</Button>}
       </div>
       {saveError && <p role="alert">{saveError}</p>}
       {saved && <p role="status">저장했어요.</p>}
@@ -324,95 +404,63 @@ function MemoEditor({ memo, folders, foldersReady, onBack, onDeleted, onSaved, o
               <span>{folder.name}</span>{(memo.folderId ?? '') === folder.id && <b>현재 폴더</b>}
             </button>)}
           </nav>
-          {!folders.length && <p>‘폴더’ 버튼에서 폴더를 먼저 만들어 주세요.</p>}
-        </div>
-      </Modal>
-      <Modal open={confirmDel} onClose={() => setConfirmDel(false)} title="메모 삭제" className={styles.confirm}>
-        <h3>메모를 지울까요?</h3>
-        <p>“{titleOf(memo)}” 메모를 지우면 되돌릴 수 없어요.</p>
-        <div className={styles.confirmActions}>
-          <Button variant="line" onClick={() => setConfirmDel(false)}>
-            취소
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              remove(memo.id)
-              setConfirmDel(false)
-              onDeleted?.()
-            }}
-          >
-            지우기
-          </Button>
+          {!folders.length && <p>메모 메뉴에서 ‘새 폴더’를 눌러 폴더를 먼저 만들어 주세요.</p>}
         </div>
       </Modal>
     </div>
   )
 }
 
-function FolderPanel({ folders, memos, selected, onSelect }: { folders: ReturnType<typeof useMemoFolders>; memos: Memo[]; selected: string; onSelect: (id: string) => void }) {
-  const [showFolders, setShowFolders] = useState(false)
+function MemoMenu({ folders, memos, views, selected, selecting, canSelect, onClose, onSelect, onNewFolder, onNewMemo, onToggleSelection }: {
+  folders: ReturnType<typeof useMemoFolders>; memos: Memo[]; selected: string; selecting: boolean; canSelect: boolean
+  views: ReadonlyArray<{ id: Exclude<keyof typeof menuIcons, 'menu'>; label: string; count: number }>
+  onClose: () => void; onSelect: (id: string) => void; onNewFolder: () => void; onNewMemo: () => void; onToggleSelection: () => void
+}) {
   const [managing, setManaging] = useState(false)
-  const [editing, setEditing] = useState<MemoFolder | 'new' | null>(null)
+  const [editing, setEditing] = useState<MemoFolder | null>(null)
   const [deleting, setDeleting] = useState<MemoFolder | null>(null)
-  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const entries = [
-    { id: 'all', name: '모든 메모', count: memos.length },
-    { id: 'pinned', name: '고정 메모', count: memos.filter((m) => m.pinned).length },
-    { id: 'unfiled', name: '미분류', count: memos.filter((m) => !m.folderId).length },
-  ]
+  const select = (id: string) => { onSelect(id); onClose() }
+
   return <>
-    <Button variant="line" aria-haspopup="dialog" aria-expanded={showFolders} onClick={() => { setManaging(false); setShowFolders(true) }}>폴더</Button>
-    <Modal open={showFolders} onClose={() => setShowFolders(false)} title="메모 폴더">
-      <h3>메모 폴더</h3>
-      <div className={styles.folders}>
-    <div className={styles.folderToolbar}>
-      <Button onClick={() => { setName(''); setError(''); setEditing('new') }}>+ 폴더 만들기</Button>
-      <button type="button" className={styles.folderSettings} aria-label="폴더 수정·삭제" title="폴더 수정·삭제" aria-pressed={managing} onClick={() => setManaging((value) => !value)}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-          <path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" fill="white" /><circle cx="15" cy="12" r="2" fill="white" /><circle cx="9" cy="18" r="2" fill="white" />
-        </svg>
-      </button>
-    </div>
-    <nav aria-label="메모 폴더">{entries.map((f) => <button type="button" key={f.id} aria-pressed={selected === f.id} onClick={() => { onSelect(f.id); setShowFolders(false) }}>
-      <span>{f.name}</span><b>{f.count}</b>
-    </button>)}
-    {folders.folders.map((f) => <div className={cx(styles.folderRow, managing && styles.folderRowManaging)} key={f.id}>
-      <button type="button" aria-pressed={selected === f.id} onClick={() => { onSelect(f.id); setShowFolders(false) }}>
-        <span>{f.name}</span><b>{memos.filter((m) => m.folderId === f.id).length}</b>
-      </button>
-      {managing && <>
-        <button type="button" aria-label={`${f.name} 폴더 수정`} title="폴더 이름 수정" onClick={() => { setName(f.name); setError(''); setEditing(f) }}>수정</button>
-        <button type="button" aria-label={`${f.name} 폴더 삭제`} title="폴더 삭제" onClick={() => { setError(''); setDeleting(f) }}>삭제</button>
-      </>}
-    </div>)}
-    </nav>
-    {folders.loading && <p role="status">폴더를 불러오는 중이에요.</p>}
-    {folders.error && <p role="alert">{folderErrorMessage(folders.error)} <button type="button" onClick={() => void folders.retry()}>다시 시도</button></p>}
-    {!folders.loading && !folders.error && !folders.folders.length && <p>아직 만든 폴더가 없어요. 위의 ‘폴더 만들기’로 추가해 주세요.</p>}
+    <Modal open onClose={onClose} title="메모 메뉴" className={styles.memoMenu}>
+      <div className={styles.menuContent}>
+        <h3>메모 메뉴</h3>
+        <div className={styles.createActions} role="group" aria-label="메모 및 폴더 만들기">
+          <Button disabled={selecting} onClick={() => { onClose(); onNewMemo() }}>+ 새 메모</Button>
+          <Button variant="line" aria-haspopup="dialog" disabled={selecting} onClick={() => { onClose(); onNewFolder() }}>+ 새 폴더</Button>
+        </div>
+        <nav className={styles.menuLinks} aria-label="메모 보기">
+          {views.map((view) => <button type="button" key={view.id} aria-current={selected === view.id ? 'true' : undefined} onClick={() => select(view.id)}>
+            <MenuIcon icon={view.id} /><span>{view.label}</span><small>{view.count}</small>
+          </button>)}
+        </nav>
+        <div className={styles.folderMenu}>
+          <div className={styles.folderToolbar}>
+            <h4>폴더</h4>
+            <Button variant="ghost" aria-pressed={managing} disabled={!folders.folders.length} onClick={() => setManaging((value) => !value)}>폴더 관리</Button>
+          </div>
+          <nav className={styles.menuLinks} aria-label="메모 폴더">
+            {folders.folders.map((f) => <div className={cx(styles.folderRow, managing && styles.folderRowManaging)} key={f.id}>
+              <button type="button" aria-current={selected === f.id ? 'true' : undefined} onClick={() => select(f.id)}>
+                <MenuIcon icon="unfiled" /><span>{f.name}</span><small>{memos.filter((m) => m.folderId === f.id).length}</small>
+              </button>
+              {managing && <>
+                <button type="button" aria-label={`${f.name} 폴더 수정`} onClick={() => setEditing(f)}>수정</button>
+                <button type="button" aria-label={`${f.name} 폴더 삭제`} onClick={() => { setError(''); setDeleting(f) }}>삭제</button>
+              </>}
+            </div>)}
+          </nav>
+          {folders.loading && <p role="status">폴더를 불러오는 중이에요.</p>}
+          {folders.error && <p role="alert">{folderErrorMessage(folders.error)} <button type="button" onClick={() => void folders.retry()}>다시 시도</button></p>}
+          {!folders.loading && !folders.error && !folders.folders.length && <p>아직 만든 폴더가 없어요.</p>}
+        </div>
+        {canSelect && <Button variant="line" aria-pressed={selecting} onClick={() => { onClose(); onToggleSelection() }}>{selecting ? '메모 선택 취소' : '메모 선택 삭제'}</Button>}
       </div>
     </Modal>
-    <Modal open={!!editing} onClose={() => { if (!busy) setEditing(null) }} title={editing === 'new' ? '폴더 만들기' : '폴더 이름 변경'}>
-      <form onSubmit={async (e) => {
-        e.preventDefault()
-        if (!editing || pending.current) return
-        pending.current = true; setBusy(true); setError('')
-        try { await folders.save(name, editing === 'new' ? undefined : editing.id); setEditing(null) }
-        catch (cause) { setError(folderErrorMessage(cause)) }
-        finally { pending.current = false; setBusy(false) }
-      }}>
-        <h3>{editing === 'new' ? '폴더 만들기' : '폴더 이름 변경'}</h3>
-        <label className={styles.folderSelect}>폴더 이름<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required disabled={busy} /></label>
-        {error && <p role="alert">{error}</p>}
-        <div className={styles.confirmActions}>
-          <Button type="button" variant="line" disabled={busy} onClick={() => setEditing(null)}>취소</Button>
-          <Button type="submit" disabled={busy || !name.trim()}>{busy ? '저장 중' : editing === 'new' ? '만들기' : '수정 저장'}</Button>
-        </div>
-      </form>
-    </Modal>
+    {editing && <FolderNameDialog folder={editing} save={folders.save} onClose={() => setEditing(null)} />}
     <Modal open={!!deleting} onClose={() => { if (!busy) setDeleting(null) }} title="폴더 삭제">
       <h3>“{deleting?.name}” 폴더를 삭제할까요?</h3><p>안에 있는 메모는 삭제되지 않고 미분류로 옮겨져요.</p>
       {error && <p role="alert">{error}</p>}
@@ -428,6 +476,54 @@ function FolderPanel({ folders, memos, selected, onSelect }: { folders: ReturnTy
       </div>
     </Modal>
   </>
+}
+
+function FolderNameDialog({ folder, save, onClose, onCreated }: {
+  folder?: MemoFolder
+  save: ReturnType<typeof useMemoFolders>['save']
+  onClose: () => void
+  onCreated?: (folder: MemoFolder) => void
+}) {
+  const [name, setName] = useState(folder?.name ?? '')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const pending = useRef(false)
+  const mounted = useRef(false)
+  const dialogTitle = folder ? '폴더 이름 변경' : '폴더 만들기'
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  return <Modal open onClose={() => { if (!pending.current) onClose() }} title={dialogTitle}>
+    <form onSubmit={async (e) => {
+      e.preventDefault()
+      if (pending.current || !name.trim()) return
+      pending.current = true
+      setBusy(true)
+      setError('')
+      try {
+        const saved = await save(name, folder?.id)
+        if (mounted.current) {
+          onCreated?.(saved)
+          onClose()
+        }
+      } catch (cause) {
+        setError(folderErrorMessage(cause))
+      } finally {
+        pending.current = false
+        setBusy(false)
+      }
+    }}>
+      <h3>{dialogTitle}</h3>
+      <label className={styles.folderSelect}>폴더 이름<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required disabled={busy} /></label>
+      {error && <p role="alert">{error}</p>}
+      <div className={styles.confirmActions}>
+        <Button variant="line" disabled={busy} onClick={onClose}>취소</Button>
+        <Button type="submit" disabled={busy || !name.trim()}>{busy ? '저장 중' : folder ? '수정 저장' : '만들기'}</Button>
+      </div>
+    </form>
+  </Modal>
 }
 
 function folderErrorMessage(cause: unknown) {

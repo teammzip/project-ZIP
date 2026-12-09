@@ -1,7 +1,8 @@
 import { apiClient } from '@/lib/apiClient'
 
-export type SalaryInput = { amount: number; incomePeriod: 'monthly' | 'annual'; paymentDay: number }
-export type SalarySettings = SalaryInput & { monthlyAmount: number; startMonth: string; draft?: Pick<SalaryInput, 'amount' | 'incomePeriod'> }
+type RecurringSalary = { amount: number; incomePeriod: 'monthly' | 'annual'; paymentDay: number; autoRegister?: true }
+export type SalaryInput = RecurringSalary | { autoRegister: false }
+export type SalarySettings = Omit<RecurringSalary, 'autoRegister'> & { autoRegister: boolean; monthlyAmount: number; startMonth: string; draft?: Pick<RecurringSalary, 'amount' | 'incomePeriod'> }
 export async function getSalary(signal?: AbortSignal) {
   return (await apiClient.get<SalarySettings>('/me/salary', { signal })).data
 }
@@ -11,7 +12,7 @@ export async function saveSalary(input: SalaryInput, timeZone: string) {
 
 export type SalaryMonth = {
   month: string
-  status: 'registered' | 'unconfigured' | 'stopped' | 'not-started' | 'not-due' | 'deleted' | 'missing'
+  status: 'registered' | 'manual' | 'unconfigured' | 'stopped' | 'not-started' | 'not-due' | 'deleted' | 'missing'
   paymentDate: string | null
   amount: number
 }

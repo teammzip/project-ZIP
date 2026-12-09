@@ -166,6 +166,66 @@
   font-weight: 600;
   color: var(--b-sub, #5b6172);
 }
+
+.listHead {
+  padding: 26px 24px 6px;
+}
+
+.listLink {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--b-sub, var(--color-muted));
+}
+
+.listLink:hover {
+  color: var(--b-blue, var(--color-primary));
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  max-height: min(48dvh, 28rem);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  margin: 6px 14px;
+  list-style: none;
+}
+
+.listRow {
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 10px;
+  border-radius: 14px;
+}
+
+.listRow:focus-within,
+.listRow:hover {
+  background: var(--b-soft, #f2f4f6);
+}
+
+.listRow .noteHead {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.listRow .text {
+  margin-top: 3px;
+  padding-left: 13px;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+}
+
+.emptyList {
+  display: grid;
+  min-height: 96px;
+  place-items: center;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
 /* 비어 있는 칸: 눌러서 메모 고르기 */
 .emptyNote {
   display: grid;
@@ -287,16 +347,6 @@
 }
 
 @media (max-width: 900px) {
-  /* 모바일·태블릿: 쪽지는 가로로 2장까지 (3번째는 숨김) */
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 14px 14px 4px;
-  }
-
-  .grid > :nth-child(n + 3) {
-    display: none;
-  }
-
   .add {
     margin: 6px 14px 14px;
   }

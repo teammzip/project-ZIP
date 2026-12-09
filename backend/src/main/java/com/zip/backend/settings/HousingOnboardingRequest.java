@@ -55,13 +55,17 @@ public final class HousingOnboardingRequest {
         SalaryDocument salaryDocument() {
             if (rawSalaryDocument == OMITTED) return null;
             var document = fields(rawSalaryDocument);
-            if (hasSalary() || !document.keySet().equals(Set.of("draftId", "amount", "receivedDate"))) {
+            boolean legacy = document.keySet().equals(Set.of("draftId", "amount", "receivedDate"));
+            boolean withMode = document.keySet().equals(Set.of("draftId", "amount", "receivedDate", "autoRegister"))
+                && document.get("autoRegister") instanceof Boolean;
+            if (hasSalary() || !(legacy || withMode)) {
                 throw SettingsInput.bad("수입은 직접 입력 또는 문서 중 하나로 확인해 주세요.");
             }
             var id = SettingsInput.text(document.get("draftId"), "문서 확인 번호", 36, false);
             var date = SettingsInput.text(document.get("receivedDate"), "수령일", 10, false);
             try {
-                return new SalaryDocument(UUID.fromString(id), document.get("amount"), date);
+                return new SalaryDocument(UUID.fromString(id), document.get("amount"), date,
+                    !Boolean.FALSE.equals(document.get("autoRegister")));
             } catch (IllegalArgumentException error) {
                 throw SettingsInput.bad("수입 문서를 다시 읽어 주세요.");
             }
@@ -70,7 +74,7 @@ public final class HousingOnboardingRequest {
         HomeAnswers home() { return rawHome == OMITTED ? null : HomeAnswers.from(fields(rawHome)); }
     }
 
-    record SalaryDocument(UUID id, Object amount, String receivedDate) {}
+    record SalaryDocument(UUID id, Object amount, String receivedDate, boolean autoRegister) {}
 
     record HomeAnswers(Object kind, Object deposit, Object rent, Object mgmtIncluded, Object mgmtFee,
         Object contractFee, Object loan) {

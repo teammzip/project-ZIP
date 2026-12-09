@@ -19,7 +19,7 @@ function AccountMemoPage({ owner, draftKey }: { owner?: string; draftKey: string
   const [draft] = useState(() => readMemoDraft(draftKey, owner))
   const [error, setError] = useState('')
   const [memoId, setMemoId] = useState<string>()
-  const memoExists = useMemoStore((state) => !!memoId && state.memos.some((memo) => String(memo.id) === memoId))
+  const memoExists = useMemoStore((state) => !!memoId && state.memos.some((memo) => String(memo.id) === memoId && memo.trashedAt == null))
   const openMemo = useEffectEvent((id: string) => {
     if (params.get('id') === id) return
     const next = new URLSearchParams(params)
@@ -53,7 +53,7 @@ function AccountMemoPage({ owner, draftKey }: { owner?: string; draftKey: string
         if (latest.memoId !== data.id) writeMemoDraft({ ...latest, memoId: data.id })
         const memo = await new Promise<Memo | undefined>((resolve) => {
           const check = ({ memos }: ReturnType<typeof useMemoStore.getState>) => {
-            const found = memos.find((entry) => String(entry.id) === data.id)
+            const found = memos.find((entry) => String(entry.id) === data.id && entry.trashedAt == null)
             if (!found) return
             unsubscribe()
             resolve(found)

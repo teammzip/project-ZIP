@@ -1,10 +1,13 @@
 package com.zip.backend.community;
 
+import static com.zip.backend.common.Zones.KOREA;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import java.sql.Date;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,8 +48,12 @@ class PopularSearchTermsTests {
     }
 
     private ResultActions search(String token, String term) throws Exception {
+        return record(token, "{\"term\":\"" + term + "\"}");
+    }
+
+    private ResultActions record(String token, String json) throws Exception {
         return mvc.perform(post("/api/posts/search-terms").header("Authorization", "Bearer " + token)
-            .contentType("application/json").content("{\"term\":\"" + term + "\"}"));
+            .contentType("application/json").content(json));
     }
 
     private void write(String token, String title) throws Exception {
@@ -91,6 +98,28 @@ class PopularSearchTermsTests {
             .andExpect(status().isUnauthorized());
     }
 
+    @Test void preservesSearchTermJsonCompatibility() throws Exception {
+        String token = login("mapo01");
+        record(token, "{\"term\":123,\"extra\":true}").andExpect(status().isNoContent()).andExpect(content().string(""));
+        record(token, "{\"term\":true,\"extra\":null}").andExpect(status().isNoContent());
+        record(token, "{\"term\":\"123\"}").andExpect(status().isNoContent());
+        record(token, "{\"term\":\"  " + "가".repeat(40) + "  \"}").andExpect(status().isNoContent());
+
+        for (String json : List.of("", "null", "{}", "{\"term\":null}", "{\"term\":\"ab\\u0000cd\"}")) {
+            record(token, json).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("검색어는 1~40자로 보내 주세요."));
+        }
+        for (String json : List.of("[]", "\"곰팡이\"", "{\"term\":[]}", "{\"term\":{}}", "{\"term\":\"세탁방\",\"extra\":{}}")) {
+            record(token, json).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("요청 JSON 형식을 확인해 주세요."));
+        }
+
+        assertEquals(List.of("123", "true", "가".repeat(40)), jdbc.queryForList(
+            "SELECT term FROM post_search_terms WHERE search_count = 1 ORDER BY term", String.class));
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM post_search_terms", Integer.class));
+        assertEquals(List.of(), top(token));
+    }
+
     @Test void hidesTermsOnceTheirOnlyPostIsDeleted() throws Exception {
         String mapo = login("mapo01");
         write(mapo, "보일러 누수");
@@ -109,5 +138,33 @@ class PopularSearchTermsTests {
         search(mapo, "크게").andExpect(status().isNoContent());
         search(mapo, "정리").andExpect(status().isNoContent());
         assertEquals(List.of("정리"), top(mapo));
+    }
+
+    @Test void keepsOnlyMatchingTermsInRankOrderUpToEight() throws Exception {
+        String mapo = login("mapo01");
+        jdbc.update("""
+            INSERT INTO posts (user_id, region_id, category, title, body, status) VALUES
+            (2, 3, 'FREE', '음식물 카드', '분실 안내', 'VISIBLE'),
+            (2, 3, 'FREE', '할인 a_7%! 쿠폰', '사용 방법', 'VISIBLE'),
+            (2, 3, 'FREE', '야간 이용 공지', '시립도서관', 'VISIBLE'),
+            (2, 3, 'FREE', '대형 폐기물', '버리는 방법', 'VISIBLE'),
+            (2, 3, 'FREE', '자전거 거치대', '정리 공지', 'VISIBLE'),
+            (2, 3, 'FREE', '전기 점검', '불편을 드려 죄송합니다.', 'VISIBLE'),
+            (2, 3, 'FREE', '공원 안내', '야간 출입', 'VISIBLE'),
+            (2, 3, 'FREE', '무료 주차', '주말 행사', 'VISIBLE'),
+            (2, 3, 'FREE', '벼룩시장', '다음 주', 'VISIBLE'),
+            (2, 3, 'FREE', '도색 작업', '시간 안내', 'HIDDEN'),
+            (2, 3, 'FREE', '소독 안내', '날짜 변경', 'DELETED')
+            """);
+        var ranked = List.of("도색", "소독", "전기 폐기물", "a%7", "음식물카드 분실", "a_7%!",
+            "시립 도서관", "폐기물", "거치대", "전기 점검", "공원 안내", "무료 주차", "벼룩시장");
+        var today = Date.valueOf(LocalDate.now(KOREA));
+        for (int index = 0; index < ranked.size(); index++) {
+            jdbc.update("INSERT INTO post_search_terms (term, searched_on, search_count) VALUES (?, ?, ?)",
+                ranked.get(index), today, ranked.size() - index);
+        }
+
+        assertEquals(List.of("음식물카드 분실", "a_7%!", "시립 도서관", "폐기물", "거치대",
+            "전기 점검", "공원 안내", "무료 주차"), top(mapo));
     }
 }

@@ -205,13 +205,26 @@ export function startCalendarSync(userId: string, setTimer: typeof setTimeout = 
     }
   }
 
+  // Only reuse the server snapshot for this sync session, before overlaying local changes.
+  let snapshot: { tag: string; items: CalEvent[] } | undefined
   const events = startListSync<CalEvent, null>({
     name: 'zip-events',
     userId,
     read: () => useLifeStore.getState().events,
     write: (list) => useLifeStore.setState({ events: list }),
     subscribe: (listener) => useLifeStore.subscribe((now, before) => now.events !== before.events && listener(now.events, before.events)),
-    fetch: async () => ({ items: (await apiClient.get<ServerEvent[]>('/events')).data.map(toEvent), extra: null }),
+    fetch: async () => {
+      const previous = snapshot
+      const list = await apiClient.get<ServerEvent[]>('/events', previous && {
+        headers: { 'If-None-Match': previous.tag },
+        validateStatus: (status) => status === 200 || status === 304,
+      })
+      if (list.status === 304 && previous) return { items: previous.items, extra: null }
+      const items = list.data.map(toEvent)
+      const tag = list.headers?.etag
+      snapshot = typeof tag === 'string' && tag ? { tag, items } : undefined
+      return { items, extra: null }
+    },
     create: async (e) => Number((await apiClient.post<ServerEvent>('/events', fields(e))).data.id),
     update: (sid, e) => apiClient.patch(`/events/${sid}`, fields(e)),
     onRejectedSave: eventRecovery.record,

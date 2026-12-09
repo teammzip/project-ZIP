@@ -43,12 +43,19 @@ export function ChatModal({ open, onClose, opening, ctx }: Props) {
 
   /** 이 회원의 대화 중 가장 최근 것을 서버에서 한 번 불러옴 (서버를 안 쓰면 아무 일도 안 함) */
   const userId = useAuthStore((s) => s.user?.id ?? null)
-  const syncedFor = useRef<string | null>(null)
+  const sessionKey = useAuthStore((s) => s.sessionKey)
+  const historySync = useRef<{ sessionKey: string; pending: Promise<void> } | null>(null)
   const sync = useEffectEvent(async () => {
-    if (!userId || syncedFor.current === userId) return
-    syncedFor.current = userId
-    const latest = await loadLatestConversation('HOME_MODAL')
-    if (latest) load(latest.id, latest.msgs)
+    if (!userId || !sessionKey) return
+    if (historySync.current?.sessionKey === sessionKey) return historySync.current.pending
+    const { msgs } = useChatStore.getState()
+    const pending = loadLatestConversation('HOME_MODAL').then((latest) => {
+      if (latest && useAuthStore.getState().sessionKey === sessionKey && useChatStore.getState().msgs === msgs) {
+        load(latest.id, latest.msgs)
+      }
+    })
+    historySync.current = { sessionKey, pending }
+    return pending
   })
 
   const send = (keyword: string, selected: Topic | null = null) => {
@@ -181,7 +188,7 @@ export function ChatModal({ open, onClose, opening, ctx }: Props) {
     return () => {
       cancelled = true
     }
-  }, [open, opening, userId])
+  }, [open, opening, userId, sessionKey])
 
   useEffect(() => {
     if (!guideOpen) body.current?.scrollTo({ top: body.current.scrollHeight })

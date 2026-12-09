@@ -235,6 +235,8 @@ INSERT INTO incomes(user_id,category_id,amount,income_date)
 SELECT @returning,id,2500000,'2026-11-01' FROM ledger_categories WHERE kind='INCOME' AND name='월급';
 SET @salary_income=LAST_INSERT_ID();
 INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (@returning,'2026-11',@salary_income);
+INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month)
+VALUES (@returning,30000000,'annual',25,'2026-11');
 `, 0)
     }
     const migration = read(`db/migrations/${name}`).replaceAll('USE `zip`;', 'USE `zip_incremental_test`;')
@@ -250,12 +252,15 @@ SELECT 'contract and salary preserved',IF(
  (SELECT deposit FROM home_contracts h JOIN users u ON h.user_id=u.id WHERE u.nickname='mig-home')=123456
  AND (SELECT i.amount FROM incomes i JOIN users u ON i.user_id=u.id WHERE u.nickname='mig-return')=2500000,'PASS','FAIL');
 SET @returning=(SELECT id FROM users WHERE nickname='mig-return');
+SELECT 'salary auto registration defaults on',IF((SELECT COUNT(*) FROM salary_settings
+ WHERE user_id=@returning AND amount=30000000 AND income_period='annual'
+ AND payment_day=25 AND start_month='2026-11' AND auto_register=1)=1,'PASS','FAIL');
 UPDATE salary_records SET income_id=NULL WHERE user_id=@returning AND period_ym='2026-11';
 DELETE FROM incomes WHERE user_id=@returning;
 SELECT 'salary deletion tombstone',IF((SELECT COUNT(*) FROM salary_records WHERE user_id=@returning AND period_ym='2026-11' AND income_id IS NULL)=1,'PASS','FAIL');
 INSERT INTO ledger_categories(kind,name,color) VALUES ('INCOME','CaseVerify','#123456'),('INCOME','caseverify','#123456');
 SELECT 'case-sensitive labels',IF((SELECT COUNT(*) FROM ledger_categories WHERE kind='INCOME' AND name IN ('CaseVerify','caseverify'))=2,'PASS','FAIL');
-`, 4)
+`, 5)
   successful('login lockout migration defaults and precision', `USE zip_incremental_test;
 SELECT 'existing users start unlocked',IF(
  (SELECT COUNT(*) FROM users WHERE nickname IN ('mig-return','mig-new','mig-home') AND login_failures=0 AND login_failure_since IS NULL)=3,'PASS','FAIL');

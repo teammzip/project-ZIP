@@ -38,6 +38,9 @@ test('삭제 월급은 별도 버튼 없이 기존 수입 기록과 문서 등�
   assert.equal(buttons.length, 0)
   state = { ...state, status: 'not-due' }
   assert.match(render(), /수령일.*아직 오지/)
+  state = { ...state, status: 'manual', amount: 0, paymentDate: null }
+  assert.match(render(), /실제 받은 금액을 입력하거나 급여명세서/)
+  assert.doesNotMatch(render(), /자동 등록/)
   state = { ...state, status: 'registered' }
   assert.equal(render(), '')
 })
@@ -224,6 +227,8 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
       useQueryClient: () => client ?? { invalidateQueries() {} },
     }
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: user ? { id: user } : null, sessionKey: user ? 'session' : null }) }
+    if (name === '@/features/documents/IncomeDocumentImport') return { SalaryDocumentButton: () => null }
+    if (name === '../useSalarySettings') return { useSalarySettings: () => ({}) }
     // 2026-12-05 가계부 리디자인: 고른 달 · 시간대는 가계부 머리(LedgerShell)가 내려 줌
     if (name === '../ledgerMonth') return { useLedgerMonth: () => ({ month: '2026-11', currentMonth: '2026-11', timeZone: 'Asia/Seoul', ready: true, choose: (month) => chosen.push(month) }) }
     if (name === '../ledgerToast') return { showLedgerToast: (text, tone = 'success') => toasts.push({ text, tone }) }
@@ -233,12 +238,14 @@ function view(result = {}, user = '1', kind = 'spend', { incomeType, draft, clie
     if (name === '../ledgerCategories') return { useLedgerCategorySettings: () => ({ categories: [{ name: category }], loading: false, failed: false }) }
     if (name === './LedgerCategoryDialog') return { LedgerCategoryDialog: () => null }
     if (name === './SalaryMonthNotice') return { SalaryMonthNotice: () => null }
+    if (name === './SalaryInfo') return { SalaryInfo: () => null }
     if (name === '../ledgerApi') return ledgerApi ?? {}
     if (name === '../ledgerQueries') return ledgerQueries()
     if (name === '../salaryApi') return { getSalary() {} }
     if (name === '../ledgerMemoNavigation') return { returnedMemoDraft: () => draft, rememberLedgerValues() {}, clearMemoDraft() {} }
     if (name === '@/components/ui') return {
       Card: card,
+      Modal: () => null,
       // block 은 진짜 <button> 에 넘기지 않으려고 꺼내기만 함 (_ = 일부러 안 씀)
       Button: ({ children, variant, block: _block, ...props }) => {
         buttons.push({ children, variant, onClick: props.onClick })
@@ -304,26 +311,33 @@ test('조회 실패를 빈 기록으로 숨기지 않고 비로그인 조회를 
   assert.equal(anonymous.options[0].enabled, false)
 })
 
-test('자동 월급 줄은 그 달 금액 수정 · 삭제와 수입 정보 설정 링크를 보인다', () => {
+test('자동 월급 줄은 수정·삭제를 제공하고 수입 정보 진입은 하나만 보인다', () => {
   const ui = view({ data: [{ id: '1', date: '2026-11-01', cat: '월급', amount: 2500000, memo: '', salaryManaged: true }], isPending: false }, '1', 'income')
   const html = ui.html()
-  // 2026-12-05: 설정 메뉴에 수정이 생김(그 달 금액만), 다음 달부터 금액은 줄 아래 링크로 수입 정보 창(수정 모드)
   assert.ok(ui.buttons.find((button) => button.children === '수정'))
-  assert.match(html, /href="\/my\/settings\?section=income&amp;edit=income"[^>]*>수입 정보 설정/)
+  assert.equal([...html.matchAll(/<button[^>]*>수입 정보<\/button>/g)].length, 1)
+  assert.doesNotMatch(html, /수입 정보 설정|>월급 기록 방식<|수입 문서 가져오기/)
+  assert.doesNotMatch(html, /href="\/my\/settings\?section=income/)
   assert.match(html, /기록 삭제/)
 })
 
-test('급여 기록이 없어도 고정 수입에서 수입 정보 창으로 이동할 수 있다', () => {
+test('지난달 월급에는 수정 대신 마감 안내를 표시한다', () => {
+  const ui = view({ data: [{ id: '1', date: '2026-10-01', cat: '월급', amount: 2500000, salaryManaged: true }] }, '1', 'income')
+  assert.match(ui.html(), /마감된 월급 · 수정 불가/)
+  assert.equal(ui.buttons.find((button) => button.children === '수정'), undefined)
+})
+
+test('급여 기록이 없어도 고정 수입에서 수입 정보 모달을 열 수 있다', () => {
   const empty = { data: [], isPending: false }
-  assert.match(view(empty, '1', 'income').html(), /href="\/my\/settings\?section=income">월·연 수입 설정/)
-  assert.doesNotMatch(view(empty).html(), /월·연 수입 설정/)
+  assert.match(view(empty, '1', 'income').html(), /<button[^>]*>수입 정보</)
+  assert.doesNotMatch(view(empty).html(), /<button[^>]*>수입 정보</)
 })
 
 test('기존에 직접 등록한 고정 월급도 수정하고 수입 정보 설정으로 연결한다', () => {
   const ui = view({ data: [{ id: '1', date: '2026-11-01', cat: '월급', amount: 2500000, memo: '', salaryManaged: false }] }, '1', 'income')
   const html = ui.html()
   assert.ok(ui.buttons.find((button) => button.children === '수정'))
-  assert.match(html, /수입 정보 설정/)
+  assert.match(html, /<button[^>]*>수입 정보</)
   assert.match(html, /기록 삭제/)
 })
 

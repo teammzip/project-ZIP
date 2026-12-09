@@ -2,6 +2,7 @@ package com.zip.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.zip.backend.auth.AuthService;
 import java.lang.reflect.InvocationTargetException;
@@ -20,6 +21,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
@@ -34,6 +36,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Sql({"/auth-fixture.sql", "/home-info-fixture.sql", "/ledger-fixture.sql", "/document-import-fixture.sql"})
 class QueryBudgetTests {
     static final AtomicInteger STATEMENTS = new AtomicInteger();
+    static final AtomicInteger MEMO_READS = new AtomicInteger();
 
     @TestConfiguration
     static class Counting {
@@ -55,6 +58,9 @@ class QueryBudgetTests {
             return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[] { Connection.class }, (proxy, method, args) -> {
                 String n = method.getName();
                 if (n.equals("prepareStatement") || n.equals("createStatement") || n.equals("prepareCall")) STATEMENTS.incrementAndGet();
+                if (n.equals("prepareStatement") && args[0] instanceof String sql && sql.contains(" FROM memos ")) {
+                    MEMO_READS.incrementAndGet();
+                }
                 try { return method.invoke(target, args); } catch (InvocationTargetException e) { throw e.getCause(); }
             });
         }
@@ -78,12 +84,37 @@ class QueryBudgetTests {
         String month = YearMonth.now(ZoneId.of("Asia/Seoul")).toString();
         assertThat(statements(token, get("/api/auth/me"))).isLessThanOrEqualTo(3);
         assertThat(statements(token, get("/api/events"))).isLessThanOrEqualTo(2);
-        assertThat(statements(token, get("/api/memos"))).isLessThanOrEqualTo(2);
+        assertThat(statements(token, get("/api/memos"))).isLessThanOrEqualTo(3);
         assertThat(statements(token, get("/api/notifications"))).isLessThanOrEqualTo(4);
         assertThat(statements(token, get("/api/bills/monthly").param("month", month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(4);
         assertThat(statements(token, get("/api/ledger/spend").param("month", month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(2);
         assertThat(statements(token, get("/api/ledger/income").param("month", month).param("timeZone", "Asia/Seoul").param("incomeType", "fixed"))).isLessThanOrEqualTo(5);
         assertThat(statements(token, get("/api/me/salary/months/" + month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(3);
         assertThat(statements(token, get("/api/me/home-info"))).isLessThanOrEqualTo(10);
+    }
+
+    @Test
+    void unchangedMemoListReadsTheVersionWithoutSelectingAnyMemos() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "memo-budget", "memo-budget@example.com", "예산회원").accessToken();
+        String authorization = "Bearer " + token;
+        var created = mvc.perform(post("/api/memos").header(HttpHeaders.AUTHORIZATION, authorization)
+            .contentType("application/json").content("{\"body\":\"" + "메모".repeat(2_000) + "\"}")).andReturn().getResponse();
+        assertThat(created.getStatus()).isEqualTo(201);
+
+        for (String keyword : new String[] {"", "메모"}) {
+            var first = mvc.perform(get("/api/memos").param("q", keyword).header(HttpHeaders.AUTHORIZATION, authorization))
+                .andReturn().getResponse();
+            assertThat(first.getStatus()).isEqualTo(200);
+            assertThat(first.getHeader(HttpHeaders.ETAG)).isNotBlank();
+
+            STATEMENTS.set(0);
+            MEMO_READS.set(0);
+            var cached = mvc.perform(get("/api/memos").param("q", keyword).header(HttpHeaders.AUTHORIZATION, authorization)
+                .header(HttpHeaders.IF_NONE_MATCH, first.getHeader(HttpHeaders.ETAG))).andReturn().getResponse();
+            assertThat(cached.getStatus()).isEqualTo(304);
+            assertThat(cached.getContentAsByteArray()).isEmpty();
+            assertThat(STATEMENTS.get()).isEqualTo(2); // authentication and version
+            assertThat(MEMO_READS.get()).isZero();
+        }
     }
 }

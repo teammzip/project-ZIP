@@ -32,7 +32,7 @@ public class LedgerMemoController {
         long user=Jwts.userId(jwt); auth.lockUser(user);
         if(!auth.sessionActive(Jwts.sessionId(jwt),user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");
         LedgerMemoDraftRequest.validateKey(key);
-        jdbc.update("DELETE FROM memos WHERE user_id=? AND ledger_source IN ('income','spend','bill') AND ledger_key IN (?,?)",user,"draft:"+key,"saved:"+key);
+        memos.discardLedgerDraft(user, key);
     }
     @PostMapping("/api/memos/ledger-draft")
     @Transactional
@@ -43,14 +43,23 @@ public class LedgerMemoController {
         String label = request.label();
         Long memoId = request.memoId();
         if (memoId != null) {
-            var ids=jdbc.queryForList("SELECT id FROM memos WHERE id=? AND user_id=? AND ledger_source=?",Long.class,memoId,user,source);
+            var ids=jdbc.queryForList("SELECT id FROM memos WHERE id=? AND user_id=? AND ledger_source=? AND trashed_at IS NULL",Long.class,memoId,user,source);
             if(ids.isEmpty()) throw new ApiException(404,"내 가계부 메모를 찾을 수 없어요.");
             return Map.of("id", memoId.toString());
         }
         String key = request.key();
         String draftKey = "draft:" + key;
-        var ids=jdbc.queryForList("SELECT id FROM memos WHERE user_id=? AND ledger_source=? AND (ledger_key=? OR ledger_key=?)",Long.class,user,source,draftKey,"saved:"+key);
-        if (!ids.isEmpty()) return Map.of("id", ids.get(0).toString());
+        var existing = jdbc.query("SELECT id, trashed_at FROM memos WHERE user_id=? AND ledger_source=? AND ledger_key IN (?, ?)",
+            (rs, row) -> new ExistingDraft(rs.getLong("id"), rs.getTimestamp("trashed_at")), user, source, draftKey, "saved:" + key);
+        if (!existing.isEmpty()) {
+            var draft = existing.get(0);
+            if (draft.trashedAt() == null) return Map.of("id", Long.toString(draft.id()));
+            if (draft.trashedAt().toInstant().isAfter(clock.instant().minus(MemoService.TRASH_RETENTION))) {
+                memos.setTrashed(user, draft.id(), null);
+                return Map.of("id", Long.toString(draft.id()));
+            }
+            memos.delete(user, draft.id(), true);
+        }
 
         String folderName = switch (source) {
             case "bill" -> "고정 지출";
@@ -71,4 +80,6 @@ public class LedgerMemoController {
         long id = memos.insertLedgerDraft(user, source, draftKey, title, label, folderId, now);
         return Map.of("id", Long.toString(id));
     }
+
+    private record ExistingDraft(long id, java.sql.Timestamp trashedAt) {}
 }

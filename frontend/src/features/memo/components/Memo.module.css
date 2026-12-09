@@ -3,22 +3,17 @@
 
 /* ---------- 메모장: PC 는 왼쪽 목록 | 오른쪽 쓰기 ---------- */
 .folders { display: grid; gap: 10px; min-width: 0; }
-.folderActions { display: flex; flex-wrap: wrap; gap: 8px; }
-.deleteSelection { margin-left: auto; }
 .draftBadge { color: var(--color-primary); font-size: 12px; }
 .selectionActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .selectionActions > span { margin-right: auto; font-size: 13px; }
 .selectableMemo { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 8px; }
 .selectableMemo > input { width: 18px; height: 18px; accent-color: var(--color-primary); cursor: pointer; }
-.sideHead h2 { min-width: 0; overflow-wrap: anywhere; }
-.sideHead > button { flex-shrink: 0; }
 .folders nav { display: grid; gap: 4px; max-height: 260px; overflow: auto; }
 .folders nav button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: transparent; text-align: left; }
 .folders nav button span { overflow-wrap: anywhere; min-width: 0; }
 .folders nav button[aria-pressed="true"] { background: var(--color-bg); border-color: var(--color-primary); }
 .folders button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.folderToolbar { display: flex; align-items: center; gap: 8px; }
-.folderToolbar > :first-child { flex: 1; }
+.folderToolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .folderSettings { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--color-muted); cursor: pointer; }
 .folderSettings:hover, .folderSettings[aria-pressed="true"] { background: var(--color-bg); color: var(--color-primary); }
 .folderRow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
@@ -49,14 +44,81 @@
   gap: 8px;
 }
 
-.sideHead h2 {
+.sideHead > button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--b-line, var(--color-line));
+  color: var(--b-ink, var(--color-text));
+}
+
+.memoMenu[role='dialog'] {
+  position: absolute;
+  inset: 12px auto 12px 12px;
+  width: min(330px, calc(100% - 24px));
+  max-height: none;
+  padding: 24px 18px;
+  overscroll-behavior: contain;
+  animation: memo-menu-open .16s ease-out;
+}
+
+@keyframes memo-menu-open {
+  from { transform: translateX(-24px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memoMenu[role='dialog'] { animation: none; }
+}
+
+.menuContent, .folderMenu { display: grid; gap: 12px; }
+.menuContent h3 { font-size: 20px; padding-right: 36px; }
+.folderMenu { border-top: 1px solid var(--b-line, var(--color-line)); padding-top: 10px; }
+.folderMenu p { padding: 0 8px; color: var(--color-muted); font-size: 13px; }
+.menuLinks, .trashItem { display: grid; gap: 4px; min-width: 0; }
+.menuLinks button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  gap: 10px;
+  border-radius: 10px;
+  text-align: left;
+}
+.menuLinks button svg { flex: none; }
+.menuLinks button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.menuLinks button small { font-variant-numeric: tabular-nums; color: var(--color-muted); }
+.menuLinks button:hover, .menuLinks button[aria-current='true'] { background: var(--b-sky, #eef4fd); color: var(--color-primary); }
+.menuLinks button:focus-visible, .sideHead button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.trashNote, .trashItem small { color: var(--color-muted); font-size: 13px; }
+.trashItem { padding: 12px 8px; overflow-wrap: anywhere; border-bottom: 1px solid var(--b-line, var(--color-line)); }
+.trashItem small { white-space: pre-wrap; max-height: 6em; overflow: auto; }
+.trashActions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.createActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--b-line, var(--color-line));
+  border-radius: 14px;
+  background: var(--b-soft, #f4f6fa);
+}
+
+.createActions > button {
+  min-height: 44px;
+  padding: 8px;
+  font-size: 13px;
+}
+
+.sideTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--b-ink, var(--color-text));
 }
 
-.sideHead small {
+.sideTitle small {
   margin-left: 6px;
   font-size: 14px;
   font-weight: 700;
@@ -460,11 +522,6 @@
   .checkX {
     opacity: 1;
   }
-}
-
-.sideHead :global(button) {
-  padding: 8px 12px;
-  font-size: 13px;
 }
 
 /* 삭제 확인 창 */

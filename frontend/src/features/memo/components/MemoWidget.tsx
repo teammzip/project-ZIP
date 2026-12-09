@@ -8,19 +8,22 @@ import { HOME_MAX, useMemoStore } from '../store'
 import type { Memo } from '../types'
 import styles from './MemoWidget.module.css'
 
-/** 홈 메모 위젯: 고른 메모 최대 3개를 쪽지로 나란히 + 빠른 메모.
- * - "메모 고르기"로 홈에 보여 줄 메모를 체크한 순서대로 고름 (안 고르면 고정 → 최근 수정 순 3개)
- * - 쪽지를 꾹 눌렀다가(0.35초) 옆 쪽지 위로 끌어다 놓으면 두 쪽지 자리가 바뀜 (마우스 · 터치)
- * - 체크리스트 메모는 쪽지에서 바로 체크. 쪽지를 누르면 마이페이지 메모장에서 그 메모를 엶 */
-export function MemoWidget() {
-  const { memos, homeIds, add, setHomeIds } = useMemoStore()
+/** 데스크톱 홈의 쪽지 카드와 모바일 머리의 전체 메모 목록 */
+export function MemoWidget({ layout = 'cards', onNavigate }: { layout?: 'cards' | 'list'; onNavigate?: () => void }) {
+  const { memos: allMemos, homeIds, add, setHomeIds } = useMemoStore()
+  const memos = allMemos.filter((memo) => memo.trashedAt == null)
   const navigate = useNavigate()
   const [text, setText] = useState('')
   const [picking, setPicking] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const shown = homeIds ? homeIds.map((id) => memos.find((m) => m.id === id)).filter((m): m is Memo => !!m) : sortMemos(memos).slice(0, HOME_MAX)
-  const go = (id: number) => navigate(`/my/memo?id=${id}`)
+  const list = layout === 'list'
+  const sorted = sortMemos(memos)
+  const shown = list ? sorted : homeIds ? homeIds.map((id) => memos.find((m) => m.id === id)).filter((m): m is Memo => !!m) : sorted.slice(0, HOME_MAX)
+  const go = (id: number) => {
+    onNavigate?.()
+    navigate(`/my/memo?id=${id}`)
+  }
   const swap = (from: number, to: number) => {
     const ids = shown.map((m) => m.id)
     ;[ids[from], ids[to]] = [ids[to], ids[from]]
@@ -35,18 +38,28 @@ export function MemoWidget() {
 
   return (
     <section className={styles.widget} aria-labelledby="memo-widget-title">
-      <header className={styles.head}>
+      <header className={cx(styles.head, list && styles.listHead)}>
         <h2 id="memo-widget-title">메모</h2>
         <small>{memos.length}개</small>
-        <button type="button" className={cx(styles.open, styles.pick)} onClick={() => setPicking(true)} disabled={!memos.length}>
+        {!list && <button type="button" className={cx(styles.open, styles.pick)} onClick={() => setPicking(true)} disabled={!memos.length}>
           메모 고르기
-        </button>
-        <Link to="/my/memo" className={styles.open}>
-          전체 보기 ›
+        </button>}
+        <Link to="/my/memo" className={list ? styles.listLink : styles.open} onClick={onNavigate}>
+          {list ? '메모 전체 보기' : '전체 보기 ›'}
         </Link>
       </header>
 
-      <NoteGrid shown={shown} onOpen={go} onSwap={swap}>
+      {list ? (shown.length === 0 ? (
+        <p className={styles.emptyList}>아직 메모가 없어요.</p>
+      ) : (
+        <ul className={styles.list} aria-label="메모 목록">
+          {shown.map((memo) => (
+            <li key={memo.id} className={styles.listRow} style={{ '--memo-line': colorOf(memo.color).line } as CSSProperties}>
+              <NoteBody memo={memo} onOpen={() => go(memo.id)} />
+            </li>
+          ))}
+        </ul>
+      )) : <NoteGrid shown={shown} onOpen={go} onSwap={swap}>
         {/* 남는 칸은 눌러서 메모를 고르는 빈 쪽지 */}
         {Array.from({ length: HOME_MAX - shown.length }, (_, i) => (
           <button key={i} type="button" className={styles.emptyNote} onClick={() => (memos.length ? setPicking(true) : inputRef.current?.focus())}>
@@ -54,7 +67,7 @@ export function MemoWidget() {
             {memos.length ? '메모 고르기' : '메모 만들기'}
           </button>
         ))}
-      </NoteGrid>
+      </NoteGrid>}
 
       <form className={styles.add} onSubmit={submit}>
         <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="빠른 메모 남기기" aria-label="빠른 메모" />
@@ -63,7 +76,7 @@ export function MemoWidget() {
         </button>
       </form>
 
-      <MemoPicker
+      {!list && <MemoPicker
         open={picking}
         initial={shown.map((m) => m.id)}
         onClose={() => setPicking(false)}
@@ -75,7 +88,7 @@ export function MemoWidget() {
           setHomeIds(null)
           setPicking(false)
         }}
-      />
+      />}
     </section>
   )
 }
@@ -210,7 +223,7 @@ function MemoPicker({ open, initial, onClose, onDone, onAuto }: { open: boolean;
 }
 
 function PickerBody({ initial, onDone, onAuto }: { initial: number[]; onDone: (ids: number[]) => void; onAuto: () => void }) {
-  const memos = useMemoStore((s) => s.memos)
+  const memos = useMemoStore((s) => s.memos).filter((memo) => memo.trashedAt == null)
   const [ids, setIds] = useState(initial)
   return (
     <div className={styles.picker}>

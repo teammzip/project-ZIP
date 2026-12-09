@@ -29,6 +29,7 @@ public class AiService {
     private static final Set<String> ENTRY_POINTS = Set.of("HOME_MODAL", "AI_PAGE");
     private static final int HISTORY_TURNS = 12;
     private static final int MAX_MESSAGES = 400;
+    private static final int MAX_PAGE_SIZE = 40;
     private static final int MAX_CARD_JSON = 4000;
     private static final String PHOTO_MESSAGE = "사진을 첨부했어요.";
     private static final String PHOTO_INSTRUCTIONS = """
@@ -98,6 +99,18 @@ public class AiService {
     public List<AiMessageResponse> messages(long userId, long conversationId) {
         owned(userId, conversationId);
         return repository.messages(conversationId).stream().map(this::view).toList();
+    }
+
+    public AiMessageResponse.Page messagePage(long userId, long conversationId, Long beforeId, int limit) {
+        if (limit < 1 || limit > MAX_PAGE_SIZE) throw new ApiException(400, "메시지 조회 개수는 1개부터 40개까지예요.");
+        if (beforeId != null && beforeId <= 0) throw new ApiException(400, "이전 메시지 기준을 확인해 주세요.");
+        owned(userId, conversationId);
+        var rows = repository.messagesBefore(conversationId, beforeId, limit + 1);
+        int size = Math.min(rows.size(), limit);
+        var messages = new ArrayList<AiMessageResponse>(size);
+        for (int i = size - 1; i >= 0; i--) messages.add(view(rows.get(i)));
+        String nextBeforeId = rows.size() > limit ? messages.get(0).id() : null;
+        return new AiMessageResponse.Page(messages, nextBeforeId);
     }
 
     public AiMessageResponse reply(long userId, long conversationId, long replyId) {
@@ -185,7 +198,8 @@ public class AiService {
             var user = repository.addMessage(conversationId, "USER", question, null, null, now);
             var reply = repository.addMessage(conversationId, "ASSISTANT", answer, type, data, now);
             repository.touch(conversationId, title(question), now);
-            return new AiMessageResponse.Exchange(view(user), view(reply));
+            var responseCard = card == null ? null : new AiMessageResponse.Card(type, card);
+            return new AiMessageResponse.Exchange(view(user, null), view(reply, responseCard));
         });
     }
 
@@ -212,10 +226,10 @@ public class AiService {
     }
 
     private AiMessageResponse view(AiRepository.Message m) {
-        AiMessageResponse.Card card = null;
-        if (m.cardType() != null && m.cardData() != null) {
-            card = new AiMessageResponse.Card(m.cardType(), json.readTree(m.cardData()));
-        }
+        return view(m, AiStoredCard.read(m.cardType(), m.cardData(), json));
+    }
+
+    private static AiMessageResponse view(AiRepository.Message m, AiMessageResponse.Card card) {
         return new AiMessageResponse(Long.toString(m.id()), m.role(), m.content(), m.createdAt().toString(), card);
     }
 

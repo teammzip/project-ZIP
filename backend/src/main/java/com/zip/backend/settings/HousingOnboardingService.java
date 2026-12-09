@@ -64,6 +64,7 @@ public class HousingOnboardingService {
         }
         var salaryDocument = answers.salaryDocument();
         if (salaryDocument != null) {
+            salaries.selectOnboardingDocumentMode(user, session, answers.salaryTimeZone(), salaryDocument.autoRegister());
             documents.registerOnboardingSalary(user, session, salaryDocument.id(), salaryDocument.amount(), salaryDocument.receivedDate());
         } else if (answers.hasSalary()) {
             salaries.saveOnboarding(user, session, answers.salaryTimeZone(), answers.salaryFields());

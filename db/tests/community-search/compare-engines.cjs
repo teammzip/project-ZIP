@@ -15,10 +15,11 @@ const mixed = process.argv[2] === '--nori-mixed';
 const durable = process.argv[2] === '--nori-durable';
 const durableMixed = process.argv[2] === '--nori-durable-mixed';
 const capacity = process.argv[2] === '--nori-outage-capacity';
-const versioned = durable || durableMixed || capacity;
+const rebuild = process.argv[2] === '--nori-rebuild';
+const versioned = durable || durableMixed || capacity || rebuild;
 const refinement = mixed || versioned || process.argv[2] === '--nori-refinement';
 assert(process.argv.length === 2 || (process.argv.length === 3 && refinement),
-    'Expected --nori-refinement, --nori-mixed, --nori-durable, --nori-durable-mixed, --nori-outage-capacity, or no arguments');
+    'Expected --nori-refinement, --nori-mixed, --nori-durable, --nori-durable-mixed, --nori-outage-capacity, --nori-rebuild, or no arguments');
 const readFixture = (file, hash) => {
     const contents = fs.readFileSync(path.join(__dirname, file), 'utf8').replaceAll('\r\n', '\n');
     assert.equal(sha256(contents), hash, `Use a new version to change fixed inputs: ${file}`);
@@ -37,6 +38,8 @@ const durableMixedSha256 = 'd51fb414cb95f9e91d16e722d188a3bceab1dca3d13d82fc6b0d
 const durableMixedPlan = durableMixed ? readFixture(durableMixedFile, durableMixedSha256) : null;
 const capacitySha256 = 'b0f7163d57dd3627c74df5235ce1fb0f8a2d8a05164e2a66e17d2774dcc24c88';
 const capacityPlan = capacity ? readFixture('nori-outage-capacity-workload-v1.json', capacitySha256) : null;
+const rebuildSha256 = 'cf0c1f7730ced50029dfc73b9405b7ca4d9fef78250c97cb1b26fe8f4790bec0';
+const rebuildPlan = rebuild ? readFixture('nori-rebuild-workload-v1.json', rebuildSha256) : null;
 const mixedModule = mixedPlan ? require('./run-nori-mixed.cjs') : null;
 
 const modes = refinement ? ['like', 'nori', 'nori-refined'] : ['like', 'ngram', 'nori'];
@@ -193,10 +196,10 @@ async function main() {
     assert(fs.existsSync(path.join(esHome, 'plugins/analysis-nori')), 'Set ZIP_SEARCH_ES_HOME to Elasticsearch with analysis-nori installed');
     validateCases();
     seedScope();
-    if (mixed || durableMixed || capacity || fixture.load) seedLoad(comparison.load);
+    if (mixed || durableMixed || capacity || rebuild || fixture.load) seedLoad(comparison.load);
     const privateDir = path.join(root, 'db/private');
     fs.mkdirSync(privateDir, { recursive: true });
-    const prefix = capacity ? 'nori-outage-capacity-' : durableMixed ? 'nori-durable-mixed-' : durable ? 'nori-durable-'
+    const prefix = rebuild ? 'nori-rebuild-' : capacity ? 'nori-outage-capacity-' : durableMixed ? 'nori-durable-mixed-' : durable ? 'nori-durable-'
         : mixed ? 'nori-mixed-' : refinement ? 'nori-refinement-' : 'engine-comparison-';
     const work = fs.mkdtempSync(path.join(privateDir, prefix));
     console.log('Isolated run:', work);
@@ -212,19 +215,21 @@ async function main() {
         rulesSha256, comparisonScopeSha256: comparisonSha256,
         refinementAdapterSha256: sha256(fs.readFileSync(path.join(__dirname, 'nori-refinement-repository.java.txt'), 'utf8').replaceAll('\r\n', '\n')),
     });
-    if (mixed || durableMixed || capacity) Object.assign(report, {
+    if (mixed || durableMixed || capacity || rebuild) Object.assign(report, {
         experiment: mixedPlan.version, workloadSha256: mixedSha256,
         mixedRunnerSha256: sha256(fs.readFileSync(path.join(__dirname, 'run-nori-mixed.cjs'), 'utf8').replaceAll('\r\n', '\n')),
     });
     if (versioned) {
-        report.experiment = capacityPlan?.version ?? durableMixedPlan?.version ?? 'nori-durable-v1';
-        const testRunner = capacity ? 'run-nori-outage-capacity.cjs' : durableMixed ? 'run-nori-durable-mixed.cjs' : 'run-nori-durable.cjs';
+        report.experiment = rebuildPlan?.version ?? capacityPlan?.version ?? durableMixedPlan?.version ?? 'nori-durable-v1';
+        const testRunner = rebuild ? 'run-nori-rebuild.cjs' : capacity ? 'run-nori-outage-capacity.cjs'
+            : durableMixed ? 'run-nori-durable-mixed.cjs' : 'run-nori-durable.cjs';
         report.durableInputs = Object.fromEntries(['nori-index-document.cjs', 'nori-index-outbox.sql',
             'nori-index-worker.cjs', testRunner].map(file => [file,
             sha256(fs.readFileSync(path.join(__dirname, file), 'utf8').replaceAll('\r\n', '\n'))]));
     }
     if (durableMixed) report.durableWorkloadSha256 = durableMixedSha256;
     if (capacity) report.capacityWorkloadSha256 = capacitySha256;
+    if (rebuild) report.rebuildWorkloadSha256 = rebuildSha256;
     const save = () => fs.writeFileSync(path.join(work, 'results.json'), `${JSON.stringify(report, null, 2)}\n`);
     const classpath = backendClasspath(work);
     const [dbPort, esPort, apiPort, managementPort] = await ports(capacity ? 4 : 3);
@@ -261,6 +266,7 @@ async function main() {
     const es = launch(work, 'elastic', path.join(esHome, 'bin/elasticsearch.bat'), [
         '-Ediscovery.type=single-node', '-Enetwork.host=127.0.0.1', `-Ehttp.port=${esPort}`, '-Etransport.port=0',
         '-Expack.security.enabled=false', '-Expack.security.autoconfiguration.enabled=false', '-Expack.ml.enabled=false',
+        ...(rebuild ? ['-Eaction.auto_create_index=false'] : []),
         `-Epath.data=${path.join(work, 'es-data')}`, `-Epath.logs=${path.join(work, 'es-logs')}`,
     ], { shell: true, env: { ...process.env, ES_JAVA_OPTS: '-Xms512m -Xmx512m -XX:ActiveProcessorCount=4' } });
 
@@ -311,7 +317,7 @@ async function main() {
     report.environment.elasticHeapMiB = 512;
     const nodeInfo = await elastic('/_nodes/plugins');
     report.environment.noriPlugin = Object.values(nodeInfo.nodes)[0].plugins.find(plugin => plugin.name === 'analysis-nori').version;
-    await elastic('/posts-comparison', { method: 'PUT', body: { settings: { number_of_shards: 1, number_of_replicas: 0,
+    const createSearchIndex = target => elastic(target, { method: 'PUT', body: { settings: { number_of_shards: 1, number_of_replicas: 0,
         ...(mixedPlan ? { refresh_interval: mixedPlan.indexRefreshInterval } : {}) },
         mappings: { properties: {
             post_id: { type: 'long' }, region_id: { type: 'long' }, category: { type: 'keyword' }, created_at: { type: 'date' },
@@ -319,6 +325,7 @@ async function main() {
             ...(refinement ? { title_literal: { type: 'keyword', ignore_above: 40 }, body_literal: { type: 'keyword', ignore_above: 40 } } : {}),
             ...(versioned ? { search_visible: { type: 'boolean' } } : {}),
         } } } });
+    await createSearchIndex('/posts-comparison');
     await ready('ZIP API', api, () => app('/api/posts', { status: 401 }));
     const login = async number => (await app('/api/auth/login', { method: 'POST', body: { loginId: `zipeval${number}`, password: loginPassword } })).accessToken;
     const [member, neighbor, admin] = await Promise.all(['02', '03', '09'].map(login));
@@ -348,10 +355,14 @@ async function main() {
         assert.equal(Number(mysql('SELECT COUNT(*) FROM zip.posts;')), posts.size);
         const outboxSql = fs.readFileSync(path.join(__dirname, 'nori-index-outbox.sql'), 'utf8');
         const workerEnv = { ...process.env, MYSQL_PWD: appPassword };
-        if (capacity) {
-            const execMysql = promisify(execFile);
-            const readSql = async sql => (await execMysql(mysqlClient, [...mysqlArgs, `--execute=${sql}`],
-                { encoding: 'utf8', windowsHide: true, timeout: 5000, env: mysqlEnv })).stdout.trim();
+        const execMysql = promisify(execFile);
+        const readSql = async sql => (await execMysql(mysqlClient, [...mysqlArgs, `--execute=${sql}`],
+            { encoding: 'utf8', windowsHide: true, timeout: 5000, env: mysqlEnv })).stdout.trim();
+        if (rebuild) {
+            mysql(outboxSql);
+            await require('./run-nori-rebuild.cjs').run({ plan: rebuildPlan, report, save, esUrl, elastic, createSearchIndex,
+                app, mysql, readSql, cases, scopeCheck: comparison.scopeCheck, regions, member, neighbor, admin, mysqlClient, dbPort, workerEnv });
+        } else if (capacity) {
             const scrape = async () => {
                 const response = await fetch(`http://127.0.0.1:${managementPort}/actuator/prometheus`, {
                     headers: { Authorization: `Basic ${Buffer.from(`zip-monitor:${loginPassword}`).toString('base64')}` },

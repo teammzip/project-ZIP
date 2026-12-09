@@ -12,12 +12,13 @@ function setup(kind, failHome = false, overrides = {}) {
   const user = { id: 'member-a', nickname: '검증회원', firstLogin: true }
   const calls = []
   const updates = []
-  const { hasLoan = kind === 'jeonse', ...fields } = overrides
+  const { hasLoan = kind === 'jeonse', incomeMode = 'automatic', ...fields } = overrides
   const viewStates = {
     3: '서울 마포구', 7: kind, 8: 'monthly', 10: false, 11: hasLoan,
     12: { birth: '1995-06-01', deposit: '10000000', rent: '550003', mgmtFee: '70000', contractFee: '20000000',
       loanAmount: '120000000', loanAnnualRate: '4', loanPaymentDay: '25', loanStartDate: '2026-11-01',
       income: '2500000', incomePaymentDay: '25', ...fields },
+    13: incomeMode,
   }
   let stateIndex = 0
   const stores = {
@@ -81,16 +82,29 @@ test('서버 설문은 입력을 한 요청으로 저장한다', async () => {
   }
 })
 
-test('생략한 항목을 채우지 않고 불완전한 수입·대출 정보도 전송한다', async () => {
-  const s = setup('jeonse', false, { birth: '', incomePaymentDay: '', mgmtFee: '', contractFee: '', loanAnnualRate: '', loanPaymentDay: '', loanStartDate: '' })
+test('수입 설정을 미루면 수입을 보내지 않고 불완전한 대출 정보만 전송한다', async () => {
+  const s = setup('jeonse', false, { incomeMode: '', birth: '', incomePaymentDay: '', mgmtFee: '', contractFee: '', loanAnnualRate: '', loanPaymentDay: '', loanStartDate: '' })
   await s.submit()
   const [[, input]] = s.calls
   assert.equal(input.birth, undefined)
   assert.equal(input.home.mgmtFee, undefined)
   assert.equal(input.home.contractFee, undefined)
-  assert.equal(input.salary.paymentDay, undefined)
+  assert.equal(input.salary, undefined)
   assert.equal(input.home.loan.principal, 120000000)
   assert.equal(input.home.loan.annualRate, undefined)
+})
+
+test('매달 실제 수령액 기록은 이전 입력 금액과 날짜를 전송하지 않는다', async () => {
+  const s = setup(null, false, { incomeMode: 'manual', income: '2500000', incomePaymentDay: '99' })
+  await s.submit()
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls[0][1].salary)), { autoRegister: false })
+})
+
+test('자동 등록을 선택하고 수령일을 비우면 저장을 막는다', async () => {
+  const s = setup(null, false, { incomePaymentDay: '' })
+  await s.submit()
+  assert.equal(s.calls.length, 0)
+  assert.ok(s.updates.some((update) => Array.isArray(update) && update[1].includes('매월 받는 날짜')))
 })
 
 test('설문 저장 실패 시 완료 상태로 전환되지 않는다', async () => {

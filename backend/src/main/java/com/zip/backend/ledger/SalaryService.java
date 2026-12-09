@@ -31,13 +31,13 @@ public class SalaryService {
         catch (DateTimeException | NullPointerException error) { throw new ApiException(400,"시간대를 확인해 주세요."); }
     }
     private SalarySettingsResponse loadSettings(long user) {
-        return jdbc.query("SELECT amount,income_period,payment_day,start_month FROM salary_settings WHERE user_id=?", (rs, row) -> {
+        return jdbc.query("SELECT amount,income_period,payment_day,start_month,auto_register FROM salary_settings WHERE user_id=?", (rs, row) -> {
             long amount = rs.getLong("amount");
             String incomePeriod = rs.getString("income_period");
             long monthlyAmount = incomePeriod.equals("annual") ? amount / 12 : amount;
             return new SalarySettingsResponse(amount, incomePeriod, monthlyAmount, rs.getInt("payment_day"),
-                rs.getString("start_month"), null);
-        }, user).stream().findFirst().orElseGet(() -> new SalarySettingsResponse(0, "monthly", 0, 25, "", null));
+                rs.getString("start_month"), rs.getBoolean("auto_register"), null);
+        }, user).stream().findFirst().orElseGet(() -> new SalarySettingsResponse(0, "monthly", 0, 25, "", true, null));
     }
     @Transactional
     public SalarySettingsResponse getWithDraft(long user) {
@@ -53,8 +53,6 @@ public class SalaryService {
 
     private SalaryMonthResponse monthStatus(long user, YearMonth month, LocalDate now, SalarySettingsResponse settings) {
         if (month.isAfter(YearMonth.from(now))) throw new ApiException(400,"미래 월은 조회할 수 없어요.");
-        LocalDate date = payday(month, settings.paymentDay());
-        long amount = monthlyAmount(settings, month);
         // Existing income takes priority over changed settings and deletion markers.
         String status = jdbc.queryForObject("""
             SELECT CASE MAX(priority) WHEN 2 THEN 'registered' WHEN 1 THEN 'deleted' END
@@ -67,13 +65,15 @@ public class SalaryService {
                 SELECT 1 AS priority FROM salary_records WHERE user_id=? AND period_ym=? AND income_id IS NULL
             ) month_state
             """, String.class, user, month.atDay(1), month.plusMonths(1).atDay(1), user, month.toString());
+        if (!settings.autoRegister()) return new SalaryMonthResponse(month.toString(), status == null ? "manual" : status, null, 0);
+        LocalDate date = payday(month, settings.paymentDay());
         if (status == null) {
             if (settings.startMonth().isEmpty()) return new SalaryMonthResponse(month.toString(), "unconfigured", null, 0);
             if (settings.amount() == 0) return new SalaryMonthResponse(month.toString(), "stopped", null, 0);
             status = month.isBefore(YearMonth.parse(settings.startMonth())) ? "not-started"
                 : date.isAfter(now) ? "not-due" : "missing";
         }
-        return new SalaryMonthResponse(month.toString(), status, date.toString(), amount);
+        return new SalaryMonthResponse(month.toString(), status, date.toString(), monthlyAmount(settings, month));
     }
 
     /** 자동 동기화는 삭제한 달을 보존하고, 사용자의 명시적 재등록만 허용한다. */
@@ -86,6 +86,7 @@ public class SalaryService {
         var settings = loadSettings(user);
         var state = monthStatus(user, selected, now, settings);
         if (state.status().equals("registered")) return state;
+        if (!settings.autoRegister()) throw new ApiException(409,"받은 월급은 가계부에서 직접 입력하거나 급여명세서로 등록해 주세요.");
         if (!state.status().equals("deleted") || settings.amount() == 0 || settings.startMonth().isEmpty()
                 || selected.isBefore(YearMonth.parse(settings.startMonth())) || payday(selected, settings.paymentDay()).isAfter(now)) {
             throw new ApiException(409,"삭제한 월급만 다시 등록할 수 있어요. 수입 설정과 수령일을 확인해 주세요.");
@@ -110,6 +111,12 @@ public class SalaryService {
               AND i.income_date>=? AND i.income_date<?
             """, Integer.class, user, month.atDay(1), month.plusMonths(1).atDay(1)) > 0) {
             throw new ApiException(409, "이 달에 월급이 이미 있어요. 가계부의 해당 월 기록에서 수정해 주세요.");
+        }
+    }
+
+    static void requireOpenMonth(LocalDate date, LocalDate now) {
+        if (!YearMonth.from(date).equals(YearMonth.from(now))) {
+            throw new ApiException(409, "해당 월이 지난 월급은 수정할 수 없어요. 이번 달 월급만 수정해 주세요.");
         }
     }
 
@@ -160,15 +167,17 @@ public class SalaryService {
                 VALUES (?,?,?,?,'','FIXED','document')
                 """, user, category, amount, received);
         } else {
+            requireOpenMonth(received, now);
             var existing = matching.get(0);
             if (existing.documented()) throw new ApiException(409, "이 달의 월급은 이미 문서로 등록했어요. 가계부의 월급 기록을 확인해 주세요.");
             incomeId = existing.id();
             jdbc.update("UPDATE incomes SET amount=?,income_date=?,registration_source='document' WHERE id=? AND user_id=?", amount, received, incomeId, user);
         }
         if (!managed(user, incomeId)) linkLedgerSalary(user, received, incomeId);
+        var previous = loadSettings(user);
+        if (!previous.autoRegister()) return incomeId;
         if (!hasNewerDocumentSalary(user, nextMonth)) {
             String start = YearMonth.from(now).toString();
-            var previous = loadSettings(user);
             if (previous.startMonth().isEmpty()) {
                 registerDocumentSettings(user, amount, received, now);
             } else {
@@ -194,6 +203,14 @@ public class SalaryService {
     }
 
     // 설문 트랜잭션에서 호출한다. 수령일까지 입력하기 전에는 자동 등록을 시작하지 않는다.
+    public void selectOnboardingDocumentMode(long user, long session, String zone, boolean automatic) {
+        if (automatic) {
+            jdbc.update("UPDATE salary_settings SET auto_register=TRUE WHERE user_id=?", user);
+        } else {
+            saveOnboarding(user, session, zone, Map.of("autoRegister", false));
+        }
+    }
+
     public void saveOnboarding(long user, long session, String zone, Map<String,Object> input) {
         if (input.keySet().equals(Set.of("amount", "incomePeriod"))) {
             var draft = SalarySaveRequest.validatedDraft(input.get("amount"), input.get("incomePeriod"));
@@ -205,20 +222,26 @@ public class SalaryService {
 
     @Transactional
     public SalarySettingsResponse save(long user, long session, String zone, SalarySaveRequest.Terms terms) {
-        String period = terms.incomePeriod();
-        long amount = terms.amount();
-        int day = terms.paymentDay();
-        var now=today(zone);
+        var now = today(zone);
         auth.lockUser(user);
         if(!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");
-        // 변경 전에 기존 설정으로 수령일이 지난 달까지 확정한다.
-        syncLocked(user,now);
-        var previous=loadSettings(user);
-        boolean exists=!previous.startMonth().isEmpty();
-        String start=YearMonth.from(now).toString();
-        if(exists) jdbc.update("UPDATE salary_settings SET amount=?,income_period=?,payment_day=?,start_month=? WHERE user_id=?",amount,period,day,start,user);
-        else jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,?,?,?,?)",user,amount,period,day,start);
-        syncLocked(user,now);
+        var previous = loadSettings(user);
+        var start = YearMonth.from(now).toString();
+        if (terms.autoRegister()) {
+            registerMissingPaydays(user, now, previous);
+            jdbc.update("""
+                INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month,auto_register)
+                VALUES (?,?,?,?,?,TRUE) ON DUPLICATE KEY UPDATE amount=?,income_period=?,payment_day=?,start_month=?,auto_register=TRUE
+                """, user, terms.amount(), terms.incomePeriod(), terms.paymentDay(), start,
+                terms.amount(), terms.incomePeriod(), terms.paymentDay(), start);
+            syncLocked(user, now);
+        } else {
+            // Preserve prior records and the saved terms without creating any missing paydays.
+            jdbc.update("""
+                INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month,auto_register)
+                VALUES (?,?,?,?,?,FALSE) ON DUPLICATE KEY UPDATE auto_register=FALSE
+                """, user, terms.amount(), terms.incomePeriod(), terms.paymentDay(), start);
+        }
         jdbc.update("UPDATE users SET housing_salary_draft=NULL WHERE id=?",user);
         return loadSettings(user);
     }
@@ -233,7 +256,7 @@ public class SalaryService {
     }
 
     private List<LocalDate> missingPaydays(long user, LocalDate now, SalarySettingsResponse settings) {
-        if (settings.amount() == 0) return List.of();
+        if (!settings.autoRegister() || settings.amount() == 0) return List.of();
         var start = YearMonth.parse(settings.startMonth());
         var end = YearMonth.from(now);
         int paymentDay = settings.paymentDay();
