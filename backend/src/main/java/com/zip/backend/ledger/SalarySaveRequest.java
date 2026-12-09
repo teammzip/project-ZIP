@@ -12,6 +12,7 @@ public final class SalarySaveRequest {
     private static final String RANGE_MESSAGE = "월 환산 금액은 1~999,999,999원, 수령일은 1~31일로 입력해 주세요. 0원은 자동 등록 중단이에요.";
 
     private final boolean hasRequiredFields;
+    private final boolean manual;
     private final Object amount;
     private final Object incomePeriod;
     private final Object paymentDay;
@@ -19,19 +20,23 @@ public final class SalarySaveRequest {
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public SalarySaveRequest(Map<String, Object> body) {
         // Keep the original JSON types for the shared integer validation.
-        hasRequiredFields = body.keySet().equals(REQUIRED_FIELDS);
+        hasRequiredFields = body.keySet().equals(REQUIRED_FIELDS)
+            || (body.keySet().equals(Set.of("amount", "incomePeriod", "paymentDay", "autoRegister"))
+                && Boolean.TRUE.equals(body.get("autoRegister")));
+        manual = body.keySet().equals(Set.of("autoRegister")) && Boolean.FALSE.equals(body.get("autoRegister"));
         amount = body.get("amount");
         incomePeriod = body.get("incomePeriod");
         paymentDay = body.get("paymentDay");
     }
 
     Terms validated() {
+        if (manual) return new Terms(0, "monthly", 25, false);
         if (!hasRequiredFields) throw new ApiException(400, "월급 금액과 수령일을 확인해 주세요.");
         String period = readPeriod(incomePeriod);
         long value = BillInput.amount(amount);
         long day = BillInput.amount(paymentDay);
         if (!isValidAmount(value, period) || day < 1 || day > 31) throw new ApiException(400, RANGE_MESSAGE);
-        return new Terms(value, period, (int) day);
+        return new Terms(value, period, (int) day, true);
     }
 
     static SalarySettingsResponse.Draft validatedDraft(Object rawAmount, Object rawPeriod) {
@@ -54,5 +59,5 @@ public final class SalarySaveRequest {
             : amount <= 999_999_999L;
     }
 
-    record Terms(long amount, String incomePeriod, int paymentDay) {}
+    record Terms(long amount, String incomePeriod, int paymentDay, boolean autoRegister) {}
 }

@@ -173,10 +173,11 @@ test('AI에서 수기 신고서의 체크한 항목만 등록하고 같은 고�
       }
       return route.fulfill({ json: [{ id: '15', title: '공과금 상담', updatedAt: '2026-11-29T03:00:00Z', entryPoint: 'AI_PAGE', topic: 'bill' }] })
     }
-    if (url.pathname === '/api/ai/conversations/15/messages') {
-      return route.fulfill({ json: [{ id: '1', role: 'USER', text: '이전에 물어본 공과금 질문' }, ...(billRegistered ? [{
+    if (req.method() === 'GET' && url.pathname === '/api/ai/conversations/15/messages/page') {
+      const messages = [{ id: '1', role: 'USER', text: '이전에 물어본 공과금 질문' }, ...(billRegistered ? [{
         id: '2', role: 'ASSISTANT', text: '고지서를 등록했어요.', card: { type: 'LINK', data: { to: '/my/budget/expense', bill } },
-      }] : [])] })
+      }] : [])]
+      return route.fulfill({ json: { messages, nextBeforeId: null } })
     }
     if (url.pathname === '/api/ai/conversations/15/bill-photo') {
       expect(url.searchParams.get('month')).toBe(bill.month)

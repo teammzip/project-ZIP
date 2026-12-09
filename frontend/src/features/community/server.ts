@@ -37,6 +37,8 @@ export type ServerPost = {
 }
 
 type PostLikeResponse = Pick<ServerPost, 'liked' | 'likes'>
+type SearchTermInput = { term: string }
+type PopularSearchTermsResponse = { terms: string[] }
 
 const toComment = (c: ServerComment): Comment => ({ id: c.id, author: c.author.nickname, text: c.body, ownerId: c.author.id, reported: c.reported, staff: !!c.staff, parentId: c.parentId ?? undefined })
 
@@ -106,9 +108,12 @@ export const communityApi = {
     return { ...pageInfo, items: items.map(toPost) }
   },
   /** 인기 검색어 (최근 7일 많이 검색한 순, 최대 8개) */
-  searchTerms: async (signal: AbortSignal) => (await apiClient.get<{ terms: string[] }>('/posts/search-terms', { signal })).data.terms,
+  searchTerms: async (signal: AbortSignal) => (await apiClient.get<PopularSearchTermsResponse>('/posts/search-terms', { signal })).data.terms,
   /** 확정한 검색어 한 번 세기 */
-  recordSearchTerm: (term: string) => apiClient.post('/posts/search-terms', { term }),
+  recordSearchTerm: (term: string) => {
+    const body: SearchTermInput = { term }
+    return apiClient.post<void>('/posts/search-terms', body)
+  },
   post: async (id: number) => toPost((await apiClient.get<ServerPost>(`/posts/${id}`)).data),
   recordView: (id: number) => apiClient.post(`/posts/${id}/views`),
   popularPosts: async () => (await apiClient.get<ServerPost[]>('/posts/popular')).data.map(toPost),

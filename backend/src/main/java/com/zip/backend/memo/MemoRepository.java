@@ -42,32 +42,61 @@ public class MemoRepository {
 
     public int deleteFolder(long userId, long id) {
         if (!ownsFolder(userId, id)) return 0;
-        jdbc.update("UPDATE memos SET folder_id = NULL WHERE user_id = ? AND folder_id = ?", userId, id);
+        int moved = jdbc.update("UPDATE memos SET folder_id = NULL WHERE user_id = ? AND folder_id = ?", userId, id);
+        if (moved != 0) MemoListVersion.advance(jdbc, userId);
         return folders.deleteOwned(userId, id);
     }
 
     /** items: JSON 배열 글자 */
     public record MemoRow(long id, String title, String body, String color, boolean pinned, boolean checklist, String items,
-        Instant createdAt, Instant updatedAt, String ledgerContext, Long folderId, boolean draft) {
-        public MemoRow(long id,String title,String body,String color,boolean pinned,boolean checklist,String items,Instant createdAt,Instant updatedAt,String ledgerContext,Long folderId) { this(id,title,body,color,pinned,checklist,items,createdAt,updatedAt,ledgerContext,folderId,false); }
+        Instant createdAt, Instant updatedAt, String ledgerContext, Long folderId, boolean draft, Instant trashedAt) {
+        public MemoRow(long id,String title,String body,String color,boolean pinned,boolean checklist,String items,Instant createdAt,Instant updatedAt,String ledgerContext,Long folderId) { this(id,title,body,color,pinned,checklist,items,createdAt,updatedAt,ledgerContext,folderId,false,null); }
         public MemoRow(long id,String title,String body,String color,boolean pinned,boolean checklist,String items,Instant createdAt,Instant updatedAt) { this(id,title,body,color,pinned,checklist,items,createdAt,updatedAt,null,null); }
     }
 
-    private static final String SELECT = "SELECT id, title, body, color, is_pinned, is_checklist, items, created_at, updated_at, ledger_label, folder_id, ledger_key FROM memos";
+    private static final String SELECT = "SELECT id, title, body, color, is_pinned, is_checklist, items, created_at, updated_at, ledger_label, folder_id, ledger_key, trashed_at FROM memos";
 
     private static MemoRow row(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        var trashedAt = rs.getTimestamp("trashed_at");
         return new MemoRow(rs.getLong("id"), rs.getString("title"), rs.getString("body"), rs.getString("color"),
             rs.getBoolean("is_pinned"), rs.getBoolean("is_checklist"), rs.getString("items"),
-            rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(),rs.getString("ledger_label"), rs.getObject("folder_id", Long.class), java.util.Objects.toString(rs.getString("ledger_key"), "").startsWith("draft:"));
+            rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), rs.getString("ledger_label"),
+            rs.getObject("folder_id", Long.class), Objects.toString(rs.getString("ledger_key"), "").startsWith("draft:"),
+            trashedAt == null ? null : trashedAt.toInstant());
+    }
+
+    public String listVersion(long userId) {
+        return jdbc.queryForList("SELECT version FROM memo_list_versions WHERE user_id = ?", String.class, userId)
+            .stream().findFirst().orElse("");
     }
 
     /** 내 메모: 고정 먼저, 그다음 최근 수정 순. keyword 가 있으면 제목 · 글에서 찾음 */
-    public List<MemoRow> list(long userId, String likeKeyword) {
-        if (likeKeyword == null) {
-            return jdbc.query(SELECT + " WHERE user_id = ? ORDER BY is_pinned DESC, updated_at DESC, id DESC", MemoRepository::row, userId);
+    public List<MemoRow> list(long userId, String likeKeyword, Instant trashCutoff) {
+        String select = SELECT + " WHERE user_id = ? AND (trashed_at IS NULL" + (trashCutoff == null ? ")" : " OR trashed_at > ?)");
+        String order = " ORDER BY is_pinned DESC, updated_at DESC, id DESC";
+        var args = new java.util.ArrayList<Object>(List.of(userId));
+        if (trashCutoff != null) args.add(Timestamp.from(trashCutoff));
+        if (likeKeyword != null) {
+            select += " AND (title LIKE ? ESCAPE '!' OR body LIKE ? ESCAPE '!')";
+            args.add(likeKeyword);
+            args.add(likeKeyword);
         }
-        return jdbc.query(SELECT + " WHERE user_id = ? AND (title LIKE ? ESCAPE '!' OR body LIKE ? ESCAPE '!') ORDER BY is_pinned DESC, updated_at DESC, id DESC",
-            MemoRepository::row, userId, likeKeyword, likeKeyword);
+        return jdbc.query(select + order, MemoRepository::row, args.toArray());
+    }
+
+    int expiredTrashCount(long userId, Instant cutoff) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM memos WHERE user_id = ? AND trashed_at <= ?",
+            Integer.class, userId, Timestamp.from(cutoff));
+    }
+
+    List<Long> expiredTrashOwners(Instant cutoff) {
+        return jdbc.queryForList("SELECT DISTINCT user_id FROM memos WHERE trashed_at <= ? ORDER BY user_id", Long.class, Timestamp.from(cutoff));
+    }
+
+    int purgeExpiredTrash(long userId, Instant cutoff) {
+        int deleted = jdbc.update("DELETE FROM memos WHERE user_id = ? AND trashed_at <= ?", userId, Timestamp.from(cutoff));
+        if (deleted != 0) MemoListVersion.advance(jdbc, userId);
+        return deleted;
     }
 
     public Optional<MemoRow> find(long userId, long id) {
@@ -90,7 +119,9 @@ public class MemoRepository {
             ps.setObject(10, m.folderId());
             return ps;
         }, keys);
-        return keys.getKey().longValue();
+        long id = keys.getKey().longValue();
+        MemoListVersion.advance(jdbc, userId);
+        return id;
     }
 
     long insertLedgerDraft(long userId, String source, String key, String title, String label, Long folderId, Instant createdAt) {
@@ -111,27 +142,53 @@ public class MemoRepository {
             statement.setObject(8, folderId, Types.BIGINT);
             return statement;
         }, keys);
-        return Objects.requireNonNull(keys.getKey(), "메모 초안 생성 키를 받지 못했습니다.").longValue();
+        long id = Objects.requireNonNull(keys.getKey(), "메모 초안 생성 키를 받지 못했습니다.").longValue();
+        MemoListVersion.advance(jdbc, userId);
+        return id;
     }
 
-    public void update(long userId, MemoRow m) {
+    public void update(long userId, MemoRow m, boolean completeDraft) {
         jdbc.update("""
             UPDATE memos SET title = ?, body = ?, color = ?, is_pinned = ?, is_checklist = ?, items = ?, updated_at = ?, folder_id = ?
             WHERE id = ? AND user_id = ?""",
             m.title(), m.body(), m.color(), m.pinned(), m.checklist(), m.items(), Timestamp.from(m.updatedAt()), m.folderId(), m.id(), userId);
+        if (completeDraft) {
+            jdbc.update("UPDATE memos SET ledger_key = CONCAT('saved:', SUBSTRING(ledger_key, 7)) WHERE id = ? AND user_id = ? AND ledger_key LIKE 'draft:%'",
+                m.id(), userId);
+        }
+        MemoListVersion.advance(jdbc, userId);
     }
 
-    public int delete(long userId, long id) {
-        return jdbc.update("DELETE FROM memos WHERE id = ? AND user_id = ?", id, userId);
+    public int delete(long userId, long id, boolean trashed) {
+        int deleted = jdbc.update("DELETE FROM memos WHERE id = ? AND user_id = ? AND trashed_at IS " + (trashed ? "NOT NULL" : "NULL"), id, userId);
+        if (deleted != 0) MemoListVersion.advance(jdbc, userId);
+        return deleted;
     }
 
+    void setTrashed(long userId, long id, Instant trashedAt) {
+        int changed = jdbc.update("UPDATE memos SET trashed_at = ?, updated_at = updated_at WHERE id = ? AND user_id = ? AND trashed_at IS "
+            + (trashedAt == null ? "NOT NULL" : "NULL"), trashedAt == null ? null : Timestamp.from(trashedAt), id, userId);
+        if (changed != 0) MemoListVersion.advance(jdbc, userId);
+    }
+
+    void discardLedgerDraft(long userId, String key) {
+        int deleted = jdbc.update("""
+            DELETE FROM memos WHERE user_id = ? AND ledger_source IN ('income', 'spend', 'bill') AND ledger_key IN (?, ?)
+            """, userId, "draft:" + key, "saved:" + key);
+        if (deleted != 0) MemoListVersion.advance(jdbc, userId);
+    }
+
+    /** 같은 트랜잭션의 insert에서 목록 버전을 이미 바꾼 새 고지서 메모에 연결 정보를 추가한다. */
     void linkBill(long userId, long id, String ledgerKey, String label) {
+        detachTrashedLedgerMemo(jdbc, userId, "bill", ledgerKey);
         jdbc.update("UPDATE memos SET ledger_source='bill', ledger_key=?, ledger_label=? WHERE id=? AND user_id=?",
             ledgerKey, label, id, userId);
     }
 
-    public void completeDraft(long userId, long id) {
-        jdbc.update("UPDATE memos SET ledger_key = CONCAT('saved:', SUBSTRING(ledger_key, 7)) WHERE id = ? AND user_id = ? AND ledger_key LIKE 'draft:%'", id, userId);
+    /** 새 메모를 같은 거래에 연결해도 휴지통의 기존 메모 내용은 유지한다. */
+    static void detachTrashedLedgerMemo(JdbcTemplate jdbc, long userId, String source, String key) {
+        jdbc.update("UPDATE memos SET ledger_source=NULL, ledger_key=NULL, ledger_label=NULL, updated_at=updated_at "
+            + "WHERE user_id=? AND ledger_source=? AND ledger_key=? AND trashed_at IS NOT NULL", userId, source, key);
     }
 
     /** 내 메모 중 있는 번호만 */
@@ -139,7 +196,7 @@ public class MemoRepository {
         if (ids.isEmpty()) return List.of();
         var args = new java.util.ArrayList<Object>(List.of(userId));
         args.addAll(ids);
-        return jdbc.queryForList("SELECT id FROM memos WHERE user_id = ? AND id IN (" + com.zip.backend.common.Sql.marks(ids) + ")", Long.class, args.toArray());
+        return jdbc.queryForList("SELECT id FROM memos WHERE user_id = ? AND trashed_at IS NULL AND id IN (" + com.zip.backend.common.Sql.marks(ids) + ")", Long.class, args.toArray());
     }
 
     /** 홈 메모 순서 (JSON 배열 글자, 없으면 비어 있음 = 자동) */

@@ -4,11 +4,9 @@
 
 ## 일정 저장과 반복 기념일
 
-일정과 메모가 사용하는 공통 목록 엔진은 동시 조회를 차례로 적용하고, 그 사이의 저장·삭제가 끝나면 오래된 응답을 다시 확인합니다. `304` 전송 절감은 메모 목록에 적용됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
+일정과 메모가 사용하는 공통 목록 엔진은 동시 조회를 차례로 적용하고, 그 사이의 저장·삭제가 끝나면 오래된 응답을 다시 확인합니다. [일정 목록의 조건부 조회](#일정-목록의-조건부-조회)와 [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)는 변경 없는 본문 전송을 줄입니다.
 
 커뮤니티의 [행정구역·동네 인증 경로](community-operations.md#행정구역주변-동네동네-인증-응답-dto)와 달력에서 사용하는 일정·배출표 경로는 공용 OpenAPI의 서로 다른 절에 정의합니다. 고정 지출 삭제와 연결 메모 처리는 [월별 청구 경로](fixed-expenses.md#삭제-후-월별-캐시-갱신)에 정의합니다. [일정 OpenAPI](../../backend/openapi.yaml#L444)
-
-2026-12-08 공용 명세의 [게시글 공감 응답](community-operations.md#게시글-공감-응답-dto)은 커뮤니티 전용 `Like` 스키마입니다. 일정과 알림은 각 경로의 응답 정의를 사용합니다. [일정 API](../../backend/openapi.yaml#L441) · [알림 API](../../backend/openapi.yaml#L1087)
 
 - 완료 표시는 일반 수정 `PATCH /api/events/{id}`의 `done`으로 저장합니다. 완료로 바뀔 때만 `done_at`을 적고, 해제하면 지웁니다. 화면이 쓰지 않던 완료 전용 `PATCH /api/events/{id}/done`은 2026-11-28에 지웠습니다. [일정 API](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [완료 표시 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
@@ -26,6 +24,12 @@
 - 2026-11-29 **다가오는 기념일 카드**: 누르면 그 기념일 날짜의 일정(`?date=`)이 열립니다(그전에는 기념일 '추가' 칸이 열림. 기념일이 없을 때만 추가 칸). 매년 기념일이 시작한 해보다 앞선 해의 날짜를 보여 주던 문제(예: 2028년에 시작하는 기념일의 2027년 D-day)를 고쳐 달력과 같게 했고, "외 N개"는 1년 치 대신 30일 안의 개수입니다. [기념일 계산](../../frontend/src/features/life/derive.ts) · [카드](../../frontend/src/features/life/components/HomeAnnivCard.tsx)
 
 
+### 홈에서 이번 주 일정 열기
+
+2026-12-09부터 홈의 **이번 주 일정** 카드를 누르면 `/my/calendar?mode=week`에서 **주간** 달력과 **이번 주 할 일** 목록을 함께 엽니다. 주간 달력은 홈 요약과 같은 월요일~일요일 기준을 쓰며, 연도가 바뀌는 주에는 양쪽 연도를 표시합니다. 일정 메뉴에서 직접 열거나 알림·기념일에서 날짜를 지정하면 월간으로 시작합니다. [홈 카드](../../frontend/src/features/life/components/HomeWidgets.tsx) · [주간 달력](../../frontend/src/features/life/components/CalendarBoard.tsx) · [주 범위 계산](../../frontend/src/features/life/derive.ts)
+
+격리 WebKit에서 모의 일정 응답으로 390px·1366px 화면의 연도 경계 주, 이전·다음 주 이동, 날짜 지정 링크의 월간 진입을 확인했습니다. [화면 회귀 테스트](../../frontend/e2e/home-weekly-calendar.spec.ts)
+
 ### 일정 응답 DTO
 
 2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L450) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2670) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
@@ -33,6 +37,12 @@
 응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`로 표시합니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L108)
 
 브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts#L208) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L53) · [OpenAPI](../../backend/openapi.yaml#L450)
+
+### 일정 목록의 조건부 조회
+
+2026-12-09 적용. `GET /api/events`는 검증된 조회 범위, 회원 ID, 현재 JSON을 바탕으로 `ETag`를 계산합니다. 같은 값이 `If-None-Match`에 있으면 `304`와 `ETag`를 보내고 본문은 비웁니다. 일정 생성·수정·완료·삭제와 연결된 카테고리의 이름 변경·삭제가 조회 내용에 반영되면 새 `ETag`와 최신 목록을 반환합니다. 날짜 필터를 지정해도 반복 기념일 원본이 포함됩니다. 서버는 현재 목록을 매번 DB에서 읽어 JSON으로 변환하며, 기존 스키마를 사용합니다. [서버 목록 응답](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [기간 조회 SQL](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [서버 검증](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
+
+앱은 마지막 서버 목록과 태그를 해당 로그인 세션의 메모리에 저장합니다. 창으로 돌아올 때 `304`를 받으면 그 목록과 저장 대기 중인 편집을 같은 병합 규칙으로 처리합니다. 첫 조회와 태그가 없는 서버에서는 전체 목록을 받습니다. 달력, 일정 검색과 홈·내 정보 집계에서 같은 일정 데이터를 사용합니다. [일정 동기화](../../frontend/src/features/life/calendarSync.ts) · [화면 회귀 테스트](../../frontend/tests/calendar-sync.test.mjs)
 
 ### 일정 분류·프리셋 응답 DTO
 

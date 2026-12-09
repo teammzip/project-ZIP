@@ -17,5 +17,6 @@ public record MemoResponse(
     String updatedAt,
     String ledgerContext,
     boolean draft,
-    String folderId
+    String folderId,
+    @JsonInclude(JsonInclude.Include.NON_NULL) String trashedAt
 ) {}

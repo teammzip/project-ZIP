@@ -1,14 +1,21 @@
 package com.zip.backend.notice;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -105,6 +112,33 @@ class NoticeIntegrationTests {
             .andExpect(content().json(full, JsonCompareMode.STRICT));
         call(member, get("/api/notices/popups"), null).andExpect(status().isOk())
             .andExpect(content().json("[" + full + "]", JsonCompareMode.STRICT));
+    }
+
+    @Test void noticeListSelectsOnlySummaryColumns() throws Exception {
+        Logger logger = (Logger) LoggerFactory.getLogger(JdbcTemplate.class);
+        var originalLevel = logger.getLevel();
+        var statements = new ListAppender<ILoggingEvent>();
+        statements.start();
+        logger.addAppender(statements);
+        logger.setLevel(Level.DEBUG);
+        try {
+            call(member, get("/api/notices"), null).andExpect(status().isOk());
+        } finally {
+            logger.setLevel(originalLevel);
+            logger.detachAppender(statements);
+            statements.stop();
+        }
+
+        var select = Pattern.compile("(?is)\\bSELECT\\s+(.+?)\\s+FROM\\s+notices\\b");
+        var projections = statements.list.stream()
+            .map(ILoggingEvent::getFormattedMessage)
+            .filter(message -> message.startsWith("Executing prepared SQL statement"))
+            .flatMap(message -> select.matcher(message).results())
+            .map(match -> match.group(1))
+            .toList();
+        assertEquals(1, projections.size(), projections.toString());
+        String columns = projections.get(0);
+        assertFalse(columns.contains("*") || columns.matches("(?is).*\\bbody\\b.*"), columns);
     }
 
     @Test void popupNoticesComeWithBodyNewestFirst() throws Exception {

@@ -40,15 +40,15 @@ public class CommunityController {
 
     /** 인기 검색어: 최근 7일 많이 검색한 순 최대 8개 (지금 공개 글로 검색되는 말만) */
     @GetMapping("/api/posts/search-terms")
-    public Map<String, List<String>> popularSearchTerms() {
-        return Map.of("terms", searchTerms.top());
+    public PopularSearchTermsResponse popularSearchTerms() {
+        return new PopularSearchTermsResponse(searchTerms.top());
     }
 
     /** 확정한 검색어 한 번 세기 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기) */
     @PostMapping("/api/posts/search-terms")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void recordSearchTerm(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) Map<String, String> body) {
-        searchTerms.record(userId(jwt), body == null ? null : body.get("term"));
+    public void recordSearchTerm(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) CommunityRequests.SearchTermInput input) {
+        searchTerms.record(userId(jwt), input == null ? null : input.term());
     }
 
     /** "주변 동네" 탭 안내: 내 동네와 이웃 동네 이름 (글 목록 scope=near 와 같은 기준) */

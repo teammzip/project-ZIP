@@ -4,6 +4,8 @@ import com.zip.backend.common.ApiException;
 import com.zip.backend.common.Sql;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -11,10 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,6 +39,7 @@ public class MemoService {
     static final int ITEMS_MAX = 200;
     static final int MEMOS_MAX = 1_000;
     static final int HOME_MAX = 3;
+    static final Duration TRASH_RETENTION = Duration.ofDays(30);
     private static final Pattern LINE_CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private final MemoRepository repository;
@@ -48,9 +54,17 @@ public class MemoService {
 
     public record Item(String text, Boolean done) {}
     /** 만들 때는 빈 칸이 기본값, 고칠 때는 보낸 칸만 바뀜 (null = 그대로) */
-    public record MemoInput(String title, String body, String color, Boolean pinned, Boolean checklist, List<Item> items, String folderId, Boolean complete) {
+    public record MemoInput(String title, String body, String color, Boolean pinned, Boolean checklist, List<Item> items, String folderId, Boolean complete, Boolean trashed) {
+        public MemoInput(String title, String body, String color, Boolean pinned, Boolean checklist, List<Item> items, String folderId, Boolean complete) {
+            this(title, body, color, pinned, checklist, items, folderId, complete, null);
+        }
         public MemoInput(String title, String body, String color, Boolean pinned, Boolean checklist, List<Item> items, String folderId) { this(title,body,color,pinned,checklist,items,folderId,null); }
         public MemoInput(String title, String body, String color, Boolean pinned, Boolean checklist, List<Item> items) { this(title,body,color,pinned,checklist,items,null); }
+
+        boolean hasEdits() {
+            return title != null || body != null || color != null || pinned != null || checklist != null
+                || items != null || folderId != null || Boolean.TRUE.equals(complete);
+        }
     }
     public record HomeInput(List<String> ids) {}
     public record FolderInput(String name) {}
@@ -84,14 +98,20 @@ public class MemoService {
         if (repository.deleteFolder(userId, idOr400(folderId)) == 0) throw new ApiException(404, "폴더를 찾을 수 없어요.");
     }
 
-    public List<MemoResponse> list(long userId, String q) {
+    // The version and rows must come from the same database snapshot, even when a save commits between reads.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<MemoResponse> list(long userId, String q, boolean includeTrash, Predicate<String> notModified) {
         var keyword = q == null || q.isBlank() ? null : q.strip();
         if (keyword != null && keyword.length() > 40) throw new ApiException(400, "검색어는 40자 이내로 입력해 주세요.");
-        return repository.list(userId, keyword == null ? null : Sql.likeContains(keyword)).stream().map(this::memo).toList();
+        var cutoff = includeTrash ? clock.instant().minus(TRASH_RETENTION) : null;
+        String scope = includeTrash ? "trash:" + repository.expiredTrashCount(userId, cutoff) + ":" : "active:";
+        var tag = MemoListVersion.tag(userId, scope + Objects.toString(keyword, ""), repository.listVersion(userId));
+        if (notModified.test(tag)) return null;
+        return repository.list(userId, keyword == null ? null : Sql.likeContains(keyword), cutoff).stream().map(this::memo).toList();
     }
 
     public MemoResponse read(long userId, String memoId) {
-        return memo(repository.find(userId, id(memoId)).orElseThrow(MemoService::notFound));
+        return memo(repository.find(userId, id(memoId)).filter(row -> row.trashedAt() == null).orElseThrow(MemoService::notFound));
     }
 
     @Transactional
@@ -105,7 +125,7 @@ public class MemoService {
     public MemoResponse create(long userId, MemoInput input) {
         repository.lockUser(userId);
         validateFolder(userId, input);
-        if (repository.count(userId) >= MEMOS_MAX) throw new ApiException(400, "메모는 " + MEMOS_MAX + "개까지 만들 수 있어요. 안 쓰는 메모를 지워 주세요.");
+        if (repository.count(userId) >= MEMOS_MAX) throw new ApiException(400, "휴지통을 포함해 메모는 " + MEMOS_MAX + "개까지 보관할 수 있어요.");
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         var empty = new MemoRepository.MemoRow(0, "", "", "노랑", false, false, "[]", now, now);
         long id = repository.insert(userId, apply(empty, input == null ? new MemoInput(null, null, null, null, null, null) : input));
@@ -115,20 +135,40 @@ public class MemoService {
     @Transactional
     public MemoResponse update(long userId, String memoId, MemoInput input) {
         repository.lockUser(userId);
-        validateFolder(userId, input);
         var before = repository.find(userId, id(memoId)).orElseThrow(MemoService::notFound);
         if (input == null) throw new ApiException(400, "바꿀 내용을 보내 주세요.");
-        var after = apply(before, input);
-        repository.update(userId, new MemoRepository.MemoRow(after.id(), after.title(), after.body(), after.color(), after.pinned(), after.checklist(),
-            after.items(), after.createdAt(), clock.instant().truncatedTo(ChronoUnit.SECONDS), before.ledgerContext(), after.folderId()));
-        if (Boolean.TRUE.equals(input.complete())) repository.completeDraft(userId, before.id());
+        var now = clock.instant();
+        if (before.trashedAt() != null) {
+            if (!before.trashedAt().isAfter(now.minus(TRASH_RETENTION))) throw notFound();
+            if (input.trashed() == null || (input.hasEdits() && !Boolean.TRUE.equals(input.trashed()))) throw notFound();
+            if (Boolean.TRUE.equals(input.trashed())) return memo(before);
+        }
+        now = now.truncatedTo(ChronoUnit.SECONDS);
+        if (input.hasEdits() || input.trashed() == null) {
+            validateFolder(userId, input);
+            var after = apply(before, input);
+            repository.update(userId, new MemoRepository.MemoRow(after.id(), after.title(), after.body(), after.color(), after.pinned(), after.checklist(),
+                after.items(), after.createdAt(), now, before.ledgerContext(), after.folderId()), Boolean.TRUE.equals(input.complete()));
+        }
+        if (input.trashed() != null) repository.setTrashed(userId, before.id(), input.trashed() ? now : null);
         return memo(repository.find(userId, before.id()).orElseThrow());
     }
 
     @Transactional
-    public void delete(long userId, String memoId) {
+    public void delete(long userId, String memoId, boolean trashed) {
         repository.lockUser(userId);
-        if (repository.delete(userId, id(memoId)) == 0) throw notFound();
+        if (repository.delete(userId, id(memoId), trashed) == 0) throw notFound();
+    }
+
+    @Transactional
+    public int purgeExpiredTrash(Instant now) {
+        var cutoff = now.minus(TRASH_RETENTION);
+        int deleted = 0;
+        for (long userId : repository.expiredTrashOwners(cutoff)) {
+            repository.lockUser(userId);
+            deleted += repository.purgeExpiredTrash(userId, cutoff);
+        }
+        return deleted;
     }
 
     /** 홈 메모: { ids: [...] } 또는 { ids: null } = 자동. 지운 메모는 빼고 돌려줘요 */
@@ -237,7 +277,8 @@ public class MemoService {
             m.updatedAt().toString(),
             m.ledgerContext(),
             m.draft(),
-            m.folderId() == null ? null : Long.toString(m.folderId())
+            m.folderId() == null ? null : Long.toString(m.folderId()),
+            m.trashedAt() == null ? null : m.trashedAt().toString()
         );
     }
 }

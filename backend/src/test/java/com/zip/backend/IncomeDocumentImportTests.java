@@ -316,6 +316,28 @@ class IncomeDocumentImportTests {
         mvc.perform(get(receipt, record).header("Authorization", owner)).andExpect(status().isNotFound());
     }
 
+    @Test void variableSalaryDocumentsOnlySaveEachReceivedMonthAndDoNotEnableAutofill() throws Exception {
+        var now = Instant.parse("2026-12-20T12:00:00Z");
+        doReturn(Clock.fixed(now, ZoneOffset.UTC)).when(clock).withZone(ZoneId.of("UTC"));
+        mvc.perform(put("/api/me/salary").param("timeZone", "UTC").header("Authorization", owner)
+            .contentType("application/json").content("{\"autoRegister\":false}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.autoRegister").value(false));
+        var fixtures = mockSalaryFiles();
+        String october = draft(preview(fixtures.first(), owner));
+        String november = draft(preview(fixtures.second(), owner));
+        confirm(october, owner, "월급", "2026-10-14", 2450000).andExpect(status().isOk()).andExpect(jsonPath("$.month").value("2026-10"));
+        confirm(november, owner, "월급", "2026-11-18", 2750000).andExpect(status().isOk()).andExpect(jsonPath("$.month").value("2026-11"));
+        confirm(november, owner, "월급", "2026-11-18", 2750000).andExpect(status().isOk());
+        mvc.perform(get("/api/me/salary").header("Authorization", owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.autoRegister").value(false)).andExpect(jsonPath("$.amount").value(0));
+        mvc.perform(get("/api/ledger/income").param("month", "2026-12").param("timeZone", "UTC").header("Authorization", owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/ledger/income-summary").param("timeZone", "UTC").header("Authorization", owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$['2026-10']").value(2450000))
+            .andExpect(jsonPath("$['2026-11']").value(2750000)).andExpect(jsonPath("$['2026-12']").doesNotExist());
+        assertEquals(2, count("incomes"));
+    }
+
     @Test void salaryDocumentReplacesSameMonthAndKeepsItsMemoAndLaterDocumentAsBasis() throws Exception {
         SalaryFixture fixtures = mockSalaryFiles();
         mvc.perform(put("/api/me/salary").param("timeZone", "UTC").header("Authorization", owner)
@@ -328,6 +350,7 @@ class IncomeDocumentImportTests {
             user, category);
         String record = jdbc.queryForObject("SELECT id FROM incomes WHERE income_date='2026-02-25'", String.class);
         jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,'2026-02',?)", user, record);
+        doReturn(Clock.fixed(Instant.parse("2026-02-28T12:00:00Z"), ZoneOffset.UTC)).when(clock).withZone(ZoneId.of("UTC"));
         mvc.perform(get(PATH + "/{id}", record).header("Authorization", owner)).andExpect(status().isNotFound());
         String latest = draft(preview(fixtures.first(), owner));
         confirm(latest, owner, "월급", "2026-02-15", 2750000).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(record));
@@ -349,6 +372,21 @@ class IncomeDocumentImportTests {
             .contentType("application/json").content("""
                 {"cat":"월급","incomeType":"fixed","date":"2026-02-16","amount":2750000}
                 """)).andExpect(status().isConflict());
+    }
+
+    @Test void documentCannotOverwriteSalaryAfterItsMonthHasClosed() throws Exception {
+        doReturn(Clock.fixed(Instant.parse("2026-02-01T00:00:00Z"), ZoneOffset.UTC)).when(clock).withZone(ZoneId.of("UTC"));
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE email='income-owner@example.com'", Long.class);
+        long category = jdbc.queryForObject("SELECT id FROM ledger_categories WHERE name='월급'", Long.class);
+        jdbc.update("INSERT INTO incomes(user_id,category_id,amount,income_date,income_type) VALUES (?,?,2300000,'2026-01-15','FIXED')", user, category);
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"SALARY","amount":2400000,"receivedDate":"2026-01-15"}
+            """);
+        String id = draft(preview(file("image/png", PNG), owner));
+        confirm(id, owner, "월급", "2026-01-15", 2400000).andExpect(status().isConflict());
+        assertEquals(2300000L, jdbc.queryForObject("SELECT amount FROM incomes WHERE user_id=?", Long.class, user));
+        assertEquals(0, count("income_document_imports"));
+        assertEquals(0, count("salary_settings"));
     }
 
     @ParameterizedTest

@@ -42,6 +42,12 @@ public class AiController {
         return ai.messages(userId(jwt), id);
     }
 
+    @GetMapping("/api/ai/conversations/{id}/messages/page")
+    public AiMessageResponse.Page messagePage(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
+        @RequestParam(defaultValue = "40") int limit, @RequestParam(required = false) Long beforeId) {
+        return ai.messagePage(userId(jwt), id, beforeId, limit);
+    }
+
     /** Ask the AI: saves the question and the answer, returns { user, reply }. */
     @PostMapping(value = "/api/ai/conversations/{id}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     public AiMessageResponse.Exchange ask(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody AskRequest request) {

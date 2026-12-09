@@ -2,6 +2,15 @@
 
 운영 감시 2차 작업은 실제 스테이징 배포, DB·업로드 백업, 별도 환경 복원, 장애 경보 확인까지 진행합니다. 2026-12-05 확인 기준 운영 감시 PR #194는 `dev`에 병합됐습니다. 팀 스테이징 접속 정보와 실제 배포·복원 결과는 저장소와 Jira 검증 기록에서 확인되지 않았습니다. [운영 감시 PR #194](https://github.com/teammzip/project-ZIP/pull/194) · [Jira 출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10025)
 
+## 2026-12-09 배포 전 점검
+
+GitHub `dev`의 `81c5bd1`은 PR #209를 병합했고, 해당 커밋의 Tests가 통과했습니다. 마이그레이션은 그 커밋의 V14까지입니다. 점검한 로컬 `backend` 작업 트리의 기준 커밋은 `ac8bd97`이며, 미커밋 변경에 AI 이력 페이지(V15), 메모 목록 버전(V16), 메모 휴지통(V17), 월급 자동 등록 선택(V18)이 있습니다. 이 범위를 배포하려면 모두 포함한 커밋으로 CI를 확인해야 합니다. [PR #209](https://github.com/teammzip/project-ZIP/pull/209) · [dev CI](https://github.com/teammzip/project-ZIP/actions/runs/47974308874) · [마이그레이션](database.md)
+
+- **로컬 회귀 검사.** 프론트 Node 테스트 345건, 린트와 운영 빌드, 백엔드 기본 테스트 515건(선택적 외부 연동 2건 건너뜀), 격리 MySQL 8.0 통합 테스트 31건, 백엔드 JAR 빌드, DB 정적 검사 8건을 통과했습니다. 격리 MySQL 9.6에서 새 설치와 V18까지의 기존 DB 업그레이드, 데이터 보존을 포함한 266건을 통과했습니다. 첫 실행에서 데이터 보존 검사의 출력 건수가 0건으로 나왔고, 새 격리 DB에서 전체를 재실행해 통과했습니다. [테스트 워크플로](../../.github/workflows/test.yml) · [MySQL 검사](../../db/tests/run-isolated-mysql.cjs) · [로컬 개발 DB 적용 기록](../log.md#2026-12-09-record--가계부-조회-실패의-로컬-db-복구)
+- **격리 WebKit 화면.** 모의 API 검사 36건 중 34건이 통과했습니다. 주간 일정, 홈 메모, 메모 메뉴·휴지통, 수입 설정, 알림 설정과 저장 실패 복구는 통과했습니다. 가계부 고지서 테스트는 월별 요청 전에 재조회 버튼 대기에서 실패했고, AI 수기 신고서 테스트는 메시지 페이지와 신규 대화의 고지서 분석 요청에 모의 API가 `404`를 응답했습니다. 실제 Spring·MySQL 연결 검사에서는 계약 관리비 편집창을 Escape로 닫았을 때 여는 버튼의 초점 복귀에서 실패해 그 뒤 단계는 확인되지 않았습니다. [고지서·신고서 화면 테스트](../../frontend/e2e/document-import.spec.ts) · [실제 가계부 화면 테스트](../../frontend/e2e-real/ledger.spec.ts)
+- **로컬 HTTPS.** Mailpit으로 받은 메일의 인증번호로 가입하고, Google·Naver·Kakao의 합성 설정에서 HTTPS 콜백 주소와 취소 처리를 확인했습니다. 가입 응답 헤더는 `SameSite=Lax`였으나 WebKit의 쿠키 조회 결과는 `None`으로 보고되었습니다. 두 번 같은 위치에서 검사가 멈춰 세션 갱신과 교체 배포 후 사진 대조는 이번 실행에서 확인되지 않았습니다. [HTTPS 시나리오](../../frontend/e2e-https/staging.spec.ts) · [쿠키를 발급하는 코드](../../backend/src/main/java/com/zip/backend/auth/RefreshCookie.java)
+- **팀 환경.** Jira `KAN-171`과 하위 작업 28건의 상태는 완료이며, 공개 TLS, 실제 SMTP·OAuth, 대상 DB의 Flyway 이력·DB와 파일의 복원, 경보 발생·해제를 확인한 팀 환경의 결과는 찾지 못했습니다. 팀원 DB의 지역·배출표·주변 동네 데이터와 기존 개발·운영 DB 로그인 잠금 적용은 별도 Jira 항목이 열려 있습니다. [KAN-171](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10025) · [KAN-504](https://teamzip1234.atlassian.net/browse/KAN-504) · [KAN-505](https://teamzip1234.atlassian.net/browse/KAN-505) · [KAN-506](https://teamzip1234.atlassian.net/browse/KAN-506)
+
 ## 1. 스테이징과 복원 환경 준비
 
 2026-12-05 팀 클라우드에서 신규 환경을 만들기로 했습니다. 사용할 계정과 예산은 아직 정해지지 않았습니다. 기존 팀 또는 학교에서 제공하는 계정을 쓸 수 있는지 확인하고, 신규 계정이 필요하면 팀이 관리하는 이메일·결제 수단을 준비합니다. 계정 소유자, 배포 담당자의 개별 권한, 월 예산 알림을 정한 뒤 서버를 생성합니다. [AWS 계정 생성](https://docs.aws.amazon.com/accounts/latest/reference/getting-started.html) · [AWS 예산 알림](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html)
@@ -10,16 +19,20 @@
 
 ### 무료·유료 호스팅 후보
 
-2026-12-05 공식 문서를 기준으로 ZIP의 팀 접근 권한, MySQL, 영구 업로드 저장소, SMTP STARTTLS 조건을 비교했습니다.
+2026-12-08 공식 자료를 기준으로 ZIP의 팀 접근 권한, MySQL, 영구 업로드 저장소, SMTP STARTTLS 조건을 비교했습니다. 유료 후보의 금액은 서버 기본 요금이며 부가세, 새 도메인, 외부 백업이나 추가 디스크 요금은 각각의 사용 조건을 따릅니다.
 
 | 후보 | ZIP 리허설 적용 범위 |
 | --- | --- |
+| 기존 팀·학교 서버 또는 테스트 PC | 장비와 네트워크 사용 권한이 있으면 서버 임대료 없이 단일 호스트 구성을 검증할 수 있습니다. 보유 도메인으로 Cloudflare Tunnel에 고정 주소를 연결합니다. 도메인 없는 일회성 테스트에는 Quick Tunnel을 사용할 수 있으며, 터널을 새로 열면 바뀐 주소를 OAuth 설정에 반영해야 합니다. 실제 SMTP 587 송신과 백업 경로는 해당 장비에서 확인합니다. [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) · [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) |
 | Google Cloud 무료 체험 | 현재 가입 조건에서 국내 단기 리허설의 우선 후보입니다. 신규 적격 계정에 90일간 300달러 크레딧을 제공합니다. 서울 Compute Engine(`asia-northeast3`)에서 검증하고, 체험이 끝나기 전에 백업을 확보합니다. 상시 무료 `e2-micro`는 미국 지정 리전에 한정됩니다. [무료 프로그램](https://docs.cloud.google.com/free/docs/free-cloud-features) · [서울 리전](https://docs.cloud.google.com/compute/docs/regions-zones) · [SMTP 587](https://docs.cloud.google.com/compute/docs/tutorials/sending-mail) |
-| Oracle Cloud Always Free | 2026-12-08 사용자가 신규 가입 화면에서 한국 홈 리전을 선택할 수 없다고 알려 주었습니다. Always Free VM은 홈 리전에서만 생성할 수 있으며 가입 시 지정한 홈 리전은 고정됩니다. 기존에 서울을 홈 리전으로 둔 계정을 사용할 수 있다면 Arm A1 합산 한도 2 OCPU·12GB 메모리와 200GB 블록 스토리지 및 현재 가용 용량을 확인합니다. 유휴 VM은 회수될 수 있습니다. [무료 자원](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [홈 리전 가입 규칙](https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm) |
+| 학생용 Azure | 적격 정규 대학생에게 카드 없이 12개월간 사용할 수 있는 100달러 크레딧을 제공합니다. 서울 `koreacentral` VM과 인증 SMTP 587을 검토합니다. 크레딧 유효 기간, VM의 실제 운영 가능 기간, 구독에서 만들 수 있는 SKU와 할당량을 확인합니다. [학생용 Azure](https://azure.microsoft.com/ko-kr/free/students) · [서울 리전](https://learn.microsoft.com/ko-kr/azure/reliability/regions-list) · [인증 SMTP](https://learn.microsoft.com/en-us/azure/virtual-network/troubleshoot-outbound-smtp-connectivity) |
+| Oracle Cloud Always Free | 2026-12-08 사용자 가입 화면에서 한국 홈 리전을 사용할 수 없어 이번 서울 리허설 후보에서 제외합니다. Always Free VM은 가입 시 정한 홈 리전을 사용합니다. [무료 자원](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [홈 리전 가입 규칙](https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm) |
 | 네이버 클라우드 Micro Server | 국내 거주 신규 계정에 결제 수단 등록 후 서버 한 대를 1년간 무료로 제공합니다. 메모리는 1GB이며 공인 IP와 아웃바운드 트래픽은 별도 과금입니다. ZIP 전체를 단일 VM에 올리는 리허설에는 메모리 여유가 작은 후보입니다. [Micro 요금](https://www.ncloud.com/charge/price/ko) · [별도 과금](https://www.ncloud.com/support/faq/all/161) |
 | Render | Hobby 워크스페이스는 1인입니다. 무료 웹 서비스의 영구 디스크와 SMTP 587이 제한되고, MySQL은 유료 비공개 서비스로 직접 운영합니다. 팀원 초대는 Pro 월 25달러부터이며 컴퓨팅·디스크 요금이 별도입니다. [요금과 팀원](https://render.com/docs/new-workspace-plans) · [무료 제한](https://render.com/docs/free) · [MySQL](https://render.com/hosting/mysql) |
 | Railway | Free는 프로젝트 멤버 1명, 월 5달러 상당의 사용량, 볼륨 한 개(0.5GB)로 MySQL을 시험할 수 있습니다. Hobby 월 5달러는 프로젝트 멤버 최대 3명입니다. 팀 워크스페이스와 현재 ZIP의 외부 SMTP는 Pro부터 지원하며 월 최소 20달러에 리소스 사용량 20달러가 포함됩니다. [요금과 멤버](https://railway.com/pricing) · [무료 제한](https://docs.railway.com/pricing/free-plan) · [SMTP 제한](https://docs.railway.com/networking/outbound-networking) |
-| AWS Lightsail | 무료 후보로 일정에 맞추기 어려울 때 서울(`ap-northeast-2`)의 Linux 공개 IPv4 4GB 번들을 유료 대안으로 검토합니다. 2026-12-08 공개 요금은 VM 한 대당 월 24달러이며 스냅샷과 복원용 VM 비용은 별도입니다. [리전](https://docs.aws.amazon.com/lightsail/latest/userguide/understanding-regions-and-availability-zones-in-amazon-lightsail.html) · [요금](https://aws.amazon.com/lightsail/pricing/) |
+| Vultr Cloud Compute | 서울 Regular `vc2-2c-4gb` 공개가 월 20달러, 2GB `vc2-1c-2gb`는 월 10달러입니다. 외부 SMTP 587과 팀원별 권한을 지원합니다. 실제 가입 콘솔의 서울 상품 일시 가용성과 최종 요금을 확인합니다. 2GB는 경량 데모 후보이며 메모리 여유 실측이 필요합니다. [공개 단가](https://agent.vultr.com/) · [서울 4GB](https://pickx.kr/servers/vm/vultr/vc2-2c-4gb) · [SMTP](https://docs.vultr.com/support/products/compute/instances/why-is-smtp-blocked) · [팀 권한](https://docs.vultr.com/support/platform/users/does-vultr-support-multi-user-logins) |
+| AWS Lightsail | 서울(`ap-northeast-2`) Linux 공개 IPv4 기준 2GB·SSD 60GB 월 12달러, 4GB·SSD 80GB 월 24달러입니다. 첫 리허설 사양은 4GB로 제안하며, 스냅샷과 추가 복원 VM 요금은 별도입니다. 신규 계정의 프로모션은 AWS Free Tier 크레딧으로 통합됐습니다. [리전](https://docs.aws.amazon.com/lightsail/latest/userguide/understanding-regions-and-availability-zones-in-amazon-lightsail.html) · [번들 요금](https://aws.amazon.com/lightsail/pricing/) · [과금·크레딧](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-frequently-asked-questions-faq-billing-and-account-management.html) |
+| iwinv | 서울 가산의 `vgna_4_n`은 공개가 월 24,000원(부가세 별도)입니다. ELCAP의 아웃바운드 규칙을 설정할 수 있고, VM에서 Gmail SMTP 587 접속과 실제 수신은 확인이 필요합니다. [서버 요금](https://www.iwinv.kr/server/server) · [리전](https://help.iwinv.kr/manual/544) · [방화벽](https://docs.iwinv.kr/service/security/firewalld/elcap/elcap-guide/manage-port/) |
 
 - 스테이징 도메인, MySQL, 업로드 볼륨, SMTP, 소셜 로그인 테스트 계정, 내부 지표 수집기를 준비합니다.
 - 복원용 MySQL과 업로드 디렉터리를 별도로 확보합니다.
@@ -27,11 +40,12 @@
 
 ### 서울 무료 스테이징 권장 구성
 
-2026-12-08 한국 홈 리전 선택이 불가능하다는 가입 확인을 반영해 Google Cloud 서울(`asia-northeast3`) 무료 체험을 첫 후보로 둡니다. Ubuntu `e2-medium` 4GB VM 한 대에 앱을 먼저 배포하고, 복원 리허설 때 별도 VM을 잠시 사용합니다. 이 사양은 시작 제안이며 계정의 체험 자격, 실제 사용량과 배포는 미확인입니다. 장기적으로 추가 서버비를 피하려면 기존 팀·학교의 국내 Linux 서버 사용 가능 여부를 확인합니다. [Google Cloud 체험](https://docs.cloud.google.com/free/docs/free-cloud-features) · [서울 리전](https://docs.cloud.google.com/compute/docs/regions-zones) · [E2 사양](https://docs.cloud.google.com/compute/docs/general-purpose-machines#e2-machine-types)
+2026-12-08 서울 신규 클라우드의 단기 리허설은 Google Cloud 서울(`asia-northeast3`) 무료 체험을 첫 후보로 둡니다. Ubuntu `e2-medium` 4GB VM 한 대에 앱을 먼저 배포하고, 복원 리허설 때 별도 VM을 잠시 사용합니다. 이 사양은 시작 제안이며 계정의 체험 자격, 실제 사용량과 배포는 미확인입니다. 기존 국내 장비를 쓸 수 있는 팀은 장비와 도메인을 먼저 확인하고, 체험 없이 상시 호스팅이 필요하면 위 표의 서울 유료 4GB 후보를 검토합니다. [Google Cloud 체험](https://docs.cloud.google.com/free/docs/free-cloud-features) · [서울 리전](https://docs.cloud.google.com/compute/docs/regions-zones) · [E2 사양](https://docs.cloud.google.com/compute/docs/general-purpose-machines#e2-machine-types)
 
 - Nginx가 React 정적 빌드를 제공하고 API와 OAuth 콜백을 Java 17 Spring Boot로 전달합니다. VM 내부에서 MySQL 8을 연결한 뒤 Flyway를 적용하고, `ZIP_UPLOAD_DIR`은 영구 디스크에 둡니다. 기존 팀 도메인의 서브도메인에 Let's Encrypt 인증서를 붙이면 인증서 발급비가 들지 않습니다. 공개 저장소의 표준 GitHub Actions 러너에서 `dev`를 빌드할 수 있습니다. [배포 절차](#2-배포-커밋-확정과-실제-배포) · [Let's Encrypt](https://letsencrypt.org/about/) · [Actions 요금](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
 - 스테이징 메일은 앱 비밀번호를 지원하는 Gmail 발신 계정으로 기존 SMTP 587 설정을 사용합니다. Google Cloud는 포트 587 외부 송신을 허용하며, 실제 VM에서 연결과 인증 메일 수신을 확인합니다. Azure OCR은 [수기 신고서 전환 계획](service-integrations.md#수기-신고서-azure-전환-계획)에 따라 합성 문서로 별도 검증합니다. [Compute Engine SMTP](https://docs.cloud.google.com/compute/docs/tutorials/sending-mail) · [Gmail 앱 비밀번호](https://support.google.com/accounts/answer/185833?hl=ko)
 - DB 덤프와 업로드 백업은 같은 복구 시점으로 묶고, 체험 만료 전에 팀이 접근할 수 있는 외부 보관처에 보관합니다. [백업 절차](#4-mysql과-업로드-백업)
+- 서버 임대 전에 `npm run test:e2e:https`로 로컬 HTTPS, Mailpit 메일, MySQL과 업로드 보존을 검사할 수 있습니다. 공개 주소를 연 뒤 Gmail 수신, 실제 소셜 로그인, 별도 DB·디렉터리 복원과 경보를 확인합니다. [로컬 HTTPS 검사](../../frontend/README.md#로컬-https-배포-구성-검증) · [리허설 결과 기준](#7-결과-기록과-완료-판정)
 
 ### Vercel·Render·TiDB 배포 초안 검토
 

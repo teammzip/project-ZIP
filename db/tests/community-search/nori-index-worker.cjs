@@ -4,7 +4,12 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { indexDocument } = require('./nori-index-document.cjs');
 
 const index = '/posts-comparison';
-const batchSize = 64;
+const defaultBatchSize = 64;
+const postRevisionSelect = `SELECT JSON_OBJECT(
+        'id', CAST(o.post_id AS CHAR), 'revision', CAST(o.revision AS CHAR),
+        'status', p.status, 'regionId', CAST(p.region_id AS CHAR), 'category', p.category,
+        'title', p.title, 'body', p.body, 'createdAt', DATE_FORMAT(p.created_at, '%Y-%m-%dT%H:%i:%sZ'))
+      FROM zip.search_index_outbox o LEFT JOIN zip.posts p ON p.id = o.post_id`;
 
 function positiveInteger(value) {
     const digits = String(value);
@@ -12,25 +17,25 @@ function positiveInteger(value) {
     return digits;
 }
 
-function snapshot(mysql) {
-    const result = mysql(`SELECT JSON_OBJECT(
-        'id', CAST(o.post_id AS CHAR), 'revision', CAST(o.revision AS CHAR),
-        'status', p.status, 'regionId', CAST(p.region_id AS CHAR), 'category', p.category,
-        'title', p.title, 'body', p.body, 'createdAt', DATE_FORMAT(p.created_at, '%Y-%m-%dT%H:%i:%sZ'))
-      FROM search_index_outbox o LEFT JOIN posts p ON p.id = o.post_id
+function snapshot(mysql, batchSize) {
+    const result = mysql(`${postRevisionSelect}
       WHERE o.pending = TRUE ORDER BY o.post_id LIMIT ${batchSize};`);
     return result ? result.split(/\r?\n/).map(line => JSON.parse(line)) : [];
 }
 
-async function writeBatch(url, changes) {
+function searchDocument(post) {
+    return post.status === 'VISIBLE' ? { ...indexDocument(post, true), search_visible: true }
+        : { post_id: String(post.id), search_visible: false };
+}
+
+async function writeBatch(url, changes, target = index) {
+    assert(/^\/[a-z][a-z0-9-]*$/.test(target), 'Expected a single test index or alias');
     const body = changes.flatMap(post => {
         const id = positiveInteger(post.id);
         const revision = positiveInteger(post.revision);
-        const doc = post.status === 'VISIBLE' ? { ...indexDocument(post, true), search_visible: true }
-            : { post_id: id, search_visible: false };
-        return [`{"index":{"_id":"${id}","version":${revision},"version_type":"external"}}`, JSON.stringify(doc)];
+        return [`{"index":{"_id":"${id}","version":${revision},"version_type":"external"}}`, JSON.stringify(searchDocument(post))];
     }).join('\n') + '\n';
-    const response = await fetch(url + index + '/_bulk', { method: 'POST', headers: { 'Content-Type': 'application/x-ndjson' },
+    const response = await fetch(url + target + '/_bulk', { method: 'POST', headers: { 'Content-Type': 'application/x-ndjson' },
         body, signal: AbortSignal.timeout(3000) });
     if (!response.ok) {
         await response.body?.cancel();
@@ -59,8 +64,10 @@ function acknowledge(mysql, changes) {
 }
 
 async function main() {
-    const [client, port, url, hook] = process.argv.slice(2);
+    const [client, port, url, hook, target, rows] = process.argv.slice(2);
     assert(process.send && client && /^\d+$/.test(port) && new URL(url).hostname === '127.0.0.1');
+    const batchSize = rows === undefined ? defaultBatchSize : Number(rows);
+    assert(Number.isInteger(batchSize) && batchSize >= 1 && batchSize <= 256);
     const mysql = input => execFileSync(client, ['--no-defaults', '--no-login-paths', '--protocol=TCP', '--host=127.0.0.1',
         `--port=${port}`, '--user=zip_eval', '--database=zip', '--connect-timeout=2', '--default-character-set=utf8mb4',
         '--batch', '--raw', '--skip-column-names'], { input, encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim();
@@ -68,9 +75,9 @@ async function main() {
     let pause = hook === 'pause-before-ack';
     while (true) {
         try {
-            const jobs = snapshot(mysql);
+            const jobs = snapshot(mysql, batchSize);
             if (jobs.length) {
-                const { accepted, conflicts, failed } = await writeBatch(url, jobs);
+                const { accepted, conflicts, failed } = await writeBatch(url, jobs, target);
                 const metrics = { attempted: jobs.length, accepted: accepted.length, conflicts, failed };
                 if (pause) {
                     pause = false;
@@ -92,4 +99,4 @@ async function main() {
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
-module.exports = { index, writeBatch };
+module.exports = { index, writeBatch, postRevisionSelect, searchDocument };

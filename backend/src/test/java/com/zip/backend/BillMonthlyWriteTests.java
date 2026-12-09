@@ -285,8 +285,37 @@ class BillMonthlyWriteTests {
         return tools.jackson.databind.json.JsonMapper.builder().build().readTree(response).path("draftId").asString();
     }
     org.springframework.test.web.servlet.ResultActions decide(String id,boolean register) throws Exception {
+        return decideWithBody(id, "{\"register\":" + register + "}");
+    }
+    private org.springframework.test.web.servlet.ResultActions decideWithBody(String id, String body) throws Exception {
         return mvc.perform(post("/api/ai/conversations/"+conversationId+"/bill-photo/"+id+"/decision")
-            .header("Authorization","Bearer "+token).contentType("application/json").content("{\"register\":"+register+"}"));
+            .header("Authorization", "Bearer " + token).contentType("application/json").content(body));
+    }
+    @Test void invalidPhotoDecisionKeepsTheDraftAvailableForValidRetry() throws Exception {
+        String due = YearMonth.parse(month).atEndOfMonth().toString();
+        when(gemini.billImage(any(), anyString(), anyString(), anyString())).thenReturn("""
+            {"readable":true,"name":"사진전기","tag":"공과금","amount":42000,"dueDate":"%s"}
+            """.formatted(due));
+        String draft = analyze(photo(), 42000, due);
+        String savedInput = jdbc.queryForObject("SELECT input_json FROM bill_photo_drafts WHERE id=?", String.class, draft);
+
+        for (String body : List.of("{}", "{\"register\":null}", "{\"register\":\"false\"}", "{\"register\":\"true\"}",
+            "{\"register\":0}", "{\"register\":1}", "{\"register\":[]}", "{\"register\":{}}")) {
+            decideWithBody(draft, body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("등록 여부 register에 true 또는 false를 보내 주세요."));
+        }
+        for (String body : List.of("", "null", "false", "[]", "{\"register\":")) {
+            decideWithBody(draft, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
+        }
+
+        assertEquals("PENDING", jdbc.queryForObject("SELECT state FROM bill_photo_drafts WHERE id=?", String.class, draft));
+        assertEquals(savedInput, jdbc.queryForObject("SELECT input_json FROM bill_photo_drafts WHERE id=?", String.class, draft));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_imports", Integer.class));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?", Integer.class, conversationId));
+
+        decide(draft, true).andExpect(status().isOk()).andExpect(jsonPath("$.registered").value(true));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
     }
     @Test void photoRequiresConsentAndRetryDoesNotDuplicate() throws Exception {
         when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"사진전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
@@ -303,6 +332,13 @@ class BillMonthlyWriteTests {
             .andExpect(jsonPath("$.reply.card.data.bill.paidAt").isEmpty()).andReturn().getResponse().getContentAsString();
         jdbc.update("UPDATE bill_photo_drafts SET expires_at=? WHERE id=?", java.sql.Timestamp.from(Instant.now().minusSeconds(1)), id);
         decide(id,true).andExpect(status().isOk()).andExpect(content().json(registered));
+        var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+        var reply = mapper.readTree(registered).path("reply");
+        var storedReply = ai.reply(user, conversationId, reply.path("id").asLong());
+        org.junit.jupiter.api.Assertions.assertInstanceOf(com.zip.backend.ai.AiCardData.RegisteredBillLink.class, storedReply.card().data());
+        var messages = mvc.perform(get("/api/ai/conversations/"+conversationId+"/messages").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals(reply, mapper.readTree(messages).get(3));
         decide(id,false).andExpect(status().isConflict());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
         assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?",Integer.class,conversationId));
@@ -347,9 +383,12 @@ class BillMonthlyWriteTests {
     @Test void cancellationExpiryAndWrongTopicDoNotRegister() throws Exception {
         when(gemini.billImage(any(),anyString(),anyString(),anyString())).thenReturn("{\"readable\":true,\"name\":\"전기\",\"tag\":\"공과금\",\"amount\":42000,\"dueDate\":\"2026-12-05\"}");
         var cancelled=analyze(photo());
-        decide(cancelled,false).andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(2)))
+        String cancellation = decideWithBody(cancelled, "{\"register\":false,\"clientContext\":\"test\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$", aMapWithSize(2)))
             .andExpect(jsonPath("$.registered").value(false)).andExpect(jsonPath("$.reply.role").value("ASSISTANT"))
-            .andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath());
+            .andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath()).andReturn().getResponse().getContentAsString();
+        decide(cancelled,false).andExpect(status().isOk()).andExpect(content().json(cancellation));
+        assertEquals(4, jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?", Integer.class, conversationId));
         decide(cancelled,true).andExpect(status().isConflict());
         var expired=analyze(photo());
         jdbc.update("UPDATE bill_photo_drafts SET expires_at=? WHERE id=?",java.sql.Timestamp.from(Instant.now().minusSeconds(1)),expired);

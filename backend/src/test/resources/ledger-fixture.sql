@@ -22,7 +22,8 @@ CREATE TABLE expenses (
 INSERT INTO ledger_categories(kind,name,color) VALUES ('INCOME','월급','#7895cb'),('INCOME','용돈','#7895cb'),('EXPENSE','식비','#7895cb');
 CREATE TABLE salary_settings (
  user_id BIGINT PRIMARY KEY REFERENCES users(id), amount BIGINT NOT NULL DEFAULT 0,
- income_period VARCHAR(10) NOT NULL DEFAULT 'monthly', payment_day INT NOT NULL DEFAULT 25, start_month CHAR(7) NOT NULL
+ income_period VARCHAR(10) NOT NULL DEFAULT 'monthly', payment_day INT NOT NULL DEFAULT 25, start_month CHAR(7) NOT NULL,
+ auto_register BOOLEAN NOT NULL DEFAULT TRUE
 );
 CREATE TABLE salary_records (
  user_id BIGINT NOT NULL REFERENCES users(id), period_ym CHAR(7) NOT NULL,

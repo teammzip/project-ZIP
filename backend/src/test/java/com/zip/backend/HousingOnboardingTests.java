@@ -53,6 +53,55 @@ class HousingOnboardingTests {
         return mvc.perform(get(path).header("Authorization", "Bearer " + token));
     }
 
+    @Test void manualSurveyModeCreatesNoSalaryAndCanLaterSwitchToAutomatic() throws Exception {
+        submit("""
+            {"action":"save","salary":{"autoRegister":false},"timeZone":"Asia/Seoul"}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.firstLogin").value(false));
+        read("/api/me/salary").andExpect(jsonPath("$.autoRegister").value(false));
+        read("/api/ledger/income-summary?timeZone=Asia/Seoul").andExpect(status().isOk());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
+        mvc.perform(put("/api/me/salary").param("timeZone", "Asia/Seoul")
+            .header("Authorization", "Bearer " + token).contentType("application/json").content("""
+                {"autoRegister":true,"amount":24000000,"incomePeriod":"annual","paymentDay":1}
+                """)).andExpect(status().isOk()).andExpect(jsonPath("$.autoRegister").value(true))
+            .andExpect(jsonPath("$.monthlyAmount").value(2000000));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
+        submit("{\"action\":\"save\",\"salary\":{\"autoRegister\":false}}").andExpect(status().isOk());
+        read("/api/me/salary").andExpect(jsonPath("$.autoRegister").value(true));
+    }
+
+    @Test void manualSurveyDocumentRecordsOneMonthAndRollsBackTheModeWithInvalidAnswers() throws Exception {
+        when(gemini.enabled()).thenReturn(true);
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"SALARY","amount":2700000,"receivedDate":"2026-01-22"}
+            """);
+        var image = new MockMultipartFile("file", "salary.png", "image/png", new byte[]{(byte)137,80,78,71,13,10,26,10});
+        var response = mvc.perform(multipart("/api/documents/incomes/preview").file(image)
+            .param("timeZone", "Asia/Seoul").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String fields = """
+            "salaryDocument":{"draftId":"%s","amount":2700000,"receivedDate":"2026-01-22","autoRegister":false}
+            """.formatted(json.readTree(response).path("draftId").asString()).strip();
+        submit("{\"action\":\"save\"," + fields + ",\"home\":{\"kind\":\"monthly\",\"rent\":-1}}")
+            .andExpect(status().isBadRequest());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM salary_settings", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
+        submit("{\"action\":\"save\"," + fields + "}").andExpect(status().isOk());
+        read("/api/me/salary").andExpect(jsonPath("$.autoRegister").value(false));
+        read("/api/ledger/income-summary?timeZone=Asia/Seoul").andExpect(status().isOk());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports", Integer.class));
+    }
+
+    @Test void surveyModeRejectsWrongTypesAndMixedManualSettings() throws Exception {
+        for (String salary : List.of("{\"autoRegister\":\"false\"}", "{\"autoRegister\":null}",
+                "{\"autoRegister\":true}", "{\"autoRegister\":false,\"amount\":2000000}")) {
+            submit("{\"action\":\"save\",\"salary\":" + salary + "}").andExpect(status().isBadRequest());
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM salary_settings", Integer.class));
+        read("/api/auth/me").andExpect(jsonPath("$.firstLogin").value(true));
+    }
+
     @Test void invalidContractRollsBackEarlierWritesIncludingAutomaticSalary() throws Exception {
         submit("""
             {"action":"save","address":"서울 마포구","birth":"1995-06-01","timeZone":"Asia/Seoul",
@@ -121,7 +170,7 @@ class HousingOnboardingTests {
             {"action":"save","salary":{"amount":2500000,"incomePeriod":"monthly"}}
             """).andExpect(status().isOk()).andExpect(jsonPath("$.firstLogin").value(false));
         read("/api/me/salary").andExpect(status().isOk()).andExpect(content().json("""
-            {"amount":0,"incomePeriod":"monthly","monthlyAmount":0,"paymentDay":25,"startMonth":"",
+            {"amount":0,"incomePeriod":"monthly","monthlyAmount":0,"paymentDay":25,"startMonth":"","autoRegister":true,
              "draft":{"amount":2500000,"incomePeriod":"monthly"}}
             """, JsonCompareMode.STRICT));
 
@@ -135,6 +184,7 @@ class HousingOnboardingTests {
             .andExpect(jsonPath("$.incomePeriod").value("annual"))
             .andExpect(jsonPath("$.monthlyAmount").value(2500000))
             .andExpect(jsonPath("$.paymentDay").value(25))
+            .andExpect(jsonPath("$.autoRegister").value(true))
             .andExpect(jsonPath("$.startMonth").isNotEmpty())
             .andExpect(jsonPath("$.draft").doesNotHaveJsonPath())
             .andReturn().getResponse().getContentAsString();

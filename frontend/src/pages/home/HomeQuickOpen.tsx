@@ -9,7 +9,7 @@ import styles from './HomePage.module.css'
  * 판 컴포넌트는 그대로라 메모 고르기 · 빠른 메모 · 알림 닫기 동작도 같음. 화면만 바뀌고 API는 그대로 */
 export function HomeQuickOpen() {
   const [open, setOpen] = useState<'memo' | 'noti' | null>(null)
-  const memoCount = useMemoStore((s) => s.memos.length)
+  const memoCount = useMemoStore((s) => s.memos.filter((memo) => memo.trashedAt == null).length)
   const { badge: unread } = useNotis() // 알림 받기를 끄면 0 (머리줄 종 아이콘과 같은 기준)
   const close = () => setOpen(null)
 

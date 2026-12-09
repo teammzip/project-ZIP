@@ -46,13 +46,16 @@ test('모의 API 모드는 서버를 부르지 않는다 (대화가 이 기기�
 
 test('목록에서 고른 대화는 그 대화의 말풍선을 불러오고 지출 요약 · 링크 카드를 화면 모양으로 바꾼다', async () => {
   const calls = []
-  const api = load({ get: async (url) => { calls.push(url); return { data: [
+  const api = load({ get: async (url, options) => { calls.push([url, options.params.beforeId]); return { data: { messages: [
     { id: '1', role: 'USER', text: '이번 달 지출' },
     { id: '2', role: 'ASSISTANT', text: '요약', card: { type: 'SPEND_SUMMARY', data: { month: 11, total: 5 } } },
     { id: '3', role: 'ASSISTANT', text: '주변 찾기', card: { type: 'LINK', data: { to: '/map', nearbyKeyword: '세탁소' } } },
-  ] } } })
-  const msgs = await api.loadConversation('9')
-  assert.deepEqual(calls, ['/ai/conversations/9/messages'])
+  ], nextBeforeId: '9007199254740993' } } } })
+  const { msgs, nextBeforeId } = await api.loadConversation('9')
+  assert.deepEqual(calls, [['/ai/conversations/9/messages/page', undefined]])
+  await api.loadConversation('9', nextBeforeId)
+  assert.deepEqual(calls[1], ['/ai/conversations/9/messages/page', '9007199254740993'])
+  assert.equal(msgs[0].id, '1')
   assert.equal(JSON.stringify(msgs.map((m) => m.role)), JSON.stringify(['user', 'bot', 'bot']))
   assert.equal(msgs[1].card.total, 5)
   assert.equal(msgs[1].card.fixed, undefined)
@@ -61,14 +64,16 @@ test('목록에서 고른 대화는 그 대화의 말풍선을 불러오고 지�
 })
 
 test('이전 대화에서 잘못된 지출 요약은 답변을 보존하고 고지서가 있는 링크만 등록 결과로 복원한다', async () => {
-  const api = load({ get: async () => ({ data: [
+  const api = load({ get: async () => ({ data: { messages: [
     { role: 'ASSISTANT', text: '이전 요약', card: { type: 'SPEND_SUMMARY', data: { month: 11, total: 5, rows: [[5, '월세']] } } },
     { role: 'ASSISTANT', text: '추천', card: { type: 'LINK', data: { to: '/ai', topicId: 'clean', keyword: '곰팡이' } } },
     { role: 'ASSISTANT', text: '가계부 안내', card: { type: 'LINK', data: { to: '/my/budget/expense', label: '확인' } } },
     { role: 'ASSISTANT', text: '고지서 등록', card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '42' } } } },
     { role: 'ASSISTANT', text: '고지서 등록', card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '43', month: '2026-11' } } } },
-  ] }) })
-  const msgs = await api.loadConversation('9')
+    { role: 'ASSISTANT', text: '다른 카드', card: { type: 'OLD', data: ['이전 형식'] } },
+    { role: 'ASSISTANT', text: '링크 없이 읽기', card: { type: 'LINK', data: null } },
+  ], nextBeforeId: null } }) })
+  const { msgs } = await api.loadConversation('9')
   assert.equal(msgs[0].text, '이전 요약')
   assert.equal(msgs[0].card, undefined)
   assert.equal(msgs[1].suggestion.topicId, 'clean')
@@ -77,6 +82,9 @@ test('이전 대화에서 잘못된 지출 요약은 답변을 보존하고 고�
   assert.equal(msgs[3].billRegistered, true)
   assert.equal(msgs[3].reportBill, undefined)
   assert.deepEqual(JSON.parse(JSON.stringify(msgs[4].reportBill)), { id: '43', month: '2026-11' })
+  assert.deepEqual(JSON.parse(JSON.stringify(msgs.slice(5))), [
+    { role: 'bot', text: '다른 카드' }, { role: 'bot', text: '링크 없이 읽기' },
+  ])
 })
 
 test('대화 저장은 현재 카드 모양과 카드 생략을 유지한다', async () => {
@@ -98,7 +106,23 @@ test('고른 대화를 못 불러오면 오류를 던져 화면이 안내하고,
   const failing = load({ get: async () => { throw { isAxiosError: true, response: { status: 404 } } } })
   await assert.rejects(failing.loadConversation('9'), (error) => error.response.status === 404)
   const mock = load({ get: async () => { throw new Error('서버를 부르면 안 됨') } }, true)
-  assert.equal((await mock.loadConversation('9')).length, 0)
+  assert.equal((await mock.loadConversation('9')).msgs.length, 0)
+})
+
+test('홈 AI 창은 최근 대화의 첫 페이지 한 번만 가져온다', async () => {
+  const calls = []
+  const api = load({
+    get: async (url, options) => {
+      calls.push([url, options.params.entryPoint, options.params.beforeId])
+      if (url === '/ai/conversations') return { data: [{ id: '9' }] }
+      return { data: { messages: [{ id: '41', role: 'USER', text: '최근 질문' }], nextBeforeId: '41' } }
+    },
+  })
+  assert.equal((await api.loadLatestConversation('HOME_MODAL')).msgs[0].text, '최근 질문')
+  assert.deepEqual(calls, [
+    ['/ai/conversations', 'HOME_MODAL', undefined],
+    ['/ai/conversations/9/messages/page', undefined, undefined],
+  ])
 })
 
 const groups = {}

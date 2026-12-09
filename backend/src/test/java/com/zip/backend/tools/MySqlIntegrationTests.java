@@ -19,6 +19,7 @@ import com.zip.backend.common.ApiExceptionHandler;
 import com.zip.backend.common.Sql;
 import com.zip.backend.documents.OcrSpaceClient;
 import com.zip.backend.maintenance.ScheduledJobMetrics;
+import com.zip.backend.memo.MemoService;
 import com.zip.backend.notification.NotificationRepository;
 import com.zip.backend.notification.NotificationService;
 import com.zip.backend.notification.RentReminderScheduler;
@@ -29,7 +30,9 @@ import com.zip.backend.settings.SettingsRepository;
 import com.zip.backend.settings.SettingsService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -48,6 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -63,6 +67,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -109,9 +114,50 @@ class MySqlIntegrationTests {
     @Autowired PasswordEncoder passwords;
     @Autowired com.zip.backend.bills.BillRepository bills;
     @Autowired CalendarService calendar;
+    @Autowired MemoService memos;
     @Autowired TransactionTemplate transactions;
     @MockitoBean GeminiClient gemini;
     @MockitoBean OcrSpaceClient ocr;
+    @MockitoSpyBean Clock clock;
+
+    @Test
+    void surveySalaryModeAndCurrentMonthEditsStayConsistentOnMySql() throws Exception {
+        String token = login("salarymode");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='salarymode'", Long.class);
+        jdbc.update("""
+            INSERT INTO user_term_agreements(user_id,terms_id,agreed_at)
+            SELECT ?,id,CURRENT_TIMESTAMP FROM terms_documents
+            """, user);
+        call(token, put("/api/me/housing-onboarding"), """
+            {"action":"save","salary":{"autoRegister":false},"timeZone":"UTC"}
+            """).andExpect(status().isOk());
+        call(token, get("/api/me/salary"), null).andExpect(jsonPath("$.autoRegister").value(false));
+        assertThat(jdbc.queryForObject("SELECT auto_register FROM salary_settings WHERE user_id=?", Boolean.class, user)).isFalse();
+        call(token, get("/api/ledger/income-summary").param("timeZone", "UTC"), null).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?", Integer.class, user)).isZero();
+        var month = YearMonth.now(ZoneOffset.UTC);
+        String entry = """
+            {"amount":2300000,"date":"%s","cat":"월급","incomeType":"fixed"}
+            """.formatted(month.atDay(1));
+        call(token, post("/api/ledger/income").param("timeZone", "UTC"), entry).andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT id FROM incomes WHERE user_id=?", Long.class, user);
+        call(token, put("/api/ledger/income/{id}", id).param("timeZone", "UTC"), entry.replace("2300000", "2450000"))
+            .andExpect(status().isNoContent());
+        call(token, post("/api/ledger/income").param("timeZone", "UTC"), entry).andExpect(status().isConflict());
+        call(token, put("/api/me/salary").param("timeZone", "UTC"), """
+            {"autoRegister":true,"amount":2600000,"incomePeriod":"monthly","paymentDay":1}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.autoRegister").value(true));
+        assertThat(jdbc.queryForObject("SELECT amount FROM incomes WHERE id=?", Long.class, id)).isEqualTo(2450000L);
+        String previous = entry.replace(month.atDay(1).toString(), month.minusMonths(1).atDay(1).toString());
+        call(token, post("/api/ledger/income").param("timeZone", "UTC"), previous).andExpect(status().isCreated());
+        long oldId = jdbc.queryForObject("SELECT id FROM incomes WHERE user_id=? AND income_date=?", Long.class, user, month.minusMonths(1).atDay(1));
+        call(token, put("/api/ledger/income/{id}", oldId).param("timeZone", "UTC"), previous.replace("2300000", "2500000"))
+            .andExpect(status().isConflict());
+        call(token, put("/api/me/salary").param("timeZone", "UTC"), "{\"autoRegister\":false}").andExpect(status().isOk());
+        call(token, get("/api/ledger/income-summary").param("timeZone", "UTC"), null).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?", Integer.class, user)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT amount FROM incomes WHERE id=?", Long.class, oldId)).isEqualTo(2300000L);
+    }
 
     @Test
     void calendarCategoryAndPresetListsKeepDefaultsSeparateOnMySql() throws Exception {
@@ -512,6 +558,9 @@ class MySqlIntegrationTests {
             INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month)
             VALUES (?,2500000,'monthly',1,?)
             """, user, current.toString());
+        call(token, get(ledger).param("month", current.toString()).param("timeZone", "UTC"), null).andExpect(status().isOk());
+        org.mockito.Mockito.doReturn(Clock.fixed(documentMonth.atEndOfMonth().atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
+            .when(clock).withZone(ZoneId.of("UTC"));
         when(gemini.enabled()).thenReturn(true);
         when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
             {"kind":"SALARY","amount":2800000,"receivedDate":"%s"}
@@ -527,6 +576,7 @@ class MySqlIntegrationTests {
             if (sample == 1) result.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(record));
             else result.andExpect(status().isConflict());
         }
+        org.mockito.Mockito.doCallRealMethod().when(clock).withZone(ZoneId.of("UTC"));
         call(token, get(ledger).param("month", documentMonth.toString()).param("timeZone", "UTC"), null)
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].date").value(received)).andExpect(jsonPath("$[0].amount").value(2800000))
@@ -780,6 +830,80 @@ class MySqlIntegrationTests {
     }
 
     @Test
+    void memoTrashExpiresAndIsPurgedInMySql() throws Exception {
+        String owner = login("memotrash");
+        String memo = id(call(owner, post("/api/memos"), "{\"body\":\"휴지통 검증\"}").andExpect(status().isCreated()));
+        long memoId = Long.parseLong(memo);
+        call(owner, patch("/api/memos/{id}", memo), "{\"trashed\":true}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.trashedAt").isString());
+        call(owner, get("/api/memos"), null).andExpect(content().json("[]"));
+        call(owner, patch("/api/memos/{id}", memo), "{\"trashed\":false}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.body").value("휴지통 검증"));
+        call(owner, patch("/api/memos/{id}", memo), "{\"trashed\":true}").andExpect(status().isOk());
+        Instant now = Instant.now();
+        jdbc.update("UPDATE memos SET trashed_at = ? WHERE id = ?", Timestamp.from(now.minus(Duration.ofDays(31))), memoId);
+        call(owner, get("/api/memos").param("includeTrash", "true"), null).andExpect(content().json("[]"));
+        call(owner, patch("/api/memos/{id}", memo), "{\"trashed\":false}").andExpect(status().isNotFound());
+        assertThat(memos.purgeExpiredTrash(now)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM memos WHERE id = ?", Integer.class, memoId)).isZero();
+    }
+
+    @Test
+    void memoListUsesTheSameSnapshotForTheVersionAndRows() throws Exception {
+        String owner = login("memolist");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = ?", Long.class, "memolist");
+        String memo = id(call(owner, post("/api/memos"), "{\"body\":\"이전 내용\"}").andExpect(status().isCreated()));
+        String before = call(owner, get("/api/memos"), null).andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        var versionRead = new CountDownLatch(1);
+        var saved = new CountDownLatch(1);
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            var reading = pool.submit(() -> memos.list(user, null, false, tag -> {
+                assertThat(tag).isEqualTo(before);
+                versionRead.countDown();
+                awaitLatch(saved);
+                return false;
+            }));
+            awaitLatch(versionRead);
+            call(owner, patch("/api/memos/{id}", memo), "{\"body\":\"새로 저장\"}").andExpect(status().isOk());
+            saved.countDown();
+            assertThat(reading.get(10, TimeUnit.SECONDS)).singleElement().satisfies(row -> assertThat(row.body()).isEqualTo("이전 내용"));
+        } finally {
+            saved.countDown();
+            pool.shutdownNow();
+        }
+        call(owner, get("/api/memos").header(HttpHeaders.IF_NONE_MATCH, before), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].body").value("새로 저장"));
+    }
+
+    @Test
+    void rolledBackMemoWriteKeepsThePreviousVersionAndRows() throws Exception {
+        String owner = login("memoroll");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = ?", Long.class, "memoroll");
+        String memo = id(call(owner, post("/api/memos"), "{\"body\":\"저장된 내용\"}").andExpect(status().isCreated()));
+        String before = call(owner, get("/api/memos"), null).andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        String version = jdbc.queryForObject("SELECT version FROM memo_list_versions WHERE user_id = ?", String.class, user);
+
+        transactions.executeWithoutResult(transaction -> {
+            memos.update(user, memo, new MemoService.MemoInput(null, "롤백할 내용", null, null, null, null));
+            assertThat(jdbc.queryForObject("SELECT version FROM memo_list_versions WHERE user_id = ?", String.class, user))
+                .isNotEqualTo(version);
+            transaction.setRollbackOnly();
+        });
+        call(owner, get("/api/memos").header(HttpHeaders.IF_NONE_MATCH, before), null).andExpect(status().isNotModified());
+        call(owner, get("/api/memos"), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].body").value("저장된 내용"));
+    }
+
+    private static void awaitLatch(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(error);
+        }
+    }
+
+    @Test
     void concurrentLedgerDraftRequestsReuseGeneratedMemoAndFolderIds() throws Exception {
         String owner = login("mysqldraft");
         String draft = """
@@ -895,15 +1019,18 @@ class MySqlIntegrationTests {
             """, Integer.class, month.toString())).isEqualTo(1);
     }
 
-    /** V9 의 운영 인덱스가 Flyway 로 만들어짐 (사진 보기 · 업로드 정리 · 알림 목록 · 알림 보관 삭제 · 월세 알림 후보) */
+    /** V9와 V15의 조회 인덱스가 Flyway로 만들어짐 */
     @Test
     void operationalIndexesAreInstalled() {
         assertThat(jdbc.queryForList("""
             SELECT CONCAT(table_name, '.', index_name, '.', seq_in_index, '.', column_name) FROM information_schema.statistics
             WHERE table_schema = DATABASE() AND index_name IN ('idx_uploaded_files_storage_url', 'idx_uploaded_files_deleted_created',
-              'idx_notifications_user_deleted_notify', 'idx_notifications_notify_at', 'idx_rent_payments_due_date')
+              'idx_notifications_user_deleted_notify', 'idx_notifications_notify_at', 'idx_rent_payments_due_date',
+              'idx_ai_messages_conversation_id_id')
             ORDER BY table_name, index_name, seq_in_index
             """, String.class)).containsExactly(
+            "ai_messages.idx_ai_messages_conversation_id_id.1.conversation_id",
+            "ai_messages.idx_ai_messages_conversation_id_id.2.id",
             "notifications.idx_notifications_notify_at.1.notify_at",
             "notifications.idx_notifications_user_deleted_notify.1.user_id",
             "notifications.idx_notifications_user_deleted_notify.2.deleted_at",
@@ -912,6 +1039,30 @@ class MySqlIntegrationTests {
             "uploaded_files.idx_uploaded_files_deleted_created.1.deleted_at",
             "uploaded_files.idx_uploaded_files_deleted_created.2.created_at",
             "uploaded_files.idx_uploaded_files_storage_url.1.storage_url");
+    }
+
+    @Test
+    void aiMessageHistoryPagesRunOnMySql() throws Exception {
+        String owner = login("mysqlhistory");
+        long userId = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlhistory'", Long.class);
+        String conversation = id(call(owner, post("/api/ai/conversations"), "{\"entryPoint\":\"AI_PAGE\"}")
+            .andExpect(status().isCreated()));
+        for (int number = 1; number <= 41; number++) {
+            jdbc.update("INSERT INTO ai_messages (conversation_id, role, content) VALUES (?, 'USER', ?)",
+                Long.parseLong(conversation), "메시지 " + number);
+        }
+        String path = "/api/ai/conversations/" + conversation + "/messages/page";
+        var response = call(owner, get(path), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.messages.length()").value(40))
+            .andExpect(jsonPath("$.messages[0].text").value("메시지 2"))
+            .andExpect(jsonPath("$.messages[39].text").value("메시지 41"))
+            .andReturn().getResponse();
+        String before = JsonPath.read(response.getContentAsString(), "$.nextBeforeId");
+        call(owner, get(path).param("beforeId", before), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.messages.length()").value(1))
+            .andExpect(jsonPath("$.messages[0].text").value("메시지 1"))
+            .andExpect(jsonPath("$.nextBeforeId").value(org.hamcrest.Matchers.nullValue()));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ai_usage_daily WHERE user_id = ?", Long.class, userId)).isZero();
     }
 
     /** 2026-12-02 에 바꾼 알림 · 자동 등록 조회가 MySQL 문법으로도 실행됨 (경고 확인 ↔ 알림 읽음, 자동 등록 후보) */
@@ -1016,6 +1167,10 @@ class MySqlIntegrationTests {
             call(owner, get("/api/posts").param("q", "없애는법").param("sort", sort), null)
                 .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].title").value("꾸민 글"));
         }
+        call(owner, post("/api/posts/search-terms"), "{\"term\":\"사진\"}").andExpect(status().isNoContent());
+        call(owner, post("/api/posts/search-terms"), "{\"term\":\"없애는법\"}").andExpect(status().isNoContent());
+        call(owner, get("/api/posts/search-terms"), null).andExpect(status().isOk())
+            .andExpect(content().json("{\"terms\":[\"없애는법\"]}", JsonCompareMode.STRICT));
     }
 
     private int registerManagement(String owner, YearMonth month, String name, CountDownLatch start) throws Exception {

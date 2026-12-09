@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import com.zip.backend.bills.BillResponse;
 import java.util.List;
 
-public sealed interface AiCardData permits AiCardData.SpendSummary, AiCardData.TopicLink, AiCardData.NearbyLink,
+public sealed interface AiCardData extends AiMessageResponse.CardData permits AiCardData.SpendSummary, AiCardData.TopicLink, AiCardData.NearbyLink,
     AiCardData.ShortcutLink, AiCardData.RegisteredBillLink {
 
     default String type() {

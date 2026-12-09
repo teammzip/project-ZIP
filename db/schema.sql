@@ -340,13 +340,22 @@ CREATE TABLE IF NOT EXISTS `memos` (
   `items` JSON NOT NULL DEFAULT (JSON_ARRAY()) COMMENT '체크 항목 배열 — 각 항목은 text와 done, text 최대 100자',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록 일시',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
+  `trashed_at` DATETIME NULL COMMENT '휴지통으로 이동한 시각',
   PRIMARY KEY (`id`),
   KEY `idx_memos_user_pinned_updated` (`user_id`, `is_pinned`, `updated_at`),
+  KEY `idx_memos_trashed_user` (`trashed_at`, `user_id`),
   UNIQUE KEY `uk_memos_ledger_source` (`user_id`, `ledger_source`, `ledger_key`),
   CONSTRAINT `fk_memos_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_memos_folder` FOREIGN KEY (`folder_id`) REFERENCES `memo_folders` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ck_memos_items_array` CHECK (JSON_TYPE(`items`) = 'ARRAY')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='글 메모 및 체크리스트';
+
+CREATE TABLE IF NOT EXISTS `memo_list_versions` (
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `version` CHAR(36) NOT NULL,
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `fk_memo_list_versions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='회원별 메모 목록의 조건부 조회 변경 값';
 
 -- 공과금 항목: 내가 관리하는 공과금 종류(가스·전기·수도 등)와 평소 금액. 항목은 한 번 만들어 두고 달마다 납부 기록(bill_payments)을 붙입니다.
 CREATE TABLE IF NOT EXISTS `bill_items` (
@@ -469,6 +478,7 @@ CREATE TABLE IF NOT EXISTS `salary_settings` (
   `income_period` ENUM('monthly','annual') NOT NULL DEFAULT 'monthly',
   `payment_day` TINYINT UNSIGNED NOT NULL DEFAULT 25,
   `start_month` CHAR(7) NOT NULL,
+  `auto_register` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '수령일 기준 월급 자동 등록 여부',
   PRIMARY KEY (`user_id`),
   CONSTRAINT `fk_salary_settings_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `chk_salary_settings_amount` CHECK ((`income_period` = 'monthly' AND `amount` <= 999999999) OR (`income_period` = 'annual' AND `amount` <= 11999999988)),
@@ -738,6 +748,7 @@ CREATE TABLE IF NOT EXISTS `ai_messages` (
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '작성 일시',
   PRIMARY KEY (`id`),
   KEY `idx_ai_messages_conversation_id_created_at` (`conversation_id`, `created_at`),
+  KEY `idx_ai_messages_conversation_id_id` (`conversation_id`, `id`),
   CONSTRAINT `fk_ai_messages_conversation_id` FOREIGN KEY (`conversation_id`) REFERENCES `ai_conversations` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_ai_messages_attachment_id` FOREIGN KEY (`attachment_id`) REFERENCES `uploaded_files` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 메시지: 대화 안의 말풍선 한 개.';

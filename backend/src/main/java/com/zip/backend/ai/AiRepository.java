@@ -89,11 +89,18 @@ public class AiRepository {
 
     /** The last n messages, oldest first. */
     public List<Message> recent(long conversationId, int n) {
-        var rows = new ArrayList<>(jdbc.query(
-            "SELECT id, role, content, card_type, card_data, created_at FROM ai_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
-            this::message, conversationId, n));
+        var rows = new ArrayList<>(messagesBefore(conversationId, null, n));
         Collections.reverse(rows);
         return rows;
+    }
+
+    /** Bounded history in descending order, starting strictly before the cursor when present. */
+    List<Message> messagesBefore(long conversationId, Long beforeId, int limit) {
+        String sql = "SELECT id, role, content, card_type, card_data, created_at FROM ai_messages WHERE conversation_id = ?";
+        String order = " ORDER BY id DESC LIMIT ?";
+        return beforeId == null
+            ? jdbc.query(sql + order, this::message, conversationId, limit)
+            : jdbc.query(sql + " AND id < ?" + order, this::message, conversationId, beforeId, limit);
     }
 
     public long countMessages(long conversationId) {

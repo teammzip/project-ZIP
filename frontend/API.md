@@ -256,8 +256,8 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 }
 ```
 
-- 설문 금액은 원 단위입니다. `salary.paymentDay`를 생략하면 월급 초안을 저장합니다.
-- 월급 문서를 읽고 확인했으면 `salaryDocument: { draftId, amount, receivedDate }`를 보냅니다. `salary`와 함께 보내면 `400`입니다. 월급 설정·수령 월 기록·문서 결과를 설문 답변과 함께 저장합니다. 다른 답변 저장이 실패하면 문서 확정도 되돌립니다.
+- 가입 설문에서 **매달 같은 금액 자동 등록**은 `salary: { autoRegister: true, amount, incomePeriod, paymentDay }`, **매달 실제 수령액 기록**은 `salary: { autoRegister: false }`를 보냅니다. **나중에 설정**은 `salary`를 생략합니다. 금액은 원 단위이며 자동 등록의 연 수입은 12개월로 환산합니다. 이전 클라이언트의 수령일 없는 금액·기준 요청은 초안으로 보존합니다.
+- 월급 문서를 읽고 확인했으면 `salaryDocument: { draftId, amount, receivedDate, autoRegister }`를 보냅니다. 방식 선택값을 생략하면 이전 자동 등록 동작을 유지합니다. `false`는 문서의 수령 월만 저장하고, `true`는 문서로 반복 월급 설정도 저장합니다. `salary`와 함께 보내면 `400`입니다. 다른 답변 저장이 실패하면 기록 방식·문서 확정도 되돌립니다.
 - 전세 계약에서 입력한 대출 조건은 `home.loan`으로 보냅니다. 조건 일부만 보내면 대출 초안으로 보관합니다. 대출 정보가 없으면 `home.loan`을 생략합니다.
 
 ---
@@ -266,6 +266,7 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 
 > **2026-11-20 백엔드 구현 · 프론트 연결**: 아래 API가 모두 있어요. 서버 모드에서는 `features/life/calendarSync.ts`가 일정 · 카테고리 · 항목 버튼을 서버와 맞춰요(화면은 그대로 `useLifeStore`). 자세한 서버 규칙은 [backend/IMPLEMENTATION.md](../backend/IMPLEMENTATION.md#일정).
 > - 브라우저는 날짜 쿼리 없이 `GET /api/events`로 내 일정을 받고, 달력과 날짜별 창은 받은 목록에서 표시할 일정을 골라요. API로 기간을 지정하려면 `from`과 `to`를 함께 보내요. 한쪽만 보내거나 시작일이 종료일보다 늦거나 두 날짜의 차이가 400일을 넘으면 `400`을 반환해요. 매년 반복 기념일은 기간을 지정해도 포함돼요. 일정의 `category`는 카테고리 **이름**이고, 분류 없음은 `null`(보낼 때는 `""`)이에요. `PATCH /api/events/{id}`는 `done`도 받아요.
+> - 같은 로그인 세션에서 일정 목록을 다시 확인할 때 이전 `ETag`를 `If-None-Match`에 넣어요. 목록이 같아 본문 없는 `304`가 오면 이전 서버 목록 위에 저장 대기 중인 변경을 반영해요. 목록이 바뀌면 `200`과 최신 배열을 받아요. [일정 목록의 조건부 조회](../wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회)
 > - 카테고리 · 항목은 처음 쓸 때 서버가 기본 5개 + 미분류와 기본 항목 30개를 만들어요(`db/seeds/event_defaults.sql`과 같은 내용). `GET /api/event-categories`의 `items`는 기본 항목, `GET /api/event-presets`는 직접 만든 항목이에요.
 > - 카테고리를 지우면 그 일정은 미분류로, 직접 만든 항목은 미분류로 옮기고(같은 이름이 있으면 하나만 남김) 기본 항목은 같이 없어져요. 쓰레기 배출표는 `trash_schedules`를 읽기만 해요.
 
@@ -382,7 +383,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 본인 소유의 공과금·생활비(`bill`) 대화에서 사용합니다.
 
 - `POST /api/ai/conversations/{id}/bill-photo`는 multipart `photo`, 선택 `question`, 그리고 `month`, `timeZone`을 받습니다. 프론트는 월과 시간대를 query로 보냅니다. 응답 `200`은 문자열 `draftId`, `preview: { name, tag, amount, dueDate }`, `reply`입니다. 금액은 원 단위 정수이고 납부 기한은 `YYYY-MM-DD`입니다. 인식 단계는 초안만 저장합니다.
-- `POST /api/ai/conversations/{id}/bill-photo/{draftId}/decision`에 `{ "register": true }`를 보내 가계부 고정 지출에 등록하고, `false`를 보내 취소합니다. 응답 `200`은 `{ registered, reply }`입니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드(`data: { to: "/my/budget/expense", bill }`)를 반환합니다. 취소는 `registered: false`를 반환하며 `card`를 생략합니다.
+- `POST /api/ai/conversations/{id}/bill-photo/{draftId}/decision`에 `{ "register": true }`를 보내 가계부 고정 지출에 등록하고, `{ "register": false }`를 보내 취소합니다. `register`는 JSON 불리언 필수 값입니다. 필드 생략, `null`, 문자열과 숫자는 `400`이며 초안과 대화 기록을 유지합니다. 응답 `200`은 `{ registered, reply }`입니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드(`data: { to: "/my/budget/expense", bill }`)를 반환합니다. 취소는 `registered: false`를 반환하며 `card`를 생략합니다.
 - `reply`는 대화 메시지와 같은 `id`, `role`, `text`, `createdAt`, 선택 `card`를 사용합니다. 앱의 등록 확인 문구는 `reply.text`를 사용합니다.
 
 같은 초안에 같은 결정을 재전송하면 기존 `reply`를 돌려줍니다. 기존 결정과 다른 요청, 중복 사진·고지서 또는 주거비 등록 충돌은 `409`, 미확정 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. 저장 도중 실패하면 청구와 사진·문서 중복 확인 키를 롤백합니다. 미확정 초안이 만료되면 같은 사진을 다시 읽을 수 있습니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다. 등록 성공 뒤 **작성하기**를 선택하면 `reply.card.data.bill`의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
@@ -431,12 +432,18 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | PUT | `/api/ledger/{kind}/{id}?timeZone=Asia/Seoul` | 아래 저장 본문 | `204` |
 | DELETE | `/api/ledger/{kind}/{id}` | — | `204` |
 | GET | `/api/ledger/income-summary?timeZone=Asia/Seoul` | — | 수입이 있는 최근 12개월의 `{ "YYYY-MM": 합계 }` |
-| GET | `/api/me/salary` | — | 월급 설정과 선택 초안 |
-| PUT | `/api/me/salary?timeZone=Asia/Seoul` | `{ amount, incomePeriod, paymentDay }` | 저장한 월급 설정 |
+| GET | `/api/me/salary` | — | 월급 설정, `autoRegister`, 선택 초안 |
+| PUT | `/api/me/salary?timeZone=Asia/Seoul` | 자동 등록 `{ amount, incomePeriod, paymentDay }` 또는 실제 수령액 기록 `{ "autoRegister": false }` | 저장한 월급 설정 |
 | GET | `/api/me/salary/months/{YYYY-MM}?timeZone=Asia/Seoul` | — | 선택 월 월급의 반영 상태·수령일·현재 설정 금액 |
 | POST | `/api/me/salary/months/{YYYY-MM}/restore?timeZone=Asia/Seoul` | — | 삭제한 월급의 명시적 재등록 후 상태 |
 
-월급 반영 상태는 `{month, status, paymentDate, amount}`입니다. `status`는 `registered`(기록 있음), `unconfigured`(수령일 포함 설정 없음), `stopped`(0원 중단), `not-started`(설정 시작 전 월), `not-due`(수령일 전), `deleted`(해당 월 삭제 이력), `missing`(보충 조회 필요)입니다. 실제 월급 기록, 삭제 이력을 설정 상태보다 우선 판정합니다. `unconfigured`·`stopped` 응답의 `paymentDate`는 `null`이며 나머지 날짜·금액은 현재 설정 기준 참고 값입니다. 자동 조회는 삭제한 월을 재생성하지 않습니다. 별도 재등록 버튼 없이 기존 **수입 기록하기**에서 `POST /api/ledger/income`으로 새 거래를 생성하거나 기존 문서 등록을 이용합니다. 직접 입력은 같은 달 월급이 있으면 `409`이며 반복 설정은 유지합니다. 문서 등록은 삭제한 월급의 같은 파일을 다시 읽어 등록할 수 있고, 삭제 전 확정 초안을 재사용하면 `410`입니다. 문서의 반복 설정·기존 월급 갱신·중복 규칙은 수입 문서 계약을 따릅니다. 호환용 `restore` API는 현재 설정 기간과 수령일이 된 삭제 월에만 허용하며 나머지는 `409`입니다. 이 API에서 이미 월급이 있는 달은 중복 생성 없이 성공합니다. [동작과 검증](../wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
+`autoRegister: false`를 저장하면 그전에 기록한 거래와 저장된 반복 설정값을 보존하고 자동 등록을 중단합니다. 이후 기록은 **수입 기록하기**나 급여명세서로 월마다 확정합니다. 자동 등록 형식으로 다시 저장하면 새 설정을 저장한 달부터 적용합니다. [변동 월급 기록 방식](../wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+
+가계부의 설정·문서 가져오기는 거래 내역 상단 **수입 정보**로 통일합니다. 수정 중 실제 수령액 방식을 선택하면 저장 버튼을 먼저 누르지 않고 직접 입력·문서 가져오기를 이용할 수 있습니다. 직접 입력은 이동 전에, 문서는 최종 등록 전에 방식 변경 요청을 먼저 완료합니다. 문서 선택·읽기·취소만으로는 방식을 저장하지 않습니다. 방식 저장이 실패하면 거래 등록을 진행하지 않습니다. 두 API 사이에 문서 등록만 실패하면 실제 수령액 방식은 저장된 상태로 유지됩니다. [화면 저장 순서](../wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+
+자동 등록 요청에는 `autoRegister: true`를 명시하거나 생략할 수 있습니다. 가입 설문과 수입 정보는 같은 회원별 설정을 사용합니다. 이미 기록한 월급은 조회 시간대의 해당 월이 끝나기 전까지 금액·메모를 수정할 수 있으며, 지난 월의 수정과 문서를 통한 덮어쓰기는 `409`입니다. 같은 달 월급의 중복 등록도 `409`로 차단합니다. 반복 설정과 이미 기록한 월급은 별도로 관리합니다.
+
+월급 반영 상태는 `{month, status, paymentDate, amount}`입니다. `status`는 `registered`(기록 있음), `manual`(수동 방식에서 미기록), `unconfigured`(수령일 포함 설정 없음), `stopped`(0원 중단), `not-started`(설정 시작 전 월), `not-due`(수령일 전), `deleted`(해당 월 삭제 이력), `missing`(보충 조회 필요)입니다. 실제 월급 기록, 삭제 이력을 설정 상태보다 우선 판정합니다. 수동 기록이면 `paymentDate: null`, `amount: 0`이며 `unconfigured`·`stopped` 응답의 `paymentDate`도 `null`입니다. 자동 등록의 날짜·금액은 현재 설정 기준 참고 값입니다. 자동 조회는 삭제한 월을 재생성하지 않습니다. 별도 재등록 버튼 없이 기존 **수입 기록하기**에서 `POST /api/ledger/income`으로 새 거래를 생성하거나 기존 문서 등록을 이용합니다. 직접 입력은 같은 달 월급이 있으면 `409`이며 반복 설정은 유지합니다. 문서 등록은 삭제한 월급의 같은 파일을 다시 읽어 등록할 수 있고, 삭제 전 확정 초안을 재사용하면 `410`입니다. 문서의 반복 설정·기존 월급 갱신·중복 규칙은 수입 문서 계약을 따릅니다. 호환용 `restore` API는 자동 등록 방식에서 현재 설정 기간과 수령일이 된 삭제 월에만 허용하며 나머지는 `409`입니다. 이 API에서 이미 월급이 있는 달은 중복 생성 없이 성공합니다. [동작과 검증](../wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
 
 저장 본문은 `date`, `cat`, `amount`와 선택 `memo`, `memoId`를 받습니다. `incomeType`은 수입 저장에 필수이며 `fixed` 또는 `other`입니다. 수입 조회에서 생략하면 `fixed`를 사용합니다. 금액은 원 단위 양의 정수이며 `memo`는 최대 100자입니다.
 
@@ -456,9 +463,9 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 같은 회원이 이미 등록한 파일은 `200`과 `{id, registeredMonth}`를 반환합니다. 새 초안을 만들거나 Gemini를 호출하지 않습니다. `id`는 연결된 수입 기록의 ID이며 등록 월은 그 기록의 수령일을 기준으로 합니다.
 
-수입 기록을 삭제하면 파일 중복 키도 삭제되어 같은 파일을 새로 읽고 등록할 수 있습니다. 공급자 `503`은 첫 실패가 5초 미만일 때 1~1.25초 뒤 한 번만 재시도하고, 계속 실패하면 `503 AI_UNAVAILABLE`로 일시 이용 불가와 직접 입력을 안내합니다. 공급자 한도 `429`는 재시도 없이 `503 AI_QUOTA`, 나머지 요청 실패·빈 응답·잘못된 응답은 `502 AI_FAILED`입니다. 실패한 사용량은 되돌리며 자동 재시도까지 성공한 인식은 ZIP 일일 한도에서 한 번만 차감합니다. 파일을 유지한 채 읽기를 다시 시도할 수 있습니다. [진단과 검증 범위](../wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+수입 기록을 삭제하면 파일 중복 키도 삭제되어 같은 파일을 새로 읽고 등록할 수 있습니다. Gemini 연결이 설정되지 않으면 `503 AI_DISABLED`가 반환됩니다. 공급자 `503`은 첫 실패가 5초 미만일 때 1~1.25초 뒤 한 번만 재시도하고, 최종 응답이 공급자 `503`이면 `503 AI_UNAVAILABLE`로 일시 이용 불가와 직접 입력을 안내합니다. 공급자 한도 `429`는 `503 AI_QUOTA`, 그 밖의 공급자 호출 실패·빈 응답·잘못된 응답은 `502 AI_FAILED`입니다. 실패한 사용량은 되돌리며 자동 재시도까지 성공한 인식은 ZIP 일일 한도에서 한 번만 차감합니다. 파일을 유지한 채 읽기를 다시 시도할 수 있습니다. [진단과 검증 범위](../wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
 
-`POST /api/documents/incomes/{draftId}/register`에 `{cat, amount, receivedDate}`를 보내면 실제 수령일의 고정 수입으로 저장하고 `{id, month}`를 반환합니다. 월급 문서는 해당 월의 기존 직접·자동 월급 한 건을 갱신하며, 최신 수령 월 문서로 월 수입과 수령일을 설정합니다. 같은 파일, 이미 문서로 등록했거나 월급 기록이 여러 건인 달, 분류·금액·수령일이 같은 월급 외 고정 수입에는 `409`를 반환합니다. 유효한 같은 초안의 재요청에는 등록 결과를 반환합니다. 초안의 유효 기간은 30분입니다. [고정 수입 화면과 저장 규칙](../wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기) · [OpenAPI](../backend/openapi.yaml)
+`POST /api/documents/incomes/{draftId}/register`에 `{cat, amount, receivedDate}`를 보내면 실제 수령일의 고정 수입으로 저장하고 `{id, month}`를 반환합니다. 월급 문서는 해당 월의 기존 직접·자동 월급 한 건을 갱신합니다. 자동 등록 방식에서는 최신 수령 월 문서로 월 수입과 수령일을 설정하고, 수동 기록 방식에서는 수령 월의 거래만 저장합니다. 같은 파일, 이미 문서로 등록했거나 월급 기록이 여러 건인 달, 분류·금액·수령일이 같은 월급 외 고정 수입에는 `409`를 반환합니다. 유효한 같은 초안의 재요청에는 등록 결과를 반환합니다. 초안의 유효 기간은 30분입니다. [고정 수입 화면과 저장 규칙](../wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기) · [OpenAPI](../backend/openapi.yaml)
 
 등록 결과 화면과 이미 등록한 문서 안내는 `GET /api/documents/incomes/{id}`에서 현재 거래의 `{id, amount, date, cat}`을 읽습니다. `id`는 위 두 응답이 돌려준 수입 기록 ID입니다. 수령일의 월로 가계부 링크를 만들며 월이나 시간대 쿼리 파라미터는 필요하지 않습니다. 본인의 문서 연결 고정 수입이 없으면 `404`를 반환합니다. [등록 결과 조회](../wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
 
@@ -517,7 +524,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/posts/my-count` | — | `{ count }` (로그인한 회원의 전체 공개 게시글 수) |
 | GET | `/api/posts/mine?page=` | — | `{ items: [post], hasNext }` 내가 쓴 공개 글 (동네와 상관없이 최신순, 20개씩 — my-count 와 같은 범위). 내 정보 › 내가 쓴 글 (2026-11-29) |
 | GET | `/api/posts/search-terms` | — | `{ terms: [string] }` 인기 검색어: 최근 7일 많이 검색한 순 최대 8개. 지금 공개 글로 검색되는 말만, 서버가 5분 기억. 화면은 8개가 안 되면 기본 단어로 채움 (2026-11-29) |
-| POST | `/api/posts/search-terms` | `{ term }` | `204` 확정한 검색어 한 번 세기 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기 — 타이핑 중간 글자는 안 보냄). 1~40자, 정리(공백 · 소문자) 뒤 셈. 누가 검색했는지는 저장 안 함, 같은 회원 같은 말은 하루 한 번 · 회원당 하루 30개까지 |
+| POST | `/api/posts/search-terms` | `{ term: string }` | 확정한 검색어만 셈 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기). 공백·소문자 정리 후 1~40자이고 남은 제어 문자가 없어야 함. 누락·`null`·유효하지 않은 값은 `400`. 기록하거나 중복·하루 30개 한도로 생략하면 본문 없이 `204`. 누가 검색했는지는 저장 안 함 |
 | GET | `/api/posts/popular` | — | `[post]` (내 동네 공개 글, 조회 수순 최대 3개, 목록 요약 모양) |
 | GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. `scope=near` 글 목록과 같은 지역 관계를 사용하고 같은 시 · 도를 먼저 표시합니다. 상위 시 · 도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `region: null, neighbors: []` |
 | POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |
@@ -579,14 +586,14 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 ## 8. AI ✅
 
-> **현재 서버**: 대화 목록 · 만들기 · 메시지 · 삭제와 `POST /api/ai/conversations/{id}/exchanges`(답변 기록), 고지서 사진(`/bill-photo`, 4-1 참고)이 있어요. `GET /api/ai/topics` 는 만들지 않았고 분야 목록은 프론트 `features/ai/topics.ts` 에 있어요. AI 화면 왼쪽 대화 목록(2026-11-28)은 `GET /api/ai/conversations`(홈 · AI 화면 모두), 고른 대화 불러오기 `GET /api/ai/conversations/{id}/messages`, 한 건 삭제 `DELETE /api/ai/conversations/{id}` 를 써요.
+> **현재 서버**: 대화 목록 · 만들기 · 메시지 · 삭제와 `POST /api/ai/conversations/{id}/exchanges`(답변 기록), 고지서 사진(`/bill-photo`, 4-1 참고)이 있어요. 분야 목록은 프론트 `features/ai/topics.ts`에 있어요. AI 화면 왼쪽 목록은 `GET /api/ai/conversations`로 홈과 AI 화면 대화를 함께 읽고, 선택한 대화의 메시지는 페이지로 불러와요.
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
-| GET | `/api/ai/topics` | — | `[{ code, name, description, photoSupported }]` |
 | GET | `/api/ai/conversations?entryPoint=HOME_MODAL` | — | `[{ id, title, topic, updatedAt }]` |
 | POST | `/api/ai/conversations` | `{ entryPoint, topic }` | `{ id }` ("새 대화") |
-| GET | `/api/ai/conversations/{id}/messages` | — | `[message]` |
+| GET | `/api/ai/conversations/{id}/messages/page` | query `beforeId?`, `limit?` | `{ messages: [message], nextBeforeId: string \| null }` |
+| GET | `/api/ai/conversations/{id}/messages` | — | 기존 호환용 전체 `[message]` |
 | POST | `/api/ai/conversations/{id}/messages` | JSON `{ text, topic? }` 또는 multipart `{ photo, text?, topic? }` | `{ user: message, reply: message }` |
 | DELETE | `/api/ai/conversations/{id}` | — | — |
 > ✅ **AI 대화는 서버에 구현돼 있어요** (Gemini, DB `ai_conversations` · `ai_messages` · `ai_usage_daily`). 아래 주소가 동작해요.
@@ -595,8 +602,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 > |---|---|
 > | `GET /api/ai/conversations?entryPoint=` | 내 대화방 목록(최근 20개, 새것 먼저) |
 > | `POST /api/ai/conversations` `{ entryPoint, topic? }` | 새 대화방 → `{ id }` (201) |
-> | `GET /api/ai/conversations/{id}/messages` | 대화방의 말풍선 `[{ id, role, text, createdAt, card? }]` |
-> | `POST /api/ai/conversations/{id}/messages` | **AI에게 질문** → `{ user, reply }`. 서버가 같은 대화방의 최근 메시지를 DB에서 읽어 함께 보냄 |
+> | `GET /api/ai/conversations/{id}/messages/page` | 최근 메시지 또는 이전 메시지 한 페이지 |
+> | `POST /api/ai/conversations/{id}/messages` | **AI에게 질문** → `{ user, reply }`. 서버가 같은 대화방의 최근 메시지 최대 12개를 함께 보냄 |
 > | `POST /api/ai/conversations/{id}/exchanges` `{ text, reply, card? }` | 앱이 직접 답한 질문·답(정해진 분야·지출 요약 카드·데모 답변)을 저장. AI 호출·하루 한도 없음 |
 > | `DELETE /api/ai/conversations/{id}` · `DELETE /api/ai/conversations` | 대화방 하나 / 내 대화 전부(데이터 초기화) 삭제 → 204 |
 >
@@ -605,15 +612,19 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 > - 질문 1번마다 `ai_usage_daily`가 +1 (하루 기본 30번, 넘으면 429 `AI_LIMIT`). AI 호출이 실패하면(502 `AI_FAILED`) 아무것도 저장하지 않고 횟수도 되돌려요. 키가 없으면 503 `AI_DISABLED`.
 > - Gemini의 사용량 제한 응답(429)은 503 `AI_QUOTA`로 안내하고 질문 횟수를 되돌려요. `/ai`의 ‘사용 방법’에서 전체 기능 안내를 분류별로 볼 수 있어요. 고객센터 문의 방법도 바로 확인할 수 있어요. 각 안내는 브라우저에서 표시하고, ‘질문 다시 보내기’를 누르면 같은 대화방에 원래 질문을 다시 보내요.
 > - 제목(`title`)은 첫 질문 30자. 대화방 하나에 말풍선 400개까지. 사진은 저장하지 않아요(`attachment_id`는 비워 둠).
-> - 프론트: 홈 "AI와 대화"는 열 때 최근 대화를 불러와 이어가고 "새 대화"는 새 대화방을 만들어요. AI 화면은 화면을 열 때마다 새 대화방을 만들어요(이전 대화 복원은 아직 없음). 가짜 API 모드이거나 서버를 쓸 수 없으면 예전처럼 이 브라우저에서만 대화해요.
+> - 홈 AI 창은 최근 대화의 최신 40개를 불러오고, AI 화면은 선택한 대화의 최근 40개부터 보여 줘요. AI 화면에서 **이전 메시지 불러오기**를 눌러 오래된 기록을 볼 수 있어요. [대화 메시지 페이지](../wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
 > - 키는 `secrets/gemini.properties`의 `GEMINI_API_KEY`, 모델은 `GEMINI_MODEL`(기본 `gemini-3.1-flash-lite`).
-
+- 메시지 페이지는 `limit`을 1~40으로 받으며 기본값은 40입니다. 최신 페이지에는 `beforeId`를 생략하고, 이전 페이지에는 응답의 문자열 `nextBeforeId`를 전달합니다. 기준 ID보다 작은 메시지만 포함하며 각 페이지는 오래된 순입니다. 더 읽을 이전 기록이 없거나 대화가 비었으면 `nextBeforeId: null`입니다. 잘못된 범위나 형식은 `400`입니다.
 
 ```json
 { "id": "90", "role": "ASSISTANT", "text": "이번 달은 지난달보다 …", "createdAt": "…",
   "card": { "type": "SPEND_SUMMARY", "data": { "month": 10, "total": 1180000, "prevTotal": 1090000, "fixed": 620000,
             "rows": [["월세", 550000], ["식비", 210000]], "top": ["식비", 210000] } } }
 ```
+- 대화 조회와 답변 저장의 메시지 응답은 `card: { type, data }`를 사용합니다. 카드가 없으면 `card`를 생략합니다.
+  - `SPEND_SUMMARY`는 저장 당시의 월·합계·금액을 돌려줍니다. 이전 기록의 `fixed`, `rows`, `top`은 생략될 수 있습니다. `top: null`은 키가 있는 상태로 반환합니다.
+  - `LINK`는 주제 추천, 주변 검색, 앱 바로가기, 고지서 등록 링크로 읽습니다. 이전 고지서에 `bill.month`가 없으면 화면에서 고정 지출 목록으로 이동합니다. 해당 월의 신고서에 연결하려면 `bill.id`와 `bill.month`가 모두 필요합니다.
+  - 형식이 다른 기존 카드도 저장된 JSON 값을 보존합니다. 브라우저가 해석할 수 없는 카드는 답변 텍스트만 표시합니다. 카드 JSON 자체를 읽을 수 없으면 해당 메시지는 카드 없이 반환합니다. [저장된 카드 응답](../wiki/topics/service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
 - `POST /api/ai/conversations/{id}/exchanges`의 `card`를 생략하거나 `null`로 보내면 카드 없이 저장합니다. 카드가 있으면 `type`과 `data`가 필요합니다.
   - `SPEND_SUMMARY`는 `{ month, total, fixed, rows, top, prevTotal?, income? }`를 받습니다. 월은 1~12입니다. 금액은 0부터 `9007199254740991`까지의 원 단위 정수입니다. `rows`의 각 항목은 `[분류, 금액]`이고, `top`에는 같은 형식의 값 또는 `null`을 보냅니다.
   - `LINK`는 AI 주제 추천 `{ to: '/ai', topicId, keyword }`, 주변 장소 검색 `{ to: '/map', nearbyKeyword }`, 앱 바로가기 `{ to, label? }`를 받습니다. 앱 바로가기의 `to`는 `/`로 시작하는 앱 경로입니다. 고지서 등록 링크의 `bill`은 등록 결정 API가 생성합니다.
@@ -626,7 +637,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 - 지출 요약 카드는 **보낸 그때의 숫자**를 `card_data` JSON에 저장해서 다시 열어도 같게 보여요.
 - **사진은 답을 만든 뒤 저장하지 않아요** (개인정보 처리방침). `ai_messages.attachment_id`는 비워 두세요.
 - 질문할 때마다 `ai_usage_daily.question_count` +1, 하루 한도를 넘으면 429 + `{ message }`.
-- 지금 프론트는 답을 브라우저 안에서 만들고(`features/ai/topics.ts`), 별도 ChatModal용 저장소 `zip-ai-chat`은 최근 40개를 저장해요. 현재 /ai의 AiChat은 컴포넌트 state를 사용해 새로 진입하면 대화가 유지되지 않아요. 서버 연동 시 대화 저장/복원을 따로 구현해야 해요.
+- 홈 AI 창의 브라우저 저장소 `zip-ai-chat`은 최근 40개를 유지합니다. 저장된 대화는 AI 화면의 목록에서 다시 열 수 있습니다.
 
 ---
 
@@ -765,7 +776,7 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 
 > **2026-11-19 백엔드 구현 · 프론트 연결**: 아래 API와 홈 메모 순서 API가 모두 있어요. 서버 모드에서는 `features/memo/sync.ts`가 들어올 때 서버 메모를 받고, 고친 것을 0.5초 모았다가 저장해요(화면은 그대로 `useMemoStore`). 자세한 서버 규칙은 [backend/IMPLEMENTATION.md](../backend/IMPLEMENTATION.md#메모).
 
-마이페이지 **"메모" 탭(`/my/memo`, 메모장)**과 **홈 메모 위젯**이 써요. React 화면이 다 있고(`features/memo`), 지금은 브라우저(`zip-memos`)에 저장해요.
+마이페이지 **"메모" 탭(`/my/memo`, 메모장)**과 **홈 메모 위젯**이 써요. 서버 모드는 메모의 브라우저 사본(`zip-memos`)을 서버와 맞춰요.
 
 - 메모장: 왼쪽 목록(고정 먼저 → 최근 수정 순, 검색) | 오른쪽 쓰기. 제목 · 글, 또는 **체크리스트**(줄마다 체크, Enter로 다음 줄), **📌 고정**, **색 6가지**, 삭제(확인 창). 쓰는 대로 자동 저장.
 - 홈 위젯: **고른 메모 최대 3개를 쪽지로** 나란히 + **빠른 메모**(한 줄 적고 Enter → 새 메모). 체크리스트 쪽지는 **위젯에서 바로 체크** → `PATCH`로 `items` 전체를 보내요.
@@ -776,10 +787,11 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
-| GET | `/api/memos?q=` | 선택 헤더 `If-None-Match` | `200`과 `[memo]` (고정 먼저, 최근 수정 순), 목록이 같으면 본문 없는 `304` |
+| GET | `/api/memos` | 선택 쿼리 `q`, `includeTrash=true`와 선택 헤더 `If-None-Match` | `200`과 `[memo]` (고정 먼저, 최근 수정 순), 목록이 같으면 본문 없는 `304` |
 | POST | `/api/memos` | `{ title, body, color, pinned, checklist, items, folderId }` (전부 선택) | `201`과 `memo` |
-| PATCH | `/api/memos/{id}` | 바꾼 칸만 (`items`는 배열 통째로), 가계부 초안 확정은 `complete: true` | `200`과 `memo` |
-| DELETE | `/api/memos/{id}` | — | — |
+| PATCH | `/api/memos/{id}` | 바꾼 칸만 (`items`는 배열 통째로), 가계부 초안 확정은 `complete: true`, 휴지통 이동·복원은 `trashed: true`·`false` | `200`과 `memo` |
+| DELETE | `/api/memos/{id}` | — | `204`, 활성 메모 즉시 삭제 |
+| DELETE | `/api/memos/trash/{id}` | — | `204`, 휴지통 메모 영구 삭제 |
 | POST | `/api/memos/ledger-draft` | 기존 메모를 열면 `{ kind, label, memoId }`, 초안을 준비하면 `{ kind, label, key, incomeType? }` | `200`과 `{ id }` (문자열 ID) |
 | DELETE | `/api/memos/ledger-draft/{key}` | — | `204`, 본인의 거래에 연결하기 전인 메모만 폐기 |
 | GET | `/api/memo-folders` | — | `[{ id, name }]` 본인 폴더만 |
@@ -788,6 +800,8 @@ AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을
 | DELETE | `/api/memo-folders/{id}` | — | 204, 메모는 미분류로 보존 |
 
 서버 모드 동기화는 메모 목록의 `ETag`와 마지막 서버 목록을 로그인 세션의 메모리에 보관합니다. 창 포커스 복귀나 새로고침 이벤트에서 `If-None-Match`로 확인하고 `304`이면 기존 서버 목록 위에 아직 저장되지 않은 편집을 반영합니다. 홈 메모 설정은 매번 별도로 조회합니다. [메모 목록 동기화](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+
+기본 목록은 활성 메모만 반환해요. `includeTrash=true`면 복원 가능한 휴지통 메모도 포함하고 해당 메모에만 이동 시각 `trashedAt`(ISO 8601)을 반환해요. 30일 보관과 화면 동작은 [메모 메뉴와 휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)을 참고하세요.
 
 가계부 메모를 열 때 `memoId`가 `null`이 아니면 서버는 그 ID의 소유자와 가계부 종류를 확인하고 `key`는 읽지 않아요. `memoId`를 생략하거나 `null`로 보내면 32자리 16진수 `key`로 같은 회원·가계부 종류의 메모를 재사용하거나 새로 만들어요. `incomeType`은 새 수입 초안의 폴더를 정할 때만 사용하고, 생략하거나 `null`이면 `fixed`예요.
 

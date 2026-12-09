@@ -91,8 +91,7 @@ public class CommunityService {
         String suggestion = null;
         if (page == 0 && rows.isEmpty()) {
             for (String candidate : CommunitySearchSuggestion.candidates(filter.keyword())) {
-                if (repository.searchPosts(viewerId, regions, filter.category(), candidate,
-                    CommunityRepository.PostSort.LATEST, 1, 0).isEmpty()) continue;
+                if (!repository.hasVisiblePost(regions, filter.category(), candidate)) continue;
                 if (suggestion != null) {
                     suggestion = null;
                     break;

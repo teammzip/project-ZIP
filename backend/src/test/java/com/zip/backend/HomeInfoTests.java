@@ -1,8 +1,15 @@
 package com.zip.backend;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.zip.backend.auth.AuthService;
+import java.sql.Date;
+import java.time.LocalDate;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -11,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
+import static com.zip.backend.common.Zones.KOREA;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -66,6 +74,45 @@ class HomeInfoTests {
             .andExpect(jsonPath("$.loanDraft.annualRate").value(3.25))
             .andExpect(jsonPath("$.loanDraft.paymentDay").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.loanDraft.startDate").doesNotHaveJsonPath());
+    }
+
+    @Test void homeReadLoadsLoanOnceAndReturnsNewInterestCharges() throws Exception {
+        String t = token("home-loan-read");
+        long userId = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, "home-loan-read@example.com");
+        var due = LocalDate.now(KOREA).withDayOfMonth(1);
+        String loanId = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO home_contracts(user_id,contract_kind) VALUES (?,'jeonse')", userId);
+        jdbc.update("""
+            INSERT INTO housing_loans(id,user_id,principal,annual_rate,payment_day,start_date)
+            VALUES (?,?,120000000,4,1,?)
+            """, loanId, userId, Date.valueOf(due));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(JdbcTemplate.class);
+        var originalLevel = logger.getLevel();
+        var statements = new ListAppender<ILoggingEvent>();
+        statements.start();
+        logger.addAppender(statements);
+        logger.setLevel(Level.DEBUG);
+        try {
+            read(t).andExpect(status().isOk())
+                .andExpect(jsonPath("$.loan.id").value(loanId))
+                .andExpect(jsonPath("$.loan.active").value(true))
+                .andExpect(jsonPath("$.charges.length()").value(1))
+                .andExpect(jsonPath("$.charges[0].loanId").value(loanId))
+                .andExpect(jsonPath("$.charges[0].date").value(due.toString()))
+                .andExpect(jsonPath("$.charges[0].amount").value(400000));
+        } finally {
+            logger.setLevel(originalLevel);
+            logger.detachAppender(statements);
+            statements.stop();
+        }
+        long loanReads = statements.list.stream()
+            .map(ILoggingEvent::getFormattedMessage)
+            .filter(message -> message.startsWith("Executing prepared SQL statement"))
+            .filter(message -> message.matches("(?is).*\\bFROM\\s+housing_loans\\s+WHERE\\s+user_id\\b.*"))
+            .count();
+        assertEquals(1, loanReads);
+        read(t).andExpect(status().isOk()).andExpect(jsonPath("$.charges.length()").value(1));
     }
 
     @Test void loanCardUpdatesOnlyTheOwnersLoanAndPreservesPastInterestOnEditAndStop() throws Exception {

@@ -16,7 +16,18 @@
   gap: 10px;
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   padding: 4px 2px 12px;
+}
+
+.history {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 13px;
+  text-align: center;
 }
 
 .empty {

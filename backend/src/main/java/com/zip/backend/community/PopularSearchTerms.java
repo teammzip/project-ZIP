@@ -93,7 +93,7 @@ public class PopularSearchTerms {
             if (terms.size() >= SHOW) break;
             if (!seen.add(term)) continue;
             // 공개 글이 하나라도 검색되는 말만 (전체 동네 · 모든 주제)
-            if (posts.searchPosts(0, null, null, term, CommunityRepository.PostSort.LATEST, 1, 0).isEmpty()) continue;
+            if (!posts.hasVisiblePost(null, null, term)) continue;
             terms.add(term);
         }
         var result = List.copyOf(terms);

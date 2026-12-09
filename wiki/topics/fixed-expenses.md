@@ -15,7 +15,7 @@
 
 ### 주거비 중복 등록
 
-서버 모드에서는 같은 회원의 등록 월을 기준으로 확인합니다. 월세·전세 계약 비용은 내 집 정보에서 설정합니다. 고정 지출 직접 등록과 고지서 확정은 이름·분류의 주거비 표기를 같은 기준으로 확인합니다. 등록 월에 관리비가 이미 있거나, 계약이 별도 관리비를 자동 등록하는 달이거나, 월세에 관리비가 포함된 달에는 새 관리비 등록을 `409`로 거부합니다. 해당 월에 먼저 수동 등록한 같은 종류의 월세·관리비·전세 대출 이자가 있으면 자동 등록과 예정액 조회는 그 기록을 사용하고 계약 비용을 추가하지 않습니다. 기존 기록과 납부 이력은 보존합니다. [주거비 판정](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [월별 등록과 조회](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [자동 등록](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [전세 대출 이자 정산](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java)
+서버 모드에서는 같은 회원의 등록 월을 기준으로 확인합니다. 월세·전세 계약 비용은 내 집 정보에서 설정합니다. 고정 지출 직접 등록과 고지서 확정은 이름·분류의 주거비 표기를 같은 기준으로 확인합니다. 등록 월에 관리비가 이미 있거나, 계약이 별도 관리비를 자동 등록하는 달이거나, 월세에 관리비가 포함된 달에는 새 관리비 등록을 `409`로 거부합니다. 해당 월에 먼저 수동 등록한 같은 종류의 월세·관리비·전세 대출 이자가 있으면 자동 등록과 예정액 조회는 그 기록을 사용하고 계약 비용을 추가하지 않습니다. 기존 기록과 납부 이력은 보존합니다. [주거비 판정](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [월별 등록과 조회](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [자동 등록](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [전세 대출 이자 정산](home-info.md#대출-설정-조회와-정산)
 
 2026-12-02부터 직접 등록과 고지서 확정의 관리비 중복 확인은 해당 회원·등록 월의 삭제되지 않은 월별 기록에 있는 항목 ID, 이름, 분류, 계약 유형만 읽습니다. 월별 기록이 없는 예정 항목은 제외하고, 비활성 항목에 남아 있는 납부 기록은 기존 판정에 포함합니다. 계약 연결 ID·계약 유형, 수동 항목의 이름·분류 판정은 월별 목록·자동 등록과 같은 코드를 사용합니다. 확인 쿼리 횟수는 1회이며 등록을 직렬화하는 회원 잠금 안에서 실행합니다. [중복 확인 쿼리](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java#L239) · [등록 트랜잭션](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L193)
 
@@ -84,7 +84,7 @@
 
 2026-12-05 적용. **이번 달 기록 삭제**의 기준은 화면에서 선택한 월입니다. 삭제에 성공하면 가계부·홈·내 정보가 공유하는 조회와 수기 신고서의 고지서 목록 중 같은 회원·세션·월에 해당하는 시간대별 캐시를 무효화합니다. 해당 세션에서 삭제한 고지서의 신고서 상세도 무효화합니다. 일치하는 활성 조회는 바로 다시 요청하고 비활성 캐시는 다음에 사용할 때 조회합니다. 삭제를 취소하거나 서버 요청이 실패하면 갱신하지 않습니다. [삭제 요청과 갱신](../../frontend/src/features/life/components/MonthlyBillEditor.tsx) · [월별 캐시 조건](../../frontend/src/features/life/ledgerQueries.ts) · [서버 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L272) · [캐시 테스트](../../frontend/tests/monthly-bill-editor.test.mjs)
 
-2026-12-08부터 두 목록의 갱신 조건을 [수기 신고서 저장](ledger-memos.md#저장-후-해당-월만-갱신)과 공유합니다.
+2026-12-08부터 두 목록의 갱신 조건을 [수기 신고서 저장](ledger-memos.md#저장-후-해당-월만-갱신)과 공유합니다. 2026-12-09부터 연결 메모를 삭제하면 같은 트랜잭션에서 메모 목록 버전을 바꿔, 이전 태그로 다시 조회해도 삭제가 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
 월별 삭제는 청구에 삭제 시각을 기록하고 청구 행의 메모 요약을 비우며, `memos`에서 같은 회원·고정 지출 ID·월에 연결된 메모를 삭제합니다. 두 작업을 같은 트랜잭션으로 처리하고, 삭제 성공 후 메모 목록과 홈 메모를 갱신합니다. 수기 신고서에서 삭제된 월·고지서를 조회하거나 저장하면 `404`입니다. 월별 삭제 후에도 이전에 성공한 사진·문서의 중복 확인 키는 보존합니다. [월별 삭제](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java#L93) · [거래 연결 메모 삭제](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [수기 신고서 조회 조건](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java#L66) · [삭제·롤백 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java)
 
@@ -108,7 +108,7 @@
 
 고지서에 연결한 메모를 작성·수정하거나 선택 월의 고지서와 함께 삭제하면 다음 메모 조회에 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
-AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다. 확인 등록한 청구는 `reply.card.data.bill`의 `month`를 사용해 **고정 지출에서 확인**으로 해당 월을 엽니다. [AI 대화 사진 폼](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [AI 대화 고지서 응답 DTO](service-integrations.md#ai-대화-고지서-응답-dto)
+AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다. 확인 등록한 청구는 `reply.card.data.bill`의 `month`를 사용해 **고정 지출에서 확인**으로 해당 월을 엽니다. 등록 월이 없는 이전 답변은 고정 지출 목록으로 연결됩니다. [AI 대화 사진 폼](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [저장된 고지서 카드 응답](service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
 
 가계부 › 지출 › 고정 지출의 **고지서 가져오기**에서 전기·가스·수도·관리비 사진을 읽고 항목 이름, 종류, 최종 납부액, 납부 기한을 수정할 수 있습니다. 발행처와 청구 연월은 원본을 대조할 때 표시합니다. 기본 등록 월은 조회 월이며 과거 또는 현재 청구 연월을 선택할 수 있습니다. 확인 후 등록하면 해당 월로 이동하고 미납 항목을 표시합니다. [가져오기 화면](../../frontend/src/features/documents/BillDocumentImport.tsx) · [API 계약](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
 
@@ -128,21 +128,25 @@ AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다.
 
 신고서를 저장하면 고지서의 `bill_payments.memo`에 메모 본문의 앞부분을 최대 200자로 반영합니다. 잘리는 위치가 이모지처럼 UTF-16 코드 단위 두 개를 쓰는 문자에 걸리면 그 문자 앞까지만 저장합니다. 연결한 메모의 ID와 제목은 월별 목록의 메모 일괄 조회에서 가져옵니다. [고지서 메모 연결과 조회](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [월별 고지서 API](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
+### 사진 고지서 등록 후 월별 캐시 갱신
+
+2026-12-09 적용. 가계부 가져오기와 AI 고지서 등록은 성공 응답의 저장 월을 기준으로 같은 회원·세션의 고정 지출 목록과 수기 신고서의 고지서 선택 목록을 시간대별로 무효화합니다. 사용 중인 목록은 즉시 다시 조회하고, 비활성 캐시는 다음 조회에 반영합니다. 가계부는 저장 월로 이동합니다. AI 결정 응답에 월이 없는 이전 형식은 사진을 읽을 때 초안으로 보낸 월을 캐시 갱신에 사용합니다. 인식만 했거나 등록을 취소·실패한 경우와 응답 전에 세션이 바뀐 경우에는 목록을 갱신하지 않습니다. [가계부 등록](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 등록](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [월별 목록 갱신](../../frontend/src/features/life/ledgerQueries.ts) · [가계부 검증](../../frontend/tests/bill-document-import.test.mjs) · [AI 검증](../../frontend/tests/ai-bill-photo.test.mjs)
+
 ## 고정 수입 문서 가져오기
 
 서버 모드의 **첫 주거 설문 → 수입**과 **마이페이지 → 수입 정보**에서 PDF·JPG·PNG 월급 문서를 읽고 실제 수령액과 수령일을 확인합니다. 설문에서는 **설문에 사용**을 누르고 **설문 완료**를 눌러 다른 답변과 함께 저장합니다. 수입 정보에서는 **월급 문서 등록**을 눌러 바로 반영합니다. [설문](../../frontend/src/features/onboarding/SurveyPage.tsx) · [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) · [공통 문서 확인 화면](../../frontend/src/features/documents/IncomeDocumentImport.tsx) · [API 계약](../../frontend/API.md#고정-수입-문서-가져오기)
 
 **AI → 전체 주제 → 생활비·가계부 → 수입 기록하기**에서 **수입 직접 입력** 또는 **수입 문서 가져오기**를 선택합니다. 직접 입력은 가계부 고정 수입의 기록 양식을 열고 수령일이 속한 달에 반영합니다. 문서 가져오기는 AI 대화에서 월급이나 다른 고정 수입을 읽고 확정한 뒤 해당 월의 가계부로 연결합니다. 가계부의 기존 **수입 기록하기**로도 직접 입력할 수 있습니다. [AI 전체 주제](../../frontend/src/features/ai/components/TopicPicker.tsx) · [수입 방식 선택](../../frontend/src/features/ai/components/AiChat.tsx) · [월별 직접 입력](#가계부의-월별-직접-입력)
 
-월급 문서를 확정하면 수령 월에 직접 입력했거나 자동 등록된 월급 한 건의 금액과 날짜를 갱신하고 메모 연결을 보존합니다. 그 달 기록이 없으면 한 건을 등록합니다. 최신 수령 월 문서의 금액과 수령일을 마이페이지의 **월 수입**으로 저장하고, 설정한 달부터 아직 등록되지 않은 월급에 적용합니다. 더 오래된 문서는 수령 월의 기록에만 반영합니다. 같은 달에 이미 문서로 확인한 월급이 있거나 기존 월급이 여러 건이면 충돌을 안내합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
+월급 문서를 확정하면 수령 월에 직접 입력했거나 자동 등록된 월급 한 건의 금액과 날짜를 갱신하고 메모 연결을 보존합니다. 그 달 기록이 없으면 한 건을 등록합니다. 자동 등록 방식에서는 최신 수령 월 문서의 금액과 수령일을 **월 수입**으로 저장하고, 설정한 달부터 아직 등록되지 않은 월급에 적용합니다. 더 오래된 문서와 [실제 수령액 기록 방식의 문서](#매달-실제-수령액-기록)는 수령 월의 거래에만 반영합니다. 같은 달에 이미 문서로 확인한 월급이 있거나 기존 월급이 여러 건이면 충돌을 안내합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
 
-2026-12-06부터 최신 월급 문서로 반복 설정을 바꾸기 전에, 요청 시간대의 오늘을 기준으로 기존 수령일이 도래한 미등록 월을 기존 금액으로 채웁니다. 이번 달도 기존 수령일이 됐다면 기존 금액으로 기록하며, 기존 수령일 전이라면 새 설정이 적용됩니다. 문서의 수령 월에는 확인한 금액과 날짜를 사용하고, 자동 등록은 이미 기록했거나 사용자가 삭제한 달을 건너뜁니다. 문서 연결 저장이 실패하면 누락 기록과 반복 설정 변경도 함께 롤백됩니다. [문서 월급 확정](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L88) · [문서 저장·재시도 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java)
+2026-12-06부터 자동 등록 방식에서 최신 월급 문서로 반복 설정을 바꾸기 전에, 요청 시간대의 오늘을 기준으로 기존 수령일이 도래한 미등록 월을 기존 금액으로 채웁니다. 이번 달도 기존 수령일이 됐다면 기존 금액으로 기록하며, 기존 수령일 전이라면 새 설정이 적용됩니다. 문서의 수령 월에는 확인한 금액과 날짜를 사용하고, 자동 등록은 이미 기록했거나 사용자가 삭제한 달을 건너뜁니다. 문서 연결 저장이 실패하면 누락 기록과 반복 설정 변경도 함께 롤백됩니다. [문서 월급 확정](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [문서 저장·재시도 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java)
 
 AI와 수입 정보는 문서 확정 직후와 이미 등록한 파일을 다시 선택했을 때 수입 ID로 현재 거래 한 건의 분류·금액·수령일을 읽습니다. 이 조회는 월급 자동 등록을 실행하지 않습니다. **등록 내역 보기**는 최종 수령 월에서 해당 거래를 강조합니다. 수령일을 다른 달로 옮긴 경우에도 새 월을 엽니다. 삭제된 거래는 찾을 수 없다는 안내를 표시하고, 일시적으로 조회에 실패하면 다시 시도할 수 있습니다. 첫 설문에서 이미 등록한 파일을 선택한 경우 파일을 바꾸거나 문서 없이 계속할 수 있습니다. 재선택은 새 초안이나 수입 기록을 만들지 않고 Gemini도 호출하지 않습니다. [공통 문서 확인 화면](../../frontend/src/features/documents/IncomeDocumentImport.tsx) · [단건 조회 API](../../frontend/API.md#고정-수입-문서-가져오기)
 
 브라우저 테스트는 `GET /api/documents/incomes/{id}`의 모의 응답으로 등록된 거래의 분류·금액·수령일을 표시하고 해당 가계부 행으로 이동하는지 확인합니다. 새 문서의 등록과 이미 등록한 파일의 재선택에 같은 단건 조회 경로를 사용합니다. [브라우저 테스트](../../frontend/e2e/income-document.spec.ts) · [API 명세](../../backend/openapi.yaml)
 
-AI 수입 메뉴의 **문서 등록 내역 보기**와 가계부 고정 수입의 **문서 등록만 보기**에서 조회 월별로 문서 등록 거래를 모아 봅니다. 가계부는 문서와 연결된 거래에 **문서로 등록**을 표시합니다. 원본은 [수입 증빙 보관 범위](service-integrations.md#수입-증빙-인식)에 따릅니다. [가계부 거래 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [가계부 거래 API](../../frontend/API.md#5-가계부-수입--기타-지출-)
+AI 수입 메뉴의 **문서 등록 내역 보기**와 가계부 고정 수입의 **문서 등록만 보기**에서 조회 월별로 문서 등록 거래를 모아 봅니다. 이 필터는 내역 목록에 적용되며 카테고리 분석은 그달 고정 수입 전체를 기준으로 계산합니다. 각 거래 줄의 표기는 [고정 수입 등록 경로](#고정-수입-등록-경로와-삭제-안내)를 따릅니다. 원본은 [수입 증빙 보관 범위](service-integrations.md#수입-증빙-인식)에 따릅니다. [가계부 거래 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [가계부 거래 API](../../frontend/API.md#5-가계부-수입--기타-지출-)
 
 같은 파일과, 분류·금액·수령일이 같은 월급 외 고정 수입의 중복 등록을 막습니다. 같은 초안을 재요청하면 기존 결과를 돌려줍니다. 파일 키와 고정 수입, 월급 설정, 초안 결과는 한 트랜잭션에서 저장하며 등록한 수입을 삭제하면 파일 키도 함께 삭제됩니다. [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [문서 확정 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [전송·보관 범위](service-integrations.md#수입-증빙-인식)
 
@@ -150,7 +154,21 @@ AI 수입 메뉴의 **문서 등록 내역 보기**와 가계부 고정 수입�
 
 서버 연결 모드에서 월급 설정을 저장한 달부터, 선택한 시간대에서 이번 달까지의 월급 중 수령일이 지난 것을 가계부 고정 수입에 등록하고 [월별 수입 합계](ledger-memos.md#최근-12개월-수입-합계)에 포함합니다. 설정 저장과 [고정 수입 목록·수입 합계 조회](ledger-memos.md#고정-수입-목록합계의-월급-동기화) 때 누락 기록을 채웁니다. 회원·월별 등록 기록으로 중복 생성과 삭제 후 재등록을 막습니다. 수입 정보 화면의 저장은 여러 달에 영향을 줄 수 있어 [월급 관련 캐시](ledger-memos.md#수입-변경-후-캐시-갱신)를 함께 갱신합니다. [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [수입 정보 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
-2026-12-03부터(2026-12-05에 메뉴의 "수정" 다시 추가 · 링크 이름 "수입 정보 설정", 아래 참고) 가계부 고정 수입의 월급 줄은 기록 설정 메뉴에 "수정" 버튼이 없고, 줄 아래 작은 **"수입 정보에서 수정"** 링크가 내 정보의 수입 정보 창을 수정 모드로 엽니다(`/my/settings?section=income&edit=income`). 메뉴에는 기록 삭제만 남습니다. 월별 고정 지출의 월세 · 계약 관리비 줄의 "내 집 정보에서 수정"도 같은 날 메뉴 안에서 줄 아래로 옮겼습니다(계약 관리비가 켜진 줄은 메뉴의 "계약 관리비 수정" 그대로). [가계부 수입](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [월별 고정 지출](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
+가계부 월급 줄의 **기록 설정 → 수정**은 해당 월이 끝나기 전까지 거래의 금액·메모를 편집합니다. 기록 방식·반복 금액은 거래 내역 상단의 **수입 정보**에서 [현재 가계부 위의 수입 정보 모달](ledger-memos.md#가계부-안에서-수입-정보-열기)을 열어 수정합니다. [가계부 수입 화면](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [월별 직접 입력과 수정](#가계부의-월별-직접-입력)
+
+### 매달 실제 수령액 기록
+
+2026-12-09 사용자 요청에 따라 가입 설문과 수입 정보에서 **매달 같은 금액 자동 등록** 또는 **매달 실제 수령액 기록**을 선택합니다. 설문에서 **나중에 설정**을 선택하면 수입 항목을 보내지 않습니다. 자동 등록은 월·연 금액과 매월 받는 날짜를 입력하며 연 수입은 기존 12개월 환산 규칙을 사용합니다. 실제 수령액 방식은 금액·정기 수령일 없이 저장하고, 가계부에서 매달 실제 금액을 기록하거나 급여명세서를 등록합니다. 설문 문서의 `autoRegister: false`도 수령 월에만 기록합니다. 방식과 다른 설문 답변·문서 확정은 하나의 트랜잭션이며 실패하면 함께 되돌립니다. [설문 화면](../../frontend/src/features/onboarding/SurveyPage.tsx) · [설문 요청](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingRequest.java) · [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
+
+이후 **가계부 → 고정 수입 → 거래 내역의 수입 정보 → 수정**, 또는 마이페이지 수입 정보에서 방식을 확인·변경합니다. 분석 카드에는 현재 방식을 안내만 하며 설정 버튼과 문서 가져오기 버튼은 두지 않습니다. 수입 정보에서는 실제 수령액 방식에 직접 입력·문서 등록을 표시하고 자동 등록에서는 반복 금액·날짜를 표시합니다. 시간대를 다시 확인하는 동안에는 기존 입력값을 유지합니다. [수입 설정 화면](../../frontend/src/features/life/components/SalaryInfo.tsx) · [가계부 입력](../../frontend/src/features/life/components/ServerMoneyLog.tsx) · [시간대 확인](../../frontend/src/features/life/useBillingTimeZone.ts)
+
+수정 중 실제 수령액 방식을 선택하면 **수입 직접 입력**과 **수입 문서 가져오기**를 바로 이용할 수 있습니다. 직접 입력은 버튼을 누르면 `{autoRegister:false}`를 먼저 저장하고 기록 양식으로 이동합니다. 문서 선택·읽기는 방식을 바꾸지 않으며 **월급 문서 등록**을 누르면 방식을 먼저 저장한 뒤 해당 월의 문서를 등록합니다. 방식 저장이 실패하면 다음 동작을 진행하지 않고 재시도할 수 있습니다. 문서 창과 설정에서 취소하면 아직 저장하지 않은 선택을 버립니다. 두 저장은 별도 API이므로 방식 저장 후 문서 등록만 실패하면 실제 수령액 방식은 유지되며, 문서 등록을 재시도할 수 있습니다. 별도 **저장**으로 방식만 변경하는 동작도 유지합니다. [선택과 저장 순서](../../frontend/src/features/life/components/SalaryInfo.tsx) · [문서 확정 전 처리](../../frontend/src/features/documents/IncomeDocumentImport.tsx)
+
+이 방식에서는 설정 전환, 고정 수입 목록 조회, 수입 합계 조회가 빠진 달의 월급을 자동으로 만들지 않습니다. 급여명세서 등록은 확인한 수령 월에만 반영합니다. 이미 저장한 거래와 예전에 사용한 자동 등록 설정값은 보존합니다. **매달 같은 금액 자동 등록**을 다시 저장하면 그 달부터 새 조건을 적용합니다. [설정·월급 저장 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [수입 목록과 합계](ledger-memos.md#고정-수입-목록합계의-월급-동기화) · [V18](database.md#월급-자동-등록-선택-v18)
+
+미기록 월은 `manual`을 반환해 실제 수령액의 입력을 안내합니다. 등록 또는 삭제 이력이 있으면 그 상태를 우선합니다. 수동 방식에서 삭제한 거래는 실수령액과 날짜를 다시 입력하거나 급여명세서로 확정합니다. [상태 안내](../../frontend/src/features/life/components/SalaryMonthNotice.tsx) · [직접 입력·전환 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [급여명세서 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java)
+
+2026-12-09 이번 설문·당월 수정 변경 검증: 관련 H2 85건, 프론트 Node 26건, 독립 WebKit PC·모바일 14건이 통과했습니다. 일회용 MySQL 8.0.46의 4개 테스트로 설문 방식 저장과 전환 후 기록 보존, 당월 수정·지난 월 차단, 동시 직접 입력의 `201`·`409`, 고정 수입·합계 동시 조회의 월급 단일 생성, 문서 갱신과 삭제 후 재등록을 확인했습니다. 브라우저 API와 Gemini 응답은 합성 값이며 실제 회원 데이터는 변경하지 않았습니다. 이번 작업은 기존 V18의 `auto_register`를 재사용해 추가 마이그레이션을 만들지 않았습니다. [H2](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java) · [MySQL](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [설문부터 월 마감까지](../../frontend/e2e/salary-registration-mode.spec.ts) · [기존 모달 흐름](../../frontend/e2e/ledger-income-settings.spec.ts) · [문서 흐름](../../frontend/e2e/income-document.spec.ts)
 
 ### 월급 미반영 사유와 명시적 재등록
 
@@ -184,6 +202,8 @@ V14 이전 거래는 경로가 저장되지 않아 기본값 `unknown`이며 **�
 
 ### 가계부의 월별 직접 입력
 
+2026-12-09 변경: 이미 기록한 월급은 요청 시간대에서 해당 월이 끝나기 전까지만 수정할 수 있습니다. 자동·직접·문서 경로와 이전 수동 기록에 같은 규칙을 적용합니다. 지난 월의 금액·메모 수정과 다른 급여명세서로 기존 월급을 덮어쓰는 요청은 `409`입니다. 화면에서는 **마감된 월급 · 수정 불가**를 표시하고, 수정 도중 월이 바뀌어도 서버가 저장을 차단합니다. 최초 과거 기록 등록과 삭제 정책은 유지합니다. 같은 달의 새 월급은 기존 월급이 있으면 `409`이며, 당월 갱신은 기존 거래 ID를 사용합니다. [서버 저장 경계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [문서 갱신 경계](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월 마감·시간대·중복 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+
 2026-12-06부터 가계부에서 월급을 직접 입력하면 수령일이 속한 달에만 저장합니다. 사용자가 같은 달에 월급을 다시 추가하면 기존 기록의 수정을 안내합니다. 이미 기록한 달은 자동 등록에서 건너뜁니다. 월급 기록의 수정은 해당 달의 금액과 메모를 바꾸며 날짜·분류를 잠급니다. 삭제한 달은 자동 재등록을 건너뜁니다. 직접 입력·수정·삭제는 반복 월급 설정과 설문 초안을 보존합니다. [가계부 저장](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [월별 연결](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월급 회귀 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
 2026-12-05에는 가계부의 가장 최근 월급 수정이 반복 설정 금액도 바꿨습니다. 현재 반복 기준은 수입 정보나 설문에서 저장하며, 기존 가계부 월급만 있는 계정의 설정 조회도 새 반복 설정을 생성하지 않습니다.
@@ -214,9 +234,11 @@ V14 이전 거래는 경로가 저장되지 않아 기본값 `unknown`이며 **�
 
 ### 월급 설정 저장 요청 DTO
 
-2026-12-03부터 `PUT /api/me/salary`는 `SalarySaveRequest`로 본문을 받고 검증을 마친 금액·수입 기준·수령일을 서비스에 전달합니다. 본문에는 `amount`, `incomePeriod`, `paymentDay` 세 필드가 모두 필요하고 `timeZone`은 필수 쿼리 매개변수입니다. 정수값을 가진 JSON 숫자는 받을 수 있고, 숫자 문자열, 명시적 `null`, 알 수 없는 필드는 `400`을 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/ledger/SalarySaveRequest.java) · [OpenAPI 요청 스키마](../../backend/openapi.yaml#L2839) · [프론트 요청 타입](../../frontend/src/features/life/salaryApi.ts)
+`PUT /api/me/salary`는 `SalarySaveRequest`로 본문을 검증합니다. 자동 등록에는 `amount`, `incomePeriod`, `paymentDay` 세 필드가 필요합니다. 2026-12-09부터 실제 수령액 기록 방식은 `{ "autoRegister": false }`만 보냅니다. 두 경우 모두 `timeZone` 쿼리 매개변수가 필요하며 응답으로 `autoRegister`를 확인합니다. 정수값을 가진 JSON 숫자는 받을 수 있고, 숫자 문자열, 명시적 `null`, 알 수 없는 필드는 `400`을 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/ledger/SalarySaveRequest.java) · [OpenAPI 요청 스키마](../../backend/openapi.yaml) · [프론트 요청 타입](../../frontend/src/features/life/salaryApi.ts)
 
-금액은 원 단위이며 월 기준 1~999,999,999원, 연 기준 12~11,999,999,988원, 수령일은 1~31일입니다. 두 수입 기준 모두 0원으로 자동 등록을 중단할 수 있습니다. 첫 주거 설문은 금액과 월·연 기준 검증을 공유하고 수령일을 생략한 답변은 초안으로 저장합니다. 설정을 바꿀 때는 기존 조건으로 이미 수령일이 지난 월급부터 확정해 가계부 이력을 보존합니다. [월급 저장 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L102) · [월급 저장 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
+가입 설문과 같은 자동 등록 선택을 명시하는 `autoRegister: true`도 세 필드와 함께 받을 수 있습니다. 이전 클라이언트의 세 필드 요청과 수령일 없는 설문 초안은 호환성을 유지합니다. 실제 수령액 방식에 금액·수령일을 섞거나 불리언 대신 문자열을 보내면 거부합니다.
+
+금액은 원 단위이며 월 기준 1~999,999,999원, 연 기준 12~11,999,999,988원, 수령일은 1~31일입니다. 두 수입 기준 모두 0원으로 자동 등록을 중단할 수 있습니다. 첫 주거 설문은 금액과 월·연 기준 검증을 공유하고 수령일을 생략한 답변은 초안으로 저장합니다. 자동 등록 조건을 수정할 때는 기존 조건으로 이미 수령일이 지난 월급부터 확정합니다. 실제 수령액 기록 방식으로 바꾸면 기존에 저장한 거래를 보존한 채 자동 등록을 중단합니다. [월급 저장 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월급 저장 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
 월세를 달력에 추가하면 일정 API는 출처를 `RENT`로 표시합니다. 일정에 표시할 분류와 프리셋은 일정 API에서 관리합니다. [일정 응답과 분류](calendar-notifications.md#일정-분류프리셋-응답-dto)
 

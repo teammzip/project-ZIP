@@ -146,6 +146,34 @@ mysql -u root -p --default-character-set=utf8mb4 zip --execute="source db/migrat
 
 고정 수입의 등록 경로를 표시하는 서버에는 [V14](../flyway/V14__income_registration_source.sql)가 필요합니다. 백업 후 위 Flyway 적용 절차로 `incomes.registration_source`를 추가하고 `flywayInfo`에서 V14 성공을 확인하세요. 미적용 상태에서 새 서버를 실행하면 컬럼 누락으로 수입 조회·저장이 실패합니다. 기존 거래는 `unknown`으로 보존하며, 과거 월급을 자동 등록이나 직접 입력으로 임의 분류하지 않습니다. [등록 경로와 삭제 안내](../../wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
 
+## AI 메시지 조회 인덱스 V15
+
+[V15](../flyway/V15__ai_message_history_index.sql)는 `ai_messages`의 대화 ID와 메시지 ID에 복합 인덱스를 추가합니다. AI 메시지 페이지 배포 시 Flyway로 적용하고 `flywayInfo`에서 V15의 성공 여부를 확인합니다. 새 화면이 페이지 API를 사용할 수 있도록 백엔드를 먼저 배포합니다. [인덱스와 조회 SQL](../../wiki/topics/database.md#ai-메시지-조회-인덱스-v15)
+
+## 메모 목록 버전 V16
+
+[V16](../flyway/V16__memo_list_versions.sql)은 `memo_list_versions`를 추가합니다. Flyway 적용 및 `flywayInfo`에서 V16 성공을 확인한 뒤 새 백엔드를 배포합니다. 이전 버전 백엔드가 같은 DB에 계속 메모를 쓰면 그 저장은 새 버전에 기록되지 않으므로, 구버전의 메모 쓰기를 종료한 뒤 새 백엔드로 요청을 전환합니다. 기존 회원과 메모를 옮기는 작업은 필요 없습니다. 운영 SQL로 메모를 직접 수정하거나 폴더를 지워 메모의 분류를 풀 때는 해당 회원의 버전도 같은 트랜잭션에서 새 UUID로 저장합니다. [목록 버전 구조](../../wiki/topics/database.md#메모-목록-버전-v16) · [API 판정](../../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+
+## 메모 휴지통 V17
+
+[V17](../flyway/V17__memo_trash.sql)을 Flyway로 적용하고 `flywayInfo`에서 성공을 확인한 후 새 백엔드를 시작합니다. 기존 메모는 `trashed_at`이 비어 있는 활성 상태로 시작합니다. [보관 기간과 화면 동작](../../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)
+
+## 월급 자동 등록 선택 V18
+
+[V18](../flyway/V18__salary_auto_registration_mode.sql)을 Flyway로 적용하고 `flywayInfo`에서 성공을 확인한 뒤 새 백엔드를 시작합니다. 기존 월급 설정을 자동 등록 상태로 보존하며 실제 수령액 기록 방식은 새 백엔드에서 처리합니다. 수동 기록을 시작하기 전에 이전 버전의 백엔드를 종료하세요. 이전 버전은 새 설정을 읽지 않아 월급을 자동 등록할 수 있습니다. [데이터 구조](../../wiki/topics/database.md#월급-자동-등록-선택-v18)
+
+### 가계부 조회에서 `trashed_at` 또는 `auto_register`를 찾을 수 없을 때
+
+가계부 수입·기타 지출 목록은 `memos.trashed_at`을, 고정 수입 동기화·수입 합계·월급 설정 조회는 `salary_settings.auto_register`를 사용합니다. 백엔드 로그에 `Unknown column`이 나오면 [백엔드와 Flyway 접속 대상](#백엔드와-같은-db-사용), `flywayInfo`의 V17·V18 상태, 아래 컬럼 조회를 대조합니다. V17·V18이 `Pending`이고 해당 컬럼이 빠져 있으면 로컬 DB를 백업한 뒤 `flywayMigrate`로 선행 버전부터 적용합니다. 적용 후 `flywayInfo`에서 두 버전의 성공을 확인하고 같은 월의 가계부를 다시 조회합니다. [목록 SQL](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
+
+```sql
+SELECT TABLE_NAME, COLUMN_NAME, IS_NULLABLE, COLUMN_DEFAULT
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND ((TABLE_NAME = 'memos' AND COLUMN_NAME = 'trashed_at')
+    OR (TABLE_NAME = 'salary_settings' AND COLUMN_NAME = 'auto_register'));
+```
+
 ## 마이그레이션을 새로 만들 때
 
 1. [`db/flyway/`](../flyway)에 가장 높은 버전보다 1 큰 정수 버전의 SQL을 추가합니다. 최신 파일이 `V8`이면 예를 들어 `V9__add_example.sql`로 만듭니다. 설명에 소문자 영문·숫자·밑줄을 사용합니다. JDBC URL이 고른 DB에서 실행되도록 `USE`와 DB 자체를 만드는 SQL은 빼세요. 기존 버전 파일의 내용과 이름은 유지합니다.

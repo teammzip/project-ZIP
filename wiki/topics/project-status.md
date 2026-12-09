@@ -1,12 +1,14 @@
 # 구현·검증 현황
 
-2026-12-08 수입 문서의 공급자 503에 빠른 실패 한정 1회 재시도와 `503 AI_UNAVAILABLE` 안내를 추가했습니다. H2 25건과 격리 MySQL 1건으로 재시도 성공·지속 실패·사용량 반환·무재시도 조건·삭제 후 동일 파일 재등록을 확인했습니다. 실제 공급자의 복구 여부는 미확인입니다. [공급자 503 대응](service-integrations.md#수입-문서-삭제-후-재등록-오류)
+2026-12-09 [가계부 수입 설정·문서 가져오기 중복 진입점을 정리](ledger-memos.md#가계부-안에서-수입-정보-열기)했습니다. 거래 내역 상단 수입 정보에서 수정 중 실제 수령액 방식을 선택하면 직접 입력·문서 등록을 이용할 수 있고 모바일 입력을 보존합니다. Node 20건, WebKit PC·모바일 8건과 빌드·린트가 통과했습니다. 브라우저는 합성 API를 사용했으며 실제 DB 쓰기는 이번 화면 변경에서 재검증하지 않았습니다.
 
-2026-12-08 수입 문서의 `upstream_request` 후속 점검으로 개인정보 없는 예외 종류·연결 실패 분류를 추가했습니다. H2 18건 통과, 선택적 실제 호출 검사 1건은 기본 검사에서 제외합니다. 별도로 실행한 실제 합성 문서 호출 두 번은 모두 공급자 503으로 실패했으며, 사용자가 경험한 요청 예외와 같은 원인인지는 미확인입니다. [진단 범위와 다음 확인](service-integrations.md#수입-문서-삭제-후-재등록-오류)
+2026-12-09 로컬 작업 트리에서 [가입 설문·수입 정보의 월급 기록 방식](fixed-expenses.md#매달-실제-수령액-기록)과 [월 마감 후 수정 차단](fixed-expenses.md#가계부의-월별-직접-입력)을 반영했습니다. H2 85건, Node 26건, 독립 WebKit 14건, 격리 MySQL 4건이 통과했습니다. 실제 MySQL에는 합성 검증 계정만 만들었으며 컨테이너 종료로 정리했습니다. 기존 V18을 사용하고 실제 사용자 데이터·기록 방식은 변경하지 않았습니다.
 
-2026-12-08 [수입 문서 삭제 후 재등록의 502](service-integrations.md#수입-문서-삭제-후-재등록-오류)를 점검했습니다. 삭제는 같은 파일의 새 등록을 허용하며, 502는 외부 인식 단계에서 발생합니다. H2 13건과 격리 MySQL 1건으로 실패 후 사용량 환급과 재등록을 확인하고 원본·응답 본문 없는 서버 진단 로그를 추가했습니다. 사용자가 경험한 공급자 실패의 세부 원인은 미확인입니다.
+2026-12-08 로컬 작업 트리에서 [가계부 안의 수입 정보 모달](ledger-memos.md#가계부-안에서-수입-정보-열기)을 적용했습니다. 가계부 프론트 테스트 17건, 빌드·린트와 PC·모바일 WebKit 2건이 통과했습니다. 브라우저에서는 합성 API로 수입 정보 조회·저장·닫기와 조회 월·입력값 보존을 확인했으며 실제 DB 쓰기는 재검증하지 않았습니다.
 
-2026-12-08 고정 수입에 [등록 경로와 월급 삭제 안내](fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)를 추가했습니다. 관련 H2 54건·프론트 15건·격리 MySQL 3건·DB 정적 검사 8건과 빌드·린트가 통과했습니다. 로컬 `zip_test`는 전체 백업 후 V14를 적용하고 기존 수입 보존을 확인했습니다. 이전 경로를 알 수 없는 거래는 추정하지 않습니다. 실제 브라우저 검증은 이번 작업에서 수행하지 않았습니다.
+2026-12-08 GitHub `dev`에 PR #209가 병합됐습니다. 병합 커밋 `81c5bd1`과 원격 `backend`의 `ac8bd97`은 파일 내용이 같고, 병합 후 Tests 작업 5개가 통과했습니다. 이 버전에 [고정 수입 등록 경로와 V14](fixed-expenses.md#고정-수입-등록-경로와-삭제-안내), [월급 미반영 조회](fixed-expenses.md#미반영-안내의-추가-조회-줄이기), [수입 문서 503 재시도](service-integrations.md#수입-문서-삭제-후-재등록-오류), [메모 변경 필드 저장](ledger-memos.md#메모-자동-저장의-변경-필드), [수기 신고서 저장 뒤 월별 조회 갱신](ledger-memos.md#저장-후-해당-월만-갱신), [사진 고지서 저장 입력 DTO](fixed-expenses.md#사진-고지서의-공통-저장-입력), [게시글 공감 응답 DTO](community-operations.md#게시글-공감-응답-dto)가 반영됐습니다. [PR #209](https://github.com/teammzip/project-ZIP/pull/209) · [병합 후 Tests](https://github.com/teammzip/project-ZIP/actions/runs/47974308874)
+
+로컬 V14 적용과 기존 수입 데이터 보존은 [DB 검증 기록](database.md#수입-등록-경로-v14)에, 문서 인식 실패 분류와 503 재시도 테스트는 [외부 서비스 검증 기록](service-integrations.md#수입-문서-삭제-후-재등록-오류)에 있습니다. 배포 DB의 V14 적용 여부와 실제 Gemini의 복구 여부는 해당 환경에서 확인해야 합니다.
 
 2026-12-07 수입 설정이 고정 수입에 나타나지 않는 경우를 점검해 수령일 전·월별 삭제 이력에 따른 제외를 확인했습니다. 고정 수입 화면에 [미반영 사유와 삭제 월급 재등록](fixed-expenses.md#월급-미반영-사유와-명시적-재등록)을 안내합니다. 최종 요청에 따라 별도 **새 월급 등록** 버튼을 제거하고 기존 수입 기록하기 또는 문서 등록을 이용합니다. 설정이 없거나 자동 등록을 중단해도 삭제 이력을 안내합니다. 관련 H2 53건, 프론트 가계부 14건, 빌드·린트가 통과했습니다. 실제 브라우저 검증은 이번 작업에서 수행하지 않았습니다. 격리 MySQL 검증 결과는 관련 주제의 검증 문단을 참고합니다.
 
@@ -75,6 +77,10 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 ### 개선 우선순위 검토
 
+2026-12-09 로컬 `backend`(`ac8bd97`) 작업 트리에서 [AI 고지서 등록·취소 요청 DTO](service-integrations.md#ai-고지서-등록취소-요청-dto)와 [사진 고지서 저장 월만 갱신](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)을 적용했습니다. 캐시 변경은 관련 프론트 테스트 58건에서 확인했습니다. 운영 응답 시간은 미측정입니다. [내 장소 리뷰 응답](application.md#후속-dto-후보)과 [일정 전송·지도 목록 잠금](application.md#2026-12-09-후속-조회캐시-후보)은 후속 후보입니다.
+
+2026-12-08 [인기 검색어 DTO](community-operations.md#인기-검색어-요청응답-dto), [저장된 AI 카드 응답 DTO](service-integrations.md#저장된-ai-메시지의-카드-응답-dto), [공지 목록 조회의 본문 컬럼 제외](community-operations.md#공지-응답-dto), [내 집 정보의 대출 설정 조회 재사용](home-info.md#대출-설정-조회와-정산), [검색어 후보의 공개 글 존재 확인](community-operations.md#인기-검색어-후보의-공개-글-확인), [AI 대화 메시지 나눠 읽기](service-integrations.md#대화-메시지-나눠-읽기)는 PR #209 이후의 로컬 변경입니다. 2026-12-09 로컬에서 [메모 목록을 회원별 버전으로 판정](ledger-memos.md#메모-목록의-조건부-조회)하도록 바꿨습니다. 운영 응답 시간은 미측정입니다. [후속 DTO](application.md#후속-dto-후보) · [별도 최적화 후보](application.md#dto와-별도로-검토할-최적화)
+
 2026-12-04 `dev`의 PR #192와 로컬 변경을 대조했습니다. Flyway V1~V12, 메모 폴더 Spring Data JPA, Testcontainers MySQL 및 실제 Spring·MySQL 브라우저 검사가 들어가 있습니다. 메모·일정의 서버 저장 거절 복구와 로컬 HTTPS 검증 결과도 있습니다. [Flyway와 DB 검사](database.md#db-검증-결과) · [메모 폴더 JPA](ledger-memos.md#폴더와-메모-동기화) · [초안 복구](application.md#저장하지-못한-메모일정-복구) · [실제 서버 브라우저 검사](#실제-서버-브라우저-검사) · [로컬 HTTPS 검증](#로컬-https-배포-구성-검증)
 
 1. **백엔드 · Spring Boot Actuator와 Micrometer.** 앱·MySQL 상태 확인과 예약 작업 지표를 구현했습니다. 팀 스테이징에서 내부 수집과 경보 발생·해제를 확인합니다. [백엔드 운영 감시 적용 순서](#백엔드-운영-감시-적용-순서)
@@ -105,6 +111,18 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 ## 검증된 부분
 
+2026-12-09 [일정 목록의 조건부 조회](calendar-notifications.md#일정-목록의-조건부-조회)에서 변경 없는 응답의 JSON 본문이 0바이트임을 확인했습니다. 일정·알림 H2 통합 테스트 39건과 프론트 Node 테스트 345건, 프론트 빌드와 변경 파일 린트가 통과했습니다. 날짜 범위와 회원 분리, 반복 기념일, 카테고리 변경과 삭제, 이전 서버 호환과 저장 전 편집 보존을 확인했습니다. [서버 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java) · [프론트 동기화 테스트](../../frontend/tests/calendar-sync.test.mjs)
+
+2026-12-09 [매달 실제 수령액 기록](fixed-expenses.md#매달-실제-수령액-기록)을 적용했습니다. 월별 실수령액 직접 입력과 급여명세서 확정, 자동 등록 중단 시 미기록 월 보존, 기존 설정을 유지한 V18 업그레이드를 확인했습니다. 백엔드 기본 테스트 513건(선택적 외부 연동 2건 건너뜀), 프론트 Node 테스트 343건, 빌드·변경 파일 린트, OpenAPI 계약 검사, DB 정적 검사 8건과 격리 MySQL 9.6 검사 266건을 통과했습니다. [직접 입력 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [문서 통합 테스트](../../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java) · [V18](database.md#월급-자동-등록-선택-v18)
+
+같은 날 실제 수령액 설정을 저장한 뒤 두 등록 경로를 바로 열 수 있도록 연결했습니다. 모의 API를 사용한 격리 WebKit 10건에서 PC·모바일의 직접 입력과 문서 확정, 수령 월 이동, 시간대 재확인 중 입력 유지, 설정 재조회 실패 후 등록 동작을 확인했습니다. [등록 화면 회귀 테스트](../../frontend/e2e/ledger-income-settings.spec.ts) · [기존 가져오기 경로](../../frontend/e2e/income-document.spec.ts)
+
+2026-12-08 로컬 `backend`의 `ac8bd97` 기준 작업 트리에서 프론트 Node 테스트 338건, 린트·타입 검사·운영 빌드, 백엔드 기본 테스트 498건이 통과했습니다. 모의 API 브라우저 테스트는 Chrome과 WebKit에서 각각 22건 통과했습니다. 실제 Spring과 격리 MySQL에 연결한 Chrome 검사 2건에서 가계부의 회원 간 분리와 서버 재시작 후 보존, 날짜 조건 없는 일정 조회와 기간 조회, 메모, 인기 검색어 API, 지도 분류 조회, 알림·공지 조회, 문의 등록을 확인했습니다. [자동 검증 구성](../../.github/workflows/test.yml) · [가계부 브라우저 검사](../../frontend/e2e-real/ledger.spec.ts) · [검색어 계약](community-operations.md#인기-검색어-요청응답-dto)
+
+Testcontainers MySQL 8.0.46 통합 테스트 27건, DB 정적 검사 8건, 격리 MySQL 9.6의 검증 항목 265건이 통과했습니다. 빈 DB 설치와 V14까지의 업그레이드, 기존 데이터 보존, 제약 조건이 잘못된 쓰기를 거부하는 것을 확인했습니다. [DB 검증 구성](../../db/tests/README.md) · [V14](database.md#수입-등록-경로-v14)
+
+로컬 HTTPS 브라우저 테스트 1건에서 테스트 메일 수신, 소셜 로그인 콜백 주소와 취소 처리, 세션 갱신, 서버 재시작 후 프로필 사진 보존을 확인했습니다. 합성 계정과 데이터만 사용하고, 실사용 데이터가 있는 DB, 배포 환경, 실제 외부 서비스는 검증 범위에서 제외했습니다. 백엔드 기본 검사에서 선택적 Gemini와 OCR.space 실제 호출 각 1건이 건너뛰어졌습니다. [로컬 HTTPS 검증](../../frontend/e2e-https/staging.spec.ts)
+
 2026-12-08 [메모 자동 저장의 변경 필드](ledger-memos.md#메모-자동-저장의-변경-필드)를 적용했습니다. 프론트 Node 테스트 338건, 타입 검사·변경 파일 린트, 메모·가계부·월별 고정 지출 삭제의 H2 통합 테스트 38건이 통과했습니다. 한글 4,000자와 체크 항목이 있는 합성 메모의 고정 요청은 이전 JSON 형식의 약 12KB에서 15바이트로 줄었습니다. 다른 기기가 수정한 본문·체크리스트 보존, 명시적인 비우기, 응답 유실 뒤 재편집, 새 메모 ID, 기존 메모 복구, 가계부 초안 확정을 확인했습니다. [메모 동기화 검사](../../frontend/tests/memo-sync.test.mjs) · [가계부 초안 입력 검사](../../frontend/tests/ledger-memo-navigation.test.mjs) · [메모 HTTP 검사](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
 
 2026-12-08 [월급 미반영 안내의 추가 조회](fixed-expenses.md#미반영-안내의-추가-조회-줄이기)를 줄였습니다. 프론트 Node 테스트 332건과 타입 검사·변경 파일 린트가 통과했습니다. 지난 달의 5분 간격, 탭 복귀와 수입 설정 저장 직후의 재조회, 등록·삭제 대상 월만 갱신하는 범위를 확인했습니다. H2 64건에서 미반영 월 조회의 인증 포함 SQL 상한 3개, 요청 시간대의 수령일 경계, 등록·삭제 상태 우선순위와 복구를 확인했습니다. 격리 MySQL 8.0.46 테스트 5건에서 동시 복구, 자동 생성, 직접 입력과 문서 월급 등록을 확인했습니다. [캐시 회귀 테스트](../../frontend/tests/ledger.test.mjs) · [SQL 개수 검사](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java) · [월급 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java) · [MySQL 검증](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
@@ -113,7 +131,13 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 
 2026-12-08 [게시글 공감·취소 응답 DTO](community-operations.md#게시글-공감-응답-dto)를 적용했습니다. 백엔드 커뮤니티 테스트 30건에서 두 응답의 HTTP `200`과 정확한 JSON 필드, 회원별 중복 등록·취소, 마지막 공감 취소 뒤 합계 `0`을 확인했습니다. 프론트 커뮤니티 테스트 27건과 타입 검사·변경 파일 린트가 통과했습니다. 공용 OpenAPI에서 두 요청의 `200` 응답 참조와 필수 필드를 확인했습니다. [공감 통합 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java#L238) · [OpenAPI 응답](../../backend/openapi.yaml#L2377)
 
+2026-12-08 로컬 작업 트리의 [인기 검색어 기록 요청·목록 응답 DTO](community-operations.md#인기-검색어-요청응답-dto) 적용 전후 H2 커뮤니티 통합 테스트 31건이 통과했습니다. 프론트 커뮤니티 테스트 27건, 타입 검사, 변경 파일 린트, 인기 검색어 OpenAPI 참조와 필수 필드 검사도 통과했습니다. [검색어 통합 테스트](../../backend/src/test/java/com/zip/backend/community/PopularSearchTermsTests.java) · [OpenAPI 경로](../../backend/openapi.yaml#L1172)
+
 2026-12-05 [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)를 적용했습니다. 관련 H2·서버 테스트 54개(외부 OCR 호출 1개 제외), 격리 MySQL 통합 테스트 18개, 프론트 테스트 312개와 타입 검사·린트, OpenAPI 계약 대조를 통과했습니다. 합성 메모 조회에서 목록이 같으면 12KB가 넘던 JSON 본문이 0바이트였습니다. 같은 초의 편집과 회원 분리, 폴더 해제, 고정 지출 연결 메모 삭제, 늦은 조회와 미전송 편집 보존을 확인했습니다. [메모 API 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [고정 지출 삭제 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyDeleteTests.java) · [프론트 동기화 테스트](../../frontend/tests/memo-sync.test.mjs)
+
+2026-12-09 회원별 버전 적용 후 전체·검색 목록의 `304` 요청에서 인증과 목록 버전 SQL 2개가 실행됐고 `memos` 조회는 0개였습니다. 백엔드 기본 검사 507건이 통과했습니다(실서비스 연동 2건 건너뜀). 프론트 동기화·초안 테스트 35건, DB 정적 검사 8건, 격리 MySQL 9.6의 신규 스키마·단계별 업그레이드 검사 265건도 통과했습니다. [SQL 개수 검사](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java) · [V16](database.md#메모-목록-버전-v16)
+
+격리 MySQL 8.0.46 통합 테스트 30건에서 목록 버전을 읽은 직후 다른 요청이 메모를 저장해도 같은 스냅샷의 버전과 본문을 반환했습니다. 메모 저장을 롤백하면 이전 본문과 버전이 유지되어 이전 태그로 `304`를 받았습니다. [MySQL 동시 조회와 롤백](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L786)
 
 2026-12-05 [알림 목록의 일정 계산](calendar-notifications.md#알림-목록-조회-부하-줄이기)을 줄였습니다. H2 테스트 45개, 격리 MySQL 8.0.46 통합 테스트 18개, 프론트 관련 테스트 19개가 통과했습니다. 반복 목록 요청 3회에서 일정 알림 비교는 1회였고 설정과 알림 목록은 요청마다 확인했습니다. 일정 등록·수정·완료·삭제, 롤백, 한국 자정과 오전 9시, 5분 후 직접 DB 변경 반영을 확인했습니다. MySQL에서 두 동시 요청은 같은 일정 알림 ID를 받았고 DB에는 한 건이 남았습니다. [H2 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java) · [MySQL 동시 조회](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
@@ -122,6 +146,10 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 2026-12-05 [내 개인 정보 수정 요청 DTO](application.md#내-개인-정보-수정-요청-dto)의 HTTP 계약 테스트 6개가 적용 전후에 통과했습니다. 적용 후 관련 H2 테스트 55개와 프론트 테스트 12개, 프론트 타입 검사와 OpenAPI 대조가 통과했습니다. 누락·명시적 `null`·다른 JSON 타입 거절, 빈 문자열로 생년월일을 지운 뒤 공통 회원 응답의 `null`, 최초 주거 설문 날짜 보존을 확인했습니다. [개인 정보 HTTP 테스트](../../backend/src/test/java/com/zip/backend/ProfileInfoTests.java) · [프론트 요청 테스트](../../frontend/tests/profile-info.test.mjs)
 
 2026-12-05 [AI 대화 카드 저장 요청 DTO](service-integrations.md#ai-대화-카드-저장-요청-dto) 적용 전 H2 테스트 42개, 적용 후 관련 H2 테스트 48개와 프론트 AI 테스트 37개가 통과했습니다. 올바른 카드 저장·조회, 잘못된 카드의 두 메시지 미저장, 이전 카드 읽기, 고지서 등록·재시도 응답, 프론트 복원을 확인했습니다. [AI HTTP 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [프론트 대화 복원 테스트](../../frontend/tests/ai-conversation-history.test.mjs)
+
+2026-12-08 [저장된 AI 카드 응답 DTO](service-integrations.md#저장된-ai-메시지의-카드-응답-dto) 적용 전 H2 45건, 적용 후 46건과 프론트 AI 테스트 38건이 통과했습니다. 이전 카드의 생략·`null`·추가 필드, 읽을 수 없는 JSON의 본문 보존, 고지서 첫 응답과 재시도·대화 조회의 카드 값을 확인했습니다. [AI HTTP 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [프론트 복원 테스트](../../frontend/tests/ai-conversation-history.test.mjs)
+
+2026-12-09 [AI 대화 메시지 나눠 읽기](service-integrations.md#대화-메시지-나눠-읽기)는 관련 H2 55건, 격리 MySQL 8.0.46 4건, 프론트 AI 39건, 임시 WebKit 3건이 통과했습니다. 새 메시지를 저장해도 이전 페이지 경계와 순서가 유지되고, 다른 회원의 대화 요청은 404를 반환했습니다. 실패한 페이지 재시도, 읽던 위치 유지, 대화 전환 중 느린 응답 처리와 Flyway 신규 설치·업그레이드를 확인했습니다. 운영 응답 시간은 미측정입니다. [AI HTTP 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 검증](../../frontend/e2e/ai-message.spec.ts)
 
 2026-12-05 [관리자 요약 통계 응답 DTO](community-operations.md#관리자-요약-통계-응답-dto)에서 기존 HTTP 응답과 DTO가 반환하는 여섯 집계값을 대조했습니다. `0` 응답, 활성 정지 회원 중복 제외, 만료·해제된 정지의 누적 집계, 게시글·댓글의 상태 필터를 고정하는 테스트를 추가했습니다. 통계 계약 테스트가 적용 전후 모두 통과했습니다. 적용 후 관리자·인증·알림 관련 H2 테스트 62개, 프론트 관련 테스트 4개와 타입 검사, OpenAPI 계약 대조가 통과했습니다. [통계 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java#L149) · [OpenAPI](../../backend/openapi.yaml#L1746)
 
@@ -245,7 +273,9 @@ PR #186은 관리비 행의 설정을 열어야 편집 버튼이 보이는지, �
 
 ## 검증해야 될 부분
 
-- **보완 Nori 운영 전환**의 버전 확인·작업자 재시작·고정 요청률 장애 대체를 격리 API에서 확인했습니다. 합성 부하의 최대 시험 구간에서 검색 초당 60건·쓰기 초당 9건을 처리하고, 색인 대기 작업을 트래픽 중 복구했습니다. 출시 전에는 인덱스 유실 뒤 전체 재구축을 검증하고, 운영 시작 뒤 실제 피크 요청률과 배포 환경에서 장애 대체 용량을 재확인합니다. [고정 요청률 장애 대체](community-operations.md#고정-요청률에서-지속-장애와-mysql-대체-용량)
+- **팀 스테이징 배포 전 점검**에서 GitHub `dev`, 로컬 변경, Jira와 환경별 결과를 대조했습니다. 브라우저에서 실패한 항목과 팀 환경에서 남은 검증은 [2026-12-09 배포 전 점검](staging-rehearsal.md#2026-12-09-배포-전-점검)에 기록했습니다.
+
+- **보완 Nori 운영 전환**의 버전 확인·작업자 재시작·고정 요청률 장애 대체·유실 후 전체 재구축을 격리 API에서 확인했습니다. 팀 스테이징에서는 재구축 중단 뒤 재개와 예상 데이터 규모에서의 복구 시간을 검증합니다. 운영 시작 뒤 실제 피크 요청률에 맞춰 배포 환경에서 장애 대체 용량을 재확인합니다. [고정 요청률 장애 대체](community-operations.md#고정-요청률에서-지속-장애와-mysql-대체-용량) · [인덱스 유실과 재구축](community-operations.md#인덱스-유실-뒤-mysql-전체-재구축)
 
 - **고지서와 수기 신고서 실물 검증**은 여러 공급사의 양식과 실제 촬영본, 다양한 필체로 검증 범위를 넓히는 작업과 배포 환경의 OCR.space 키 확인이 남았습니다. 확인한 공개 고지서와 합성 수기 견본은 각각의 검증 결과에 기록했습니다. [고지서 양식 검증](service-integrations.md#공개-고지서-양식-검증) · [수기 OCR 검증](service-integrations.md#수기-신고서-ocrspace-검증)
 

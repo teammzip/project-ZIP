@@ -30,16 +30,16 @@ public class NoticeService {
     public record NoticeInput(String title, String body, Boolean pinned, Boolean popup, @JsonProperty("notify") Boolean sendAlert) {}
 
     public List<NoticeResponse> list() {
-        return repository.list(LIST_MAX).stream().map(n -> notice(n, false)).toList();
+        return repository.list(LIST_MAX).stream().map(NoticeService::notice).toList();
     }
 
     /** 앱을 열면 띄울 팝업 공지 (내용 포함, 새 것부터 최대 5개). 안 보기 · 닫기는 화면이 브라우저에 기억해요 */
     public List<NoticeResponse> popups() {
-        return repository.popups(POPUP_MAX).stream().map(n -> notice(n, true)).toList();
+        return repository.popups(POPUP_MAX).stream().map(NoticeService::notice).toList();
     }
 
     public NoticeResponse get(String id) {
-        return notice(repository.find(id(id)).orElseThrow(NoticeService::notFound), true);
+        return notice(repository.find(id(id)).orElseThrow(NoticeService::notFound));
     }
 
     @Transactional
@@ -79,11 +79,11 @@ public class NoticeService {
         return new Valid(title, body, Boolean.TRUE.equals(input.pinned()), Boolean.TRUE.equals(input.popup()));
     }
 
-    private static NoticeResponse notice(NoticeRepository.NoticeRow n, boolean withBody) {
+    private static NoticeResponse notice(NoticeRepository.NoticeRow n) {
         return new NoticeResponse(
             Long.toString(n.id()),
             n.title(),
-            withBody ? n.body() : null,
+            n.body(),
             n.pinned(),
             n.popup(),
             n.author() == null ? "운영자" : n.author(),

@@ -58,6 +58,9 @@
       "table": "memos"
     },
     {
+      "table": "memo_list_versions"
+    },
+    {
       "table": "bill_items"
     },
     {
@@ -2006,6 +2009,36 @@
       "collation": ""
     },
     {
+      "table": "memos",
+      "column": "trashed_at",
+      "type": "datetime",
+      "nullable": "YES",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "memo_list_versions",
+      "column": "user_id",
+      "type": "bigint unsigned",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "memo_list_versions",
+      "column": "version",
+      "type": "char(36)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
       "table": "bill_items",
       "column": "id",
       "type": "bigint unsigned",
@@ -2599,6 +2632,16 @@
       "table": "salary_settings",
       "column": "start_month",
       "type": "char(7)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "salary_settings",
+      "column": "auto_register",
+      "type": "tinyint(1)",
       "nullable": "NO",
       "auto": 0,
       "generated": 0,
@@ -5188,6 +5231,11 @@
       "columns": "user_id,ledger_source,ledger_key"
     },
     {
+      "table": "memo_list_versions",
+      "name": "PRIMARY",
+      "columns": "user_id"
+    },
+    {
       "table": "bill_items",
       "name": "PRIMARY",
       "columns": "id"
@@ -5654,6 +5702,14 @@
       "target": "memo_folders",
       "target_column": "id",
       "delete_rule": "SET NULL"
+    },
+    {
+      "table": "memo_list_versions",
+      "name": "fk_memo_list_versions_user",
+      "column": "user_id",
+      "target": "users",
+      "target_column": "id",
+      "delete_rule": "CASCADE"
     },
     {
       "table": "bill_items",

@@ -132,6 +132,63 @@ class AiChatTests {
         verifyNoInteractions(gemini);
     }
 
+    @Test void messagePagesUseAnExclusiveCursorAndKeepTheirOrderWhenNewMessagesArrive() throws Exception {
+        seedUser(1, "tester01");
+        String token = login("tester01");
+        String id = newConversation(token, "AI_PAGE", null);
+        String other = newConversation(token, "HOME_MODAL", null);
+        String insert = """
+            INSERT INTO ai_messages (id, conversation_id, role, content, created_at)
+            VALUES (?, ?, 'USER', ?, CURRENT_TIMESTAMP)
+            """;
+        for (int number = 1; number <= 81; number++) {
+            jdbc.update(insert, number * 2, Long.parseLong(id), "메시지 " + number);
+            jdbc.update(insert, number * 2 + 1, Long.parseLong(other), "다른 대화 " + number);
+        }
+        String path = "/api/ai/conversations/" + id + "/messages";
+        var firstPage = mvc.perform(get(path + "/page").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.messages.length()").value(40))
+            .andExpect(jsonPath("$.messages[0].id").value("84"))
+            .andExpect(jsonPath("$.messages[39].id").value("162"))
+            .andExpect(jsonPath("$.nextBeforeId").value("84"));
+        String before = com.jayway.jsonpath.JsonPath.read(firstPage.andReturn().getResponse().getContentAsString(), "$.nextBeforeId");
+        jdbc.update(insert, 164, Long.parseLong(id), "새 메시지");
+        mvc.perform(get(path + "/page").param("beforeId", before).header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.messages.length()").value(40))
+            .andExpect(jsonPath("$.messages[0].id").value("4"))
+            .andExpect(jsonPath("$.messages[39].id").value("82"))
+            .andExpect(jsonPath("$.nextBeforeId").value("4"));
+        mvc.perform(get(path + "/page").param("beforeId", "4").param("limit", "1").header("Authorization", token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.messages.length()").value(1))
+            .andExpect(jsonPath("$.messages[0].id").value("2"))
+            .andExpect(jsonPath("$.nextBeforeId").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get(path).header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(82));
+        verifyNoInteractions(gemini);
+    }
+
+    @Test void messagePagesValidateInputsAndRequireAnOwnedConversation() throws Exception {
+        seedUser(1, "tester01");
+        seedUser(2, "tester02");
+        String owner = login("tester01");
+        String other = login("tester02");
+        String path = "/api/ai/conversations/" + newConversation(owner, "AI_PAGE", null) + "/messages/page";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", other)).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", owner))
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"messages":[],"nextBeforeId":null}
+                """, JsonCompareMode.STRICT));
+        for (String limit : List.of("0", "41", "abc")) {
+            mvc.perform(get(path).param("limit", limit).header("Authorization", owner)).andExpect(status().isBadRequest());
+        }
+        for (String before : List.of("0", "-1", "abc")) {
+            mvc.perform(get(path).param("beforeId", before).header("Authorization", owner)).andExpect(status().isBadRequest());
+        }
+    }
+
     @Test void theHistorySentToTheAiComesFromTheDatabase() throws Exception {
         seedUser(1, "tester01");
         String token = login("tester01");
@@ -311,11 +368,40 @@ class AiChatTests {
         String id = newConversation(token, "HOME_MODAL", null);
         jdbc.update("INSERT INTO ai_messages (conversation_id, role, content, card_type, card_data) VALUES (?, 'ASSISTANT', ?, 'SPEND_SUMMARY', ?)",
             Long.parseLong(id), "이전에 저장한 답변", "{\"month\":11,\"total\":120000,\"rows\":[[\"월세\",100000]]}");
+        jdbc.update("INSERT INTO ai_messages (conversation_id, role, content, card_type, card_data) VALUES (?, 'ASSISTANT', ?, 'LINK', ?)",
+            Long.parseLong(id), "이전에 등록한 고지서", "{\"to\":\"/my/budget/expense\",\"bill\":{\"id\":\"42\"}}");
+        jdbc.update("INSERT INTO ai_messages (conversation_id, role, content, card_type, card_data) VALUES (?, 'ASSISTANT', ?, 'LINK', ?)",
+            Long.parseLong(id), "이전 링크", "{\"to\":\"/my/calendar\",\"label\":null,\"legacy\":true}");
+        jdbc.update("INSERT INTO ai_messages (conversation_id, role, content, card_type, card_data) VALUES (?, 'ASSISTANT', ?, 'OTHER', ?)",
+            Long.parseLong(id), "알 수 없는 카드", "[\"원래 값\",null]");
         mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].text").value("이전에 저장한 답변"))
             .andExpect(jsonPath("$[0].card.data.total").value(120000))
-            .andExpect(jsonPath("$[0].card.data.fixed").doesNotHaveJsonPath());
+            .andExpect(jsonPath("$[0].card.data.fixed").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[0].card.data.top").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[1].card.data.bill.id").value("42"))
+            .andExpect(jsonPath("$[1].card.data.bill.month").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[2].card.data.label").hasJsonPath())
+            .andExpect(jsonPath("$[2].card.data.legacy").value(true))
+            .andExpect(jsonPath("$[3].text").value("알 수 없는 카드"))
+            .andExpect(jsonPath("$[3].card.type").value("OTHER"))
+            .andExpect(jsonPath("$[3].card.data[0]").value("원래 값"))
+            .andExpect(jsonPath("$[3].card.data[1]").hasJsonPath());
+    }
+
+    @Test void unreadableStoredCardDoesNotHideTheConversation() throws Exception {
+        seedUser(1, "tester01");
+        String token = login("tester01");
+        String id = newConversation(token, "HOME_MODAL", null);
+        jdbc.update("INSERT INTO ai_messages (conversation_id, role, content, card_type, card_data) VALUES (?, 'ASSISTANT', ?, 'LINK', ?)",
+            Long.parseLong(id), "카드 없이 읽을 수 있는 답변", "{invalid");
+        record(token, id, "null").andExpect(status().isOk());
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+            .andExpect(jsonPath("$[0].text").value("카드 없이 읽을 수 있는 답변"))
+            .andExpect(jsonPath("$[0].card").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[2].text").value("답"));
     }
 
     @Test void nobodyElseCanSeeUseOrDeleteAConversation() throws Exception {

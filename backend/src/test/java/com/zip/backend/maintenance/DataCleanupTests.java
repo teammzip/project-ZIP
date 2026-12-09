@@ -54,4 +54,12 @@ class DataCleanupTests {
         // 다시 돌려도 더 지울 것이 없음
         assertEquals(0, service.cleanup(NOW).total());
     }
+
+    @Test void permanentlyDeletesOnlyTrashAtOrPastThirtyDays() {
+        jdbc.update("INSERT INTO memos (user_id,title,body,items,trashed_at) VALUES (1,'보관','본문','[]',NULL), (1,'만료','본문','[]',?), (1,'복원 가능','본문','[]',?)",
+            ago(Duration.ofDays(30)), ago(Duration.ofDays(30).minusSeconds(1)));
+        assertEquals(1, service.cleanup(NOW).trashedMemos());
+        assertEquals(List.of("보관", "복원 가능"), jdbc.queryForList("SELECT title FROM memos ORDER BY id", String.class));
+        assertEquals(0, service.cleanup(NOW).trashedMemos());
+    }
 }

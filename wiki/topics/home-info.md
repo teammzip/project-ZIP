@@ -16,11 +16,17 @@
 
 2026-11-29 **내 집 정보 ↔ 수입 정보 연결**: 두 창이 서로 링크로 오갑니다. 월급 받는 날 계산에 내 집 주소의 시간대가 쓰여서, 주소가 없으면 수입 정보 저장 버튼이 아무 안내 없이 꺼져 있던 것을 "내 집 정보에서 주소 입력하기" 안내로 바꿨습니다. 설정의 '수입 정보' 줄은 고정 문구 대신 저장한 금액 · 받는 날을 보여 줍니다. 내 집 정보를 저장하면 알림(월세 알림) · 배출표(주소) · 수입 정보(시간대)도 다시 받습니다. 내 정보 요약의 '공과금 납부'는 월세 · 관리비 · 대출이자까지 세고 있어 '고정 지출 납부'로 이름을 바꿨습니다. [수입 정보](../../frontend/src/features/life/components/SalaryInfo.tsx) · [내 집 정보 저장](../../frontend/src/features/life/components/MyInfo.tsx) · [설정 화면](../../frontend/src/pages/my/SettingsPage.tsx)
 
-설정의 수입 정보 요약과 편집 창이 공유하는 조회는 [월급 설정](fixed-expenses.md#월급-설정-응답-dto)을 참고하세요.
+설정의 수입 정보 요약과 편집 창은 월급 설정 조회를 공유합니다. 매월 수령일에 맞춰 자동 등록하려면 주소로 확인한 시간대를 사용합니다. [매달 실제 수령액 기록](fixed-expenses.md#매달-실제-수령액-기록)은 같은 창에서 일정한 수령일을 입력하지 않고 저장할 수 있습니다. 저장 뒤 수입 정보의 **수입 직접 입력** 링크로 가계부 양식을 열거나 **수입 문서 가져오기**로 급여명세서를 등록합니다. [월급 설정 조회](fixed-expenses.md#월급-설정-응답-dto)
 
 로그인과 세션 복원 시 공통 조회를 준비하고, 로그아웃이나 계정 변경 시 이전 세션의 조회 캐시를 제거합니다. 저장 시 진행 중인 기존 조회를 취소해 오래된 응답이 저장 결과를 덮어쓰지 않도록 합니다. [공통 조회와 저장](../../frontend/src/features/life/homeApi.ts) · [세션 전환](../../frontend/src/app/setupApi.ts) · [홈 정보 회귀 테스트](../../frontend/tests/home-api.test.mjs)
 
 내 집 정보 응답의 `managementBill`은 고정 지출과 같은 `BillResponse` 형식을 사용합니다. 입주월과 계약 만료월이 있는 월세 계약의 월별 금액, 납부 상태와 월세 알림은 관련 문서에서 확인할 수 있습니다. [계약 고정 지출과 월세 알림](fixed-expenses.md) · [내 집 정보 응답](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [청구 응답 DTO](../../backend/src/main/java/com/zip/backend/bills/BillResponse.java)
+
+### 대출 설정 조회와 정산
+
+2026-12-08부터 `GET /api/me/home-info`는 회원 잠금과 세션 확인 뒤 대출 설정을 한 번 읽어 이자 정산과 응답의 `loan`에 사용합니다. 정산은 이자 기록을 추가하며, 응답의 `charges`는 정산 뒤에 조회하므로 방금 추가한 이자도 같은 응답에 들어갑니다. 비활성 대출은 설정과 기존 이력만 반환하고, 대출 설정이 없으면 `loan`은 `null`입니다. [대출 조회와 이자 정산](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [조회 SQL과 이자 통합 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
+
+내 집 정보와 대출 조건의 저장 경로는 변경 전 설정으로 먼저 정산합니다. 대출을 새로 등록·수정·중지하면 DB에 반영한 설정을 다시 한 번 읽으며, 새 설정의 정산과 저장 응답이 해당 값을 공유합니다. 대출 설정이 없고 새로 저장할 설정도 없으면 두 번째 조회를 생략합니다. [계약 저장 트랜잭션](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java)
 
 ### 조회 실패와 편집 재개
 
@@ -56,6 +62,8 @@
 
 ### 내 집 정보와 첫 주거 설문의 DTO
 
+2026-12-09 설문은 [월급 기록 방식](fixed-expenses.md#매달-실제-수령액-기록)을 선택합니다. 자동 등록은 `salary`의 금액·월/연 기준·매월 수령일과 `autoRegister: true`, 실제 수령액 기록은 `{ autoRegister: false }`만 보냅니다. 문서 확인 시 `salaryDocument.autoRegister`로 같은 방식을 전달하며 두 수입 본문을 동시에 보내지 않습니다. 잘못된 불리언·혼합 본문은 거부하고 완료된 설문 재요청은 현재 설정을 덮어쓰지 않습니다. 방식 변경은 이후 수입 정보에서 처리합니다. [요청 계약](../../frontend/API.md) · [설문 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
+
 - 2026-11-25 적용. 조회와 두 저장 API가 `HomeInfoResponse`를 반환합니다. `settings`는 생활 설정 API와 `SettingsResponse`를 공유합니다. 계약·대출·초안·관리비가 없을 때 명시적 `null`, 이자 기록이 없을 때 빈 배열, 대출 초안에서 생략한 필드를 보존합니다. 첫 주거 설문 서비스는 기존 계약·대출을 DTO에서 읽어 생략된 답변에 적용합니다. [내 집 정보 응답 DTO](../../backend/src/main/java/com/zip/backend/settings/HomeInfoResponse.java) · [공통 생활 설정 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsResponse.java) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
 - 설문 컨트롤러는 `HousingOnboardingRequest`로 본문을 받고 건너뛰기 `skip`과 부분 답변 `save`를 구분합니다. 생략과 명시적 `null`을 구별하고, 회원과 설문 상태 확인 뒤 답변을 검증합니다. 설문에서 기존 값과 답변을 합친 계약은 [계약·대출 저장 요청과 같은 검증](#내-집-정보대출-저장-요청-dto)을 거쳐 저장합니다. 완료된 설문 재요청은 기존 값을 보존하며, 설문 처리 중 오류가 발생하면 같은 트랜잭션의 주소·생년월일·월급·계약 저장을 롤백합니다. [설문 요청 DTO](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingRequest.java) · [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
 - 수입 문서를 확인한 설문은 `salaryDocument`를 보냅니다. 문서 확정과 수령 월 기록도 설문 트랜잭션에 포함합니다. 설문을 건너뛰면 문서를 확정하지 않습니다. [수입 문서 화면과 기록 규칙](fixed-expenses.md#고정-수입-문서-가져오기)
@@ -74,7 +82,7 @@
 | 계약 전체 저장의 `loan` | 전세 대출의 이자 자동 기록을 중지합니다. | `null`도 중지합니다. 대출 조건 객체는 전세 계약에 저장할 수 있습니다. |
 | 대출 전용 저장의 `loan` | `400`을 반환합니다. | 네 조건이 있는 객체는 전세 대출을 설정하고 `null`은 중지합니다. |
 
-같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [OpenAPI](../../backend/openapi.yaml#L352) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
+같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 OpenAPI](../../backend/openapi.yaml#L352) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
 
 ## 생활 설정 전체 저장 요청 DTO
 

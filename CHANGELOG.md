@@ -29,7 +29,21 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-09
+- Codex — 설문에서 월급 자동·실수령 기록 방식을 저장하고 당월 갱신·지난 월 수정 차단·중복 방지를 적용했습니다. H2 85건·격리 MySQL 4건 통과. [월급 기록 방식](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+- Codex — 같은 회원과 조회 기간의 일정 목록이 바뀌지 않으면 본문 없는 `304`를 반환합니다. [일정 목록의 조건부 조회](wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회)
+- Codex — 월급을 매달 실제 수령액으로 기록하도록 선택한 회원은 직접 입력·급여명세서를 수령 월에만 반영합니다. [변동 월급 기록](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+- Codex — 메모를 서버 휴지통으로 이동·복원·영구 삭제하고, 이동한 지 30일이 지난 메모를 예약 작업에서 정리합니다. [메모 메뉴와 휴지통](wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)
+- Codex — AI 고지서 등록·취소 요청 DTO에서 `register`를 JSON 불리언으로 검증하고, 잘못된 값은 초안을 유지한 채 `400`을 반환합니다. [등록·취소 계약](wiki/topics/service-integrations.md#ai-고지서-등록취소-요청-dto)
+- Codex — 메모 목록의 조건부 요청은 회원별 변경 값으로 판정하고, 일치하면 메모 본문과 체크리스트를 읽지 않습니다. [조건부 조회](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+
 ### 2026-12-08
+- Codex — AI 대화에 메시지 ID 기준 페이지 조회를 추가해 최근 40개부터 읽습니다. [AI 메시지 페이지](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
+- Codex — 인기 검색어와 오타 교정 후보를 공개 글 존재 확인 SQL로 판정해 게시글 조인·정렬·응답 매핑을 줄였습니다. [후보 확인](wiki/topics/community-operations.md#인기-검색어-후보의-공개-글-확인)
+- Codex — 내 집 정보의 대출 설정 조회를 2회에서 1회로 줄이고, 저장에서도 변경 전·후 설정을 재사용합니다. H2 55건과 프론트 26건 통과. [대출 조회와 정산](wiki/topics/home-info.md#대출-설정-조회와-정산)
+- Codex — 공지 목록 SQL에서 본문 컬럼을 제외했습니다. 공지 통합 테스트 7건과 프론트 팝업 테스트 3건 통과. [공지 조회](wiki/topics/community-operations.md#공지-응답-dto)
+- Codex — 저장된 AI 메시지 카드에 종류별 응답 DTO를 적용하고 이전 지출 요약과 고지서 링크의 필드를 보존했습니다. H2 46건 통과. [저장된 카드 응답](wiki/topics/service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
+- Codex — 인기 검색어 기록 요청과 목록 응답에 DTO를 적용하고 JSON 입력 호환성과 `204`·`400` 응답을 보존했습니다. [인기 검색어 DTO](wiki/topics/community-operations.md#인기-검색어-요청응답-dto)
 - Codex — 수입 문서 공급자 503에 제한된 1회 재시도와 AI_UNAVAILABLE 안내를 추가하고 최종 실패 시 ZIP 사용량을 반환합니다. H2 25건 통과. [503 대응](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
 - Codex — 수입 문서의 upstream_request를 시간 초과·DNS·TLS·연결·응답 변환별로 구분하고 예외 클래스만 기록하도록 보완했습니다. 실제 합성 문서 호출에서는 공급자 503을 확인했습니다. [진단 범위](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
 - Codex — 월급 미반영 상태의 거래와 삭제 이력을 한 SQL 문으로 판정합니다. [월급 미반영 조회](wiki/topics/fixed-expenses.md#미반영-안내의-추가-조회-줄이기)
@@ -234,7 +248,14 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-09
+- Codex — `V18__salary_auto_registration_mode.sql`로 회원의 월급 자동 등록 선택을 보관합니다. [V18](wiki/topics/database.md#월급-자동-등록-선택-v18)
+- Codex — 합성 검색 실험 자료에 Nori 인덱스 유실 후 MySQL 전체 재구축과 다음 동기화 검증을 추가했습니다. [검색 인덱스 재구축](wiki/topics/community-operations.md#인덱스-유실-뒤-mysql-전체-재구축)
+- Codex — 기존 메모를 활성 상태로 보존하고 휴지통 이동 시각과 정리용 인덱스를 추가했습니다. (DB `V17__memo_trash.sql`) [V17](wiki/topics/database.md#메모-휴지통-v17)
+- Codex — 기존 메모를 보존하면서 회원별 메모 목록 버전 테이블을 추가하고 스키마 감사 자료를 갱신했습니다. (DB `V16__memo_list_versions.sql`) [V16](wiki/topics/database.md#메모-목록-버전-v16)
+
 ### 2026-12-08
+- Codex — AI 메시지 페이지 조회에 대화 ID와 메시지 ID의 복합 인덱스를 추가했습니다. (DB `V15__ai_message_history_index.sql`) [V15](wiki/topics/database.md#ai-메시지-조회-인덱스-v15)
 - Codex — 수입 등록 경로 컬럼을 추가하고 로컬 `zip_test` 전체 백업 후 적용·기존 수입 보존을 확인했습니다. (DB: `V14__income_registration_source.sql`) [V14 적용](wiki/topics/database.md#수입-등록-경로-v14)
 
 ### 2026-12-06
@@ -345,7 +366,24 @@
 
 `frontend/` — React 앱
 
+### 2026-12-09
+- Codex — 가계부 수입 설정·문서 가져오기의 중복 버튼을 정리하고 수정 중 실제 수령액 선택 직후 입력·문서 등록을 이용하며 모바일 입력을 보존하도록 변경했습니다. Node 20건·WebKit 8건 통과. [진입점과 선택 동작](wiki/topics/ledger-memos.md#가계부-안에서-수입-정보-열기)
+- Codex — 가입 설문·수입 정보의 월급 기록 방식 선택과 입력·안내를 통일하고 마감된 월급의 수정을 제한했습니다. Node 26건·WebKit 14건 통과. [설정과 당월 수정](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+- Codex — 일정 재조회에서 응답 본문이 생략되면 현재 세션의 서버 목록을 재사용하고 저장 대기 중인 편집을 유지합니다. [일정 동기화](wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회)
+- Codex — 가계부와 내 정보의 수입 설정에 **매달 실제 수령액 기록**을 추가했습니다. 이 방식을 저장하면 수입 정보에서 직접 입력과 문서 등록을 열 수 있고, 고정 수입 화면에서도 급여명세서를 바로 가져올 수 있습니다. [월급 기록 방식](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+- Codex — 메모 목록 제목 옆 세 줄 메뉴에 메모·폴더 생성, 임시 메모와 휴지통, 폴더 관리와 선택 삭제를 모았습니다. [메모 메뉴와 휴지통](wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)
+- Codex — 가계부와 AI에서 사진 고지서를 등록하면 저장 월의 고정 지출과 신고서 고지서 선택 목록만 갱신합니다. [월별 캐시 갱신](wiki/topics/fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)
+- Codex — 메모 목록 제목 아래에 새 메모와 새 폴더를 같은 크기의 버튼으로 한 영역에 배치했습니다. [메모 목록에서 새 폴더 만들기](wiki/topics/ledger-memos.md#메모-목록에서-새-폴더-만들기)
+- Codex — 메모 목록의 새 메모 옆에 새 폴더 버튼을 추가하고, 폴더를 만들면 해당 폴더를 엽니다. WebKit 화면 검증 2건 통과. [메모 목록에서 새 폴더 만들기](wiki/topics/ledger-memos.md#메모-목록에서-새-폴더-만들기)
+- Codex — 홈의 이번 주 일정 카드에서 월요일~일요일 주간 달력과 이번 주 할 일 목록을 바로 엽니다. WebKit 화면 검증 2건 통과. [홈에서 이번 주 일정 열기](wiki/topics/calendar-notifications.md#홈에서-이번-주-일정-열기)
+
 ### 2026-12-08
+- Codex — 홈과 AI 화면에 최근 메시지 페이지만 불러오고, AI 화면에서 읽던 위치를 유지하며 이전 페이지를 열 수 있게 했습니다. [대화 메시지 나눠 읽기](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
+- Codex — AI 수기 신고서 브라우저 테스트의 대화 모의 응답을 메시지 페이지 API에 맞췄습니다. [대화 페이지 계약](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
+- Codex — 모바일 홈 메모를 알림처럼 모달 안에서 세로로 스크롤해 모두 볼 수 있게 했습니다. WebKit 화면 검증 3건 통과. [모바일 홈 메모 목록](wiki/topics/ledger-memos.md#모바일-홈-메모-목록)
+- Codex — 가계부 수입 설정을 현재 페이지의 모달로 열고 닫은 뒤 조회 월·입력값을 유지합니다. 프론트 17건·WebKit 2건과 빌드·린트 통과. [수입 정보 모달](wiki/topics/ledger-memos.md#가계부-안에서-수입-정보-열기)
+- Codex — AI 카드 응답 타입을 OpenAPI와 맞추고, 등록 월이 없는 이전 고지서는 고정 지출 이동을 제공합니다. AI 테스트 38건 통과. [카드 복원](wiki/topics/service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
+- Codex — 인기 검색어 기록 본문과 목록 응답의 타입을 OpenAPI와 맞췄습니다. [인기 검색어 DTO](wiki/topics/community-operations.md#인기-검색어-요청응답-dto)
 - Codex — 메모 자동 저장과 기존 메모의 초안 확정·복구에서 편집한 필드만 전송합니다. [메모 자동 저장](wiki/topics/ledger-memos.md#메모-자동-저장의-변경-필드)
 - Codex — 이전 달 월급 미반영 안내의 주기 조회를 1분에서 5분으로 조정하고 탭 복귀 시 갱신합니다. [월급 미반영 안내](wiki/topics/fixed-expenses.md#미반영-안내의-추가-조회-줄이기)
 - Codex — 수기 신고서 저장 후 해당 회원·세션·월의 고정 지출과 신고서 고지서 목록만 갱신합니다. [수기 신고서 저장 후 갱신](wiki/topics/ledger-memos.md#저장-후-해당-월만-갱신)

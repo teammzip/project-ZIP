@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
+import { invalidateMonthlyBillLists } from '@/features/life/ledgerQueries'
 import { getErrorMessage } from '@/lib/apiClient'
 import common from '@/styles/common.module.css'
 import { BILL_NAMES, readBillPhoto, registerBillPhoto, type BillKind, type RegisteredBill } from './api'
@@ -46,18 +47,23 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
 
   const register = async () => {
     if (!preview || !review.kind || !review.amount || busy || !canImport) return
-    const session = useAuthStore.getState().sessionKey
+    const { user, sessionKey } = useAuthStore.getState()
+    if (!user || !sessionKey) return
+    const current = () => {
+      const auth = useAuthStore.getState()
+      return auth.user?.id === user.id && auth.sessionKey === sessionKey
+    }
     setBusy(true)
     setError('')
     try {
       const result = await registerBillPhoto(preview.draftId, { ...review, kind: review.kind, amount: Number(review.amount) })
-      if (useAuthStore.getState().sessionKey !== session) return
+      if (!current()) return
       setRegisteredBill(result)
       close()
+      void invalidateMonthlyBillLists(client, user.id, sessionKey, result.month)
       onRegistered(result.month)
-      void client.invalidateQueries({ queryKey: ['monthly-bills'] })
     } catch (cause) {
-      if (useAuthStore.getState().sessionKey !== session) return
+      if (!current()) return
       if (isAxiosError(cause) && (cause.response?.status === 404 || cause.response?.status === 410)) {
         setPreview(null)
         setError('인식 결과를 다시 불러와야 해요. 선택한 사진으로 고지서 읽기를 다시 눌러 주세요.')

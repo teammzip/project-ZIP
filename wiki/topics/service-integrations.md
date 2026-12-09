@@ -12,7 +12,7 @@
 | 지도·날씨·GPS | [카카오 장소 식별자](map-place-ids.md) · [홈 날씨 위치](#홈-날씨-위치) |
 | 약관·소개 화면 | 개인정보 처리방침 5번에 외부로 전송하는 서비스와 처리 위치를 안내합니다. 대상은 Gemini API(미국), OCR.space(프랑스·독일·핀란드), 카카오 로컬(대한민국), OpenStreetMap 지도·Nominatim(영국), Open-Meteo(스위스), Gmail 메일 발송(미국)입니다. 소개 화면에는 서버 저장과 외부 서비스 출처를 안내합니다. 2026-11-28 쓰레기 배출일 알림을 없애면서 배출 요일을 일정 화면의 배출표로 확인한다는 문구를 적용했습니다. 출시 전 클라우드 업체와 데이터 보관 국가 확정, 운영 메일 발송 업체 확정은 남은 작업입니다. 처리방침 1번의 수집 항목에는 동네 인증 때 쓰는 현재 위치가 아직 없습니다. [개인정보 처리방침](../../frontend/src/features/legal/content.ts) · [소개 화면 문구](../../frontend/src/features/brand/content.ts) · [Gemini 약관 마이그레이션](../../db/migrations/20261122_06_terms_privacy_ai.sql) · [외부 전송 약관 마이그레이션](../../db/migrations/20261127_01_terms_privacy_transfers.sql) · [OCR.space 안내 마이그레이션](../../db/flyway/V8__ocr_space_privacy.sql) |
 
-2026-11-28부터 AI 화면 왼쪽에 GPT·Claude처럼 **대화 목록**이 있습니다. 목록은 홈 AI 창 대화까지 함께 보여 주고(`GET /api/ai/conversations`), 오늘·어제·지난 7일·지난 30일·이전으로 묶습니다. 대화를 누르면 말풍선을 불러와(`GET /api/ai/conversations/{id}/messages`) 같은 대화방에 이어서 묻습니다. 답을 받을 때마다 목록을 새로 받아 제목과 순서를 맞춥니다. **새 대화**는 빈 채팅으로 돌아갑니다. 대화마다 지우기 아이콘을 누르면 그 자리에서 "지울까요?"를 확인하고 한 건만 지웁니다(`DELETE /api/ai/conversations/{id}`). 모두 지우기는 내 정보의 데이터 초기화가 맡습니다. 지운 대화가 지금 열린 대화면 새 대화로 바꾸고, 홈 AI 창에 열려 있던 대화면 그 창도 비웁니다. 다른 기기에서 먼저 지워 404가 오면 목록에서만 뺍니다. PC는 목록을 접을 수 있고(이 브라우저에 기억), 모바일은 위쪽 버튼으로 서랍처럼 엽니다. 처음에는 내 정보 › AI 대화 기록 창에 두었다가 같은 날 AI 화면으로 옮겼습니다. 가짜 API 모드는 목록을 저장하지 않습니다. [대화 목록](../../frontend/src/features/ai/components/ConversationSidebar.tsx) · [AI 화면 틀](../../frontend/src/features/ai/components/AiAssistant.tsx) · [날짜 묶음](../../frontend/src/features/ai/conversationGroups.ts) · [검증](../../frontend/tests/ai-conversation-history.test.mjs)
+2026-11-28부터 AI 화면 왼쪽에 **대화 목록**이 있습니다. 목록은 홈 AI 창 대화까지 함께 보여 주고(`GET /api/ai/conversations`), 오늘·어제·지난 7일·지난 30일·이전으로 묶습니다. 대화를 누르면 [메시지 페이지](#대화-메시지-나눠-읽기)를 불러와 같은 대화방에 이어서 묻습니다. 답을 받을 때마다 목록을 새로 받아 제목과 순서를 맞춥니다. **새 대화**는 빈 채팅으로 돌아갑니다. 대화마다 지우기 아이콘을 누르면 그 자리에서 "지울까요?"를 확인하고 한 건만 지웁니다(`DELETE /api/ai/conversations/{id}`). 모두 지우기는 내 정보의 데이터 초기화가 맡습니다. 지운 대화가 지금 열린 대화면 새 대화로 바꾸고, 홈 AI 창에 열려 있던 대화면 그 창도 비웁니다. 다른 기기에서 먼저 지워 대화 열기에 404가 오면 목록에서 뺍니다. PC는 목록을 접을 수 있고(이 브라우저에 기억), 모바일은 위쪽 버튼으로 서랍처럼 엽니다. 처음에는 내 정보 › AI 대화 기록 창에 두었다가 같은 날 AI 화면으로 옮겼습니다. 가짜 API 모드는 목록을 저장하지 않습니다. [대화 목록](../../frontend/src/features/ai/components/ConversationSidebar.tsx) · [AI 화면 틀](../../frontend/src/features/ai/components/AiAssistant.tsx) · [날짜 묶음](../../frontend/src/features/ai/conversationGroups.ts) · [검증](../../frontend/tests/ai-conversation-history.test.mjs)
 
 도움말·가계부 요약·근처 탐색은 앱의 전용 경로를 사용합니다. 수입 대비 지출 요약은 가계부 집계로 만들고, 근처 탐색은 지도 API를 사용합니다. 앱이 만든 응답은 대화에 기록할 수 있으며 Gemini 질문 횟수를 차감하지 않습니다. 일반 상담의 서버 요청은 Gemini를 사용하며 제공자 한도와 회원의 일일 질문 한도를 따로 처리합니다. [PR #124](https://github.com/teammzip/project-ZIP/pull/124) · [AI 화면 분기](../../frontend/src/features/ai/components/AiChat.tsx) · [대화 저장과 한도](../../backend/src/main/java/com/zip/backend/ai/AiService.java)
 
@@ -21,6 +21,14 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 서버 모드에서 일반 상담이 서버에 닿지 못하면 화면은 데모 답변으로 바꾸지 않고 연결 실패 안내를 보여 줍니다. 응답이 없거나, 처리하지 않은 오류이거나, 답이 비었거나, 대화방을 만들지 못한 경우가 여기에 해당합니다. 데모 답변은 모의 API 모드에서만 사용합니다. 홈 모달과 AI 화면이 같은 규칙을 따릅니다(2026-11-27). [AI 요청 처리](../../frontend/src/features/ai/api.ts) · [홈 AI 모달](../../frontend/src/features/ai/components/ChatModal.tsx) · [연결 실패 테스트](../../frontend/tests/ai-quota.test.mjs)
 
 서버 모드의 약관 화면은 공개 `GET /api/terms`에서 현재 문서를 읽습니다. 아직 응답을 받지 못했거나 서버 이용이 어려우면 화면에 포함된 문구를 표시합니다. [약관 조회](../../frontend/src/features/legal/api.ts) · [약관 API](../../backend/src/main/java/com/zip/backend/legal/TermsController.java)
+
+## 대화 메시지 나눠 읽기
+
+2026-12-08 로컬 작업부터 AI 화면과 홈 AI 창은 `GET /api/ai/conversations/{id}/messages/page`에서 최근 메시지 최대 40개를 읽습니다. AI 화면에서 **이전 메시지 불러오기**를 누르면 기준 ID보다 오래된 메시지를 40개씩 위에 붙이고, 읽던 말풍선의 화면 위치를 유지합니다. 실패하면 열린 기록을 보존하고 같은 페이지를 다시 요청할 수 있습니다. 새 대화를 열거나 다른 대화로 전환하면 이전 화면의 조회가 취소됩니다. 홈 AI 창에서는 최근 페이지를 보여 주며, 홈 대화의 이전 기록도 AI 목록에서 열 수 있습니다. [AI 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [AI 화면 전환](../../frontend/src/features/ai/components/AiAssistant.tsx) · [홈 AI 모달](../../frontend/src/features/ai/components/ChatModal.tsx) · [프론트 API](../../frontend/src/features/ai/api.ts)
+
+페이지는 기존 메시지 DTO와 저장된 카드를 오래된 순으로 반환합니다. 다음 페이지가 있으면 가장 작은 메시지 ID를 문자열 `nextBeforeId`로 보내며, 끝이면 `null`입니다. 다음 요청에는 해당 값을 `beforeId`로 보내므로 새 메시지가 저장돼도 이전 페이지 경계가 유지됩니다. 기존 전체 조회 API도 제공하며 Gemini가 참고하는 최근 메시지 최대 12개와 대화 저장 한도는 화면 조회와 별도입니다. [서버 서비스](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [조회 SQL](../../backend/src/main/java/com/zip/backend/ai/AiRepository.java) · [OpenAPI](../../backend/openapi.yaml) · [DB 인덱스](database.md#ai-메시지-조회-인덱스-v15)
+
+기존 대화에서 고지서 사진을 읽고 수기 신고서 메모를 여는 브라우저 테스트는 `/messages/page`의 `{messages, nextBeforeId}` 모의 응답으로 기존 대화 연결을 확인합니다. [수기 신고서 브라우저 테스트](../../frontend/e2e/document-import.spec.ts)
 
 ## 데이터 초기화와 AI 대화 삭제
 
@@ -38,7 +46,7 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 DTO 적용 전후에 H2의 AI 대화·월별 고정 지출 통합 테스트 31개를 실행해 통과했습니다. 대화 목록의 `null` 필드, 카드 없는 메시지의 키 생략, 지출 요약과 고지서 등록 링크의 카드 구조를 HTTP 응답으로 확인했습니다. [AI 대화 통합 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
-OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1239) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
+OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1342) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
 ## AI 대화 카드 저장 요청 DTO
 
@@ -46,7 +54,11 @@ OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`
 
 카드 생략이나 `card: null`은 카드 없이 질문과 답변을 저장합니다. 형식이 잘못됐거나 데이터 JSON 문자열이 4000자를 넘으면 `400`으로 두 메시지를 모두 거절합니다. 고지서 등록 성공의 `bill` 링크는 등록 결정에서만 생성합니다. 홈 대화와 AI 화면의 현재 카드 요청 형식을 유지합니다. [카드 데이터 타입](../../backend/src/main/java/com/zip/backend/ai/AiCardData.java) · [저장 트랜잭션](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [고지서 응답](#ai-대화-고지서-응답-dto)
 
-메시지를 읽을 때는 저장소의 카드 JSON을 그대로 반환합니다. 화면은 예전 지출 요약에 고정 지출 금액이 없으면 비율을 표시하지 않고, 월·합계·항목을 해석할 수 없으면 답변 텍스트를 보여 줍니다. 가계부 바로가기에 등록된 고지서 ID가 있을 때만 고지서 등록 결과로 복원합니다. [프론트 저장·복원](../../frontend/src/features/ai/api.ts) · [지출 요약 표시](../../frontend/src/features/ai/components/BudgetSummaryCard.tsx)
+### 저장된 AI 메시지의 카드 응답 DTO
+
+PR #209 이후 로컬 작업 트리의 구현에서는 대화 조회와 답변 저장 응답의 `card: { type, data }` 형식을 유지합니다. 저장된 지출 요약과 링크 데이터는 응답 타입으로 읽고, 기존 JSON과 필드·값이 달라지는 경우에는 저장한 값을 돌려줍니다. 카드가 없거나 저장된 카드 JSON을 읽을 수 없으면 메시지에서 카드를 생략합니다. 브라우저는 해석할 수 없는 카드가 있으면 답변 텍스트를 표시합니다. [카드 응답 읽기](../../backend/src/main/java/com/zip/backend/ai/AiStoredCard.java) · [프론트 응답 처리](../../frontend/src/features/ai/api.ts) · [API 계약](../../frontend/API.md#8-ai-)
+
+예전 지출 요약의 `fixed`·`rows`·`top` 생략과 명시적 `top: null`을 각각 보존합니다. 등록된 고지서 링크는 `bill.id`와 `bill.month`가 모두 있어야 월별 신고서로 연결됩니다. 등록 월이 없는 예전 고지서 링크는 고정 지출 목록을 엽니다. 등록 직후 응답과 재시도·대화 조회의 카드 값을 대조했습니다. [카드 응답 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [프론트 복원 테스트](../../frontend/tests/ai-conversation-history.test.mjs) · [OpenAPI 카드 응답](../../backend/openapi.yaml#L3264)
 
 ## AI 사진 대화
 
@@ -74,7 +86,11 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 2026-12-05 실제 MySQL 서버에서 AI 대화의 "가계부에 등록" · "등록 안 함"이 모두 500("서버에서 문제가 생겼어요")으로 끝나던 문제를 고쳤습니다. 등록 결정이 초안의 만료 시각을 `queryForList` 결과에서 `(Timestamp)`로 바꿨는데, MySQL 드라이버(Connector/J)는 `DATETIME`을 `LocalDateTime`으로 돌려줘서 형 변환 오류가 났습니다(H2 테스트는 `Timestamp`라 드러나지 않음). 이제 저장할 때와 같은 변환(`Timestamp`)으로 만료 시각만 다시 읽습니다. 등록은 [월별 고지서 등록 규칙](fixed-expenses.md#가계부에서-고지서-등록)을 따릅니다. MySQL 회귀 테스트는 만료 전 등록·취소와 만료 뒤 410을 확인합니다. [등록 결정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
-고지서가 등록된 뒤 사용자가 납부하거나 해지하는 동작은 [월별 고정 지출의 전용 요청](fixed-expenses.md#납부해지-요청-dto)으로 처리합니다.
+고지서 등록이 성공하면 [저장 월의 목록만 갱신](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)합니다. 사용자가 납부하거나 해지하는 동작은 [월별 고정 지출의 전용 요청](fixed-expenses.md#납부해지-요청-dto)으로 처리합니다.
+
+#### AI 고지서 등록·취소 요청 DTO
+
+2026-12-09 적용. `BillPhotoDecisionRequest`는 `{ "register": true }`를 등록, `{ "register": false }`를 취소로 읽습니다. 생략, `null`, 문자열·숫자처럼 JSON 불리언이 아닌 값은 `400`을 반환합니다. 추가 필드는 기존 호출 호환을 위해 무시합니다. 입력 검증이 통과해야 초안 처리 트랜잭션을 시작합니다. 유효하지 않은 입력은 가계부와 대화 기록을 바꾸지 않으며, 유효 시간 안에 같은 초안으로 올바른 결정을 보낼 수 있습니다. 이미 처리한 같은 결정은 저장된 답변을 돌려줍니다. [서버 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoDecisionRequest.java) · [검증과 결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [OpenAPI](../../backend/openapi.yaml#L1504) · [프론트 API 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
 ### 문서 처리 자동화 적용 검토
 
@@ -84,7 +100,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 ## 가계부 고지서와 수기 신고서 OCR
 
-수기 신고서를 수정하면 같은 메모 ID의 내용이 바뀌며 다음 메모 동기화에서 반영됩니다. 저장 직후 고지서 목록에 반영하는 범위는 [수기 신고서 저장 후 갱신](ledger-memos.md#저장-후-해당-월만-갱신)을 참고합니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
+수기 신고서를 수정하면 같은 메모 ID의 내용과 회원의 메모 목록 버전이 함께 바뀌어 다음 메모 동기화에 반영됩니다. 저장 직후 고지서 목록에 반영하는 범위는 [수기 신고서 저장 후 갱신](ledger-memos.md#저장-후-해당-월만-갱신)을 참고합니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
 서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. AI 수기 신고서는 OCR.space의 `POST /parse/image`에 1MB 이하 JPG·PNG 한 장과 `OCREngine=3`, `isTable=true`, `detectOrientation=true`를 보내 표 인식과 자동 회전을 요청하고 `ParsedResults[].ParsedText`를 읽습니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 사용자가 사진을 회전하면 해당 방향으로 전송합니다. API 키는 서버의 `OCR_SPACE_API_KEY`로 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. OCR.space 호출 제한과 실패, 빈 인식 결과, 초안 저장 실패는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요청·응답](https://ocr.space/ocrapi) · [표 인식 방식](https://ocr.space/tablerecognition)
 
@@ -99,6 +115,8 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 급여명세서 등 실제 수입 한 건의 PDF·JPG·PNG를 **수입 문서 읽기**를 눌렀을 때만 Google Gemini로 보냅니다. 한 파일의 서버 전송 한도는 2MB이며 큰 사진은 브라우저에서 줄입니다. Gemini는 분류와 실제 수령액·수령일을 반환합니다. 실제 수입이 없는 문서, 외화, 연간 합계나 여러 수령 건을 담은 문서는 거절하도록 요청합니다. AI 대화와 회원별 일일 한도를 공유하며 인식 또는 초안 저장 실패 시 차감을 되돌립니다. 원본과 문서 전문은 ZIP 저장소나 AI 대화 이력에 남기지 않습니다. 미리보기는 30분 유효하고 성공한 파일의 해시를 회원·수입 기록과 연결합니다. [이미 등록한 파일](fixed-expenses.md#고정-수입-문서-가져오기)은 Gemini 전송과 사용량 차감 전에 확인합니다. 지급 증빙은 민감정보를 가려 올리도록 안내하며, [V13](../../db/flyway/V13__income_document_imports.sql)과 [프론트 처리방침](../../frontend/src/features/legal/content.ts)에 외부 전송 항목을 반영했습니다. [인식 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
 
 [등록 결과 조회](fixed-expenses.md#고정-수입-문서-가져오기)는 저장된 수입 기록 ID로 DB의 거래 정보만 읽습니다. 파일 전송이나 Gemini 호출 없이 최신 금액·수령일·분류를 표시합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java)
+
+[매달 실제 수령액 기록](fixed-expenses.md#매달-실제-수령액-기록)에서는 가계부 고정 수입 화면에서 가져오기와 확인을 진행합니다. 확인한 수령 월을 보여 주며 다른 달의 자동 등록을 시작하지 않습니다.
 
 ### 수입 문서 삭제 후 재등록 오류
 

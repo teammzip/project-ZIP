@@ -5,7 +5,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,11 +29,12 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Sql("/auth-fixture.sql")
+@Sql({"/auth-fixture.sql", "/ledger-fixture.sql"})
 class MemoIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
+    @Autowired Clock clock;
     String me, other;
 
     @BeforeEach void seed() throws Exception {
@@ -63,6 +68,43 @@ class MemoIntegrationTests {
         return get("/api/memos").header(HttpHeaders.IF_NONE_MATCH, tag);
     }
 
+    @Test void trashPreservesEditsAndFolderAndOnlyTheOwnerCanRestoreOrPurge() throws Exception {
+        String folder = JsonPath.read(call(me, post("/api/memo-folders"), "{\"name\":\"생활\"}")
+            .andReturn().getResponse().getContentAsString(), "$.id");
+        String id = create(me, "{\"title\":\"가져올 메모\",\"folderId\":\"" + folder + "\"}");
+        call(me, put("/api/me/home-memos"), "{\"ids\":[\"" + id + "\"]}").andExpect(status().isOk());
+        String active = tag(call(me, get("/api/memos"), null));
+        call(me, delete("/api/memos/trash/{id}", id), null).andExpect(status().isNotFound());
+        call(other, patch("/api/memos/{id}", id), "{\"trashed\":true}").andExpect(status().isNotFound());
+        call(me, patch("/api/memos/{id}", id), "{\"body\":\"최신 입력\",\"trashed\":true}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.trashedAt").isString());
+        call(me, ifUnchanged(active), null).andExpect(status().isOk()).andExpect(content().json("[]"));
+        call(me, get("/api/me/home-memos"), null).andExpect(jsonPath("$.ids").isEmpty());
+        String trash = tag(call(me, get("/api/memos").param("includeTrash", "true"), null)
+            .andExpect(jsonPath("$[0].body").value("최신 입력")));
+        call(me, ifUnchanged(trash).param("includeTrash", "true"), null).andExpect(status().isNotModified());
+        call(other, get("/api/memos").param("includeTrash", "true"), null).andExpect(content().json("[]"));
+        call(other, patch("/api/memos/{id}", id), "{\"trashed\":false}").andExpect(status().isNotFound());
+        call(other, delete("/api/memos/trash/{id}", id), null).andExpect(status().isNotFound());
+        call(me, patch("/api/memos/{id}", id), "{\"body\":\"늦은 편집\"}").andExpect(status().isNotFound());
+        call(me, patch("/api/memos/{id}", id), "{\"trashed\":false}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.folderId").value(folder)).andExpect(jsonPath("$.body").value("최신 입력"))
+            .andExpect(jsonPath("$.trashedAt").doesNotExist());
+        call(me, get("/api/me/home-memos"), null).andExpect(jsonPath("$.ids[0]").value(id));
+        call(me, patch("/api/memos/{id}", id), "{\"trashed\":true}").andExpect(status().isOk());
+        call(me, delete("/api/memos/trash/{id}", id), null).andExpect(status().isNoContent());
+        call(me, patch("/api/memos/{id}", id), "{\"trashed\":false}").andExpect(status().isNotFound());
+    }
+
+    @Test void expiredTrashIsHiddenAndCannotBeRestoredEvenBeforeCleanup() throws Exception {
+        String id = create(me, "{\"title\":\"만료 검증\"}");
+        call(me, patch("/api/memos/{id}", id), "{\"trashed\":true}").andExpect(status().isOk());
+        String before = tag(call(me, get("/api/memos").param("includeTrash", "true"), null).andExpect(jsonPath("$[0].id").value(id)));
+        jdbc.update("UPDATE memos SET trashed_at = ? WHERE id = ?", Timestamp.from(clock.instant().minus(Duration.ofDays(30))), id);
+        call(me, ifUnchanged(before).param("includeTrash", "true"), null).andExpect(status().isOk()).andExpect(content().json("[]"));
+        call(me, patch("/api/memos/{id}", id), "{\"trashed\":false}").andExpect(status().isNotFound());
+    }
+
     @Test void unchangedListReturnsNoBodyButLegacyClientsStillReceiveMemos() throws Exception {
         var body = "메모".repeat(2_000);
         create(me, "{\"body\":\"" + body + "\",\"checklist\":true,\"items\":[{\"text\":\"확인\",\"done\":false}]}");
@@ -74,7 +116,7 @@ class MemoIntegrationTests {
         call(null, ifUnchanged(tag), null).andExpect(status().isUnauthorized());
     }
 
-    @Test void contentTagTracksSameSecondEditsFolderDeletionAndAnotherMembersAccess() throws Exception {
+    @Test void listTagTracksSameSecondEditsFolderDeletionAndAnotherMembersAccess() throws Exception {
         String folder = JsonPath.read(call(me, post("/api/memo-folders"), "{\"name\":\"생활\"}")
             .andReturn().getResponse().getContentAsString(), "$.id");
         String id = create(me, "{\"body\":\"처음\",\"folderId\":\"" + folder + "\"}");
@@ -93,6 +135,52 @@ class MemoIntegrationTests {
         String empty = tag(call(me, ifUnchanged(moved), null).andExpect(content().json("[]")));
         call(other, ifUnchanged(empty), null).andExpect(status().isOk()).andExpect(content().json("[]"));
         call(me, ifUnchanged(empty), null).andExpect(status().isNotModified());
+    }
+
+    @Test void listTagUsesNormalizedSearchAndIgnoresOtherMembersAndSeparateSettings() throws Exception {
+        String id = create(me, "{\"body\":\"장보기\"}");
+        String all = tag(call(me, get("/api/memos"), null));
+        String search = tag(call(me, ifUnchanged(all).param("q", "장보기"), null).andExpect(jsonPath("$[0].id").value(id)));
+        call(me, ifUnchanged(search).param("q", "  장보기  "), null).andExpect(status().isNotModified());
+        call(me, ifUnchanged(search).param("q", "장".repeat(41)), null).andExpect(status().isBadRequest());
+        call(me, ifUnchanged(all).param("q", "  "), null).andExpect(status().isNotModified());
+
+        create(other, "{\"body\":\"장보기\"}");
+        call(me, post("/api/memo-folders"), "{\"name\":\"생활\"}").andExpect(status().isCreated());
+        call(me, put("/api/me/home-memos"), "{\"ids\":[\"" + id + "\"]}").andExpect(status().isOk());
+        call(me, ifUnchanged(search).param("q", "장보기"), null).andExpect(status().isNotModified());
+        call(me, ifUnchanged(all), null).andExpect(status().isNotModified());
+    }
+
+    @Test void draftAndLinkedLedgerChangesInvalidateTheList() throws Exception {
+        String key = "0123456789abcdef0123456789abcdef";
+        String input = """
+            {"kind":"spend","label":"기타 지출 · 식비","key":"%s"}
+            """.formatted(key);
+        String empty = tag(call(me, get("/api/memos"), null));
+        var prepared = call(me, post("/api/memos/ledger-draft"), input).andExpect(status().isOk());
+        String id = JsonPath.read(prepared.andReturn().getResponse().getContentAsString(), "$.id");
+        String draft = tag(call(me, ifUnchanged(empty), null).andExpect(jsonPath("$[0].draft").value(true)));
+        call(me, post("/api/memos/ledger-draft"), input).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        call(me, ifUnchanged(draft), null).andExpect(status().isNotModified());
+
+        call(me, patch("/api/memos/{id}", id), "{\"complete\":true,\"body\":\"초안 내용\"}").andExpect(status().isOk());
+        String complete = tag(call(me, ifUnchanged(draft), null).andExpect(jsonPath("$[0].draft").value(false)));
+        call(me, delete("/api/memos/ledger-draft/{key}", key), null).andExpect(status().isNoContent());
+        String removed = tag(call(me, ifUnchanged(complete), null).andExpect(content().json("[]")));
+        call(me, delete("/api/memos/ledger-draft/{key}", key), null).andExpect(status().isNoContent());
+        call(me, ifUnchanged(removed), null).andExpect(status().isNotModified());
+
+        String date = LocalDate.now(ZoneOffset.UTC).toString();
+        call(me, post("/api/ledger/spend").param("timeZone", "UTC"), """
+            {"amount":1000,"date":"%s","cat":"식비","memo":"연결 메모"}
+            """.formatted(date)).andExpect(status().isCreated());
+        String linked = tag(call(me, ifUnchanged(removed), null).andExpect(jsonPath("$[0].body").value("연결 메모")));
+        Long expense = jdbc.queryForObject("SELECT id FROM expenses WHERE user_id = 1", Long.class);
+        call(me, put("/api/ledger/spend/{id}", expense).param("timeZone", "UTC"), """
+            {"amount":2000,"date":"%s","cat":"식비","memo":"연결 메모 수정"}
+            """.formatted(date)).andExpect(status().isNoContent());
+        call(me, ifUnchanged(linked), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].body").value("연결 메모 수정"));
     }
 
     @Test void foldersPreserveMemosAndLedgerLinksAndEnforceOwnership() throws Exception {

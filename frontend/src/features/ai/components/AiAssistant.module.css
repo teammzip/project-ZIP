@@ -37,6 +37,10 @@
   display: none;
 }
 
+.pendingChat {
+  visibility: hidden;
+}
+
 .toolbar {
   display: flex;
   align-self: stretch;

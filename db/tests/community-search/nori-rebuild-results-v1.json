@@ -1,0 +1,168 @@
+{
+  "fixture": "nori-refinement-holdout-v1",
+  "fixtureSha256": "5a1dceac12e0cf4bcffe1cc8da8e35970053e16aa0de6e7a8118c8b452839c38",
+  "gitBase": "ac8bd9709f9f87ed9c6b9ed2cdc4ca8dc2fb055b",
+  "jarSha256": "5a42e0eedba69d93a7590dc6fa017b368787159f35de6f7a69e866d83017cf23",
+  "environment": {
+    "platform": "win32",
+    "logicalProcessors": 16,
+    "mysql": "9.6.0",
+    "tokenSize": 2,
+    "stopwordEnabled": true,
+    "mysqlBufferPoolMiB": 128,
+    "elasticsearch": "9.5.7",
+    "elasticHeapMiB": 512,
+    "noriPlugin": "9.5.7"
+  },
+  "runnerSha256": "f0aa24d0c324f8eab8e475f2753b608b2696f9525f855d1967544c658fd8de0f",
+  "adapterSha256": "9e897ed5b3f7d20b35a820704cdb80cd330d0d07cd8b145c5985a0d1c87f28b9",
+  "engineSettings": {
+    "like": "현재 MySQL 관련도순",
+    "nori": "기본 Nori, combined_fields AND, 제목^3, 본문",
+    "nori-refined": "같은 Nori, 문맥별 표현 확장 0.85, 기호·식별자 keyword 일치, 한글 한 음절 원문 보강"
+  },
+  "posts": 10160,
+  "quality": {},
+  "scope": {},
+  "latency": {},
+  "rows": [],
+  "violations": [],
+  "searchRequests": {
+    "warmup": 2,
+    "quality-before": 31,
+    "mysql-baseline": 3,
+    "before-loss": 6,
+    "while-missing": 91,
+    "index-missing": 1,
+    "scanning": 14,
+    "immediately-before-publish": 3,
+    "after-publish": 16,
+    "quality-after": 31
+  },
+  "rulesSha256": "ddfa674fcbee5494c840be9aa2446cd9b21cf9ab2c9198e7a33da60da9d55028",
+  "comparisonScopeSha256": "9c850f20fc1eb11121d2db0e0616e8ec6b9a550b9fa065b0192fc3ee227501c5",
+  "refinementAdapterSha256": "7f58e9ba9556dbbed5452d88af0015d9d408ebb4d1a9d0aea9bc38d0d7882fd1",
+  "experiment": "nori-rebuild-v1",
+  "workloadSha256": "a10ab81ef7eb009231ef1731598e5bb490d966dfda960d46c67df3c2e00f22c2",
+  "mixedRunnerSha256": "852f2089a7aa6a6ddba9d12f16484bb624c8c03c6fc1517f6709450fec63e771",
+  "durableInputs": {
+    "nori-index-document.cjs": "0b6b78fe7c55d080c320ca03159744aae29a61c005547f28ad489f9e3ceea49e",
+    "nori-index-outbox.sql": "91be4e840f7344fb8f60b74ebc90738c44fc4f713202c26a6db359c2fc330956",
+    "nori-index-worker.cjs": "109e7d0840b23255077023a1b98cb9716ed5fa981c91b5ecaa8a1f335ee3acdf",
+    "run-nori-rebuild.cjs": "e882263cedf0147b95dfad447ca9f66adabaf9a292ebcbf9a7ec02e298582515"
+  },
+  "rebuildWorkloadSha256": "cf0c1f7730ced50029dfc73b9405b7ca4d9fef78250c97cb1b26fe8f4790bec0",
+  "rebuild": {
+    "passed": true,
+    "writes": {
+      "before-loss": {
+        "created": 7,
+        "hidden": 1,
+        "deleted": 1
+      },
+      "index-missing": {
+        "created": 1
+      },
+      "scanning": {
+        "created": 1,
+        "edited": 2,
+        "hidden": 1,
+        "deleted": 1,
+        "moved": 1
+      },
+      "alias-publish": {
+        "created": 1
+      },
+      "after-publish": {
+        "created": 1
+      }
+    },
+    "fallback": {
+      "indexMissingHttpStatus": 404,
+      "reasons": {
+        "http-404": 109
+      },
+      "untilAliasConfirmationMs": 18602.17,
+      "periodicSearches": {
+        "count": 91,
+        "p50": 87.36,
+        "p95": 127.51,
+        "p99": 135.05
+      }
+    },
+    "scan": {
+      "batches": 40,
+      "rows": 10168,
+      "conflicts": 6,
+      "delayedOlderWritesRejected": 5,
+      "completedMs": 10742.86
+    },
+    "incompleteMysqlReadsRetried": 5,
+    "workers": [
+      {
+        "target": "/posts-comparison",
+        "acknowledged": 9911,
+        "conflicts": 0,
+        "failed": 0,
+        "retries": 0
+      },
+      {
+        "target": "/posts-comparison-rebuild",
+        "acknowledged": 8,
+        "conflicts": 0,
+        "failed": 0,
+        "retries": 0
+      },
+      {
+        "target": "/posts-comparison",
+        "acknowledged": 1,
+        "conflicts": 0,
+        "failed": 0,
+        "retries": 0
+      }
+    ],
+    "initialIndex": {
+      "refreshShards": {
+        "total": 1,
+        "successful": 1,
+        "failed": 0
+      },
+      "countShards": {
+        "total": 1,
+        "successful": 1,
+        "skipped": 0,
+        "failed": 0
+      },
+      "documents": 10160,
+      "acknowledged": 10160
+    },
+    "beforeLoss": {
+      "indexUuid": "yyQii8VNRNuuzxHQSyndvg",
+      "documents": 10167,
+      "pending": 0
+    },
+    "beforePublish": {
+      "total": 10169,
+      "visible": 10165,
+      "tombstones": 4,
+      "mismatches": 0
+    },
+    "quality": {
+      "fixedCases": 31,
+      "exactPagesRestored": 31
+    },
+    "visibility": {
+      "fallbackCases": 15,
+      "restoredCases": 16,
+      "privacyOrStaleViolations": 0
+    },
+    "afterPublish": {
+      "indexUuid": "SLwtg43YTRihEvtdjtMhEw",
+      "total": 10171,
+      "visible": 10167,
+      "tombstones": 4,
+      "mismatches": 0,
+      "pending": 0
+    }
+  }
+}

@@ -92,9 +92,10 @@ public class BillPhotoController {
             throw new ApiException(403,"공과금·생활비 카드에서만 고지서를 등록할 수 있어요.");
     }
 
-    public record Decision(boolean register) {}
     @PostMapping("/{draftId}/decision")
-    public BillPhotoResponse.Decision decide(@AuthenticationPrincipal Jwt jwt,@PathVariable long conversationId,@PathVariable String draftId,@RequestBody Decision decision) {
+    public BillPhotoResponse.Decision decide(@AuthenticationPrincipal Jwt jwt, @PathVariable long conversationId,
+        @PathVariable String draftId, @RequestBody BillPhotoDecisionRequest decision) {
+        boolean register = decision.validatedRegister();
         long user=Jwts.userId(jwt),session=Jwts.sessionId(jwt);
         return tx.execute(status -> {
             auth.lockUser(user);
@@ -103,12 +104,12 @@ public class BillPhotoController {
             var drafts=jdbc.queryForList("SELECT * FROM bill_photo_drafts WHERE id=? AND user_id=? AND conversation_id=? FOR UPDATE",draftId,user,conversationId);
             if(drafts.isEmpty()) throw new ApiException(404,"인식 결과를 찾을 수 없어요.");
             var draft=drafts.get(0);
-            String decidedState = decision.register() ? "REGISTERED" : "CANCELLED";
+            String decidedState = register ? "REGISTERED" : "CANCELLED";
             var inputJson = (ObjectNode) json.readTree((String) draft.get("input_json"));
             if (!"PENDING".equals(draft.get("state"))) {
                 long replyId = inputJson.path("decisionReplyId").asLong(0);
                 if (decidedState.equals(draft.get("state")) && replyId > 0) {
-                    return new BillPhotoResponse.Decision(decision.register(), ai.reply(user, conversationId, replyId));
+                    return new BillPhotoResponse.Decision(register, ai.reply(user, conversationId, replyId));
                 }
                 throw new ApiException(409, "이미 처리한 인식 결과예요.");
             }
@@ -117,18 +118,18 @@ public class BillPhotoController {
             var expiresAt=jdbc.queryForObject("SELECT expires_at FROM bill_photo_drafts WHERE id=?",java.sql.Timestamp.class,draftId);
             if(expiresAt==null || !expiresAt.toInstant().isAfter(clock.instant())) throw new ApiException(410,"인식 결과가 만료됐어요. 사진을 다시 올려 주세요.");
             BillResponse bill = null;
-            if(decision.register()) {
+            if(register) {
                 var input = new BillInput.PhotoRegistration(inputJson.path("name").asString(),
                     inputJson.path("tag").asString(), inputJson.path("amount").longValue(), inputJson.path("dueDate").asString());
                 bill=bills.registerPhoto(user,session,(String)draft.get("period_ym"),(String)draft.get("time_zone"),(String)draft.get("photo_hash"),(String)draft.get("document_hash"),input);
             }
             String answer=bill!=null?bill.month()+" 고지서를 가계부에 등록했어요.":"가계부에 등록하지 않았어요.";
-            var exchange=ai.record(user,conversationId,decision.register()?"가계부에 등록해 주세요.":"등록하지 않을게요.",answer,
+            var exchange=ai.record(user,conversationId,register?"가계부에 등록해 주세요.":"등록하지 않을게요.",answer,
                 bill==null?null:new AiCardData.RegisteredBillLink(bill));
             long replyId = Long.parseLong(exchange.reply().id());
             inputJson.put("decisionReplyId", replyId);
             jdbc.update("UPDATE bill_photo_drafts SET state=?, input_json=? WHERE id=?", decidedState, json.writeValueAsString(inputJson), draftId);
-            return new BillPhotoResponse.Decision(decision.register(), ai.reply(user, conversationId, replyId));
+            return new BillPhotoResponse.Decision(register, ai.reply(user, conversationId, replyId));
         });
     }
 
