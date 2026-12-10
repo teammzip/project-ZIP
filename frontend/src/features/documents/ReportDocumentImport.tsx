@@ -2,13 +2,9 @@ import axios from 'axios'
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Button, Card } from '@/components/ui'
+import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
-import { readMonthlyBills } from '@/features/life/billsApi'
-import { invalidateMonthlyBillLists, reportBillMemoKey, reportBillOptionsKey } from '@/features/life/ledgerQueries'
-import { selectedMonth } from '@/features/life/monthlyPeriod'
-import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
-import { useLocalMonth } from '@/features/life/useLocalMonth'
+import { invalidateMonthlyBillsMonth, reportBillMemoKey } from '@/features/life/ledgerQueries'
 import { getErrorMessage } from '@/lib/apiClient'
 import common from '@/styles/common.module.css'
 import { readBillReport, readReportPhoto, rotateReportPhoto, saveBillReport, type BillReportMemo } from './api'
@@ -17,44 +13,6 @@ import { readReportItems, reportItemText, type ReportItem } from './reportItems'
 import styles from './ReportDocumentImport.module.css'
 
 type ReviewItem = ReportItem & { checked: boolean }
-
-export function ReportDocumentImport({ initialMonth, initialBill }: { initialMonth: string | null; initialBill: string | null }) {
-  const owner = useAuthStore((state) => state.user?.id)
-  const session = useAuthStore((state) => state.sessionKey)
-  const { choice, resolving } = useBillingTimeZone()
-  const preferredZone = choice?.source === 'device' ? undefined : choice?.timeZone
-  const { currentMonth, timeZone } = useLocalMonth(preferredZone)
-  const [selected, setSelected] = useState(initialMonth)
-  const [billId, setBillId] = useState(initialBill ?? '')
-  const month = selectedMonth(selected, currentMonth)
-  const ready = !!owner && !!session && !resolving && (!preferredZone || timeZone === preferredZone)
-  const bills = useQuery({
-    queryKey: [...reportBillOptionsKey(owner, session), timeZone, month],
-    queryFn: ({ signal }) => readMonthlyBills(month, timeZone, signal),
-    enabled: ready, retry: false,
-  })
-  const choices = bills.data?.items.filter((bill) => bill.snapshot) ?? []
-  const selectedBill = choices.find((bill) => bill.id === billId)
-
-  return <Card title="수기 신고서">
-    <div className={common.form}>
-      <label>고지서 등록 월<input type="month" min="0001-01" max={currentMonth} value={month} onChange={(event) => {
-        if (!event.target.value) return
-        setSelected(event.target.value)
-        setBillId('')
-      }} /></label>
-      <label>등록된 고지서<select value={selectedBill ? billId : ''} disabled={!choices.length} onChange={(event) => setBillId(event.target.value)}>
-        <option value="">고지서를 선택해 주세요</option>
-        {choices.map((bill) => <option key={bill.id} value={bill.id}>{bill.name} · {bill.amount.toLocaleString('ko-KR')}원{bill.memoId ? ' · 메모 있음' : ''}</option>)}
-      </select></label>
-      {(!ready || bills.isPending) && <p role="status">등록된 고지서를 불러오는 중이에요.</p>}
-      {bills.isError && <p role="alert">{getErrorMessage(bills.error, '고지서를 불러오지 못했어요.')} <Button variant="line" onClick={() => void bills.refetch()}>다시 조회</Button></p>}
-      {ready && bills.isSuccess && !choices.length && <p>이 달에 등록된 고지서가 없어요. <Link className={common.link} to={`/my/budget/expense?month=${month}`}>고정 지출 열기</Link></p>}
-      {ready && bills.isSuccess && !!billId && !selectedBill && <p role="status">선택한 고지서가 이 달에 없어요.</p>}
-      {!!billId && <BillReportEditor key={`${month}:${billId}`} month={month} billId={billId} />}
-    </div>
-  </Card>
-}
 
 export function BillReportEditor({ month, billId }: { month: string; billId: string }) {
   const session = useAuthStore((state) => state.sessionKey)
@@ -143,7 +101,7 @@ function ReportFields({ billId, month, initial, onReload }: { billId: string; mo
       setPhoto(null)
       setTurnedPhoto(null)
       setSaved(true)
-      void invalidateMonthlyBillLists(client, user?.id, sessionKey, month)
+      void invalidateMonthlyBillsMonth(client, user?.id, sessionKey, month)
       window.dispatchEvent(new Event('zip-memos-refresh'))
     } catch (cause) {
       setStale(axios.isAxiosError(cause) && cause.response?.data?.code === 'REPORT_MEMO_CHANGED')
@@ -216,7 +174,7 @@ function ReportFields({ billId, month, initial, onReload }: { billId: string; mo
     </>}
     {error && <p role="alert" className={common.formError}>{error}</p>}
     {stale && <Button type="button" variant="line" onClick={onReload}>최신 메모 다시 열기</Button>}
-    {saved && <p role="status">고정 지출의 고지서 메모에 저장했어요. <Link className={common.link} to={`/my/budget/expense?month=${month}`}>고정 지출 확인</Link></p>}
+    {saved && <p role="status">고정 지출의 고지서 메모에 저장했어요.</p>}
     {base.memoId && <Link className={common.link} to={`/my/memo?id=${base.memoId}`}>연결된 메모 열기</Link>}
   </form>
 }

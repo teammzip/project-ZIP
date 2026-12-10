@@ -12,6 +12,8 @@ export type HousingSurvey = {
   userId?: string
   /** 1. 생년월일 'YYYY-MM-DD' */
   birth: string
+  birthCalendar?: 'solar' | 'lunar'
+  birthLeapMonth?: boolean
   /** 2. 간략한 주소 */
   address: string
   /** 주소 검색에서 선택한 행정구역의 중심 좌표. 기존 설문에는 없을 수 있음. */

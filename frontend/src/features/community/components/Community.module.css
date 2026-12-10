@@ -491,6 +491,23 @@
   font-size: 15px;
 }
 
+.hotHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hotHeading span,
+.sideStatus {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.hotHeading span {
+  flex: none;
+}
+
 .hot {
   list-style: none;
 }

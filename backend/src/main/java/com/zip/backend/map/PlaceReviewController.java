@@ -15,8 +15,18 @@ public class PlaceReviewController {
     public PlaceReviewController(PlaceReviewService reviews) { this.reviews = reviews; }
 
     @GetMapping("/api/places/reviews/mine")
-    public List<PlaceReviewRepository.MyReview> mine(@AuthenticationPrincipal Jwt jwt) {
+    public List<PlaceReviewResponse.Mine> mine(@AuthenticationPrincipal Jwt jwt) {
         return reviews.myReviews(userId(jwt));
+    }
+
+    @GetMapping("/api/places/reviews/mine/count")
+    public PlaceReviewResponse.MineCount mineCount(@AuthenticationPrincipal Jwt jwt) {
+        return reviews.myReviewCount(userId(jwt));
+    }
+
+    @GetMapping("/api/places/{id}/reviews/mine")
+    public PlaceReviewResponse.MineDetail mineDetail(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return reviews.myReview(userId(jwt), id);
     }
 
     @GetMapping("/api/places/{id}/reviews")

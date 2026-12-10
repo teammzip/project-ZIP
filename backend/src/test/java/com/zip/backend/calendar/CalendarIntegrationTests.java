@@ -36,6 +36,27 @@ class CalendarIntegrationTests {
     @Autowired PasswordEncoder passwords;
     String me, other;
 
+    @Test void lunarAnniversaryRoundTripsAndPartialEditsPreserveOriginal() throws Exception {
+        var response = call(me, post("/api/events"), """
+            {"title":"음력 생일","date":"2000-04-04","anniv":true,"yearly":true,
+             "calendarType":"lunar","originalDate":"2000-02-30","leapMonth":false,"calendarFallback":"lastDay"}
+            """).andExpect(status().isCreated()).andExpect(jsonPath("$.originalDate").value("2000-02-30"))
+            .andExpect(jsonPath("$.date").value("2000-04-04")).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(response, "$.id");
+        call(me, patch("/api/events/" + id), "{\"title\":\"수정한 생일\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.calendarType").value("lunar"))
+            .andExpect(jsonPath("$.originalDate").value("2000-02-30"));
+        call(me, get("/api/events").param("from", "2026-04-01").param("to", "2026-04-30"), null)
+            .andExpect(jsonPath("$[0].calendarFallback").value("lastDay"));
+        assertEquals(java.sql.Date.valueOf("2000-04-04"), jdbc.queryForObject("SELECT event_date FROM events WHERE id=?", java.sql.Date.class, id));
+        call(other, patch("/api/events/" + id), "{\"title\":\"다른 회원\"}").andExpect(status().isNotFound());
+        call(me, patch("/api/events/" + id), "{\"leapMonth\":true}").andExpect(status().isBadRequest());
+        call(me, patch("/api/events/" + id), "{\"anniv\":false,\"yearly\":false}").andExpect(status().isBadRequest());
+        call(me, patch("/api/events/" + id), "{\"calendarType\":\"solar\",\"leapMonth\":false,\"date\":\"2000-01-01\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.calendarType").doesNotExist());
+        assertEquals(null, jdbc.queryForObject("SELECT original_date FROM events WHERE id=?", String.class, id));
+    }
+
     @BeforeEach void seed() throws Exception {
         String hash = passwords.encode("abcd123!");
         jdbc.update("INSERT INTO users (id, login_id, password_hash, nickname) VALUES (1, 'mapo01', ?, '마포주민'), (2, 'yongsan1', ?, '용산주민')", hash, hash);

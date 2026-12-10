@@ -1,13 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useLocation } from 'react-router-dom'
 import { Button, Modal } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { BillDocumentImport } from '@/features/documents/BillDocumentImport'
+import { BillReportEditor } from '@/features/documents/ReportDocumentImport'
+import type { RegisteredBill } from '@/features/documents/api'
 import { LoanInterestCard } from '@/features/loan'
 import { getErrorMessage } from '@/lib/apiClient'
 import { won } from '@/lib/date'
 import common from '@/styles/common.module.css'
 import { monthlyBillsOptions } from '../ledgerQueries'
+import { billRowId } from '../billNavigation'
 import type { ServerBill } from '../billsApi'
 import { useLedgerMonth } from '../ledgerMonth'
 import { groupByDate } from '../ledgerSummary'
@@ -31,7 +35,15 @@ export function MonthlyFixedExpense() {
   const userId = useAuthStore((s) => s.user?.id)
   const sessionKey = useAuthStore((s) => s.sessionKey)
   const { month, currentMonth, timeZone, ready, choice, choose } = useLedgerMonth()
+  const { hash, search } = useLocation()
   const [contractEditor, setContractEditor] = useState<'closed' | 'editing' | 'saved'>('closed')
+  const [report, setReport] = useState<(RegisteredBill & { sessionKey: string }) | null>(null)
+  if (report && (report.month !== month || report.sessionKey !== sessionKey)) setReport(null)
+  const openReport = (bill: RegisteredBill, opener: HTMLButtonElement) => {
+    if (!sessionKey || bill.month !== month) return
+    opener.focus({ preventScroll: true })
+    setReport({ ...bill, sessionKey })
+  }
   // 모바일 기록 창: 메모를 쓰고 돌아왔으면 열린 채로
   const [sheet, setSheet] = useState(() => !!returnedMemoDraft(userId, 'bill'))
   const query = useQuery({
@@ -43,6 +55,18 @@ export function MonthlyFixedExpense() {
   const canRecord = !!data && !query.isError && !contractBlocked
   const items = [...(data?.housingItems ?? []), ...(data?.items ?? [])]
   const housingIds = new Set(data?.housingItems?.map((item) => item.id) ?? [])
+  const reportBillName = report && items.find((bill) => bill.id === report.id)?.name
+  const linkedBill = hash.startsWith('#bill-')
+  const targetBill = linkedBill && !query.isError && new URLSearchParams(search).get('month') === month
+    ? data?.items.find((bill) => bill.snapshot && hash === `#${encodeURIComponent(billRowId(bill.id))}`)
+    : undefined
+  const target = targetBill && billRowId(targetBill.id)
+  useEffect(() => {
+    if (!target) return
+    const row = document.getElementById(target)
+    row?.focus({ preventScroll: true })
+    row?.scrollIntoView({ block: 'center' })
+  }, [target])
   const total = items.reduce((sum, b) => sum + b.amount, 0)
   const paid = items.filter((b) => b.paid).reduce((sum, b) => sum + b.amount, 0)
   const palette = BREAKDOWN_COLORS
@@ -91,7 +115,7 @@ export function MonthlyFixedExpense() {
       form={<>
         <div className={common.stack}>
           {!!sessionKey && !!userId && <BillDocumentImport key={`${userId}:${sessionKey}`} month={month} currentMonth={currentMonth}
-            timeZone={timeZone} canImport={canRecord} onRegistered={choose} />}
+            timeZone={timeZone} canImport={canRecord} onRegistered={choose} onOpenReport={openReport} />}
           {canRecord && !!sessionKey && !!userId && <MonthlyBillEditor key={`${userId}:${sessionKey}:${timeZone}:${month}`}
             owner={userId} sessionKey={sessionKey} month={month} timeZone={timeZone} />}
           {!query.isError && contractBlocked && <p className={common.note}>현재 날짜와 조회 월이 모두 계약 기간 안이어야 직접 기록할 수 있어요.</p>}
@@ -100,16 +124,20 @@ export function MonthlyFixedExpense() {
       </>}
     >
       {data && <LedgerHistory title="고정 지출 내역" count={items.length}>
+        {linkedBill && !query.isError && !target && <p role="status" className={ledger.state}>연결된 고지서를 이 달에서 찾을 수 없어요.</p>}
         {items.length ? <ul className={ledger.days} aria-label="선택 월 고정 지출">
           {groupByDate(items, (bill) => bill.dueDate).map((day) => <LedgerDay key={day.date ?? 'none'} date={day.date} total={day.total} sign="−">
             {day.items.map((bill) => {
               const isMonthlyContractCost = bill.id.startsWith('rent:') || (data.contractKind === 'monthly' && bill.homeManaged)
-              return <LedgerItem key={bill.id} category={bill.tag} color={categories.find((category) => category.name === bill.tag)?.color}
+              const rowId = billRowId(bill.id)
+              return <LedgerItem key={bill.id} id={rowId} current={target === rowId} category={bill.tag} color={categories.find((category) => category.name === bill.tag)?.color}
                 title={bill.name} type={bill.monthlyOnly ? '월별 고지서' : '고정 지출'} amount={bill.amount} sign="−"
                 details={<>
                   <small>{bill.paid ? '납부 완료' : isMonthlyContractCost || bill.snapshot ? '미납' : '미납·예정'}{!bill.active ? ' · 해지' : ''} · 납부 기한: {bill.dueDate ?? '미등록'}</small>
                   {!isMonthlyContractCost && bill.paidAt && <small>납부: {formatLocalTime(bill.paidAt, data.timeZone)}</small>}
                   {bill.memoId && <a href={`/my/memo?id=${encodeURIComponent(bill.memoId)}`} className={common.link}>메모 열기{bill.memoTitle?.trim() ? ` · ${bill.memoTitle}` : ''}</a>}
+                  {bill.snapshot && !housingIds.has(bill.id) && <button type="button" className={styles.billReportAction} aria-haspopup="dialog"
+                    onClick={(event) => openReport({ id: bill.id, month }, event.currentTarget)}>{bill.memoId ? '수기 신고서 보기·수정' : '수기 신고서 등록'}</button>}
                   {/* 메뉴를 열지 않아도 보이게 줄 아래 작은 링크로 (월급 줄의 "수입 정보에서 수정"과 같은 모양) */}
                   {!(bill.homeManaged && bill.active) && (housingIds.has(bill.id) || bill.homeManaged) && <a href={HOME_INFO_PATH} className={common.link}>내 집 정보에서 수정</a>}
                 </>}>
@@ -122,6 +150,13 @@ export function MonthlyFixedExpense() {
         </ul> : <p className={ledger.state}>이 달에는 고정 지출 기록이 없어요.{canRecord && ' 첫 고정 지출을 기록해 보세요.'}</p>}
       </LedgerHistory>}
     </LedgerSplit>
+    <Modal open={!!report} onClose={() => setReport(null)} title="수기 신고서" className={styles.billReportDialog}>
+      {report && <>
+        <h3>수기 신고서</h3>
+        <p className={common.note}>{report.month}{reportBillName && ` · ${reportBillName}`}</p>
+        <BillReportEditor key={`${report.sessionKey}:${report.month}:${report.id}`} month={report.month} billId={report.id} />
+      </>}
+    </Modal>
     <Modal open={contractEditor === 'editing'} onClose={() => setContractEditor('closed')} title="계약 관리비 수정">
       <h3>계약 관리비 수정</h3>
       {contractEditor === 'editing' && <LifeInfoForm showHomeAddress={false} onSaved={() => setContractEditor('saved')} />}
@@ -139,7 +174,6 @@ function MonthlyBillMenu({ bill, owner, sessionKey, month, timeZone, housing, co
       <LedgerIcon name="more" size={18} />
     </summary>
     <div className={styles.fixedExpenseActionList}>
-      {bill.snapshot && !housing && <a href={`/ai?report=1&month=${month}&bill=${encodeURIComponent(bill.id)}`} className={common.link}>AI에서 수기 신고서 {bill.memoId ? '열기' : '등록'}</a>}
       <MonthlyBillActions bill={bill} owner={owner} sessionKey={sessionKey} month={month} timeZone={timeZone} housing={housing} menuOpen={open} />
       {bill.homeManaged && bill.active ? (
         <Button variant="line" onClick={onEditContract}>계약 관리비 수정</Button>

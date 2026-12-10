@@ -195,7 +195,7 @@ public class AuthService {
         JsonNode birth = null;
         // No personal-info row omits the field. A row with no date reports an explicit null.
         if (user.hasPersonalInfo()) {
-            birth = user.birth() == null ? NullNode.getInstance() : StringNode.valueOf(user.birth().toString());
+            birth = user.birth() == null ? NullNode.getInstance() : StringNode.valueOf("lunar".equals(user.birthCalendar()) ? user.birthOriginal() : user.birth().toString());
         }
         var region = user.regionId() == null ? null
             : new UserResponse.Region(user.regionId(), user.regionName(), user.regionFullName());
@@ -209,7 +209,7 @@ public class AuthService {
             user.nickname(), birth, user.address() == null ? "" : user.address(), user.provider().toLowerCase(Locale.ROOT),
             user.role(), user.status(), user.firstLogin(), agreedAt == null ? null : agreedAt.toString(), region,
             user.warnCount(), user.banCount(), warnings, verifiedAt == null ? null : verifiedAt.toString(),
-            profile.bio(), profile.avatarFileId(), profile.avatarUrl(), profile.avatarEmoji(), profile.avatarColor());
+            profile.bio(), profile.avatarFileId(), profile.avatarUrl(), profile.avatarEmoji(), profile.avatarColor(), "lunar".equals(user.birthCalendar()) ? "lunar" : null, "lunar".equals(user.birthCalendar()) ? user.birthLeapMonth() : null);
     }
 
     @Transactional

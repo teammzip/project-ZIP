@@ -185,3 +185,7 @@ node db/tests/generate-schema-audit.cjs                                   # sche
 node --test --test-reporter=spec db/tests/schema-assets.test.cjs          # 빠진 파일 · 새 DB 와 업그레이드 DB 구조 비교
 node db/tests/run-isolated-mysql.cjs                                      # 격리 MySQL 9.6 에서 전체 실행 검증
 ```
+
+## 생년월일·기념일 역법 V19
+
+[V19](../flyway/V19__birth_anniversary_calendars.sql)를 기존 DB 백업과 접속 대상 확인 후 Flyway로 적용하고, `flywayInfo`에서 성공을 확인한 다음 새 서버를 시작합니다. 기존 생년월일과 기념일은 양력으로 보존됩니다. 음력 데이터가 들어간 뒤에는 역법을 읽지 못하는 구버전 서버로 쓰지 않습니다. 필드·지원 범위·반복 대체 정책은 [기념일 역법 문서](../../wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)를 참고하세요.

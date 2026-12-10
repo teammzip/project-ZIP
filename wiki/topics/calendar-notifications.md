@@ -24,6 +24,25 @@
 - 2026-11-29 **다가오는 기념일 카드**: 누르면 그 기념일 날짜의 일정(`?date=`)이 열립니다(그전에는 기념일 '추가' 칸이 열림. 기념일이 없을 때만 추가 칸). 매년 기념일이 시작한 해보다 앞선 해의 날짜를 보여 주던 문제(예: 2028년에 시작하는 기념일의 2027년 D-day)를 고쳐 달력과 같게 했고, "외 N개"는 1년 치 대신 30일 안의 개수입니다. [기념일 계산](../../frontend/src/features/life/derive.ts) · [카드](../../frontend/src/features/life/components/HomeAnnivCard.tsx)
 
 
+### 기념일 음력·양력 지원 점검
+
+2026-12-10 사용자 요청으로 음력·양력 생년월일과 기념일을 구현했습니다. 같은 날 앞선 점검에서는 양력만 지원했으며 이 절의 현재 구현으로 대체합니다. 별도 기념일 탭을 직접 입력과 합치는 제안은 아직 구현하지 않았습니다.
+
+- 설문과 내 정보는 입력한 생년월일에 `birthCalendar`(solar/lunar), `birthLeapMonth`를 함께 저장합니다. API `birth`는 원본 날짜 문자열이며 음력 2월 30일도 실제 음력 날짜이면 허용합니다. DB `user_personal_info.birth_date`는 변환한 양력, `birth_original`은 음력 원본, `birth_calendar`와 `birth_leap_month`는 역법과 윤달입니다. 나이는 매년의 음력 기념일이 아니라 출생 당시 양력 날짜로 계산합니다. 생년월일 삭제 시 원본·윤달도 초기화합니다. [개인 정보 입력](../../frontend/src/features/profile/components/ProfilePersonalInfo.tsx) · [나이 계산](../../frontend/src/lib/age.ts) · [서버 저장](../../backend/src/main/java/com/zip/backend/settings/ProfileBirth.java)
+- 기념일 등록·수정에서 역법·윤달을 고르고 내 생년월일을 가져올 수 있습니다. `events.event_date`는 원본을 변환한 양력 날짜이며 `calendar_type`, `original_date`, `leap_month`, `calendar_fallback`을 보존합니다. 기존 데이터와 역법을 생략한 요청은 양력입니다. 일반 일정에 음력을 지정하면 서버가 거절합니다. [등록](../../frontend/src/features/life/components/RecordCard.tsx) · [수정·표시](../../frontend/src/features/life/components/CalendarBoard.tsx) · [서버 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
+- 사용자 대체 기준은 **음력 날짜가 없는 해에는 해당 음력 월 말일 또는 처음 등록한 양력 월일**입니다. `lastDay`(기본)는 작은 달의 없는 30일을 29일로, 없는 윤달은 같은 평달의 말일로 처리합니다. `solar`는 처음 등록한 원본을 변환한 양력 월일을 사용하며, 해당 음력 월 말일이 속한 양력 연도를 따릅니다(음력 연말의 다음 해 전환 보존). 해당 음력 날짜가 실제 있는 해에는 음력을 우선합니다. 평달/윤달 구분과 원본 연월일을 수정 시에도 유지하며 미래 반복 건 편집이 원본 시작 연도를 바꾸지 않도록 합니다.
+- 달력·홈 D-day·브라우저 모의 알림과 서버 알림은 동일한 [공유 변환표](../../shared/korean-lunar-years.json)를 사용합니다. 음력 12월이 양력 다음 해에 오는 경우도 포함합니다. 양력 2월 29일의 평년 2월 28일 정책은 유지합니다. [프론트 변환](../../frontend/src/lib/birthCalendar.ts) · [달력·D-day](../../frontend/src/features/life/derive.ts) · [서버 변환](../../backend/src/main/java/com/zip/backend/common/BirthCalendar.java) · [알림](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java)
+
+변환 자료는 MIT `korean-lunar-calendar@0.4.0`의 한국 음력 자료에서 [생성 스크립트](../../frontend/scripts/generate-lunar-calendar.mjs)로 만들며 [라이선스](../../shared/korean-lunar-calendar.LICENSE)를 함께 보존합니다. 재생성: frontend에서 `node scripts/generate-lunar-calendar.mjs`. 생성 패키지는 개발 의존성이고 앱 실행 시 외부 API 호출이나 개인정보 전송은 없습니다. 지원 범위는 **음력 1900-01-01 ~ 2050-11-18**이며 범위 밖은 입력을 거절하고 반복 날짜를 추측하지 않습니다. 이후 연도는 변환 자료 확장이 필요합니다. [라이브러리 출처](https://github.com/usingsky/korean_lunar_calendar_js) · [한국천문연구원 음양력 정보](https://www.data.go.kr/data/15012679/openapi.do)
+
+DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 필요합니다. 기존 V1을 바꾸지 않으며 스냅샷 [schema.sql](../../db/schema.sql)도 같은 필드·제약으로 갱신합니다. 기존 로컬·운영 DB에 자동 적용했다고 간주하지 않습니다. 검증 결과는 아래 작업 로그 및 [구현·검증 현황](project-status.md)을 따릅니다.
+
+후속 적용(2026-12-10): 사용자 요청으로 로컬 `zip_test`는 전체 백업 후 V19 적용과 데이터 보존·전체 구조 검증을 완료했습니다. [대상과 적용 결과](database.md#생년월일기념일-역법-마이그레이션). 아래 구현 검증 당시의 미적용 범위와 구분하며 운영 DB 적용·서버 재시작·실제 브라우저 연결 검증은 수행하지 않았습니다.
+
+검증(2026-12-10): 서버 H2 71건(개인 정보·설문·인증 응답·기념일·알림), 프론트 Node 353건, DB 스키마/마이그레이션 대조 8건, 격리 MySQL V19 저장·조회·제약 1건이 통과했습니다. 독립 WebKit은 최종 생일 등록·재조회·미래 반복 건 수정·모바일 넘침 2건과 앞선 주간 달력 회귀 2건을 통과했습니다. [서버 변환 검사](../../backend/src/test/java/com/zip/backend/calendar/BirthCalendarTests.java) · [API 검사](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [프론트 변환 대조](../../frontend/tests/birth-calendar.test.mjs) · [브라우저 검사](../../frontend/e2e/birth-calendar.spec.ts)
+
+공유 빌드 출력과 브라우저 포트가 다른 검증과 겹쳐 별도 빌드 폴더·포트로 최종 확인했습니다. 설문 후 개인 정보 재조회 검사에는 기존 housing_surveys 테이블을 만드는 H2 fixture를 포함했습니다. MySQL은 일회용 컨테이너의 합성 계정만 사용하고 종료 시 정리했으며, 브라우저는 모의 API·합성 계정을 사용했습니다. **사용자 로컬/운영 DB의 V19 적용과 실제 브라우저-로컬 서버 연결은 이번 검증 범위에 포함하지 않았습니다.**
+
 ### 홈에서 이번 주 일정 열기
 
 2026-12-09부터 홈의 **이번 주 일정** 카드를 누르면 `/my/calendar?mode=week`에서 **주간** 달력과 **이번 주 할 일** 목록을 함께 엽니다. 주간 달력은 홈 요약과 같은 월요일~일요일 기준을 쓰며, 연도가 바뀌는 주에는 양쪽 연도를 표시합니다. 일정 메뉴에서 직접 열거나 알림·기념일에서 날짜를 지정하면 월간으로 시작합니다. [홈 카드](../../frontend/src/features/life/components/HomeWidgets.tsx) · [주간 달력](../../frontend/src/features/life/components/CalendarBoard.tsx) · [주 범위 계산](../../frontend/src/features/life/derive.ts)
@@ -32,7 +51,7 @@
 
 ### 일정 응답 DTO
 
-2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L450) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2670) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
+2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L441) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2670) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
 
 응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`로 표시합니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L108)
 
@@ -61,6 +80,8 @@
 분류가 하나도 없으면 사전 조회를 마치고 별도 트랜잭션에서 회원 행을 잠급니다. 잠금 뒤 분류가 있는지 다시 읽어, 기다리는 동안 다른 요청이 준비했다면 그 데이터를 사용합니다. MySQL의 기본 `REPEATABLE READ`에서 잠금 전 스냅샷을 재사용하면 방금 커밋된 값이 보이지 않을 수 있어 두 트랜잭션을 분리합니다. 최초 조회에는 사전 확인이 한 번 추가됩니다. 일정·분류·프리셋 등록은 같은 회원 잠금 아래 기존 개수 제한과 중복 처리 규칙을 적용합니다. [초기화 코드](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [MySQL 동시 조회 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 ## 알림 생성과 읽음 상태
+
+2026-12-10 공용 API 문서를 대조했습니다. [관리자 게시글 상세](community-operations.md#관리자-게시글-목록상세-응답-dto)는 열 때 본문과 댓글을 읽으며, 운영자 댓글 등록과 글·댓글 삭제에서 기존 알림 생성 경로를 사용합니다.
 
 ### 알림 받기 저장
 

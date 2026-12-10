@@ -49,16 +49,68 @@ class PlaceReviewIntegrationTests {
 
     @Test void myReviewsCombinesPlaceKindsAndExcludesOtherUsers() throws Exception {
         String one = login("tester01"), two = login("tester02");
+        call(get("/api/places/reviews/mine/count"), one, null).andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0));
         call(post("/api/places/10/reviews"), one, "{\"rating\":3,\"body\":\"내 장소 후기\"}").andExpect(status().isNoContent());
         call(post("/api/places/kakao:777/reviews"), one, "{\"rating\":5,\"name\":\"카페\"}").andExpect(status().isNoContent());
         call(post("/api/places/kakao:888/reviews"), two, "{\"rating\":1,\"name\":\"다른 장소\"}").andExpect(status().isNoContent());
+        jdbc.update("UPDATE place_reviews SET created_at = '2026-12-09 00:00:00' WHERE user_id = 1");
+        jdbc.update("UPDATE kakao_place_reviews SET created_at = '2026-12-10 00:00:00' WHERE user_id = 1");
         call(get("/api/places/reviews/mine"), one, null).andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(2))
-            .andExpect(jsonPath("$[?(@.placeId == 'kakao:777')].placeName").value(org.hamcrest.Matchers.contains("카페")))
-            .andExpect(jsonPath("$[?(@.placeId == '10')].body").value(org.hamcrest.Matchers.contains("내 장소 후기")));
+            .andExpect(jsonPath("$[0].placeId").value("kakao:777"))
+            .andExpect(jsonPath("$[0].placeName").value("카페"))
+            .andExpect(jsonPath("$[0].body").value(""))
+            .andExpect(jsonPath("$[0].rating").value(5))
+            .andExpect(jsonPath("$[0].id").isString())
+            .andExpect(jsonPath("$[0].createdAt").isString())
+            .andExpect(jsonPath("$[0].photos").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$[1].placeId").value("10"))
+            .andExpect(jsonPath("$[1].body").value("내 장소 후기"));
+        call(get("/api/places/reviews/mine/count"), one, null).andExpect(status().isOk()).andExpect(jsonPath("$.count").value(2));
+        call(get("/api/places/reviews/mine/count"), two, null).andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
         call(delete("/api/places/10/reviews/mine"), one, null).andExpect(status().isNoContent());
         call(get("/api/places/reviews/mine"), one, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        call(get("/api/places/reviews/mine/count"), one, null).andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
         mvc.perform(get("/api/places/reviews/mine")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/places/reviews/mine/count")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void myReviewDetailUsesTheOwnerAndThePlaceKindForPhotos() throws Exception {
+        String one = login("tester01"), two = login("tester02");
+        long reviewId = 9007199254740993L;
+        long dbPhoto = file(1, "cccccccc-0000-0000-0000-000000000001");
+        long first = file(1, "cccccccc-0000-0000-0000-000000000002");
+        long second = file(1, "cccccccc-0000-0000-0000-000000000003");
+        long deleted = file(1, "cccccccc-0000-0000-0000-000000000004");
+        jdbc.update("INSERT INTO place_reviews (id, place_id, user_id, rating) VALUES (?, 10, 1, 2)", reviewId);
+        jdbc.update("INSERT INTO kakao_place_reviews (id, kakao_place_id, user_id, name, rating, body) VALUES (?, '000777', 1, '카페', 4, '내 리뷰')", reviewId);
+        jdbc.update("INSERT INTO place_review_photos (review_kind, review_id, file_id, sort_order) VALUES "
+            + "('PLACE', ?, ?, 0), ('KAKAO', ?, ?, 1), ('KAKAO', ?, ?, 0), ('KAKAO', ?, ?, 2)",
+            reviewId, dbPhoto, reviewId, second, reviewId, first, reviewId, deleted);
+        jdbc.update("UPDATE uploaded_files SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", deleted);
+
+        call(get("/api/places/10/reviews/mine"), one, null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(Long.toString(reviewId)))
+            .andExpect(jsonPath("$.body").value(""))
+            .andExpect(jsonPath("$.photos.length()").value(1))
+            .andExpect(jsonPath("$.photos[0].id").value(Long.toString(dbPhoto)));
+        call(get("/api/places/kakao:000777/reviews/mine"), one, null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(Long.toString(reviewId)))
+            .andExpect(jsonPath("$.body").value("내 리뷰"))
+            .andExpect(jsonPath("$.rating").value(4))
+            .andExpect(jsonPath("$.photos.length()").value(2))
+            .andExpect(jsonPath("$.photos[0].id").value(Long.toString(first)))
+            .andExpect(jsonPath("$.photos[1].id").value(Long.toString(second)))
+            .andExpect(jsonPath("$.photos[1].url").value("/api/files/content/cccccccc-0000-0000-0000-000000000003.jpg"))
+            .andExpect(jsonPath("$.author").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.reportedByMe").doesNotHaveJsonPath());
+        call(get("/api/places/10/reviews/mine"), two, null).andExpect(status().isNotFound());
+        call(get("/api/places/kakao:000777/reviews/mine"), two, null).andExpect(status().isNotFound());
+        call(get("/api/places/kakao:777/reviews/mine"), one, null).andExpect(status().isNotFound());
+        call(get("/api/places/kakao:invalid/reviews/mine"), one, null).andExpect(status().isNotFound());
+        mvc.perform(get("/api/places/10/reviews/mine")).andExpect(status().isUnauthorized());
+        call(get("/api/places/reviews/mine"), one, null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.placeId == 'kakao:000777')].id").value(org.hamcrest.Matchers.contains(Long.toString(reviewId))));
     }
 
     @Test void writeEditDeleteMyReviewOnDbPlaceKeepsRatingInSync() throws Exception {

@@ -5,9 +5,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -17,6 +19,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 import static com.zip.backend.common.Sql.instant;
+import static com.zip.backend.common.Zones.KOREA;
 
 /** 커뮤니티 표: posts · comments · post_likes · post_attachments · reports (db/schema.sql 4장) */
 @Repository
@@ -66,14 +69,17 @@ public class CommunityRepository {
         """;
 
     private static PostRow post(ResultSet rs, int row) throws SQLException {
-        String parent = rs.getString("parent_name");
-        String region = parent == null ? rs.getString("region_name") : parent + " " + rs.getString("region_name");
-        return new PostRow(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("region_id"), region, rs.getString("category"),
+        return new PostRow(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("region_id"), regionName(rs), rs.getString("category"),
             rs.getString("title"), rs.getString("body"), rs.getInt("like_count"), rs.getInt("comment_count"),
             rs.getLong("view_count"), rs.getBoolean("is_home_tip"), rs.getString("nickname"), rs.getBoolean("liked"), rs.getBoolean("reported"),
             instant(rs, "created_at"), instant(rs, "updated_at"));
     }
 
+    private static String regionName(ResultSet rs) throws SQLException {
+        String parent = rs.getString("parent_name");
+        String name = rs.getString("region_name");
+        return parent == null ? name : parent + " " + name;
+    }
 
     public Optional<Long> userRegion(long userId) {
         return jdbc.query("SELECT region_id FROM users WHERE id = ?", (rs, row) -> {
@@ -140,17 +146,60 @@ public class CommunityRepository {
     /** 검색에 쓰는 본문 식 (? = MARKER_LINES) */
     private static final String SEARCH_BODY = "REGEXP_REPLACE(p.body, ?, '')";
 
-    /** 관리자 목록은 검색어 전체 문자열과 최신순을 사용. */
-    List<PostRow> adminPosts(long viewerId, String category, String keyword, int limit, int offset) {
-        var terms = keyword == null ? List.<SearchTerm>of() : List.of(new SearchTerm(Sql.likeContains(keyword), false));
-        return posts(viewerId, null, category, terms, null, false, PostSort.LATEST, limit, offset);
+    record AdminPostRow(long id, long userId, long regionId, String regionName, String category, String title,
+        String nickname, Instant createdAt, int likes, int commentCount, long reportCount) {}
+
+    private static final String POST_REPORTS = "FROM reports x WHERE x.target_type = 'POST' AND x.target_id = p.id";
+    private static final String COMMENT_REPORTS = """
+        FROM comments c JOIN reports x ON x.target_type = 'COMMENT' AND x.target_id = c.id WHERE c.post_id = p.id
+        """;
+
+    /** 표시 줄을 뺀 본문도 검색하되, 결과에는 목록에 필요한 칸만 반환. */
+    List<AdminPostRow> adminPosts(String category, Long regionId, String keyword, boolean reportedOnly, int limit, int offset) {
+        var sql = new StringBuilder("""
+            SELECT p.id, p.user_id, p.region_id, r.name AS region_name, pr.name AS parent_name, p.category, p.title,
+                   p.like_count, p.comment_count, p.created_at, u.nickname,
+                   (SELECT COUNT(*) %s) + (SELECT COUNT(*) %s) AS report_count
+            FROM posts p JOIN users u ON u.id = p.user_id JOIN regions r ON r.id = p.region_id
+            LEFT JOIN regions pr ON pr.id = r.parent_id
+            """.formatted(POST_REPORTS, COMMENT_REPORTS));
+        var args = new ArrayList<Object>();
+        appendPostFilters(sql, args, regionId == null ? null : List.of(regionId), category, List.of());
+        if (keyword != null) {
+            String pattern = Sql.likeContains(keyword.toLowerCase(Locale.ROOT));
+            sql.append(" AND (LOWER(p.title) LIKE ? ESCAPE '!' OR LOWER(").append(SEARCH_BODY)
+                .append(") LIKE ? ESCAPE '!' OR LOWER(u.nickname) LIKE ? ESCAPE '!')");
+            args.addAll(List.of(pattern, MARKER_LINES, pattern, pattern));
+        }
+        if (reportedOnly) {
+            sql.append(" AND (EXISTS (SELECT 1 ").append(POST_REPORTS).append(") OR EXISTS (SELECT 1 ")
+                .append(COMMENT_REPORTS).append(")) ORDER BY report_count DESC, ");
+        } else {
+            sql.append(" ORDER BY ");
+        }
+        sql.append("p.created_at DESC, p.id DESC LIMIT ? OFFSET ?");
+        args.add(limit);
+        args.add(offset);
+        return jdbc.query(sql.toString(), (rs, row) -> new AdminPostRow(rs.getLong("id"), rs.getLong("user_id"),
+            rs.getLong("region_id"), regionName(rs), rs.getString("category"), rs.getString("title"), rs.getString("nickname"),
+            instant(rs, "created_at"), rs.getInt("like_count"), rs.getInt("comment_count"), rs.getLong("report_count")), args.toArray());
     }
 
-    List<PostRow> searchPosts(long viewerId, List<Long> regions, String category, String keyword, PostSort sort, int limit, int offset) {
+    record AdminPostDetailRow(long userId, String nickname, String title, String body) {}
+
+    Optional<AdminPostDetailRow> adminPost(long id) {
+        return jdbc.query("""
+            SELECT p.user_id, u.nickname, p.title, p.body FROM posts p JOIN users u ON u.id = p.user_id
+            WHERE p.id = ? AND p.status = 'VISIBLE'
+            """, (rs, row) -> new AdminPostDetailRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)), id)
+            .stream().findFirst();
+    }
+
+    List<PostRow> searchPosts(long viewerId, List<Long> regions, String category, String keyword, PostSort sort, int limit, int offset, YearMonth month) {
         var terms = searchTerms(keyword);
         var phrase = keyword == null ? null : Sql.likeContains(keyword);
         boolean compactSingleQuery = keyword != null && COMPACT_KOREAN_TERM.matcher(keyword).matches();
-        return posts(viewerId, regions, category, terms, phrase, compactSingleQuery, sort, limit, offset);
+        return posts(viewerId, regions, category, terms, phrase, compactSingleQuery, sort, limit, offset, month);
     }
 
     boolean hasVisiblePost(List<Long> regions, String category, String keyword) {
@@ -197,10 +246,15 @@ public class CommunityRepository {
 
     /** regions 가 null 이면 전체 동네. limit+1 개를 읽어 다음 쪽이 있는지 판단은 부르는 쪽에서. */
     private List<PostRow> posts(long viewerId, List<Long> regions, String category, List<SearchTerm> terms, String phrase, boolean compactSingleQuery,
-        PostSort sort, int limit, int offset) {
+        PostSort sort, int limit, int offset, YearMonth month) {
         var sql = new StringBuilder(POST_SQL);
         var args = new ArrayList<Object>(List.of(viewerId, viewerId));
         appendPostFilters(sql, args, regions, category, terms);
+        if (month != null) {
+            sql.append(" AND p.created_at >= ? AND p.created_at < ?");
+            args.add(Timestamp.from(month.atDay(1).atStartOfDay(KOREA).toInstant()));
+            args.add(Timestamp.from(month.plusMonths(1).atDay(1).atStartOfDay(KOREA).toInstant()));
+        }
         sql.append(" ORDER BY ");
         switch (sort) {
             case VIEWS -> sql.append("p.view_count DESC, ");

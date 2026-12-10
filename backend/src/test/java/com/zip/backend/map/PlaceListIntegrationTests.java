@@ -80,6 +80,23 @@ class PlaceListIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM place_list_items", Integer.class));
     }
 
+    @Test void listReadRepairsUnassignedFavoritesInTheFirstExistingList() throws Exception {
+        String first = createList("산책", "#ff5a7e");
+        String second = createList("카페", "#2f80ed");
+        call(put("/api/me/place-favorites/{id}", "10"), null).andExpect(status().isNoContent());
+        call(put("/api/me/place-favorites/{id}/lists", "kakao:5"), """
+            {"listIds":["%s"],"name":"가게","category":"기타"}
+            """.formatted(second)).andExpect(status().isNoContent());
+
+        for (int read = 0; read < 2; read++) {
+            call(get("/api/me/place-lists"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(first)).andExpect(jsonPath("$[0].placeIds[0]").value("10"))
+                .andExpect(jsonPath("$[1].id").value(second)).andExpect(jsonPath("$[1].placeIds[0]").value("kakao:5"));
+        }
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM place_list_items", Integer.class));
+    }
+
     @Test void deletingAListUnsavesPlacesThatAreInNoOtherList() throws Exception {
         call(get("/api/me/place-lists"), null);
         String mine = jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM place_lists WHERE user_id = 1", String.class);
@@ -87,9 +104,13 @@ class PlaceListIntegrationTests {
         call(put("/api/me/place-favorites/{id}/lists", "10"), "{\"listIds\":[\"" + trip + "\"]}").andExpect(status().isNoContent());
         call(put("/api/me/place-favorites/{id}/lists", "kakao:1"), "{\"listIds\":[\"" + mine + "\",\"" + trip + "\"],\"name\":\"가게\",\"category\":\"기타\"}")
             .andExpect(status().isNoContent());
+        call(put("/api/me/place-favorites/{id}", "kakao:2"), "{\"name\":\"다른 가게\",\"category\":\"기타\"}")
+            .andExpect(status().isNoContent());
         call(delete("/api/me/place-lists/{id}", trip), null).andExpect(status().isNoContent());
-        // 10 은 제주에만 있었으니 저장 풀림, kakao:1 은 내 장소에 남음
-        call(get("/api/me/place-favorites"), null).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0]").value("kakao:1"));
+        // 10은 제주에만 있었고, kakao:2는 지우는 리스트에 속한 적이 없음.
+        call(get("/api/me/place-favorites"), null).andExpect(content().json("[\"kakao:1\",\"kakao:2\"]"));
+        call(get("/api/me/place-lists"), null).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].placeIds").value(org.hamcrest.Matchers.containsInAnyOrder("kakao:1", "kakao:2")));
     }
 
     @Test void listRulesAndOwnership() throws Exception {

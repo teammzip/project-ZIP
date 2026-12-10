@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
-import { useSearchParams } from 'react-router-dom'
-import { Button } from '@/components/ui'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '@/features/auth'
 import { isMockApi } from '@/features/auth/api'
-import { ReportDocumentImport } from '@/features/documents/ReportDocumentImport'
+import { fixedExpensePath } from '@/features/life/billNavigation'
 import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
 import { deleteConversation, listConversations, loadConversation, type ConversationPage, type ConversationSummary } from '../api'
@@ -23,6 +22,13 @@ type Props = {
 export function AiAssistant(props: Props) {
   const userId = useAuthStore((s) => s.user?.id)
   const sessionKey = useAuthStore((s) => s.sessionKey)
+  const [search] = useSearchParams()
+  const oldReport = search.get('report')
+  if (oldReport === '1' || oldReport === 'chat') {
+    const month = search.get('month')
+    const id = search.get('bill')
+    return <Navigate to={fixedExpensePath(month && id ? { month, id } : undefined)} replace />
+  }
   return <AiWorkspace key={`${userId}:${sessionKey}`} userId={userId ?? null} {...props} />
 }
 
@@ -42,23 +48,12 @@ function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
   const queryClient = useQueryClient()
   const [search, setSearch] = useSearchParams()
   const canOpenDocuments = !isMockApi && !!userId
-  const reportOpen = canOpenDocuments && search.get('report') === '1'
-  const incomeMode = reportOpen ? undefined : search.get('income')
+  const incomeMode = search.get('income')
   const incomeOpen = incomeMode === 'menu' || (canOpenDocuments && incomeMode === '1')
-  const reportMonth = search.get('month')
-  const reportBill = search.get('bill')
-  const chatReport = canOpenDocuments && search.get('report') === 'chat' && reportMonth && reportBill
-    ? { month: reportMonth, id: reportBill } : undefined
-  const showTool = (tool?: 'report' | 'income') => {
+  const showIncome = (open: boolean) => {
     const next = new URLSearchParams(search)
-    next.delete('income')
-    if (tool === 'report') next.set('report', '1')
-    else {
-      next.delete('report')
-      next.delete('month')
-      next.delete('bill')
-    }
-    if (tool === 'income') next.set('income', 'menu')
+    if (open) next.set('income', 'menu')
+    else next.delete('income')
     setSearch(next)
   }
   const listKey = ['ai', 'conversations', userId]
@@ -100,7 +95,7 @@ function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
   }
 
   const startNew = () => {
-    if (reportOpen || chatReport || incomeOpen) showTool()
+    if (incomeOpen) showIncome(false)
     cancelSelection()
     setSession(({ key }) => ({ key: key + 1 }))
     setActiveId(null)
@@ -108,7 +103,7 @@ function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
   }
 
   const select = (id: string) => {
-    if (reportOpen || chatReport || incomeOpen) showTool()
+    if (incomeOpen) showIncome(false)
     setDrawer(false)
     if (id === loadingId) return
     cancelSelection()
@@ -200,18 +195,11 @@ function AiWorkspace({ userId, ...props }: Props & { userId: string | null }) {
               </svg>
             </button>
           </div>
-          {canOpenDocuments && <div className={styles.documentTools}>
-            {reportOpen ? <Button variant="line" onClick={() => showTool()}>AI 대화로 돌아가기</Button>
-              : <Button variant="line" onClick={() => showTool('report')}>수기 신고서</Button>}
-          </div>}
         </div>
-        {reportOpen && <div className={styles.report}>
-          <ReportDocumentImport key={`${reportMonth}:${reportBill}`} initialMonth={reportMonth} initialBill={reportBill} />
-        </div>}
-        {loadingId && !reportOpen && <p className={styles.loading} role="status">대화를 불러오는 중…</p>}
-        <AiChat key={session.key} {...props} className={cx(styles.chat, reportOpen && styles.hiddenChat, loadingId && styles.pendingChat)}
-          initial={session.initial} initialReport={chatReport} incomeOpen={incomeOpen} startIncomeDocument={incomeMode === '1'}
-          canImportIncome={canOpenDocuments} onOpenIncome={() => showTool('income')} onCloseIncome={() => showTool()} onActivity={onActivity} />
+        {loadingId && <p className={styles.loading} role="status">대화를 불러오는 중…</p>}
+        <AiChat key={session.key} {...props} className={cx(styles.chat, loadingId && styles.pendingChat)}
+          initial={session.initial} incomeOpen={incomeOpen} startIncomeDocument={incomeMode === '1'}
+          canImportIncome={canOpenDocuments} onOpenIncome={() => showIncome(true)} onCloseIncome={() => showIncome(false)} onActivity={onActivity} />
       </div>
     </div>
   )

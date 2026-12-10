@@ -180,7 +180,8 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 - **첨부**: `POST /api/files` 로 사진(JPEG · PNG)을 올린 뒤 `attachmentIds` 로 붙여요. 최대 5개 · 합계 2MB · 내가 올린 파일 · 다른 글이나 프로필 사진에 안 쓰인 파일만. 수정에서 뺀 첨부는 연결을 끊고 파일도 지워요(커밋 뒤). 문서(PDF 등)는 악성 파일 · 개인정보 노출 위험이 있어 받지 않기로 했어요(사진만).
 - **정지 회원**: 보안 설정에서 토큰 자체가 막혀요. **동네 인증**: 글쓰기 · 댓글 · 공감은 `POST /api/me/region-verify`(`com.zip.backend.region`, 카카오 좌표 → 행정구역)로 인증한 지 30일 안이어야 해요(403 `REGION_VERIFY_REQUIRED`). 카카오가 시 · 군 · 구를 비워 보내는 세종은 시 · 도 이름을, "성남시 분당구"처럼 구가 있는 시는 앞의 시 이름(성남시)만 써서 전국 `regions`(249개) · 쓰레기 배출표와 같은 시 단위로 맞춰요. `RegionVerifyIntegrationTests` 6개 + 격리 MySQL · 실제 카카오로 확인.
 - **관리자** (`AdminCommunityController`, `/api/admin/**` 는 ADMIN 만):
-  - GET `/api/admin/posts?category=&q=&page=` 보이는 글 50개씩 (댓글 · 첨부 · `homeTip` 포함)
+  - GET `/api/admin/posts?category=&regionId=&q=&reportedOnly=&page=` 공개 글 요약 50개씩 (`AdminPostResponse.Page`). 검색은 제목·표시 줄을 제외한 본문·작성자 닉네임을 확인하며, 신고 필터를 켜면 글·댓글의 전체 신고 수 기준으로 먼저 정렬합니다.
+  - GET `/api/admin/posts/{id}` 해당 공개 글의 제목·작성자·본문·댓글·첨부 (`AdminPostResponse.Detail`). 조회수를 기록하지 않으며, 삭제·숨김으로 공개 목록에서 빠진 글은 `404`입니다.
   - DELETE `/api/admin/posts/{id}` · `/api/admin/comments/{id}` (`?reason=` 200자 → `delete_reason`, 지운 운영자 → `deleted_by`) → 상태 DELETED, 그 글 · 댓글에 들어온 접수 중 신고는 HIDDEN(처리자 · 시각 기록)
   - POST `/api/admin/posts/{id}/comments` 운영자 댓글 (응답 · 회원 화면에 `staff: true`, 관리자는 동네 없이 가능)
   - GET `/api/admin/reports?status=` 신고 한 건씩 `{ id, targetType, targetId, postId, target: { title | text, author, deleted }, reason, detail, reporter, status, createdAt }` (최근 500건)
@@ -345,10 +346,13 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | POST `/api/places/ai-search` | 프론트 `features/map/aiFind.ts`와 같은 키워드 규칙으로 최대 5곳 + `reasons` (실제 AI 미연결) |
 | GET · PUT · DELETE `/api/me/place-favorites` | `place_favorites`. 없는 장소는 404, 두 번 저장해도 204. 카카오 장소(`kakao:id`)는 PUT 본문 `{ name, category }`로 `kakao_place_favorites`에 id · 이름 · 종류만 저장(주소 · 좌표 없음, 한 사람당 200곳, 이름 60자 · 없는 종류는 400) |
 | GET `/api/me/place-favorites/kakao` | 저장한 카카오 장소 `[{ id, name, category }]` (저장 목록용) |
-| GET · POST · PATCH · DELETE `/api/me/place-lists` | 저장 리스트 `place_lists` · `place_list_items` (`db/migrations/20261115_03_place_lists.sql`). 처음 GET 에서 "내 장소"를 만들고 리스트에 안 든 저장 장소를 넣음. 이름 20자 · 회원 안 중복 409 · 20개까지 · 색 `#RRGGBB`. 삭제 시 이 리스트에만 있던 장소는 저장 해제 |
+| GET · POST · PATCH · DELETE `/api/me/place-lists` | 저장 리스트 `place_lists` · `place_list_items` (`db/migrations/20261115_03_place_lists.sql`). GET에서 리스트가 없으면 "내 장소"를 만들고 미분류 즐겨찾기는 첫 리스트에 넣음. 이름 20자 · 회원 안 중복 409 · 20개까지 · 색 `#RRGGBB`. 삭제 시 이 리스트에만 있던 장소는 저장 해제. [조회 트랜잭션](../wiki/topics/map-place-ids.md#저장-리스트-조회의-회원-잠금) |
 | PUT `/api/me/place-favorites/{placeId}/lists` | `{ listIds, name?, category? }` 로 리스트 소속을 통째로 바꿈. 비우면 저장 해제, 다른 회원 리스트는 404 |
 | GET · PUT `/api/me/map-settings` | `user_settings.map_categories · map_keywords`. NULL이면 정렬 순서 앞 4종류 · 빈 검색어. 없는 종류, 종류와 같은 검색어(12자 이내)는 400 |
 | GET · POST `/api/places/{id}/reviews` | `PlaceReviewService`. DB 장소는 `place_reviews`(저장 · 고치기 · 지우기 후 `places.rating_avg · review_count` 갱신), 카카오 장소(`kakao:…`)는 `kakao_place_reviews`(id · 이름 + 리뷰, `name` 필수). 한 사람당 한 장소 하나(두 번이면 409). 우리 서버에만 저장 |
+| GET `/api/places/reviews/mine` | 회원의 DB·카카오 장소 리뷰를 합쳐 `PlaceReviewResponse.Mine` 목록으로 반환. 최신순·문자열 ID·빈 본문을 보존 |
+| GET `/api/places/reviews/mine/count` | 두 리뷰 테이블에서 내 리뷰의 개수 합계를 조회해 `{ count }` 반환 |
+| GET `/api/places/{id}/reviews/mine` | 장소와 로그인 회원으로 리뷰 한 건을 찾고 첨부 사진을 읽어 `PlaceReviewResponse.MineDetail`로 반환 (내 리뷰 없음 404) |
 | PUT · DELETE `/api/places/{id}/reviews/mine` | 내 리뷰 고치기 · 지우기 (없으면 404) |
 | 리뷰 사진 | `place_review_photos` (리뷰당 5장). `POST /api/files` 로 올린 내 사진만, 다른 리뷰 · 글 · 프로필에 쓰인 파일은 400. 고치기에서 빠지거나 리뷰를 지우면(운영자 삭제 포함) 파일도 지움. 리뷰 사진은 누구나 볼 수 있음(`/api/files/content` 허용 목록에 추가), 커뮤니티 첨부 중복 검사에도 리뷰 사진 포함 |
 | POST `/api/places/{id}/reviews/{reviewId}/reports` | 리뷰 신고 `place_review_reports` (사유는 커뮤니티 신고와 같음, 내 리뷰 400 · 중복 409, 당시 작성자 · 내용 · 별점 · 장소 이름 스냅샷) |

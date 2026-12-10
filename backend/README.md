@@ -18,7 +18,7 @@ Java 17 · Spring Boot 4 · JdbcTemplate · Spring Data JPA · MySQL · Spring S
    | `MAIL_HOST` · `MAIL_PORT` · `MAIL_USERNAME` · `MAIL_PASSWORD` | 이메일 인증(가입 · 계정 찾기). 개발 중 실제로 안 보내려면 `MAIL_LOG_ONLY=true` |
    | `KAKAO_REST_KEY` | 지도 장소 검색 · 동네 인증 |
    | `GEMINI_API_KEY` | AI 대화 · 고지서 사진 및 수입 증빙 인식 |
-   | `OCR_SPACE_API_KEY` | AI 화면의 수기 신고서 문자 인식 |
+   | `OCR_SPACE_API_KEY` | 가계부 고정 지출의 수기 신고서 문자 인식 |
    | `GOOGLE_*` · `NAVER_*` · `KAKAO_LOGIN_*` | 소셜 로그인 (키가 있는 공급자만 켜짐, 루트 [README](../README.md#백엔드-실행-선택) 참고) |
 
    IntelliJ 실행 구성의 환경변수로 넣어도 되고, 환경변수가 이 파일보다 우선해요. `.env` 파일은 읽지 않아요.
@@ -63,7 +63,7 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 
 인식 결과의 확인용 초안을 저장하려면 백엔드가 연결하는 DB에 `document_import_drafts`가 있어야 합니다. **글자 읽기**가 일반 서버 오류를 반환하고 서버 로그에 이 테이블이 없다고 나오면 같은 DB에서 Flyway `V5` 적용 상태를 확인합니다. [OCR 초안 테이블 누락 사례](../wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
 
-실제 API를 점검하려면 환경변수 `OCR_SPACE_API_KEY`와 함께 `ZIP_LIVE_OCR_IMAGE`에 개인정보가 없는 수기 JPG·PNG 파일 경로, `ZIP_LIVE_OCR_EXPECTED`에 사진 속 한국어 문구를 설정합니다. `./gradlew test --tests '*OcrSpaceClientTests.readsHandwritingFromOcrSpace' --rerun-tasks`는 실제 API의 응답에서 해당 문구를 확인합니다. 브라우저에서는 **AI → 수기 신고서**에서 등록된 고지서를 선택해 인식 결과를 편집하고 고지서 메모에 저장합니다. [신고서 API](../frontend/API.md#수기-신고서-초안-2026-11-29)
+실제 API를 점검하려면 환경변수 `OCR_SPACE_API_KEY`와 함께 `ZIP_LIVE_OCR_IMAGE`에 개인정보가 없는 수기 JPG·PNG 파일 경로, `ZIP_LIVE_OCR_EXPECTED`에 사진 속 한국어 문구를 설정합니다. `./gradlew test --tests '*OcrSpaceClientTests.readsHandwritingFromOcrSpace' --rerun-tasks`는 실제 API의 응답에서 해당 문구를 확인합니다. 브라우저에서는 **가계부 → 고정 지출**에서 등록된 고지서의 **수기 신고서 등록**을 열어 인식 결과를 편집하고 고지서 메모에 저장합니다. [신고서 화면](../wiki/topics/ledger-memos.md#수기-신고서-초안) · [신고서 API](../frontend/API.md#수기-신고서-초안-2026-11-29)
 
 **빌드와 실행**: `backend` 폴더에서 `./gradlew bootJar` 를 실행하면 `build/libs/backend-0.0.1-SNAPSHOT.jar` 하나가 만들어져요. 서버에서는 JDK 17 로 `java -jar backend-0.0.1-SNAPSHOT.jar` 를 실행해요. 설정은 **서버의 환경변수**로 넣는 걸 권장해요. 파일로 넣으려면 실행하는 폴더에 `application-local.properties` 를 두면 읽어요(Git · 배포 묶음에 넣지 말고 읽기 권한을 서버 계정만으로 제한).
 

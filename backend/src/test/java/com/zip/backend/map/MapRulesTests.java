@@ -3,15 +3,18 @@ package com.zip.backend.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import com.zip.backend.common.ApiException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** 도보 시간 · AI 장소 찾기 규칙 (DB 없이). 장소는 프론트 data/places.ts 예시와 같음 */
 class MapRulesTests {
+    private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
     private static final MapRepository.Point HOME = new MapRepository.Point(37.5572, 126.9244);
 
     private static MapRepository.PlaceRow place(long id, String category, String name, String description, double lat, double lon) {
@@ -46,7 +49,7 @@ class MapRulesTests {
                     pharmacy("1", 35.18), pharmacy("2", 35.165), pharmacy("3", 35.162),
                     pharmacy("4", 35.161), pharmacy("5", 35.164), pharmacy("6", Double.NaN), pharmacy("4", 35.163));
             }
-        }, new KakaoQuota(Clock.systemUTC(), 30, 30_000));
+        }, new KakaoQuota(Clock.systemUTC(), 30, 30_000), transactions);
 
         var results = service.nearby(1, new MapRequests.NearbySearch("약국", 35.16, 129.06));
         assertEquals(List.of("4", "3", "5", "2"), results.stream().map(MapService.NearbyPlace::id).toList());
@@ -66,7 +69,7 @@ class MapRulesTests {
                 assertEquals(1_000, radius);
                 return List.of(pharmacy("1", 35.18));
             }
-        }, new KakaoQuota(Clock.systemUTC(), 1, 30_000));
+        }, new KakaoQuota(Clock.systemUTC(), 1, 30_000), transactions);
 
         assertTrue(service.nearby(1, new MapRequests.NearbySearch("카페 브라운", 35.16, 129.06)).isEmpty());
         var limit = assertThrows(ApiException.class, () -> service.nearby(1, new MapRequests.NearbySearch("다른 장소", 35.16, 129.06)));
@@ -75,7 +78,7 @@ class MapRulesTests {
 
     @Test
     void nearbyRejectsInvalidCoordinatesAndUnavailableKakaoBeforeSearching() {
-        var service = new MapService(null, new KakaoLocalClient(""), null);
+        var service = new MapService(null, new KakaoLocalClient(""), null, transactions);
         assertEquals(400, assertThrows(ApiException.class,
             () -> service.nearby(1, new MapRequests.NearbySearch("약국", Double.NaN, 129.06))).status());
         assertEquals(503, assertThrows(ApiException.class,

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 const photo = { name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF1sAAAAASUVORK5CYII=', 'base64') }
-const user = { id: '101', username: 'docs01', nickname: '문서 회원', address: '', provider: 'email', role: 'USER', firstLogin: false }
+const user = { id: '101', username: 'docs01', nickname: '문서 회원', address: '서울 가상 주소', provider: 'email', role: 'USER', firstLogin: false }
 const token = `fixture.${Buffer.from(JSON.stringify({ sid: '101' })).toString('base64url')}.token`
 const billDraft = '21fbfcbd-85fe-4df8-a0a2-8f2f05d7b7cb'
 const reportDraft = '982aee12-d77f-4de7-99b4-cad0e43d4711'
@@ -14,7 +14,8 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'))
 })
 
-test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월을 확정한다', async ({ page, baseURL }) => {
+test('모바일 가계부에서 고지서를 확정하고 신고서를 바로 열거나 나중에 등록한다', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   type Registered = { name: string; amount: number; dueDate: string; month: string }
   let saved: Registered | null = null
   let deletedMonth: string | null = null
@@ -59,6 +60,7 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
   })
   await page.goto('/my/budget/expense')
   const retry = page.getByRole('region', { name: '카테고리 분석' }).getByRole('button', { name: '다시 조회' })
+  const record = page.getByRole('dialog', { name: '고정 지출 기록', exact: true })
   const openImport = page.getByRole('button', { name: '고지서 가져오기' })
   const contractNote = page.getByText('현재 날짜와 조회 월이 모두 계약 기간 안이어야', { exact: false })
   await expect(retry).toBeVisible()
@@ -66,41 +68,54 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
   await expect(contractNote).toHaveCount(0)
   monthlyUnavailable = false
   await retry.click()
+  await page.getByRole('button', { name: '고정 지출 기록' }).click()
   await openImport.click()
   await page.getByLabel('문서 사진', { exact: false }).setInputFiles(photo)
   await page.getByRole('button', { name: '고지서 읽기', exact: true }).click()
   await expect(page.getByLabel('최종 납부액 (원)')).toHaveValue('42730')
   expect(saved).toBeNull()
-  await expect(page.getByText('수기 신고서를 작성할까요?')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '수기 신고서 작성 여부' })).toHaveCount(0)
   await page.getByLabel('항목 이름').fill('전기요금 수정')
   await page.getByLabel('최종 납부액 (원)').fill('43000')
   await page.getByRole('button', { name: '청구 연월을 등록 월로 사용' }).click()
   await expect(page.getByLabel('가계부 등록 월')).toHaveValue('2026-10')
   const register = page.getByRole('button', { name: '확인하고 등록' })
   monthlyUnavailable = true
-  await page.getByText('조회 정보', { exact: true }).click()
-  await page.getByRole('button', { name: '새로고침' }).click()
-  await expect(retry).toBeVisible()
-  await expect(contractNote).toHaveCount(0)
+  // 기록 창을 닫지 않고 탭을 다시 볼 때 실행되는 재조회로 장애를 재현한다.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
   await expect(register).toBeDisabled()
   expect(saved).toBeNull()
   monthlyUnavailable = false
-  await retry.click()
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
   await expect(register).toBeEnabled()
   await expect(page.getByLabel('최종 납부액 (원)')).toHaveValue('43000')
   await register.click()
   await expect(page.getByText('2026-10 고지서를 미납으로 등록했어요.')).toBeVisible()
   const prompt = page.getByRole('region', { name: '수기 신고서 작성 여부' })
-  const write = prompt.getByRole('link', { name: '작성하기' })
-  await expect(write).toHaveAttribute('href', '/ai?report=chat&month=2026-10&bill=42')
+  const write = prompt.getByRole('button', { name: '수기 신고서 등록' })
   await expect(page.getByLabel('조회 월')).toHaveValue('2026-10')
   await expect(page.getByText('전기요금 수정', { exact: true })).toBeVisible()
   expect(saved).toEqual({ month: '2026-10', kind: 'ELECTRICITY', name: '전기요금 수정', amount: 43000, dueDate: '2026-12-15' })
   expect(reportRequests).toBe(0)
   await write.click()
-  await expect(page.getByRole('log', { name: 'AI 대화' }).getByRole('button', { name: '글자 읽기' })).toBeVisible()
+  const report = page.getByRole('dialog', { name: '수기 신고서', exact: true })
+  await expect(report.getByRole('button', { name: '글자 읽기' })).toBeVisible()
+  await expect(report.getByText('2026-10 · 전기요금 수정')).toBeVisible()
+  await expect(page).toHaveURL(/\/my\/budget\/expense\?month=2026-10$/)
   expect(reportRequests).toBeGreaterThan(0)
-  await page.goto('/my/budget/expense?month=2026-10')
+  await page.keyboard.press('Escape')
+  await expect(report).toHaveCount(0)
+  await expect(write).toBeFocused()
+  await prompt.getByRole('button', { name: '나중에' }).click()
+  await expect(prompt).toHaveCount(0)
+  await expect(record.getByText('2026-10 고지서를 미납으로 등록했어요.')).toBeVisible()
+  await record.getByRole('button', { name: '닫기', exact: true }).click()
+  const row = page.locator('#bill-42')
+  const reopenReport = row.getByRole('button', { name: '수기 신고서 등록' })
+  await reopenReport.click()
+  await expect(report.getByRole('button', { name: '글자 읽기' })).toBeVisible()
+  await report.getByRole('button', { name: '닫기' }).click()
+  await expect(reopenReport).toBeFocused()
   await page.getByLabel('전기요금 수정 고정 지출 설정').click()
   await expect(page.getByRole('button', { name: '정기 지출 해지' })).toHaveCount(0)
   page.once('dialog', async (dialog) => {
@@ -112,7 +127,7 @@ test('가계부에서 고지서 사진을 읽고 수정한 금액과 등록 월�
   expect(deletedMonth).toBe('2026-10')
 })
 
-test('홈의 AI 도우미에서 시작한 대화도 작성하기로 이어진다', async ({ page, baseURL }) => {
+test('홈에서 연 AI 대화의 등록 결과는 가계부의 해당 고지서로 이동한다', async ({ page, baseURL }) => {
   let providerCalls = 0
   await page.route('**/*', async (route) => {
     const req = route.request()
@@ -128,11 +143,12 @@ test('홈의 AI 도우미에서 시작한 대화도 작성하기로 이어진다
       return route.fulfill({ json: { registered: true, reply: { text: '가스요금을 등록했어요.',
         card: { type: 'LINK', data: { to: '/my/budget/expense', bill: { id: '42', month: '2026-11' } } } } } })
     }
-    if (url.pathname === '/api/documents/reports/bills/42') {
-      expect(url.searchParams.get('month')).toBe('2026-11')
-      return route.fulfill({ json: { memoId: null, title: '수기 신고서', body: '', checklist: false, revision: '1' } })
-    }
-    if (url.pathname === '/api/documents/reports/preview') providerCalls++
+    if (url.pathname === '/api/bills/monthly') return route.fulfill({ json: {
+      month: '2026-11', currentMonth: '2026-11', autoRegistrationRequired: false, timeZone: 'Asia/Seoul',
+      periodFrom: '2026-11-01T00:00:00Z', periodThrough: '2026-12-01T00:00:00Z', queriedAt: '2026-11-29T00:00:00Z',
+      housingItems: [], items: [{ id: '42', month: '2026-11', name: '가스요금', tag: '공과금', amount: 20000, active: true, snapshot: true, paid: false }],
+    } })
+    if (url.pathname.startsWith('/api/documents/reports/')) providerCalls++
     return route.fulfill({ status: 404, json: {} })
   })
   await page.goto('/')
@@ -144,14 +160,22 @@ test('홈의 AI 도우미에서 시작한 대화도 작성하기로 이어진다
   await page.getByLabel('저장된 사진 선택').setInputFiles(photo)
   await page.getByRole('button', { name: '고지서 읽기', exact: true }).click()
   await page.getByRole('button', { name: '가계부에 등록', exact: true }).click()
-  await chat.getByRole('button', { name: '작성하기', exact: true }).click()
   await expect(chat.getByText('가스요금을 등록했어요.')).toBeVisible()
-  await expect(chat.getByRole('button', { name: '글자 읽기', exact: true })).toBeVisible()
-  await expect(page).toHaveURL(/\/ai$/)
+  await expect(page.getByRole('button', { name: /수기 신고서/ })).toHaveCount(0)
+  await chat.getByRole('button', { name: '가계부에서 고지서 보기' }).click()
+  await expect(page).toHaveURL(/\/my\/budget\/expense\?month=2026-11#bill-42$/)
+  const selected = page.locator('#bill-42')
+  await expect(selected).toBeFocused()
+  await expect(selected.getByRole('button', { name: '수기 신고서 등록' })).toBeVisible()
+  await page.goto('/ai?report=chat&month=2026-11&bill=42')
+  await expect(selected).toBeFocused()
+  await expect(page).toHaveURL(/\/my\/budget\/expense\?month=2026-11#bill-42$/)
+  await page.goto('/my/budget/expense?month=2026-11#bill-99')
+  await expect(page.getByText('연결된 고지서를 이 달에서 찾을 수 없어요.')).toBeVisible()
   expect(providerCalls).toBe(0)
 })
 
-test('AI에서 수기 신고서의 체크한 항목만 등록하고 같은 고지서 메모를 연다', async ({ page, baseURL }) => {
+test('가계부에서 수기 신고서의 선택 항목만 저장하고 이전 AI 대화에서 같은 고지서로 이동한다', async ({ page, baseURL }) => {
   let memo = { memoId: null as string | null, title: '수기 신고서', body: '기존 납부 메모', checklist: false, revision: '1' }
   let ocrCount = 0
   let reportReads = 0
@@ -241,18 +265,21 @@ test('AI에서 수기 신고서의 체크한 항목만 등록하고 같은 고�
   await page.getByLabel('저장된 사진 선택').setInputFiles(photo)
   await page.getByLabel('가계부 등록 월').fill(bill.month)
   await page.getByRole('button', { name: '고지서 읽기', exact: true }).click()
-  await expect(page.getByText('수기 신고서를 작성할까요?')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /수기 신고서/ })).toHaveCount(0)
   await page.getByRole('button', { name: '가계부에 등록', exact: true }).click()
   const conversation = page.getByRole('log', { name: 'AI 대화' })
-  const prompt = conversation.getByRole('region', { name: '수기 신고서 작성 여부' })
-  await expect(prompt.getByRole('button', { name: '작성하기' })).toBeVisible()
-  await prompt.getByRole('button', { name: '나중에' }).click()
-  await expect(prompt).toHaveCount(0)
-  expect(reportReads).toBe(0)
-  await conversation.getByRole('button', { name: '수기 신고서 열기' }).click()
   await expect(conversation.getByText('이전에 물어본 공과금 질문')).toBeVisible()
-  await expect(conversation.getByText(/사진을 OCR\.space/)).toBeVisible()
-  await expect(page).toHaveURL(/\/ai$/)
+  await expect(conversation.getByText('고지서를 등록했어요.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /수기 신고서/ })).toHaveCount(0)
+  expect(reportReads).toBe(0)
+  await conversation.getByRole('button', { name: '가계부에서 고지서 보기' }).click()
+  const billRow = page.locator('#bill-42')
+  await expect(billRow).toHaveAttribute('aria-current', 'true')
+  await expect(page.locator('#bill-43').getByRole('button', { name: /수기 신고서/ })).toHaveCount(0)
+  await billRow.getByRole('button', { name: '수기 신고서 등록' }).click()
+  const report = page.getByRole('dialog', { name: '수기 신고서', exact: true })
+  await expect(report.getByText(/사진을 OCR\.space/)).toBeVisible()
+  await expect(page.getByLabel('조회 월')).toHaveValue(bill.month)
   expect(newConversations).toBe(0)
   expect(ocrCount).toBe(0)
   expect(writes).toHaveLength(0)
@@ -320,22 +347,19 @@ test('AI에서 수기 신고서의 체크한 항목만 등록하고 같은 고�
   await expect(review.getByText('선택한 항목 3개')).toBeVisible()
   const reviewedMemo = '기존 납부 메모\n\n당월사용량: 24.250 m³\n기본요금: 950원\n검침값 확인 완료'
   await page.getByRole('button', { name: '고지서 메모로 등록' }).click()
-  await expect(conversation.getByText('고정 지출의 고지서 메모에 저장했어요.')).toBeVisible()
-  await page.reload()
+  await expect(report.getByText('고정 지출의 고지서 메모에 저장했어요.')).toBeVisible()
+  await page.goto('/ai')
   await page.getByRole('button', { name: '공과금 상담', exact: true }).click()
-  await conversation.getByRole('button', { name: '수기 신고서 열기' }).click()
-  await expect(conversation.getByLabel('신고서 내용')).toHaveValue(reviewedMemo)
-  await expect(prompt).toHaveCount(0)
-  await page.getByRole('button', { name: '고정 지출에서 확인' }).click()
+  await conversation.getByRole('button', { name: '가계부에서 고지서 보기' }).click()
   await expect(page.getByLabel('조회 월')).toHaveValue(bill.month)
   await expect(page.getByRole('link', { name: '메모 열기 · 편집한 신고서' })).toHaveAttribute('href', '/my/memo?id=7')
-  await page.getByLabel('수도요금 고정 지출 설정').click()
-  await page.getByRole('link', { name: 'AI에서 수기 신고서 열기' }).click()
-  await expect(page.getByLabel('신고서 내용')).toHaveValue(reviewedMemo)
+  await billRow.getByRole('button', { name: '수기 신고서 보기·수정' }).click()
+  await expect(report.getByLabel('신고서 내용')).toHaveValue(reviewedMemo)
   await page.getByLabel('신고서 제목').fill('다시 수정한 신고서')
   await page.getByLabel('신고서 내용').fill('등록 후 수정한 전체 내용')
   await page.getByRole('button', { name: '고지서 메모 수정' }).click()
-  await page.getByRole('link', { name: '고정 지출 확인' }).click()
+  await expect(report.getByText('고정 지출의 고지서 메모에 저장했어요.')).toBeVisible()
+  await report.getByRole('button', { name: '닫기', exact: true }).click()
   await page.getByRole('link', { name: '메모 열기 · 다시 수정한 신고서' }).click()
   await expect(page.getByLabel('메모 제목')).toHaveValue('다시 수정한 신고서')
   await expect(page.getByLabel('메모 내용')).toHaveValue('등록 후 수정한 전체 내용')

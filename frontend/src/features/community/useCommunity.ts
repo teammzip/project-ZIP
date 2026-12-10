@@ -112,6 +112,17 @@ export function usePopularPosts(userId: string | undefined, region: string) {
   })
 }
 
+export function useTrendingPosts(month: string, scope: Scope, cat: string, q: string, enabled: boolean, regionId?: string) {
+  const sessionKey = useAuthStore((state) => state.sessionKey)
+  const homeRegionId = useAuthStore((state) => state.user?.region?.id)
+  const range = regionId ? 'here' : scope
+  return useQuery({
+    queryKey: [...KEY, 'trending-posts', sessionKey, month, range, cat, q, regionId ?? null, homeRegionId ?? null],
+    queryFn: ({ signal }) => communityApi.trendingPosts(range, cat, q, signal, regionId),
+    enabled: enabled && !isMockApi && !!sessionKey,
+  })
+}
+
 /** 결과: 성공이면 null, 실패면 화면에 보일 문구 */
 type Result = Promise<string | null>
 
@@ -168,6 +179,7 @@ export function useCommunityActions() {
         const result = await communityApi.like(post.id, !post.liked)
         setLike(post.id, result.liked, result.likes)
         void client.invalidateQueries({ queryKey: [...KEY, 'posts', 'popular'] })
+        void client.invalidateQueries({ queryKey: [...KEY, 'trending-posts'] })
         return null
       } catch (error) {
         return getErrorMessage(error)

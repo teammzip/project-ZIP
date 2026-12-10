@@ -45,10 +45,20 @@ class LifeNotificationIntegrationTests {
     @Autowired TransactionTemplate transactions;
     @Autowired PlatformTransactionManager transactionManager;
     @MockitoSpyBean NotificationRepository notifications;
+    @MockitoSpyBean java.time.Clock clock;
     String token;
     // 3일 전 오전 9시부터 보이므로, 테스트 시각과 상관없이 보이게 오늘 · 내일 날짜로 확인
     final LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
     final LocalDate tomorrow = today.plusDays(1);
+
+    @Test void lunarSmallMonthBirthdayNotificationUsesSameFallbackDateAsCalendar() {
+        org.mockito.Mockito.when(clock.instant()).thenReturn(java.time.Instant.parse("2026-04-16T03:00:00Z"));
+        calendar.createEvent(1, new CalendarService.EventInput("2000-04-04", "", "음력 생일 알림", "", true, true, false, null,
+            "lunar", "2000-02-30", false, "lastDay"));
+        life.sync(1);
+        org.junit.jupiter.api.Assertions.assertEquals("calendar:2026-04-16", jdbc.queryForObject(
+            "SELECT link_view FROM notifications WHERE user_id=1 AND title='음력 생일 알림'", String.class));
+    }
 
     @BeforeEach void seed() throws Exception {
         life.onEventChanged(new CalendarService.EventChanged(1)); // The SQL fixture recreates this member.

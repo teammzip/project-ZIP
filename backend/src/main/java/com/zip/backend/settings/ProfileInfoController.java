@@ -28,14 +28,17 @@ public class ProfileInfoController {
         long userId = Jwts.userId(jwt);
         return jdbc.query("""
             SELECT u.login_id, u.nickname, u.email,
-                CASE WHEN p.user_id IS NULL THEN h.birth_date ELSE p.birth_date END AS birth_date
+                CASE WHEN p.user_id IS NULL THEN h.birth_date ELSE p.birth_date END AS birth_date,
+                p.birth_calendar, p.birth_original, p.birth_leap_month
             FROM users u LEFT JOIN housing_surveys h ON h.user_id = u.id
             LEFT JOIN user_personal_info p ON p.user_id = u.id
             WHERE u.id = ?
             """, (rs, row) -> {
                 var birth = rs.getDate("birth_date");
                 return new ProfileInfoResponse(rs.getString("login_id"), rs.getString("email"),
-                    rs.getString("nickname"), birth == null ? null : birth.toLocalDate().toString());
+                    rs.getString("nickname"), "lunar".equals(rs.getString("birth_calendar")) ? rs.getString("birth_original") : birth == null ? null : birth.toLocalDate().toString(),
+                    "lunar".equals(rs.getString("birth_calendar")) ? "lunar" : null,
+                    "lunar".equals(rs.getString("birth_calendar")) ? rs.getBoolean("birth_leap_month") : null);
             }, userId).stream().findFirst().orElseThrow(() -> new ApiException(401, "로그인 정보가 없어요."));
     }
 
@@ -47,7 +50,7 @@ public class ProfileInfoController {
         auth.lockUser(id);
         if (!auth.sessionActive(Jwts.sessionId(jwt), id, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
         jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", input.nickname(), id);
-        ProfileBirth.save(jdbc, id, input.birthDate());
+        ProfileBirth.save(jdbc, id, input.birthDate(), input.original(), input.calendar(), input.leap());
         return get(jwt);
     }
 }

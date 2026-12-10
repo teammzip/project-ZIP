@@ -16,8 +16,7 @@ vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
   exports: queries, require: (name) => name === '@tanstack/react-query' ? { queryOptions } : {},
 })
 const code = compile('../src/features/ai/components/BillPhotoQuestion.tsx')
-const fixed = (month, owner = 'owner', session = 'session') => queries.monthlyBillsOptions(owner, session, 'Asia/Seoul', month, true).queryKey
-const reports = (month, owner = 'owner', session = 'session') => [...queries.reportBillOptionsKey(owner, session), 'UTC', month]
+const fixed = (month, owner = 'owner', session = 'session', zone = 'Asia/Seoul') => queries.monthlyBillsOptions(owner, session, zone, month, true).queryKey
 
 function setup(fail = false, shrinkPhoto = async (file) => file, decisionError, registeredBill = { id: '42', month: '2026-11' }) {
   const exports = {}, values = [], calls = [], exchanges = []
@@ -77,8 +76,8 @@ test('압축한 고지서와 질문을 전송하고 성공 응답의 저장 월�
     assert.equal(options.maxSide, 2400)
     return new File(['compressed bill'], 'bill.jpg', { type: 'image/jpeg' })
   }, undefined, { id: '42', month: savedMonth })
-  const affected = [fixed(savedMonth), reports(savedMonth)]
-  const unaffected = [fixed('2026-11'), reports('2026-11'), fixed(savedMonth, 'other'), reports(savedMonth, 'owner', 'other-session')]
+  const affected = [fixed(savedMonth), fixed(savedMonth, 'owner', 'session', 'UTC')]
+  const unaffected = [fixed('2026-11'), fixed(savedMonth, 'other'), fixed(savedMonth, 'owner', 'other-session')]
   for (const key of [...affected, ...unaffected]) ui.client.setQueryData(key, 'cached')
   ui.open()
   ui.pick(new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'bill.png', { type: 'image/png' }))
@@ -101,7 +100,7 @@ test('압축한 고지서와 질문을 전송하고 성공 응답의 저장 월�
   assert.equal(ui.calls[1][0], '/ai/conversations/9/bill-photo/draft-1/decision')
   assert.deepEqual(JSON.parse(JSON.stringify(ui.calls[1][1])), { register: true })
   assert.equal(ui.exchanges[1][2].registered, true)
-  assert.equal(ui.invalidations(), 2)
+  assert.equal(ui.invalidations(), 1)
   assert.deepEqual(JSON.parse(JSON.stringify(ui.exchanges[1][2].bill)), { id: '42', month: savedMonth })
   for (const key of affected) assert.equal(ui.client.getQueryState(key).isInvalidated, true)
   for (const key of unaffected) assert.equal(ui.client.getQueryState(key).isInvalidated, false)
@@ -110,8 +109,8 @@ test('이전 등록 결과에 월이 없으면 확인 시점의 현재 월 대�
   const ui = setup(false, undefined, undefined, { id: '42' })
   const draftMonth = ui.clock.currentMonth
   const nextMonth = '2026-12'
-  const affected = [fixed(draftMonth), reports(draftMonth)]
-  const unaffected = [fixed(nextMonth), reports(nextMonth)]
+  const affected = [fixed(draftMonth)]
+  const unaffected = [fixed(nextMonth)]
   for (const key of [...affected, ...unaffected]) ui.client.setQueryData(key, 'cached')
   ui.open()
   ui.pick(new File(['bill'], 'bill.jpg', { type: 'image/jpeg' }))
@@ -171,7 +170,7 @@ test('등록 응답이 끊기면 동일한 확인 요청을 다시 보낸다', a
   await new Promise(setImmediate)
   assert.equal(ui.calls[2][0], ui.calls[1][0])
   assert.deepEqual(JSON.parse(JSON.stringify(ui.calls[2][1])), { register: true })
-  assert.equal(ui.invalidations(), 2)
+  assert.equal(ui.invalidations(), 1)
 })
 
 test('AI 등록 응답을 받기 전에 세션이 바뀌면 캐시와 대화를 바꾸지 않는다', async () => {

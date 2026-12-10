@@ -79,17 +79,22 @@ test('회원 목록은 현재 페이지만 요청하고 페이지·검색·필�
   await expect.poll(() => queries.at(-1)).toEqual({ page: '0', sort: 'warns', q: 'member1001', status: 'TEMPORARY', minBans: '2', minWarns: '1' })
 })
 
-test('신고 화면은 회원 목록 밖 작성자의 제재를 조회하고 회원 ID로 경고한다', async ({ page }) => {
+test('신고 화면은 게시글 목록 없이 대상 상세를 읽고 회원 ID로 경고한다', async ({ page }) => {
   await setUpAdmin(page)
   const lookups: string[][] = []
   const sanctions: unknown[] = []
   let listRequests = 0
+  let postListRequests = 0
+  const postRequests: string[] = []
   await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (path === '/api/auth/me') return route.fulfill({ json: admin })
     if (path === '/api/admin/stats') return route.fulfill({ json: { members: 1001, suspended: 0, totalBans: 2, totalWarns: 3, posts: 1, comments: 0 } })
-    if (path === '/api/admin/posts' && request.method() === 'GET') return route.fulfill({ json: { items: [post], hasNext: false } })
+    if (path === '/api/admin/posts' && request.method() === 'GET') {
+      postListRequests++
+      return route.fulfill({ json: { items: [], hasNext: false } })
+    }
     if (path === '/api/admin/reports') return route.fulfill({ json: [{
       id: '6', targetType: 'POST', targetId: '42', postId: '42', target: { title: post.title, author: author.nickname, deleted: false },
       reason: 'SPAM', detail: '', reporter: { id: '1', nickname: '신고자' }, status: 'RECEIVED', createdAt: post.createdAt,
@@ -103,6 +108,10 @@ test('신고 화면은 회원 목록 밖 작성자의 제재를 조회하고 회
       return route.fulfill({ json: [{ ...author, warns: 3, bans: 2 }] })
     }
     if (path === '/api/admin/posts/42' && request.method() === 'DELETE') return route.fulfill({ status: 204 })
+    if (path === '/api/admin/posts/42' && request.method() === 'GET') {
+      postRequests.push(path)
+      return route.fulfill({ json: { id: post.id, title: post.title, author: post.author, body: post.body, comments: [], attachments: [] } })
+    }
     if (path === '/api/admin/members/1001/sanctions' && request.method() === 'POST') {
       sanctions.push(request.postDataJSON())
       return route.fulfill({ json: { ...author, warns: 4, bans: 2 } })
@@ -117,6 +126,7 @@ test('신고 화면은 회원 목록 밖 작성자의 제재를 조회하고 회
   const report = page.getByRole('article').filter({ hasText: post.title })
   await expect(report).toContainText('경고 3회 · 정지 2회')
   expect(lookups).toEqual([[author.nickname]])
+  expect(postRequests).toEqual([])
   await report.getByRole('button', { name: '글 삭제' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('checkbox', { name: /경고도 줄래요/ }).check()
@@ -124,4 +134,85 @@ test('신고 화면은 회원 목록 밖 작성자의 제재를 조회하고 회
   await dialog.getByRole('button', { name: '삭제하고 경고', exact: true }).click()
   await expect.poll(() => sanctions).toEqual([{ type: 'WARNING', reason: '운영 정책 위반' }])
   expect(listRequests).toBe(1)
+  expect(postListRequests).toBe(0)
+  expect(postRequests).toEqual(['/api/admin/posts/42'])
+})
+
+test('게시글 목록은 페이지와 검색을 서버에 맡기고 펼친 글의 상세만 읽는다', async ({ page }) => {
+  await setUpAdmin(page)
+  const queries: Record<string, string>[] = []
+  const details: string[] = []
+  const deleted: string[] = []
+  const replies: string[] = []
+  const secondId = '9007199254741011'
+  const commentId = '9007199254741012'
+  const { body, ...summary } = post
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const request = route.request()
+    const { pathname: path, searchParams } = new URL(request.url())
+    if (path === '/api/auth/me') return route.fulfill({ json: admin })
+    if (path === '/api/admin/stats') return route.fulfill({ json: { members: 1, suspended: 0, totalBans: 0, totalWarns: 0, posts: 2, comments: 1 } })
+    if (path === '/api/admin/members') return route.fulfill({ json: { items: [], hasNext: false } })
+    if (path === '/api/admin/reports' || path === '/api/admin/members/lookup') return route.fulfill({ json: [] })
+    if (path === '/api/regions') return route.fulfill({ json: [{ id: '1', name: '마포구', parentId: null, level: 1 }] })
+    if (path === '/api/admin/posts') {
+      queries.push(Object.fromEntries(searchParams))
+      const older = searchParams.get('page') === '1' || searchParams.has('q')
+      const items = older ? [{ ...summary, id: secondId, title: '이전 게시글', reportCount: 1, commentCount: deleted.length && replies.length < 2 ? 0 : 1 }]
+        : [{ ...summary, reportCount: 0 }]
+      return route.fulfill({ json: { items, hasNext: !older } })
+    }
+    if (path === `/api/admin/posts/${secondId}`) {
+      details.push(path)
+      if (details.length === 1) return route.fulfill({ status: 503, json: {} })
+      return route.fulfill({ json: { id: secondId, title: '이전 게시글', author: post.author, body,
+        attachments: [{ id: '44', name: 'test.png', type: 'image/png', size: 10, url: '/api/files/content/test' }],
+        comments: replies.length === 2 ? [{ id: '43', author: { id: admin.id, nickname: admin.nickname }, body: replies[1], staff: true, parentId: null }]
+          : deleted.length ? [] : [{ id: commentId, author: post.author, body: '운영 안내 본문', staff: true, parentId: null }],
+      } })
+    }
+    if (path === `/api/admin/comments/${commentId}` && request.method() === 'DELETE') {
+      deleted.push(path)
+      return route.fulfill({ status: 204 })
+    }
+    if (path === `/api/admin/posts/${secondId}/comments` && request.method() === 'POST') {
+      replies.push(request.postDataJSON().body)
+      return replies.length === 1 ? route.fulfill({ status: 503, json: { message: '댓글 저장 실패' } }) : route.fulfill({ status: 201, json: {} })
+    }
+    return route.fulfill({ status: 404, json: {} })
+  })
+
+  await page.goto('/admin')
+  await page.getByRole('button', { name: '게시글 관리', exact: true }).click()
+  await expect(page.getByRole('button', { name: post.title, exact: true })).toBeVisible()
+  expect(details).toEqual([])
+  await page.getByRole('button', { name: '다음 페이지' }).click()
+  const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: '이전 게시글', exact: true }) })
+  await expect(row.getByRole('cell', { name: '1', exact: true })).toBeVisible()
+  expect(queries.at(-1)).toEqual({ page: '1' })
+  await row.getByRole('button', { name: '이전 게시글' }).click()
+  await page.getByRole('button', { name: '다시 시도' }).click()
+  await expect(page.getByText('운영 안내 본문')).toBeVisible()
+  await expect(page.getByText('첨부 1개: test.png')).toBeVisible()
+  await page.getByRole('button', { name: '댓글 삭제', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '삭제', exact: true }).click()
+  await expect(page.getByText('댓글이 없어요.', { exact: true })).toBeVisible()
+  expect(deleted).toEqual([`/api/admin/comments/${commentId}`])
+  const reply = page.getByRole('textbox', { name: '운영자 댓글' })
+  await reply.fill('다시 등록할 안내')
+  await row.getByRole('button', { name: '이전 게시글' }).click()
+  await row.getByRole('button', { name: '이전 게시글' }).click()
+  await expect(reply).toHaveValue('다시 등록할 안내')
+  await page.getByRole('button', { name: '등록', exact: true }).click()
+  await expect(page.getByRole('alert').filter({ hasText: '댓글 저장 실패' })).toBeVisible()
+  await expect(reply).toHaveValue('다시 등록할 안내')
+  await page.getByRole('button', { name: '등록', exact: true }).click()
+  await expect(page.getByText('다시 등록할 안내', { exact: true })).toBeVisible()
+  await expect(reply).toHaveValue('')
+  await page.getByRole('searchbox', { name: '게시글 검색' }).fill('작성자')
+  await page.getByLabel('분류', { exact: true }).selectOption('자유')
+  await page.getByLabel('동네', { exact: true }).selectOption('1')
+  await page.getByRole('checkbox', { name: '신고된 글만' }).check()
+  await expect.poll(() => queries.at(-1)).toEqual({ page: '0', q: '작성자', category: 'FREE', regionId: '1', reportedOnly: 'true' })
+  await expect(page.getByRole('button', { name: '이전 페이지' })).toBeDisabled()
 })

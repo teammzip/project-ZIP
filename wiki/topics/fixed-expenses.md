@@ -70,7 +70,7 @@
 
 2026-12-04 적용. 홈·가계부·내 정보의 공통 조회는 먼저 `GET /api/bills/monthly`를 요청합니다. 서버는 목록을 만드는 데 이미 읽은 계약·시간대·월별 기록을 바탕으로 `autoRegistrationRequired`를 반환합니다. 자동 등록할 월세·별도 관리비·전세 대출 이자가 있거나 이번 달의 계약 시간대를 저장해야 하면 `true`입니다. 수동 기록이 같은 비용을 대신하거나 월별 계약 관리비가 삭제 표시된 경우에는 그 비용을 다시 만들지 않습니다. [월별 조회 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [OpenAPI](../../backend/openapi.yaml#L728) · [프론트 API](../../frontend/API.md#계약-고정-지출-자동-등록)
 
-값이 `false`면 GET 한 번으로 끝납니다. `true`이거나 구버전 서버에서 필드가 빠지면 같은 월·시간대로 자동 등록 POST를 보내고 성공 후 목록을 다시 GET합니다. POST는 회원 잠금 안에서 등록 조건을 다시 확인합니다. POST가 실패하면 조회 오류로 처리하며 다음 조회에서 필요 여부를 다시 확인합니다. 따라서 실행할 일이 있는 조회는 종전 2건에서 3건, 평소 재조회는 2건에서 1건으로 바뀝니다. 월 예산과 수기 신고서는 읽기 전용 조회를 사용합니다. [프론트 요청](../../frontend/src/features/life/billsApi.ts) · [요청 순서 테스트](../../frontend/tests/contract-auto-register.test.mjs) · [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java)
+값이 `false`면 GET 한 번으로 끝납니다. `true`이거나 구버전 서버에서 필드가 빠지면 같은 월·시간대로 자동 등록 POST를 보내고 성공 후 목록을 다시 GET합니다. POST는 회원 잠금 안에서 등록 조건을 다시 확인합니다. POST가 실패하면 조회 오류로 처리하며 다음 조회에서 필요 여부를 다시 확인합니다. 따라서 실행할 일이 있는 조회는 종전 2건에서 3건, 평소 재조회는 2건에서 1건으로 바뀝니다. 월 예산은 읽기 전용 조회를 사용합니다. [프론트 요청](../../frontend/src/features/life/billsApi.ts) · [요청 순서 테스트](../../frontend/tests/contract-auto-register.test.mjs) · [계약 자동 등록 테스트](../../backend/src/test/java/com/zip/backend/ContractAutoRegisterTests.java)
 
 ### 조회 상태와 기록 제한 안내
 
@@ -82,7 +82,7 @@
 
 ### 삭제 후 월별 캐시 갱신
 
-2026-12-05 적용. **이번 달 기록 삭제**의 기준은 화면에서 선택한 월입니다. 삭제에 성공하면 가계부·홈·내 정보가 공유하는 조회와 수기 신고서의 고지서 목록 중 같은 회원·세션·월에 해당하는 시간대별 캐시를 무효화합니다. 해당 세션에서 삭제한 고지서의 신고서 상세도 무효화합니다. 일치하는 활성 조회는 바로 다시 요청하고 비활성 캐시는 다음에 사용할 때 조회합니다. 삭제를 취소하거나 서버 요청이 실패하면 갱신하지 않습니다. [삭제 요청과 갱신](../../frontend/src/features/life/components/MonthlyBillEditor.tsx) · [월별 캐시 조건](../../frontend/src/features/life/ledgerQueries.ts) · [서버 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L272) · [캐시 테스트](../../frontend/tests/monthly-bill-editor.test.mjs)
+2026-12-05 적용. **이번 달 기록 삭제**의 기준은 화면에서 선택한 월입니다. 삭제에 성공하면 가계부·홈·내 정보가 공유하는 고정 지출 조회에서 같은 회원·세션·월에 해당하는 시간대별 캐시를 무효화합니다. 해당 세션에서 삭제한 고지서의 신고서 상세도 무효화합니다. 일치하는 활성 조회는 바로 다시 요청하고 비활성 캐시는 다음에 사용할 때 조회합니다. 삭제를 취소하거나 서버 요청이 실패하면 갱신하지 않습니다. [삭제 요청과 갱신](../../frontend/src/features/life/components/MonthlyBillEditor.tsx) · [월별 캐시 조건](../../frontend/src/features/life/ledgerQueries.ts) · [서버 삭제](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L272) · [캐시 테스트](../../frontend/tests/monthly-bill-editor.test.mjs)
 
 2026-12-08부터 두 목록의 갱신 조건을 [수기 신고서 저장](ledger-memos.md#저장-후-해당-월만-갱신)과 공유합니다. 2026-12-09부터 연결 메모를 삭제하면 같은 트랜잭션에서 메모 목록 버전을 바꿔, 이전 태그로 다시 조회해도 삭제가 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
@@ -100,7 +100,7 @@
 
 2026-12-05 확인: AI 고지서 등록 결정("가계부에 등록")이 실제 MySQL에서 500으로 끝나던 형 변환 문제를 고쳤습니다. 현재 사진 고지서의 금액과 납부 기한 저장 규칙은 [월별 고지서 등록](#가계부에서-고지서-등록)을 참고하세요. [AI 대화 고지서](service-integrations.md#ai-대화-고지서-응답-dto)
 
-금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [요청 스키마](../../backend/openapi.yaml#L2745) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+금액은 원 단위 정수 값이어야 합니다. `1000.0`은 받아들이며 문자열 `"1000"`과 소수 값 `1000.5`는 `400`입니다. 수정 시 메모를 생략하면 기존 내용을 보존하고 빈 문자열을 보내면 비웁니다. 명시적 `memo: null`, `memoId: null`은 `400`이며 연결 메모 ID는 기존 요청과 같이 양의 정수 형식을 검증합니다. OpenAPI의 요청 스키마와 프론트 타입은 기존 JSON 필드를 사용합니다. [등록·수정 요청 스키마](../../backend/openapi.yaml#L3019) · [프론트 요청 타입](../../frontend/src/features/life/billsApi.ts#L10) · [입력 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
 일반 고정 지출을 수동 등록하거나 납부 기한을 바꿀 때는 요청 시간대의 오늘부터 입력할 수 있습니다. 정상 저장 테스트는 실행일의 UTC 날짜를 기준으로 유효한 납부 기한을 만들고, 과거 기한 거절과 시간대 경계는 고정 시계로 확인합니다. 사진으로 가져온 고지서의 과거 기한은 [월별 고지서 등록](#가계부에서-고지서-등록) 규칙을 따릅니다. [납부 기한 검증](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L297) · [월별 등록 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
@@ -108,7 +108,7 @@
 
 고지서에 연결한 메모를 작성·수정하거나 선택 월의 고지서와 함께 삭제하면 다음 메모 조회에 반영됩니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
-AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다. 확인 등록한 청구는 `reply.card.data.bill`의 `month`를 사용해 **고정 지출에서 확인**으로 해당 월을 엽니다. 등록 월이 없는 이전 답변은 고정 지출 목록으로 연결됩니다. [AI 대화 사진 폼](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [저장된 고지서 카드 응답](service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
+AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다. 등록을 확정하면 **가계부에서 고지서 보기**로 `reply.card.data.bill`의 `month`와 `id`에 해당하는 고지서 행을 엽니다. 등록 월이 없는 이전 답변은 고정 지출 목록으로 연결됩니다. [AI 대화 사진 폼](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [저장된 고지서 카드 응답](service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
 
 가계부 › 지출 › 고정 지출의 **고지서 가져오기**에서 전기·가스·수도·관리비 사진을 읽고 항목 이름, 종류, 최종 납부액, 납부 기한을 수정할 수 있습니다. 발행처와 청구 연월은 원본을 대조할 때 표시합니다. 기본 등록 월은 조회 월이며 과거 또는 현재 청구 연월을 선택할 수 있습니다. 확인 후 등록하면 해당 월로 이동하고 미납 항목을 표시합니다. [가져오기 화면](../../frontend/src/features/documents/BillDocumentImport.tsx) · [API 계약](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
 
@@ -124,13 +124,13 @@ AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다.
 
 청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않습니다. 저장이 실패한 경우와 응답을 다시 받는 조건은 [사진 등록 재시도](service-integrations.md#사진-등록-재시도)를 참고하세요. [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
-등록된 일반 고정 지출 행의 설정에서 **AI에서 수기 신고서 등록**을 열면 해당 항목과 월을 선택한 상태로 시작합니다. 저장 후 월별 목록의 `memoId`와 `memoTitle`을 사용해 **메모 열기**를 표시합니다. **AI에서 수기 신고서 열기**도 같은 메모를 불러옵니다. [수기 신고서 저장과 수정](ledger-memos.md#수기-신고서-초안) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
+가계부에서 고지서를 등록한 직후나 해당 고지서 행에서 [수기 신고서 편집 창](ledger-memos.md#수기-신고서-초안)을 엽니다. 저장한 고지서 행은 월별 목록의 `memoId`와 `memoTitle`을 사용해 **메모 열기**를 표시합니다. [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 
 신고서를 저장하면 고지서의 `bill_payments.memo`에 메모 본문의 앞부분을 최대 200자로 반영합니다. 잘리는 위치가 이모지처럼 UTF-16 코드 단위 두 개를 쓰는 문자에 걸리면 그 문자 앞까지만 저장합니다. 연결한 메모의 ID와 제목은 월별 목록의 메모 일괄 조회에서 가져옵니다. [고지서 메모 연결과 조회](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [월별 고지서 API](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
 ### 사진 고지서 등록 후 월별 캐시 갱신
 
-2026-12-09 적용. 가계부 가져오기와 AI 고지서 등록은 성공 응답의 저장 월을 기준으로 같은 회원·세션의 고정 지출 목록과 수기 신고서의 고지서 선택 목록을 시간대별로 무효화합니다. 사용 중인 목록은 즉시 다시 조회하고, 비활성 캐시는 다음 조회에 반영합니다. 가계부는 저장 월로 이동합니다. AI 결정 응답에 월이 없는 이전 형식은 사진을 읽을 때 초안으로 보낸 월을 캐시 갱신에 사용합니다. 인식만 했거나 등록을 취소·실패한 경우와 응답 전에 세션이 바뀐 경우에는 목록을 갱신하지 않습니다. [가계부 등록](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 등록](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [월별 목록 갱신](../../frontend/src/features/life/ledgerQueries.ts) · [가계부 검증](../../frontend/tests/bill-document-import.test.mjs) · [AI 검증](../../frontend/tests/ai-bill-photo.test.mjs)
+2026-12-09 적용, 2026-12-10에 갱신 범위 변경. 가계부 가져오기와 AI 고지서 등록은 성공 응답의 저장 월을 기준으로 같은 회원·세션의 고정 지출 목록을 시간대별로 무효화합니다. 사용 중인 목록은 즉시 다시 조회하고, 비활성 캐시는 다음 조회에 반영합니다. 가계부는 저장 월로 이동합니다. AI 결정 응답에 월이 없는 이전 형식은 사진을 읽을 때 초안으로 보낸 월을 캐시 갱신에 사용합니다. 인식만 했거나 등록을 취소·실패한 경우와 응답 전에 세션이 바뀐 경우에는 목록을 갱신하지 않습니다. [가계부 등록](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 등록](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [월별 목록 갱신](../../frontend/src/features/life/ledgerQueries.ts) · [가계부 검증](../../frontend/tests/bill-document-import.test.mjs) · [AI 검증](../../frontend/tests/ai-bill-photo.test.mjs)
 
 ## 고정 수입 문서 가져오기
 
@@ -243,6 +243,8 @@ V14 이전 거래는 경로가 저장되지 않아 기본값 `unknown`이며 **�
 월세를 달력에 추가하면 일정 API는 출처를 `RENT`로 표시합니다. 일정에 표시할 분류와 프리셋은 일정 API에서 관리합니다. [일정 응답과 분류](calendar-notifications.md#일정-분류프리셋-응답-dto)
 
 ## 검증 결과
+
+2026-12-10 공용 API 문서에서 [관리자 게시글 계약](community-operations.md#관리자-게시글-목록상세-응답-dto)을 갱신했습니다. 납부·해지와 월별 조회의 계약은 [고정 지출 API](../../frontend/API.md#4-월세--고정-지출-) 절에서 대조했습니다.
 
 [실제 서버 브라우저 검사](project-status.md#실제-서버-브라우저-검사)에서 운영 빌드로 지난달과 이번 달의 월세·별도 관리비를 조회하고 납부 상태를 바꿉니다. Spring 재시작과 동시 자동 등록 재요청 뒤 두 월의 금액·건수·납부 상태가 보존되는지 확인합니다. [월별 검증 시나리오](../../frontend/e2e-real/ledger.spec.ts)
 

@@ -19,6 +19,14 @@ public record PlaceReviewResponse(
 ) {
     public record Photo(String id, String url) {}
 
+    /** 내 리뷰 목록의 한 줄. 장소 키와 리뷰 id는 문자열로 전달해요. */
+    public record Mine(String id, String placeId, String placeName, int rating, String body, String createdAt) {}
+
+    public record MineCount(long count) {}
+
+    /** 수정 창을 채우는 내 리뷰 한 건. 사진은 첨부 순서대로 전달해요. */
+    public record MineDetail(String id, int rating, String body, List<Photo> photos) {}
+
     /** 작성자 프로필과 그 사람의 전체 후기 수 · 별점 평균. 프로필을 꾸미지 않았으면 avatar* 는 null */
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Author(String id, String nickname, String avatarUrl, String avatarEmoji, String avatarColor,

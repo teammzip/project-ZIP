@@ -308,8 +308,14 @@ CREATE TABLE IF NOT EXISTS `events` (
   `is_done` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '할 일 완료 여부',
   `done_at` DATETIME NULL COMMENT '완료 일시 — 완료 해제 시 NULL',
   `is_anniversary` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '기념일 여부 — API anniv, 할 일 완료 및 남은 일 집계에서 제외',
+  `calendar_type` VARCHAR(5) NOT NULL DEFAULT 'solar',
+  `original_date` VARCHAR(10) NULL,
+  `leap_month` TINYINT(1) NOT NULL DEFAULT FALSE,
+  `calendar_fallback` VARCHAR(7) NOT NULL DEFAULT 'lastDay',
   `repeat_yearly` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '매년 반복 여부 — API yearly, 기념일 원본 한 행만 저장',
   CONSTRAINT `ck_events_anniversary_flags` CHECK (`is_anniversary` IN (0,1) AND `repeat_yearly` IN (0,1) AND (`repeat_yearly` = 0 OR `is_anniversary` = 1)),
+  CONSTRAINT `chk_event_calendar` CHECK (`calendar_type` IN ('solar','lunar') AND `calendar_fallback` IN ('lastDay','solar')),
+  CONSTRAINT `chk_event_lunar` CHECK ((`calendar_type` = 'solar' AND `original_date` IS NULL AND `leap_month` = FALSE) OR (`calendar_type` = 'lunar' AND `original_date` IS NOT NULL AND `is_anniversary` = TRUE)),
   CONSTRAINT `fk_events_category_id` FOREIGN KEY (`category_id`) REFERENCES `event_categories` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
   KEY `idx_events_user_id_event_date` (`user_id`, `event_date`),
@@ -1204,6 +1210,11 @@ INSERT IGNORE INTO `ai_topics` (`code`,`name`,`description`,`photo_supported`,`s
 CREATE TABLE IF NOT EXISTS `user_personal_info` (
   `user_id` BIGINT UNSIGNED NOT NULL,
   `birth_date` DATE NULL,
+  `birth_calendar` VARCHAR(5) NOT NULL DEFAULT 'solar',
+  `birth_original` VARCHAR(10) NULL,
+  `birth_leap_month` TINYINT(1) NOT NULL DEFAULT FALSE,
+  CONSTRAINT `chk_birth_calendar` CHECK (`birth_calendar` IN ('solar','lunar')),
+  CONSTRAINT `chk_birth_lunar` CHECK ((`birth_calendar` = 'solar' AND `birth_original` IS NULL AND `birth_leap_month` = FALSE) OR (`birth_calendar` = 'lunar' AND `birth_original` IS NOT NULL AND `birth_date` IS NOT NULL)),
   PRIMARY KEY (`user_id`),
   CONSTRAINT `fk_user_personal_info_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='회원 개인 정보: 주거 계약과 분리';

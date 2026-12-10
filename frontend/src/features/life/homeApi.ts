@@ -23,6 +23,8 @@ export type HousingOnboardingInput = { action: 'skip' } | {
   action: 'save'
   address?: string
   birth?: string
+  birthCalendar?: 'solar' | 'lunar'
+  birthLeapMonth?: boolean
   salary?: SalaryInput | { amount: number; incomePeriod: 'monthly' | 'annual'; paymentDay?: number }
   salaryDocument?: ReviewedSalaryDocument & { autoRegister?: boolean }
   timeZone?: string

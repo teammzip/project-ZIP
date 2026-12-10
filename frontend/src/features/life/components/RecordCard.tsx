@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, Card } from '@/components/ui'
+import { CalendarDateInput } from '@/components/CalendarDateInput'
+import { birthToSolar, calendarLabel, type CalendarDate, type CalendarType, type CalendarFallback } from '@/lib/birthCalendar'
+import { useAuthStore } from '@/features/auth'
 import { cx } from '@/lib/cx'
 import common from '@/styles/common.module.css'
 import { UNCATEGORIZED, catColor } from '../data/presets'
@@ -25,7 +28,7 @@ type Props = {
   date: string
   onAdd: (title: string, date: string, time: string, category: string) => void
   /** 기념일 저장 (이름 · 날짜 · 매년 반복) */
-  onAddAnniv: (name: string, date: string, yearly: boolean) => void
+  onAddAnniv: (name: string, date: string, yearly: boolean, metadata?: CalendarDate) => void
 }
 
 type Tab = 'quick' | 'custom' | 'anniv'
@@ -52,7 +55,8 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
   const [form, setForm] = useState({ title: '', date, time: '', category: UNCATEGORIZED })
   const [editingId, setEditingId] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
-  const [anniv, setAnniv] = useState({ name: '', date, yearly: true })
+  const user = useAuthStore((state) => state.user)
+  const [anniv, setAnniv] = useState({ name: '', date, yearly: true, calendarType: 'solar' as CalendarType, leapMonth: false, calendarFallback: 'lastDay' as CalendarFallback })
   const [annivMsg, setAnnivMsg] = useState('')
 
   // 달력에서 다른 날을 고르면 직접 입력 날짜도 따라감 (렌더 중에 이전 값과 비교 — effect 안에서 setState 하지 않으려고)
@@ -95,9 +99,11 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
     e.preventDefault()
     const name = anniv.name.trim()
     if (!name || !anniv.date) return
-    onAddAnniv(name, anniv.date, anniv.yearly)
+    const solar = birthToSolar(anniv.date, anniv.calendarType, anniv.leapMonth)
+    if (!solar || solar < '1900-01-01' || solar > '2200-12-31') return setAnnivMsg('날짜와 양력·음력, 윤달 여부를 확인해 주세요.')
+    onAddAnniv(name, solar, anniv.yearly, { calendarType: anniv.calendarType, originalDate: anniv.calendarType === 'lunar' ? anniv.date : undefined, leapMonth: anniv.leapMonth, calendarFallback: anniv.calendarFallback })
     setAnniv((a) => ({ ...a, name: '' }))
-    setAnnivMsg(`🎉 "${name}" 기념일을 ${Number(anniv.date.slice(5, 7))}월 ${Number(anniv.date.slice(8))}일에 넣었어요.${anniv.yearly ? ' 매년 달력에 보여요.' : ''}`)
+    setAnnivMsg(`🎉 "${name}" 기념일을 ${calendarLabel(anniv)} ${Number(anniv.date.slice(5, 7))}월 ${Number(anniv.date.slice(8))}일에 넣었어요.${anniv.yearly ? ' 매년 달력에 보여요.' : ''}`)
   }
 
   const submit = (e: FormEvent) => {
@@ -259,10 +265,8 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
               기념일 이름
               <input value={anniv.name} onChange={(e) => setAnniv({ ...anniv, name: e.target.value })} maxLength={40} placeholder="예) 엄마 생신, 입주 1주년, 친구 결혼식" required autoFocus />
             </label>
-            <label>
-              날짜
-              <input type="date" value={anniv.date} onChange={(e) => setAnniv({ ...anniv, date: e.target.value })} required />
-            </label>
+            <CalendarDateInput value={anniv} onChange={(value) => setAnniv({ ...anniv, ...value })} required fallback />
+            {user?.birth && <Button variant="line" onClick={() => setAnniv({ ...anniv, name: `${user.nickname} 생일`, date: user.birth!, calendarType: user.birthCalendar ?? 'solar', leapMonth: !!user.birthLeapMonth })}>내 생년월일 사용</Button>}
             <label className={cal.yearlyCheck}>
               <input type="checkbox" checked={anniv.yearly} onChange={(e) => setAnniv({ ...anniv, yearly: e.target.checked })} />
               매년 반복 (생일 · 기념일처럼 해마다 같은 날)

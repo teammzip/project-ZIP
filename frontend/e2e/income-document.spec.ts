@@ -79,7 +79,6 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
       }
       return route.fulfill({ status: 404, json: {} })
     })
-    const budget = '/my/budget/income'
     await page.goto(survey ? '/onboarding' : guide ? '/ai?topic=guide' : ai || ledger ? '/ai' : '/my/settings?section=income')
     if (ledger) {
       await page.getByRole('button', { name: '전체 메뉴 열기' }).click()
@@ -169,7 +168,10 @@ for (const source of ['설문', '수입 정보', 'AI 전체 주제 문서', 'AI 
       await expect(page.locator('#income-document-88')).toBeFocused()
       await expect(page.locator('#income-document-88')).toHaveAttribute('aria-current', 'true')
     }
-    if (survey) await page.goto(`${budget}?month=2026-10`)
+    if (survey) {
+      await page.getByRole('link', { name: '수입 내역 더 보기' }).click()
+      await page.getByRole('button', { name: '이전 달' }).click()
+    }
     await expect(page.getByLabel('조회 월')).toHaveValue('2026-10')
     const record = page.locator('#income-document-88')
     await expect(record.getByText(ai ? '연금' : '월급', { exact: true })).toBeVisible()

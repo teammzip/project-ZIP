@@ -93,7 +93,7 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 | `role` | `users.role` | `ADMIN`은 로그인하면 관리자 화면(`/admin`)만 보여요 |
 | `status` | `users.status` | 현재 인증 타입의 상태. 정지 계정 로그인은 403으로 거부하는 계약이며, 브라우저의 정지 화면 데모와 서버 인증 정책을 구분해요 |
 | `agreedAt` | `user_term_agreements.agreed_at` | 소셜로 처음 들어온 사람은 `null` → 프론트가 동의 화면(`/welcome`)을 띄워요 |
-| `birth` | `user_personal_info.birth_date` | 생년월일. 개인 정보 행이 없으면 키를 생략하고, 행은 있는데 생일이 없으면 `null` |
+| `birth` | `user_personal_info.birth_date/birth_original` | 입력한 역법의 생년월일. 개인 정보 행이 없으면 키를 생략하고, 행은 있는데 생일이 없으면 `null` |
 | `bio` · `avatar*` | `user_profiles` + `uploaded_files` | [프로필 꾸미기](#프로필-꾸미기-사진--한-줄-소개) |
 | `suspension` · `warnCount` · `banCount` · `unseenWarnings` | `user_sanctions` | [11번 화면](#11-관리자--이용-정지-) — 받은 경고 · 정지 횟수, 확인 안 한 경고 창. `suspension`은 정지 중인 계정이 이 응답 전에 403으로 막혀서 항상 `null` |
 
@@ -151,9 +151,11 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 
 ### 내 개인 정보
 
+음력 응답에는 `birthCalendar: "lunar"`, `birthLeapMonth`를 포함하고 `birth`는 원본 음력 문자열을 반환합니다. 양력 응답은 기존 네 필드를 유지합니다. DB `birth_date`는 항상 양력이며 나이도 해당 양력 생년월일로 계산합니다. 설문도 같은 역법 필드를 받습니다.
+
 `GET /api/me/profile-info`와 `PATCH /api/me/profile-info`는 로그인한 본인의 `200` 응답으로 `{ username, email, nickname, birth }`를 반환합니다. 로그인 아이디, 이메일, 생년월일이 각각 없으면 해당 키에 `null`을 보내며, `nickname`은 문자열입니다.
 
-수정 본문에는 문자열 `nickname`과 `birth`를 모두 보냅니다. 닉네임은 앞뒤 공백을 제거한 뒤 2~12자입니다. 생년월일은 서울 시간대 기준 오늘까지의 실제 `YYYY-MM-DD` 날짜이며 빈 문자열 `""`로 보내면 미등록 상태로 저장합니다. 필드 생략·`null`·추가 필드는 `400`입니다. 개인 정보 행이 없으면 기존 주거 설문의 생년월일을 읽고, 개인 정보에서 비운 뒤에는 저장된 `null`을 반환합니다. [내 개인 정보 수정 계약](../wiki/topics/application.md#내-개인-정보-수정-요청-dto)
+수정 본문에는 문자열 `nickname`과 `birth`를 모두 보냅니다. 닉네임은 앞뒤 공백을 제거한 뒤 2~12자입니다. 선택 항목 `birthCalendar`(solar/lunar, 기본 solar)와 `birthLeapMonth`(boolean, 기본 false)를 함께 보낼 수 있습니다. 생년월일은 입력한 역법의 `YYYY-MM-DD`이며 양력 변환 후 서울 시간대 기준 오늘까지여야 합니다. 음력은 1900-01-01 ~ 2050-11-18의 실제 날짜와 윤달 여부를 검증하며 빈 문자열 `""`로 보내면 미등록 상태로 저장합니다. 필수 필드 생략·`null`·계약에 없는 추가 필드는 `400`입니다. 개인 정보 행이 없으면 기존 주거 설문의 생년월일을 읽고, 개인 정보에서 비운 뒤에는 저장된 `null`을 반환합니다. [내 개인 정보 수정 계약](../wiki/topics/application.md#내-개인-정보-수정-요청-dto)
 
 ### 프로필 꾸미기 (사진 · 한 줄 소개)
 - 내 정보의 "프로필 편집"에서 **프로필 사진**(또는 캐릭터 · 배경 색)과 **한 줄 소개**를 바꿔요. 실제 API 모드는 DB에 저장하고 `zip-profile`은 표시용 캐시예요. mock 모드는 기존 브라우저 저장을 사용해요.
@@ -304,6 +306,7 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 - **달력에서 날짜를 누르면 그날 일정 창**이 떠요. 받은 목록에서 그날 일정을 보여 주고, 추가·완료·수정·삭제는 위 `POST` · `PATCH` · `DELETE`로 저장해요.
 - 달력 막대 색은 프론트가 카테고리 순서로 정해요 (미분류 · 직접 입력은 파랑). 같은 제목이 며칠 이어지면 막대를 이어 그려요.
 - 같은 날 · 같은 제목 · 같은 카테고리 일정은 프론트가 한 번 더 추가하지 않게 막아요.
+- **음력·양력 기념일**: 등록·수정에서 역법과 윤달을 선택합니다. 음력이면 `calendarType: "lunar"`, `originalDate`, `leapMonth`, `calendarFallback`을 보내고 `date`는 변환한 양력 날짜입니다(서버도 재계산). 반복 시 원본 음력 월일을 매년 변환하여 달력·홈 D-day·알림에 적용합니다. 음력 날짜가 없으면 `lastDay`는 해당 월 말일(없는 윤달은 평달 말일), `solar`는 원본의 양력 월일로 대체합니다. 변환표 범위를 넘는 해는 추측하지 않습니다. 기존 역법 생략 데이터는 양력입니다. [기념일 역법 정책](../wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)
 - **기념일** (일정 기록하기 > 🎉 기념일): `anniv: true`인 일정이에요. 카테고리 · 시간 · 완료 체크가 없고, 제목 앞에 `🎉 `를 붙여 저장해요(프론트가 보여 줄 때 뗌).
   - `yearly: true`면 **매년 반복**이에요. 서버는 한 줄만 저장하고, 프론트가 달력 · 목록 · 알림에 해당 연도 날짜로 펼쳐 보여요(윤년 2/29는 평년에 2/28). 펼친 일정의 id는 `"<id>@<연도>"`지만 서버에는 원래 `id`로만 요청해요.
   - 기념일은 "남은 일" 수에 안 들어가고, 홈 요약 카드 **다가오는 기념일**(오늘 포함 가장 가까운 것, D-day)과 알림(3일 전부터)에 쓰여요.
@@ -376,7 +379,7 @@ AI 대화에서 사진을 등록할 때는 아래 [고지서 인식 후 확인 �
 
 POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한 월의 계약 비용을 자동 등록한다(204). 월을 생략하면 현재 월을 사용하고 미래 월은 400이다. 시작월과 종료월이 모두 있는 월세 계약은 입주월부터 종료월까지 선택한 현재·과거 월의 누락된 월세와 별도 관리비를 계약 금액으로 미납 등록한다. 기존 금액·납부 기한·납부 여부는 보존한다. 전세 이자와 기간이 일부만 등록된 계약의 자동 등록은 현재 월에 적용한다. 계약 관리비는 `homeManaged: true`이며 월별 API로 수정·삭제·해지를 요청하면 `409`다. 계약 조건은 [내 집 정보 폼](#내-집-정보-서버-연결-2026-11-15)에서 수정한다.
 
-가계부·홈·내 정보는 목록을 먼저 조회한다. `autoRegistrationRequired`가 `false`면 그 결과를 사용하고, `true`거나 구버전 서버가 필드를 보내지 않으면 같은 월·시간대로 자동 등록한 뒤 목록을 다시 읽는다. 자동 등록이 실패하면 조회 오류로 표시한다. 월 예산과 수기 신고서가 청구 목록을 읽는 경로는 GET만 호출한다.
+가계부·홈·내 정보는 목록을 먼저 조회한다. `autoRegistrationRequired`가 `false`면 그 결과를 사용하고, `true`거나 구버전 서버가 필드를 보내지 않으면 같은 월·시간대로 자동 등록한 뒤 목록을 다시 읽는다. 자동 등록이 실패하면 조회 오류로 표시한다. 월 예산이 청구 목록을 읽는 경로는 GET만 호출한다.
 
 #### 고지서 인식 후 확인 등록 (기존 즉시 등록 흐름 대체)
 
@@ -386,7 +389,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 - `POST /api/ai/conversations/{id}/bill-photo/{draftId}/decision`에 `{ "register": true }`를 보내 가계부 고정 지출에 등록하고, `{ "register": false }`를 보내 취소합니다. `register`는 JSON 불리언 필수 값입니다. 필드 생략, `null`, 문자열과 숫자는 `400`이며 초안과 대화 기록을 유지합니다. 응답 `200`은 `{ registered, reply }`입니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드(`data: { to: "/my/budget/expense", bill }`)를 반환합니다. 취소는 `registered: false`를 반환하며 `card`를 생략합니다.
 - `reply`는 대화 메시지와 같은 `id`, `role`, `text`, `createdAt`, 선택 `card`를 사용합니다. 앱의 등록 확인 문구는 `reply.text`를 사용합니다.
 
-같은 초안에 같은 결정을 재전송하면 기존 `reply`를 돌려줍니다. 기존 결정과 다른 요청, 중복 사진·고지서 또는 주거비 등록 충돌은 `409`, 미확정 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. 저장 도중 실패하면 청구와 사진·문서 중복 확인 키를 롤백합니다. 미확정 초안이 만료되면 같은 사진을 다시 읽을 수 있습니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다. 등록 성공 뒤 **작성하기**를 선택하면 `reply.card.data.bill`의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
+같은 초안에 같은 결정을 재전송하면 기존 `reply`를 돌려줍니다. 기존 결정과 다른 요청, 중복 사진·고지서 또는 주거비 등록 충돌은 `409`, 미확정 초안 만료(30분)는 `410`, 다른 분야는 `403`입니다. 저장 도중 실패하면 청구와 사진·문서 중복 확인 키를 롤백합니다. 미확정 초안이 만료되면 같은 사진을 다시 읽을 수 있습니다. QR 링크에 접속하지 않으며, 명확한 금액·납부 기한이 없으면 등록할 수 없습니다. 등록 성공 뒤 **가계부에서 고지서 보기**를 선택하면 `reply.card.data.bill`의 `id`와 `month`로 해당 고지서 행을 엽니다. [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
 #### 계약 기간 및 수정일부터 미납·예정 변경 반영
 
@@ -417,7 +420,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 사진 고지서는 선택한 달의 금액과 납부 기한을 저장합니다. 실제 납부 기한이 이미 지났어도 기록할 수 있습니다. 월별 응답의 `monthlyOnly: true` 항목은 등록 월에만 표시되며, 수정과 삭제는 해당 월에 적용됩니다. AI 대화에서 등록한 경우에도 같은 규칙을 따릅니다. [월별 고지서](../wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
 
-`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 납부 기한과 계약 기간 제약이 적용되며 중복 사진·고지서 또는 [주거비 등록 충돌](../wiki/topics/fixed-expenses.md#주거비-중복-등록)은 `409`입니다. 초안은 해당 회원이 30분 동안 확정할 수 있으며 유효 시간 안에 성공한 초안을 재요청하면 같은 결과를 반환합니다. 미리보기 저장 실패 시 인식 사용량을 되돌리고, 확정 저장 실패 시 청구와 중복 확인 키를 롤백합니다. 인식 결과가 만료된 경우 같은 사진을 다시 읽을 수 있습니다. 등록 성공 뒤 **작성하기**를 선택하면 응답의 `id`와 `month`로 수기 신고서를 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [OpenAPI](../backend/openapi.yaml) · [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
+`POST /api/documents/bills/{draftId}/register`에 수정한 `{month, kind, name, amount, dueDate}`를 보내면 월별 고정 지출에 미납으로 등록하고 `{id, month}`를 반환합니다. 가계부 등록 월의 기본값은 조회 월이며 청구 연월로 바꿀 수 있습니다. 납부 기한과 계약 기간 제약이 적용되며 중복 사진·고지서 또는 [주거비 등록 충돌](../wiki/topics/fixed-expenses.md#주거비-중복-등록)은 `409`입니다. 초안은 해당 회원이 30분 동안 확정할 수 있으며 유효 시간 안에 성공한 초안을 재요청하면 같은 결과를 반환합니다. 미리보기 저장 실패 시 인식 사용량을 되돌리고, 확정 저장 실패 시 청구와 중복 확인 키를 롤백합니다. 인식 결과가 만료된 경우 같은 사진을 다시 읽을 수 있습니다. 등록 성공 뒤 **수기 신고서 등록**을 선택하면 응답의 `id`와 `month`로 가계부 편집 창을 열고, **나중에**를 선택해도 등록한 고정 지출은 유지합니다. [OpenAPI](../backend/openapi.yaml) · [수기 신고서 초안](#수기-신고서-초안-2026-11-29)
 
 ---
 
@@ -526,6 +529,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/posts/search-terms` | — | `{ terms: [string] }` 인기 검색어: 최근 7일 많이 검색한 순 최대 8개. 지금 공개 글로 검색되는 말만, 서버가 5분 기억. 화면은 8개가 안 되면 기본 단어로 채움 (2026-11-29) |
 | POST | `/api/posts/search-terms` | `{ term: string }` | 확정한 검색어만 셈 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기). 공백·소문자 정리 후 1~40자이고 남은 제어 문자가 없어야 함. 누락·`null`·유효하지 않은 값은 `400`. 기록하거나 중복·하루 30개 한도로 생략하면 본문 없이 `204`. 누가 검색했는지는 저장 안 함 |
 | GET | `/api/posts/popular` | — | `[post]` (내 동네 공개 글, 조회 수순 최대 3개, 목록 요약 모양) |
+| GET | `/api/posts/trending` | `?scope=&category=&q=&regionId=` | `[post]` 이번 달 지금 뜨는 동네 이야기. 한국 시간으로 이번 달에 작성한 공개 글을 공감 수 + 2 × 댓글 수 내림차순으로 최대 5개 반환. 동점이면 작성 시각·ID 내림차순. 동네·주제·검색 조건은 `GET /api/posts`와 같고 결과가 없으면 `[]` |
 | GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. `scope=near` 글 목록과 같은 지역 관계를 사용하고 같은 시 · 도를 먼저 표시합니다. 상위 시 · 도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `region: null, neighbors: []` |
 | POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |
 | GET | `/api/posts/{id}` | — | `post` (댓글 포함) |
@@ -562,7 +566,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
   "attachments": [{ "id": "40", "name": "before.jpg", "type": "image/jpeg", "size": 183000, "url": "https://…" }],
   "comments": [{ "id": "8", "author": { "id": "1", "nickname": "지기" }, "body": "감사해요!", "mine": true, "createdAt": "…" }] }
 ```
-- **목록 요약**(`GET /api/posts` · `/api/posts/mine` · `/api/posts/popular`)에는 `comments` · `attachments`가 없고, 목록 사진용 `thumbnail`(붙인 순서로 첫 사진 첨부의 주소, 사진이 없으면 `null`)만 있어요. 상세 · 쓰기 응답도 같은 `thumbnail`을 줘요. 목록 한 쪽의 첫 사진은 한 번의 조회로 읽어요(2026-12-02).
+- **목록 요약**(`GET /api/posts` · `/api/posts/mine` · `/api/posts/popular` · `/api/posts/trending`)에는 `comments` · `attachments`가 없고, 목록 사진용 `thumbnail`(붙인 순서로 첫 사진 첨부의 주소, 사진이 없으면 `null`)만 있어요. 상세 · 쓰기 응답도 같은 `thumbnail`을 줘요. 목록 한 쪽의 첫 사진은 한 번의 조회로 읽어요(2026-12-02).
 - `scope`: `here`(우리 동네) · `near`(주변 동네, `region_neighbors` — 육지 경계가 맞닿은 시 · 군 · 구, 전국) · `all`(전체). 동네는 글쓴이의 `users.region_id`.
 - `category`: `FREE` 자유 · `TIP` 꿀팁 · `QUESTION` 질문 · `TOWN` 동네 (프론트는 한글 이름으로 보여요)
 - `mine`: 토큰의 사용자가 쓴 글·댓글이면 `true` → 수정·삭제 버튼이 보여요. `liked`도 토큰 기준.
@@ -652,9 +656,11 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/places?regionId=2&category=세탁방&lat=37.5496&lon=126.9137` | — | `[place]` (가까운 순. `lat` · `lon` = 지도 중심, 생략하면 우리 집) |
 | GET | `/api/places?regionId=2&q=빵집` | — | `[place]` (직접 추가한 검색어 칩: 이름 · 설명 · 종류에 글자 포함. 검색창은 `&wide=true` — 가게 이름 · 유명한 곳까지, 이름이 맞는 곳부터) |
 | POST | `/api/places/ai-search` | `{ q: "밤에 갈 수 있는 약국", regionId }` | `[{ place, reasons: ["약국", "24시간·심야 운영"], walkMin }]` (최대 5곳) |
-| GET | `/api/places/reviews/mine` | — | `[{ id, placeId, placeName, rating, body, createdAt }]` 로그인한 회원의 DB·카카오 장소 리뷰 통합 목록, 최신순. 마이페이지 내 정보의 내가 쓴 리뷰에서 장소 리뷰로 연결 |
+| GET | `/api/places/reviews/mine` | — | `[{ id, placeId, placeName, rating, body, createdAt }]` 내가 쓴 리뷰 페이지의 DB·카카오 통합 목록. 최신순이며 내용이 없으면 `body: ""` |
+| GET | `/api/places/reviews/mine/count` | — | `{ count }` 내 정보에 표시하는 로그인 회원의 DB·카카오 장소 리뷰 개수 합계 |
 | GET | `/api/places/{id}/reviews` | — | `[{ id, rating, body, photos: [{ id, url }], author: { id, nickname, avatarUrl, avatarEmoji, avatarColor, reviewCount, ratingAvg }, createdAt, reportedByMe }]` 최신순 (장소 상세 아래 리뷰). id = DB 장소 `12` 또는 카카오 장소 `kakao:123` |
 | POST | `/api/places/{id}/reviews` | `{ rating(1~5), body(300자, 선택), name(카카오 장소만, 60자), photoIds(선택, 5장까지 — 먼저 `POST /api/files` 로 올린 내 사진) }` | — (한 사람당 한 장소 하나, 두 번이면 409. 카카오 장소는 `name` 없으면 400) |
+| GET | `/api/places/{id}/reviews/mine` | — | `{ id, rating, body, photos: [{ id, url }] }` 수정 창에서 해당 장소의 본인 리뷰 한 건 조회. 기존 사진은 첨부 순서이며 사진이 없으면 `[]`, 내 리뷰가 없으면 404 |
 | PUT | `/api/places/{id}/reviews/mine` | `{ rating, body, photoIds }` | — 내 리뷰 고치기 (빠진 사진은 서버가 지움, 없으면 404) |
 | DELETE | `/api/places/{id}/reviews/mine` | — | — 내 리뷰 지우기 (없으면 404) |
 | POST | `/api/places/{id}/reviews/{reviewId}/reports` | `{ reason, detail }` (사유는 커뮤니티 신고와 같음) | — 남의 리뷰 신고 (내 리뷰 400 · 같은 리뷰 두 번 409) |
@@ -718,7 +724,9 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | DELETE | `/api/admin/members/{id}/sanctions/active` | — (정지 해제) | `member` |
 | GET | `/api/me/sanctions` | — | `[{ id, type, days, reason, at, revoked }]` (내 조치 이력) |
 | GET | `/api/me/moderated-content` | — | `[{ type, action, text, placeName, postId, postVisible, reason, at }]` (운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰, 최근 50개) |
-| GET | `/api/admin/posts?category=&regionId=&q=&page=0` | — | `{ items: [post], hasNext }` (댓글 포함) |
+| GET | `/api/admin/posts?category=&regionId=&q=&reportedOnly=&page=0` | — | `{ items: [adminPostSummary], hasNext }` |
+| GET | `/api/admin/posts/{id}` | — | `{ id, title, author, body, attachments, comments }` |
+| POST | `/api/admin/posts/{id}/comments` | `{ body, parentId? }` | `201`과 등록 댓글 (`staff: true`) |
 | DELETE | `/api/admin/posts/{id}?reason=` · `/api/admin/comments/{id}?reason=` | — (사유는 쿼리로, 200자. `delete_reason` 에 저장) | — |
 | GET | `/api/admin/reports?status=RECEIVED` | — | `[report]` |
 
@@ -732,6 +740,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 - 회원 목록은 `page=0`부터 50명씩 반환합니다. 검색어 `q`는 닉네임·아이디 일부(앞뒤 공백을 제외하고 30자 이내)이며, `minBans`·`minWarns`는 0~1,000입니다. `sort`는 `activity`, `bans`, `warns`, `joined`를 받습니다. 상태 필터는 `ACTIVE`(정상), `SUSPENDED`(정지 전체), `TEMPORARY`(기간 정지만 활성), `PERMANENT`(영구 정지 활성)입니다. 응답의 회원 상태는 `ACTIVE`와 `SUSPENDED`를 사용하고, 영구 정지는 `permanent`로 표시합니다. 소셜 회원의 아이디·가입일·정지 종료 시각은 값이 없으면 각각 `null`입니다.
 - 회원 관리 화면은 `hasNext`로 다음 페이지를 표시하고, 검색·필터·정렬이 바뀌면 첫 페이지를 조회합니다. 일괄 정지·해제는 현재 페이지에서 선택한 회원 ID별로 요청합니다. 게시글·신고 탭은 `lookup`으로 작성자 제재 횟수와 정지 상태를 조회합니다.
+- **게시글 관리 탭**에서 `adminPostSummary`는 `{ id, region: { id, name }, category, title, author: { id, nickname }, createdAt, likes, commentCount, reportCount }`입니다. 공개 글을 0번 페이지부터 50개씩 조회하며, 서버에서 분류·동네 ID·검색어·신고 여부를 먼저 적용합니다. 40자 이내의 검색어는 제목, 편집 표시 줄을 제외한 본문 또는 작성자 닉네임의 일부와 일치해야 합니다. 기본은 최신순이며 `reportedOnly=true`이면 글·댓글의 전체 신고 건수(처리 완료 포함)가 많은 순, 같은 건수끼리는 최신순입니다.
+- 제목을 펼치면 그 글의 상세를 요청합니다. 첨부와 공개 댓글이 없으면 해당 배열은 `[]`이고, 숨김·삭제된 글은 `404`입니다. 관리자 상세 호출은 조회수를 올리지 않습니다. 신고 탭에서 원글을 열거나 삭제할 때도 상세를 사용합니다. [관리자 게시글 목록·상세 DTO](../wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
 - 관리자 이력의 `sanction`은 `{ id, type, days, reason, startsAt, endsAt, revokedAt, revokeReason, by }`입니다. 경고·영구 정지의 `days`와 값이 없는 종료·해제 시각, 해제 사유, 운영자 닉네임은 `null`입니다. 회원 본인 이력은 조치 시각을 `at`으로, 해제 여부를 `revoked`로 받습니다.
 - **운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰** (`GET /api/me/moderated-content`, 2026-12-02): 운영 조치 알림이 여는 받은 경고 · 정지 내역 창(`/my/settings?sheet=sanctions`)의 아래 칸이 씁니다. 최근 것이 위로 50개까지이고, 항목은 `{ type: POST|COMMENT|REVIEW, action: HIDDEN|DELETED, text, placeName, postId, postVisible, reason, at }`입니다.
   - 글 · 댓글은 신고 처리로 숨긴 것(`HIDDEN`, `reason` = `신고 처리로 숨김`)과 운영자가 지운 것(`DELETED`, 지운 사람 ≠ 작성자, `reason` = 운영자가 적은 사유 또는 `null`)만 나오고, 내가 지운 것은 빠집니다. `text`는 글 제목 또는 댓글 내용, `postId`는 글이면 그 글 · 댓글이면 댓글이 달린 글이며, `postVisible`은 그 글이 지금 보이는지입니다. 화면은 아직 보이는 글에 달린 댓글만 `/community?post=` 로 잇습니다.
@@ -768,7 +778,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 `POST /api/documents/reports/preview`는 multipart `photo`(JPG·PNG, 최대 1,000,000바이트)를 OCR.space Engine 3에 보내 `{draftId, text}`를 반환합니다. `text`는 일반 텍스트와 Markdown 표가 포함될 수 있습니다. 화면은 1MB를 넘는 사진을 줄이고 사용자가 회전한 방향으로 전송합니다. 읽을 글이 없으면 `422`, 회원 한도는 `429 AI_LIMIT`, 공급자 한도는 `429 OCR_LIMIT`, 공급자 오류는 `502 OCR_FAILED`, 키 미설정은 `503 OCR_DISABLED`입니다. 인식 결과 확정 시간은 30분입니다.
 
-AI 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을 사용합니다. `GET /api/documents/reports/bills/{billId}?month=YYYY-MM`은 선택한 고지서의 `{memoId?, title, body, checklist, revision}`을 반환합니다. 같은 주소의 `PUT`에 `{title, body, revision, draftId?}`를 보내면 고지서 메모를 등록하거나 같은 메모를 수정합니다. 처음 메모를 연결할 때 필요한 `draftId`는 인식 API에서 받습니다. 제목은 60자, 본문은 5,000자까지 저장할 수 있습니다. 저장 후 월별 고지서의 `memoId`와 `memoTitle`로 같은 메모를 열 수 있습니다. `memo`에는 본문의 처음 최대 200자가 들어갑니다. 재전송한 초안이 같은 고지서 메모에 이미 반영됐으면 기존 메모를 반환합니다. 다른 화면에서 메모를 수정한 경우 `409 REPORT_MEMO_CHANGED`이며 최신 메모를 다시 조회합니다. [OpenAPI](../backend/openapi.yaml)
+가계부 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을 사용합니다. `GET /api/documents/reports/bills/{billId}?month=YYYY-MM`은 선택한 고지서의 `{memoId?, title, body, checklist, revision}`을 반환합니다. 같은 주소의 `PUT`에 `{title, body, revision, draftId?}`를 보내면 고지서 메모를 등록하거나 같은 메모를 수정합니다. 처음 메모를 연결할 때 필요한 `draftId`는 인식 API에서 받습니다. 제목은 60자, 본문은 5,000자까지 저장할 수 있습니다. 저장 후 월별 고지서의 `memoId`와 `memoTitle`로 같은 메모를 열 수 있습니다. `memo`에는 본문의 처음 최대 200자가 들어갑니다. 재전송한 초안이 같은 고지서 메모에 이미 반영됐으면 기존 메모를 반환합니다. 다른 화면에서 메모를 수정한 경우 `409 REPORT_MEMO_CHANGED`이며 최신 메모를 다시 조회합니다. [OpenAPI](../backend/openapi.yaml)
 
 독립 메모를 만들던 기존 `POST /api/documents/reports/{draftId}/save`는 `{title, body}`를 받아 `{id, month: null}`을 반환합니다. [OpenAPI](../backend/openapi.yaml)
 

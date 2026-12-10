@@ -5,16 +5,18 @@ import { normRegion, RegionAccessGate, RegionVerifyDialog, useRegionVerify } fro
 import { banMessage, useActiveBan } from '@/features/moderation'
 import { cx } from '@/lib/cx'
 import { relTime } from '@/lib/date'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { CAT_ICON, shortRegion } from '../data/display'
 import { CATEGORIES, NEARBY } from '../data/seed'
 import type { BrowseRegion } from '../neighborExplorer'
 import { serverNearNote } from '../neighborNote'
 import { plainBody } from '../postBody'
 import { recordSearchTerm, usePopularTerms } from '../searchTerms'
-import { popularityOf, searchLocalPosts, suggestLocalPostQuery, type PostSort } from '../postSearch'
+import { searchLocalPosts, suggestLocalPostQuery, type PostSort } from '../postSearch'
 import { useCommunityStore } from '../store'
 import { commentCountOf, thumbnailOf, type Post } from '../types'
-import { useCommunityActions, useServerNeighbors, useServerPost, useServerPosts } from '../useCommunity'
+import { useCommunityActions, useServerNeighbors, useServerPost, useServerPosts, useTrendingPosts } from '../useCommunity'
+import { communityMonthOf, useCommunityMonth } from '../useCommunityMonth'
 import styles from './Community.module.css'
 import { NeighborExplorer, NeighborExplorerToggle } from './NeighborExplorer'
 import { PostDetail } from './PostDetail'
@@ -124,14 +126,13 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
   const suggestedQuery = showEmpty && q
     ? (isMockApi ? suggestLocalPostQuery(scopedLocalPosts, q) : server.data?.pages[0]?.suggestedQuery)
     : undefined
-  // 지금 뜨는 이야기: 공감 + 댓글×2 가 많은 순 (지금 보는 동네 범위 안에서)
-  // 추천 검색어: 최근 7일 많이 검색한 순 (기록이 적으면 기본 단어로 채움)
+  const month = useCommunityMonth()
+  const showSidebar = !useMediaQuery('(max-width: 900px)')
+  const trending = useTrendingPosts(month, scope, cat, serverQuery, showSidebar, browsing?.id)
+  const hot = isMockApi
+    ? searchLocalPosts(scopedLocalPosts.filter((post) => communityMonthOf(post.ts) === month), q, 'popular').slice(0, 5)
+    : (trending.data ?? [])
   const hotTerms = usePopularTerms(localPosts)
-  const hot = (isMockApi ? localPosts.filter(inScope) : serverItems)
-    .map((p) => ({ p, score: popularityOf(p) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
-    .map((x) => x.p)
   const selected = selectedId ? (isMockApi ? localPosts.find((p) => p.id === selectedId) : serverPost.data) : undefined
 
   const viewedId = selected?.id
@@ -311,22 +312,28 @@ function VerifiedCommunityBoard({ region, author, uid }: Props) {
           ✏️ 글쓰기
         </button>
         <section className={styles.sideCard}>
-          <h2>🔥 지금 뜨는 동네 이야기</h2>
-          <ol className={styles.hot}>
-            {hot.map((p, i) => (
-              <li key={p.id}>
-                <button type="button" onClick={() => open(p.id)}>
-                  <b className={cx(styles.rank, i < 3 && styles.top)}>{i + 1}</b>
-                  <span className={styles.hotText}>
-                    <span>{p.title}</span>
-                    <small>
-                      {p.cat} · 공감 {p.likes} · 댓글 {commentCountOf(p)}
-                    </small>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
+          <h2 className={styles.hotHeading}>🔥 지금 뜨는 동네 이야기 <span>{Number(month.slice(5))}월</span></h2>
+          {hot.length > 0 ? (
+            <ol className={styles.hot}>
+              {hot.map((p, i) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => open(p.id)}>
+                    <b className={cx(styles.rank, i < 3 && styles.top)}>{i + 1}</b>
+                    <span className={styles.hotText}>
+                      <span>{p.title}</span>
+                      <small>
+                        {p.cat} · 공감 {p.likes} · 댓글 {commentCountOf(p)}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className={styles.sideStatus} role="status">
+              {trending.isLoading ? '불러오는 중이에요.' : trending.isError ? '동네 이야기 순위를 불러오지 못했어요.' : '이번 달에 해당하는 이야기가 없어요.'}
+            </p>
+          )}
         </section>
         <section className={styles.sideCard}>
           <h2>추천 검색어</h2>

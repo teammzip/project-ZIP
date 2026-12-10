@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
 import React from 'react'
+import { birthCalendar } from './helpers/birth-calendar.mjs'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 const require = createRequire(import.meta.url)
@@ -17,6 +18,7 @@ function render(query, mock = false, survey = null) {
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: { id: 'a', nickname: '데모이름', address: '로컬 주소' }, sessionKey: 'token' }) }
     if (name === '@/features/auth/api') return { isMockApi: mock }
     if (name === '@/features/onboarding/store') return { useHousingSurveyStore: (selector) => selector({ survey }) }
+    if (name === '@/lib/birthCalendar') return birthCalendar
     if (name === '@/lib/useAge') return { useAge: (birth) => ({ age: birth ? 26 : null }) }
     if (name === '@/lib/apiClient') return { getErrorMessage: () => '등록 정보 조회 실패' }
     if (name.endsWith('.css')) return { default: {} }
@@ -64,6 +66,7 @@ function editor({ fail = false } = {}) {
     if (name === '@/features/auth') return { useAuthStore: authStore }
     if (name === '@/features/auth/api') return { isMockApi: false }
     if (name === '@/features/onboarding/store') return { useHousingSurveyStore: (selector) => selector({ survey: null }) }
+    if (name === '@/lib/birthCalendar') return birthCalendar
     if (name === '@/lib/useAge') return { useAge: (birth) => ({ age: birth ? 26 : null }) }
     if (name === '@/lib/apiClient') return {
       getErrorMessage: () => '저장 실패',

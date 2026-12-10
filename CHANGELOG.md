@@ -29,6 +29,13 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-10
+- Codex — 음력 생년월일과 윤달을 보존하고 기념일·알림에 월 말일/양력 대체 기준을 적용했습니다. [생년월일·기념일 역법](wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)
+- Codex — 내가 쓴 장소 리뷰 목록을 DTO로 분리하고 개수·수정용 단건 조회를 추가했습니다. H2 13건 통과. [내 리뷰 API](wiki/topics/map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
+- Codex — 지금 뜨는 동네 이야기 API가 한국 시간 기준 이번 달 공개 글의 공감·댓글 순위 상위 5개를 반환합니다. H2 34건·격리 MySQL 1건 통과. [월간 순위](wiki/topics/community-operations.md#이번-달-지금-뜨는-동네-이야기)
+- Codex — 관리자 게시글 응답을 요약·상세 DTO로 분리하고 분류·동네·신고·작성자 검색을 서버 페이지에 적용했습니다. [관리자 게시글 API](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
+- Codex — 지도 저장 리스트의 일반 조회에서 회원 잠금을 제거하고, 리스트 삭제 시 해당 리스트와 무관한 즐겨찾기를 보존했습니다. [저장 리스트 조회](wiki/topics/map-place-ids.md#저장-리스트-조회의-회원-잠금)
+
 ### 2026-12-09
 - Codex — 설문에서 월급 자동·실수령 기록 방식을 저장하고 당월 갱신·지난 월 수정 차단·중복 방지를 적용했습니다. H2 85건·격리 MySQL 4건 통과. [월급 기록 방식](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
 - Codex — 같은 회원과 조회 기간의 일정 목록이 바뀌지 않으면 본문 없는 `304`를 반환합니다. [일정 목록의 조건부 조회](wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회)
@@ -248,6 +255,9 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-10
+- Codex — `V19__birth_anniversary_calendars.sql`로 음력 원본·역법·윤달·대체 방식과 제약을 추가했습니다. 스키마 감사 자료와 서버 시작 전 적용 안내를 갱신했고, 격리 MySQL에서 저장·조회와 제약을 확인했습니다. [V19](wiki/topics/database.md#생년월일기념일-역법-마이그레이션)
+
 ### 2026-12-09
 - Codex — `V18__salary_auto_registration_mode.sql`로 회원의 월급 자동 등록 선택을 보관합니다. [V18](wiki/topics/database.md#월급-자동-등록-선택-v18)
 - Codex — 합성 검색 실험 자료에 Nori 인덱스 유실 후 MySQL 전체 재구축과 다음 동기화 검증을 추가했습니다. [검색 인덱스 재구축](wiki/topics/community-operations.md#인덱스-유실-뒤-mysql-전체-재구축)
@@ -365,6 +375,16 @@
 ## 프론트엔드
 
 `frontend/` — React 앱
+
+### 2026-12-11
+- Codex — 설문 수입 문서 브라우저 테스트가 완료 후 홈의 수입 내역 링크를 거쳐 등록 월을 확인하도록 바꿨습니다. [업로드 전 검사](wiki/log.md#2026-12-11-record--v19와-완료한-변경-업로드-전-검사)
+
+### 2026-12-10
+- Codex — 설문·내 정보·생일 기념일에 음력/양력 선택과 윤달·대체 방식을 추가하고 나이·달력·D-day 계산을 맞췄습니다. [역법과 표시](wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)
+- Codex — 내 정보에서는 리뷰 개수만 읽고 수정 창은 해당 장소의 내 리뷰와 사진을 불러옵니다. 격리 WebKit 1건 통과. [내 리뷰 화면](wiki/topics/map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
+- Codex — 지금 뜨는 동네 이야기에 집계 월을 표시하고 월이 바뀌면 열린 화면에서 순위를 자동 갱신합니다. 격리 WebKit 2건 통과. [월간 순위](wiki/topics/community-operations.md#이번-달-지금-뜨는-동네-이야기)
+- Codex — 관리자 게시글을 펼칠 때 상세를 조회하고, 신고 화면은 글·댓글 ID로 현재 대상을 확인해 처리하도록 연결했습니다. [게시글·신고 관리](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
+- Codex — 수기 신고서 등록·수정을 가계부 고지서에 연결하고 AI 등록 결과에서 해당 월·고지서로 이동하게 했습니다. WebKit 40건·Node 348건 통과. [수기 신고서 흐름과 검증](wiki/topics/ledger-memos.md#수기-신고서-초안)
 
 ### 2026-12-09
 - Codex — 가계부 수입 설정·문서 가져오기의 중복 버튼을 정리하고 수정 중 실제 수령액 선택 직후 입력·문서 등록을 이용하며 모바일 입력을 보존하도록 변경했습니다. Node 20건·WebKit 8건 통과. [진입점과 선택 동작](wiki/topics/ledger-memos.md#가계부-안에서-수입-정보-열기)

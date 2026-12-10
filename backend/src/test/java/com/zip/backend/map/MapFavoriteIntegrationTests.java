@@ -17,6 +17,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** 지도 API: 장소 검색 경로와 DB · 카카오 장소 즐겨찾기 */
 @SpringBootTest
@@ -28,6 +29,7 @@ class MapFavoriteIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired MapRepository repository;
+    @Autowired PlatformTransactionManager transactions;
 
     @BeforeEach void seed() {
         String hash = passwords.encode("abcd123!");
@@ -100,7 +102,7 @@ class MapFavoriteIntegrationTests {
                     new Document("invalid", "동네 편의점", "편의점", "CS2", null, null, null, "126.92", "37.55"));
             }
         };
-        var map = new MapService(repository, kakao, new KakaoQuota(Clock.systemUTC(), 30, 30_000));
+        var map = new MapService(repository, kakao, new KakaoQuota(Clock.systemUTC(), 30, 30_000), transactions);
         var places = map.places(1, "2", "편의점", null, null, 37.55, 126.92, false).items();
         assertEquals(List.of("kakao:10", "kakao:010"), places.stream().map(PlaceResponse::id).toList());
         var key = places.get(0).id();

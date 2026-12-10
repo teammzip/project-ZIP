@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { cx } from '@/lib/cx'
 import { monthDay } from '@/lib/date'
+import { calendarLabel } from '@/lib/birthCalendar'
 import { ddayText, upcomingAnniversaries } from '../derive'
 import { useLifeStore } from '../store'
 import home from './home.module.css'
@@ -26,6 +27,7 @@ export function HomeAnnivCard() {
           <span className={styles.name}>{name}</span>
           <span className={home.statSub}>
             {monthDay(next.date)}
+            {` · ${calendarLabel(next.ev)}`}
             {next.ev.yearly && ' · 매년'}
             {soon > 1 && ` · 30일 안에 ${soon - 1}개 더`}
           </span>

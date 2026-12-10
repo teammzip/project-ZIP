@@ -65,6 +65,10 @@ tasks.register('hashPassword', JavaExec) {
 }
 
 tasks.named('processResources') {
+    from('../shared') {
+        include 'korean-lunar-years.json', 'korean-lunar-calendar.LICENSE'
+        into 'calendar'
+    }
     from('../db/flyway') {
         include 'V*.sql'
         into 'db/migration'

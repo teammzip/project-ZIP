@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test'
+
+test.use({ timezoneId: 'Asia/Seoul' })
+for (const width of [390, 1366]) {
+  test(`음력 생년월일 저장·불러오기와 생일 기념일의 원본 유지 (${width}px)`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 950 })
+    await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'))
+    const user = { id: '105', username: 'birthcheck', nickname: '생일검증', email: 'birthday@example.test', birth: '2000-01-01', birthCalendar: 'solar', birthLeapMonth: false, provider: 'email', address: '', firstLogin: false }
+    const token = `fixture.${Buffer.from(JSON.stringify({ sid: '105' })).toString('base64url')}.token`
+    await page.addInitScript(({ user, token }) => {
+      if (!sessionStorage.getItem('zip-auth')) sessionStorage.setItem('zip-auth', JSON.stringify({ user, token }))
+    }, { user, token })
+    const rows: Array<Record<string, unknown>> = []
+    const updates: Array<Record<string, unknown>> = []
+    await page.route('**/*', async (route) => {
+      const req = route.request(), url = new URL(req.url())
+      if (url.origin !== baseURL) return route.abort()
+      if (!url.pathname.startsWith('/api/')) return route.continue()
+      if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
+      if (url.pathname === '/api/me/profile-info') {
+        if (req.method() === 'PATCH') Object.assign(user, req.postDataJSON())
+        return route.fulfill({ json: user })
+      }
+      if (url.pathname === '/api/events') {
+        if (req.method() === 'POST') {
+          const row = { ...req.postDataJSON(), id: '77' }; rows.push(row)
+          return route.fulfill({ status: 201, json: row })
+        }
+        return route.fulfill({ json: rows })
+      }
+      if (url.pathname === '/api/events/77' && req.method() === 'PATCH') {
+        updates.push(req.postDataJSON()); Object.assign(rows[0], req.postDataJSON())
+        return route.fulfill({ json: rows[0] })
+      }
+      if (url.pathname === '/api/notifications') return route.fulfill({ json: { items: [], unreadCount: 0 } })
+      if (url.pathname === '/api/me/home-info') return route.fulfill({ json: { settings: { rent: 0, rentDay: 1, homeAddress: '', moveIn: '', contractEnd: '' }, contract: null, loan: null, charges: [], managementBill: null } })
+      if (['/api/event-categories', '/api/event-presets', '/api/memos', '/api/memo-folders', '/api/notices/popups'].includes(url.pathname)) return route.fulfill({ json: [] })
+      return route.fulfill({ status: 404, json: {} })
+    })
+
+    await page.goto('/my/settings')
+    await page.getByRole('button', { name: /내 정보.*이름 · 생년월일/ }).click()
+    const personal = page.getByRole('region', { name: '내 개인 정보' })
+    await personal.getByRole('button', { name: '내 개인 정보 수정' }).click()
+    await personal.getByRole('combobox', { name: '생년월일 양력·음력' }).selectOption('lunar')
+    await personal.getByLabel('생년월일', { exact: true }).fill('2000-02-30')
+    await personal.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(personal).toContainText('개인 정보를 저장했어요.')
+    await expect(personal).toContainText('음력')
+    await expect(personal).toContainText('2000-02-30')
+    await expect(personal).toContainText('만 26세')
+
+    await page.goto('/my/calendar?date=2026-04-16')
+    await page.getByRole('button', { name: '+ 새 일정', exact: true }).click()
+    await page.getByRole('tab', { name: '기념일', exact: true }).click()
+    await page.getByRole('button', { name: '내 생년월일 사용' }).click()
+    const dialog = page.getByRole('dialog', { name: '새 일정' })
+    await expect(dialog.getByRole('combobox', { name: '날짜 양력·음력' })).toHaveValue('lunar')
+    await expect(dialog.getByLabel('날짜', { exact: true })).toHaveValue('2000-02-30')
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await dialog.screenshot({ path: `test-results/birth-calendar-${width}.png` })
+    await dialog.getByRole('combobox', { name: '음력 날짜 대체 방식' }).selectOption('lastDay')
+    const created = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/events' && response.request().method() === 'POST')
+    await dialog.getByRole('button', { name: '기념일 추가' }).click()
+    await (await created).finished()
+    await expect.poll(() => rows.length).toBe(1)
+    expect(rows[0]).toMatchObject({ date: '2000-04-04', calendarType: 'lunar', originalDate: '2000-02-30', leapMonth: false, calendarFallback: 'lastDay' })
+
+    await page.goto('/my/calendar?date=2026-04-16')
+    await expect(page.getByRole('button', { name: '4월 16일, 일정 1개' })).toBeVisible()
+    const edit = page.getByRole('button', { name: '🎉 생일검증 생일 일정 수정' })
+    await edit.focus()
+    await edit.press('Enter')
+    await expect(page.getByLabel('날짜', { exact: true })).toHaveValue('2000-02-30')
+    await page.getByRole('combobox', { name: '음력 날짜 대체 방식' }).selectOption('solar')
+    const saved = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/events/77' && response.request().method() === 'PATCH')
+    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await (await saved).finished()
+    await expect.poll(() => updates.length).toBe(1)
+    expect(updates[0]).toMatchObject({ date: '2000-04-04', originalDate: '2000-02-30', calendarFallback: 'solar' })
+    expect(updates[0].date).not.toBe('2026-04-16')
+    await expect(page.getByRole('button', { name: '4월 4일, 일정 1개' })).toBeVisible()
+    await page.goto('/my/calendar?date=2026-04-04')
+    await expect(page.getByRole('button', { name: '4월 4일, 일정 1개' })).toBeVisible({ timeout: 15_000 })
+  })
+}

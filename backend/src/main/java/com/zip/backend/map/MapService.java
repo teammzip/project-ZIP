@@ -9,8 +9,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import static com.zip.backend.common.Text.CONTROL;
 
 @Service
@@ -41,11 +45,17 @@ public class MapService {
     private final MapRepository repository;
     private final KakaoLocalClient kakao;
     private final KakaoQuota quota;
+    private final TransactionTemplate transaction;
+    private final TransactionTemplate readOnly;
 
-    public MapService(MapRepository repository, KakaoLocalClient kakao, KakaoQuota quota) {
+    public MapService(MapRepository repository, KakaoLocalClient kakao, KakaoQuota quota, PlatformTransactionManager transactions) {
         this.repository = repository;
         this.kakao = kakao;
         this.quota = quota;
+        transaction = new TransactionTemplate(transactions);
+        readOnly = new TransactionTemplate(transactions);
+        readOnly.setReadOnly(true);
+        readOnly.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     }
 
     public List<PlaceResponse.Category> categories() {
@@ -225,6 +235,11 @@ public class MapService {
 
     @Transactional
     public void addFavorite(long userId, String placeId, MapRequests.KakaoFavorite kakaoPlace) {
+        repository.lockUser(userId);
+        saveFavorite(userId, placeId, kakaoPlace);
+    }
+
+    private void saveFavorite(long userId, String placeId, MapRequests.KakaoFavorite kakaoPlace) {
         var kakaoPlaceId = KakaoPlaceId.fromKey(placeId);
         if (kakaoPlaceId == null) {
             repository.addFavorite(userId, existingPlace(placeId).id());
@@ -244,7 +259,16 @@ public class MapService {
     @Transactional
     public void removeFavorite(long userId, String placeId) {
         var key = placeKey(placeId);
+        repository.lockUser(userId);
+        clearFavorite(userId, key);
+    }
+
+    private void clearFavorite(long userId, String key) {
         repository.setPlaceListMembership(userId, key, List.of()); // 모든 리스트에서도 뺌
+        deleteFavorite(userId, key);
+    }
+
+    private void deleteFavorite(long userId, String key) {
         var kakaoPlaceId = KakaoPlaceId.fromKey(key);
         if (kakaoPlaceId != null) repository.removeKakaoFavorite(userId, kakaoPlaceId);
         else repository.removeFavorite(userId, Long.parseLong(key));
@@ -258,25 +282,40 @@ public class MapService {
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
     /** 리스트 목록 + 각 리스트의 장소 키. 리스트가 하나도 없으면 "내 장소"를 만들고, 리스트에 안 든 저장 장소는 첫 리스트에 넣음 */
-    @Transactional
     public List<PlaceResponse.PlaceList> placeLists(long userId) {
-        repository.lockUser(userId); // 두 기기가 처음 동시에 열어도 "내 장소"는 하나
+        var existing = readOnly.execute(status -> loadPlaceLists(userId, false));
+        if (existing != null) return existing;
+
+        // 새 트랜잭션에서 회원을 먼저 잠가, 대기 중 끝난 저장이나 최초 조회의 결과를 읽음.
+        return transaction.execute(status -> {
+            repository.lockUser(userId);
+            return loadPlaceLists(userId, true);
+        });
+    }
+
+    private List<PlaceResponse.PlaceList> loadPlaceLists(long userId, boolean repair) {
         var lists = repository.placeLists(userId);
+        if (lists.isEmpty() && !repair) return null;
         var saved = favorites(userId);
         var items = repository.placeListItems(userId);
-        var inSomeList = items.stream().map(row -> (String) row[1]).collect(java.util.stream.Collectors.toSet());
+        var inSomeList = items.stream().map(MapRepository.PlaceListItem::placeKey).collect(Collectors.toSet());
         var orphans = saved.stream().filter(key -> !inSomeList.contains(key)).toList();
-        if (lists.isEmpty() || !orphans.isEmpty()) {
-            long first = lists.isEmpty() ? repository.insertPlaceList(userId, DEFAULT_LIST, DEFAULT_COLOR) : lists.get(0).id();
+        if (!repair && !orphans.isEmpty()) return null;
+        if (lists.isEmpty()) {
+            long id = repository.insertPlaceList(userId, DEFAULT_LIST, DEFAULT_COLOR);
+            lists = List.of(new MapRepository.PlaceList(id, DEFAULT_LIST, DEFAULT_COLOR));
+        }
+        if (!orphans.isEmpty()) {
+            long first = lists.get(0).id();
             for (var key : orphans) repository.addToPlaceList(first, key);
-            lists = repository.placeLists(userId);
             items = repository.placeListItems(userId);
         }
         // 저장이 풀린 장소가 리스트에 남아 있으면 보이지 않게 (저장 목록과 맞춤)
-        var savedSet = new java.util.HashSet<>(saved);
+        var savedSet = new HashSet<>(saved);
         var result = new ArrayList<PlaceResponse.PlaceList>();
         for (var list : lists) {
-            var keys = items.stream().filter(row -> (long) row[0] == list.id()).map(row -> (String) row[1]).filter(savedSet::contains).toList();
+            var keys = items.stream().filter(item -> item.listId() == list.id()).map(MapRepository.PlaceListItem::placeKey)
+                .filter(savedSet::contains).toList();
             result.add(new PlaceResponse.PlaceList(Long.toString(list.id()), list.name(), list.color(), keys));
         }
         return result;
@@ -285,6 +324,7 @@ public class MapService {
     @Transactional
     public PlaceResponse.PlaceList createPlaceList(long userId, MapRequests.PlaceListInput input) {
         var valid = validList(input);
+        repository.lockUser(userId);
         if (repository.placeLists(userId).size() >= LIST_MAX) throw new ApiException(400, "리스트는 " + LIST_MAX + "개까지 만들 수 있어요.");
         long id;
         try { id = repository.insertPlaceList(userId, valid[0], valid[1]); }
@@ -295,8 +335,10 @@ public class MapService {
     @Transactional
     public void updatePlaceList(long userId, String listId, MapRequests.PlaceListInput input) {
         var valid = validList(input);
+        long id = listIdOf(listId);
+        repository.lockUser(userId);
         int updated;
-        try { updated = repository.updatePlaceList(userId, listIdOf(listId), valid[0], valid[1]); }
+        try { updated = repository.updatePlaceList(userId, id, valid[0], valid[1]); }
         catch (org.springframework.dao.DuplicateKeyException duplicate) { throw new ApiException(409, "같은 이름의 리스트가 있어요."); }
         if (updated == 0) throw new ApiException(404, "리스트를 찾을 수 없어요.");
     }
@@ -304,9 +346,14 @@ public class MapService {
     /** 리스트를 지우고, 그 때문에 어느 리스트에도 없게 된 장소는 저장도 풂 */
     @Transactional
     public void deletePlaceList(long userId, String listId) {
-        if (repository.deletePlaceList(userId, listIdOf(listId)) == 0) throw new ApiException(404, "리스트를 찾을 수 없어요.");
-        var stillListed = repository.placeListItems(userId).stream().map(row -> (String) row[1]).collect(java.util.stream.Collectors.toSet());
-        for (var key : favorites(userId)) if (!stillListed.contains(key)) removeFavorite(userId, key);
+        long id = listIdOf(listId);
+        repository.lockUser(userId);
+        var items = repository.placeListItems(userId);
+        if (repository.deletePlaceList(userId, id) == 0) throw new ApiException(404, "리스트를 찾을 수 없어요.");
+        var removed = items.stream().filter(item -> item.listId() == id).map(MapRepository.PlaceListItem::placeKey).collect(Collectors.toSet());
+        if (removed.isEmpty()) return;
+        items.stream().filter(item -> item.listId() != id).map(MapRepository.PlaceListItem::placeKey).forEach(removed::remove);
+        for (var key : favorites(userId)) if (removed.contains(key)) deleteFavorite(userId, key);
     }
 
     /** ★ 저장 창의 [저장]: 이 장소를 고른 리스트들에 넣음. 하나도 안 고르면 저장을 풂. 카카오 장소는 name · category 필요 */
@@ -314,21 +361,22 @@ public class MapService {
     public void setPlaceLists(long userId, String placeId, MapRequests.PlaceListsInput input) {
         var key = placeKey(placeId);
         var raw = input == null || input.listIds() == null ? List.<String>of() : input.listIds();
-        var mine = repository.placeLists(userId).stream().map(MapRepository.PlaceList::id).collect(java.util.stream.Collectors.toSet());
-        var listIds = new java.util.LinkedHashSet<Long>();
+        repository.lockUser(userId);
+        var mine = repository.placeLists(userId).stream().map(MapRepository.PlaceList::id).collect(Collectors.toSet());
+        var listIds = new LinkedHashSet<Long>();
         for (var value : raw) {
             long id = listIdOf(value);
             if (!mine.contains(id)) throw new ApiException(404, "리스트를 찾을 수 없어요.");
             listIds.add(id);
         }
         if (listIds.isEmpty()) {
-            removeFavorite(userId, key);
+            clearFavorite(userId, key);
             return;
         }
         boolean noMeta = input.name() == null && input.category() == null;
         // 이미 저장한 장소의 리스트만 바꿀 때는 이름 · 종류가 없어도 됨
         if (!(noMeta && favorites(userId).contains(key))) {
-            addFavorite(userId, key, noMeta ? null : new MapRequests.KakaoFavorite(input.name(), input.category()));
+            saveFavorite(userId, key, noMeta ? null : new MapRequests.KakaoFavorite(input.name(), input.category()));
         }
         repository.setPlaceListMembership(userId, key, List.copyOf(listIds));
     }

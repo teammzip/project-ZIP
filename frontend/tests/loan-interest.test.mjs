@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { birthCalendar } from './helpers/birth-calendar.mjs'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -47,6 +48,7 @@ function setup(date = '2026-10-24', initialSaved = null) {
   vm.runInNewContext(compile('../src/features/life/derive.ts'), {
     exports: derived, Date: ClockDate,
     require: (name) => {
+      if (name === '@/lib/birthCalendar') return birthCalendar
       if (name === '@/lib/date') return dateExports
       if (name === './store') return {}
       if (name === './data/catalog') return {}

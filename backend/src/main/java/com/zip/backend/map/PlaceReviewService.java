@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 장소 리뷰: 우리 ZIP 회원이 쓴 별점 · 한 줄 리뷰는 우리 서버에만 저장해요 (카카오로 보내지 않음).
@@ -48,8 +49,23 @@ public class PlaceReviewService {
 
     // ---------- 회원 ----------
 
-    public List<PlaceReviewRepository.MyReview> myReviews(long userId) {
-        return repository.myReviews(userId);
+    public List<PlaceReviewResponse.Mine> myReviews(long userId) {
+        return repository.myReviews(userId).stream().map(r -> new PlaceReviewResponse.Mine(
+            Long.toString(r.id()), r.placeKey(), r.placeName(), r.rating(), responseBody(r.body()), r.createdAt().toString())).toList();
+    }
+
+    public PlaceReviewResponse.MineCount myReviewCount(long userId) {
+        return new PlaceReviewResponse.MineCount(repository.myReviewCount(userId));
+    }
+
+    /** 수정용 본인 리뷰와 사진을 같은 시점에서 읽어요. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PlaceReviewResponse.MineDetail myReview(long userId, String placeId) {
+        var target = parseTarget(placeId);
+        var row = repository.myReview(target, userId)
+            .orElseThrow(() -> new ApiException(404, "이 장소에 쓴 내 리뷰가 없어요."));
+        var photos = repository.photos(target.kind(), List.of(row.id())).getOrDefault(row.id(), List.of());
+        return new PlaceReviewResponse.MineDetail(Long.toString(row.id()), row.rating(), responseBody(row.body()), responsePhotos(photos));
     }
 
     /** 이 장소의 리뷰 (최신순). 작성자 프로필 · 후기 수 · 별점 평균, 사진, reportedByMe = 내가 이미 신고한 리뷰 */
@@ -67,11 +83,17 @@ public class PlaceReviewService {
             var author = new PlaceReviewResponse.Author(Long.toString(r.authorId()), r.authorNickname(),
                 look == null ? null : look.avatarUrl(), look == null ? null : look.avatarEmoji(), look == null ? null : look.avatarColor(),
                 stat.count(), stat.rating());
-            var reviewPhotos = photos.getOrDefault(r.id(), List.of()).stream()
-                .map(p -> new PlaceReviewResponse.Photo(Long.toString(p.fileId()), p.url())).toList();
-            return new PlaceReviewResponse(Long.toString(r.id()), r.rating(), r.body() == null ? "" : r.body(),
-                reviewPhotos, author, r.createdAt().toString(), reported.contains(r.id()));
+            return new PlaceReviewResponse(Long.toString(r.id()), r.rating(), responseBody(r.body()),
+                responsePhotos(photos.getOrDefault(r.id(), List.of())), author, r.createdAt().toString(), reported.contains(r.id()));
         }).toList();
+    }
+
+    private static String responseBody(String body) {
+        return body == null ? "" : body;
+    }
+
+    private static List<PlaceReviewResponse.Photo> responsePhotos(List<PlaceReviewRepository.Photo> photos) {
+        return photos.stream().map(p -> new PlaceReviewResponse.Photo(Long.toString(p.fileId()), p.url())).toList();
     }
 
     @Transactional
@@ -218,11 +240,15 @@ public class PlaceReviewService {
 
     /** "12" → DB 장소(있어야 함), "kakao:123" → 카카오 장소. 형식이 틀리거나 없는 장소면 404 */
     private PlaceReviewRepository.Target existingTarget(String placeId) {
+        var target = parseTarget(placeId);
+        if (!target.isKakao() && repository.placeName(target.placeId()).isEmpty()) throw new ApiException(404, "장소를 찾을 수 없어요.");
+        return target;
+    }
+
+    private static PlaceReviewRepository.Target parseTarget(String placeId) {
         var kakaoId = KakaoPlaceId.fromKey(placeId);
         if (kakaoId != null) return PlaceReviewRepository.Target.kakao(kakaoId);
-        long id = positiveId(placeId, "장소를");
-        if (repository.placeName(id).isEmpty()) throw new ApiException(404, "장소를 찾을 수 없어요.");
-        return PlaceReviewRepository.Target.place(id);
+        return PlaceReviewRepository.Target.place(positiveId(placeId, "장소를"));
     }
 
     private static long positiveId(String value, String what) {

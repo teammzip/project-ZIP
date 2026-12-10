@@ -72,12 +72,9 @@ test('신고서를 저장한 회원·세션·월의 목록만 갱신하고 다�
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity } } })
   const fixed = (period, zone = 'Asia/Seoul', user = owner, key = session) =>
     queries.monthlyBillsOptions(user, key, zone, period, true).queryKey
-  const reports = (period, zone = 'Asia/Seoul', user = owner, key = session) =>
-    [...queries.reportBillOptionsKey(user, key), zone, period]
-  const affected = [fixed(month), fixed(month, 'America/New_York'), reports(month), reports(month, 'America/New_York')]
-  const inactive = [fixed(month, 'UTC'), reports(month, 'UTC')]
-  const unaffected = [fixed('2026-12'), reports('2026-12'), fixed(month, 'Asia/Seoul', '2'), reports(month, 'Asia/Seoul', '2'),
-    fixed(month, 'Asia/Seoul', owner, 's2'), reports(month, 'Asia/Seoul', owner, 's2'),
+  const affected = [fixed(month), fixed(month, 'America/New_York')]
+  const inactive = [fixed(month, 'UTC')]
+  const unaffected = [fixed('2026-12'), fixed(month, 'Asia/Seoul', '2'), fixed(month, 'Asia/Seoul', owner, 's2'),
     [...queries.reportBillMemoKey(session, month, billId), 0], [...queries.reportBillMemoKey(session, month, '43'), 0]]
   const requests = [], writes = [], subscriptions = []
   const ui = editor(client, async (id, period, input) => {

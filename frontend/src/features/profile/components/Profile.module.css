@@ -213,6 +213,7 @@
 .personalInfo dt { color: var(--color-muted); }
 .personalInfo dd { margin: 0; overflow-wrap: anywhere; }
 .personalInfo dd input { width: 100%; min-width: 0; box-sizing: border-box; }
+.personalInfo dd input[type='checkbox'] { width: 18px; height: 18px; margin: 8px 6px 0 0; accent-color: var(--color-primary); }
 
 .personalInfo { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; line-height: 1.6; }
 .personalInfo h4 { font-size: 16px; font-weight: 700; }
