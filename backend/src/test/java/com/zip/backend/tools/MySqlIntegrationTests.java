@@ -17,8 +17,10 @@ import com.zip.backend.bills.BillService;
 import com.zip.backend.calendar.CalendarService;
 import com.zip.backend.common.ApiExceptionHandler;
 import com.zip.backend.common.Sql;
+import com.zip.backend.community.CommunityService;
 import com.zip.backend.documents.OcrSpaceClient;
 import com.zip.backend.maintenance.ScheduledJobMetrics;
+import com.zip.backend.map.MapService;
 import com.zip.backend.memo.MemoService;
 import com.zip.backend.notification.NotificationRepository;
 import com.zip.backend.notification.NotificationService;
@@ -114,11 +116,70 @@ class MySqlIntegrationTests {
     @Autowired PasswordEncoder passwords;
     @Autowired com.zip.backend.bills.BillRepository bills;
     @Autowired CalendarService calendar;
+    @Autowired CommunityService community;
+    @Autowired MapService map;
     @Autowired MemoService memos;
     @Autowired TransactionTemplate transactions;
     @MockitoBean GeminiClient gemini;
     @MockitoBean OcrSpaceClient ocr;
     @MockitoSpyBean Clock clock;
+
+    @Test
+    void birthdayKindMigrationPreservesV19Anniversaries() throws SQLException {
+        String schema = "zip_birthday_v19";
+        var previous = createDatabase(schema);
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("19").load().migrate();
+        previous.update("INSERT INTO users(id,login_id,nickname) VALUES (501,'birthday501','생일구분')");
+        previous.update("""
+            INSERT INTO events(id,user_id,title,event_date,is_anniversary,repeat_yearly,calendar_type,original_date,leap_month,calendar_fallback)
+            VALUES (1,501,'음력 생일','2000-04-04',1,1,'lunar','2000-02-30',0,'lastDay'),
+              (2,501,'음력 입주 기념일','2023-03-22',1,1,'lunar','2023-02-01',1,'solar'),
+              (3,501,'양력 기념일','2026-12-11',1,1,'solar',NULL,0,'lastDay'),
+              (4,501,'일반 일정','2026-12-12',0,0,'solar',NULL,0,'lastDay')
+            """);
+        var before = previous.queryForList("SELECT * FROM events ORDER BY id");
+        var installed = history(previous);
+        assertThat(installed).contains("19:SQL").doesNotContain("20:SQL");
+        runMigration("migrate", schema);
+        assertThat(history(previous)).hasSize(installed.size() + 1).startsWith(installed.toArray(String[]::new)).endsWith("20:SQL");
+        assertThat(previous.queryForList("SELECT is_birthday FROM events ORDER BY id", Boolean.class)).containsOnly(false).hasSize(4);
+        var after = previous.queryForList("SELECT * FROM events ORDER BY id");
+        after.forEach(row -> row.remove("is_birthday"));
+        assertThat(after).isEqualTo(before);
+        assertThatThrownBy(() -> previous.update("UPDATE events SET is_birthday=1 WHERE id=4"))
+            .isInstanceOf(org.springframework.dao.DataAccessException.class).hasMessageContaining("chk_event_birthday");
+    }
+
+    @Test
+    void lunarBirthAndAnniversaryPersistThroughMySqlMigration() throws Exception {
+        String token = login("lunarcheck");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='lunarcheck'", Long.class);
+        mvc.perform(patch("/api/me/profile-info").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content("""
+                {"nickname":"음력검증","birth":"2000-02-30","birthCalendar":"lunar","birthLeapMonth":false}
+                """)).andExpect(status().isOk()).andExpect(jsonPath("$.birth").value("2000-02-30"));
+        assertThat(jdbc.queryForObject("SELECT birth_date FROM user_personal_info WHERE user_id=?", LocalDate.class, user))
+            .isEqualTo(LocalDate.of(2000, 4, 4));
+        var event = calendar.createEvent(user, new CalendarService.EventInput("2000-04-04", "", "음력 생일", "", true, true, false, null,
+            "lunar", "2000-02-30", false, "lastDay", true));
+        assertThat(event.originalDate()).isEqualTo("2000-02-30");
+        assertThat(event.birthday()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT is_birthday FROM events WHERE id=?", Boolean.class, event.id())).isTrue();
+        assertThat(jdbc.queryForObject("SELECT original_date FROM events WHERE id=?", String.class, event.id())).isEqualTo("2000-02-30");
+        assertThatThrownBy(() -> jdbc.update("UPDATE events SET is_anniversary=0, repeat_yearly=0 WHERE id=?", event.id()))
+            .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        var updated = calendar.updateEvent(user, event.id(), new CalendarService.EventInput("2000-01-01", null, null, null, null, null, null, null,
+            "solar", null, false, null, null));
+        assertThat(updated.calendarType()).isNull();
+        assertThat(updated.birthday()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT original_date FROM events WHERE id=?", String.class, event.id())).isNull();
+        // Baseline V1 dates keep their existing Gregorian meaning after V19.
+        jdbc.update("INSERT INTO events(user_id,title,event_date) VALUES(?, '기존 양력', '2000-02-29')", user);
+        assertThat(jdbc.queryForObject("SELECT calendar_type FROM events WHERE user_id=? AND title='기존 양력'", String.class, user)).isEqualTo("solar");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='19' AND success=1", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='20' AND success=1", Integer.class)).isEqualTo(1);
+    }
 
     @Test
     void surveySalaryModeAndCurrentMonthEditsStayConsistentOnMySql() throws Exception {
@@ -264,6 +325,103 @@ class MySqlIntegrationTests {
             Thread.sleep(25);
         } while (System.nanoTime() < deadline);
         assertThat(waiters).isEqualTo(expected);
+    }
+
+    @Test
+    void readyPlaceListsReadCommittedStateWithoutWaitingForFavoriteRemoval() throws Exception {
+        String token = login("mapready");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'mapready'", Long.class);
+        call(token, put("/api/me/place-favorites/kakao:101"), "{\"name\":\"가게\",\"category\":\"카페\"}")
+            .andExpect(status().isNoContent());
+        call(token, get("/api/me/place-lists"), null).andExpect(status().isOk());
+
+        var removed = new CountDownLatch(1);
+        var commit = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var write = pool.submit(() -> transactions.executeWithoutResult(status -> {
+                map.removeFavorite(user, "kakao:101");
+                removed.countDown();
+                awaitLatch(commit);
+            }));
+            awaitLatch(removed);
+            pool.submit(() -> call(token, get("/api/me/place-lists"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].placeIds[0]").value("kakao:101"))).get(5, TimeUnit.SECONDS);
+            commit.countDown();
+            write.get(5, TimeUnit.SECONDS);
+            call(token, get("/api/me/place-lists"), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].placeIds").isEmpty());
+        } finally {
+            commit.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void simultaneousFirstPlaceListReadsCreateOneDefaultAndAssignTheFavoriteOnce() throws Exception {
+        String token = login("mapfirst");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'mapfirst'", Long.class);
+        call(token, put("/api/me/place-favorites/kakao:102"), "{\"name\":\"가게\",\"category\":\"카페\"}")
+            .andExpect(status().isNoContent());
+        Callable<ResultActions> read = () -> call(token, get("/api/me/place-lists"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("내 장소"))
+            .andExpect(jsonPath("$[0].placeIds.length()").value(1)).andExpect(jsonPath("$[0].placeIds[0]").value("kakao:102"));
+
+        var pool = Executors.newFixedThreadPool(2);
+        try (var connection = jdbc.getDataSource().getConnection(); var lock = connection.prepareStatement(Sql.LOCK_USER)) {
+            connection.setAutoCommit(false);
+            lock.setLong(1, user);
+            try (var rows = lock.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                var first = pool.submit(read);
+                var second = pool.submit(read);
+                awaitMemberLockWaiters(user, 2);
+                connection.commit();
+                assertThat(second.get(5, TimeUnit.SECONDS).andReturn().getResponse().getContentAsString())
+                    .isEqualTo(first.get(5, TimeUnit.SECONDS).andReturn().getResponse().getContentAsString());
+            } finally {
+                connection.rollback();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM place_lists WHERE user_id = ?", Integer.class, user)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*) FROM place_list_items i JOIN place_lists l ON l.id=i.list_id WHERE l.user_id = ?
+            """, Integer.class, user)).isEqualTo(1);
+    }
+
+    @Test
+    void placeListRepairRechecksFavoritesAfterConcurrentRemoval() throws Exception {
+        String token = login("maprepair");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'maprepair'", Long.class);
+        call(token, post("/api/me/place-lists"), "{\"name\":\"산책\"}").andExpect(status().isCreated());
+        call(token, put("/api/me/place-favorites/kakao:103"), "{\"name\":\"가게\",\"category\":\"카페\"}")
+            .andExpect(status().isNoContent());
+
+        var removed = new CountDownLatch(1);
+        var commit = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var write = pool.submit(() -> transactions.executeWithoutResult(status -> {
+                map.removeFavorite(user, "kakao:103");
+                removed.countDown();
+                awaitLatch(commit);
+            }));
+            awaitLatch(removed);
+            var read = pool.submit(() -> call(token, get("/api/me/place-lists"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("산책"))
+                .andExpect(jsonPath("$[0].placeIds").isEmpty()));
+            awaitMemberLockWaiters(user, 1);
+            commit.countDown();
+            write.get(5, TimeUnit.SECONDS);
+            read.get(5, TimeUnit.SECONDS);
+        } finally {
+            commit.countDown();
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*) FROM place_list_items i JOIN place_lists l ON l.id=i.list_id WHERE l.user_id = ?
+            """, Integer.class, user)).isZero();
     }
 
     @Test
@@ -1150,6 +1308,28 @@ class MySqlIntegrationTests {
             .andExpect(jsonPath("$[1].type").value("POST")).andExpect(jsonPath("$[1].postId").value(postId.toString()));
     }
 
+    @Test
+    void communityTrendingSwitchesAtMidnightInKorea() throws Exception {
+        String owner = login("mysqltrend");
+        Long userId = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqltrend'", Long.class);
+        Long region = jdbc.queryForObject("SELECT MIN(id) FROM regions", Long.class);
+        var zone = ZoneId.of("Asia/Seoul");
+        var midnight = Instant.parse("2026-12-31T15:00:00Z");
+        jdbc.update("""
+            INSERT INTO posts (user_id, region_id, category, title, body, like_count, created_at)
+            VALUES (?, ?, 'FREE', '월간순위 12월', '본문', 20, ?), (?, ?, 'FREE', '월간순위 1월', '본문', 2, ?)
+            """, userId, region, Timestamp.from(midnight.minusSeconds(1)), userId, region, Timestamp.from(midnight));
+
+        org.mockito.Mockito.doReturn(Clock.fixed(midnight.minusSeconds(1), zone)).when(clock).withZone(zone);
+        call(owner, get("/api/posts/trending").param("regionId", region.toString()).param("q", "월간순위"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("월간순위 12월"));
+        org.mockito.Mockito.doReturn(Clock.fixed(midnight, zone)).when(clock).withZone(zone);
+        call(owner, get("/api/posts/trending").param("regionId", region.toString()).param("q", "월간순위"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("월간순위 1월"));
+    }
+
     /** 검색의 표시 줄 제거(REGEXP_REPLACE + (?m))가 MySQL 8 ICU 정규식에서도 H2 와 같게 동작 */
     @Test
     void communitySearchIgnoresEditorMarkerLines() throws Exception {
@@ -1171,6 +1351,36 @@ class MySqlIntegrationTests {
         call(owner, post("/api/posts/search-terms"), "{\"term\":\"없애는법\"}").andExpect(status().isNoContent());
         call(owner, get("/api/posts/search-terms"), null).andExpect(status().isOk())
             .andExpect(content().json("{\"terms\":[\"없애는법\"]}", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void adminPostProjectionAndReportFilterRunOnMySql() throws Exception {
+        login("postlistqa");
+        login("postflagqa");
+        Long owner = jdbc.queryForObject("SELECT id FROM users WHERE login_id='postlistqa'", Long.class);
+        Long reporter = jdbc.queryForObject("SELECT id FROM users WHERE login_id='postflagqa'", Long.class);
+        String region = jdbc.queryForObject("SELECT MIN(id) FROM regions", Long.class).toString();
+        jdbc.update("""
+            INSERT INTO posts (user_id, region_id, category, title, body, comment_count) VALUES
+            (?, ?, 'TIP', '격리 관리자 글', ?, 1), (?, ?, 'TIP', '다른 관리자 글', '내용', 0)
+            """, owner, Long.parseLong(region), "[사진 1]\n관리자 본문", owner, Long.parseLong(region));
+        Long postId = jdbc.queryForObject("SELECT id FROM posts WHERE user_id = ? AND title = '격리 관리자 글'", Long.class, owner);
+        jdbc.update("INSERT INTO comments (post_id, user_id, body) VALUES (?, ?, '격리 댓글')", postId, owner);
+        Long commentId = jdbc.queryForObject("SELECT id FROM comments WHERE post_id = ?", Long.class, postId);
+        jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES (?, 'COMMENT', ?, 'ABUSE')", reporter, commentId);
+
+        var page = community.adminPosts("TIP", region, "POSTLISTQA", true, 0);
+        assertThat(page.hasNext()).isFalse();
+        assertThat(page.items()).singleElement().satisfies(row -> {
+            assertThat(row.id()).isEqualTo(postId.toString());
+            assertThat(row.commentCount()).isEqualTo(1);
+            assertThat(row.reportCount()).isEqualTo(1);
+        });
+        assertThat(community.adminPosts("TIP", region, "사진 1", true, 0).items()).isEmpty();
+        var detail = community.adminPost(reporter, postId.toString());
+        assertThat(detail.body()).endsWith("관리자 본문");
+        assertThat(detail.comments()).singleElement().satisfies(comment -> assertThat(comment.id()).isEqualTo(commentId.toString()));
+        assertThat(detail.attachments()).isEmpty();
     }
 
     private int registerManagement(String owner, YearMonth month, String name, CountDownLatch start) throws Exception {

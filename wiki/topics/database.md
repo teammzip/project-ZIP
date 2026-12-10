@@ -16,7 +16,7 @@
 
 2026-11-25 · `c3ed411` 기준 정적 검토. 백엔드 런타임 소스에서 `JdbcTemplate`을 참조하는 Java 파일 37개를 확인했습니다. Gradle에 Spring Data JPA 스타터가 있고 `ddl-auto`는 `none`으로 설정돼 있습니다. 백엔드 소스에서 JPA 엔티티나 `JpaRepository` 구현, MyBatis·QueryDSL 사용은 확인되지 않았습니다. [백엔드 빌드](../../backend/build.gradle) · [서버 설정](../../backend/src/main/resources/application.properties) · [스키마](../../db/schema.sql)
 
-**검토 의견은 `JdbcTemplate` 유지입니다.** 로그인은 `FOR UPDATE`와 로그인 실패 예외의 롤백 제외 설정으로 실패 횟수를 보존합니다. 2026-11-26 확인 당시 로그인 조회는 회원 행과 함께 `LEFT JOIN`한 동네(`regions`) 행도 잠갔습니다. 2026-12-05 변경에서는 비밀번호 로그인에 필요한 회원 열만 `FOR UPDATE`로 읽습니다. 동네 구·시도 이름과 프로필은 일반 조회인 [회원 응답 SQL](application.md#회원-응답-조회-최적화)로 읽습니다. 월별 납부 처리는 회원 잠금, 세션 확인, `COALESCE`를 통한 최초 납부 시각 보존을 한 트랜잭션에서 처리합니다. [납부·해지 요청 DTO](fixed-expenses.md#납부해지-요청-dto)는 이 트랜잭션에 들어가기 전에 JSON 입력을 검증합니다. 지도 즐겨찾기는 `INSERT IGNORE`를 사용합니다. 가계부 월별 목록은 이미 조인으로 분류·연결 메모를 함께 조회합니다. 이 경로들을 일괄 전환하면 기존 잠금·롤백·중복 처리·조회 계약을 다시 확인해야 합니다. [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java) · [로그인 서비스](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [납부 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [지도 저장소](../../backend/src/main/java/com/zip/backend/map/MapRepository.java) · [가계부 목록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)
+**검토 의견은 `JdbcTemplate` 유지입니다.** 로그인은 `FOR UPDATE`와 로그인 실패 예외의 롤백 제외 설정으로 실패 횟수를 보존합니다. 2026-11-26 확인 당시 로그인 조회는 회원 행과 함께 `LEFT JOIN`한 동네(`regions`) 행도 잠갔습니다. 2026-12-05 변경에서는 비밀번호 로그인에 필요한 회원 열만 `FOR UPDATE`로 읽습니다. 동네 구·시도 이름과 프로필은 일반 조회인 [회원 응답 SQL](application.md#회원-응답-조회-최적화)로 읽습니다. 월별 납부 처리는 회원 잠금, 세션 확인, `COALESCE`를 통한 최초 납부 시각 보존을 한 트랜잭션에서 처리합니다. [납부·해지 요청 DTO](fixed-expenses.md#납부해지-요청-dto)는 이 트랜잭션에 들어가기 전에 JSON 입력을 검증합니다. ZIP DB 장소의 즐겨찾기 저장은 `INSERT IGNORE`를 사용하고, [저장 리스트 조회의 회원 잠금](map-place-ids.md#저장-리스트-조회의-회원-잠금)은 2026-12-10부터 보정이 필요한 경우에만 사용합니다. 가계부 월별 목록은 이미 조인으로 분류·연결 메모를 함께 조회합니다. 이 경로들을 일괄 전환하면 기존 잠금·롤백·중복 처리·조회 계약을 다시 확인해야 합니다. [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java) · [로그인 서비스](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [납부 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [지도 저장소](../../backend/src/main/java/com/zip/backend/map/MapRepository.java) · [가계부 목록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java)
 
 [회원 정보 수정 요청 DTO](application.md#회원-정보-수정-요청-dto)는 저장 전에 JSON 입력을 확인합니다. 프로필과 주소·동의의 저장 트랜잭션은 회원 잠금과 활성 세션 확인부터 시작합니다. 프로필 사진을 연결할 때는 회원 소유와 파일 상태를 확인하고, 같은 요청의 닉네임 수정과 함께 커밋하거나 롤백합니다.
 
@@ -47,6 +47,8 @@
 관리자 신고 목록 저장소는 신고 당시 제목·내용과 현재 대상의 삭제 상태를 한 번의 쿼리로 읽습니다. 서비스는 `AdminReportRow`를 공개 응답 DTO로 변환하며 대상이 없는 댓글의 `postId`에 `null`을 보냅니다. [신고 행 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [신고 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
 
 ### 성능 비교 기준
+
+관리자 게시글 목록은 `posts.comment_count`와 관련 신고 건수를 읽습니다. 글 신고는 `(target_type, target_id)`, 댓글 신고는 `comments.post_id`로 찾은 댓글 ID를 같은 신고 인덱스에 대조합니다. 목록 쿼리에서 본문을 반환하거나 댓글·첨부 행을 묶어 내려보내던 조회를 제거했습니다. 본문 검색에는 기존 표시 줄 제거 SQL을 사용합니다. 상세는 게시글·첨부·공개 댓글을 같은 읽기 스냅샷에서 확인합니다. [관리자 게시글 응답](community-operations.md#관리자-게시글-목록상세-응답-dto) · [게시글·신고 인덱스](../../db/schema.sql)
 
 같은 SQL과 파라미터가 동일한 실행 계획으로 처리되면 MySQL 내부 작업량은 비슷할 것으로 예상합니다. 요청 전체에서는 SQL 실행 횟수, 읽어 오는 행과 컬럼, 애플리케이션의 결과 매핑과 JPA 엔티티 관리 비용을 비교합니다. JPA 전환에서는 연관 행별 추가 조회와 페이지 전체 건수를 세는 쿼리를 확인합니다. MyBatis에서 중첩 조회를 사용해도 행별 SQL이 생길 수 있습니다. [Hibernate 연관관계 조회](https://docs.hibernate.org/stable/orm/introduction/html_single/#association-fetching) · [Spring Data 페이지 조회](https://docs.spring.io/spring-data/jpa/reference/repositories/query-methods-details.html) · [MyBatis 결과 매핑](https://mybatis.org/mybatis-3/sqlmap-xml.html)
 
@@ -232,3 +234,15 @@ V12(알림 종류별 칸)를 로컬 실제 DB `zip`에 적용한 뒤 사용자 �
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
 
 2026-12-06 확인: 백엔드 최적화 2·3단계로 이 주제의 서버 코드에서 반복되던 토큰 번호 읽기 · DATETIME 변환 · 한국 시간대 · 제어 문자 · 숫자 ID 검사를 공용 도우미(`common/Jwts` · `Sql.instant` · `Zones` · `Text` · `Ids`)로 모았고, 요청마다 하던 로그인 확인을 조회 1번으로 줄였습니다. API · SQL 결과 · 동작은 그대로입니다. [변경 기록](../log.md)
+
+### 생년월일·기념일 역법 마이그레이션
+
+2026-12-10 [V19__birth_anniversary_calendars.sql](../../db/flyway/V19__birth_anniversary_calendars.sql)는 기존 양력 DATE를 유지하면서 음력 원본 문자열·역법·윤달·반복 대체 방식을 추가합니다. 잘못된 역법, 양력에 음력 원본/윤달 저장, 일반 일정의 음력 저장을 CHECK로 막습니다. [정확한 필드와 처리 정책](calendar-notifications.md#기념일-음력양력-지원-점검). V1은 보존하고 신규 설치는 전체 Flyway를 적용합니다. 기존 DB는 백업과 대상 확인 후 V19를 적용하고 서버를 다시 시작해야 합니다.
+
+같은 날 사용자 요청으로 실제 백엔드 설정과 Flyway 대상이 모두 로컬 `localhost:3306/zip_test`임을 확인했습니다. Git 제외 경로 `db/backups/20261210-v19-1eef66b4/`에 전체 DB 덤프를 보관한 뒤 프로젝트 `flywayMigrate`로 V18에서 V19 한 건을 적용했습니다. 성공 이력, 추가 컬럼 7개, 활성 CHECK 4개와 기존 개인 정보 2행·일정 0행의 원래 컬럼 SHA-256 비교값 보존을 확인했습니다. [전체 구조 감사](../../db/tests/15_schema_audit.sql)의 M01~M07은 모두 통과했습니다(표 62·컬럼 493·키 95·외래 키 89·CHECK 33·뷰 2). 기존 생년월일은 양력 기본값으로 유지됩니다. 운영 DB 적용이나 서버 재시작, 실제 브라우저 저장 검증은 이번 적용에 포함하지 않았습니다.
+
+### 생일 기념일 구분 V20
+
+2026-12-11 [V20](../../db/flyway/V20__birthday_anniversary_kind.sql)은 `events.is_birthday`를 기본값 `FALSE`로 추가합니다. 생일 여부가 없던 V19의 데이터를 업데이트하지 않습니다. `chk_event_birthday`는 생일 구분을 `0` 또는 `1`로 제한하고 일반 일정의 생일 지정을 막습니다. V19 `chk_event_lunar`는 기존 음력 원본에 계속 적용됩니다. [직접 입력 통합과 서버 계약](calendar-notifications.md#기념일-입력-통합).
+
+**초안 적용 이력** — 2026-12-11 로컬 `zip_test`를 전체 백업한 뒤 최초 V20 초안을 적용했습니다. 당시 기존 일정은 0행이었고 Flyway 성공과 구조 감사 M01~M07을 확인했습니다. 이 기록은 이후 수정한 V20의 로컬 적용 결과와 구분합니다. 초안 적용 환경의 재검증은 [V20 적용 절차](../../db/migrations/README.md#생일-기념일-구분-v20)를 따릅니다.

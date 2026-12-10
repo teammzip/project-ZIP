@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { birthCalendar } from './helpers/birth-calendar.mjs'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
@@ -48,6 +49,7 @@ function setup(kind) {
   const ledgerLayout = {}
   const categoryBreakdown = {}
   const mocks = (name) => {
+    if (name === '@/lib/birthCalendar') return birthCalendar
     if (name.endsWith('.module.css')) return { __esModule: true, default: {} }
     if (name === '@/components/ui') return ui
     if (name === '@/lib/date') return date

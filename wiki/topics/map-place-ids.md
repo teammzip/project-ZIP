@@ -6,11 +6,23 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 지도 검색 결과와 저장 목록에는 접두사가 붙은 앱용 키가 들어갑니다. 카카오 즐겨찾기와 리뷰 테이블에서는 접두사를 벗긴 원본 ID를 사용합니다. 이 경계에서 원본 ID를 숫자로 변환하면 선행 0이나 긴 ID가 달라질 수 있으므로 문자열 그대로 전달합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [리뷰 저장](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [앱 구조](application.md)
 
-`GET /api/places/reviews/mine`은 로그인한 회원의 ZIP DB 장소 리뷰와 카카오 장소 리뷰를 최신순으로 함께 반환합니다. 리뷰에는 사진을 최대 5장 첨부할 수 있으며, 첨부 해제·리뷰 삭제 후 불필요해진 사진은 정리합니다. 작성 도중 올리고 연결하지 않은 파일도 7일이 지나면 정리됩니다. 업로드는 회원마다 24시간 50장, 아직 연결하지 않은 사진 40장까지이고 넘으면 429를 반환합니다(2026-11-25, 모든 사진 업로드 공통. 2026-11-29에 커뮤니티 글 사진 20장에 맞춰 20장에서 40장으로 늘림). [리뷰 API 계약](../../frontend/API.md#9-지도-) · [내 리뷰 OpenAPI](../../backend/openapi.yaml#L1498) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [파일 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
-
-2026-11-29부터 내 정보 › **내가 쓴 리뷰** 페이지는 리뷰마다 장소 · 별점 · 날짜 · 내용과 **수정 · 삭제 · 이 장소 리뷰 보기** 버튼을 보여 줍니다(그전에는 스타일 없는 목록이고, 고치려면 다른 사람 리뷰가 섞인 창에서 내 리뷰를 찾아야 했음). 수정은 리뷰 창을 "내 리뷰만 · 바로 수정" 모드(`onlyMine` · `startEditing`)로 엽니다. `reviews/mine` 응답에는 사진이 없어서, 목록에서 바로 수정하면 저장 때 사진이 지워지기 때문에 사진을 불러오는 리뷰 창을 거칩니다. 삭제는 확인 뒤 바로 지웁니다. [내가 쓴 리뷰](../../frontend/src/features/map/components/MyReviews.tsx) · [리뷰 창](../../frontend/src/features/map/components/PlaceReviews.tsx)
+리뷰에는 사진을 최대 5장 첨부할 수 있으며, 첨부 해제·리뷰 삭제 후 불필요해진 사진은 정리합니다. 작성 도중 올리고 연결하지 않은 파일도 7일이 지나면 정리됩니다. 업로드는 회원마다 24시간 50장, 아직 연결하지 않은 사진 40장까지이고 넘으면 429를 반환합니다(2026-11-25, 모든 사진 업로드 공통. 2026-11-29에 커뮤니티 글 사진 20장에 맞춰 20장에서 40장으로 늘림). [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [파일 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
 
 [주변 동네 탭과 글 필터](community-operations.md#동네-글과-조회-집계) · [전국 이웃 데이터](database.md#전국-데이터)
+
+### 내가 쓴 장소 리뷰 응답 DTO
+
+2026-12-10 로컬 `backend`(`2366257`) 작업 트리에서 화면별 조회를 분리했습니다. 세 API 모두 인증된 회원 ID로 범위를 정합니다. [리뷰 OpenAPI](../../backend/openapi.yaml#L1644) · [프론트 API 계약](../../frontend/API.md#9-지도-) · [장소 리뷰 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java)
+
+| 화면 | 조회 | 응답 |
+| --- | --- | --- |
+| 내 정보의 리뷰 개수 | `GET /api/places/reviews/mine/count` | 두 리뷰 테이블의 `COUNT(*)` 합계 `{ count }`. 본문·장소명 조회와 정렬을 생략 |
+| 내가 쓴 리뷰 목록 | `GET /api/places/reviews/mine` | `PlaceReviewResponse.Mine` 목록. 리뷰·장소 ID 문자열과 여섯 필드, 내용 없는 리뷰의 빈 문자열, 작성 시각 내림차순과 동률 정렬 기준을 보존 |
+| 리뷰 수정 창 | `GET /api/places/{id}/reviews/mine` | `PlaceReviewResponse.MineDetail`에 별점·내용·기존 사진. 한 읽기 트랜잭션에서 본인 리뷰 한 건과 첨부를 조회. 삭제된 사진은 제외하고 첨부 순서를 보존. 내 리뷰가 없으면 404 |
+
+‘이 장소 리뷰 보기’는 장소의 전체 리뷰를 엽니다. 수정 창은 기존 사진 ID를 채운 뒤에만 저장할 수 있고, 조회를 다시 시도하거나 저장 실패 뒤 입력을 유지할 수 있습니다. 작성·수정·삭제 성공 시 리뷰 캐시를 무효화합니다. 취소나 단순 닫기는 재조회를 시작하지 않습니다. 회원별 조회 키에는 로그인 세션을 포함합니다. [내 리뷰 화면](../../frontend/src/features/map/components/MyReviews.tsx) · [공용 리뷰 폼](../../frontend/src/features/map/components/PlaceReviews.tsx) · [프론트 요청과 캐시](../../frontend/src/features/map/reviews.ts) · [리뷰 조회 SQL](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java)
+
+H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 문자열 키, 작성자 범위, 카카오·DB 리뷰가 같은 ID를 쓸 때 사진 구분, 사진 보존, 목록·개수 갱신을 확인했습니다. [서버 통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceReviewIntegrationTests.java) · [화면 테스트](../../frontend/e2e/my-place-reviews.spec.ts)
 
 ## 장소 검색과 저장 리스트
 
@@ -30,7 +42,19 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 장소를 여러 저장 리스트에 넣을 수 있습니다. 해당 장소를 유일하게 담은 리스트를 삭제하거나 소속 리스트를 모두 해제하면 즐겨찾기에서 빠집니다. 카카오 리뷰는 ZIP에 저장되며, 회원당 같은 장소에 하나만 작성할 수 있습니다. [지도 저장 처리](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java)
 
+### 저장 리스트 조회의 회원 잠금
+
+2026-12-10 `backend`의 `2366257` 기준 작업 트리에서 `GET /api/me/place-lists`의 일반 조회와 보정을 분리했습니다. 일반 조회는 회원 행을 잠그지 않고 하나의 읽기 전용 `REPEATABLE READ` 트랜잭션에서 리스트·장소·즐겨찾기의 같은 시점 데이터를 읽습니다. 다른 기기의 변경이 진행 중이면 마지막으로 커밋된 상태를 반환합니다. [저장 리스트 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [저장 리스트 SQL](../../backend/src/main/java/com/zip/backend/map/MapRepository.java)
+
+리스트가 없거나 어느 리스트에도 들지 않은 즐겨찾기가 있으면 별도 트랜잭션에서 회원 행을 잠근 뒤 다시 읽습니다. 여전히 리스트가 없으면 `내 장소`를 하나 만들고, 미분류 즐겨찾기는 정렬상 첫 리스트에 넣습니다. 리스트 생성·이름과 색 수정·삭제, 즐겨찾기 저장·해제·배정도 같은 회원 행을 먼저 잠급니다. 최초·보정 조회에는 읽기가 추가될 수 있고, 같은 회원의 쓰기는 순서대로 처리됩니다. [서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [동시성 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+리스트를 지울 때는 삭제된 리스트에 들어 있었고 다른 리스트에는 없는 장소만 저장 해제합니다. 삭제한 리스트에 속한 적이 없는 미분류 즐겨찾기는 보존하고 다음 목록 조회에서 배정합니다. 응답은 기존 `{ id, name, color, placeIds }`를 사용합니다. [저장 리스트 통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceListIntegrationTests.java) · [지도 API](../../frontend/API.md#9-지도-)
+
+지도 백엔드 테스트 36건과 격리 MySQL 8.0 동시성 테스트 3건이 통과했습니다. MySQL에서 즐겨찾기 삭제가 커밋되기 전에도 일반 조회가 먼저 끝나는 것, 동시 첫 조회가 기본 리스트와 장소 배정을 하나씩 만드는 것, 보정 대기 중 해제된 즐겨찾기가 다시 배정되지 않는 것을 확인했습니다. 운영 응답 시간은 미측정입니다. [동시성 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
 ## 지도 응답 DTO
+
+2026-12-10 공용 API 문서에서 [관리자 게시글 목록과 상세](community-operations.md#관리자-게시글-목록상세-응답-dto)를 분리했습니다. 관리자 장소 리뷰의 응답은 이 절의 `PlaceReviewResponse.AdminReport`에서 확인합니다.
 
 지도 장소 분류는 아이콘을 `icon`으로 반환합니다. [지도 API 계약](../../frontend/API.md#9-지도-)
 

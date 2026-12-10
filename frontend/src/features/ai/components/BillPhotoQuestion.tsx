@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import type { RegisteredBill } from '@/features/documents/api'
-import { invalidateMonthlyBillLists } from '@/features/life/ledgerQueries'
+import { invalidateMonthlyBillsMonth } from '@/features/life/ledgerQueries'
 import { apiClient, getErrorMessage } from '@/lib/apiClient'
 import { shrinkPhoto } from '@/lib/shrinkPhoto'
 import { selectedMonth } from '@/features/life/monthlyPeriod'
@@ -90,7 +90,7 @@ export function BillPhotoQuestion({ entryPoint, getConversationId, onExchange }:
       setPhoto(null)
       if (data.registered) {
         // Older decision replies can omit the month locked in when the photo was read.
-        void invalidateMonthlyBillLists(client, userId, sessionKey, savedMonth || draft.month)
+        void invalidateMonthlyBillsMonth(client, userId, sessionKey, savedMonth || draft.month)
       }
     } catch (e) {
       if (!current()) return

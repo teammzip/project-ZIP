@@ -118,18 +118,19 @@ public class MapRepository {
     // ---------- 저장 리스트 (place_lists · place_list_items) ----------
 
     public record PlaceList(long id, String name, String color) {}
+    public record PlaceListItem(long listId, String placeKey) {}
 
     public List<PlaceList> placeLists(long userId) {
         return jdbc.query("SELECT id, name, color FROM place_lists WHERE user_id = ? ORDER BY sort_order, id",
             (rs, row) -> new PlaceList(rs.getLong("id"), rs.getString("name"), rs.getString("color")), userId);
     }
 
-    /** 회원의 모든 리스트 줄: [리스트 id, 장소 키] (넣은 순서) */
-    public List<Object[]> placeListItems(long userId) {
+    /** 회원의 모든 리스트에 담긴 장소 키 (넣은 순서) */
+    public List<PlaceListItem> placeListItems(long userId) {
         return jdbc.query("""
             SELECT i.list_id, i.place_key FROM place_list_items i JOIN place_lists l ON l.id = i.list_id
             WHERE l.user_id = ? ORDER BY i.created_at, i.place_key
-            """, (rs, row) -> new Object[] {rs.getLong(1), rs.getString(2)}, userId);
+            """, (rs, row) -> new PlaceListItem(rs.getLong(1), rs.getString(2)), userId);
     }
 
     public long insertPlaceList(long userId, String name, String color) {

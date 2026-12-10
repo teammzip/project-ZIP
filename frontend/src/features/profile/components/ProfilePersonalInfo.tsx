@@ -5,11 +5,12 @@ import { authApi, isMockApi } from '@/features/auth/api'
 import { useHousingSurveyStore } from '@/features/onboarding/store'
 import { apiClient, getErrorMessage } from '@/lib/apiClient'
 import { useAge } from '@/lib/useAge'
+import { birthToSolar, type CalendarType } from '@/lib/birthCalendar'
 import common from '@/styles/common.module.css'
 import styles from './Profile.module.css'
 
-type ProfileInfo = { nickname: string; birth: string | null; email: string | null; username: string | null }
-type ProfileInfoUpdate = { nickname: string; birth: string }
+type ProfileInfo = { birthCalendar?: CalendarType; birthLeapMonth?: boolean; nickname: string; birth: string | null; email: string | null; username: string | null }
+type ProfileInfoUpdate = { birthCalendar?: CalendarType; birthLeapMonth?: boolean; nickname: string; birth: string }
 
 /** 편집 창을 열 때 서버의 본인 등록 정보를 조회한다. */
 export function ProfilePersonalInfo({ onNicknameSaved }: { onNicknameSaved?: (name: string) => void }) {
@@ -20,6 +21,8 @@ export function ProfilePersonalInfo({ onNicknameSaved }: { onNicknameSaved?: (na
   const [editing, setEditing] = useState(false)
   const [nickname, setNickname] = useState('')
   const [birth, setBirth] = useState('')
+  const [birthCalendar, setBirthCalendar] = useState<CalendarType>('solar')
+  const [birthLeapMonth, setBirthLeapMonth] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -34,26 +37,28 @@ export function ProfilePersonalInfo({ onNicknameSaved }: { onNicknameSaved?: (na
   })
   const info = isMockApi ? {
     birth: user?.birth !== undefined ? user.birth : user?.id && survey?.userId === user.id ? survey.birth : null,
+    birthCalendar: user?.birth !== undefined ? user.birthCalendar : survey?.birthCalendar,
+    birthLeapMonth: user?.birth !== undefined ? user.birthLeapMonth : survey?.birthLeapMonth,
     nickname: user?.nickname, email: user?.email, username: user?.username,
   } : query.data
-  const { age } = useAge(editing ? birth : info?.birth ?? '')
+  const { age } = useAge(editing ? birth : info?.birth ?? '', editing ? birthCalendar : info?.birthCalendar, editing ? birthLeapMonth : info?.birthLeapMonth)
   const save = async () => {
     if (pending || !user || !sessionKey) return
     const name = nickname.trim()
     if ([...name].length < 2 || [...name].length > 12) return setError('닉네임은 2~12자로 입력해 주세요.')
     if (birth) {
-      const date = new Date(`${birth}T00:00:00Z`)
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== birth || birth < '0001-01-01' || birth > today) return setError('생년월일은 미래가 아닌 올바른 날짜로 입력해 주세요.')
+      const solar = birthToSolar(birth, birthCalendar, birthLeapMonth)
+      if (!solar || solar > today || solar < '0001-01-01') return setError('생년월일은 미래가 아닌 올바른 날짜로 입력해 주세요.')
     }
-    const input: ProfileInfoUpdate = { nickname: name, birth }
+    const input: ProfileInfoUpdate = { nickname: name, birth, ...(birthCalendar === 'lunar' ? { birthCalendar, birthLeapMonth } : {}) }
     setPending(true); setError(''); setMessage('')
     try {
       const saved = isMockApi
-        ? { ...(await authApi.updateMe({ nickname: name })), birth: birth || null }
+        ? { ...(await authApi.updateMe({ nickname: name })), birth: birth || null, birthCalendar: birth ? birthCalendar : undefined, birthLeapMonth: birth ? birthLeapMonth : undefined }
         : (await apiClient.patch<ProfileInfo>('/me/profile-info', input)).data
       const current = useAuthStore.getState()
       if (current.sessionKey !== sessionKey || current.user?.id !== user.id) return
-      current.updateUser({ ...current.user, nickname: saved.nickname ?? name, birth: saved.birth })
+      current.updateUser({ ...current.user, nickname: saved.nickname ?? name, birth: saved.birth, birthCalendar: saved.birthCalendar, birthLeapMonth: saved.birthLeapMonth })
       if (!isMockApi) queryClient.setQueryData(['profile-info', user.id, sessionKey], saved)
       onNicknameSaved?.(saved.nickname ?? name)
       setEditing(false); setMessage('개인 정보를 저장했어요.')
@@ -63,7 +68,7 @@ export function ProfilePersonalInfo({ onNicknameSaved }: { onNicknameSaved?: (na
   return <section className={styles.personalInfo} aria-label="내 개인 정보">
     <div className={styles.personalInfoHeader}>
       <h4>내 개인 정보</h4>
-      {info && !editing && <button className={styles.personalInfoEdit} type="button" aria-label="내 개인 정보 수정" onClick={() => { setNickname(info.nickname ?? ''); setBirth(info.birth ?? ''); setError(''); setMessage(''); setEditing(true) }}>수정</button>}
+      {info && !editing && <button className={styles.personalInfoEdit} type="button" aria-label="내 개인 정보 수정" onClick={() => { setNickname(info.nickname ?? ''); setBirth(info.birth ?? ''); setBirthCalendar(info.birthCalendar ?? 'solar'); setBirthLeapMonth(info.birthLeapMonth ?? false); setError(''); setMessage(''); setEditing(true) }}>수정</button>}
     </div>
     <p className={common.note}>등록된 이름과 생년월일, 계정 정보를 확인할 수 있어요.</p>
     {!isMockApi && query.isPending && <p role="status">등록 정보를 불러오는 중이에요.</p>}
@@ -71,14 +76,15 @@ export function ProfilePersonalInfo({ onNicknameSaved }: { onNicknameSaved?: (na
     {info && <dl>
       <dt><label htmlFor="personal-nickname">이름(닉네임)</label></dt>
       <dd>{editing ? <input id="personal-nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} disabled={pending} autoFocus /> : info.nickname || '미등록'}</dd>
+      <dt>양력·음력</dt><dd>{editing ? <><select className={common.input} aria-label="생년월일 양력·음력" value={birthCalendar} disabled={pending} onChange={(e) => { setBirthCalendar(e.target.value as CalendarType); setBirthLeapMonth(false) }}><option value="solar">양력</option><option value="lunar">음력</option></select>{birthCalendar === 'lunar' && <label><input type="checkbox" checked={birthLeapMonth} disabled={pending} onChange={(e) => setBirthLeapMonth(e.target.checked)} />윤달</label>}</> : info.birthCalendar === 'lunar' ? '음력' + (info.birthLeapMonth ? ' (윤달)' : '') : '양력'}</dd>
       <dt><label htmlFor="personal-birth">생년월일</label></dt>
-      <dd>{editing ? <input id="personal-birth" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} min="0001-01-01" max={today} disabled={pending} /> : info.birth || '미등록'}</dd>
+      <dd>{editing ? <input id="personal-birth" type={birthCalendar === 'lunar' ? 'text' : 'date'} placeholder="YYYY-MM-DD" value={birth} onChange={(e) => setBirth(e.target.value)} min="0001-01-01" max={birthCalendar === 'solar' ? today : undefined} disabled={pending} /> : info.birth || '미등록'}</dd>
       <dt>나이</dt><dd>{age === null ? '생년월일 미등록 또는 확인 필요' : `만 ${age}세`}</dd>
       <dt>이메일</dt><dd>{info.email || '미등록'}</dd>
       <dt>아이디</dt><dd>{info.username || '소셜 로그인 계정'}</dd>
     </dl>}
     {editing && <div>
-      <p className={common.note}>생년월일을 비우면 미등록으로 저장돼요. 가입 이메일과 아이디는 변경할 수 없어요.</p>
+      <p className={common.note}>음력은 1900-01-01 ~ 2050-11-18의 실제 날짜를 입력해 주세요. 나이는 출생 당시 양력 날짜로 계산해요. 생년월일을 비우면 미등록으로 저장돼요. 가입 이메일과 아이디는 변경할 수 없어요.</p>
       <div className={styles.personalInfoActions}>
         <button className={styles.personalInfoSave} type="button" onClick={save} disabled={pending} aria-busy={pending}>저장</button>
         <button className={styles.personalInfoCancel} type="button" onClick={() => { setEditing(false); setError('') }} disabled={pending}>취소</button>

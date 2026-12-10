@@ -164,17 +164,17 @@ public class LifeNotificationService {
         var end = today.plusDays(AHEAD_DAYS);
         var out = new ArrayList<Want>();
         jdbc.query("""
-            SELECT id, title, event_date, event_time, is_done, is_anniversary, repeat_yearly FROM events
+            SELECT id, title, event_date, event_time, is_done, is_anniversary, repeat_yearly, calendar_type, original_date, leap_month, calendar_fallback FROM events
             WHERE user_id = ? AND ((event_date BETWEEN ? AND ?) OR (is_anniversary = TRUE AND repeat_yearly = TRUE))
             """, rs -> {
             var date = rs.getDate("event_date").toLocalDate();
             boolean anniv = rs.getBoolean("is_anniversary"), yearly = rs.getBoolean("repeat_yearly");
             if (!anniv && rs.getBoolean("is_done")) return;
             Time time = rs.getTime("event_time");
-            var dates = yearly ? List.of(yearDate(date, today.getYear()), yearDate(date, today.getYear() + 1)) : List.of(date);
+            var dates = yearly ? com.zip.backend.common.BirthCalendar.occurrences(date, today.getYear(), today.getYear() + 1, rs.getString("calendar_type"), rs.getString("original_date"), rs.getBoolean("leap_month"), rs.getString("calendar_fallback")) : List.of(date);
             for (var on : dates) {
                 if (on.isBefore(today) || on.isAfter(end) || on.isBefore(date)) continue;
-                var when = anniv ? "기념일" : time == null ? "종일" : time.toLocalTime().toString().substring(0, 5);
+                var when = anniv ? ("lunar".equals(rs.getString("calendar_type")) ? "음력 기념일" : "기념일") : time == null ? "종일" : time.toLocalTime().toString().substring(0, 5);
                 out.add(new Want(EVENT, rs.getLong("id"), "calendar:" + on, rs.getString("title"), DAY.format(on) + " · " + when, notifyAt(on.minusDays(AHEAD_DAYS), now)));
             }
         }, userId, java.sql.Date.valueOf(today), java.sql.Date.valueOf(end));
@@ -185,11 +185,6 @@ public class LifeNotificationService {
     private static Instant notifyAt(LocalDate day, Instant now) {
         var at = day.atTime(NOTIFY_AT).atZone(ZONE).toInstant();
         return at.isBefore(now) ? now : at;
-    }
-
-    /** 2월 29일 기념일은 평년엔 2월 28일 (화면과 같음) */
-    private static LocalDate yearDate(LocalDate base, int year) {
-        return base.getMonthValue() == 2 && base.getDayOfMonth() == 29 && !java.time.Year.isLeap(year) ? LocalDate.of(year, 2, 28) : base.withYear(year);
     }
 
     /** "calendar:2026-11-24" → 2026-11-24 */

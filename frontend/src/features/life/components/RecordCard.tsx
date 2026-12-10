@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, Card } from '@/components/ui'
+import { CalendarDateInput } from '@/components/CalendarDateInput'
+import { birthToSolar, calendarLabel, type CalendarDate, type CalendarType, type CalendarFallback } from '@/lib/birthCalendar'
+import { useAuthStore } from '@/features/auth'
 import { cx } from '@/lib/cx'
 import common from '@/styles/common.module.css'
 import { UNCATEGORIZED, catColor } from '../data/presets'
@@ -25,13 +28,14 @@ type Props = {
   date: string
   onAdd: (title: string, date: string, time: string, category: string) => void
   /** 기념일 저장 (이름 · 날짜 · 매년 반복) */
-  onAddAnniv: (name: string, date: string, yearly: boolean) => void
+  onAddAnniv: (name: string, date: string, yearly: boolean, metadata?: CalendarDate & { birthday?: boolean }) => void
 }
 
-type Tab = 'quick' | 'custom' | 'anniv'
+type Tab = 'quick' | 'custom'
+type EntryKind = 'event' | 'birthday' | 'anniversary'
 
 /** 일정 기록하기
- * - 탭 세 개: 빠른 추가 | 직접 입력 | 기념일 (글자 탭)
+ * - 빠른 추가 | 직접 입력 (일반 일정 · 생일 · 기타 기념일)
  * - 빠른 추가: 단계 표시 → 카테고리 탭(색 = 달력 막대 색, 끝에 ⚙ 편집) → 그 카테고리 항목 타일 → 선택 카드(시간 · 오늘 · 이번 주)
  * - ⚙ 편집: 카테고리 추가 · 이름 변경 · 삭제(그 카테고리의 항목과 일정은 미분류로)
  * - 직접 입력: 일정을 넣으면 고른 카테고리 아래 항목 타일로도 저장. 직접 만든 항목은 수정 · 삭제 */
@@ -42,17 +46,20 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
   const [params, setParams] = useSearchParams()
   const { hash } = useLocation()
   const requestedTab = params.get('tab')
-  const tab: Tab = requestedTab === 'custom' || requestedTab === 'anniv' ? requestedTab : 'quick'
+  const tab: Tab = requestedTab === 'custom' || requestedTab === 'anniv' ? 'custom' : 'quick'
+  const requestedKind = params.get('kind')
+  const entryKind: EntryKind = requestedTab === 'anniv' ? 'anniversary' : requestedKind === 'birthday' || requestedKind === 'anniversary' ? requestedKind : 'event'
   const cardRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (tab === 'anniv' && hash === '#calendar-record') cardRef.current?.scrollIntoView({ block: 'start' })
+    if (tab === 'custom' && hash === '#calendar-record') cardRef.current?.scrollIntoView({ block: 'start' })
   }, [tab, hash])
   const [catName, setCatName] = useState(categories[0]?.name ?? UNCATEGORIZED)
   const [managing, setManaging] = useState(false)
   const [form, setForm] = useState({ title: '', date, time: '', category: UNCATEGORIZED })
   const [editingId, setEditingId] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
-  const [anniv, setAnniv] = useState({ name: '', date, yearly: true })
+  const user = useAuthStore((state) => state.user)
+  const [anniv, setAnniv] = useState({ name: '', date, yearly: true, calendarType: 'solar' as CalendarType, leapMonth: false, calendarFallback: 'lastDay' as CalendarFallback })
   const [annivMsg, setAnnivMsg] = useState('')
 
   // 달력에서 다른 날을 고르면 직접 입력 날짜도 따라감 (렌더 중에 이전 값과 비교 — effect 안에서 setState 하지 않으려고)
@@ -60,7 +67,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
   if (lastDate !== date) {
     setLastDate(date)
     setForm((f) => ({ ...f, date }))
-    setAnniv((a) => ({ ...a, date }))
+    setAnniv((a) => ({ ...a, date, calendarType: 'solar', leapMonth: false }))
   }
 
   const names = categories.map((c) => c.name)
@@ -74,17 +81,29 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
   const switchTab = (t: Tab) => {
     setParams((previous) => {
       const next = new URLSearchParams(previous)
-      if (t === 'quick') next.delete('tab')
-      else next.set('tab', t)
+      if (t === 'quick') { next.delete('tab'); next.delete('kind') }
+      else { next.set('tab', t); if (requestedTab === 'anniv') next.set('kind', 'anniversary') }
       return next
     }, { replace: true })
     if (t !== 'quick') onChoose(null)
+  }
+  const switchKind = (kind: EntryKind) => {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous)
+      next.set('tab', 'custom')
+      if (kind === 'event') next.delete('kind')
+      else next.set('kind', kind)
+      return next
+    }, { replace: true })
+    setAnnivMsg('')
+    if (kind !== 'birthday') setAnniv((a) => ({ ...a, date: birthToSolar(a.date, a.calendarType, a.leapMonth) ?? date, calendarType: 'solar', leapMonth: false, calendarFallback: 'lastDay' }))
   }
   const startEdit = (p: CustomPreset) => {
     setEditingId(p.id)
     setForm((f) => ({ ...f, title: p.title, category: categoryOk(p.category) ? p.category : UNCATEGORIZED }))
     setMsg('항목 이름 · 카테고리를 바꾼 뒤 "항목 수정"을 눌러 주세요.')
-    switchTab('custom')
+    setParams((previous) => { const next = new URLSearchParams(previous); next.set('tab', 'custom'); next.delete('kind'); return next }, { replace: true })
+    onChoose(null)
   }
   const stopEdit = () => {
     setEditingId(null)
@@ -95,9 +114,11 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
     e.preventDefault()
     const name = anniv.name.trim()
     if (!name || !anniv.date) return
-    onAddAnniv(name, anniv.date, anniv.yearly)
+    const solar = birthToSolar(anniv.date, anniv.calendarType, anniv.leapMonth)
+    if (!solar || solar < '1900-01-01' || solar > '2200-12-31') return setAnnivMsg('날짜와 양력·음력, 윤달 여부를 확인해 주세요.')
+    onAddAnniv(name, solar, anniv.yearly, { birthday: entryKind === 'birthday', calendarType: anniv.calendarType, originalDate: anniv.calendarType === 'lunar' ? anniv.date : undefined, leapMonth: anniv.leapMonth, calendarFallback: anniv.calendarFallback })
     setAnniv((a) => ({ ...a, name: '' }))
-    setAnnivMsg(`🎉 "${name}" 기념일을 ${Number(anniv.date.slice(5, 7))}월 ${Number(anniv.date.slice(8))}일에 넣었어요.${anniv.yearly ? ' 매년 달력에 보여요.' : ''}`)
+    setAnnivMsg(`🎉 "${name}" 기념일을 ${calendarLabel(anniv)} ${Number(anniv.date.slice(5, 7))}월 ${Number(anniv.date.slice(8))}일에 넣었어요.${anniv.yearly ? ' 매년 달력에 보여요.' : ''}`)
   }
 
   const submit = (e: FormEvent) => {
@@ -133,9 +154,6 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
           </button>
           <button type="button" role="tab" className={cx(cal.recTab, tab === 'custom' && cal.on)} aria-selected={tab === 'custom'} onClick={() => switchTab('custom')}>
             직접 입력
-          </button>
-          <button type="button" role="tab" className={cx(cal.recTab, tab === 'anniv' && cal.on)} aria-selected={tab === 'anniv'} onClick={() => switchTab('anniv')}>
-            기념일
           </button>
         </div>
       </div>
@@ -251,32 +269,34 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
             </div>
           )}
         </div>
-      ) : tab === 'anniv' ? (
+      ) : (
         <div role="tabpanel">
+          {!editingId && <label className={common.form}>일정 종류
+            <select aria-label="일정 종류" value={entryKind} onChange={(e) => switchKind(e.target.value as EntryKind)}>
+              <option value="event">일반 일정</option><option value="birthday">생일</option><option value="anniversary">기타 기념일</option>
+            </select>
+          </label>}
+          {!editingId && entryKind !== 'event' ? <>
           {/* 기념일: 이름 + 날짜 + 매년 반복. 홈 화면에는 가장 가까운 기념일이 보임 */}
           <form className={cx(common.form, cal.recForm)} onSubmit={submitAnniv}>
             <label>
-              기념일 이름
+              {entryKind === 'birthday' ? '생일 이름' : '기념일 이름'}
               <input value={anniv.name} onChange={(e) => setAnniv({ ...anniv, name: e.target.value })} maxLength={40} placeholder="예) 엄마 생신, 입주 1주년, 친구 결혼식" required autoFocus />
             </label>
-            <label>
-              날짜
-              <input type="date" value={anniv.date} onChange={(e) => setAnniv({ ...anniv, date: e.target.value })} required />
-            </label>
+            {entryKind === 'birthday' ? <CalendarDateInput label="생년월일" value={anniv} onChange={(value) => setAnniv({ ...anniv, ...value })} required fallback /> : <label>날짜<input type="date" value={anniv.date} onChange={(e) => setAnniv({ ...anniv, date: e.target.value })} required /></label>}
+            {entryKind === 'birthday' && user?.birth && <Button variant="line" onClick={() => setAnniv({ ...anniv, name: `${user.nickname} 생일`, date: user.birth!, calendarType: user.birthCalendar ?? 'solar', leapMonth: !!user.birthLeapMonth })}>내 생년월일 사용</Button>}
             <label className={cal.yearlyCheck}>
               <input type="checkbox" checked={anniv.yearly} onChange={(e) => setAnniv({ ...anniv, yearly: e.target.checked })} />
               매년 반복 (생일 · 기념일처럼 해마다 같은 날)
             </label>
             <Button type="submit" block>
-              기념일 추가
+              {entryKind === 'birthday' ? '생일 추가' : '기념일 추가'}
             </Button>
             <p className={cal.recTip} role="status" aria-live="polite">
               {annivMsg || '기념일은 달력과 일정 목록에 🎉 로 보이고, 홈 화면에는 다가오는 기념일이 D-day로 나와요.'}
             </p>
           </form>
-        </div>
-      ) : (
-        <div role="tabpanel">
+          </> : <>
           {/* 직접 입력: 일정을 넣으면 고른 카테고리 아래 항목 타일로도 저장 */}
           <form className={cx(common.form, cal.recForm)} onSubmit={submit}>
             <label>
@@ -327,6 +347,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
               )}
             </p>
           </form>
+          </>}
         </div>
       )}
     </Card>

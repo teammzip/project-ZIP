@@ -15,7 +15,7 @@ import type { CalEvent, CustomPreset, EventCategory } from './types'
  * 일정은 카테고리를 이름으로 보내서, 카테고리 저장이 끝난 뒤에 보내요(없는 이름이라고 거절되지 않게).
  * - 서버와 맞춘 적 없는 브라우저의 직접 만든 카테고리 · 항목 버튼 · 일정은 처음 한 번 서버로 옮겨요. */
 
-type ServerEvent = { id: string; date: string; time: string; title: string; category: string | null; done: boolean; anniv: boolean; yearly: boolean }
+type ServerEvent = import('@/lib/birthCalendar').CalendarDate & { id: string; date: string; time: string; title: string; category: string | null; done: boolean; anniv: boolean; yearly: boolean; birthday?: boolean }
 type ServerCategory = { id: string; name: string; ico: string; system: boolean; items: string[] }
 type ServerPreset = { id: string; title: string; category: string }
 
@@ -27,7 +27,9 @@ const toEvent = (e: ServerEvent): CalEvent => ({
   done: e.done,
   ...(e.category ? { category: e.category } : {}),
   ...(e.anniv ? { anniv: true } : {}),
+  ...(e.birthday ? { birthday: true } : {}),
   ...(e.yearly ? { yearly: true } : {}),
+  ...(e.calendarType === 'lunar' ? { calendarType: e.calendarType, originalDate: e.originalDate, leapMonth: !!e.leapMonth, calendarFallback: e.calendarFallback ?? 'lastDay' } : {}),
 })
 
 const fields = (e: CalEvent) => ({
@@ -36,8 +38,10 @@ const fields = (e: CalEvent) => ({
   title: e.title,
   category: e.category ?? '',
   anniv: !!e.anniv,
+  birthday: !!e.birthday,
   yearly: !!e.yearly,
   done: !!e.done,
+  ...(e.calendarType === 'lunar' ? { calendarType: e.calendarType, originalDate: e.originalDate, leapMonth: !!e.leapMonth, calendarFallback: e.calendarFallback ?? 'lastDay' } : { calendarType: 'solar', leapMonth: false }),
 })
 
 /** 이 기기 기록 초기화처럼 서버에 보내면 안 되는 변경: 보내지 않고, 끝나면 서버 값을 다시 받음 */

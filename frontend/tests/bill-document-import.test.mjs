@@ -34,7 +34,6 @@ function setup(client, registerBillPhoto) {
     if (name === '@/lib/apiClient') return { getErrorMessage: (error) => error.message }
     if (name === '@/components/ui') return { Button: 'button' }
     if (name === './DocumentPhotoInput') return { DocumentPhotoInput: 'photo-input' }
-    if (name === './BillReportPrompt') return { BillReportPrompt: 'bill-report-prompt' }
     if (name === './api') return {
       BILL_NAMES: { WATER: '수도요금' },
       readBillPhoto: async (photo) => {
@@ -68,16 +67,14 @@ function setup(client, registerBillPhoto) {
   return { auth, find, photo, reads, registrations, saved, submit }
 }
 
-test('가계부 고지서 재시도 후 저장 월의 고정 지출과 신고서 목록만 다시 읽는다', async (t) => {
+test('가계부 고지서 재시도 후 저장 월의 고정 지출 목록만 다시 읽는다', async (t) => {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity } } })
   const fixed = (period, zone = 'Asia/Seoul', user = owner, key = session) =>
     queries.monthlyBillsOptions(user, key, zone, period, true).queryKey
-  const reports = (period, zone = 'Asia/Seoul', user = owner, key = session) =>
-    [...queries.reportBillOptionsKey(user, key), zone, period]
-  const affected = [fixed(savedMonth), reports(savedMonth, 'America/New_York')]
-  const inactive = [fixed(savedMonth, 'UTC'), reports(savedMonth, 'UTC')]
-  const unaffected = [fixed(month), reports(month), fixed(savedMonth, 'Asia/Seoul', 'u2'),
-    reports(savedMonth, 'Asia/Seoul', owner, 's2'), queries.reportBillMemoKey(session, savedMonth, '42')]
+  const affected = [fixed(savedMonth), fixed(savedMonth, 'America/New_York')]
+  const inactive = [fixed(savedMonth, 'UTC')]
+  const unaffected = [fixed(month), fixed(savedMonth, 'Asia/Seoul', 'u2'),
+    fixed(savedMonth, 'Asia/Seoul', owner, 's2'), queries.reportBillMemoKey(session, savedMonth, '42')]
   const requests = [], subscriptions = []
   t.after(() => { subscriptions.forEach((unsubscribe) => unsubscribe()); client.clear() })
   for (const key of [...affected, ...inactive, ...unaffected]) client.setQueryData(key, 'cached')

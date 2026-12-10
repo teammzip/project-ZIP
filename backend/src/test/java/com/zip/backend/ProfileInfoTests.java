@@ -22,6 +22,27 @@ class ProfileInfoTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired AuthService auth;
 
+    @Test void lunarBirthKeepsOriginalButDatabaseDateAndAgeBasisAreSolar() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "lunar-birth", null, "음력회원").accessToken();
+        save(token, """
+            {"nickname":"음력회원","birth":"2000-02-30","birthCalendar":"lunar","birthLeapMonth":false}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.birth").value("2000-02-30"))
+            .andExpect(jsonPath("$.birthCalendar").value("lunar"));
+        org.junit.jupiter.api.Assertions.assertEquals(java.sql.Date.valueOf("2000-04-04"),
+            jdbc.queryForObject("SELECT birth_date FROM user_personal_info", java.sql.Date.class));
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+            .andExpect(jsonPath("$.birth").value("2000-02-30")).andExpect(jsonPath("$.birthCalendar").value("lunar"));
+        save(token, """
+            {"nickname":"음력회원","birth":"2026-12-01","birthCalendar":"lunar","birthLeapMonth":false}
+            """).andExpect(status().isBadRequest());
+        save(token, """
+            {"nickname":"음력회원","birth":"2000-01-01","birthCalendar":"lunar","birthLeapMonth":true}
+            """).andExpect(status().isBadRequest());
+        save(token, "{\"nickname\":\"음력회원\",\"birth\":\"2000-01-01\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.birthCalendar").doesNotExist());
+        org.junit.jupiter.api.Assertions.assertNull(jdbc.queryForObject("SELECT birth_original FROM user_personal_info", String.class));
+    }
+
     @Test void readsOnlyCurrentUsersDatabaseInfo() throws Exception {
         String first = auth.socialLogin("GOOGLE", "profile-a", "first@example.com", "회원하나").accessToken();
         String second = auth.socialLogin("GOOGLE", "profile-b", "second@example.com", "회원둘").accessToken();

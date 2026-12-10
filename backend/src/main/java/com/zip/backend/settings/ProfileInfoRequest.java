@@ -9,21 +9,25 @@ import java.util.Set;
 import com.zip.backend.auth.Nicknames;
 
 public final class ProfileInfoRequest {
-    private static final Set<String> FIELDS = Set.of("nickname", "birth");
+    private static final Set<String> FIELDS = Set.of("nickname", "birth", "birthCalendar", "birthLeapMonth");
 
     private final boolean hasExactFields;
     private final Object nickname;
     private final Object birth;
+    private final Object calendar;
+    private final Object leap;
 
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public ProfileInfoRequest(Map<String, Object> body) {
         // Preserve both JSON types and field presence for validation.
-        hasExactFields = body.keySet().equals(FIELDS);
+        hasExactFields = FIELDS.containsAll(body.keySet()) && body.containsKey("nickname") && body.containsKey("birth");
         nickname = body.get("nickname");
         birth = body.get("birth");
+        calendar = body.getOrDefault("birthCalendar", "solar");
+        leap = body.getOrDefault("birthLeapMonth", false);
     }
 
-    record Update(String nickname, LocalDate birthDate) {}
+    record Update(String nickname, LocalDate birthDate, String original, String calendar, boolean leap) {}
 
     Update validated(Clock clock) {
         if (!hasExactFields) throw new ApiException(400, "이름과 생년월일만 수정할 수 있어요.");
@@ -31,6 +35,7 @@ public final class ProfileInfoRequest {
             throw new ApiException(400, "이름과 생년월일을 확인해 주세요.");
         }
         String name = Nicknames.require(rawName);
-        return new Update(name, ProfileBirth.parse(rawBirth, clock));
+        if (!(calendar instanceof String type) || !(leap instanceof Boolean isLeap)) throw new ApiException(400, "양력·음력과 윤달 여부를 확인해 주세요.");
+        return new Update(name, ProfileBirth.parse(rawBirth, type, isLeap, clock), rawBirth, type, isLeap);
     }
 }

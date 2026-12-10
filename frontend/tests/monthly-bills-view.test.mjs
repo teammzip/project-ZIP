@@ -30,15 +30,18 @@ function setup() {
   const exports = {}
   const card = ({ title, actions, children }) => React.createElement('section', null, React.createElement('h2', null, title), actions, children)
   const real = {
+    '../billNavigation': '../src/features/life/billNavigation.ts',
     '../breakdown': '../src/features/life/breakdown.ts',
     './CategoryBreakdown': '../src/features/life/components/CategoryBreakdown.tsx',
     './LedgerLayout': '../src/features/life/components/LedgerLayout.tsx',
   }
   const load = (name) => {
-    if (name === 'react') return { useState: (initial) => initial === false ? [menuOpen, (value) => { menuOpen = value }] : [typeof initial === 'function' ? initial() : initial, () => {}] }
+    if (name === 'react') return { useEffect() {}, useState: (initial) => initial === false ? [menuOpen, (value) => { menuOpen = value }] : [typeof initial === 'function' ? initial() : initial, () => {}] }
+    if (name === 'react-router-dom') return { useLocation: () => ({ hash: '', search: '' }) }
     if (name === '@tanstack/react-query') return { useQuery: (options) => { queryOptions = options; return { ...result, refetch: () => {} } } }
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector(auth) }
     if (name === '@/features/documents/BillDocumentImport') return { BillDocumentImport: ({ canImport, onRegistered }) => canImport ? React.createElement('button', { onClick: () => onRegistered('2026-03') }, '고지서 가져오기') : null }
+    if (name === '@/features/documents/ReportDocumentImport') return { BillReportEditor: () => null }
     if (name === '@/features/loan') return { LoanInterestCard: () => React.createElement('p', null, '전세 대출 이자 설정') }
     if (name === '../ledgerMonth') return { useLedgerMonth: () => ({ ...clock, choose: (month) => clock.chosen.push(month) }) }
     if (name === '../ledgerSummary') return summary

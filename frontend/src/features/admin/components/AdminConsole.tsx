@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Button, Modal } from '@/components/ui'
-import { isPending, plainBody, reasonLabel, type Post, type Report, useAdminCommunity } from '@/features/community'
+import { isPending, plainBody, reasonLabel, reportTargetKey, type AdminPostFilters, type AdminPostRow, type Report, useAdminCommunity, useAdminPostDetail, useAdminPosts } from '@/features/community'
 import { AdminNotices } from '@/features/notice'
 import { AdminInquiries } from '@/features/support'
 import { banLabel, fmtAt, isActive, useAdminModeration, type AdminMemberFilters, type BanRecord } from '@/features/moderation'
 import { isMockApi } from '@/lib/apiMode'
+import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
 import { relTime } from '@/lib/date'
 import { AdminReports } from './AdminReports'
@@ -37,6 +38,7 @@ const PROVIDER_LABEL: Record<string, string> = { KAKAO: '카카오 로그인', G
 
 type Member = { id?: string; nick: string; uid: string; provider?: string; posts: number; cmts: number; count: number; warns: number; rec: BanRecord | null; active: boolean; joined?: string }
 const DEFAULT_FILTERS: AdminMemberFilters = { q: '', status: '', minBans: '', minWarns: '', sort: 'activity' }
+const DEFAULT_POST_FILTERS: AdminPostFilters = { category: '', regionId: '', q: '', reportedOnly: false, page: 0 }
 const MAX_PAGE = 10_000
 const minimumInput = (value: string) => value === '' ? '' : String(Math.min(1000, Math.max(0, Math.trunc(Number(value)))))
 
@@ -58,6 +60,18 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [dialog, setDialog] = useState<DialogState | null>(null)
+  const [postFilters, setPostFilters] = useState(DEFAULT_POST_FILTERS)
+  const [postSearch, setPostSearch] = useState('')
+  const [openPost, setOpenPost] = useState<string | null>(null)
+  const postKeyword = postFilters.q.trim()
+  const postSearchPending = !isMockApi && postKeyword !== postSearch
+  useEffect(() => {
+    if (!postSearchPending) return
+    const timer = window.setTimeout(() => setPostSearch(postKeyword), 300)
+    return () => window.clearTimeout(timer)
+  }, [postKeyword, postSearchPending])
+  const postList = useAdminPosts({ ...postFilters, q: postSearch }, tab === 'posts' && !postSearchPending)
+  const postDetail = useAdminPostDetail(tab === 'posts' ? openPost : null)
   const keyword = filters.q.trim()
   const searchPending = !isMockApi && keyword !== search
   useEffect(() => {
@@ -65,19 +79,18 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
     const timer = window.setTimeout(() => setSearch(keyword), 300)
     return () => window.clearTimeout(timer)
   }, [keyword, searchPending])
-  const authorNames = tab === 'posts' || tab === 'reports'
-    ? posts.flatMap((post) => [post.author, ...post.comments.map((comment) => comment.author)])
-    : []
-  if (tab === 'reports') authorNames.push(...reports.map((report) => report.targetAuthor))
+  const authorNames = tab === 'posts'
+    ? [...postList.rows.map((post) => post.author), ...(postDetail.data?.comments.map((comment) => comment.author) ?? [])]
+    : tab === 'reports' ? reports.map((report) => report.targetAuthor) : []
   const moderation = useAdminModeration({ ...filters, q: search }, page, tab === 'members' && !searchPending, authorNames)
   const { records, ban, warn, unban, server } = moderation
   // 처리 대기 신고 = 신고가 들어온 대상(글 · 댓글) 중 아직 처리 안 한 것
-  const pendingTargets = new Set(reports.filter(isPending).map((r) => (r.targetType === 'POST' ? `P${r.postId}` : `C${r.postId}|${r.targetAuthor}|${r.targetText}`))).size
+  const pendingTargets = new Set(reports.filter(isPending).map(reportTargetKey)).size
   /** 글 · 댓글을 지우면 거기 들어온 신고도 '삭제함'으로 처리 */
-  const deletePost = (id: number, reason?: string) => void admin.removePost(id, reason).then(moderation.refresh)
-  const deleteComment = (id: number, index: number, reason?: string) => void admin.removeComment(id, index, reason).then(moderation.refresh)
+  const deletePost = (id: string, reason?: string) => admin.removePost(id, reason).then(moderation.refresh)
+  const deleteComment = (id: string, index: number, commentId?: string, reason?: string) => admin.removeComment(id, index, commentId, reason).then(moderation.refresh)
   /** staff = 운영자 댓글 (경고 고르기 없이 삭제만) */
-  const confirmDelete = (title: string, msg: string, author: string, doDelete: (reason?: string) => void, staff?: boolean, ownerId?: string) =>
+  const confirmDelete = (title: string, msg: string, author: string, doDelete: (reason?: string) => Promise<unknown>, staff?: boolean, ownerId?: string) =>
     setDialog({
       title,
       msg,
@@ -85,8 +98,8 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
       deleteFor: { author, banned: isActive(records[author]), staff },
       initial: 'none',
       onOk: (a, reason, deleteReason) => {
-        doDelete(deleteReason || undefined)
-        act(author, a, reason, ownerId)
+        void doDelete(deleteReason || undefined).then(() => act(author, a, reason, ownerId))
+          .catch((error) => window.alert(getErrorMessage(error)))
       },
     })
 
@@ -134,7 +147,7 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
         <h1>ZIP 관리자</h1>
         <nav className={styles.tabs} aria-label="관리 메뉴">
           {(['members', 'reports', 'reviews', 'posts', 'inquiries', 'notices'] as const).map((t) => (
-            <button key={t} type="button" className={cx(tab === t && styles.on)} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            <button key={t} type="button" className={cx(tab === t && styles.on)} aria-pressed={tab === t} onClick={() => { setTab(t); if (t !== 'posts') setOpenPost(null) }}>
               {t === 'members' ? '회원 관리' : t === 'reports' ? '신고 관리' : t === 'reviews' ? '리뷰 신고' : t === 'posts' ? '게시글 관리' : t === 'inquiries' ? '문의 관리' : '공지 관리'}
               {t === 'reports' && pendingTargets > 0 && <span className={styles.tabBadge}>{pendingTargets}</span>}
             </button>
@@ -156,10 +169,10 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
         ))}
       </section>
 
-      {/* 서버 모드: 게시글 · 신고를 불러오는 중이거나 실패 */}
+      {/* 서버 모드: 공용 관리자 데이터 조회 상태 */}
       {(admin.loading || admin.error || moderation.error) && (
         <p className={cx(styles.hint, (admin.error || moderation.error) && styles.hot)} role={admin.error || moderation.error ? 'alert' : 'status'}>
-          {admin.error || moderation.error ? '관리자 데이터를 불러오지 못했어요. 관리자 계정인지 확인하고 새로고침해 주세요.' : '게시글 · 신고를 불러오고 있어요…'}
+          {admin.error || moderation.error ? '관리자 데이터를 불러오지 못했어요. 관리자 계정인지 확인하고 새로고침해 주세요.' : '신고를 불러오고 있어요…'}
         </p>
       )}
 
@@ -171,7 +184,9 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
           openDialog={setDialog} act={act} unban={unban} loadHistory={moderation.loadHistory}
         />
       ) : tab === 'reports' ? (
-        <AdminReports posts={posts} reports={reports} resolve={(match, status) => void admin.resolve(match, status)} records={records} onDelete={confirmDelete} removePost={deletePost} removeComment={deleteComment} />
+        <AdminReports posts={posts} reports={reports} loadPost={admin.loadPost}
+          resolve={(match, status) => void admin.resolve(match, status).catch((error) => window.alert(getErrorMessage(error)))}
+          records={records} onDelete={confirmDelete} removePost={deletePost} removeComment={deleteComment} />
       ) : tab === 'reviews' ? (
         <AdminReviewReports />
       ) : tab === 'inquiries' ? (
@@ -180,12 +195,19 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
         <main className={styles.pane}><AdminNotices /></main>
       ) : (
         <Posts
+          filters={postFilters}
+          changeFilters={(next) => { setPostFilters((current) => ({ ...current, page: 0, ...next })); setOpenPost(null) }}
           posts={posts}
+          server={isMockApi ? null : postList}
+          searching={postSearchPending}
+          openId={openPost}
+          onToggle={(id) => setOpenPost(openPost === id ? null : id)}
+          detail={postDetail}
           isBanned={(nick) => isActive(records[nick])}
           onDelete={confirmDelete}
           removePost={deletePost}
           removeComment={deleteComment}
-          onAddComment={(id, text) => void admin.addStaffComment(id, text)}
+          onAddComment={async (id, body) => { await admin.addStaffComment(id, body); await moderation.refresh() }}
           reports={reports}
         />
       )}
@@ -445,49 +467,64 @@ function MemberRow({ m, checked, onCheck, histOpen, onHist, onWarn, onBan }: Row
 }
 
 type PostsProps = {
-  posts: Post[]
+  posts: ReturnType<typeof useAdminCommunity>['posts']
+  filters: AdminPostFilters
+  changeFilters: (next: Partial<AdminPostFilters>) => void
+  server: ReturnType<typeof useAdminPosts> | null
+  searching: boolean
+  openId: string | null
+  onToggle: (id: string) => void
+  detail: ReturnType<typeof useAdminPostDetail>
   reports: Report[]
   isBanned: (nick: string) => boolean
-  onDelete: (title: string, msg: string, author: string, doDelete: (reason?: string) => void, staff?: boolean, ownerId?: string) => void
+  onDelete: (title: string, msg: string, author: string, doDelete: (reason?: string) => Promise<unknown>, staff?: boolean, ownerId?: string) => void
   /** 운영자로 댓글 쓰기 */
-  onAddComment: (id: number, text: string) => void
-  removePost: (id: number, reason?: string) => void
-  removeComment: (id: number, index: number, reason?: string) => void
+  onAddComment: (id: string, text: string) => Promise<void>
+  removePost: (id: string, reason?: string) => Promise<unknown>
+  removeComment: (id: string, index: number, commentId?: string, reason?: string) => Promise<unknown>
 }
 
-function Posts({ posts, reports, isBanned, onDelete, removePost, removeComment, onAddComment }: PostsProps) {
-  const [q, setQ] = useState('')
-  const [cat, setCat] = useState('')
-  const [region, setRegion] = useState('')
-  const [openId, setOpenId] = useState<number | null>(null)
-  const [reportedOnly, setReportedOnly] = useState(false)
-  const reportsOf = (id: number) => reports.filter((r) => r.postId === id)
-  const cats = [...new Set(posts.map((p) => p.cat))]
-  const regions = [...new Set(posts.map((p) => p.region).filter(Boolean))]
-  const list = posts
-    .filter((p) => (!reportedOnly || reportsOf(p.id).length > 0) && (!cat || p.cat === cat) && (!region || p.region === region) && (!q || `${p.title} ${p.body} ${p.author}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => (reportedOnly ? reportsOf(b.id).length - reportsOf(a.id).length : 0) || b.ts - a.ts)
+function Posts({ posts, filters, changeFilters, server, searching, openId, onToggle, detail, reports, isBanned, onDelete, removePost, removeComment, onAddComment }: PostsProps) {
+  const { q, category, regionId, reportedOnly, page } = filters
+  const reportsByPost = new Map<string, Report[]>()
+  for (const report of reports) {
+    if (report.postId === null) continue
+    const id = String(report.postId)
+    const group = reportsByPost.get(id)
+    if (group) group.push(report)
+    else reportsByPost.set(id, [report])
+  }
+  const cats = server?.categories ?? [...new Set(posts.map((p) => p.cat))]
+  const regions = server?.regionOptions ?? [...new Set(posts.map((p) => p.region).filter(Boolean))].map((name) => ({ id: name, name }))
+  const loading = !!server && (searching || server.loading)
+  const error = !!server && !searching && server.error
+  const list: AdminPostRow[] = server ? (loading || error ? [] : server.rows) : posts
+    .filter((p) => (!category || p.cat === category) && (!regionId || p.region === regionId) && (!q || `${p.title} ${p.body} ${p.author}`.toLowerCase().includes(q.toLowerCase())))
+    .map((p) => ({ ...p, id: String(p.id), commentCount: p.comments.length, reportCount: reportsByPost.get(String(p.id))?.length ?? 0 }))
+    .filter((p) => !reportedOnly || p.reportCount > 0)
+    .sort((a, b) => (reportedOnly ? b.reportCount - a.reportCount : 0) || b.ts - a.ts)
 
   return (
     <main className={styles.pane}>
       <div className={styles.tools}>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="제목 · 내용 · 작성자 검색" aria-label="게시글 검색" />
-        <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="분류">
+        <input type="search" value={q} onChange={(e) => changeFilters({ q: e.target.value })} maxLength={40} placeholder="제목 · 내용 · 작성자 검색" aria-label="게시글 검색" />
+        <select value={category} onChange={(e) => changeFilters({ category: e.target.value })} aria-label="분류">
           <option value="">분류 전체</option>
           {cats.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
-        <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="동네">
+        <select value={regionId} onChange={(e) => changeFilters({ regionId: e.target.value })} aria-label="동네">
           <option value="">동네 전체</option>
           {regions.map((r) => (
-            <option key={r}>{r}</option>
+            <option key={r.id} value={r.id}>{r.name}</option>
           ))}
         </select>
         <label className={styles.check}>
-          <input type="checkbox" checked={reportedOnly} onChange={(e) => setReportedOnly(e.target.checked)} />
-          신고된 글만 ({new Set(reports.map((r) => r.postId)).size})
+          <input type="checkbox" checked={reportedOnly} onChange={(e) => changeFilters({ reportedOnly: e.target.checked })} />
+          신고된 글만
         </label>
+        {server?.regionError && <Button variant="line" onClick={() => void server.retryRegions()}>동네 다시 불러오기</Button>}
       </div>
       <div className={styles.tableWrap}>
         <table>
@@ -508,7 +545,9 @@ function Posts({ posts, reports, isBanned, onDelete, removePost, removeComment, 
             {!list.length && (
               <tr>
                 <td colSpan={9} className={styles.empty}>
-                  게시글이 없어요.
+                  {loading ? <span role="status">게시글을 불러오고 있어요…</span> : error ? (
+                    <div role="alert">게시글을 불러오지 못했어요. <Button variant="line" onClick={() => void server?.retry()}>다시 시도</Button></div>
+                  ) : '게시글이 없어요.'}
                 </td>
               </tr>
             )}
@@ -516,14 +555,13 @@ function Posts({ posts, reports, isBanned, onDelete, removePost, removeComment, 
               <PostRow
                 key={p.id}
                 p={p}
-                reports={reportsOf(p.id)}
-                open={openId === p.id}
-                onToggle={() => setOpenId(openId === p.id ? null : p.id)}
+                reports={reportsByPost.get(p.id) ?? []}
+                detail={openId === p.id ? detail : null}
+                onToggle={() => onToggle(p.id)}
                 banned={isBanned(p.author)}
                 onDeletePost={() => onDelete('글 삭제', `"${p.title}" 글을 삭제할까요? 댓글도 함께 사라지고 되돌릴 수 없어요.`, p.author, (reason) => removePost(p.id, reason), undefined, p.ownerId)}
-                onDeleteComment={(i) => {
-                  const comment = p.comments[i]
-                  onDelete('댓글 삭제', `"${comment.text}" 댓글을 삭제할까요? 되돌릴 수 없어요.`, comment.author, (reason) => removeComment(p.id, i, reason), comment.staff, comment.ownerId)
+                onDeleteComment={(comment, i) => {
+                  onDelete('댓글 삭제', `"${comment.text}" 댓글을 삭제할까요? 되돌릴 수 없어요.`, comment.author, (reason) => removeComment(p.id, i, comment.id, reason), comment.staff, comment.ownerId)
                 }}
                 onAddComment={(text) => onAddComment(p.id, text)}
               />
@@ -531,25 +569,47 @@ function Posts({ posts, reports, isBanned, onDelete, removePost, removeComment, 
           </tbody>
         </table>
       </div>
+      {server && (
+        <nav className={styles.tools} aria-label="게시글 페이지">
+          <Button variant="line" disabled={page === 0} onClick={() => changeFilters({ page: page - 1 })}>이전 페이지</Button>
+          <span>{page + 1}페이지</span>
+          <Button variant="line" disabled={loading || error || !server.hasNext || page >= MAX_PAGE} onClick={() => changeFilters({ page: page + 1 })}>다음 페이지</Button>
+        </nav>
+      )}
       <p className={styles.hint}>제목을 누르면 내용과 댓글이 펼쳐져요. 삭제한 글은 앱의 커뮤니티에서도 사라져요.</p>
     </main>
   )
 }
 
 type PostRowProps = {
-  p: PostsProps['posts'][number]
+  p: AdminPostRow
   reports: Report[]
-  open: boolean
+  detail: PostsProps['detail'] | null
   onToggle: () => void
   banned: boolean
   onDeletePost: () => void
-  onDeleteComment: (index: number) => void
-  onAddComment: (text: string) => void
+  onDeleteComment: (comment: NonNullable<PostsProps['detail']['data']>['comments'][number], index: number) => void
+  onAddComment: (text: string) => Promise<void>
 }
 
-function PostRow({ p, reports, open, onToggle, banned, onDeletePost, onDeleteComment, onAddComment }: PostRowProps) {
+function PostRow({ p, reports, detail, onToggle, banned, onDeletePost, onDeleteComment, onAddComment }: PostRowProps) {
   const [reply, setReply] = useState('')
-  const idText = String(p.id).length > 6 ? `…${String(p.id).slice(-4)}` : String(p.id)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async () => {
+    if (submitting || !reply.trim()) return
+    setSubmitting(true)
+    setError('')
+    try {
+      await onAddComment(reply.trim())
+      setReply('')
+    } catch (error) {
+      setError(getErrorMessage(error))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+  const idText = p.id.length > 6 ? `…${p.id.slice(-4)}` : p.id
   return (
     <>
       <tr>
@@ -558,10 +618,10 @@ function PostRow({ p, reports, open, onToggle, banned, onDeletePost, onDeleteCom
           <span className={styles.badge}>{p.cat}</span>
         </td>
         <td>
-          <button type="button" className={styles.titleBtn} onClick={onToggle} aria-expanded={open}>
+          <button type="button" className={styles.titleBtn} onClick={onToggle} aria-expanded={!!detail}>
             {p.title}
           </button>
-          {reports.length > 0 && <span className={cx(styles.badge, styles.ban, styles.reportBadge)}>🚨 신고 {reports.length}</span>}
+          {p.reportCount > 0 && <span className={cx(styles.badge, styles.ban, styles.reportBadge)}>🚨 신고 {p.reportCount}</span>}
         </td>
         <td>
           {p.author} {banned && <span className={cx(styles.badge, styles.ban)}>정지 중</span>}
@@ -569,61 +629,66 @@ function PostRow({ p, reports, open, onToggle, banned, onDeletePost, onDeleteCom
         <td>{p.region || '-'}</td>
         <td>{relTime(p.ts)}</td>
         <td>{p.likes}</td>
-        <td>{p.comments.length}</td>
+        <td>{p.commentCount}</td>
         <td>
           <Button variant="danger" onClick={onDeletePost}>
             삭제
           </Button>
         </td>
       </tr>
-      {open && (
+      {detail && (
         <tr className={styles.detail}>
           <td colSpan={9}>
-            <div className={styles.detailBody}>{plainBody(p.body)}</div>
-            {reports.length > 0 && (
-              <div className={styles.reportBox}>
-                <b>🚨 신고 {reports.length}건</b>
-                {reports.map((r) => (
-                  <div key={r.id} className={styles.sub}>
-                    [{r.targetType === 'POST' ? '글' : `댓글 · ${r.targetAuthor}: "${r.targetText}"`}] {reasonLabel(r.reason)}
-                    {r.detail && ` — ${r.detail}`} · 신고 {r.reporter} · {relTime(r.at)}
-                  </div>
-                ))}
-              </div>
+            {detail.loading ? <p role="status">게시글 상세를 불러오고 있어요…</p> : detail.error ? (
+              <div role="alert">게시글 상세를 불러오지 못했어요. <Button variant="line" onClick={() => void detail.retry()}>다시 시도</Button></div>
+            ) : detail.data && (
+              <>
+                <PostDetails post={detail.data} reports={reports} onDeleteComment={onDeleteComment} />
+                <form className={styles.replyForm} onSubmit={(e) => { e.preventDefault(); void submit() }}>
+                  <span className={cx(styles.badge, styles.staff)}>운영자</span>
+                  <input value={reply} onChange={(e) => setReply(e.target.value)} maxLength={100} placeholder="운영자로 댓글 남기기 (예: 안내 · 답변)" aria-label="운영자 댓글" disabled={submitting} />
+                  <Button type="submit" disabled={!reply.trim()} loading={submitting}>등록</Button>
+                </form>
+                {error && <p role="alert">{error}</p>}
+              </>
             )}
-            {!!p.attachments?.length && <div className={styles.sub}>첨부 {p.attachments.length}개: {p.attachments.map((a) => a.name).join(', ')}</div>}
-            {p.comments.map((c, i) => (
-              <div key={c.id ?? i} className={styles.cmtRow}>
-                <b>
-                  {c.author} {c.staff && <span className={cx(styles.badge, styles.staff)}>운영자</span>}
-                </b>
-                <span>{c.text}</span>
-                <Button variant="danger" onClick={() => onDeleteComment(i)}>
-                  댓글 삭제
-                </Button>
-              </div>
-            ))}
-            {!p.comments.length && <div className={styles.sub}>댓글이 없어요.</div>}
-            {/* 운영자로 댓글 쓰기 (커뮤니티에 "운영자" 표시와 함께 보여요) */}
-            <form
-              className={styles.replyForm}
-              onSubmit={(e) => {
-                e.preventDefault()
-                const t = reply.trim()
-                if (!t) return
-                onAddComment(t)
-                setReply('')
-              }}
-            >
-              <span className={cx(styles.badge, styles.staff)}>운영자</span>
-              <input value={reply} onChange={(e) => setReply(e.target.value)} maxLength={100} placeholder="운영자로 댓글 남기기 (예: 안내 · 답변)" aria-label="운영자 댓글" />
-              <Button type="submit" disabled={!reply.trim()}>
-                등록
-              </Button>
-            </form>
           </td>
         </tr>
       )}
+    </>
+  )
+}
+
+function PostDetails({ post: p, reports, onDeleteComment }: Pick<PostRowProps, 'reports' | 'onDeleteComment'> & {
+  post: NonNullable<PostsProps['detail']['data']>
+}) {
+  return (
+    <>
+      <div className={styles.detailBody}>{plainBody(p.body)}</div>
+      {reports.length > 0 && (
+        <div className={styles.reportBox}>
+          <b>🚨 신고 {reports.length}건</b>
+          {reports.map((r) => (
+            <div key={r.id} className={styles.sub}>
+              [{r.targetType === 'POST' ? '글' : `댓글 · ${r.targetAuthor}: "${r.targetText}"`}] {reasonLabel(r.reason)}
+              {r.detail && ` — ${r.detail}`} · 신고 {r.reporter} · {relTime(r.at)}
+            </div>
+          ))}
+        </div>
+      )}
+      {!!p.attachments?.length && <div className={styles.sub}>첨부 {p.attachments.length}개: {p.attachments.map((a) => a.name).join(', ')}</div>}
+      {p.comments.map((c, i) => (
+        <div key={c.id ?? i} className={styles.cmtRow}>
+          <b>
+            {c.author} {c.staff && <span className={cx(styles.badge, styles.staff)}>운영자</span>}
+          </b>
+          <span>{c.text}</span>
+          <Button variant="danger" onClick={() => onDeleteComment(c, i)}>
+            댓글 삭제
+          </Button>
+        </div>
+      ))}
+      {!p.comments.length && <div className={styles.sub}>댓글이 없어요.</div>}
     </>
   )
 }

@@ -60,7 +60,7 @@ public class HousingOnboardingService {
         if (address != null) auth.saveOnboardingAddress(user, address);
         String birth = answers.birth();
         if (birth != null) {
-            ProfileBirth.save(jdbc, user, ProfileBirth.parse(birth, clock));
+            ProfileBirth.save(jdbc, user, ProfileBirth.parse(birth, answers.birthCalendar(), answers.birthLeapMonth(), clock), birth, answers.birthCalendar(), answers.birthLeapMonth());
         }
         var salaryDocument = answers.salaryDocument();
         if (salaryDocument != null) {

@@ -1,6 +1,7 @@
 /* 저장된 데이터로 계산하는 값들 (다음 월세일, 알림 목록, 지출 구성 등).
  * 여러 화면(홈·알림·캘린더·가계부·AI 대화)이 같은 계산을 쓰도록 여기에 모아 둠. */
 import { useShallow } from 'zustand/react/shallow'
+import { anniversaryDate } from '@/lib/birthCalendar'
 import { useEffect, useState } from 'react'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { dayDiff, fmt, monthDay, monthKeyOf } from '@/lib/date'
@@ -30,23 +31,19 @@ export function trashEventsBetween(start: string, end: string): TrashEvent[] {
   return out
 }
 
-/** 기념일이 그 해(year)에 오는 날짜. 2월 29일 기념일은 평년엔 2월 28일 */
-function annivDateIn(base: string, year: number) {
-  const md = base.slice(5)
-  if (md === '02-29' && new Date(year, 1, 29).getMonth() !== 1) return `${year}-02-28`
-  return `${year}-${md}`
-}
-
 /** 매년 반복 기념일을 fromYear~toYear 해마다 달력용 일정으로 펼침 (원래 해는 그대로, 다른 해는 "id@해" 로).
  * 저장은 한 번만 하고 보여 줄 때만 펼침 */
 export function expandAnniversaries(events: CalEvent[], fromYear: number, toYear: number): CalEvent[] {
   const extra: CalEvent[] = []
   for (const ev of events) {
     if (!ev.anniv || !ev.yearly) continue
-    const first = Number(ev.date.slice(0, 4))
-    for (let y = Math.max(fromYear, first); y <= toYear; y++) {
-      if (y === first) continue
-      extra.push({ ...ev, id: `${ev.id}@${y}`, date: annivDateIn(ev.date, y) })
+    const seen = new Set([ev.date])
+    const first = Number((ev.originalDate || ev.date).slice(0, 4))
+    for (let y = Math.max(fromYear - (ev.calendarType === 'lunar' ? 1 : 0), first); y <= toYear; y++) {
+      const date = anniversaryDate(ev.date, y, ev)
+      if (!date || date <= ev.date || seen.has(date) || Number(date.slice(0, 4)) < fromYear || Number(date.slice(0, 4)) > toYear) continue
+      seen.add(date)
+      extra.push({ ...ev, id: `${ev.id}@${y}`, date })
     }
   }
   return extra.length ? [...events, ...extra] : events
@@ -59,8 +56,12 @@ export function upcomingAnniversaries(events: CalEvent[]) {
   const out: Array<{ ev: CalEvent; date: string; diff: number }> = []
   for (const ev of events) {
     if (!ev.anniv) continue
-    const dates = ev.yearly ? [annivDateIn(ev.date, year), annivDateIn(ev.date, year + 1)].filter((d) => d >= ev.date) : [ev.date]
-    if (ev.yearly && !dates.length) dates.push(ev.date) // 시작이 내후년 이후면 처음 날짜
+    const dates = [ev.date]
+    if (ev.yearly) for (let y = year - (ev.calendarType === 'lunar' ? 1 : 0); y <= year + 1; y++) {
+      const value = anniversaryDate(ev.date, y, ev)
+      if (value && value >= ev.date) dates.push(value)
+    }
+    dates.sort()
     const date = dates.find((d) => dayDiff(d) >= 0)
     if (date) out.push({ ev, date, diff: dayDiff(date) })
   }

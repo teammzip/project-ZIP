@@ -4,6 +4,7 @@ import com.zip.backend.common.ApiException;
 import com.zip.backend.files.ProfileFileService;
 import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,8 +12,10 @@ import java.util.Objects;
 import java.util.Set;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import static com.zip.backend.common.Text.CONTROL_EXCEPT_LINES;
+import static com.zip.backend.common.Zones.KOREA;
 import com.zip.backend.common.Ids;
 
 /**
@@ -29,6 +32,7 @@ public class CommunityService {
     static final int ATTACHMENT_MAX = 20;
     static final long ATTACHMENT_BYTES_MAX = 20L * 1024 * 1024;
     static final int HOME_POST_LIMIT = 3;
+    private static final int TRENDING_POST_LIMIT = 5;
 
     private static final Set<String> CATEGORIES = Set.of("FREE", "TIP", "QUESTION", "TOWN");
     private static final Set<String> SCOPES = Set.of("here", "near", "all");
@@ -68,24 +72,12 @@ public class CommunityService {
      * regionId 와 함께 쓰는 scope 는 here(그 동네만, 기본) · near(그 동네 + 주변). 내 동네 · 글 쓰기 동네는 바뀌지 않아요.
      */
     public PostResponse.Page posts(long viewerId, String scope, String category, String q, String sort, int page, String regionId) {
-        boolean browsing = regionId != null && !regionId.isBlank();
-        var range = scope == null || scope.isBlank() ? (browsing ? "here" : "all") : scope;
-        if (!SCOPES.contains(range)) throw new ApiException(400, "scope 는 here, near, all 중 하나예요.");
-        if (browsing && range.equals("all")) throw new ApiException(400, "regionId 는 scope here 또는 near 와 함께 써요.");
+        var range = postRange(scope, regionId);
         var filter = filter(category, q, page);
         var order = postSort(sort, filter.keyword());
-
-        List<Long> regions = null;
-        if (browsing) {
-            long base = Ids.parse(regionId, "동네");
-            if (!repository.regionExists(base)) throw Ids.notFound("동네");
-            regions = range.equals("here") ? List.of(base) : repository.regionWithNeighbors(base);
-        } else if (!range.equals("all")) {
-            var home = repository.userRegion(viewerId);
-            if (home.isEmpty()) return new PostResponse.Page(List.of(), false); // 동네가 없으면 우리 동네 · 주변 동네 글도 없음
-            regions = range.equals("here") ? List.of(home.get()) : repository.regionWithNeighbors(home.get());
-        }
-        var rows = repository.searchPosts(viewerId, regions, filter.category(), filter.keyword(), order, PAGE_SIZE + 1, page * PAGE_SIZE);
+        var regions = postRegions(viewerId, range, regionId);
+        if (regions != null && regions.isEmpty()) return new PostResponse.Page(List.of(), false);
+        var rows = repository.searchPosts(viewerId, regions, filter.category(), filter.keyword(), order, PAGE_SIZE + 1, page * PAGE_SIZE, null);
         boolean hasNext = rows.size() > PAGE_SIZE;
         var items = summaries(rows.stream().limit(PAGE_SIZE).toList(), viewerId);
         String suggestion = null;
@@ -100,6 +92,40 @@ public class CommunityService {
             }
         }
         return new PostResponse.Page(items, hasNext, suggestion);
+    }
+
+    public List<PostResponse> trendingPosts(long viewerId, String scope, String category, String q, String regionId) {
+        var range = postRange(scope, regionId);
+        var filter = filter(category, q, 0);
+        var regions = postRegions(viewerId, range, regionId);
+        if (regions != null && regions.isEmpty()) return List.of();
+        var month = YearMonth.now(clock.withZone(KOREA));
+        var rows = repository.searchPosts(viewerId, regions, filter.category(), filter.keyword(),
+            CommunityRepository.PostSort.POPULAR, TRENDING_POST_LIMIT, 0, month);
+        return summaries(rows, viewerId);
+    }
+
+    private static String postRange(String scope, String regionId) {
+        boolean browsing = regionId != null && !regionId.isBlank();
+        var range = scope == null || scope.isBlank() ? (browsing ? "here" : "all") : scope;
+        if (!SCOPES.contains(range)) throw new ApiException(400, "scope 는 here, near, all 중 하나예요.");
+        if (browsing && range.equals("all")) throw new ApiException(400, "regionId 는 scope here 또는 near 와 함께 써요.");
+        return range;
+    }
+
+    /** null은 전체 공개 범위, 빈 목록은 연결된 동네가 없는 경우 */
+    private List<Long> postRegions(long viewerId, String range, String regionId) {
+        if (range.equals("all")) return null;
+        long base;
+        if (regionId != null && !regionId.isBlank()) {
+            base = Ids.parse(regionId, "동네");
+            if (!repository.regionExists(base)) throw Ids.notFound("동네");
+        } else {
+            var home = repository.userRegion(viewerId);
+            if (home.isEmpty()) return List.of();
+            base = home.get();
+        }
+        return range.equals("here") ? List.of(base) : repository.regionWithNeighbors(base);
     }
 
     /**
@@ -243,18 +269,28 @@ public class CommunityService {
     static final int ADMIN_PAGE_SIZE = 50;
     private static final Set<String> RESOLUTIONS = Set.of("HIDDEN", "DISMISSED");
 
-    /** 관리자 게시글 관리: 보이는 글 전체 (댓글 · 첨부 · 홈 꿀팁 여부 포함), 50개씩 */
-    public PostResponse.Page adminPosts(long adminId, String category, String q, int page) {
+    /** 관리자 게시글 관리: 보이는 글을 조건에 맞춰 50개씩. */
+    public AdminPostResponse.Page adminPosts(String category, String regionId, String q, boolean reportedOnly, int page) {
         var filter = filter(category, q, page);
-        var rows = repository.adminPosts(adminId, filter.category(), filter.keyword(), ADMIN_PAGE_SIZE + 1, page * ADMIN_PAGE_SIZE);
-        var shown = rows.stream().limit(ADMIN_PAGE_SIZE).toList();
-        // 댓글 · 첨부는 이 쪽의 글 전부를 한 번씩만 읽어요
-        var ids = shown.stream().map(CommunityRepository.PostRow::id).toList();
-        var comments = repository.comments(adminId, ids);
-        var attachments = repository.attachments(ids);
-        var items = shown.stream()
-            .map(p -> post(p, adminId, comments.getOrDefault(p.id(), List.of()), attachments.getOrDefault(p.id(), List.of()))).toList();
-        return new PostResponse.Page(items, rows.size() > ADMIN_PAGE_SIZE);
+        Long region = regionId == null || regionId.isBlank() ? null : Ids.parse(regionId, "동네");
+        var rows = repository.adminPosts(filter.category(), region, filter.keyword(), reportedOnly, ADMIN_PAGE_SIZE + 1, page * ADMIN_PAGE_SIZE);
+        var items = rows.stream().limit(ADMIN_PAGE_SIZE).map(row -> new AdminPostResponse.Summary(Long.toString(row.id()),
+            new PostResponse.Region(Long.toString(row.regionId()), row.regionName()), row.category(), row.title(),
+            new PostResponse.Author(Long.toString(row.userId()), row.nickname()), row.createdAt().toString(), row.likes(),
+            row.commentCount(), row.reportCount())).toList();
+        return new AdminPostResponse.Page(items, rows.size() > ADMIN_PAGE_SIZE);
+    }
+
+    /** 운영 확인용 상세는 조회수를 올리지 않아요. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AdminPostResponse.Detail adminPost(long adminId, String postId) {
+        long id = Ids.parse(postId, "글");
+        var row = repository.adminPost(id).orElseThrow(() -> Ids.notFound("글"));
+        var ids = List.of(id);
+        var comments = repository.comments(adminId, ids).getOrDefault(id, List.of()).stream().map(c -> comment(c, adminId)).toList();
+        var attachments = repository.attachments(ids).getOrDefault(id, List.of()).stream().map(CommunityService::attachment).toList();
+        return new AdminPostResponse.Detail(Long.toString(id), row.title(),
+            new PostResponse.Author(Long.toString(row.userId()), row.nickname()), row.body(), attachments, comments);
     }
 
     /** 관리자 글 삭제: 작성자와 상관없이 DELETED, 이 글과 댓글에 들어온 접수 중 신고는 '삭제함'(HIDDEN) */
@@ -479,7 +515,7 @@ public class CommunityService {
 
     private static PostResponse post(CommunityRepository.PostRow row, long viewerId,
         List<CommunityRepository.CommentRow> comments, List<CommunityRepository.AttachmentRow> attachments) {
-        // 상세 · 관리자 목록은 첨부 중 첫 사진 (목록 요약과 같은 기준)
+        // 상세는 첨부 중 첫 사진 (목록 요약과 같은 기준)
         String thumbnail = attachments == null ? null : attachments.stream().filter(a -> a.type() != null && a.type().startsWith("image/"))
             .map(CommunityRepository.AttachmentRow::url).findFirst().orElse(null);
         return post(row, viewerId, comments, attachments, thumbnail);
@@ -491,12 +527,15 @@ public class CommunityService {
         var author = new PostResponse.Author(Long.toString(row.userId()), row.nickname());
         String createdAt = row.createdAt().toString();
         String updatedAt = row.updatedAt() == null ? createdAt : row.updatedAt().toString();
-        var attachmentResponses = attachments == null ? null : attachments.stream()
-            .map(a -> new PostResponse.Attachment(Long.toString(a.fileId()), a.name(), a.type(), a.size(), a.url())).toList();
+        var attachmentResponses = attachments == null ? null : attachments.stream().map(CommunityService::attachment).toList();
         var commentResponses = comments == null ? null : comments.stream().map(c -> comment(c, viewerId)).toList();
         return new PostResponse(Long.toString(row.id()), region, row.category(), row.title(), row.body(), author,
             row.userId() == viewerId, createdAt, updatedAt, row.likes(), row.liked(), row.reported(), row.comments(),
             row.views(), row.homeTip(), thumbnail, attachmentResponses, commentResponses);
+    }
+
+    private static PostResponse.Attachment attachment(CommunityRepository.AttachmentRow row) {
+        return new PostResponse.Attachment(Long.toString(row.fileId()), row.name(), row.type(), row.size(), row.url());
     }
 
     private static PostResponse.Comment comment(CommunityRepository.CommentRow row, long viewerId) {

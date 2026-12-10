@@ -70,7 +70,9 @@ class AdminCommunityIntegrationTests {
     }
 
     @Test void onlyAdminsCanUseAdminApi() throws Exception {
+        String id = writePost("게시글");
         call(member, get("/api/admin/posts"), null).andExpect(status().isForbidden());
+        call(member, get("/api/admin/posts/{id}", id), null).andExpect(status().isForbidden());
         call(member, get("/api/admin/reports"), null).andExpect(status().isForbidden());
         call(admin, get("/api/admin/posts"), null).andExpect(status().isOk());
     }
@@ -108,16 +110,62 @@ class AdminCommunityIntegrationTests {
         call(admin, get("/api/admin/reports").param("status", "INVALID"), null).andExpect(status().isBadRequest());
     }
 
-    @Test void adminSeesPostsWithCommentsAndStaffCommentIsMarked() throws Exception {
-        String id = writePost("질문 있어요");
+    @Test void adminListOmitsDetailAndDetailPreservesAttachmentsAndStaffComment() throws Exception {
+        jdbc.update("""
+            INSERT INTO uploaded_files (id, user_id, original_name, storage_url, mime_type, size_bytes)
+            VALUES (41, 1, 'a.png', '/api/files/content/a.png', 'image/png', 150)
+            """);
+        String id = json(call(member, post("/api/posts"), """
+            {"category":"FREE","title":"질문 있어요","body":"질문 본문","attachmentIds":["41"]}
+            """).andExpect(status().isCreated()), "$.id");
         call(reporter, post("/api/posts/{id}/comments", id), "{\"body\":\"저도 궁금해요\"}").andExpect(status().isCreated());
         call(admin, post("/api/admin/posts/{id}/comments", id), "{\"body\":\"운영자 안내입니다\"}")
             .andExpect(status().isCreated()).andExpect(jsonPath("$.staff").value(true));
-        call(admin, get("/api/admin/posts"), null).andExpect(jsonPath("$.items[0].title").value("질문 있어요"))
-            .andExpect(jsonPath("$.items[0].comments.length()").value(2)).andExpect(jsonPath("$.items[0].comments[1].staff").value(true));
+        call(admin, get("/api/admin/posts"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].title").value("질문 있어요"))
+            .andExpect(jsonPath("$.items[0].commentCount").value(2)).andExpect(jsonPath("$.items[0].reportCount").value(0))
+            .andExpect(jsonPath("$.items[0].body").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.items[0].comments").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.items[0].attachments").doesNotHaveJsonPath());
+        call(admin, get("/api/admin/posts/{id}", id), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.body").value("질문 본문")).andExpect(jsonPath("$.author.id").value("1"))
+            .andExpect(jsonPath("$.attachments[0].name").value("a.png"))
+            .andExpect(jsonPath("$.comments.length()").value(2)).andExpect(jsonPath("$.comments[1].staff").value(true))
+            .andExpect(jsonPath("$.comments[1].author.id").value("9"))
+            .andExpect(jsonPath("$.comments[1].parentId").value(org.hamcrest.Matchers.nullValue()));
         // 회원 화면에서도 운영자 표시
         call(member, get("/api/posts/{id}", id), null).andExpect(jsonPath("$.comments[1].staff").value(true))
-            .andExpect(jsonPath("$.comments[0].staff").value(false)).andExpect(jsonPath("$.commentCount").value(2));
+            .andExpect(jsonPath("$.comments[0].staff").value(false)).andExpect(jsonPath("$.commentCount").value(2))
+            .andExpect(jsonPath("$.views").value(0));
+        call(admin, delete("/api/admin/posts/{id}", id), null).andExpect(status().isNoContent());
+        call(admin, get("/api/admin/posts/{id}", id), null).andExpect(status().isNotFound());
+    }
+
+    @Test void adminListFiltersBeforePagingAndSortsReportedPostsByReportCount() throws Exception {
+        String oldId = writePost(member, "TIP", "이전 글", "특별한 본문");
+        String commentId = json(call(member, post("/api/posts/{id}/comments", oldId), "{\"body\":\"댓글\"}"), "$.id");
+        jdbc.update("UPDATE posts SET created_at = '2026-11-01 01:00:00' WHERE id = ?", Long.parseLong(oldId));
+        for (int i = 0; i < 50; i++) {
+            jdbc.update("INSERT INTO posts (id, user_id, region_id, category, title, body) VALUES (?, 2, 3, 'FREE', '최신 글', '내용')", 1000 + i);
+        }
+        jdbc.update("""
+            INSERT INTO reports (reporter_id, target_type, target_id, reason, status) VALUES
+            (2, 'COMMENT', ?, 'ABUSE', 'DISMISSED'), (2, 'POST', ?, 'ABUSE', 'RECEIVED'), (1, 'POST', 1049, 'ABUSE', 'RECEIVED')
+            """, Long.parseLong(commentId), Long.parseLong(oldId));
+        call(admin, get("/api/admin/posts"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(50)).andExpect(jsonPath("$.hasNext").value(true));
+        call(admin, get("/api/admin/posts").param("page", "1"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].id").value(oldId)).andExpect(jsonPath("$.hasNext").value(false));
+        for (String keyword : new String[]{"마포주민", "특별한 본문", "이전 글"}) {
+            call(admin, get("/api/admin/posts").param("q", keyword).param("regionId", "2").param("category", "TIP"), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(oldId));
+        }
+        call(admin, get("/api/admin/posts").param("q", "특별한 본문").param("regionId", "3"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        call(admin, get("/api/admin/posts").param("reportedOnly", "true"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[*].id", contains(oldId, "1049")))
+            .andExpect(jsonPath("$.items[*].reportCount", contains(2, 1)));
     }
 
     @Test void deletingPostOrCommentMarksTheirReportsHidden() throws Exception {

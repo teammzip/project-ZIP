@@ -58,6 +58,13 @@ public class CommunityController {
     @GetMapping("/api/posts/popular")
     public List<PostResponse> popularPosts(@AuthenticationPrincipal Jwt jwt) { return community.popularPosts(userId(jwt)); }
 
+    @GetMapping("/api/posts/trending")
+    public List<PostResponse> trendingPosts(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String scope,
+        @RequestParam(required = false) String category, @RequestParam(required = false) String q,
+        @RequestParam(required = false) String regionId) {
+        return community.trendingPosts(userId(jwt), scope, category, q, regionId);
+    }
+
     @GetMapping("/api/posts/{id}")
     public PostResponse post(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { return community.post(userId(jwt), id); }
 

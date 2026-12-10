@@ -8,6 +8,8 @@ import { useLifeStore } from '@/features/life'
 import { LoanFields, useLoanStore, validateLoanTerms, type LoanTerms } from '@/features/loan'
 import { cx } from '@/lib/cx'
 import { useAge } from '@/lib/useAge'
+import { CalendarDateInput } from '@/components/CalendarDateInput'
+import type { CalendarType } from '@/lib/birthCalendar'
 import common from '@/styles/common.module.css'
 import { useHousingSurveyStore, type ContractKind, type HousingSurvey, type IncomePeriod } from './store'
 import styles from './SurveyPage.module.css'
@@ -56,7 +58,9 @@ export function SurveyPage() {
   const [hasLoan, setHasLoan] = useState<boolean | null>(null)
   const [f, setF] = useState({ birth: '', deposit: '', rent: '', mgmtFee: '', contractFee: '', loanAmount: '', income: '', incomePaymentDay: '', loanAnnualRate: '', loanPaymentDay: '', loanStartDate: '' })
   const [incomeMode, setIncomeMode] = useState<'' | 'automatic' | 'manual'>('')
-  const { age, today } = useAge(f.birth)
+  const [birthCalendar, setBirthCalendar] = useState<CalendarType>('solar')
+  const [birthLeapMonth, setBirthLeapMonth] = useState(false)
+  const { age } = useAge(f.birth, birthCalendar, birthLeapMonth)
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }))
 
   if (!user) return null
@@ -97,7 +101,7 @@ export function SurveyPage() {
     const mgmtFee = monthly && mgmtIncluded ? 0 : num(f.mgmtFee)
     const answers: HousingSurvey = {
       userId: user.id,
-      birth: f.birth,
+      birth: f.birth, birthCalendar, birthLeapMonth,
       address: selectedAddress,
       addressPoint: selectedPoint ?? undefined,
       kind: kind ?? 'monthly',
@@ -129,7 +133,7 @@ export function SurveyPage() {
         const input: HousingOnboardingInput = {
           action: 'save',
           ...(selectedAddress ? { address: selectedAddress } : {}),
-          ...(f.birth ? { birth: f.birth } : {}),
+          ...(f.birth ? { birth: f.birth, birthCalendar, birthLeapMonth } : {}),
           ...(salaryDocument ? { salaryDocument: { ...salaryDocument, autoRegister: incomeMode === 'automatic' } }
             : incomeMode === 'manual' ? { salary: { autoRegister: false } }
               : incomeMode === 'automatic' ? { salary: { amount: answers.income, incomePeriod, paymentDay: answers.incomePaymentDay!, autoRegister: true } } : {}),
@@ -248,10 +252,7 @@ export function SurveyPage() {
           <form className={styles.form} onSubmit={submit}>
             <section className={styles.sec}>
               <h2><i aria-hidden="true">🎂</i>생년월일</h2>
-              <label>
-                <span className={styles.srOnly}>생년월일</span>
-                <input type="date" value={f.birth} onChange={(e) => set('birth', e.target.value)} min="1900-01-01" max={today} autoFocus aria-describedby="survey-age" />
-              </label>
+              <CalendarDateInput label="생년월일" value={{ date: f.birth, calendarType: birthCalendar, leapMonth: birthLeapMonth }} onChange={(value) => { set('birth', value.date); setBirthCalendar(value.calendarType); setBirthLeapMonth(value.leapMonth) }} disabled={saving} />
               <p id="survey-age" className={styles.sub} aria-live="polite">
                 {age !== null ? `만 ${age}세` : f.birth ? '올바른 생년월일을 입력해 주세요.' : ''}
               </p>

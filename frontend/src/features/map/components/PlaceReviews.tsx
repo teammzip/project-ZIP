@@ -53,7 +53,7 @@ export function RatingBadge({ rating, count }: { rating: number; count: number }
 }
 
 /** 별점 고르기 + 내용 + 사진 (새 리뷰 · 수정 같이 씀) */
-function ReviewForm({ initial, pending, error, submitLabel, onSubmit, onCancel }: {
+export function ReviewForm({ initial, pending, error, submitLabel, onSubmit, onCancel }: {
   initial?: { rating: number; body: string; photos: ReviewPhoto[] }
   pending: boolean
   error: string
@@ -311,21 +311,23 @@ function ReviewCard({ r, mine, onEdit, onDelete, onReport, onPhoto }: {
   )
 }
 
-/** onlyMine: 내 정보 › 내가 쓴 리뷰의 "수정"에서 열 때 — 내 리뷰만 보여 주고(startEditing 이면 바로 수정 창), 평점 요약 · 사진 줄 · 리뷰 쓰기는 숨김 */
-export function PlaceReviews({ placeId, placeName, initialShowAll = false, onlyMine = false, startEditing = false }: {
+export function PlaceReviews({ placeId, placeName, initialShowAll = false }: {
   placeId: string
   placeName: string
   initialShowAll?: boolean
-  onlyMine?: boolean
-  startEditing?: boolean
 }) {
   const me = useAuthStore((s) => s.user)
+  const sessionKey = useAuthStore((s) => s.sessionKey)
   const meRef = me ? { id: me.id, nickname: me.nickname } : undefined
   const invalidate = useInvalidateReviews()
-  const reviews = useQuery({ queryKey: reviewKeys.place(placeId), queryFn: () => reviewApi.reviews(placeId, meRef), staleTime: 30_000 })
+  const reviews = useQuery({
+    queryKey: reviewKeys.place(placeId, me?.id, sessionKey),
+    queryFn: () => reviewApi.reviews(placeId, meRef),
+    staleTime: 30_000,
+  })
   const [writing, setWriting] = useState(false)
-  const [editing, setEditing] = useState(startEditing)
-  const [showAll, setShowAll] = useState(initialShowAll || onlyMine)
+  const [editing, setEditing] = useState(false)
+  const [showAll, setShowAll] = useState(initialShowAll)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [reporting, setReporting] = useState<PlaceReview | null>(null)
   const [viewer, setViewer] = useState<{ photos: Array<ReviewPhoto & { date?: string }>; start: number } | null>(null)
@@ -380,11 +382,11 @@ export function PlaceReviews({ placeId, placeName, initialShowAll = false, onlyM
   const mine = list.find((r) => r.author.id === me?.id)
   // 맨 위 사진 줄: 최신 리뷰부터 모든 사진
   const allPhotos = list.flatMap((r) => r.photos.map((p) => ({ ...p, date: shortDate(r.createdAt) })))
-  const shown = onlyMine ? list.filter((r) => r.author.id === me?.id) : showAll ? list : list.slice(0, FIRST_SHOWN)
+  const shown = showAll ? list : list.slice(0, FIRST_SHOWN)
 
   return (
     <section className={styles.root} aria-label="리뷰">
-      {!onlyMine && <div className={styles.head}>
+      <div className={styles.head}>
         <span className={styles.score}>
           <b>{avg.toFixed(1)}</b>
           <Stars value={avg} size={22} />
@@ -392,9 +394,9 @@ export function PlaceReviews({ placeId, placeName, initialShowAll = false, onlyM
         <button type="button" className={styles.countBtn} onClick={() => setShowAll(!showAll)} disabled={list.length <= FIRST_SHOWN} aria-expanded={showAll}>
           후기 {list.length} {list.length > FIRST_SHOWN && <span aria-hidden="true">{showAll ? '⌃' : '›'}</span>}
         </button>
-      </div>}
+      </div>
 
-      {!onlyMine && allPhotos.length > 0 && (
+      {allPhotos.length > 0 && (
         <div className={styles.strip}>
           {allPhotos.map((p, i) => (
             <button key={p.id} type="button" className={styles.stripPhoto} style={{ backgroundImage: `url("${p.url}")` }} onClick={() => setViewer({ photos: allPhotos, start: i })} aria-label={`리뷰 사진 ${i + 1} 크게 보기`}>
@@ -415,7 +417,7 @@ export function PlaceReviews({ placeId, placeName, initialShowAll = false, onlyM
         </p>
       )}
 
-      {!onlyMine && !mine && !reviews.isLoading && !reviews.isError && (writing ? (
+      {!mine && !reviews.isLoading && !reviews.isError && (writing ? (
         <ReviewForm
           key="new"
           pending={add.isPending}

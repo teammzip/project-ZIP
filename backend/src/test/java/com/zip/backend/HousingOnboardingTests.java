@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Sql({"/auth-fixture.sql", "/home-info-fixture.sql", "/ledger-fixture.sql", "/document-import-fixture.sql"})
+@Sql({"/auth-fixture.sql", "/profile-info-fixture.sql", "/home-info-fixture.sql", "/ledger-fixture.sql", "/document-import-fixture.sql"})
 class HousingOnboardingTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
@@ -35,6 +35,16 @@ class HousingOnboardingTests {
     @Autowired JsonMapper json;
     @MockitoBean GeminiClient gemini;
     private String token;
+
+    @Test void surveyPreservesLunarBirthAndRejectsImpossibleLeapMonth() throws Exception {
+        submit("{\"action\":\"save\",\"birth\":\"2000-02-30\",\"birthCalendar\":\"lunar\",\"birthLeapMonth\":true}")
+            .andExpect(status().isBadRequest());
+        submit("{\"action\":\"save\",\"birth\":\"2000-02-30\",\"birthCalendar\":\"lunar\",\"birthLeapMonth\":false}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.birth").value("2000-02-30"))
+            .andExpect(jsonPath("$.birthCalendar").value("lunar")).andExpect(jsonPath("$.birthLeapMonth").value(false));
+        read("/api/me/profile-info").andExpect(status().isOk()).andExpect(jsonPath("$.birth").value("2000-02-30"));
+        assertEquals(java.sql.Date.valueOf("2000-04-04"), jdbc.queryForObject("SELECT birth_date FROM user_personal_info", java.sql.Date.class));
+    }
 
     @BeforeEach void account() {
         token = auth.socialLogin("GOOGLE", "survey", "survey@example.com", "검증회원").accessToken();

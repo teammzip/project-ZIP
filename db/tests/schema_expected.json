@@ -1830,6 +1830,56 @@
     },
     {
       "table": "events",
+      "column": "calendar_type",
+      "type": "varchar(5)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "events",
+      "column": "original_date",
+      "type": "varchar(10)",
+      "nullable": "YES",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "events",
+      "column": "leap_month",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "events",
+      "column": "calendar_fallback",
+      "type": "varchar(7)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "events",
+      "column": "is_birthday",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "events",
       "column": "repeat_yearly",
       "type": "tinyint(1)",
       "nullable": "NO",
@@ -4739,6 +4789,36 @@
       "collation": ""
     },
     {
+      "table": "user_personal_info",
+      "column": "birth_calendar",
+      "type": "varchar(5)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_personal_info",
+      "column": "birth_original",
+      "type": "varchar(10)",
+      "nullable": "YES",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_personal_info",
+      "column": "birth_leap_month",
+      "type": "tinyint(1)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
       "table": "home_contracts",
       "column": "user_id",
       "type": "bigint unsigned",
@@ -6286,6 +6366,18 @@
       "name": "ck_events_anniversary_flags"
     },
     {
+      "table": "events",
+      "name": "chk_event_calendar"
+    },
+    {
+      "table": "events",
+      "name": "chk_event_birthday"
+    },
+    {
+      "table": "events",
+      "name": "chk_event_lunar"
+    },
+    {
       "table": "memos",
       "name": "ck_memos_items_array"
     },
@@ -6352,6 +6444,14 @@
     {
       "table": "place_review_reports",
       "name": "chk_place_review_reports_place_key"
+    },
+    {
+      "table": "user_personal_info",
+      "name": "chk_birth_calendar"
+    },
+    {
+      "table": "user_personal_info",
+      "name": "chk_birth_lunar"
     },
     {
       "table": "home_contracts",

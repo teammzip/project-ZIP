@@ -110,10 +110,11 @@ flowchart TB
 | 적용 완료 | AI 대화 목록·메시지와 질문·답변 저장 응답 (2026-11-29) | [AI 대화 응답 DTO](service-integrations.md#ai-대화-응답-dto) · [텍스트·사진 요청 계약](service-integrations.md#ai-사진-대화) |
 | 적용 완료 | AI 대화의 고지서 인식·등록 결정 응답 (2026-11-30) | [고지서 인식·결정 응답 DTO](service-integrations.md#ai-대화-고지서-응답-dto) |
 | 적용 완료 | AI 대화 카드 저장 요청 (2026-12-05) | [AI 대화 카드 저장 요청 DTO](service-integrations.md#ai-대화-카드-저장-요청-dto) |
-| 적용 완료 | 가계부 고지서·AI 수기 신고서 OCR 미리보기와 확정 | `/api/documents`는 미리보기 응답·확정 요청·저장 결과에 `record`를 사용합니다. 수기 신고서의 고지서 메모 조회·저장에는 `ReportMemo`와 `ReportWrite`를 사용합니다. 브라우저는 가계부 가져오기의 저장 응답과 AI 등록 성공 카드에서 받은 문자열 `id`와 `month`를 공통 `RegisteredBill` 타입으로 읽어 [신고서 화면의 등록 월과 고지서 선택](ledger-memos.md#수기-신고서-초안)에 사용합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [브라우저 문서 API](../../frontend/src/features/documents/api.ts) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) |
+| 적용 완료 | 가계부 고지서·수기 신고서 OCR 미리보기와 확정 | `/api/documents`는 미리보기 응답·확정 요청·저장 결과에 `record`를 사용합니다. 수기 신고서의 고지서 메모 조회·저장에는 `ReportMemo`와 `ReportWrite`를 사용합니다. 브라우저는 가계부 가져오기의 저장 응답과 AI 등록 성공 카드에서 받은 문자열 `id`와 `month`를 공통 `RegisteredBill` 타입으로 읽어 [가계부의 월·고지서 연결](ledger-memos.md#수기-신고서-초안)에 사용합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [브라우저 문서 API](../../frontend/src/features/documents/api.ts) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) |
 | 적용 완료 | 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력 | [회원 목록·제재 이력 응답 DTO](community-operations.md#회원-목록제재-이력-응답-dto) |
 | 적용 완료 | 고객센터 문의 목록·등록·답변 응답 | [고객센터 문의 응답 DTO](community-operations.md#고객센터-문의-응답-dto) |
 | 적용 완료 | 관리자 게시글·댓글 신고 목록 | [신고 목록 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto) |
+| 적용 완료 | 관리자 게시글 관리의 목록·상세 | [게시글 목록·상세 응답 DTO](community-operations.md#관리자-게시글-목록상세-응답-dto) |
 
 2026-11-29 OCR 변경에서 공통 사진 입력은 원본을 미리 보여 주고 화면에 맞는 크기 안내를 표시합니다. 브라우저는 큰 신고서 사진을 줄인 뒤 전송합니다. 서버는 사진의 크기, MIME 타입, JPG·PNG 파일 시그니처를 확인한 다음 인식을 요청합니다. 고지서의 메모 조회·저장은 기존 `MemoService`를 사용하며, 고정 지출 화면에서 해당 고지서와 월을 선택한 상태로 AI를 열 수 있습니다. [사진 입력](../../frontend/src/features/documents/DocumentPhotoInput.tsx) · [브라우저 문서 API](../../frontend/src/features/documents/api.ts) · [서버 사진 검사](../../backend/src/main/java/com/zip/backend/documents/DocumentPhoto.java) · [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [공급자별 데이터 흐름과 파일 한도](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
@@ -144,7 +145,7 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 2026-12-09 로컬 `backend`(`ac8bd97`)의 작업 트리에서 남은 후보를 확인했습니다.
 
 - **AI 고지서 등록·취소 요청**은 2026-12-09에 적용했습니다. 입력에서 JSON 불리언을 확인한 뒤 등록 또는 취소를 처리합니다. [등록·취소 요청 DTO](service-integrations.md#ai-고지서-등록취소-요청-dto)
-- **내가 쓴 장소 리뷰 응답.** 컨트롤러가 `PlaceReviewRepository.MyReview`를 직접 반환합니다. 지도 응답 DTO에 이 계약을 두면 DB·카카오 리뷰 조회 행을 변경할 때 공개 필드를 따로 관리할 수 있습니다. 문자열 장소 키, 빈 본문, 최신순 정렬을 유지합니다. 이미 여섯 필드가 타입으로 정해져 있어 독립 변경의 우선순위는 낮습니다. [내 리뷰 응답](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java#L17) · [두 리뷰 소스의 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java#L27)
+- **내가 쓴 장소 리뷰 응답.** 2026-12-10 저장소 행과 공개 목록 DTO를 분리하고 프로필의 개수와 수정용 단건 조회를 추가했습니다. [내 리뷰 응답 계약](map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
 
 메모 폴더 목록과 등록·이름 변경은 `{ id, name }` 레코드 하나를 공유합니다. 새 AI 대화의 생성 응답 `{ id }`와 함께 관련 계약을 변경할 때 타입의 위치를 정리할 수 있습니다. [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L22) · [대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34)
 
@@ -170,6 +171,8 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 2026-11-30 `884aa86`을 기준으로 본인의 `GET`·`PATCH /api/me/profile-info`에 공통 `ProfileInfoResponse`를 적용했습니다. 두 요청 모두 `200`과 `username`, `email`, `nickname`, `birth`를 반환합니다. 아이디·이메일·생년월일이 없으면 해당 키의 값은 `null`입니다. 개인 정보 행이 없으면 생년월일은 기존 주거 설문에서 읽습니다. 개인 정보에서 생년월일을 지운 뒤에는 개인 정보 행의 `null`이 우선합니다. 수정 입력은 [별도 요청 계약](#내-개인-정보-수정-요청-dto)에 따릅니다. [개인 정보 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoController.java) · [개인 정보 응답 DTO](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoResponse.java) · [프론트 API 계약](../../frontend/API.md#내-개인-정보)
 
 #### 내 개인 정보 수정 요청 DTO
+
+2026-12-10부터 설문·개인 정보의 생년월일에 음력·양력과 윤달을 추가했습니다. `birth`는 입력한 역법의 원본 문자열이며, 음력 응답에는 `birthCalendar: "lunar"`와 `birthLeapMonth`가 추가됩니다. 수정 시 선택 항목을 생략하면 기존 양력 요청과 호환됩니다. 나이는 출생 당시 양력 날짜로 계산합니다. 아래 12월 5일의 두 필드 계약은 기본 요청으로 유지하며, 현재 선택 필드·DB 의미·지원 범위는 [기념일 역법 정책](calendar-notifications.md#기념일-음력양력-지원-점검)을 따릅니다.
 
 2026-12-05 적용. `PATCH /api/me/profile-info`는 `ProfileInfoRequest`에서 `nickname`과 `birth` 두 문자열을 검증합니다. 누락·`null`·타입이 다른 값·추가 필드는 `400`입니다. 닉네임은 앞뒤 공백을 제거하고 유니코드 코드 포인트 2~12자를 허용합니다. 생년월일은 서울 기준 오늘까지의 실제 `YYYY-MM-DD` 날짜나 저장된 생년월일을 지우는 빈 문자열 `""`입니다. OpenAPI와 프론트 수정 타입에 날짜와 빈 문자열의 의미를 맞췄습니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoRequest.java) · [OpenAPI](../../backend/openapi.yaml#L255) · [프론트 요청](../../frontend/src/features/profile/components/ProfilePersonalInfo.tsx)
 
@@ -209,9 +212,9 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 
 #### 2026-12-09 후속 조회·캐시 후보
 
-1. **사진 고지서 등록 후 저장 월만 갱신.** 2026-12-09 가계부와 AI의 사진 등록에 적용했습니다. [저장 월의 고정 지출·신고서 목록 갱신](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)
+1. **사진 고지서 등록 후 저장 월만 갱신.** 2026-12-09 가계부와 AI의 사진 등록에 적용했습니다. [저장 월의 고정 지출 목록 갱신](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)
 2. **일정 목록의 전체 재전송 줄이기.** 2026-12-09 [일정 목록의 조건부 조회](calendar-notifications.md#일정-목록의-조건부-조회)를 적용했습니다. 기간별 로딩으로 확장할 때는 반복 기념일과 전체 일정 검색·집계를 다루고, 응답에서 빠진 일정과 삭제된 일정을 구분해야 합니다. [목록 병합](../../frontend/src/lib/listSync.ts#L303)
-3. **지도 저장 리스트 일반 조회에서 회원 잠금 줄이기.** 현재 목록 조회마다 회원 행을 잠그고 기본 리스트 생성과 리스트에 없는 즐겨찾기 배정을 확인합니다. 일반 읽기와 보정이 필요한 경로를 분리하면 이미 정리된 회원의 조회에서 잠금을 피할 수 있습니다. 두 기기의 최초 조회, 장소 저장·해제, 리스트 삭제가 겹칠 때 저장 결과와 소유권을 확인해야 합니다. [저장 리스트 조회와 수정](../../backend/src/main/java/com/zip/backend/map/MapService.java#L260)
+3. **지도 저장 리스트 일반 조회에서 회원 잠금 줄이기.** 2026-12-10 일반 조회와 기본 리스트 생성·미분류 즐겨찾기 보정을 분리했습니다. [저장 리스트 조회의 회원 잠금](map-place-ids.md#저장-리스트-조회의-회원-잠금)
 
 인기 검색어는 캐시를 새로 채울 때 후보별 `EXISTS`가 최대 30번 실행될 수 있습니다. 5분 캐시와 8개를 찾으면 끝나는 조건을 포함해 현재 쿼리 횟수와 실행 시간을 기록한 뒤, 같은 공개 글 판정과 순위를 보존하는 일괄 처리와 비교합니다. [인기 검색어 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L81)
 

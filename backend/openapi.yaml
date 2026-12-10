@@ -1218,6 +1218,21 @@ paths:
       summary: 내 동네 공개 게시글 조회 수 순위 (최대 3개)
       responses:
         '200': { description: 조회 수 상위 게시글, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Post' } } } } }
+  /api/posts/trending:
+    get:
+      tags: [커뮤니티 · 첨부 · 신고]
+      summary: 이번 달 지금 뜨는 동네 이야기 (최대 5개)
+      description: 한국 시간 기준 이번 달 1일 0시부터 다음 달 1일 0시 전까지 작성한 공개 글을 대상으로 합니다. 공감 수 + 2 × 댓글 수로 정렬하고, 동점이면 작성 시각과 ID의 내림차순을 적용합니다. 동네·주제·검색 조건은 게시글 목록과 같습니다.
+      parameters:
+        - { name: scope, in: query, description: '생략하면 all, regionId가 있으면 here', schema: { type: string, enum: [here, near, all] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/PostCategory' } }
+        - { name: q, in: query, description: '게시글 목록과 같은 검색어. 앞뒤 공백을 뺀 뒤 최대 40자.', schema: { type: string } }
+        - { name: regionId, in: query, description: '이 동네를 기준으로 조회합니다. scope=all과 함께 쓸 수 없습니다.', schema: { type: string } }
+      responses:
+        '200': { description: 이번 달 반응이 많은 공개 게시글 요약. 해당하는 글이 없으면 빈 배열., content: { application/json: { schema: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Post' } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/posts/{id}/views:
     post:
       tags: [커뮤니티 · 첨부 · 신고]
@@ -1637,17 +1652,21 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  type: object
-                  properties:
-                    id: { type: string }
-                    placeId: { type: string, description: 'DB 장소 id 또는 kakao:장소id' }
-                    placeName: { type: string }
-                    rating: { type: integer }
-                    body: { type: string }
-                    createdAt: { type: string, format: date-time }
+                items: { $ref: '#/components/schemas/MyPlaceReview' }
         '401':
           description: 로그인 필요
+
+  /api/places/reviews/mine/count:
+    get:
+      tags: [지도]
+      summary: 내가 쓴 장소 리뷰 개수 (DB·카카오 장소 합계)
+      responses:
+        '200':
+          description: 로그인한 회원의 리뷰 개수
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyPlaceReviewCount' }
+        '401': { description: 로그인 필요 }
 
   /api/places/{id}/reviews:
     parameters:
@@ -1670,7 +1689,7 @@ paths:
                     body: { type: string }
                     photos:
                       type: array
-                      items: { type: object, properties: { id: { type: string }, url: { type: string } } }
+                      items: { $ref: '#/components/schemas/PlaceReviewPhoto' }
                     author:
                       type: object
                       properties:
@@ -1705,6 +1724,17 @@ paths:
   /api/places/{id}/reviews/mine:
     parameters:
       - $ref: '#/components/parameters/Id'
+    get:
+      tags: [지도]
+      summary: 수정할 내 장소 리뷰와 기존 사진 조회
+      responses:
+        '200':
+          description: 로그인한 회원의 별점·내용·사진
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyPlaceReviewDetail' }
+        '401': { description: 로그인 필요 }
+        '404': { description: 이 장소에 로그인한 회원이 작성한 리뷰 없음 }
     put:
       tags: [지도]
       summary: 내 리뷰 고치기 (별점 · 내용 · 사진, 빠진 사진은 지움)
@@ -1979,22 +2009,36 @@ paths:
   /api/admin/posts:
     get:
       tags: [관리자 · 이용 정지]
-      summary: 게시글 관리 목록 (댓글 · 신고 수 포함)
+      summary: 공개 게시글 관리 목록 (50개씩, 댓글·신고 수 포함)
+      description: 기본은 최신순입니다. 신고된 글만 선택하면 신고 수 내림차순, 동률은 최신순입니다.
       parameters:
         - { name: category, in: query, schema: { $ref: '#/components/schemas/PostCategory' } }
-        - { name: regionId, in: query, schema: { type: string } }
-        - { name: q, in: query, schema: { type: string } }
-        - { name: reportedOnly, in: query, schema: { type: boolean } }
+        - { name: regionId, in: query, schema: { type: string }, description: 게시글의 동네 ID }
+        - { name: q, in: query, schema: { type: string, maxLength: 40 }, description: 제목·본문(편집 표시 줄 제외)·작성자 닉네임의 부분 일치 }
+        - { name: reportedOnly, in: query, schema: { type: boolean, default: false } }
         - $ref: '#/components/parameters/Page'
       responses:
-        '200': { description: 글 목록, content: { application/json: { schema: { $ref: '#/components/schemas/PostPage' } } } }
+        '200': { description: 글 목록, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPostPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/admin/posts/{id}:
+    get:
+      tags: [관리자 · 이용 정지]
+      summary: 공개 게시글 관리 상세 (본문 · 댓글 · 첨부, 조회수 미집계)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: 게시글 상세, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPostDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [관리자 · 이용 정지]
       summary: 글 삭제 (관련 신고는 HIDDEN, 작성자 경고는 sanctions API 를 이어서)
       parameters:
         - $ref: '#/components/parameters/Id'
-        - { name: reason, in: query, schema: { type: string, maxLength: 60 }, description: 삭제 사유 }
+        - { name: reason, in: query, schema: { type: string, maxLength: 200 }, description: 삭제 사유 }
       responses:
         '204': { description: 삭제 완료 }
   /api/admin/posts/{id}/comments:
@@ -2004,16 +2048,16 @@ paths:
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/BodyInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminCommentInput' } } }
       responses:
-        '200': { description: 쓴 댓글, content: { application/json: { schema: { $ref: '#/components/schemas/Comment' } } } }
+        '201': { description: 쓴 댓글, content: { application/json: { schema: { $ref: '#/components/schemas/Comment' } } } }
   /api/admin/comments/{id}:
     delete:
       tags: [관리자 · 이용 정지]
       summary: 댓글 삭제 (관련 신고는 HIDDEN)
       parameters:
         - $ref: '#/components/parameters/Id'
-        - { name: reason, in: query, schema: { type: string, maxLength: 60 }, description: 삭제 사유 }
+        - { name: reason, in: query, schema: { type: string, maxLength: 200 }, description: 삭제 사유 }
       responses:
         '204': { description: 삭제 완료 }
   /api/admin/place-review-reports:
@@ -2509,7 +2553,7 @@ components:
         username: { type: string, example: zipdemo, description: '소셜 가입자처럼 아이디가 없으면 키를 생략 (null 을 보내지 않음)' }
         email: { type: string, example: demo@zip.com, description: '소셜 회원처럼 없으면 빈 문자열 "" (현재 프론트 타입이 필수 문자열)' }
         nickname: { type: string, example: 지기 }
-        birth: { type: string, format: date, nullable: true, example: '2000-02-29', description: '생년월일(user_personal_info). 개인 정보 행이 없으면 키를 생략하고, 행은 있는데 생일이 없으면 null' }
+        birth: { type: string, nullable: true, example: '2000-02-30', description: '입력한 역법의 생년월일. 개인 정보 행이 없으면 생략, 날짜를 지웠으면 null' }
         address: { type: string, example: 서울시 마포구 합정동, description: '회원 주소(users.address). 등록된 주소가 없으면 빈 문자열 ""' }
         region:
           type: object
@@ -2550,6 +2594,8 @@ components:
               id: { type: string }
               reason: { type: string }
               at: { type: string, format: date-time }
+        birthCalendar: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생년월일 응답에만 lunar를 포함' }
+        birthLeapMonth: { type: boolean, description: '음력 윤달 여부. 양력에서는 false' }
     SignupRequest:
       type: object
       required: [username, password, nickname, email, emailVerificationToken, agreeTerms, agreePrivacy, agreePolicy, ageOver14, termsVersion]
@@ -2794,8 +2840,10 @@ components:
             address: { type: string, maxLength: 200 }
             birth:
               oneOf:
-                - { type: string, format: date, minLength: 10 }
+                - { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
                 - { type: string, enum: [''] }
+            birthCalendar: { type: string, enum: [solar, lunar], default: solar }
+            birthLeapMonth: { type: boolean, default: false }
             timeZone: { type: string, maxLength: 100, default: Asia/Seoul, description: 월급 설정용 시간대 }
             salary:
               oneOf:
@@ -2903,7 +2951,12 @@ components:
         done: { type: boolean }
         source: { type: string, enum: [USER, RENT] }
         anniv: { type: boolean, description: '기념일 (events.is_anniversary)' }
+        birthday: { type: boolean, description: '생일 기념일일 때만 true로 포함 (events.is_birthday). 이관된 기존 음력 기념일에는 생략' }
         yearly: { type: boolean, description: '매년 반복 (events.repeat_yearly)' }
+        calendarType: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생일과 이관된 음력 기념일 응답에서 lunar' }
+        originalDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: '음력 원본 날짜. date는 변환한 양력 날짜' }
+        leapMonth: { type: boolean, description: '음력 원본의 윤달 여부' }
+        calendarFallback: { type: string, enum: [lastDay, solar], description: '없는 음력 날짜는 해당 음력 월 말일(윤달이 없으면 평달 말일) 또는 처음 등록한 양력 월일로 대체. 생략 시 lastDay' }
     EventInput:
       type: object
       properties:
@@ -2912,7 +2965,14 @@ components:
         title: { type: string, maxLength: 60 }
         category: { type: string, nullable: true }
         anniv: { type: boolean }
+        birthday: { type: boolean, description: '생일이면 true 및 anniv=true. 기타 기념일·일반 일정은 false. 수정에서 생략 시 유지' }
         yearly: { type: boolean }
+        done: { type: boolean }
+        source: { type: string, enum: [USER, RENT] }
+        calendarType: { type: string, enum: [solar, lunar], description: '생략 시 기존 역법 유지(신규는 양력). 새 음력 날짜 설정은 생일에만 허용하며 이관된 기존 음력 기념일은 날짜·윤달·대체 방식 그대로 저장 가능' }
+        originalDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: '음력 원본 날짜. date는 변환한 양력 날짜' }
+        leapMonth: { type: boolean, description: '음력 원본의 윤달 여부' }
+        calendarFallback: { type: string, enum: [lastDay, solar], description: '없는 음력 날짜는 해당 음력 월 말일(윤달이 없으면 평달 말일) 또는 처음 등록한 양력 월일로 대체. 생략 시 lastDay' }
     EventCategory:
       type: object
       required: [id, name, ico, system, items]
@@ -3174,9 +3234,11 @@ components:
       properties:
         id: { type: string }
         author: { $ref: '#/components/schemas/Author' }
-        body: { type: string, maxLength: 100 }
+        body: { type: string, maxLength: 200 }
         mine: { type: boolean }
+        reported: { type: boolean, description: 내가 이 댓글을 신고했는지 }
         staff: { type: boolean, description: '운영자 댓글 → ''운영자'' 표시, 신고 · 수정 불가' }
+        parentId: { type: string, nullable: true, description: 답글이 달린 댓글 ID. 일반 댓글이면 null. }
         createdAt: { type: string, format: date-time }
     Post:
       type: object
@@ -3196,8 +3258,8 @@ components:
         views: { type: integer, format: int64, minimum: 0 }
         reported: { type: boolean, description: 내가 이 글을 신고했는지 }
         homeTip: { type: boolean, description: 관리자가 홈 꿀팁으로 지정한 글인지 }
-        thumbnail: { type: string, nullable: true, description: '붙인 순서로 첫 사진 첨부의 주소 (사진이 없으면 null). 목록 요약(GET /api/posts · /mine · /popular)은 attachments 대신 이 값만 줍니다 (2026-12-02)' }
-        attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' }, description: 상세 · 쓰기 · 관리자 목록에만 }
+        thumbnail: { type: string, nullable: true, description: '붙인 순서로 첫 사진 첨부의 주소 (사진이 없으면 null). 목록 요약(GET /api/posts · /mine · /popular · /trending)은 attachments 대신 이 값만 줍니다.' }
+        attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' }, description: 회원 게시글 상세 · 쓰기 응답에 포함 }
         comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
     PostInput:
       type: object
@@ -3228,6 +3290,41 @@ components:
         suggestedQuery:
           type: string
           description: 회원 게시글 검색의 첫 페이지가 0건인 경우, 같은 동네·카테고리에서 공개 글이 있는 교정 후보가 하나일 때만 반환합니다.
+    AdminPostSummary:
+      type: object
+      required: [id, region, category, title, author, createdAt, likes, commentCount, reportCount]
+      properties:
+        id: { type: string }
+        region: { $ref: '#/components/schemas/RegionRef' }
+        category: { $ref: '#/components/schemas/PostCategory' }
+        title: { type: string, maxLength: 100 }
+        author: { $ref: '#/components/schemas/Author' }
+        createdAt: { type: string, format: date-time }
+        likes: { type: integer, minimum: 0 }
+        commentCount: { type: integer, minimum: 0, description: 공개 댓글 수 }
+        reportCount: { type: integer, format: int64, minimum: 0, description: 글과 그 댓글에 접수된 전체 신고 수 (처리 완료 포함) }
+    AdminPostPage:
+      type: object
+      required: [items, hasNext]
+      properties:
+        items: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/AdminPostSummary' } }
+        hasNext: { type: boolean }
+    AdminPostDetail:
+      type: object
+      required: [id, title, author, body, attachments, comments]
+      properties:
+        id: { type: string }
+        title: { type: string, maxLength: 100 }
+        author: { $ref: '#/components/schemas/Author' }
+        body: { type: string, maxLength: 2000 }
+        attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
+        comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
+    AdminCommentInput:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, maxLength: 200 }
+        parentId: { type: string, nullable: true }
     ReportReason:
       type: string
       enum: [ABUSE, FALSE_INFO, PRIVACY, AD_ILLEGAL, COPYRIGHT, OTHER]
@@ -3495,6 +3592,39 @@ components:
                 month: { type: string, example: '2026-11' }
 
     # 지도
+    MyPlaceReview:
+      type: object
+      required: [id, placeId, placeName, rating, body, createdAt]
+      properties:
+        id: { type: string }
+        placeId: { type: string, description: 'DB 장소 id 또는 kakao:장소id' }
+        placeName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string, maxLength: 300, description: 내용이 없으면 빈 문자열 }
+        createdAt: { type: string, format: date-time }
+    MyPlaceReviewCount:
+      type: object
+      required: [count]
+      properties:
+        count: { type: integer, format: int64, minimum: 0 }
+    MyPlaceReviewDetail:
+      type: object
+      required: [id, rating, body, photos]
+      properties:
+        id: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string, maxLength: 300, description: 내용이 없으면 빈 문자열 }
+        photos:
+          type: array
+          maxItems: 5
+          description: 첨부 순서대로 반환하며 사진이 없으면 빈 배열
+          items: { $ref: '#/components/schemas/PlaceReviewPhoto' }
+    PlaceReviewPhoto:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: string }
+        url: { type: string }
     Place:
       type: object
       properties:
@@ -3697,7 +3827,9 @@ components:
         username: { type: string, nullable: true, description: 로그인 아이디 }
         email: { type: string, nullable: true }
         nickname: { type: string }
-        birth: { type: string, format: date, nullable: true }
+        birth: { type: string, nullable: true, description: '입력한 역법의 YYYY-MM-DD. 음력 2월 30일 허용' }
+        birthCalendar: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생년월일 응답에만 lunar를 포함' }
+        birthLeapMonth: { type: boolean, description: '음력 윤달 여부. 양력에서는 false' }
     ProfileInfoUpdate:
       type: object
       required: [nickname, birth]
@@ -3708,13 +3840,14 @@ components:
           minLength: 2
           description: 앞뒤 공백을 제거한 뒤 유니코드 코드 포인트 기준 2~12자
         birth:
-          description: 서울 시간대 기준 오늘까지의 실제 날짜 또는 생년월일을 지우기 위한 빈 문자열
+          description: 입력한 역법의 날짜. 양력 변환 후 서울 기준 오늘까지여야 하며 빈 문자열이면 미등록
           oneOf:
             - type: string
-              format: date
               pattern: '^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$'
             - type: string
               enum: ['']
+        birthCalendar: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생년월일 응답에만 lunar를 포함' }
+        birthLeapMonth: { type: boolean, description: '음력 윤달 여부. 양력에서는 false' }
     CommunityNeighborsResponse:
       type: object
       required: [region, neighbors]

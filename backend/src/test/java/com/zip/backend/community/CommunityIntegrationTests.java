@@ -1,11 +1,15 @@
 package com.zip.backend.community;
 
+import static com.zip.backend.common.Zones.KOREA;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.YearMonth;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +58,47 @@ class CommunityIntegrationTests {
         String response = call(token, post("/api/posts"), "{\"category\":\"" + category + "\",\"title\":\"" + title + "\",\"body\":\"" + body + "\"}")
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(response, "$.id");
+    }
+
+    @Test void trendingUsesTheWholeCurrentMonthAndTheFeedFilters() throws Exception {
+        var month = YearMonth.now(KOREA);
+        var start = month.atDay(1).atStartOfDay(KOREA).toInstant();
+        var end = month.plusMonths(1).atDay(1).atStartOfDay(KOREA).toInstant();
+        monthlyPost(100, 1, 2, "FREE", "전월 최다 공감", "VISIBLE", 100, 0, start.minusSeconds(1));
+        monthlyPost(101, 1, 2, "FREE", "이번 달 최다 반응", "VISIBLE", 2, 8, start);
+        monthlyPost(102, 1, 2, "FREE", "다음 달 글", "VISIBLE", 100, 0, end);
+        monthlyPost(103, 1, 2, "FREE", "숨김 글", "HIDDEN", 100, 0, start.plusSeconds(1));
+        monthlyPost(104, 1, 2, "FREE", "삭제 글", "DELETED", 100, 0, start.plusSeconds(1));
+        monthlyPost(105, 2, 3, "FREE", "이웃 동네 소식", "VISIBLE", 30, 0, start.plusSeconds(1));
+        monthlyPost(106, 1, 2, "TIP", "이번 달 꿀팁", "VISIBLE", 25, 0, start.plusSeconds(1));
+        for (int i = 0; i < 22; i++) {
+            monthlyPost(110 + i, 1, 2, "FREE", "최근 소식 " + i, "VISIBLE", 1, 0, start.plusSeconds(2 + i));
+        }
+
+        String path = "/api/posts/trending";
+        String token = login("mapo01");
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        call(token, get(path).param("scope", "here").param("category", "FREE"), null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5))
+            .andExpect(jsonPath("$[0].id").value("101")).andExpect(jsonPath("$[1].id").value("131"));
+        call(token, get(path).param("scope", "near"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value("105")).andExpect(jsonPath("$[1].id").value("106"));
+        call(token, get(path).param("scope", "all").param("q", "꿀팁"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value("106"));
+        call(token, get(path).param("regionId", "3"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value("105"));
+        call(token, get(path).param("scope", "all").param("regionId", "3"), null).andExpect(status().isBadRequest());
+        call(token, get(path).param("regionId", "999999"), null).andExpect(status().isNotFound());
+        call(login("nowhere1"), get(path).param("scope", "here"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private void monthlyPost(long id, long owner, long region, String category, String title, String status,
+        int likes, int comments, Instant createdAt) {
+        jdbc.update("""
+            INSERT INTO posts (id, user_id, region_id, category, title, body, status, like_count, comment_count, created_at)
+            VALUES (?, ?, ?, ?, ?, '검증 본문', ?, ?, ?, ?)
+            """, id, owner, region, category, title, status, likes, comments, Timestamp.from(createdAt));
     }
 
     @Test void myPostCountUsesTheSignedInAccountAcrossLogins() throws Exception {

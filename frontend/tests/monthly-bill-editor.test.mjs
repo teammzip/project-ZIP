@@ -163,19 +163,16 @@ test('행의 수정 폼을 접으면 날짜 갱신을 멈추고 다시 열면 �
   assert.equal(ui.calls[0].args[3].dueDate, bill.dueDate)
 })
 
-test('선택 월 기록 삭제 후 고정 지출·신고서 목록과 해당 고지서 상세만 갱신한다', async () => {
+test('선택 월 기록 삭제 후 고정 지출 목록과 해당 고지서 메모 조회만 갱신한다', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity } } })
   const fixed = (month, zone = 'Asia/Seoul', session = 's1', owner = '1') =>
     ledgerQueries.monthlyBillsOptions(owner, session, zone, month, true).queryKey
-  const reports = (month, zone = 'Asia/Seoul', session = 's1', owner = '1') =>
-    [...ledgerQueries.reportBillOptionsKey(owner, session), zone, month]
   const memo = (month, id = bill.id, session = 's1', version = 0) =>
     [...ledgerQueries.reportBillMemoKey(session, month, id), version]
   const month = '2026-11', otherMonth = '2026-12'
-  const affected = [fixed(month), fixed(month, 'America/New_York'), reports(month), memo(month)]
-  const inactive = [fixed(month, 'UTC'), reports(month, 'UTC'), memo(month, bill.id, 's1', 1)]
+  const affected = [fixed(month), fixed(month, 'America/New_York'), memo(month)]
+  const inactive = [fixed(month, 'UTC'), memo(month, bill.id, 's1', 1)]
   const unaffected = [fixed(otherMonth), fixed(month, 'UTC', 's2'), fixed(month, 'UTC', 's1', '2'),
-    reports(otherMonth), reports(month, 'UTC', 's2'), reports(month, 'UTC', 's1', '2'),
     memo(otherMonth), memo(month, '99'), memo(month, bill.id, 's2')]
   const requests = [], subscriptions = []
   try {

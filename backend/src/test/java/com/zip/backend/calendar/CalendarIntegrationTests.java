@@ -36,6 +36,74 @@ class CalendarIntegrationTests {
     @Autowired PasswordEncoder passwords;
     String me, other;
 
+    @Test void onlyBirthdayAnniversariesCanSetLunarDatesAndTheirKindSurvivesEdits() throws Exception {
+        String id = create(me, """
+            {"title":"양력 생일","date":"2000-04-04","anniv":true,"birthday":true,"yearly":true}
+            """);
+        call(me, get("/api/events"), null).andExpect(jsonPath("$[0].birthday").value(true));
+        call(me, patch("/api/events/" + id), "{\"title\":\"생일 수정\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.birthday").value(true));
+        call(me, patch("/api/events/" + id), """
+            {"calendarType":"lunar","originalDate":"2000-02-30"}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.date").value("2000-04-04"));
+        call(me, patch("/api/events/" + id), "{\"birthday\":false}").andExpect(status().isBadRequest());
+        call(me, patch("/api/events/" + id), """
+            {"birthday":false,"calendarType":"solar","date":"2026-12-11"}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.birthday").doesNotExist())
+            .andExpect(jsonPath("$.calendarType").doesNotExist()).andExpect(jsonPath("$.originalDate").doesNotExist());
+        call(me, post("/api/events"), """
+            {"title":"입주 기념일","date":"2000-04-04","anniv":true,"birthday":false,
+             "calendarType":"lunar","originalDate":"2000-02-30"}
+            """).andExpect(status().isBadRequest());
+        call(me, post("/api/events"), """
+            {"title":"일반 일정","date":"2026-12-11","birthday":true}
+            """).andExpect(status().isBadRequest());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM events WHERE is_birthday=TRUE", Integer.class));
+    }
+
+    @Test void v19LunarAnniversaryKeepsItsDateAndKindUntilExplicitlyClassified() throws Exception {
+        jdbc.update("""
+            INSERT INTO events(id,user_id,title,event_date,is_anniversary,repeat_yearly,calendar_type,original_date,leap_month,calendar_fallback)
+            VALUES (501,1,'음력 입주 기념일','2023-03-22',TRUE,TRUE,'lunar','2023-02-01',TRUE,'solar')
+            """);
+        call(me, get("/api/events"), null).andExpect(jsonPath("$[0].birthday").doesNotExist())
+            .andExpect(jsonPath("$[0].originalDate").value("2023-02-01"));
+        call(me, patch("/api/events/501"), """
+            {"title":"이사 기념일","date":"2023-03-22","anniv":true,"birthday":false,"yearly":true,
+             "calendarType":"lunar","originalDate":"2023-02-01","leapMonth":true,"calendarFallback":"solar"}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("이사 기념일"))
+            .andExpect(jsonPath("$.birthday").doesNotExist()).andExpect(jsonPath("$.calendarType").value("lunar"))
+            .andExpect(jsonPath("$.originalDate").value("2023-02-01")).andExpect(jsonPath("$.leapMonth").value(true))
+            .andExpect(jsonPath("$.calendarFallback").value("solar")).andExpect(jsonPath("$.yearly").value(true));
+        call(me, patch("/api/events/501"), "{\"originalDate\":\"2023-02-02\"}").andExpect(status().isBadRequest());
+        call(me, patch("/api/events/501"), "{\"date\":\"2023-03-23\"}").andExpect(status().isBadRequest());
+        call(me, patch("/api/events/501"), "{\"calendarFallback\":\"lastDay\"}").andExpect(status().isBadRequest());
+        call(other, patch("/api/events/501"), "{\"birthday\":true}").andExpect(status().isNotFound());
+        call(me, patch("/api/events/501"), "{\"birthday\":true}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.birthday").value(true)).andExpect(jsonPath("$.date").value("2023-03-22"));
+    }
+
+    @Test void lunarAnniversaryRoundTripsAndPartialEditsPreserveOriginal() throws Exception {
+        var response = call(me, post("/api/events"), """
+            {"title":"음력 생일","date":"2000-04-04","anniv":true,"birthday":true,"yearly":true,
+             "calendarType":"lunar","originalDate":"2000-02-30","leapMonth":false,"calendarFallback":"lastDay"}
+            """).andExpect(status().isCreated()).andExpect(jsonPath("$.originalDate").value("2000-02-30"))
+            .andExpect(jsonPath("$.date").value("2000-04-04")).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(response, "$.id");
+        call(me, patch("/api/events/" + id), "{\"title\":\"수정한 생일\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.calendarType").value("lunar"))
+            .andExpect(jsonPath("$.originalDate").value("2000-02-30"));
+        call(me, get("/api/events").param("from", "2026-04-01").param("to", "2026-04-30"), null)
+            .andExpect(jsonPath("$[0].calendarFallback").value("lastDay"));
+        assertEquals(java.sql.Date.valueOf("2000-04-04"), jdbc.queryForObject("SELECT event_date FROM events WHERE id=?", java.sql.Date.class, id));
+        call(other, patch("/api/events/" + id), "{\"title\":\"다른 회원\"}").andExpect(status().isNotFound());
+        call(me, patch("/api/events/" + id), "{\"leapMonth\":true}").andExpect(status().isBadRequest());
+        call(me, patch("/api/events/" + id), "{\"anniv\":false,\"yearly\":false}").andExpect(status().isBadRequest());
+        call(me, patch("/api/events/" + id), "{\"calendarType\":\"solar\",\"leapMonth\":false,\"date\":\"2000-01-01\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.calendarType").doesNotExist());
+        assertEquals(null, jdbc.queryForObject("SELECT original_date FROM events WHERE id=?", String.class, id));
+    }
+
     @BeforeEach void seed() throws Exception {
         String hash = passwords.encode("abcd123!");
         jdbc.update("INSERT INTO users (id, login_id, password_hash, nickname) VALUES (1, 'mapo01', ?, '마포주민'), (2, 'yongsan1', ?, '용산주민')", hash, hash);

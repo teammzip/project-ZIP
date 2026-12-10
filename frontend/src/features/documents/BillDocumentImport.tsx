@@ -3,16 +3,21 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
-import { invalidateMonthlyBillLists } from '@/features/life/ledgerQueries'
+import { invalidateMonthlyBillsMonth } from '@/features/life/ledgerQueries'
 import { getErrorMessage } from '@/lib/apiClient'
 import common from '@/styles/common.module.css'
 import { BILL_NAMES, readBillPhoto, registerBillPhoto, type BillKind, type RegisteredBill } from './api'
 import { DocumentPhotoInput } from './DocumentPhotoInput'
-import { BillReportPrompt } from './BillReportPrompt'
+type Props = {
+  month: string
+  currentMonth: string
+  timeZone: string
+  canImport: boolean
+  onRegistered: (month: string) => void
+  onOpenReport: (bill: RegisteredBill, opener: HTMLButtonElement) => void
+}
 
-type Props = { month: string; currentMonth: string; timeZone: string; canImport: boolean; onRegistered: (month: string) => void }
-
-export function BillDocumentImport({ month, currentMonth, timeZone, canImport, onRegistered }: Props) {
+export function BillDocumentImport({ month, currentMonth, timeZone, canImport, onRegistered, onOpenReport }: Props) {
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [photo, setPhoto] = useState<File | null>(null)
@@ -21,6 +26,7 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [registeredBill, setRegisteredBill] = useState<RegisteredBill | null>(null)
+  const [showReportPrompt, setShowReportPrompt] = useState(false)
 
   const close = () => {
     setOpen(false)
@@ -59,8 +65,9 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
       const result = await registerBillPhoto(preview.draftId, { ...review, kind: review.kind, amount: Number(review.amount) })
       if (!current()) return
       setRegisteredBill(result)
+      setShowReportPrompt(true)
       close()
-      void invalidateMonthlyBillLists(client, user.id, sessionKey, result.month)
+      void invalidateMonthlyBillsMonth(client, user.id, sessionKey, result.month)
       onRegistered(result.month)
     } catch (cause) {
       if (!current()) return
@@ -75,9 +82,12 @@ export function BillDocumentImport({ month, currentMonth, timeZone, canImport, o
 
   return <div className={common.stack}>
     {!open && canImport && <div><Button variant="line" onClick={() => { setOpen(true); setRegisteredBill(null) }}>고지서 가져오기</Button></div>}
-    {registeredBill && <>
+    {registeredBill?.month === month && <>
       <p role="status">{registeredBill.month} 고지서를 미납으로 등록했어요.</p>
-      <BillReportPrompt bill={registeredBill} />
+      {showReportPrompt && <section aria-label="수기 신고서 작성 여부" className={common.actions}>
+        <Button variant="line" aria-haspopup="dialog" onClick={(event) => onOpenReport(registeredBill, event.currentTarget)}>수기 신고서 등록</Button>
+        <Button variant="ghost" onClick={() => setShowReportPrompt(false)}>나중에</Button>
+      </section>}
     </>}
     {open && <form className={common.form} aria-label="고지서 가져오기" onSubmit={(event) => {
       event.preventDefault()

@@ -2,7 +2,7 @@
 
 2026-11-24 코드 및 계약 확인 · [수집 기준](../raw/index.md#2026-11-24--api-계약-변경-반영) · [위키 색인](../index.md)
 
-서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L352) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
+서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L345) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
 
 | 입력 화면 | 저장 경로 | 저장 후 조회 |
 | --- | --- | --- |
@@ -62,6 +62,8 @@
 
 ### 내 집 정보와 첫 주거 설문의 DTO
 
+2026-12-10 설문의 `birth`에 `birthCalendar`와 `birthLeapMonth`를 추가했습니다. 개인 정보와 같은 변환·미래 날짜 검증을 거치며 공통 회원 응답에서 원본 역법을 복원합니다. [생년월일·기념일 역법 정책](calendar-notifications.md#기념일-음력양력-지원-점검)
+
 2026-12-09 설문은 [월급 기록 방식](fixed-expenses.md#매달-실제-수령액-기록)을 선택합니다. 자동 등록은 `salary`의 금액·월/연 기준·매월 수령일과 `autoRegister: true`, 실제 수령액 기록은 `{ autoRegister: false }`만 보냅니다. 문서 확인 시 `salaryDocument.autoRegister`로 같은 방식을 전달하며 두 수입 본문을 동시에 보내지 않습니다. 잘못된 불리언·혼합 본문은 거부하고 완료된 설문 재요청은 현재 설정을 덮어쓰지 않습니다. 방식 변경은 이후 수입 정보에서 처리합니다. [요청 계약](../../frontend/API.md) · [설문 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
 
 - 2026-11-25 적용. 조회와 두 저장 API가 `HomeInfoResponse`를 반환합니다. `settings`는 생활 설정 API와 `SettingsResponse`를 공유합니다. 계약·대출·초안·관리비가 없을 때 명시적 `null`, 이자 기록이 없을 때 빈 배열, 대출 초안에서 생략한 필드를 보존합니다. 첫 주거 설문 서비스는 기존 계약·대출을 DTO에서 읽어 생략된 답변에 적용합니다. [내 집 정보 응답 DTO](../../backend/src/main/java/com/zip/backend/settings/HomeInfoResponse.java) · [공통 생활 설정 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsResponse.java) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
@@ -82,7 +84,7 @@
 | 계약 전체 저장의 `loan` | 전세 대출의 이자 자동 기록을 중지합니다. | `null`도 중지합니다. 대출 조건 객체는 전세 계약에 저장할 수 있습니다. |
 | 대출 전용 저장의 `loan` | `400`을 반환합니다. | 네 조건이 있는 객체는 전세 대출을 설정하고 `null`은 중지합니다. |
 
-같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 OpenAPI](../../backend/openapi.yaml#L352) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
+같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 OpenAPI](../../backend/openapi.yaml#L345) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
 
 ## 생활 설정 전체 저장 요청 DTO
 
@@ -91,6 +93,8 @@
 주소·동네를 생략하면 이전 설정을 읽어 사용합니다. `homeAddress: null`은 집 주소를 비우고 `regionLocation: null`만 보내면 동네 선택을 해제합니다. 저장 서비스는 회원 잠금 안에서 요청한 지역 ID와 이름이 일치하는지, `verified` 위치가 기존 위치·ID와 같은지 검사합니다. `notiTypes`를 담은 GET 응답도 그대로 PUT할 수 있으며, 종류별 변경은 전용 PATCH에서 저장합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L38) · [생활 설정 API](../../frontend/API.md#설정) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
 ## 주소와 회원 설정
+
+2026-12-10 공용 API 문서를 대조했습니다. [관리자 게시글의 동네 필터](community-operations.md#관리자-게시글-목록상세-응답-dto)는 글에 저장된 행정구역 ID를 사용합니다. 내 집과 생활 설정의 주소 저장은 각각 이 문서의 주거 정보와 생활 설정 계약을 따릅니다.
 
 홈 메모 선택은 주거 정보와 별도의 API로 조회합니다. 메모 목록이 같아도 선택한 메모와 표시 순서는 다시 확인합니다. [홈 메모 동기화](ledger-memos.md#메모-목록의-조건부-조회)
 

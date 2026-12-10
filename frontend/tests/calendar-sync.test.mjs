@@ -342,3 +342,18 @@ test('일정 완료 체크 · 수정 · 삭제가 서버에 간다', async () =>
   await t.settle()
   assert.equal(t.server.events.size, 0)
 })
+
+test('생일 구분과 음력 원본은 재조회·편집 후에도 유지하고 기타 기념일로 바꾸면 해제한다', async () => {
+  const t = setup({ events: [{ id: 1, date: '2000-04-04', title: '생일', anniv: true, yearly: true, birthday: true, calendarType: 'lunar', originalDate: '2000-02-30', leapMonth: false, calendarFallback: 'lastDay' }] })
+  t.start()
+  await t.settle()
+  assert.equal(t.store.getState().events[0].birthday, true)
+  t.store.getState().updateEvent({ ...t.store.getState().events[0], title: '수정한 생일' })
+  await t.runTimers()
+  assert.equal(t.server.events.get(1).birthday, true)
+  assert.equal(t.server.events.get(1).originalDate, '2000-02-30')
+  t.store.getState().updateEvent({ ...t.store.getState().events[0], birthday: false, calendarType: 'solar', originalDate: undefined, leapMonth: false })
+  await t.runTimers()
+  assert.equal(t.server.events.get(1).birthday, false)
+  assert.equal(t.server.events.get(1).calendarType, 'solar')
+})

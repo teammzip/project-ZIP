@@ -617,6 +617,22 @@ button.notiBtn.unread b {
 .fixedExpenseActionList > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .fixedExpenseActionList button { width: 100%; }
 .fixedExpenseActions:has(form) { flex: 1 0 100%; }
+
+.billReportAction {
+  width: fit-content;
+  padding: 3px 0;
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.billReportDialog {
+  display: grid;
+  width: min(620px, 100%);
+  gap: 12px;
+}
 .fixedExpenseDetails { margin-top: 14px; color: var(--color-muted); font-size: 12px; }
 .fixedExpenseDetails > summary { cursor: pointer; }
 .monthlyEditor .quickCat { --c: var(--color-primary); }

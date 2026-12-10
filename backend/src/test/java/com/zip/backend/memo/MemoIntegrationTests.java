@@ -100,7 +100,8 @@ class MemoIntegrationTests {
         String id = create(me, "{\"title\":\"만료 검증\"}");
         call(me, patch("/api/memos/{id}", id), "{\"trashed\":true}").andExpect(status().isOk());
         String before = tag(call(me, get("/api/memos").param("includeTrash", "true"), null).andExpect(jsonPath("$[0].id").value(id)));
-        jdbc.update("UPDATE memos SET trashed_at = ? WHERE id = ?", Timestamp.from(clock.instant().minus(Duration.ofDays(30))), id);
+        // Use an expired fixture with room for JDBC timestamp rounding during the request.
+        jdbc.update("UPDATE memos SET trashed_at = ? WHERE id = ?", Timestamp.from(clock.instant().minus(Duration.ofDays(30)).minusSeconds(1)), id);
         call(me, ifUnchanged(before).param("includeTrash", "true"), null).andExpect(status().isOk()).andExpect(content().json("[]"));
         call(me, patch("/api/memos/{id}", id), "{\"trashed\":false}").andExpect(status().isNotFound());
     }

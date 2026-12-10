@@ -27,6 +27,8 @@ export const PHOTO_TYPES = ['image/jpeg', 'image/png']
 export const PHOTO_BYTES = 2 * 1024 * 1024
 export type ReviewSummary = { id: string; rating: number; count: number }
 export type MyReview = { id: string; placeId: string; placeName: string; rating: number; body: string; createdAt: string }
+export type MyReviewCount = { count: number }
+export type MyReviewDetail = Pick<MyReview, 'id' | 'rating' | 'body'> & { photos: ReviewPhoto[] }
 export type ReviewReportStatus = 'RECEIVED' | 'HIDDEN' | 'DISMISSED'
 export type AdminReviewReport = {
   id: string
@@ -45,6 +47,7 @@ export type AdminReviewReport = {
 type Me = { id: string; nickname: string }
 
 const path = (placeId: string) => `/places/${encodeURIComponent(placeId)}/reviews`
+const myReviewsPath = '/places/reviews/mine'
 
 // ---------- 목업 저장소 (목업 모드 전용, 새로고침하면 비워짐) ----------
 
@@ -138,7 +141,22 @@ const uploadPhotos = async (photos: PhotoDraft[]) => {
 export const reviewApi = {
   mine: async (me?: Me): Promise<MyReview[]> => isMockApi
     ? [...mock.reviews].flatMap(([placeId, reviews]) => reviews.filter((r) => r.author.id === me?.id).map((r) => ({ id: r.id, placeId, placeName: r.placeName, rating: r.rating, body: r.body, createdAt: r.createdAt }))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    : (await apiClient.get<MyReview[]>('/places/reviews/mine')).data,
+    : (await apiClient.get<MyReview[]>(myReviewsPath)).data,
+  mineCount: async (me?: Me): Promise<MyReviewCount> => {
+    if (!isMockApi) return (await apiClient.get<MyReviewCount>(`${myReviewsPath}/count`)).data
+    let count = 0
+    for (const reviews of mock.reviews.values()) {
+      count += reviews.filter((r) => r.author.id === me?.id).length
+    }
+    return { count }
+  },
+  mineDetail: async (placeId: string, me?: Me): Promise<MyReviewDetail> => {
+    if (!isMockApi) return (await apiClient.get<MyReviewDetail>(`${path(placeId)}/mine`)).data
+    const review = mock.reviews.get(placeId)?.find((r) => r.author.id === me?.id)
+    if (!review) throw new Error('이 장소에 쓴 내 리뷰가 없어요.')
+    const { id, rating, body, photos } = review
+    return { id, rating, body, photos }
+  },
   discardPhotos: async (photos: PhotoDraft[]) => {
     if (isMockApi) return
     await Promise.allSettled(photos.filter((p) => p.file && p.id).map((p) => apiClient.delete(`/files/${encodeURIComponent(p.id!)}/unused`)))
@@ -174,12 +192,17 @@ export const reviewApi = {
 
 export const reviewKeys = {
   all: ['map', 'reviews'] as const,
-  place: (placeId: string) => ['map', 'reviews', 'place', placeId] as const,
+  place: (placeId: string, userId: string | undefined, sessionKey: string | null) =>
+    ['map', 'reviews', 'place', placeId, userId, sessionKey] as const,
+  mine: (userId: string | undefined, sessionKey: string | null) => ['map', 'reviews', 'mine', userId, sessionKey] as const,
+  mineCount: (userId: string | undefined, sessionKey: string | null) => ['map', 'reviews', 'mine-count', userId, sessionKey] as const,
+  mineDetail: (placeId: string, userId: string | undefined, sessionKey: string | null) =>
+    ['map', 'reviews', 'mine-detail', placeId, userId, sessionKey] as const,
   summary: (ids: string[]) => ['map', 'reviews', 'summary', ids.join(',')] as const,
   admin: ['map', 'reviews', 'admin'] as const,
 }
 
-/** 리뷰가 바뀌면 (쓰기 · 고치기 · 지우기 · 신고 처리) 장소 리뷰 · 목록 별점을 모두 새로 */
+/** 리뷰가 바뀌면 장소 리뷰 · 별점 · 내 리뷰 조회를 함께 갱신 */
 export function useInvalidateReviews() {
   const qc = useQueryClient()
   return () => qc.invalidateQueries({ queryKey: reviewKeys.all })

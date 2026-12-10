@@ -7,7 +7,7 @@
 | 영역 | 확인한 구현과 범위 |
 | --- | --- |
 | 이메일·소셜 로그인 | Google·Naver·Kakao는 설정된 제공자만 활성화됩니다. 아이디나 이메일이 없는 소셜 계정의 개인 정보 응답은 해당 필드를 `null`로 보냅니다. [가입·계정 찾기·소셜 로그인](application.md#인증과-토큰-재발급) · [내 개인 정보 응답](application.md#내-개인-정보-응답-dto) · [이메일 인증 서비스](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java)(메일 계정 발송 한도를 넘지 않게 서버 전체·IP별 상한, [발송 제한](application.md#인증과-토큰-재발급)) · [소셜 설정 코드](../../backend/src/main/java/com/zip/backend/auth/SocialOAuthConfiguration.java) |
-| Gemini·고지서와 전용 OCR | 가계부는 Gemini 인식값을 검토해 고정 지출에 등록하고, AI의 수기 신고서는 OCR.space Engine 3으로 손글씨를 읽어 등록된 고지서의 메모에 연결합니다. [가계부 고지서 등록](fixed-expenses.md#가계부에서-고지서-등록) · [수기 신고서 초안](ledger-memos.md#수기-신고서-초안) · [서버 설정과 데이터 흐름](#가계부-고지서와-수기-신고서-ocr) |
+| Gemini·고지서와 전용 OCR | 가계부는 Gemini 인식값을 검토해 고정 지출에 등록하고, 가계부의 수기 신고서는 OCR.space Engine 3으로 손글씨를 읽어 등록된 고지서의 메모에 연결합니다. [가계부 고지서 등록](fixed-expenses.md#가계부에서-고지서-등록) · [수기 신고서 초안](ledger-memos.md#수기-신고서-초안) · [서버 설정과 데이터 흐름](#가계부-고지서와-수기-신고서-ocr) |
 | AI 사용량 안내 | AI 한도에 도달하면 화면에서 기능 사용법·문의 안내·질문 재전송을 사용할 수 있습니다. PR #136 시점에 임시 계정으로 WebKit PC·모바일 화면과 재전송을 확인했습니다. [AI 대화 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [변경 기록](../../CHANGELOG.md#프론트엔드) |
 | 지도·날씨·GPS | [카카오 장소 식별자](map-place-ids.md) · [홈 날씨 위치](#홈-날씨-위치) |
 | 약관·소개 화면 | 개인정보 처리방침 5번에 외부로 전송하는 서비스와 처리 위치를 안내합니다. 대상은 Gemini API(미국), OCR.space(프랑스·독일·핀란드), 카카오 로컬(대한민국), OpenStreetMap 지도·Nominatim(영국), Open-Meteo(스위스), Gmail 메일 발송(미국)입니다. 소개 화면에는 서버 저장과 외부 서비스 출처를 안내합니다. 2026-11-28 쓰레기 배출일 알림을 없애면서 배출 요일을 일정 화면의 배출표로 확인한다는 문구를 적용했습니다. 출시 전 클라우드 업체와 데이터 보관 국가 확정, 운영 메일 발송 업체 확정은 남은 작업입니다. 처리방침 1번의 수집 항목에는 동네 인증 때 쓰는 현재 위치가 아직 없습니다. [개인정보 처리방침](../../frontend/src/features/legal/content.ts) · [소개 화면 문구](../../frontend/src/features/brand/content.ts) · [Gemini 약관 마이그레이션](../../db/migrations/20261122_06_terms_privacy_ai.sql) · [외부 전송 약관 마이그레이션](../../db/migrations/20261127_01_terms_privacy_transfers.sql) · [OCR.space 안내 마이그레이션](../../db/flyway/V8__ocr_space_privacy.sql) |
@@ -46,7 +46,7 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 DTO 적용 전후에 H2의 AI 대화·월별 고정 지출 통합 테스트 31개를 실행해 통과했습니다. 대화 목록의 `null` 필드, 카드 없는 메시지의 키 생략, 지출 요약과 고지서 등록 링크의 카드 구조를 HTTP 응답으로 확인했습니다. [AI 대화 통합 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
-OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1342) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
+OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1370) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
 ## AI 대화 카드 저장 요청 DTO
 
@@ -90,7 +90,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 #### AI 고지서 등록·취소 요청 DTO
 
-2026-12-09 적용. `BillPhotoDecisionRequest`는 `{ "register": true }`를 등록, `{ "register": false }`를 취소로 읽습니다. 생략, `null`, 문자열·숫자처럼 JSON 불리언이 아닌 값은 `400`을 반환합니다. 추가 필드는 기존 호출 호환을 위해 무시합니다. 입력 검증이 통과해야 초안 처리 트랜잭션을 시작합니다. 유효하지 않은 입력은 가계부와 대화 기록을 바꾸지 않으며, 유효 시간 안에 같은 초안으로 올바른 결정을 보낼 수 있습니다. 이미 처리한 같은 결정은 저장된 답변을 돌려줍니다. [서버 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoDecisionRequest.java) · [검증과 결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [OpenAPI](../../backend/openapi.yaml#L1504) · [프론트 API 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
+2026-12-09 적용. `BillPhotoDecisionRequest`는 `{ "register": true }`를 등록, `{ "register": false }`를 취소로 읽습니다. 생략, `null`, 문자열·숫자처럼 JSON 불리언이 아닌 값은 `400`을 반환합니다. 추가 필드는 기존 호출 호환을 위해 무시합니다. 입력 검증이 통과해야 초안 처리 트랜잭션을 시작합니다. 유효하지 않은 입력은 가계부와 대화 기록을 바꾸지 않으며, 유효 시간 안에 같은 초안으로 올바른 결정을 보낼 수 있습니다. 이미 처리한 같은 결정은 저장된 답변을 돌려줍니다. [서버 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoDecisionRequest.java) · [검증과 결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [OpenAPI](../../backend/openapi.yaml#L1532) · [프론트 API 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
 ### 문서 처리 자동화 적용 검토
 
@@ -102,7 +102,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 수기 신고서를 수정하면 같은 메모 ID의 내용과 회원의 메모 목록 버전이 함께 바뀌어 다음 메모 동기화에 반영됩니다. 저장 직후 고지서 목록에 반영하는 범위는 [수기 신고서 저장 후 갱신](ledger-memos.md#저장-후-해당-월만-갱신)을 참고합니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
-서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. AI 수기 신고서는 OCR.space의 `POST /parse/image`에 1MB 이하 JPG·PNG 한 장과 `OCREngine=3`, `isTable=true`, `detectOrientation=true`를 보내 표 인식과 자동 회전을 요청하고 `ParsedResults[].ParsedText`를 읽습니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 사용자가 사진을 회전하면 해당 방향으로 전송합니다. API 키는 서버의 `OCR_SPACE_API_KEY`로 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. OCR.space 호출 제한과 실패, 빈 인식 결과, 초안 저장 실패는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요청·응답](https://ocr.space/ocrapi) · [표 인식 방식](https://ocr.space/tablerecognition)
+서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. 가계부의 수기 신고서는 OCR.space의 `POST /parse/image`에 1MB 이하 JPG·PNG 한 장과 `OCREngine=3`, `isTable=true`, `detectOrientation=true`를 보내 표 인식과 자동 회전을 요청하고 `ParsedResults[].ParsedText`를 읽습니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 사용자가 사진을 회전하면 해당 방향으로 전송합니다. API 키는 서버의 `OCR_SPACE_API_KEY`로 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. OCR.space 호출 제한과 실패, 빈 인식 결과, 초안 저장 실패는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [OCR.space 클라이언트](../../backend/src/main/java/com/zip/backend/documents/OcrSpaceClient.java) · [OCR.space 요청·응답](https://ocr.space/ocrapi) · [표 인식 방식](https://ocr.space/tablerecognition)
 
 문서 확인 요청은 30분 동안 회원·문서 종류에 속한 초안으로 승인합니다. 이미지와 OCR 본문은 ZIP의 임시 테이블에 저장하지 않습니다. 테이블에는 만료 시각, 고지서 중복 검사 해시와 시간대, 저장 결과 식별자를 남깁니다. 만료 행은 해당 회원이 다시 문서를 읽을 때 정리되며 회원 삭제 시 연관 행도 삭제됩니다. 확인한 본문은 고지서에 연결된 메모로 저장하며 가계부 고지서 행에 일부를 반영합니다. Gemini 대화 기록에는 본문을 추가하지 않습니다. OCR.space는 사진과 인식 결과를 처리 후 삭제하며 서버의 API 접근 IP 로그를 한 달간 보관한다고 안내합니다. [초안 저장](../../backend/src/main/java/com/zip/backend/documents/DocumentImportDrafts.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안) · [처리방침 동기화](../../db/flyway/V8__ocr_space_privacy.sql) · [공급자 처리방침](https://ocr.space/privacypolicy)
 
@@ -164,11 +164,11 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 V5의 만료 열은 `DATETIME`입니다. 격리 MySQL에서 수입 문서 인식 직후 확정 요청이 `410`을 반환하는 문제를 확인했습니다. 만료 시각을 기록하거나 지난 초안을 정리할 때 JDBC 타입을 명시해 `setTimestamp`와 `getTimestamp`가 같은 시간대 변환을 사용하도록 수정했습니다. 고지서와 수기 신고서도 같은 초안 저장소를 사용합니다. [초안 만료 처리](../../backend/src/main/java/com/zip/backend/documents/DocumentImportDrafts.java) · [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [MySQL Connector/J 시간대 변환](https://dev.mysql.com/doc/connector-j/en/connector-j-time-instants.html)
 
-AI 대화의 고지서 등록은 Gemini 인식값으로 고정 지출을 만듭니다. 현재 대화가 있으면 같은 대화방에 사진 인식과 등록 결과를 저장합니다. 신고서 사진은 [작성 여부 선택](ledger-memos.md#수기-신고서-초안) 후 **글자 읽기**를 눌렀을 때 OCR.space로 전송합니다. 회원이 확인하고 체크한 인식 항목을 고지서 메모에 저장합니다. 가계부에서 고지서를 삭제하면 [신고서 캐시도 해당 월을 기준으로 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+AI 대화의 고지서 등록은 Gemini 인식값으로 고정 지출을 만듭니다. 현재 대화가 있으면 같은 대화방에 사진 인식과 등록 결과를 저장합니다. 신고서 사진은 [가계부 편집 창](ledger-memos.md#수기-신고서-초안) 후 **글자 읽기**를 눌렀을 때 OCR.space로 전송합니다. 회원이 확인하고 체크한 인식 항목을 고지서 메모에 저장합니다. 가계부에서 고지서를 삭제하면 [신고서 캐시도 해당 월을 기준으로 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)합니다. [AI 대화 고지서 등록](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [수기 신고서 편집](../../frontend/src/features/documents/ReportDocumentImport.tsx)
 
 AI 대화는 등록 응답 또는 저장된 메시지 카드의 `data.bill`에서 고지서 ID와 등록 월을 읽습니다. 등록 월이 없는 이전 카드에서는 고정 지출 링크를 제공합니다. 사진과 인식 결과는 대화 메시지에 넣지 않습니다. [AI 대화 완료 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [대화 카드 복원](../../frontend/src/features/ai/api.ts)
 
-**고정 지출에서 확인**으로 이동하면 가계부의 [월별 고정 지출 재조회](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)를 사용합니다. 대화 안의 신고서 편집기는 해당 고지서의 메모를 직접 조회합니다. 도구 모음에서 신고서를 열어 고지서를 고르면 [읽기 전용 고지서 목록](ledger-memos.md#가계부-기록과-회원별-분류)을 사용합니다.
+**가계부에서 고지서 보기**는 해당 월의 [고정 지출 목록](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)에서 고지서 행에 초점을 맞춥니다. [신고서 편집 창](ledger-memos.md#수기-신고서-초안)에서 해당 고지서의 메모를 조회합니다. [고지서 링크](../../frontend/src/features/life/billNavigation.ts)
 
 2026-11-29 `b6c0a31` 기준 로컬 작업 트리에서 실제 OCR.space Engine 3을 ZIP의 신고서 미리보기 API로 호출했습니다. 손글씨 획으로 만든 합성 양식과 이를 작게 줄이고 기울인 JPEG 모두 `가스`, `48,570`, `2026-11-29`를 반환했습니다. 인식 본문을 확인하고 저장한 뒤 다시 수정했을 때, 임시 H2의 월별 고정 지출과 메모 목록에서 같은 메모 ID와 수정 내용을 확인했습니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안)
 
@@ -218,6 +218,8 @@ PaddleOCR-VL은 한국어와 표를 지원하고, 공식 호스팅 API는 Baidu 
 2026-11-28 정적 확인. 공개 Nominatim은 ZIP 전체 사용자의 요청을 합쳐 초당 최대 1회로 제한합니다. 설문 검색과 홈 날씨 위치 조회의 캐시와 호출 간격은 각각 브라우저에서 관리하므로 전체 요청량을 제어할 수 없습니다. 운영에서 공개 API를 사용하려면 전체 호출 제한과 캐시를 적용할 수 있는 경로 및 제공자 교체 방법을 마련해야 합니다. Open-Meteo 무료 API는 비상업적 이용 조건이 적용됩니다. 실제 배포 설정과 요청량은 확인하지 않았습니다. [설문 동네 검색](../../frontend/src/features/onboarding/AddressSearch.tsx) · [홈 날씨 요청](../../frontend/src/features/weather/api.ts) · [Nominatim 정책](https://operations.osmfoundation.org/policies/nominatim/) · [Open-Meteo 이용 조건](https://open-meteo.com/en/terms)
 
 ## 검증 범위
+
+2026-12-10 공용 API 문서의 [관리자 게시글 계약](community-operations.md#관리자-게시글-목록상세-응답-dto)과 AI·문서 인식 경로를 대조했습니다. 대화 목록과 메시지의 계약은 [AI 대화 응답 DTO](#ai-대화-응답-dto)에 기록합니다.
 
 2026-11-20 로컬 점검은 합성 계정과 모의 응답으로 이메일·OAuth 오류, 고지서 동의·중복·시간 초과, 위치 권한 실패와 Kakao 쿼터 처리를 확인했습니다. [팀원 검증의 출처와 확인 범위](../raw/index.md#2026-11-24--작업과-검증-이력-보완) · [최신 배포에서 확인할 경로](project-status.md#검증해야-될-부분)
 

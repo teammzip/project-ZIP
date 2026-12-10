@@ -24,18 +24,25 @@ public class PlaceReviewRepository {
 
     public PlaceReviewRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    public record MyReview(String id, String placeId, String placeName, int rating, String body, String createdAt) {}
+    public record MyReviewRow(long id, String placeKey, String placeName, int rating, String body, Instant createdAt) {}
 
-    public List<MyReview> myReviews(long userId) {
+    public List<MyReviewRow> myReviews(long userId) {
         return jdbc.query("""
-            SELECT r.id, CONCAT('', r.place_id) AS place_key, p.name, r.rating, COALESCE(r.body, '') AS body, r.created_at
+            SELECT r.id, CONCAT('', r.place_id) AS place_key, p.name, r.rating, r.body, r.created_at
             FROM place_reviews r JOIN places p ON p.id = r.place_id WHERE r.user_id = ?
             UNION ALL
-            SELECT r.id, CONCAT(?, r.kakao_place_id), r.name, r.rating, COALESCE(r.body, ''), r.created_at
+            SELECT r.id, CONCAT(?, r.kakao_place_id), r.name, r.rating, r.body, r.created_at
             FROM kakao_place_reviews r WHERE r.user_id = ?
             ORDER BY created_at DESC, place_key, id DESC
-            """, (rs, row) -> new MyReview(Long.toString(rs.getLong("id")), rs.getString("place_key"), rs.getString("name"),
-                rs.getInt("rating"), rs.getString("body"), rs.getTimestamp("created_at").toInstant().toString()), userId, KakaoPlaceId.PREFIX, userId);
+            """, (rs, row) -> new MyReviewRow(rs.getLong("id"), rs.getString("place_key"), rs.getString("name"),
+                rs.getInt("rating"), rs.getString("body"), rs.getTimestamp("created_at").toInstant()), userId, KakaoPlaceId.PREFIX, userId);
+    }
+
+    public long myReviewCount(long userId) {
+        return jdbc.queryForObject("""
+            SELECT (SELECT COUNT(*) FROM place_reviews WHERE user_id = ?)
+                 + (SELECT COUNT(*) FROM kakao_place_reviews WHERE user_id = ?)
+            """, Long.class, userId, userId);
     }
 
     /** 리뷰가 붙는 곳. DB 장소면 placeId, 카카오 장소면 kakaoPlaceId */
@@ -95,6 +102,14 @@ public class PlaceReviewRepository {
     /** 이 장소에 쓴 내 리뷰 id */
     public Optional<Long> myReviewId(Target target, long userId) {
         return jdbc.queryForList("SELECT id FROM " + target.table() + " WHERE " + target.column() + " = ? AND user_id = ?", Long.class, target.value(), userId)
+            .stream().findFirst();
+    }
+
+    public record MyReviewDetailRow(long id, int rating, String body) {}
+
+    public Optional<MyReviewDetailRow> myReview(Target target, long userId) {
+        return jdbc.query("SELECT id, rating, body FROM " + target.table() + " WHERE " + target.column() + " = ? AND user_id = ?",
+            (rs, row) -> new MyReviewDetailRow(rs.getLong("id"), rs.getInt("rating"), rs.getString("body")), target.value(), userId)
             .stream().findFirst();
     }
 

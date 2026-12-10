@@ -1,6 +1,7 @@
 /* 생활 관리(일정·가계부·알림·설정) 데이터 모양. 백엔드를 붙일 때 이 타입을 기준으로 API 를 맞추면 됩니다.
  * (DB: db/schema.sql 의 2. 마이페이지 · 생활 관리, 3. 가계부)
  * 할 일은 따로 두지 않고 일정에 "완료" 체크로 합쳤어요 */
+import type { CalendarDate } from '@/lib/birthCalendar'
 import type { NotiTypes } from './notiTypes'
 
 /** 공과금 한 항목. paidMonth = 마지막으로 납부 체크한 달('YYYY-MM'): 이번 달과 같으면 납부 완료,
@@ -10,9 +11,9 @@ export type Bill = { id: number; name: string; amount: number; tag: string; paid
 /** 고정 지출 항목에 붙일 수 있는 태그. 태그별로 합계를 따로 계산함 */
 export const BILL_TAGS = ['공과금', '통신', '구독', '관리비', '기타'] as const
 
-export type CalEvent = {
+export type CalEvent = CalendarDate & {
   id: number | string
-  /** YYYY-MM-DD */
+  /** 실제 양력 YYYY-MM-DD. 음력 입력은 originalDate에 보존. */
   date: string
   /** HH:MM, 빈 문자열이면 종일 */
   time: string
@@ -23,7 +24,9 @@ export type CalEvent = {
   category?: string
   /** 기념일 (생일 · 기념일 …). 끝낼 "할 일"이 아니라서 완료 체크 · 남은 일 개수에 안 들어감 */
   anniv?: boolean
-  /** 기념일을 매년 같은 날 반복 (달력에는 그 해마다 보임, 저장은 한 번만) */
+  /** 생일 기념일: 이 경우에만 양력·음력 선택을 제공 */
+  birthday?: boolean
+  /** 선택한 역법을 기준으로 기념일을 매년 반복 (달력에는 그 해마다 보임, 저장은 한 번만) */
   yearly?: boolean
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type Ke
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui'
 import { loadMonthlyBudget } from '@/features/life'
+import { fixedExpensePath } from '@/features/life/billNavigation'
 import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
 import { SelectedTopicChip, SuggestedTopicChip, TopicPicker } from './TopicPicker'
@@ -20,7 +21,6 @@ import guideStyles from './UsageGuide.module.css'
 import { useAuthStore } from '@/features/auth'
 import type { RegisteredBill } from '@/features/documents/api'
 import { AiIncomeDocumentImport } from '@/features/documents/IncomeDocumentImport'
-import { BillReportFollowUp } from './BillReportFollowUp'
 import common from '@/styles/common.module.css'
 
 type Props = {
@@ -29,7 +29,6 @@ type Props = {
   className?: string
   /** AI 화면 왼쪽 목록에서 고른 대화: 그 말풍선을 보여 주고 같은 대화방에 이어서 물음 */
   initial?: { id: string } & ConversationPage
-  initialReport?: RegisteredBill
   incomeOpen: boolean
   startIncomeDocument: boolean
   canImportIncome: boolean
@@ -39,8 +38,9 @@ type Props = {
   onActivity?: (id: string) => void
 }
 
-const expensePath = (bill?: RegisteredBill) =>
-  bill ? `/my/budget/expense?month=${encodeURIComponent(bill.month)}` : '/my/budget/expense'
+const billAction = (bill?: RegisteredBill): TopicAction => ({
+  kind: 'link', to: fixedExpensePath(bill), label: '가계부에서 고지서 보기',
+})
 
 /** 서버에 저장된 말풍선 → 이 화면 말풍선 (지출 요약은 카드로, 고정 지출 등록은 바로 가기 버튼으로) */
 const fromSaved = (m: ChatMsg & { id: string }): Msg => ({
@@ -50,8 +50,7 @@ const fromSaved = (m: ChatMsg & { id: string }): Msg => ({
   budget: m.card,
   suggestion: m.suggestion,
   nearbyKeyword: m.role === 'bot' ? m.nearbyKeyword : undefined,
-  action: m.billRegistered ? { kind: 'link', to: expensePath(m.reportBill), label: '고정 지출에서 확인' } : null,
-  reportBill: m.reportBill,
+  action: m.billRegistered ? billAction(m.reportBill) : null,
 })
 
 const PHOTO_MESSAGE = '사진을 첨부했어요.'
@@ -69,12 +68,10 @@ type Msg = {
   suggestion?: TopicSuggestion
   budget?: SavedSpendCard
   nearbyKeyword?: string
-  reportBill?: RegisteredBill
-  askReport?: boolean
   quotaRequest?: AiRequest
 }
 
-export function AiChat({ region, name, className, initial, initialReport, incomeOpen, startIncomeDocument, canImportIncome, onOpenIncome, onCloseIncome, onActivity }: Props) {
+export function AiChat({ region, name, className, initial, incomeOpen, startIncomeDocument, canImportIncome, onOpenIncome, onCloseIncome, onActivity }: Props) {
   const accountId = useAuthStore((s) => s.user?.id)
   const sessionKey = useAuthStore((s) => s.sessionKey)
   const navigate = useNavigate()
@@ -353,19 +350,16 @@ export function AiChat({ region, name, className, initial, initialReport, income
               {historyError && <p role="alert">{historyError}</p>}
             </div>
           )}
-          {!msgs.length && !initialReport && !incomeOpen && (
+          {!msgs.length && !incomeOpen && (
             <div className={styles.empty}>
               <b>무엇을 도와드릴까요?</b>
               <small>주제를 고르거나 바로 물어보세요.</small>
             </div>
           )}
-          {initialReport && <div className={cx(styles.msg, styles.bot, styles.detailMessage)}>
-            <BillReportFollowUp bill={initialReport} initialMode="editing" />
-          </div>}
           {[...olderMsgs, ...msgs].map((m, i) => {
             const key = m.id ?? `local-${i - olderMsgs.length}`
             return (
-              <div key={key} ref={i === 0 ? firstMessage : undefined} className={cx(styles.msg, m.role === 'user' ? styles.user : styles.bot, (m.budget || m.nearbyKeyword || m.reportBill) && styles.detailMessage)}>
+              <div key={key} ref={i === 0 ? firstMessage : undefined} className={cx(styles.msg, m.role === 'user' ? styles.user : styles.bot, (m.budget || m.nearbyKeyword) && styles.detailMessage)}>
                 {m.photo && <img src={m.photo} alt="첨부한 사진" className={styles.sentPhoto} />}
                 {m.nearbyKeyword ? <NearbySearch keyword={m.nearbyKeyword} /> : m.text && <p>{m.text}</p>}
                 {m.budget && <BudgetSummaryCard card={m.budget} onGo={() => navigate('/my/budget')} />}
@@ -375,7 +369,6 @@ export function AiChat({ region, name, className, initial, initialReport, income
                     {copied === key ? '복사됐어요' : m.action.label}
                   </button>
                 )}
-                {m.reportBill && <BillReportFollowUp bill={m.reportBill} initialMode={m.askReport ? 'ask' : 'closed'} />}
               </div>
             )
           })}
@@ -409,8 +402,7 @@ export function AiChat({ region, name, className, initial, initialReport, income
             if (!alive.current) return
             conversation.current = conversationId
             setMsgs((m) => [...m, { role: 'user', text: question }, { role: 'bot', text: answer,
-              action: registered ? { kind: 'link', to: expensePath(bill), label: '고정 지출에서 확인' } : null,
-              reportBill: bill, askReport: !!bill }])
+              action: registered ? billAction(bill) : null }])
             activity.current?.(conversationId)
           }} />}
 

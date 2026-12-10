@@ -24,9 +24,15 @@ public class AdminCommunityController {
     public record Resolution(String status) {}
 
     @GetMapping("/posts")
-    public PostResponse.Page posts(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String category,
-        @RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page) {
-        return community.adminPosts(adminId(jwt), category, q, page);
+    public AdminPostResponse.Page posts(@RequestParam(required = false) String category,
+        @RequestParam(required = false) String regionId, @RequestParam(required = false) String q,
+        @RequestParam(defaultValue = "false") boolean reportedOnly, @RequestParam(defaultValue = "0") int page) {
+        return community.adminPosts(category, regionId, q, reportedOnly, page);
+    }
+
+    @GetMapping("/posts/{id}")
+    public AdminPostResponse.Detail post(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return community.adminPost(adminId(jwt), id);
     }
 
     @DeleteMapping("/posts/{id}")

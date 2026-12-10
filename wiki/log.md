@@ -1861,3 +1861,46 @@
 - [PR #209](https://github.com/teammzip/project-ZIP/pull/209)가 병합된 `dev` `81c5bd1`과 기존 `backend` `ac8bd97`의 파일이 같음을 확인하고 로컬 `backend`를 `dev`로 fast-forward했습니다. 배포 전 V18까지 적용하도록 [README](../README.md)와 [마이그레이션 절차](../db/migrations/README.md#월급-자동-등록-선택-v18)를 대조했습니다.
 - AI 수기 신고서 테스트가 기존 대화를 열 때 `/messages/page` 모의 응답이 없어 실패했습니다. 응답을 `{messages, nextBeforeId}` 계약에 맞춘 뒤 Chromium 40건이 통과했습니다. [메시지 페이지 계약](topics/service-integrations.md#대화-메시지-나눠-읽기) · [브라우저 테스트](../frontend/e2e/document-import.spec.ts)
 - H2 백엔드 520건, 격리 MySQL 32건, 실제 Spring·MySQL 연동 브라우저 1건, 프론트 348건, DB 정적 검사 8건과 빌드·린트가 통과했습니다. 실제 Gemini·OCR.space 호출 2건은 건너뛰었습니다. [자동 검사](../.github/workflows/test.yml)
+
+## [2026-12-10] record | 수기 신고서 편집을 가계부 고지서로 이동
+
+- 사용자 승인에 따라 수기 신고서는 가계부의 고지서 등록 직후와 고지서 행에서 열도록 변경했습니다. AI 대화의 현재·이전 고지서 등록 결과는 해당 월과 행으로 연결합니다. 이전 AI 신고서 URL도 같은 가계부 경로로 이동합니다. [수기 신고서 흐름](topics/ledger-memos.md#수기-신고서-초안)
+- 신규·기존 신고서는 같은 OCR 미리보기와 고지서 메모 API를 사용합니다. 독립 고지서 선택 목록이 사라져 저장 시 선택 월의 고정 지출 목록을 갱신합니다. [문서 API](../frontend/API.md#수기-신고서-초안-2026-11-29) · [월별 조회와 갱신](topics/fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)
+- 모의 API를 사용한 격리 WebKit 전체 40건, 프론트 Node 348건, 린트와 운영 빌드가 통과했습니다. [수기 신고서 화면 검증](topics/ledger-memos.md#수기-신고서-초안)
+
+## [2026-12-10] record | 지도 저장 리스트 조회의 회원 잠금 축소
+
+- 일반 조회를 읽기 전용으로 분리하고, 기본 리스트를 만들거나 미분류 즐겨찾기를 배정할 때만 회원 행을 잠근 뒤 다시 읽습니다. 리스트 삭제는 그 리스트에만 속한 즐겨찾기만 해제합니다. 프론트 API와 OpenAPI의 기존 응답 형식을 대조했습니다. [동작과 검증](topics/map-place-ids.md#저장-리스트-조회의-회원-잠금) · [검증 현황](topics/project-status.md#검증된-부분)
+- 지도 백엔드 테스트 36건, 격리 MySQL 동시성 테스트 3건, 지도 변경 범위의 Second Brain 문서 검사가 통과했습니다. [지도 테스트](../backend/src/test/java/com/zip/backend/map/PlaceListIntegrationTests.java) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## [2026-12-10] record | 관리자 게시글 목록·상세 응답 분리
+
+- 목록은 공개 글 요약과 댓글·신고 건수를 50개씩 반환하고 검색·분류·동네·신고 조건은 서버에서 적용합니다. 제목을 펼치거나 신고 대상을 확인할 때 해당 글의 상세를 읽습니다. OpenAPI와 프론트 API 문서를 갱신했습니다. [게시글 응답과 신고 흐름](topics/community-operations.md#관리자-게시글-목록상세-응답-dto) · [조회 구조](topics/database.md#성능-비교-기준)
+- H2 40건, 격리 MySQL 1건, 격리 WebKit 관리자 화면 3건, 프론트 Node 348건이 통과했습니다. 이 변경 범위의 Second Brain 문서 대조와 OpenAPI YAML 검사가 통과했습니다. 운영 응답 시간은 미측정입니다. [검증 범위](topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
+
+## [2026-12-10] record | 지금 뜨는 동네 이야기 월간 순위
+
+- 요청에 따라 한국 시간 기준 당월에 작성한 공개 글을 집계하도록 변경했습니다. 피드와 같은 동네·주제·검색 조건의 전체 후보를 서버에서 공감·댓글 점수로 정렬합니다. 열린 화면도 월을 재확인하고 새 순위를 읽습니다. [동작과 검증](topics/community-operations.md#이번-달-지금-뜨는-동네-이야기) · [프론트 API 계약](../frontend/API.md#7-커뮤니티--첨부--신고-)
+- H2 커뮤니티 34건, 격리 MySQL 8.0.46 월 경계 테스트 1건, 모의 API를 사용한 격리 WebKit 2건, 프론트 Node 348건이 통과했습니다. 운영 빌드·린트와 OpenAPI 문서 검사도 통과했습니다. [브라우저 테스트](../frontend/e2e/community-trending.spec.ts) · [격리 MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## [2026-12-10] record | 내가 쓴 장소 리뷰 응답 DTO와 화면별 조회
+
+- 로컬 `backend`(`2366257`) 작업 트리에서 기존 내 리뷰 목록의 JSON을 유지하며 저장소 조회 행과 API 응답을 분리했습니다. 내 정보는 개수 합계, 수정 창은 본인 리뷰 한 건과 기존 사진을 받습니다. [화면별 조회와 계약](topics/map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
+- H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 본인 범위와 사진 순서·보존, 조회 실패 후 재시도, 저장 실패 후 입력 보존, 수정·삭제 뒤 목록과 개수 갱신을 확인했습니다. 최신 작업 트리에서 프론트 Node 353건, 프론트 린트·빌드, 변경 범위의 Second Brain 검사도 통과했습니다. 공용 OpenAPI를 막던 주거 설문 생년월일 패턴의 닫힘과 중복 블록을 정리한 뒤 YAML 및 리뷰 응답 스키마 검사를 통과했습니다. [서버 통합 테스트](../backend/src/test/java/com/zip/backend/map/PlaceReviewIntegrationTests.java) · [화면 테스트](../frontend/e2e/my-place-reviews.spec.ts)
+
+## [2026-12-10] record | 생년월일·생일 기념일 음력과 양력 구현
+
+사용자 요청으로 설문·개인 정보·기념일 등록/수정에 역법과 윤달을 추가했습니다. 원본 음력과 실제 양력 날짜를 나눠 저장하고 나이·반복·D-day·알림의 계산을 맞췄습니다. 없는 날짜의 말일/양력 대체, V19·스키마 감사 동기화, 검증 결과·범위와 지원 연도를 [기념일 문서](topics/calendar-notifications.md#기념일-음력양력-지원-점검)에 기록했습니다. [개인 정보 계약](topics/application.md#내-개인-정보-수정-요청-dto)·[설문](topics/home-info.md#내-집-정보와-첫-주거-설문의-dto)·[DB](topics/database.md#생년월일기념일-역법-마이그레이션)·[구현 현황](topics/project-status.md)을 함께 갱신했습니다.
+
+## [2026-12-11] record | V19와 완료한 변경 업로드 전 검사
+
+- [PR #210](https://github.com/teammzip/project-ZIP/pull/210)이 병합된 `dev`의 `d8a892b`와 기존 `backend`의 `2366257`이 같은 파일을 가리키는 것을 확인하고 `backend`를 fast-forward했습니다. [README](../README.md)의 배포 전 기준을 [V19 적용 절차](../db/migrations/README.md#생년월일기념일-역법-v19)와 일치시켰습니다.
+- 묶음 검증에서 H2 531건, 격리 MySQL 38건, 프론트 Node 353건, DB 정적 검사 8건과 빌드·린트가 통과했습니다. 선택 실행인 실제 Gemini·OCR.space 테스트 2건은 제외했습니다. OpenAPI는 YAML 파싱과 내부 참조 510개를 확인했습니다. 격리 MySQL은 V19 적용 후 음력 생년월일·기념일의 저장·조회와 DB 제약을 확인했습니다. [자동 검사](../.github/workflows/test.yml) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+- 모의 Chromium 전체 검사에서 메모 복구의 로그아웃 대기가 한 번 실패했으나, 해당 파일을 세 차례 반복한 검사 9건은 통과했습니다. 설문 수입 문서 테스트는 설문 완료 직후 문서를 다시 읽을 때 브라우저 연결이 끊겨 홈의 수입 내역 링크와 월 선택으로 등록 월을 확인하게 했습니다. [수입 문서 브라우저 테스트](../frontend/e2e/income-document.spec.ts)
+- 개발 서버 전체 재실행은 Chromium 45건이 통과했습니다. V20을 제외한 스테이징 사본의 빌드 미리보기에서는 43건이 통과했고, 계정 전환 뒤 시작 화면 CSS를 불러오지 못해 복구 시나리오 2건이 실패했습니다. 같은 사본을 CI와 동일한 개발 서버 설정으로 돌리자 복구 검사 3건이 통과했습니다. [복구 테스트](../frontend/e2e/save-recovery.spec.ts)
+
+## [2026-12-11] record | V20에서 기존 음력 기념일 보존
+
+- V19에는 생일 구분이 없어 역법으로 생일을 추정할 수 없습니다. V20은 생일 구분 열을 기본값 `FALSE`로 추가하고 원래 날짜·음력 원본·반복을 보존합니다. 편집 화면은 기존 음력 기념일을 표시하고 사용자가 선택할 때만 생일로 저장합니다. [일정 저장 계약](topics/calendar-notifications.md#기념일-입력-통합) · [V20 적용과 초안 처리](../db/migrations/README.md#생일-기념일-구분-v20)
+- 격리 MySQL 39건이 통과했습니다. V19→V20 이관에서 음력 생일·윤달 비생일 기념일·양력 기념일·일반 일정의 기존 열 전체가 같았으며 자동 생일 지정은 0건이었습니다. DB 정적 검사 8건, 프론트 Node 354건, 390px·1366px 격리 브라우저 2건과 린트·빌드가 통과했습니다. [이관 검사](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 검사](../frontend/e2e/birth-calendar.spec.ts)
+- 전체 백엔드 검사에서 메모 휴지통 만료 테스트가 `200` 대신 `304`를 받아 30일 경계의 테스트 자료에 1초 여유를 두었습니다. 수정 후 일정·알림·메모 H2 41건이 통과했습니다. 수정 후 전체 H2는 재실행 범위에 포함하지 않았습니다. [메모 만료 검사](../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)

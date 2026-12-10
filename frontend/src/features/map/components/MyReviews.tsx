@@ -4,27 +4,77 @@ import { Link } from 'react-router-dom'
 import { Button, Modal } from '@/components/ui'
 import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
-import { reviewApi, reviewKeys, useInvalidateReviews, type MyReview } from '../reviews'
+import { reviewApi, reviewKeys, useInvalidateReviews, type MyReview, type PhotoDraft } from '../reviews'
 import styles from './MyReviews.module.css'
-import { PlaceReviews, Stars } from './PlaceReviews'
+import { PlaceReviews, ReviewForm, Stars } from './PlaceReviews'
 
 /** 장소 검색 리뷰와 같은 API를 사용하므로 여기서 수정·삭제해도 함께 반영됩니다. */
 function useMyReviews() {
   const user = useAuthStore((s) => s.user)
   const sessionKey = useAuthStore((s) => s.sessionKey)
   return useQuery({
-    queryKey: [...reviewKeys.all, 'mine', user?.id, sessionKey],
+    queryKey: reviewKeys.mine(user?.id, sessionKey),
     queryFn: () => reviewApi.mine(user ?? undefined),
     enabled: !!user,
   })
 }
 
 export function MyReviews({ className }: { className?: string }) {
-  const query = useMyReviews()
+  const user = useAuthStore((s) => s.user)
+  const sessionKey = useAuthStore((s) => s.sessionKey)
+  const query = useQuery({
+    queryKey: reviewKeys.mineCount(user?.id, sessionKey),
+    queryFn: () => reviewApi.mineCount(user ?? undefined),
+    enabled: !!user,
+  })
   return <Link to="/my/settings/reviews" className={className}>
     <small>내가 쓴 리뷰</small>
-    <b>{query.isError ? '조회 실패' : query.isPending ? '조회 중' : `${query.data?.length ?? 0}개`}</b>
+    <b>{query.isError ? '조회 실패' : query.isPending ? '조회 중' : `${query.data.count}개`}</b>
   </Link>
+}
+
+function MyReviewEditor({ review, onClose, onSaved }: { review: MyReview; onClose: () => void; onSaved: () => void }) {
+  const user = useAuthStore((s) => s.user)
+  const sessionKey = useAuthStore((s) => s.sessionKey)
+  const invalidate = useInvalidateReviews()
+  const query = useQuery({
+    queryKey: reviewKeys.mineDetail(review.placeId, user?.id, sessionKey),
+    queryFn: () => reviewApi.mineDetail(review.placeId, user ?? undefined),
+    enabled: !!user,
+    refetchOnMount: 'always',
+  })
+  const update = useMutation({
+    mutationFn: ({ rating, body, photos }: { rating: number; body: string; photos: PhotoDraft[] }) =>
+      reviewApi.update(review.placeId, rating, body, photos, user ?? undefined),
+    onSuccess: () => {
+      onSaved()
+      void invalidate()
+    },
+  })
+
+  return (
+    <Modal open onClose={onClose} dismissible={!update.isPending} title={`${review.placeName} 리뷰 수정`}>
+      <h3>{review.placeName}</h3>
+      {query.isPending || (!query.isFetchedAfterMount && query.isFetching) ? (
+        <p className={styles.muted} role="status">리뷰를 불러오는 중이에요.</p>
+      ) : query.isError ? (
+        <div className={styles.muted} role="alert">
+          <p>{getErrorMessage(query.error, '리뷰를 불러오지 못했어요.')}</p>
+          <Button variant="line" loading={query.isFetching} onClick={() => void query.refetch()}>다시 불러오기</Button>
+        </div>
+      ) : (
+        <ReviewForm
+          key={query.data.id}
+          initial={query.data}
+          pending={update.isPending}
+          error={update.isError ? getErrorMessage(update.error, '저장하지 못했어요. 잠시 후 다시 시도해 주세요.') : ''}
+          submitLabel="수정 완료"
+          onSubmit={(rating, body, photos) => update.mutate({ rating, body, photos })}
+          onCancel={onClose}
+        />
+      )}
+    </Modal>
+  )
 }
 
 /** 창: 수정(내 리뷰만 · 바로 수정) 또는 이 장소의 모든 리뷰 보기 */
@@ -34,6 +84,7 @@ type Opened = { review: MyReview; mode: 'edit' | 'place' }
 export function MyReviewsList() {
   const query = useMyReviews()
   const user = useAuthStore((s) => s.user)
+  const sessionKey = useAuthStore((s) => s.sessionKey)
   const invalidate = useInvalidateReviews()
   const [opened, setOpened] = useState<Opened | null>(null)
   const [deleting, setDeleting] = useState<MyReview | null>(null)
@@ -47,10 +98,7 @@ export function MyReviewsList() {
     },
   })
 
-  const close = () => {
-    setOpened(null)
-    void invalidate() // 수정 창에서 바꾼 별점 · 내용을 목록에 반영
-  }
+  const close = () => setOpened(null)
 
   return <>
     {message && <p className={styles.notice} role="status">{message}</p>}
@@ -89,14 +137,20 @@ export function MyReviewsList() {
         )}
     </section>
 
-    <Modal open={!!opened} onClose={close} title={opened ? (opened.mode === 'edit' ? `${opened.review.placeName} 리뷰 수정` : `${opened.review.placeName} 장소 리뷰`) : '장소 리뷰'}>
-      {opened && <>
+    {opened?.mode === 'edit' && (
+      <MyReviewEditor
+        key={`${sessionKey}:${opened.review.placeId}`}
+        review={opened.review}
+        onClose={close}
+        onSaved={() => { close(); setMessage('리뷰를 수정했어요.') }}
+      />
+    )}
+    {opened?.mode === 'place' && (
+      <Modal open onClose={close} title={`${opened.review.placeName} 장소 리뷰`}>
         <h3>{opened.review.placeName}</h3>
-        {opened.mode === 'edit'
-          ? <PlaceReviews key={`edit-${opened.review.placeId}`} placeId={opened.review.placeId} placeName={opened.review.placeName} onlyMine startEditing />
-          : <PlaceReviews key={`place-${opened.review.placeId}`} placeId={opened.review.placeId} placeName={opened.review.placeName} initialShowAll />}
-      </>}
-    </Modal>
+        <PlaceReviews placeId={opened.review.placeId} placeName={opened.review.placeName} initialShowAll />
+      </Modal>
+    )}
 
     <Modal open={!!deleting} onClose={() => setDeleting(null)} title="리뷰 삭제">
       {deleting && <>

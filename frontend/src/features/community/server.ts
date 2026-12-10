@@ -10,10 +10,11 @@ import type { Attachment, Comment, Post, PostDraft } from './types'
 /** 화면 주제 이름 ↔ 서버 분류 코드 */
 export const CATEGORY_CODE: Record<string, string> = { 자유: 'FREE', 꿀팁: 'TIP', 질문: 'QUESTION', 동네: 'TOWN' }
 const CATEGORY_NAME: Record<string, string> = Object.fromEntries(Object.entries(CATEGORY_CODE).map(([name, code]) => [code, name]))
+export const categoryName = (code: string) => CATEGORY_NAME[code] ?? code
 
 type ServerPerson = { id: string; nickname: string }
-type ServerComment = { id: string; author: ServerPerson; body: string; mine: boolean; reported: boolean; staff?: boolean; parentId?: string | null; createdAt: string }
-type ServerAttachment = { id: string; name: string; type: string; size: number; url: string }
+export type ServerComment = { id: string; author: ServerPerson; body: string; mine: boolean; reported: boolean; staff?: boolean; parentId?: string | null; createdAt: string }
+export type ServerAttachment = { id: string; name: string; type: string; size: number; url: string }
 export type ServerPost = {
   id: string
   region: { id: string; name: string }
@@ -40,12 +41,14 @@ type PostLikeResponse = Pick<ServerPost, 'liked' | 'likes'>
 type SearchTermInput = { term: string }
 type PopularSearchTermsResponse = { terms: string[] }
 
-const toComment = (c: ServerComment): Comment => ({ id: c.id, author: c.author.nickname, text: c.body, ownerId: c.author.id, reported: c.reported, staff: !!c.staff, parentId: c.parentId ?? undefined })
+export const toComment = (c: ServerComment): Comment => ({ id: c.id, author: c.author.nickname, text: c.body, ownerId: c.author.id, reported: c.reported, staff: !!c.staff, parentId: c.parentId ?? undefined })
+
+export const toAttachment = (a: ServerAttachment): Attachment => ({ id: a.id, name: a.name, type: a.type, size: a.size, data: a.url })
 
 export const toPost = (p: ServerPost): Post => ({
   id: Number(p.id),
   region: p.region.name,
-  cat: CATEGORY_NAME[p.category] ?? p.category,
+  cat: categoryName(p.category),
   title: p.title,
   body: p.body,
   author: p.author.nickname,
@@ -58,7 +61,7 @@ export const toPost = (p: ServerPost): Post => ({
   homeTip: !!p.homeTip,
   commentCount: p.commentCount,
   comments: (p.comments ?? []).map(toComment),
-  attachments: (p.attachments ?? []).map((a) => ({ id: a.id, name: a.name, type: a.type, size: a.size, data: a.url })),
+  attachments: (p.attachments ?? []).map(toAttachment),
   thumbnail: p.thumbnail ?? undefined,
 })
 
@@ -91,13 +94,19 @@ const postBody = async (draft: PostDraft) => ({
   attachmentIds: await attachmentIds(draft.attachments),
 })
 
+function postFilters(scope: Scope, cat: string, q: string, regionId?: string) {
+  return {
+    scope,
+    category: cat === '전체' ? undefined : (CATEGORY_CODE[cat] ?? cat),
+    q: q.trim() || undefined,
+    regionId: regionId || undefined,
+  }
+}
+
 export const communityApi = {
   /** regionId: 다른 동네 둘러보기 — 내 동네 대신 그 동네를 기준으로 거름 */
   posts: async (scope: Scope, cat: string, q: string, sort: PostSort, page: number, signal: AbortSignal, regionId?: string): Promise<PostPage> => {
-    const params: Record<string, string | number> = { scope, sort, page }
-    if (regionId) params.regionId = regionId
-    if (cat !== '전체') params.category = CATEGORY_CODE[cat] ?? cat
-    if (q.trim()) params.q = q.trim()
+    const params = { ...postFilters(scope, cat, q, regionId), sort, page }
     const { items, ...pageInfo } = (await apiClient.get<PostList<ServerPost>>('/posts', { params, signal })).data
     return { ...pageInfo, items: items.map(toPost) }
   },
@@ -117,6 +126,8 @@ export const communityApi = {
   post: async (id: number) => toPost((await apiClient.get<ServerPost>(`/posts/${id}`)).data),
   recordView: (id: number) => apiClient.post(`/posts/${id}/views`),
   popularPosts: async () => (await apiClient.get<ServerPost[]>('/posts/popular')).data.map(toPost),
+  trendingPosts: async (scope: Scope, cat: string, q: string, signal: AbortSignal, regionId?: string) =>
+    (await apiClient.get<ServerPost[]>('/posts/trending', { params: postFilters(scope, cat, q, regionId), signal })).data.map(toPost),
   neighbors: async () => (await apiClient.get<Neighbors>('/posts/neighbors')).data,
   /** 전체 지역 (시 · 도 → 시 · 군 · 구). "다른 동네 주변 보기"의 선택 메뉴용 */
   regions: async () => (await apiClient.get<RegionRow[]>('/regions')).data,

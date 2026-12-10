@@ -38,7 +38,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 월별 고정 지출 화면에서 고지서 납부 상태를 바꾼 뒤에는 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)에 따라 선택한 달의 청구와 메모 링크를 다시 읽습니다. 고지서 삭제 시에는 [선택 월에 연결한 메모를 함께 삭제](fixed-expenses.md#삭제-후-월별-캐시-갱신)하고 메모 목록과 홈 메모를 갱신합니다.
 
-월 예산과 수기 신고서에서는 고정 지출 목록을 읽기 전용으로 조회합니다. 고정 지출 화면에서 누락된 계약 비용을 보충하는 조건은 [자동 등록 호출](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)을 참고하세요. [월 예산](../../frontend/src/features/life/monthlyBudget.ts) · [수기 신고서 고지서 선택](../../frontend/src/features/documents/ReportDocumentImport.tsx)
+월 예산에서는 고정 지출 목록을 읽기 전용으로 조회합니다. 고정 지출 화면에서 누락된 계약 비용을 보충하는 조건은 [자동 등록 호출](fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)을 참고하세요. [월 예산](../../frontend/src/features/life/monthlyBudget.ts)
 
 수입·기타 지출은 `/api/ledger/{income|spend}`에서 회원·월별로 조회합니다. 수입은 고정과 기타로 나누고, 등록·수정·삭제 시 서버에서 소유권과 입력값을 확인합니다. 저장 본문에는 분류명 `cat`을 보내고 수입에는 `incomeType`도 필수입니다. 연결한 메모가 있으면 거래 목록에서 `memoId`와 `memoTitle`을 받습니다. 고정 지출은 납부 상태를 포함한 별도의 월별 API를 사용합니다. [수입·지출 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java) · [가계부 API 계약](../../frontend/API.md#5-가계부-수입--기타-지출-) · [가계부 요청 타입](../../frontend/src/features/life/ledgerApi.ts) · [계약 고정 지출](fixed-expenses.md)
 
@@ -161,23 +161,25 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 수기 신고서 초안
 
-AI 대화에서 고지서 등록에 성공하면 등록 답변 아래에 **수기 신고서를 작성할까요?**를 표시합니다. **작성하기**는 응답의 등록 월과 고지서 ID로 같은 답변 안에서 편집기를 엽니다. **나중에**를 누르거나 이전 대화를 다시 열면 해당 답변의 **수기 신고서 열기**로 이어갈 수 있습니다. 가계부 가져오기에서 **작성하기**를 선택하면 방금 등록한 고지서의 편집기를 AI 대화창에 엽니다. 고정 지출 행의 설정과 AI 도구 모음에서도 같은 신고서를 열 수 있습니다. 사진은 사용자가 **글자 읽기**를 눌렀을 때 OCR.space로 전송합니다. [대화 안의 편집기](../../frontend/src/features/ai/components/BillReportFollowUp.tsx) · [작성 여부 안내](../../frontend/src/features/documents/BillReportPrompt.tsx) · [가계부 고지서 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx)
+2026-12-10부터 가계부 **고정 지출 → 고지서 가져오기**에서 등록을 끝내면 **수기 신고서 등록**으로 해당 월·고지서의 편집 창을 엽니다. **나중에**를 눌러도 미납 고지서는 저장됩니다. 고정 지출 내역의 등록된 일반 고지서에서 **수기 신고서 등록** 또는 **수기 신고서 보기·수정**으로 다시 열 수 있습니다. AI 대화의 현재·이전 고지서 등록 결과는 **가계부에서 고지서 보기**로 해당 월과 고지서 행을 엽니다. 연결된 고지서가 없으면 선택 월의 목록과 안내를 보여 줍니다. 기존 AI 신고서 URL도 가계부로 연결합니다. [가계부 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [가계부 가져오기](../../frontend/src/features/documents/BillDocumentImport.tsx) · [AI 등록 결과](../../frontend/src/features/ai/components/AiChat.tsx) · [기존 링크 이동](../../frontend/src/features/ai/components/AiAssistant.tsx)
 
-서버 모드의 **AI → 수기 신고서**에서 월과 등록된 고지서를 선택합니다. 사진을 좌우로 회전하거나 크게 열어 사용량, 요금, 검침값 등을 확인할 수 있습니다. **글자 읽기** 후 OCR 표, 같은 줄 또는 바로 다음 줄에서 확인한 요금 항목명과 원화 금액을 한 행으로 묶습니다. 항목명과 금액은 각각 수정할 수 있고, 한 번 체크하면 두 값이 한 줄로 저장됩니다. 주소, 안내문, 사용량, 손글씨 등은 처음에 접힌 **기타 인식 내용**에서 필요한 줄만 선택하거나 직접 추가할 수 있습니다. 모든 줄은 처음에 체크가 해제되어 있습니다. 인식 결과를 취소하면 사진을 다시 맞추고 읽을 수 있습니다. 하나 이상 체크하면 선택한 줄만 기존 본문 뒤에 추가해 일반 텍스트 메모로 저장합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [검토 항목 변환](../../frontend/src/features/documents/reportItems.ts) · [변환 테스트](../../frontend/tests/report-items.test.mjs) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
+사진을 좌우로 회전하거나 크게 열어 사용량, 요금, 검침값 등을 확인할 수 있습니다. **글자 읽기**를 누르면 사진을 OCR.space에 보냅니다. OCR 표, 같은 줄 또는 바로 다음 줄에서 확인한 요금 항목명과 원화 금액을 한 행으로 묶습니다. 항목명과 금액은 각각 수정할 수 있고, 한 번 체크하면 두 값이 한 줄로 저장됩니다. 주소, 안내문, 사용량, 손글씨 등은 처음에 접힌 **기타 인식 내용**에서 필요한 줄만 선택하거나 직접 추가할 수 있습니다. 모든 줄은 처음에 체크가 해제되어 있습니다. 인식 결과를 취소하면 사진을 다시 맞추고 읽을 수 있습니다. 하나 이상 체크하면 선택한 줄만 기존 본문 뒤에 추가해 일반 텍스트 메모로 저장합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [검토 항목 변환](../../frontend/src/features/documents/reportItems.ts) · [변환 테스트](../../frontend/tests/report-items.test.mjs) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
 
-처음 메모를 연결할 때는 인식 초안 ID를 보내고, 저장된 텍스트 메모는 AI에서 바로 편집할 수 있습니다. 고정 지출 행의 **메모 열기**는 동일한 메모 ID로 이동합니다. 제목은 최대 60자, 본문은 최대 5,000자이며 기존 체크리스트 형식의 메모는 메모 화면에서 편집합니다. [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [메모 화면](../../frontend/src/pages/my/MemoPage.tsx)
+처음 메모를 연결할 때는 인식 초안 ID를 보내고, 저장된 텍스트 메모는 같은 신고서 창에서 바로 편집할 수 있습니다. 고정 지출 행의 **메모 열기**는 동일한 메모 ID로 이동합니다. 제목은 최대 60자, 본문은 최대 5,000자이며 기존 체크리스트 형식의 메모는 메모 화면에서 편집합니다. [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [메모 화면](../../frontend/src/pages/my/MemoPage.tsx)
 
 서버는 고지서가 해당 회원 소유이고 선택한 월에 등록되어 있는지 확인합니다. 신규 저장은 기존 `memos`에 메모를 만들고 `ledger_source='bill'`과 `ledger_key='고지서 항목 ID:월'`로 연결합니다. 기존 메모를 편집할 때는 같은 ID를 사용합니다. 저장·수정·삭제는 회원 잠금을 공유하고, 신고서 저장은 조회한 `revision`을 대조해 충돌 시 최신 메모를 다시 열도록 안내합니다. 같은 고지서에 이미 적용한 인식 초안을 다시 보내면 기존 메모를 반환합니다. 납부를 완료한 고지서에도 신고서 메모를 편집할 수 있으며, 고지서 행에는 [본문 앞부분](fixed-expenses.md#가계부에서-고지서-등록)을 반영합니다. PR #162의 독립 저장 API로 만든 초안은 일반 메모로 열립니다. [고지서 메모 저장](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java) · [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [연결 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [메모 스키마](../../db/schema.sql#L322) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)
 
+2026-12-10 격리 WebKit과 모의 API로 모바일 등록 직후 편집 창, **나중에** 선택 후 다시 열기, 창을 닫을 때 초점 복귀, AI 등록 결과·이전 대화·기존 주소에서 고지서로 이동, 선택 항목 저장과 같은 메모 수정까지 확인했습니다. 해당 시나리오 3건을 포함한 전체 화면 테스트 40건, 프론트 Node 348건, 린트와 운영 빌드가 통과했습니다. [화면 테스트](../../frontend/e2e/document-import.spec.ts) · [저장과 갱신 테스트](../../frontend/tests/report-document-import.test.mjs)
+
 #### 저장 후 해당 월만 갱신
 
-2026-12-08 적용. 수기 신고서를 등록하거나 수정하면 저장을 요청한 회원·세션·월의 고정 지출 목록과 신고서의 고지서 선택 목록을 시간대별로 무효화합니다. 화면에서 사용 중인 목록은 즉시 다시 요청하고 비활성 캐시는 다음 조회 때 갱신합니다. 신고서의 고지서 선택은 읽기 전용 GET을 계속 사용합니다. [사진 고지서를 등록한 달](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)도 같은 함수로 갱신합니다. [신고서 편집기](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [월별 목록 갱신](../../frontend/src/features/life/ledgerQueries.ts) · [캐시 회귀 테스트](../../frontend/tests/report-document-import.test.mjs)
+2026-12-08 적용, 2026-12-10에 갱신 범위 변경. 수기 신고서를 등록하거나 수정하면 저장을 요청한 회원·세션·월의 고정 지출 목록을 시간대별로 무효화합니다. 화면에서 사용 중인 목록은 즉시 다시 요청하고 비활성 캐시는 다음 조회 때 갱신합니다. 신고서 편집 창은 선택한 고지서의 메모만 조회합니다. [사진 고지서를 등록한 달](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)도 같은 함수로 갱신합니다. [신고서 편집기](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [월별 목록 갱신](../../frontend/src/features/life/ledgerQueries.ts) · [캐시 회귀 테스트](../../frontend/tests/report-document-import.test.mjs)
 
 저장한 편집기는 응답의 `revision`과 내용으로 다음 수정을 이어갑니다. 다른 편집기의 입력과 시작 `revision`을 유지하므로 동시 수정은 `REPORT_MEMO_CHANGED`로 확인합니다. 같은 세션에서 저장에 성공하면 연결된 메모도 기존 메모 동기화로 반영합니다. 저장 실패 또는 응답 전 세션 변경 시에는 목록 갱신과 메모 동기화를 실행하지 않습니다. [메모 동기화](../../frontend/src/features/memo/sync.ts)
 
 ### 메모 응답 DTO
 
-2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`의 `200`은 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 본문은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2024) · [프론트 메모 API](../../frontend/API.md#12-메모-)
+2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`의 `200`은 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 본문은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2234) · [프론트 메모 API](../../frontend/API.md#12-메모-)
 
 `id`와 값이 있는 `folderId`는 문자열입니다. `folderId`와 `ledgerContext`는 각각 값이 없으면 `null`을 보냅니다. `createdAt`과 `updatedAt`은 ISO 8601 문자열이고, `draft`는 가계부 초안 확정 후 `false`가 됩니다. `items`는 저장된 체크리스트 JSON을 읽어 돌려주므로 항목 순서와 기존 객체의 속성을 보존합니다. [프론트 메모 동기화](../../frontend/src/features/memo/sync.ts) · [메모 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
 
@@ -204,6 +206,8 @@ AI 대화에서 고지서 등록에 성공하면 등록 답변 아래에 **수�
 격리 WebKit과 모의 서버 응답으로 모바일 390px의 메모 8개 세로 배치·스크롤·마지막 메모 열기, 360px의 빈 목록·빠른 저장·전체 보기, PC 1280px의 선택 카드 세 장을 검증했습니다. [화면 회귀 테스트](../../frontend/e2e/home-memos.spec.ts)
 
 ## 확인된 폴더 문제
+
+2026-12-10 공용 API의 [관리자 게시글 목록·상세](community-operations.md#관리자-게시글-목록상세-응답-dto) 변경을 메모 계약과 대조했습니다. 메모의 ID·본문과 조건부 조회는 [메모 목록의 조건부 조회](#메모-목록의-조건부-조회)를 따릅니다.
 
 2026-11-24 두 문제 모두 고쳤습니다. 지난 기록은 [작업 로그](../log.md)에 있습니다.
 
