@@ -24,12 +24,24 @@
 - 2026-11-29 **다가오는 기념일 카드**: 누르면 그 기념일 날짜의 일정(`?date=`)이 열립니다(그전에는 기념일 '추가' 칸이 열림. 기념일이 없을 때만 추가 칸). 매년 기념일이 시작한 해보다 앞선 해의 날짜를 보여 주던 문제(예: 2028년에 시작하는 기념일의 2027년 D-day)를 고쳐 달력과 같게 했고, "외 N개"는 1년 치 대신 30일 안의 개수입니다. [기념일 계산](../../frontend/src/features/life/derive.ts) · [카드](../../frontend/src/features/life/components/HomeAnnivCard.tsx)
 
 
+<a id="기념일-등록-화면-통합-검토"></a>
+
+### 기념일 입력 통합
+
+2026-12-11 사용자 요청으로 별도 기념일 탭을 **직접 입력**에 합쳤습니다. 기록 방법은 빠른 추가 / 직접 입력이며, 직접 입력의 **일정 종류: 일반 일정 / 생일 / 기타 기념일**로 입력 항목을 고릅니다. 일반 일정은 기존 양력 날짜·시간·카테고리를, 기타 기념일은 기존 양력 날짜·매년 반복을 사용합니다. **생일**에서만 생년월일의 양력·음력·윤달·없는 음력 날짜의 대체 방식을 고르거나 내 생년월일을 가져옵니다. 설문·내 정보의 생년월일 선택은 기존 역법 선택을 유지합니다. 기념일의 별도 표시, 홈 D-day, 알림과 완료·남은 할 일 제외는 보존합니다.
+
+저장은 기존 일정 API에 `birthday`를 추가해 생일 구분을 보존합니다. `true`는 `anniv=true`일 때만 허용하며 새 음력 날짜 설정은 생일에서 가능합니다. 수정 요청에서 `birthday`를 생략하면 기존 구분을 유지하며 응답에는 생일일 때만 `birthday:true`가 포함됩니다. 생일을 기타 기념일로 바꾸면 실제 양력 날짜를 유지하고 음력 원본·윤달을 해제합니다. 기존 `?tab=anniv`와 새 `?tab=custom&kind=anniversary`는 직접 입력의 기타 기념일 상태로 새 일정 창을 엽니다. [등록 화면](../../frontend/src/features/life/components/RecordCard.tsx) · [수정·저장 연결](../../frontend/src/features/life/components/CalendarBoard.tsx) · [서버 동기화](../../frontend/src/features/life/calendarSync.ts) · [서버 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [홈 진입점](../../frontend/src/features/life/components/HomeAnnivCard.tsx)
+
+[V20](../../db/flyway/V20__birthday_anniversary_kind.sql)으로 업그레이드한 기념일은 기존 분류를 유지합니다. 편집 화면의 종류에는 **기존 음력 기념일**로 표시하고 저장된 음력 날짜와 윤달을 읽기 전용으로 보여 줍니다. 제목이나 반복 여부를 수정해도 역법·원본·양력 환산 날짜·대체 방식을 유지합니다. 반복 달력·홈 D-day·알림도 같은 음력 계산을 사용합니다. 실제 생일은 사용자가 편집에서 생일로 선택해 저장합니다. [DB 적용 절차](../../db/migrations/README.md#생일-기념일-구분-v20)
+
+이관 시험은 V19의 음력 생일, 윤달 비생일 기념일, 양력 기념일, 일반 일정을 대상으로 원래 열 전체와 분류를 대조합니다. 화면 검사는 합성 API를 사용해 기존 음력 기념일 편집과 반복 표시를 확인합니다. [화면 검사](../../frontend/e2e/birth-calendar.spec.ts) · [동기화 검사](../../frontend/tests/calendar-sync.test.mjs) · [API 검사](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java).
+
 ### 기념일 음력·양력 지원 점검
 
-2026-12-10 사용자 요청으로 음력·양력 생년월일과 기념일을 구현했습니다. 같은 날 앞선 점검에서는 양력만 지원했으며 이 절의 현재 구현으로 대체합니다. 별도 기념일 탭을 직접 입력과 합치는 제안은 아직 구현하지 않았습니다.
+2026-12-10 사용자 요청으로 음력·양력 생년월일과 기념일을 구현했습니다. 2026-12-11 후속 요청으로 역법 선택 범위를 생년월일·생일 기념일로 제한하고 [직접 입력 통합](#기념일-입력-통합)을 적용했습니다.
 
 - 설문과 내 정보는 입력한 생년월일에 `birthCalendar`(solar/lunar), `birthLeapMonth`를 함께 저장합니다. API `birth`는 원본 날짜 문자열이며 음력 2월 30일도 실제 음력 날짜이면 허용합니다. DB `user_personal_info.birth_date`는 변환한 양력, `birth_original`은 음력 원본, `birth_calendar`와 `birth_leap_month`는 역법과 윤달입니다. 나이는 매년의 음력 기념일이 아니라 출생 당시 양력 날짜로 계산합니다. 생년월일 삭제 시 원본·윤달도 초기화합니다. [개인 정보 입력](../../frontend/src/features/profile/components/ProfilePersonalInfo.tsx) · [나이 계산](../../frontend/src/lib/age.ts) · [서버 저장](../../backend/src/main/java/com/zip/backend/settings/ProfileBirth.java)
-- 기념일 등록·수정에서 역법·윤달을 고르고 내 생년월일을 가져올 수 있습니다. `events.event_date`는 원본을 변환한 양력 날짜이며 `calendar_type`, `original_date`, `leap_month`, `calendar_fallback`을 보존합니다. 기존 데이터와 역법을 생략한 요청은 양력입니다. 일반 일정에 음력을 지정하면 서버가 거절합니다. [등록](../../frontend/src/features/life/components/RecordCard.tsx) · [수정·표시](../../frontend/src/features/life/components/CalendarBoard.tsx) · [서버 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
+- 생일 기념일 등록·수정에서 역법·윤달을 고르고 내 생년월일을 가져올 수 있습니다. `events.event_date`는 원본을 변환한 양력 날짜이며 `calendar_type`, `original_date`, `leap_month`, `calendar_fallback`을 보존합니다. 역법을 생략하면 신규 일정은 양력을 사용하고, 수정에서는 기존 값을 유지합니다. 다른 일정의 신규 음력 설정은 서버가 거절합니다. [등록](../../frontend/src/features/life/components/RecordCard.tsx) · [수정·표시](../../frontend/src/features/life/components/CalendarBoard.tsx) · [서버 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
 - 사용자 대체 기준은 **음력 날짜가 없는 해에는 해당 음력 월 말일 또는 처음 등록한 양력 월일**입니다. `lastDay`(기본)는 작은 달의 없는 30일을 29일로, 없는 윤달은 같은 평달의 말일로 처리합니다. `solar`는 처음 등록한 원본을 변환한 양력 월일을 사용하며, 해당 음력 월 말일이 속한 양력 연도를 따릅니다(음력 연말의 다음 해 전환 보존). 해당 음력 날짜가 실제 있는 해에는 음력을 우선합니다. 평달/윤달 구분과 원본 연월일을 수정 시에도 유지하며 미래 반복 건 편집이 원본 시작 연도를 바꾸지 않도록 합니다.
 - 달력·홈 D-day·브라우저 모의 알림과 서버 알림은 동일한 [공유 변환표](../../shared/korean-lunar-years.json)를 사용합니다. 음력 12월이 양력 다음 해에 오는 경우도 포함합니다. 양력 2월 29일의 평년 2월 28일 정책은 유지합니다. [프론트 변환](../../frontend/src/lib/birthCalendar.ts) · [달력·D-day](../../frontend/src/features/life/derive.ts) · [서버 변환](../../backend/src/main/java/com/zip/backend/common/BirthCalendar.java) · [알림](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java)
 

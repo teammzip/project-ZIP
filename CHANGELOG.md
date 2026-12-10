@@ -29,6 +29,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-11
+- Codex — 생일 구분을 저장·조회하고 신규 음력 날짜 선택을 생일에만 제공하며, 기존 음력 기념일의 이름과 반복을 수정할 수 있게 했습니다. [생일 저장 계약](wiki/topics/calendar-notifications.md#기념일-입력-통합)
+
 ### 2026-12-10
 - Codex — 음력 생년월일과 윤달을 보존하고 기념일·알림에 월 말일/양력 대체 기준을 적용했습니다. [생년월일·기념일 역법](wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)
 - Codex — 내가 쓴 장소 리뷰 목록을 DTO로 분리하고 개수·수정용 단건 조회를 추가했습니다. H2 13건 통과. [내 리뷰 API](wiki/topics/map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
@@ -255,6 +258,9 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-11
+- Codex — `V20__birthday_anniversary_kind.sql`로 생일 구분을 추가하며 기존 음력 기념일의 분류·원본 날짜·윤달·반복 설정을 보존합니다. V19→V20을 포함한 격리 MySQL 39건 통과. [V20](wiki/topics/database.md#생일-기념일-구분-v20)
+
 ### 2026-12-10
 - Codex — `V19__birth_anniversary_calendars.sql`로 음력 원본·역법·윤달·대체 방식과 제약을 추가했습니다. 스키마 감사 자료와 서버 시작 전 적용 안내를 갱신했고, 격리 MySQL에서 저장·조회와 제약을 확인했습니다. [V19](wiki/topics/database.md#생년월일기념일-역법-마이그레이션)
 
@@ -377,6 +383,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-11
+- Codex — 일반 일정·생일·기타 기념일을 직접 입력에 통합하고, 기존 음력 기념일을 편집할 때 저장된 음력 날짜를 표시합니다. [통합 입력](wiki/topics/calendar-notifications.md#기념일-입력-통합)
 - Codex — 설문 수입 문서 브라우저 테스트가 완료 후 홈의 수입 내역 링크를 거쳐 등록 월을 확인하도록 바꿨습니다. [업로드 전 검사](wiki/log.md#2026-12-11-record--v19와-완료한-변경-업로드-전-검사)
 
 ### 2026-12-10

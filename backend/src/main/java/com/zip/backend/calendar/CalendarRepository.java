@@ -179,10 +179,10 @@ public class CalendarRepository {
     // ---------- 일정 ----------
 
     public record EventRow(long id, LocalDate date, LocalTime time, String title, String category, boolean done, String source,
-        boolean anniv, boolean yearly, String calendarType, String originalDate, boolean leapMonth, String calendarFallback) {}
+        boolean anniv, boolean yearly, String calendarType, String originalDate, boolean leapMonth, String calendarFallback, boolean birthday) {}
 
     private static final String EVENT_SQL = """
-        SELECT e.id, e.event_date, e.event_time, e.title, c.name AS category_name, e.is_done, e.source, e.is_anniversary, e.repeat_yearly, e.calendar_type, e.original_date, e.leap_month, e.calendar_fallback
+        SELECT e.id, e.event_date, e.event_time, e.title, c.name AS category_name, e.is_done, e.source, e.is_anniversary, e.repeat_yearly, e.calendar_type, e.original_date, e.leap_month, e.calendar_fallback, e.is_birthday
         FROM events e LEFT JOIN event_categories c ON c.id = e.category_id
         """;
 
@@ -190,7 +190,7 @@ public class CalendarRepository {
         Time time = rs.getTime("event_time");
         return new EventRow(rs.getLong("id"), rs.getDate("event_date").toLocalDate(), time == null ? null : time.toLocalTime(),
             rs.getString("title"), rs.getString("category_name"), rs.getBoolean("is_done"), rs.getString("source"),
-            rs.getBoolean("is_anniversary"), rs.getBoolean("repeat_yearly"), rs.getString("calendar_type"), rs.getString("original_date"), rs.getBoolean("leap_month"), rs.getString("calendar_fallback"));
+            rs.getBoolean("is_anniversary"), rs.getBoolean("repeat_yearly"), rs.getString("calendar_type"), rs.getString("original_date"), rs.getBoolean("leap_month"), rs.getString("calendar_fallback"), rs.getBoolean("is_birthday"));
     }
 
     /** 내 일정. from · to 가 있으면 그 사이 (매년 반복 기념일은 날짜와 상관없이 늘 넣음 — 화면이 그해 날짜로 펼침) */
@@ -216,14 +216,14 @@ public class CalendarRepository {
     }
 
     /** 저장할 값 (categoryId null = 분류 없음) */
-    public record EventValues(LocalDate date, LocalTime time, String title, Long categoryId, boolean done, String source, boolean anniv, boolean yearly, String calendarType, String originalDate, boolean leapMonth, String calendarFallback) {}
+    public record EventValues(LocalDate date, LocalTime time, String title, Long categoryId, boolean done, String source, boolean anniv, boolean yearly, String calendarType, String originalDate, boolean leapMonth, String calendarFallback, boolean birthday) {}
 
     public long insertEvent(long userId, EventValues v, Instant now) {
         var keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var ps = connection.prepareStatement("""
-                INSERT INTO events (user_id, title, event_date, event_time, source, category_id, is_done, done_at, is_anniversary, repeat_yearly, created_at, updated_at, calendar_type, original_date, leap_month, calendar_fallback)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", new String[] {"id"});
+                INSERT INTO events (user_id, title, event_date, event_time, source, category_id, is_done, done_at, is_anniversary, repeat_yearly, created_at, updated_at, calendar_type, original_date, leap_month, calendar_fallback, is_birthday)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", new String[] {"id"});
             ps.setLong(1, userId); ps.setString(2, v.title()); ps.setDate(3, java.sql.Date.valueOf(v.date()));
             ps.setTime(4, v.time() == null ? null : Time.valueOf(v.time())); ps.setString(5, v.source());
             if (v.categoryId() == null) ps.setNull(6, java.sql.Types.BIGINT); else ps.setLong(6, v.categoryId());
@@ -231,6 +231,7 @@ public class CalendarRepository {
             ps.setBoolean(9, v.anniv()); ps.setBoolean(10, v.yearly());
             ps.setTimestamp(11, Timestamp.from(now)); ps.setTimestamp(12, Timestamp.from(now));
             ps.setString(13, v.calendarType()); ps.setString(14, v.originalDate()); ps.setBoolean(15, v.leapMonth()); ps.setString(16, v.calendarFallback());
+            ps.setBoolean(17, v.birthday());
             return ps;
         }, keys);
         return keys.getKey().longValue();
@@ -240,11 +241,11 @@ public class CalendarRepository {
     public void updateEvent(long userId, long id, EventValues v, Instant now) {
         jdbc.update("""
             UPDATE events SET title = ?, event_date = ?, event_time = ?, category_id = ?, is_anniversary = ?, repeat_yearly = ?,
-              calendar_type = ?, original_date = ?, leap_month = ?, calendar_fallback = ?,
+              calendar_type = ?, original_date = ?, leap_month = ?, calendar_fallback = ?, is_birthday = ?,
               done_at = CASE WHEN ? THEN COALESCE(done_at, ?) ELSE NULL END, is_done = ?, updated_at = ?
             WHERE user_id = ? AND id = ?""",
             v.title(), java.sql.Date.valueOf(v.date()), v.time() == null ? null : Time.valueOf(v.time()), v.categoryId(), v.anniv(), v.yearly(),
-            v.calendarType(), v.originalDate(), v.leapMonth(), v.calendarFallback(), v.done(), Timestamp.from(now), v.done(), Timestamp.from(now), userId, id);
+            v.calendarType(), v.originalDate(), v.leapMonth(), v.calendarFallback(), v.birthday(), v.done(), Timestamp.from(now), v.done(), Timestamp.from(now), userId, id);
     }
 
     public int deleteEvent(long userId, long id) {

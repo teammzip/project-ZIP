@@ -12,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -57,9 +58,9 @@ public class CalendarService {
     }
 
     /** 일정 입력: 만들 때 빈 칸은 기본값, 고칠 때는 보낸 칸만 바뀜. category: 이름, "" = 분류 없음 */
-    public record EventInput(String date, String time, String title, String category, Boolean anniv, Boolean yearly, Boolean done, String source, String calendarType, String originalDate, Boolean leapMonth, String calendarFallback) {
+    public record EventInput(String date, String time, String title, String category, Boolean anniv, Boolean yearly, Boolean done, String source, String calendarType, String originalDate, Boolean leapMonth, String calendarFallback, Boolean birthday) {
         public EventInput(String date, String time, String title, String category, Boolean anniv, Boolean yearly, Boolean done, String source) {
-            this(date, time, title, category, anniv, yearly, done, source, null, null, null, null);
+            this(date, time, title, category, anniv, yearly, done, source, null, null, null, null, null);
         }
     }
     public record NameInput(String name) {}
@@ -85,7 +86,7 @@ public class CalendarService {
         if (input == null) throw new ApiException(400, "일정 내용을 보내 주세요.");
         repository.ensureDefaults(userId);
         if (repository.countEvents(userId) >= EVENTS_MAX) throw new ApiException(400, "일정은 " + String.format("%,d", EVENTS_MAX) + "개까지 만들 수 있어요.");
-        var blank = new CalendarRepository.EventRow(0, null, null, null, null, false, "USER", false, false, "solar", null, false, "lastDay");
+        var blank = new CalendarRepository.EventRow(0, null, null, null, null, false, "USER", false, false, "solar", null, false, "lastDay", false);
         var values = values(userId, blank, input, true);
         long id = repository.insertEvent(userId, values, now());
         changes.publishEvent(new EventChanged(userId));
@@ -130,6 +131,8 @@ public class CalendarService {
                 : repository.categoryByName(userId, in.category()).orElseThrow(() -> new ApiException(400, "없는 카테고리예요: " + in.category())).id();
         }
         boolean anniv = in.anniv() == null ? e.anniv() : in.anniv();
+        boolean birthday = in.birthday() == null ? e.birthday() : in.birthday();
+        if (birthday && !anniv) throw new ApiException(400, "생일은 기념일로 등록해 주세요.");
         boolean yearly = in.yearly() == null ? e.yearly() : in.yearly();
         boolean done = in.done() == null ? e.done() : in.done();
         if (yearly && !anniv) throw new ApiException(400, "매년 반복은 기념일만 할 수 있어요.");
@@ -151,14 +154,18 @@ public class CalendarService {
         BirthCalendar.validateType(type, leap);
         String original = in.originalDate() == null ? e.originalDate() : in.originalDate();
         if ("lunar".equals(type)) {
-            if (!anniv) throw new ApiException(400, "음력 날짜는 기념일에서 선택해 주세요.");
-            date = BirthCalendar.toSolar(original, type, leap);
-            if (date.getYear() < 1900 || date.getYear() > 2200) throw new ApiException(400, "기념일 날짜를 확인해 주세요.");
+            if (birthday) {
+                date = BirthCalendar.toSolar(original, type, leap);
+                if (date.getYear() < 1900 || date.getYear() > 2200) throw new ApiException(400, "기념일 날짜를 확인해 주세요.");
+            } else if (!anniv || e.birthday() || !"lunar".equals(e.calendarType()) || !date.equals(e.date())
+                || !Objects.equals(original, e.originalDate()) || leap != e.leapMonth() || !fallback.equals(e.calendarFallback())) {
+                throw new ApiException(400, "음력 날짜는 생일에서만 설정하거나 바꿀 수 있어요.");
+            }
         } else {
             original = null;
             leap = false;
         }
-        return new CalendarRepository.EventValues(date, time, title, categoryId, done, source, anniv, yearly, type, original, leap, fallback);
+        return new CalendarRepository.EventValues(date, time, title, categoryId, done, source, anniv, yearly, type, original, leap, fallback, birthday);
     }
 
     // ---------- 카테고리 ----------
@@ -328,7 +335,8 @@ public class CalendarService {
             "lunar".equals(e.calendarType()) ? "lunar" : null,
             e.originalDate(),
             "lunar".equals(e.calendarType()) ? e.leapMonth() : null,
-            "lunar".equals(e.calendarType()) ? e.calendarFallback() : null
+            "lunar".equals(e.calendarType()) ? e.calendarFallback() : null,
+            e.birthday() ? true : null
         );
     }
 

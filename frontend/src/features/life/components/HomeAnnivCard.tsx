@@ -19,7 +19,7 @@ export function HomeAnnivCard() {
   const name = next?.ev.title.replace(/^🎉\s*/, '')
 
   return (
-    <Link to={next ? `/my/calendar?date=${next.date}` : '/my/calendar?tab=anniv#calendar-record'} className={cx(home.stat, home.pink, styles.card)} aria-label={next ? `기념일 ${name} ${ddayText(next.diff)}, 그날 일정 보기` : '기념일 추가하러 가기'}>
+    <Link to={next ? `/my/calendar?date=${next.date}` : '/my/calendar?tab=custom&kind=anniversary#calendar-record'} className={cx(home.stat, home.pink, styles.card)} aria-label={next ? `기념일 ${name} ${ddayText(next.diff)}, 그날 일정 보기` : '기념일 추가하러 가기'}>
       <span className={home.statLabel}><StatIcon name="heart" />다가오는 기념일</span>
       {next ? (
         <>

@@ -189,3 +189,9 @@ node db/tests/run-isolated-mysql.cjs                                      # 격�
 ## 생년월일·기념일 역법 V19
 
 [V19](../flyway/V19__birth_anniversary_calendars.sql)를 기존 DB 백업과 접속 대상 확인 후 Flyway로 적용하고, `flywayInfo`에서 성공을 확인한 다음 새 서버를 시작합니다. 기존 생년월일과 기념일은 양력으로 보존됩니다. 음력 데이터가 들어간 뒤에는 역법을 읽지 못하는 구버전 서버로 쓰지 않습니다. 필드·지원 범위·반복 대체 정책은 [기념일 역법 문서](../../wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)를 참고하세요.
+
+## 생일 기념일 구분 V20
+
+[V20](../flyway/V20__birthday_anniversary_kind.sql)은 `events.is_birthday`를 기본값 `FALSE`로 추가합니다. V19에는 생일 구분이 없었으므로 기존 일정을 생일로 분류하는 데이터 갱신 없이 원본 음력·변환 양력·윤달·매년 반복·대체 방식을 보존합니다. 생일 지정은 사용자가 선택합니다. [통합 입력 화면과 저장 계약](../../wiki/topics/calendar-notifications.md#기념일-입력-통합)
+
+V19 이하 대상은 DB 백업과 접속 대상 확인 후 Flyway로 V20을 적용합니다. `flywayInfo`에서 V20 성공을 확인한 다음 새 서버를 시작합니다. 미공개 V20 초안을 적용한 DB는 체크섬과 `chk_event_birthday` 정의가 다릅니다. 그런 환경은 초안 적용 전 백업을 별도 DB에 복원해 정식 V20을 적용한 뒤 데이터를 대조합니다. 초안 적용 뒤 새로 저장한 일정이 있다면 복원 전에 별도 보존하고 분류를 확인합니다. 체크섬만 바꾸는 Flyway `repair`로는 제약이나 기존 분류가 보정되지 않습니다.

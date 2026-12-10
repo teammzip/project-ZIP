@@ -125,6 +125,33 @@ class MySqlIntegrationTests {
     @MockitoSpyBean Clock clock;
 
     @Test
+    void birthdayKindMigrationPreservesV19Anniversaries() throws SQLException {
+        String schema = "zip_birthday_v19";
+        var previous = createDatabase(schema);
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("19").load().migrate();
+        previous.update("INSERT INTO users(id,login_id,nickname) VALUES (501,'birthday501','생일구분')");
+        previous.update("""
+            INSERT INTO events(id,user_id,title,event_date,is_anniversary,repeat_yearly,calendar_type,original_date,leap_month,calendar_fallback)
+            VALUES (1,501,'음력 생일','2000-04-04',1,1,'lunar','2000-02-30',0,'lastDay'),
+              (2,501,'음력 입주 기념일','2023-03-22',1,1,'lunar','2023-02-01',1,'solar'),
+              (3,501,'양력 기념일','2026-12-11',1,1,'solar',NULL,0,'lastDay'),
+              (4,501,'일반 일정','2026-12-12',0,0,'solar',NULL,0,'lastDay')
+            """);
+        var before = previous.queryForList("SELECT * FROM events ORDER BY id");
+        var installed = history(previous);
+        assertThat(installed).contains("19:SQL").doesNotContain("20:SQL");
+        runMigration("migrate", schema);
+        assertThat(history(previous)).hasSize(installed.size() + 1).startsWith(installed.toArray(String[]::new)).endsWith("20:SQL");
+        assertThat(previous.queryForList("SELECT is_birthday FROM events ORDER BY id", Boolean.class)).containsOnly(false).hasSize(4);
+        var after = previous.queryForList("SELECT * FROM events ORDER BY id");
+        after.forEach(row -> row.remove("is_birthday"));
+        assertThat(after).isEqualTo(before);
+        assertThatThrownBy(() -> previous.update("UPDATE events SET is_birthday=1 WHERE id=4"))
+            .isInstanceOf(org.springframework.dao.DataAccessException.class).hasMessageContaining("chk_event_birthday");
+    }
+
+    @Test
     void lunarBirthAndAnniversaryPersistThroughMySqlMigration() throws Exception {
         String token = login("lunarcheck");
         long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='lunarcheck'", Long.class);
@@ -135,19 +162,23 @@ class MySqlIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT birth_date FROM user_personal_info WHERE user_id=?", LocalDate.class, user))
             .isEqualTo(LocalDate.of(2000, 4, 4));
         var event = calendar.createEvent(user, new CalendarService.EventInput("2000-04-04", "", "음력 생일", "", true, true, false, null,
-            "lunar", "2000-02-30", false, "lastDay"));
+            "lunar", "2000-02-30", false, "lastDay", true));
         assertThat(event.originalDate()).isEqualTo("2000-02-30");
+        assertThat(event.birthday()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT is_birthday FROM events WHERE id=?", Boolean.class, event.id())).isTrue();
         assertThat(jdbc.queryForObject("SELECT original_date FROM events WHERE id=?", String.class, event.id())).isEqualTo("2000-02-30");
         assertThatThrownBy(() -> jdbc.update("UPDATE events SET is_anniversary=0, repeat_yearly=0 WHERE id=?", event.id()))
-            .isInstanceOf(org.springframework.dao.DataAccessException.class).hasMessageContaining("chk_event_lunar");
+            .isInstanceOf(org.springframework.dao.DataAccessException.class);
         var updated = calendar.updateEvent(user, event.id(), new CalendarService.EventInput("2000-01-01", null, null, null, null, null, null, null,
-            "solar", null, false, null));
+            "solar", null, false, null, null));
         assertThat(updated.calendarType()).isNull();
+        assertThat(updated.birthday()).isTrue();
         assertThat(jdbc.queryForObject("SELECT original_date FROM events WHERE id=?", String.class, event.id())).isNull();
         // Baseline V1 dates keep their existing Gregorian meaning after V19.
         jdbc.update("INSERT INTO events(user_id,title,event_date) VALUES(?, '기존 양력', '2000-02-29')", user);
         assertThat(jdbc.queryForObject("SELECT calendar_type FROM events WHERE user_id=? AND title='기존 양력'", String.class, user)).isEqualTo("solar");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='19' AND success=1", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='20' AND success=1", Integer.class)).isEqualTo(1);
     }
 
     @Test

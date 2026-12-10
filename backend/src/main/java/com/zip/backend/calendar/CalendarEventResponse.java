@@ -15,5 +15,6 @@ public record CalendarEventResponse(
     @JsonInclude(JsonInclude.Include.NON_NULL) String calendarType,
     @JsonInclude(JsonInclude.Include.NON_NULL) String originalDate,
     @JsonInclude(JsonInclude.Include.NON_NULL) Boolean leapMonth,
-    @JsonInclude(JsonInclude.Include.NON_NULL) String calendarFallback
+    @JsonInclude(JsonInclude.Include.NON_NULL) String calendarFallback,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean birthday
 ) {}

@@ -51,13 +51,17 @@ class LifeNotificationIntegrationTests {
     final LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
     final LocalDate tomorrow = today.plusDays(1);
 
-    @Test void lunarSmallMonthBirthdayNotificationUsesSameFallbackDateAsCalendar() {
+    @Test void lunarSmallMonthNotificationsUseSameFallbackDateForBirthdaysAndExistingAnniversaries() {
         org.mockito.Mockito.when(clock.instant()).thenReturn(java.time.Instant.parse("2026-04-16T03:00:00Z"));
         calendar.createEvent(1, new CalendarService.EventInput("2000-04-04", "", "음력 생일 알림", "", true, true, false, null,
-            "lunar", "2000-02-30", false, "lastDay"));
+            "lunar", "2000-02-30", false, "lastDay", true));
+        jdbc.update("""
+            INSERT INTO events(user_id,title,event_date,is_anniversary,repeat_yearly,calendar_type,original_date)
+            VALUES (1,'기존 음력 기념일 알림','2000-04-04',TRUE,TRUE,'lunar','2000-02-30')
+            """);
         life.sync(1);
-        org.junit.jupiter.api.Assertions.assertEquals("calendar:2026-04-16", jdbc.queryForObject(
-            "SELECT link_view FROM notifications WHERE user_id=1 AND title='음력 생일 알림'", String.class));
+        assertEquals(List.of("calendar:2026-04-16", "calendar:2026-04-16"), jdbc.queryForList(
+            "SELECT link_view FROM notifications WHERE user_id=1 AND title IN ('음력 생일 알림','기존 음력 기념일 알림')", String.class));
     }
 
     @BeforeEach void seed() throws Exception {

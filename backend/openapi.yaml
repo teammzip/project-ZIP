@@ -2951,8 +2951,9 @@ components:
         done: { type: boolean }
         source: { type: string, enum: [USER, RENT] }
         anniv: { type: boolean, description: '기념일 (events.is_anniversary)' }
+        birthday: { type: boolean, description: '생일 기념일일 때만 true로 포함 (events.is_birthday). 이관된 기존 음력 기념일에는 생략' }
         yearly: { type: boolean, description: '매년 반복 (events.repeat_yearly)' }
-        calendarType: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 기념일 응답에만 포함' }
+        calendarType: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생일과 이관된 음력 기념일 응답에서 lunar' }
         originalDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: '음력 원본 날짜. date는 변환한 양력 날짜' }
         leapMonth: { type: boolean, description: '음력 원본의 윤달 여부' }
         calendarFallback: { type: string, enum: [lastDay, solar], description: '없는 음력 날짜는 해당 음력 월 말일(윤달이 없으면 평달 말일) 또는 처음 등록한 양력 월일로 대체. 생략 시 lastDay' }
@@ -2964,10 +2965,11 @@ components:
         title: { type: string, maxLength: 60 }
         category: { type: string, nullable: true }
         anniv: { type: boolean }
+        birthday: { type: boolean, description: '생일이면 true 및 anniv=true. 기타 기념일·일반 일정은 false. 수정에서 생략 시 유지' }
         yearly: { type: boolean }
         done: { type: boolean }
         source: { type: string, enum: [USER, RENT] }
-        calendarType: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 기념일 응답에만 포함' }
+        calendarType: { type: string, enum: [solar, lunar], description: '생략 시 기존 역법 유지(신규는 양력). 새 음력 날짜 설정은 생일에만 허용하며 이관된 기존 음력 기념일은 날짜·윤달·대체 방식 그대로 저장 가능' }
         originalDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: '음력 원본 날짜. date는 변환한 양력 날짜' }
         leapMonth: { type: boolean, description: '음력 원본의 윤달 여부' }
         calendarFallback: { type: string, enum: [lastDay, solar], description: '없는 음력 날짜는 해당 음력 월 말일(윤달이 없으면 평달 말일) 또는 처음 등록한 양력 월일로 대체. 생략 시 lastDay' }

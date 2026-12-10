@@ -184,6 +184,7 @@ CREATE TABLE events (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NU
     source VARCHAR(4) DEFAULT 'USER' NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     category_id BIGINT, is_done BOOLEAN DEFAULT FALSE NOT NULL, done_at TIMESTAMP, is_anniversary BOOLEAN DEFAULT FALSE NOT NULL, repeat_yearly BOOLEAN DEFAULT FALSE NOT NULL,
     calendar_type VARCHAR(5) DEFAULT 'solar' NOT NULL, original_date VARCHAR(10), leap_month BOOLEAN DEFAULT FALSE NOT NULL, calendar_fallback VARCHAR(7) DEFAULT 'lastDay' NOT NULL,
+    is_birthday BOOLEAN DEFAULT FALSE NOT NULL,
     CHECK (repeat_yearly = FALSE OR is_anniversary = TRUE),
     FOREIGN KEY (category_id) REFERENCES event_categories (id) ON DELETE SET NULL, FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE);
 -- 쓰레기 배출표: db/schema.sql 과 같은 모양 (동네 · 장소 한 줄에 종류별 배출 요일 · 시작 시각). H2 는 SET 이 없어서 요일은 '월,수,금' 글자로

@@ -1898,3 +1898,9 @@
 - 묶음 검증에서 H2 531건, 격리 MySQL 38건, 프론트 Node 353건, DB 정적 검사 8건과 빌드·린트가 통과했습니다. 선택 실행인 실제 Gemini·OCR.space 테스트 2건은 제외했습니다. OpenAPI는 YAML 파싱과 내부 참조 510개를 확인했습니다. 격리 MySQL은 V19 적용 후 음력 생년월일·기념일의 저장·조회와 DB 제약을 확인했습니다. [자동 검사](../.github/workflows/test.yml) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 - 모의 Chromium 전체 검사에서 메모 복구의 로그아웃 대기가 한 번 실패했으나, 해당 파일을 세 차례 반복한 검사 9건은 통과했습니다. 설문 수입 문서 테스트는 설문 완료 직후 문서를 다시 읽을 때 브라우저 연결이 끊겨 홈의 수입 내역 링크와 월 선택으로 등록 월을 확인하게 했습니다. [수입 문서 브라우저 테스트](../frontend/e2e/income-document.spec.ts)
 - 개발 서버 전체 재실행은 Chromium 45건이 통과했습니다. V20을 제외한 스테이징 사본의 빌드 미리보기에서는 43건이 통과했고, 계정 전환 뒤 시작 화면 CSS를 불러오지 못해 복구 시나리오 2건이 실패했습니다. 같은 사본을 CI와 동일한 개발 서버 설정으로 돌리자 복구 검사 3건이 통과했습니다. [복구 테스트](../frontend/e2e/save-recovery.spec.ts)
+
+## [2026-12-11] record | V20에서 기존 음력 기념일 보존
+
+- V19에는 생일 구분이 없어 역법으로 생일을 추정할 수 없습니다. V20은 생일 구분 열을 기본값 `FALSE`로 추가하고 원래 날짜·음력 원본·반복을 보존합니다. 편집 화면은 기존 음력 기념일을 표시하고 사용자가 선택할 때만 생일로 저장합니다. [일정 저장 계약](topics/calendar-notifications.md#기념일-입력-통합) · [V20 적용과 초안 처리](../db/migrations/README.md#생일-기념일-구분-v20)
+- 격리 MySQL 39건이 통과했습니다. V19→V20 이관에서 음력 생일·윤달 비생일 기념일·양력 기념일·일반 일정의 기존 열 전체가 같았으며 자동 생일 지정은 0건이었습니다. DB 정적 검사 8건, 프론트 Node 354건, 390px·1366px 격리 브라우저 2건과 린트·빌드가 통과했습니다. [이관 검사](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 검사](../frontend/e2e/birth-calendar.spec.ts)
+- 전체 백엔드 검사에서 메모 휴지통 만료 테스트가 `200` 대신 `304`를 받아 30일 경계의 테스트 자료에 1초 여유를 두었습니다. 수정 후 일정·알림·메모 H2 41건이 통과했습니다. 수정 후 전체 H2는 재실행 범위에 포함하지 않았습니다. [메모 만료 검사](../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)

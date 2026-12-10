@@ -59,7 +59,7 @@ export function CalendarBoard() {
   // 달력에서 누른 날 (그날 일정 창)
   const [openDay, setOpenDay] = useState<string | null>(null)
   // 새 일정 창 · 달력 검색 · 숨긴 필터 (달력을 넓게 쓰고, 기록하기는 '+ 새 일정' 창으로)
-  const [recordOpen, setRecordOpen] = useState(false)
+  const [recordOpen, setRecordOpen] = useState(() => ['custom', 'anniv'].includes(params.get('tab') ?? ''))
   const [calQuery, setCalQuery] = useState('')
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -85,7 +85,7 @@ export function CalendarBoard() {
     pick(date, date === today ? 'today' : mode === 'week' && date >= week.start && date <= week.end ? 'week' : 'day')
   }
   /** 기념일 저장 (제목 앞에 🎉 를 붙여 달력 · 목록에서 구분) */
-  const addAnniv = (name: string, date: string, yearly: boolean, metadata?: CalendarDate) => {
+  const addAnniv = (name: string, date: string, yearly: boolean, metadata?: CalendarDate & { birthday?: boolean }) => {
     addEvent({ title: `🎉 ${name}`, date, time: '', anniv: true, yearly, ...metadata })
     pick(date)
   }
@@ -520,7 +520,9 @@ function EditRow({ ev, onDone }: { ev: CalEvent; onDone: (saved: CalEvent | null
   const save = () => {
     const title = draft.title.trim()
     if (!title || !draft.date) return
-    const date = birthToSolar(draft.calendarType === 'lunar' ? draft.originalDate ?? '' : draft.date, draft.calendarType, draft.leapMonth)
+    const date = draft.birthday && draft.calendarType === 'lunar'
+      ? birthToSolar(draft.originalDate ?? '', 'lunar', draft.leapMonth)
+      : draft.date
     if (!date) return setError('날짜와 양력·음력, 윤달 여부를 확인해 주세요.')
     const next = { ...draft, title, date }
     updateEvent(next)
@@ -553,6 +555,7 @@ function EditRow({ ev, onDone }: { ev: CalEvent; onDone: (saved: CalEvent | null
 function EventFields({ draft, change, disabled, autoFocus }: {
   draft: CalEvent; change: (patch: Partial<CalEvent>) => void; disabled?: boolean; autoFocus?: boolean
 }) {
+  const legacyLunar = draft.anniv && !draft.birthday && draft.calendarType === 'lunar'
   return (
     <fieldset className={cx(styles.evFields, cal.editFields)} disabled={disabled}>
       <input className={common.input} value={draft.title} onChange={(e) => change({ title: e.target.value })} maxLength={60} aria-label="일정 제목" autoFocus={autoFocus} />
@@ -561,10 +564,15 @@ function EventFields({ draft, change, disabled, autoFocus }: {
         <Button variant="line" onClick={() => change({ category: UNCATEGORIZED })}>카테고리 삭제</Button>
       </div>}
       {draft.anniv ? <>
-        <CalendarDateInput value={{ date: draft.calendarType === 'lunar' ? draft.originalDate ?? '' : draft.date, calendarType: draft.calendarType ?? 'solar', leapMonth: !!draft.leapMonth, calendarFallback: draft.calendarFallback ?? 'lastDay' }} onChange={(value) => {
+        <label>기념일 종류<select aria-label="기념일 종류" value={draft.birthday ? 'birthday' : 'anniversary'} onChange={(e) => change(e.target.value === 'birthday' ? { birthday: true } : { birthday: false, calendarType: 'solar', originalDate: undefined, leapMonth: false, calendarFallback: 'lastDay' })}>
+          <option value="birthday">생일</option><option value="anniversary">{legacyLunar ? '기존 음력 기념일' : '기타 기념일'}</option>
+        </select></label>
+        {draft.birthday ? <CalendarDateInput label="생년월일" value={{ date: draft.calendarType === 'lunar' ? draft.originalDate ?? '' : draft.date, calendarType: draft.calendarType ?? 'solar', leapMonth: !!draft.leapMonth, calendarFallback: draft.calendarFallback ?? 'lastDay' }} onChange={(value) => {
           const date = birthToSolar(value.date, value.calendarType, value.leapMonth)
           change({ calendarType: value.calendarType, originalDate: value.calendarType === 'lunar' ? value.date : undefined, leapMonth: value.leapMonth, calendarFallback: value.calendarFallback, date: date ?? (value.calendarType === 'solar' ? value.date : draft.date) })
-        }} fallback disabled={disabled} />
+        }} fallback disabled={disabled} /> : legacyLunar ? (
+          <label>기존 음력 날짜<input className={common.input} value={`${calendarLabel(draft)} ${draft.originalDate ?? ''}`} readOnly /></label>
+        ) : <input type="date" className={common.input} value={draft.date} onChange={(e) => change({ date: e.target.value })} aria-label="날짜" />}
         <label><input type="checkbox" checked={!!draft.yearly} onChange={(e) => change({ yearly: e.target.checked })} />매년 반복</label>
       </> : <div className={common.two}>
         <input type="date" className={common.input} value={draft.date} onChange={(e) => change({ date: e.target.value })} aria-label="날짜" />
