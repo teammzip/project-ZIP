@@ -4,6 +4,8 @@
 
 ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접두사 뒤에는 ASCII 숫자가 1~50자리 와야 하며, 원본 ID는 문자열로 보존합니다. ZIP DB의 장소 ID는 숫자 문자열로 표현합니다. 프론트와 백엔드는 같은 형식을 사용해 지도·즐겨찾기·리뷰에서 카카오 장소를 판별합니다. [지도 API 계약](../../frontend/API.md#9-지도-) · [프론트 장소 키](../../frontend/src/features/map/kakaoPlaceId.ts) · [백엔드 장소 키](../../backend/src/main/java/com/zip/backend/map/KakaoPlaceId.java)
 
+2026-12-11 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)에 커뮤니티 글·댓글 쓰기 횟수 제한(429)을 추가하며 이 문서가 다루는 API 절을 대조했습니다. 이 문서의 API 계약은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
+
 지도 검색 결과와 저장 목록에는 접두사가 붙은 앱용 키가 들어갑니다. 카카오 즐겨찾기와 리뷰 테이블에서는 접두사를 벗긴 원본 ID를 사용합니다. 이 경계에서 원본 ID를 숫자로 변환하면 선행 0이나 긴 ID가 달라질 수 있으므로 문자열 그대로 전달합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [리뷰 저장](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [앱 구조](application.md)
 
 리뷰에는 사진을 최대 5장 첨부할 수 있으며, 첨부 해제·리뷰 삭제 후 불필요해진 사진은 정리합니다. 작성 도중 올리고 연결하지 않은 파일도 7일이 지나면 정리됩니다. 업로드는 회원마다 24시간 50장, 아직 연결하지 않은 사진 40장까지이고 넘으면 429를 반환합니다(2026-11-25, 모든 사진 업로드 공통. 2026-11-29에 커뮤니티 글 사진 20장에 맞춰 20장에서 40장으로 늘림). [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [파일 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)

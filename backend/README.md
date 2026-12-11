@@ -95,6 +95,7 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 |---|---|
 | `KAKAO_PER_USER_PER_MINUTE`(30) · `KAKAO_DAILY_LIMIT`(30000) | 카카오 무료 한도 보호: 한 사람 1분 · 서버 하루 호출 수 (한국 시간) |
 | `AI_DAILY_LIMIT`(30) · `GEMINI_MODEL`(`gemini-3.1-flash-lite`) | 한 사람 하루 AI 질문 수 · 쓰는 모델 |
+| `ZIP_COMMUNITY_POST_GAP_SECONDS`(30) · `ZIP_COMMUNITY_POST_WINDOW_MINUTES`(10) · `ZIP_COMMUNITY_POST_PER_WINDOW`(5) · `ZIP_COMMUNITY_POST_PER_DAY`(30) · `ZIP_COMMUNITY_NEW_ACCOUNT_HOURS`(24) · `ZIP_COMMUNITY_NEW_ACCOUNT_POST_PER_DAY`(10) · `ZIP_COMMUNITY_COMMENT_GAP_SECONDS`(5) · `ZIP_COMMUNITY_COMMENT_WINDOW_MINUTES`(1) · `ZIP_COMMUNITY_COMMENT_PER_WINDOW`(10) · `ZIP_COMMUNITY_COMMENT_PER_DAY`(200) | 커뮤니티 도배 방지: 글 · 댓글 연속 작성 간격 · 짧은 창 · 하루 상한, 새 계정 기준 ([위키](../wiki/topics/community-operations.md#글댓글-쓰기-횟수-제한)) |
 | `DATA_CLEANUP_ENABLED`(true) · `NOTIFICATION_KEEP_DAYS`(90) | 6시간마다 만료 세션 · 인증번호 정리, 알림 보관 일수 |
 | 인증 메일 · 사진 남용 방지 | 위 [처음 설정](#처음-설정)의 두 번째 표 |
 

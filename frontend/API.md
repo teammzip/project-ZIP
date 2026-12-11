@@ -533,15 +533,19 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. `scope=near` 글 목록과 같은 지역 관계를 사용하고 같은 시 · 도를 먼저 표시합니다. 상위 시 · 도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `region: null, neighbors: []` |
 | POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |
 | GET | `/api/posts/{id}` | — | `post` (댓글 포함) |
-| POST | `/api/posts` | `{ category, title, body, attachmentIds }` | `post` |
+| POST | `/api/posts` | `{ category, title, body, attachmentIds }` | `post`. 쓰기 횟수를 넘으면 429 `POST_TOO_FAST` · `POST_DAILY_LIMIT` (아래 "글 · 댓글 쓰기 횟수 제한") |
 | PATCH | `/api/posts/{id}` | `{ category, title, body, attachmentIds }` | `post` (내 글만) |
 | DELETE | `/api/posts/{id}` | — | — (내 글만, `status = DELETED`) |
 | PUT · DELETE | `/api/posts/{id}/like` | — | `{ liked, likes }` |
-| POST | `/api/posts/{id}/comments` | `{ body, parentId? }` | `comment` (`parentId` = 답글. 한 단계만: 답글에 단 답글은 그 묶음의 맨 위 댓글로. 응답 · 상세의 댓글에도 `parentId`) |
+| POST | `/api/posts/{id}/comments` | `{ body, parentId? }` | `comment` (쓰기 횟수를 넘으면 429 `COMMENT_TOO_FAST` · `COMMENT_DAILY_LIMIT`. `parentId` = 답글. 한 단계만: 답글에 단 답글은 그 묶음의 맨 위 댓글로. 응답 · 상세의 댓글에도 `parentId`) |
 | PATCH | `/api/comments/{id}` | `{ body }` | `comment` (내 댓글만) |
 | DELETE | `/api/comments/{id}` | — | — (내 댓글만) |
 | POST | `/api/files` | `multipart/form-data` (`file`) | `{ id, name, type, size, url }` |
 | POST | `/api/reports` | `{ targetType, targetId, reason, detail }` | — |
+
+### 글 · 댓글 쓰기 횟수 제한
+
+2026-12-11부터 회원별로 글은 30초에 1개 · 10분에 5개 · 하루 30개(가입 후 24시간까지는 하루 10개), 댓글은 5초에 1개 · 1분에 10개 · 하루 200개까지 쓸 수 있습니다. 하루는 한국 시간 0시 기준이고, 지운 글 · 숨겨진 글도 셉니다. 관리자는 제한이 없습니다. 넘으면 `429`와 `{ message, code }`를 반환하며 화면은 `message`를 그대로 보여 줍니다. 규칙과 근거는 [위키](../wiki/topics/community-operations.md#글댓글-쓰기-횟수-제한)에 있습니다.
 
 ### 동네 게시글 검색
 

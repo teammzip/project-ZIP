@@ -391,12 +391,40 @@ public class CommunityRepository {
             + " + (SELECT COUNT(*) FROM place_review_photos WHERE file_id IN (" + marks + "))", Long.class, args.toArray()) > 0;
     }
 
-    public long insertPost(long userId, long regionId, String category, String title, String body) {
+    // ---------- 쓰기 횟수 제한 (CommunityWriteLimit) ----------
+
+    /** 글 · 댓글을 쓰는 회원의 역할 · 가입 시각. 회원 줄을 잠가서 같은 회원의 동시 쓰기를 한 줄로 세워요 */
+    public record Writer(String role, Instant joinedAt) {}
+
+    public Optional<Writer> lockWriter(long userId) {
+        return jdbc.query("SELECT role, created_at FROM users WHERE id = ? FOR UPDATE",
+            (rs, row) -> new Writer(rs.getString("role"), instant(rs, "created_at")), userId).stream().findFirst();
+    }
+
+    /** 최근 쓴 개수 — 지운 글 · 숨겨진 글도 셈(지워서 제한을 피하지 못하게). since 는 세 기준 중 가장 이른 시각 */
+    public record WriteCounts(Instant lastAt, int inWindow, int today) {}
+
+    public WriteCounts writeCounts(boolean posts, long userId, Instant since, Instant windowStart, Instant dayStart) {
+        String table = posts ? "posts" : "comments";
+        return jdbc.queryForObject("""
+            SELECT MAX(created_at) AS last_at,
+              COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS in_window,
+              COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS today
+            FROM %s WHERE user_id = ? AND created_at >= ?
+            """.formatted(table),
+            (rs, row) -> new WriteCounts(instant(rs, "last_at"), rs.getInt("in_window"), rs.getInt("today")),
+            Timestamp.from(windowStart), Timestamp.from(dayStart), userId, Timestamp.from(since));
+    }
+
+    /** 작성 시각은 서버 시계로 넣어요 — 쓰기 횟수 제한(CommunityWriteLimit)이 같은 시계로 세요 */
+    public long insertPost(long userId, long regionId, String category, String title, String body, Instant now) {
         var keys = new GeneratedKeyHolder();
+        var at = Timestamp.from(now);
         jdbc.update(connection -> {
             var ps = connection.prepareStatement(
-                "INSERT INTO posts (user_id, region_id, category, title, body) VALUES (?, ?, ?, ?, ?)", new String[] {"id"});
+                "INSERT INTO posts (user_id, region_id, category, title, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", new String[] {"id"});
             ps.setLong(1, userId); ps.setLong(2, regionId); ps.setString(3, category); ps.setString(4, title); ps.setString(5, body);
+            ps.setTimestamp(6, at); ps.setTimestamp(7, at);
             return ps;
         }, keys);
         return keys.getKey().longValue();
@@ -452,12 +480,15 @@ public class CommunityRepository {
         return jdbc.queryForObject("SELECT like_count FROM posts WHERE id = ?", Integer.class, postId);
     }
 
-    public long insertComment(long postId, long userId, String body, Long parentId) {
+    public long insertComment(long postId, long userId, String body, Long parentId, Instant now) {
         var keys = new GeneratedKeyHolder();
+        var at = Timestamp.from(now);
         jdbc.update(connection -> {
-            var ps = connection.prepareStatement("INSERT INTO comments (post_id, user_id, body, parent_id) VALUES (?, ?, ?, ?)", new String[] {"id"});
+            var ps = connection.prepareStatement(
+                "INSERT INTO comments (post_id, user_id, body, parent_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)", new String[] {"id"});
             ps.setLong(1, postId); ps.setLong(2, userId); ps.setString(3, body);
             if (parentId == null) ps.setNull(4, java.sql.Types.BIGINT); else ps.setLong(4, parentId);
+            ps.setTimestamp(5, at); ps.setTimestamp(6, at);
             return ps;
         }, keys);
         jdbc.update("UPDATE posts SET comment_count = comment_count + 1 WHERE id = ?", postId);

@@ -42,14 +42,17 @@ public class CommunityService {
     private final ProfileFileService files;
     private final com.zip.backend.region.RegionVerifyService regionVerify;
     private final NotificationService notifications;
+    private final CommunityWriteLimit writeLimit;
     private final Clock clock;
 
     public CommunityService(CommunityRepository repository, ProfileFileService files,
-        com.zip.backend.region.RegionVerifyService regionVerify, NotificationService notifications, Clock clock) {
+        com.zip.backend.region.RegionVerifyService regionVerify, NotificationService notifications,
+        CommunityWriteLimit writeLimit, Clock clock) {
         this.repository = repository;
         this.files = files;
         this.regionVerify = regionVerify;
         this.notifications = notifications;
+        this.writeLimit = writeLimit;
         this.clock = clock;
     }
 
@@ -173,7 +176,9 @@ public class CommunityService {
         var region = requireRegion(userId);
         var valid = validPost(input);
         var attachments = validAttachments(userId, input == null ? null : input.attachmentIds(), null);
-        long postId = repository.insertPost(userId, region, valid.category(), valid.title(), valid.body());
+        var now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        writeLimit.checkPost(userId, now);
+        long postId = repository.insertPost(userId, region, valid.category(), valid.title(), valid.body(), now);
         repository.replaceAttachments(postId, attachments);
         return post(userId, Long.toString(postId));
     }
@@ -215,9 +220,12 @@ public class CommunityService {
         long id = Ids.parse(postId, "글");
         requireRegion(userId);
         var body = validComment(input);
+        // 회원 줄을 먼저 잠그고 글 줄을 잠가요 (제재 처리와 같은 순서 — 서로 기다리다 멈추지 않게)
+        var now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        writeLimit.checkComment(userId, now);
         long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
         var reply = replyTo(id, input);
-        long commentId = repository.insertComment(id, userId, body, reply.parentId());
+        long commentId = repository.insertComment(id, userId, body, reply.parentId(), now);
         var saved = repository.visibleComment(userId, commentId).orElseThrow();
         notifyComment(id, owner, reply, saved);
         return comment(saved, userId);
@@ -329,7 +337,7 @@ public class CommunityService {
         var body = validComment(input);
         long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
         var reply = replyTo(id, input);
-        long commentId = repository.insertComment(id, adminId, body, reply.parentId());
+        long commentId = repository.insertComment(id, adminId, body, reply.parentId(), clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         var saved = repository.visibleComment(adminId, commentId).orElseThrow();
         notifyComment(id, owner, reply, saved);
         return comment(saved, adminId);

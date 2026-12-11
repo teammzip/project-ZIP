@@ -53,6 +53,23 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 설정의 ‘내가 쓴 글’은 `GET /api/posts/my-count`가 반환한 `{ count }`를 사용합니다. 서버는 토큰으로 식별한 회원의 공개 게시글을 동네 범위와 관계없이 집계합니다. 모의 모드에서는 브라우저의 `zip-posts`에서 본인 글을 집계합니다. [게시글 집계 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [모의 모드의 브라우저 저장](../../frontend/API.md#브라우저-저장-localstorage) · [프론트 조회](../../frontend/src/features/community/useCommunity.ts) · [서버 집계](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)
 
+### 글·댓글 쓰기 횟수 제한
+
+2026-12-11부터 서버가 회원별로 글과 댓글을 쓰는 횟수를 제한합니다. 동네 인증만 하면 한 계정이 짧은 시간에 글과 댓글을 대량으로 올릴 수 있던 문제를 막기 위해서입니다. 숫자는 `application.properties`의 `zip.community.*`로 바꿀 수 있습니다.
+
+| 대상 | 연속 작성 간격 | 짧은 창 | 하루(한국 시간 0시 기준) |
+|---|---|---|---|
+| 글 | 30초 | 10분에 5개 | 30개, 가입 후 24시간까지는 10개 |
+| 댓글 | 5초 | 1분에 10개 | 200개 |
+
+- 지운 글과 운영자가 숨긴 글·댓글도 개수에 포함합니다. 행이 `status = 'DELETED'`로 남기 때문에, 쓰고 지우기를 반복해 제한을 피할 수 없습니다.
+- 관리자(`role = ADMIN`)는 제한하지 않습니다. 신고는 같은 대상 중복 신고만 막고 횟수 제한은 두지 않았습니다.
+- 넘으면 HTTP 429를 반환합니다. 간격·짧은 창을 넘으면 `POST_TOO_FAST`·`COMMENT_TOO_FAST`, 하루 상한을 넘으면 `POST_DAILY_LIMIT`·`COMMENT_DAILY_LIMIT`이고, 간격을 넘으면 남은 초를 안내합니다. 화면은 서버 문구를 그대로 보여 주고 쓰던 글·댓글을 지우지 않습니다.
+- 같은 회원의 동시 요청은 `users` 행을 잠가 한 줄로 세웁니다. 댓글은 회원 행을 먼저, 글 행을 나중에 잠가 제재 처리와 잠금 순서를 맞췄습니다.
+- 작성 시각은 서버 시계로 저장해 제한 계산과 같은 시계로 셉니다.
+
+[제한 규칙](../../backend/src/main/java/com/zip/backend/community/CommunityWriteLimit.java) · [개수 조회와 저장 시각](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [글·댓글 저장](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [설정값](../../backend/src/main/resources/application.properties) · [검증](../../backend/src/test/java/com/zip/backend/community/CommunityWriteLimitTests.java)
+
 ### 사진 준비 중 게시 방지
 
 2026-12-03 Chromium에서 사진을 읽는 시간을 늘리면, 편집기에 사진이 붙기 전에 `완료`를 눌러 첨부 없이 글이 저장되는 문제를 재현했습니다. 글쓰기와 수정이 공통으로 쓰는 편집기는 사진의 압축과 읽기가 끝날 때까지 `사진 준비 중…`을 표시하고 게시를 막습니다. 파일 형식·용량·읽기 오류는 도구줄 위에 알리고, 사진을 다시 고르거나 `사진 선택 취소`를 눌러 실패한 선택을 취소하면 게시할 수 있습니다. 이미 본문에 붙인 사진은 선택 취소 후에도 유지됩니다. [편집기](../../frontend/src/features/community/components/PostEditor.tsx) · [브라우저 회귀 검사](../../frontend/e2e/community-photo.spec.ts)
