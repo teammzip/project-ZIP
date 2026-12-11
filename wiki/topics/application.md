@@ -67,6 +67,8 @@ flowchart TB
 | AI·문서 인식 | Gemini는 대화와 고지서·수입 증빙 인식, OCR.space는 수기 신고서 인식에 사용합니다. ZXing은 고지서 QR을 읽습니다. [AI 요청](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [문서 인식](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [QR 판독](../../backend/src/main/java/com/zip/backend/bills/BillQrReader.java) |
 | 저장소·운영 감시·검증 | MySQL·Flyway로 데이터와 스키마를 관리하고 Java ImageIO로 사진을 처리해 업로드 디스크에 둡니다. Actuator·Micrometer가 상태와 지표를 제공하며, GitHub Actions에서 JUnit·H2, Testcontainers·MySQL, Playwright 등으로 검사합니다. [DB와 마이그레이션](database.md) · [사진 처리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java) · [운영 감시](../../backend/README.md#백엔드-운영-감시) · [CI](../../.github/workflows/test.yml) |
 
+2026-12-11 커뮤니티 글·댓글 저장 전에 회원별 쓰기 횟수 제한을 확인하고, 작성 시각을 서버 시계로 저장하도록 [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)와 [저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)를 바꿨습니다. 제한 숫자는 [서버 설정](../../backend/src/main/resources/application.properties)의 `zip.community.*`(기본값이 있어 따로 넣을 환경 변수는 없음)이고, 넘으면 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)대로 429를 반환합니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
+
 ## API 데이터 계약과 DTO
 
 로그인·회원가입·일정 요청은 Java `record`를 사용합니다. 월별 고정 지출과 가계부는 검증한 저장 요청과 조회 응답에 `record`를 사용합니다. 가계부 컨트롤러는 저장 JSON도 요청 DTO로 받습니다. 내 집 정보는 응답 DTO를 반환하고, 첫 주거 설문은 요청 DTO를 받습니다. [로그인 요청](../../backend/src/main/java/com/zip/backend/auth/AuthRequests.java) · [가입 요청](../../backend/src/main/java/com/zip/backend/auth/signup/SignupRequests.java) · [일정 요청](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [가계부 DTO](ledger-memos.md#가계부-저장-트랜잭션) · [내 집 정보와 설문 DTO](home-info.md#내-집-정보와-첫-주거-설문의-dto)

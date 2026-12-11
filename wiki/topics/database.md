@@ -207,6 +207,22 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 ## DB 검증 결과
 
+### 2026-12-11 V19·V20 적용
+
+dev `6649457`(PR #211)에 들어온 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)(생년월일·기념일의 양력/음력, 음력 원본 날짜, 윤달, 대체 방식 칸과 CHECK 4개) · [V20](../../db/flyway/V20__birthday_anniversary_kind.sql)(`events.is_birthday`와 CHECK 1개)를 로컬 실제 DB `zip`에 적용했습니다. 적용 전 전체 백업(로컬 전용 `demo/backup/`)을 만들고 `gradlew flywayMigrate`로 V18 → V20을 적용했습니다(검증 21개 통과 · 적용 2개). 이력의 V19·V20은 모두 성공입니다. MySQL 8이 `TINYINT(1)`의 표시 너비 지원 중단 경고(1681)를 냈지만 동작에는 영향이 없습니다. 기존 일정과 생년월일은 모두 양력으로 남았고, 일정 · 개인정보 · 수입 · 메모 행 수는 적용 전후가 같습니다. 읽기 전용으로 비교한 실제 구조는 [구조 스냅샷](../../db/tests/schema_expected.json)과 표 62 · 칸 494(종류 · NULL · 자동 증가) · 외래 키 89 · CHECK 34 · 뷰 2가 같고, Flyway 이력 표의 인덱스를 뺀 인덱스 이름이 모두 [`schema.sql`](../../db/schema.sql)에 있습니다. [V19](#생년월일기념일-역법-마이그레이션) · [V20](#생일-기념일-구분-v20)
+
+### 2026-12-10 V15~V18 적용
+
+dev `d8a892b`(PR #210)에 들어온 [V15](../../db/flyway/V15__ai_message_history_index.sql)(AI 메시지 조회 인덱스) · [V16](../../db/flyway/V16__memo_list_versions.sql)(`memo_list_versions` 표) · [V17](../../db/flyway/V17__memo_trash.sql)(`memos.trashed_at` · 정리용 인덱스) · [V18](../../db/flyway/V18__salary_auto_registration_mode.sql)(`salary_settings.auto_register`)를 로컬 실제 DB `zip`에 적용했습니다. 적용 전 전체 백업(로컬 전용 `demo/backup/`)을 만들고 `gradlew flywayMigrate`로 V14 → V18을 적용했습니다(검증 19개 통과 · 적용 4개). 이력의 V15~V18은 모두 성공입니다. 기존 메모는 모두 `trashed_at` NULL(활성)로 남았고, 기존 월급 설정은 `auto_register` 1(자동 등록)로 남았습니다. 메모 · AI 메시지 · 월급 설정 · 수입 행 수와 수입 금액 합계는 적용 전후가 같습니다. 읽기 전용으로 비교한 실제 구조는 [구조 스냅샷](../../db/tests/schema_expected.json)과 표 62 · 칸 486(종류 · NULL · 자동 증가) · 외래 키 89 · CHECK 29 · 뷰 2가 같고, Flyway 이력 표의 인덱스를 뺀 인덱스 이름이 모두 [`schema.sql`](../../db/schema.sql)에 있습니다. [V15](#ai-메시지-조회-인덱스-v15) · [V16](#메모-목록-버전-v16) · [V17](#메모-휴지통-v17) · [V18](#월급-자동-등록-선택-v18)
+
+### 2026-12-09 V14 적용
+
+dev `81c5bd1`(PR #209)에 들어온 [V14](../../db/flyway/V14__income_registration_source.sql)(`incomes.registration_source` 등록 경로 칸)를 로컬 실제 DB `zip`에 적용했습니다. 지금 백엔드의 가계부·월급 저장과 조회가 이 칸을 읽고 쓰므로, V13 DB에서는 수입 관련 API가 SQL 오류로 실패합니다. 적용 전 전체 백업(로컬 전용 `demo/backup/`)을 만들고 `gradlew flywayMigrate`로 V13 → V14를 적용했습니다(검증 15개 통과 · 적용 1개). 이력의 V14는 성공이고, 칸은 `enum('direct','salary-settings','document','unknown')` · NOT NULL · 기본값 `unknown`입니다. 기존 수입 행 수와 금액 합계는 적용 전후가 같고 모든 기존 행이 `unknown`입니다. 읽기 전용으로 비교한 실제 구조는 [구조 스냅샷](../../db/tests/schema_expected.json)과 표 61 · 칸 482(종류 · NULL · 자동 증가) · 외래 키 88 · CHECK 29 · 뷰 2가 같습니다. [적용 방법](../../db/migrations/README.md#수입-등록-경로-v14) · [등록 경로 설명](#수입-등록-경로-v14)
+
+### 2026-12-06 V13 적용
+
+dev `3486252`(PR #206)에 들어온 [V13](../../db/flyway/V13__income_document_imports.sql)(수입 증빙 문서 연결 표 `income_document_imports` · 처리방침 수입 증빙 문구)을 로컬 실제 DB `zip`에 적용했습니다. 적용 전 전체 백업(로컬 전용 `demo/backup/`)을 만들고 `gradlew flywayMigrate`로 V12 → V13을 적용했습니다(검증 14개 통과 · 적용 1개). `flywayInfo`에서 V5~V13 모두 `SUCCESS`이고, 적용된 V5~V12의 체크섬은 파일과 같습니다. 읽기 전용으로 비교한 실제 구조는 [구조 스냅샷](../../db/tests/schema_expected.json)과 표 61 · 칸 481(종류 · NULL · 자동 증가) · 외래 키 88 · CHECK 29 · 뷰 2가 같고, 인덱스 이름도 모두 [`schema.sql`](../../db/schema.sql)에 있습니다. 처리방침 2026-10-18판 본문에 수입 증빙 문구가 들어간 것도 확인했습니다. 서버는 시작할 때 Flyway를 돌리지 않으므로, dev를 받은 뒤에는 각자 로컬 DB에 같은 명령을 실행해야 합니다.
+
 ### 2026-12-03 V12 적용 뒤 점검
 
 V12(알림 종류별 칸)를 로컬 실제 DB `zip`에 적용한 뒤 사용자 요청으로 정합성 · 스키마 · 무결성 · 마이그레이션 · CRUD · 인덱스를 점검했습니다. 모두 통과했습니다.

@@ -81,6 +81,8 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 두 목록은 `200`, 등록은 `201`, 프리셋 수정은 `200`으로 응답하며, 분류 이름 변경과 두 삭제는 `204`로 처리합니다. 등록하려는 프리셋이 같은 분류에 이미 있으면 기존 항목을 반환합니다. [OpenAPI](../../backend/openapi.yaml#L510) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
+2026-12-11 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)에 커뮤니티 글·댓글 쓰기 횟수 제한(429)을 추가하며 이 문서가 다루는 API 절을 대조했습니다. 이 문서의 API 계약은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
+
 #### 일정 분류·프리셋 조회 최적화
 
 2026-12-04 적용. 분류 목록은 DB에서 회원의 기본 프리셋의 분류 ID와 제목만 읽고, 한 번 순회해 분류별 `items`를 묶습니다. 기본 항목은 저장된 순서와 ID 순서로 넣고, 해당 항목이 없는 분류에는 `[]`를 보냅니다. 분류 목록은 기존 저장 순서를 따르고 미분류는 마지막에 표시합니다. 직접 만든 프리셋 목록은 DB에서 해당 유형만 골라 분류 이름과 함께 읽고, 분류 ID·저장 순서·ID 순으로 반환합니다. [저장소 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [응답 조립](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)

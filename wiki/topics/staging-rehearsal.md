@@ -58,6 +58,8 @@ GitHub `dev`의 `81c5bd1`은 PR #209를 병합했고, 해당 커밋의 Tests가 
 - TiDB Cloud Starter는 TLS JDBC로 연결할 수 있습니다. ZIP은 `DATABASE_URL` 대신 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 읽으며, 마이그레이션에는 별도 계정을 사용합니다. 현재 Flyway 의존성은 MySQL용이며 서버·DB 검증도 MySQL 기준입니다. TiDB를 후보로 유지하려면 대상 인스턴스의 Flyway 모듈과 스키마 적용, `CHECK`·외래 키 동작, 백업·복원을 확인합니다. [백엔드 설정](../../backend/src/main/resources/application.properties) · [Flyway 적용 안내](../../db/migrations/README.md#flyway로-적용하기) · [TiDB JDBC](https://docs.pingcap.com/developer/dev-guide-sample-application-java-jdbc/) · [TiDB 제약](https://docs.pingcap.com/tidbcloud/constraints/) · [Flyway TiDB 지원](https://documentation.red-gate.com/flyway/reference/database-driver-reference/tidb-titanium-db)
 - Docker Compose를 로컬 개발에 사용할 수 있으나 위 두 Git 기준에는 Compose 파일이나 Dockerfile이 없습니다. Azure F0는 [수기 신고서 Azure 전환 계획](service-integrations.md#수기-신고서-azure-전환-계획)의 검증 후보로 다룹니다.
 
+2026-12-11 [서버 설정](../../backend/src/main/resources/application.properties)에 커뮤니티 쓰기 횟수 제한 값 `zip.community.*`를 추가했습니다. 모두 기본값이 있어 배포 때 새로 넣을 환경 변수는 없고, 바꿀 때만 `ZIP_COMMUNITY_*`로 덮어씁니다. 이 문서가 다루는 외부 서비스·배포 설정은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
+
 #### Vercel 프론트엔드에서 백엔드 검증
 
 2026-12-08 확인 기준, Vercel을 프론트에 사용하는 경우 [서울 무료 스테이징 권장 구성](#서울-무료-스테이징-권장-구성)의 VM에서 Spring Boot와 MySQL 8을 실행하는 구성을 우선 검토합니다. Vercel에서 경로를 보존해 `/api/:path*`와 `/login/oauth2/code/:path*`를 같은 HTTPS 백엔드 원본으로 전달하고, 두 규칙을 SPA 폴백 앞에 둡니다. `FRONTEND_URL`과 소셜 제공자에 등록하는 콜백에는 브라우저가 사용하는 Vercel 스테이징 주소를 지정합니다. `ZIP_AUTH_COOKIE_SECURE=true`로 설정하고 실제 브라우저에서 OAuth `redirect_uri`와 새로고침 후 세션 유지를 확인합니다. [Vercel 외부 재작성](https://vercel.com/docs/routing/rewrites) · [백엔드 운영 배포 설정](../../backend/README.md#운영-배포-설정)
