@@ -1975,3 +1975,8 @@
 - `7630ed2` 기준 작업 트리에서 일정과 활성 생일 설정을 회원별로 같은 SQL에서 읽습니다. 일반 인증 요청의 SQL은 3회에서 2회로 줄었고, 설정 켜짐·꺼짐, 기간 내 일정이 없는 계정, 다른 회원의 데이터 분리, 기존 음력 기념일과 알림을 검증했습니다. 기존의 직접 등록·편집 동작을 유지했습니다. [일정 및 표시 기준](topics/calendar-notifications.md#내-생일-표시-v23)
 - H2 547건과 일회용 MySQL 8.0.46의 43건이 통과했습니다. H2에서 선택 실행인 실제 Gemini·OCR.space 테스트 2건은 건너뛰었습니다. MySQL은 V22→V23 업그레이드·Flyway 검증과 재실행, 기존 프로필·기념일 보존, 제약·설정 저장을 합성 데이터로 검증했습니다. [마이그레이션 검증](topics/database.md#내-생일-표시-v23)
 - 프론트 Node 356건, 린트·빌드, 모의 API를 사용한 별도 포트의 임시 Chromium 6건, DB 정적 검사 8건, OpenAPI 내부 참조 526개가 통과했습니다. 운영 DB와 개인 브라우저 프로필에 연결하지 않았습니다. [구현·검증 현황](topics/project-status.md#검증된-부분)
+
+## [2026-12-12] record | 컨테이너 배포 초안 추가
+
+- 요청에 따라 [deploy/](../deploy/README.md)에 백엔드·웹 Dockerfile, Nginx 템플릿, Docker Compose, 백업 스크립트를 추가했습니다. 근거는 [운영 배포 설정](../backend/README.md#운영-배포-설정)의 환경변수와 [스테이징 계획](topics/staging-rehearsal.md)의 서울 VM 한 대 구성입니다.
+- 로컬 Docker에서 Compose 문법·Nginx 설정 검사, 이미지 빌드, 빈 MySQL 8.0의 V1~V23 적용, 앱 계정 권한으로 백엔드 시작, 자체 서명 HTTPS의 화면·SPA·`/api` 응답과 보안 헤더를 확인했습니다. 실제 클라우드·인증서·SMTP·소셜 로그인·복원은 확인하지 않았습니다. [staging-rehearsal](topics/staging-rehearsal.md)

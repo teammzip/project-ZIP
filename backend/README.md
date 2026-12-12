@@ -47,6 +47,8 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 
 ## 운영 배포 설정
 
+컨테이너로 올리는 Dockerfile·Compose·Nginx 초안은 [deploy/README.md](../deploy/README.md)에 있어요.
+
 배포 방식(서버 · 클라우드)과 상관없이 똑같이 필요한 설정이에요. 운영 DB 만들기와 첫 관리자 계정은 [운영 DB 새로 만들기](../db/README.md#운영-db-새로-만들기-첫-배포--qa용-새-db)를 따라요.
 
 릴리스 전에 별도 마이그레이션 계정으로 `./gradlew flywayMigrate`를 실행하고, 성공한 뒤 앱을 시작해요. [Flyway 작업과 기존 DB 등록](../db/migrations/README.md#flyway로-적용하기)

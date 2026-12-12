@@ -1,0 +1,91 @@
+# ZIP 운영·스테이징 구성 초안: MySQL 8 + Spring Boot(한 대) + Nginx(화면·프록시, TLS 종료)
+# 실행 위치: 저장소 루트.  docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+# 순서와 절차는 deploy/README.md 를 따라요.
+name: zip
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: zip
+      ZIP_DB_APP_PASSWORD: ${ZIP_DB_APP_PASSWORD:?}
+      ZIP_DB_MIGRATE_PASSWORD: ${ZIP_DB_MIGRATE_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./mysql/01-accounts.sh:/docker-entrypoint-initdb.d/01-accounts.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # 릴리스마다 앱을 켜기 전에 한 번: docker compose ... --profile migrate run --rm migrate
+  migrate:
+    profiles: ["migrate"]
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ZIP_MIGRATION_DB_URL: jdbc:mysql://db:3306/zip?connectionTimeZone=Asia/Seoul&characterEncoding=UTF-8
+      ZIP_MIGRATION_DB_USER: zip_migrate
+      ZIP_MIGRATION_DB_PASSWORD: ${ZIP_DB_MIGRATE_PASSWORD:?}
+    # 기본 명령은 적용 상태 조회예요. 적용은 맨 뒤를 migrate 로 바꿔요(README 참고).
+    entrypoint: ["java", "-cp", "/app/backend.jar", "-Dloader.main=com.zip.backend.tools.DatabaseMigration", "org.springframework.boot.loader.launch.PropertiesLauncher"]
+    command: ["info"]
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:mysql://db:3306/zip?connectionTimeZone=Asia/Seoul&characterEncoding=UTF-8
+      DB_USERNAME: zip_app
+      DB_PASSWORD: ${ZIP_DB_APP_PASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      ZIP_AUTH_COOKIE_SECURE: "true"
+      FRONTEND_URL: https://${DOMAIN:?}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_LOG_ONLY: "false"
+      KAKAO_REST_KEY: ${KAKAO_REST_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OCR_SPACE_API_KEY: ${OCR_SPACE_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
+      KAKAO_LOGIN_CLIENT_ID: ${KAKAO_LOGIN_CLIENT_ID:-}
+      KAKAO_LOGIN_CLIENT_SECRET: ${KAKAO_LOGIN_CLIENT_SECRET:-}
+    volumes:
+      - uploads:/data/uploads
+    # 호스트에 포트를 열지 않아요. Nginx 만 backend:8080 으로 접근해요.
+    expose: ["8080"]
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    depends_on: [backend]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+
+volumes:
+  db-data:
+  uploads:

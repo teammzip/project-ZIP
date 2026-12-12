@@ -30,6 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-12
+- Claude — 컨테이너 배포 초안 `deploy/`(백엔드·웹 Dockerfile, Nginx 템플릿, Compose, 백업 스크립트)를 추가했습니다. [배포 초안](deploy/README.md) · [스테이징 계획](wiki/topics/staging-rehearsal.md) (검증: 이미지 빌드, V1~V23 적용, 앱 시작, 자체 서명 HTTPS 응답. 실제 배포는 미검증)
 - Codex — 일정 목록과 내 생일 표시 설정을 한 SQL로 읽어 일반 인증 요청의 조회를 2회로 줄였습니다. [자동 생일과 조회 기준](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
 - Codex — 메모 등록·수정 요청 DTO를 분리하고 부분 수정과 초안 확정·휴지통 계약을 OpenAPI 및 프론트 타입에 반영했습니다. [메모 요청 계약](wiki/topics/ledger-memos.md#메모-등록수정-요청-dto)
 - Codex — 일정 등록의 `RENT` 허용을 유지하고 비공개 운영 지표에 개인정보 없이 요청 횟수를 집계합니다. [일정 RENT 집계](wiki/topics/calendar-notifications.md#일정-rent-등록-요청-집계)
