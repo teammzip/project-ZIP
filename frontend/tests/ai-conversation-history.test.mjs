@@ -21,10 +21,25 @@ function load(apiClient, isMockApi = false) {
 
 test('대화 목록은 홈 · AI 화면 구분 없이 서버 목록을 그대로 돌려준다', async () => {
   const calls = []
-  const rows = [{ id: '7', title: '곰팡이 제거', topic: 'clean', entryPoint: 'AI_PAGE', updatedAt: '2026-11-28T05:00:00Z' }]
+  const rows = [
+    { id: '7', title: '곰팡이 제거', topic: 'clean', entryPoint: 'AI_PAGE', updatedAt: '2026-11-28T05:00:00Z' },
+    { id: '6', title: null, topic: null, entryPoint: 'HOME_MODAL', updatedAt: '2026-11-28T04:00:00Z' },
+  ]
   const api = load({ get: async (url, config) => { calls.push([url, config]); return { data: rows } } })
   assert.deepEqual(await api.listConversations(), rows)
   assert.deepEqual(calls, [['/ai/conversations', undefined]])
+})
+
+test('대화를 만들 때 시작 위치와 선택 주제를 보내고 문자열 ID를 그대로 읽는다', async () => {
+  const calls = []
+  const id = '9007199254740993'
+  const api = load({ post: async (url, body) => { calls.push([url, { ...body }]); return { data: { id } } } })
+  assert.equal(await api.createConversation('HOME_MODAL'), id)
+  assert.equal(await api.createConversation('AI_PAGE', 'bill'), id)
+  assert.deepEqual(calls, [
+    ['/ai/conversations', { entryPoint: 'HOME_MODAL', topic: null }],
+    ['/ai/conversations', { entryPoint: 'AI_PAGE', topic: 'bill' }],
+  ])
 })
 
 test('한 건 삭제는 그 대화 주소로 DELETE 하고, 실패하면 오류를 던져 화면이 안내한다', async () => {

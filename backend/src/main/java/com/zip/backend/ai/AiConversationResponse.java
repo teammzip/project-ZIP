@@ -8,4 +8,6 @@ public record AiConversationResponse(
     @JsonInclude(JsonInclude.Include.ALWAYS) String topic,
     String entryPoint,
     String updatedAt
-) {}
+) {
+    public record Created(String id) {}
+}

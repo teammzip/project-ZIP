@@ -57,12 +57,6 @@ public class CalendarService {
         this.readOnly.setReadOnly(true);
     }
 
-    /** 일정 입력: 만들 때 빈 칸은 기본값, 고칠 때는 보낸 칸만 바뀜. category: 이름, "" = 분류 없음 */
-    public record EventInput(String date, String time, String title, String category, Boolean anniv, Boolean yearly, Boolean done, String source, String calendarType, String originalDate, Boolean leapMonth, String calendarFallback, Boolean birthday) {
-        public EventInput(String date, String time, String title, String category, Boolean anniv, Boolean yearly, Boolean done, String source) {
-            this(date, time, title, category, anniv, yearly, done, source, null, null, null, null, null);
-        }
-    }
     public record NameInput(String name) {}
     public record PresetInput(String title, String category) {}
     public record EventChanged(long userId) {}
@@ -82,23 +76,23 @@ public class CalendarService {
     }
 
     @Transactional
-    public CalendarEventResponse createEvent(long userId, EventInput input) {
+    public CalendarEventResponse createEvent(long userId, CalendarEventRequest.Create input) {
         if (input == null) throw new ApiException(400, "일정 내용을 보내 주세요.");
         repository.ensureDefaults(userId);
         if (repository.countEvents(userId) >= EVENTS_MAX) throw new ApiException(400, "일정은 " + String.format("%,d", EVENTS_MAX) + "개까지 만들 수 있어요.");
         var blank = new CalendarRepository.EventRow(0, null, null, null, null, false, "USER", false, false, "solar", null, false, "lastDay", false);
-        var values = values(userId, blank, input, true);
+        var values = values(userId, blank, input, input.source());
         long id = repository.insertEvent(userId, values, now());
         changes.publishEvent(new EventChanged(userId));
         return event(repository.event(userId, id).orElseThrow());
     }
 
     @Transactional
-    public CalendarEventResponse updateEvent(long userId, String eventId, EventInput input) {
+    public CalendarEventResponse updateEvent(long userId, String eventId, CalendarEventRequest.Update input) {
         long id = Ids.parse(eventId, "일정");
         var before = repository.event(userId, id).orElseThrow(() -> Ids.notFound("일정"));
         if (input == null) throw new ApiException(400, "바꿀 내용을 보내 주세요.");
-        repository.updateEvent(userId, id, values(userId, before, input, false), now());
+        repository.updateEvent(userId, id, values(userId, before, input, null), now());
         changes.publishEvent(new EventChanged(userId));
         return event(repository.event(userId, id).orElseThrow());
     }
@@ -110,7 +104,7 @@ public class CalendarService {
     }
 
     /** 보낸 칸만 검사해서 바꿈 */
-    private CalendarRepository.EventValues values(long userId, CalendarRepository.EventRow e, EventInput in, boolean creating) {
+    private CalendarRepository.EventValues values(long userId, CalendarRepository.EventRow e, CalendarEventRequest in, String requestedSource) {
         var date = in.date() == null ? e.date() : date(in.date(), "date");
         if (date == null) throw new ApiException(400, "날짜(date)를 보내 주세요.");
         var title = e.title();
@@ -143,9 +137,9 @@ public class CalendarService {
             done = false;
         }
         var source = e.source();
-        if (creating && in.source() != null) {
-            if (!SOURCES.contains(in.source())) throw new ApiException(400, "source 는 USER 또는 RENT 예요.");
-            source = in.source();
+        if (requestedSource != null) {
+            if (!SOURCES.contains(requestedSource)) throw new ApiException(400, "source 는 USER 또는 RENT 예요.");
+            source = requestedSource;
         }
         String type = in.calendarType() == null ? e.calendarType() : in.calendarType();
         boolean leap = in.leapMonth() == null ? e.leapMonth() : in.leapMonth();

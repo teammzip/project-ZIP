@@ -48,7 +48,7 @@ class BillMonthlyWriteTests {
         today = LocalDate.now(ZoneOffset.UTC);
         month = YearMonth.from(today).toString();
         manualDueDate = today.plusDays(1).toString();
-        conversationId=Long.parseLong((String)ai.create(user,"AI_PAGE","bill").get("id"));
+        conversationId=Long.parseLong(ai.create(user,"AI_PAGE","bill").id());
         when(gemini.enabled()).thenReturn(true);
     }
     Map<String,Object> input(long amount) { return Map.of("name","전기","tag","공과금","amount",amount,"dueDate",manualDueDate); }
@@ -394,7 +394,7 @@ class BillMonthlyWriteTests {
         jdbc.update("UPDATE bill_photo_drafts SET expires_at=? WHERE id=?",java.sql.Timestamp.from(Instant.now().minusSeconds(1)),expired);
         decide(expired,true).andExpect(status().isGone());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
-        conversationId=Long.parseLong((String)ai.create(user,"AI_PAGE","qna").get("id"));
+        conversationId=Long.parseLong(ai.create(user,"AI_PAGE","qna").id());
         mvc.perform(multipart("/api/ai/conversations/"+conversationId+"/bill-photo").file(photo()).param("month",month).param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
     }
     @Test void anotherOwnerCannotConfirmDraft() throws Exception {

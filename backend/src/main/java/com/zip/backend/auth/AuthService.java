@@ -1,12 +1,14 @@
 package com.zip.backend.auth;
 
 import com.zip.backend.common.ApiException;
+import com.zip.backend.files.WithdrawalFileDeletion;
 import com.zip.backend.region.RegionVerifyService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -23,7 +25,7 @@ public class AuthService {
     private final AuthSessions sessions;
     private final Clock clock;
     private final String dummyHash;
-    private final com.zip.backend.files.ProfileFileService files;
+    private final WithdrawalFileDeletion withdrawalFiles;
     private static final DateTimeFormatter LIFTS_AT = DateTimeFormatter.ofPattern("M월 d일 HH:mm").withZone(ZoneId.of("Asia/Seoul"));
     private static final Duration LOGIN_FAILURE_WINDOW = Duration.ofMinutes(15);
     private static final int LOGIN_FAILURE_LIMIT = 5;
@@ -44,12 +46,12 @@ public class AuthService {
     }
 
     public AuthService(AuthRepository repository, PasswordEncoder passwords, AuthSessions sessions, Clock clock,
-        com.zip.backend.files.ProfileFileService files) {
+        WithdrawalFileDeletion withdrawalFiles) {
         this.repository = repository;
         this.passwords = passwords;
         this.sessions = sessions;
         this.clock = clock;
-        this.files = files;
+        this.withdrawalFiles = withdrawalFiles;
         this.dummyHash = passwords.encode("unused-account-timing-pad");
     }
 
@@ -220,22 +222,22 @@ public class AuthService {
     /**
      * DELETE /api/auth/me. Removes the account and, through cascading foreign keys, everything that belongs to it
      * (the same for email and social accounts: the social link goes too, so a later social login is a fresh sign-up).
-     * Only a withdrawal_logs row (old id + time) remains; uploaded picture files are deleted after the commit.
+     * Records the withdrawal and queues the uploaded files for physical deletion after the commit.
      * Admin accounts cannot withdraw themselves so the service is never left without an operator.
      */
     @Transactional
-    public void withdraw(long userId, long sessionId) {
+    public List<String> withdraw(long userId, long sessionId) {
         repository.lockUser(userId);
         var now = clock.instant();
         if (!repository.sessionActive(sessionId, userId, now)) throw new ApiException(401, "로그인이 만료됐어요.");
         var user = repository.findById(userId).orElseThrow(() -> new ApiException(401, "로그인 정보가 없어요."));
         if ("ADMIN".equals(user.role())) throw new ApiException(403, "관리자 계정은 탈퇴할 수 없어요.");
-        var urls = repository.uploadedFileUrls(userId);
+        var fileKeys = withdrawalFiles.enqueue(repository.uploadedFileUrls(userId), now);
         var touchedPosts = repository.postsTouchedBy(userId);
         repository.recordWithdrawal(userId, now);
         repository.deleteUser(userId);
         repository.recountPosts(touchedPosts); // 지워진 공감 · 댓글만큼 남의 글 숫자도 맞춤
-        files.deleteAfterCommit(urls);
+        return fileKeys;
     }
 
     @Transactional

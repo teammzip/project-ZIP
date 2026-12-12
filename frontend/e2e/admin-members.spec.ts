@@ -216,3 +216,79 @@ test('게시글 목록은 페이지와 검색을 서버에 맡기고 펼친 글�
   await expect.poll(() => queries.at(-1)).toEqual({ page: '0', q: '작성자', category: 'FREE', regionId: '1', reportedOnly: 'true' })
   await expect(page.getByRole('button', { name: '이전 페이지' })).toBeDisabled()
 })
+
+test('게시글 검색 조건을 페이지 이동·재시도·삭제 뒤에도 적용한다', async ({ page, baseURL }) => {
+  await setUpAdmin(page)
+  const requests: Record<string, string>[] = []
+  const { body: _body, ...summary } = post
+  const searchFilters = { q: '이사', category: 'FREE', regionId: '1', reportedOnly: 'true' }
+  let secondPageUnavailable = true
+  let removed = false
+  await page.route((url) => url.origin !== baseURL, (route) => route.abort())
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const request = route.request()
+    const { pathname, searchParams } = new URL(request.url())
+    if (pathname === '/api/auth/me') return route.fulfill({ json: admin })
+    if (pathname === '/api/admin/stats') return route.fulfill({ json: { members: 1, suspended: 0, totalBans: 0, totalWarns: 0, posts: 51, comments: 0 } })
+    if (pathname === '/api/admin/members') return route.fulfill({ json: { items: [], hasNext: false } })
+    if (pathname === '/api/admin/reports' || pathname === '/api/admin/members/lookup') return route.fulfill({ json: [] })
+    if (pathname === '/api/regions') return route.fulfill({ json: [{ id: '1', name: '마포구', parentId: null, level: 1 }] })
+    if (pathname === '/api/admin/posts/43' && request.method() === 'DELETE') {
+      removed = true
+      return route.fulfill({ status: 204 })
+    }
+    if (pathname !== '/api/admin/posts') return route.fulfill({ status: 404, json: {} })
+    requests.push(Object.fromEntries(searchParams))
+    if (searchParams.get('page') === '1') {
+      if (secondPageUnavailable) return route.fulfill({ status: 503, json: {} })
+      return route.fulfill({ json: { items: removed ? [] : [{ ...summary, id: '43', title: '이사 두 번째 페이지', reportCount: 1 }], hasNext: false } })
+    }
+    if (searchParams.get('q') === '없는 검색어') {
+      return route.fulfill({ json: { items: [], hasNext: false } })
+    }
+    const title = searchParams.has('q') ? '이사 첫 페이지' : '전체 게시글'
+    return route.fulfill({ json: { items: [{ ...summary, title, reportCount: 1 }], hasNext: !removed } })
+  })
+
+  await page.goto('/admin')
+  await page.getByRole('button', { name: '게시글 관리', exact: true }).click()
+  await expect(page.getByRole('button', { name: '전체 게시글', exact: true })).toBeVisible()
+  const search = page.getByRole('searchbox', { name: '게시글 검색' })
+  await search.fill(' 이사 ')
+  const category = page.getByLabel('분류', { exact: true })
+  const region = page.getByLabel('동네', { exact: true })
+  const reports = page.getByRole('checkbox', { name: '신고된 글만' })
+  await category.selectOption('자유')
+  await region.selectOption('1')
+  await reports.check()
+  await expect.poll(() => requests.at(-1)).toEqual({ ...searchFilters, page: '0' })
+  await expect(page.getByRole('button', { name: '이사 첫 페이지', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: '다음 페이지' }).click()
+  const listError = page.getByRole('alert').filter({ hasText: '게시글을 불러오지 못했어요.' })
+  await expect(listError).toBeVisible()
+  expect(requests.at(-1)).toEqual({ ...searchFilters, page: '1' })
+  await expect(page.getByText('2페이지', { exact: true })).toBeVisible()
+  secondPageUnavailable = false
+  await listError.getByRole('button', { name: '다시 시도' }).click()
+  const second = page.getByRole('row').filter({ has: page.getByRole('button', { name: '이사 두 번째 페이지', exact: true }) })
+  await expect(second).toBeVisible()
+  expect(requests.at(-1)).toEqual({ ...searchFilters, page: '1' })
+
+  await second.getByRole('button', { name: '삭제', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '삭제', exact: true }).click()
+  await expect(page.getByRole('button', { name: '이사 첫 페이지', exact: true })).toBeVisible()
+  await expect.poll(() => requests.at(-1)).toEqual({ ...searchFilters, page: '0' })
+  await expect(page.getByRole('button', { name: '이전 페이지' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '다음 페이지' })).toBeDisabled()
+
+  await search.fill('없는 검색어')
+  await expect(page.getByText('조건에 맞는 게시글이 없어요.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '조건 초기화' }).click()
+  await expect(page.getByRole('button', { name: '전체 게시글', exact: true })).toBeVisible()
+  await expect.poll(() => requests.at(-1)).toEqual({ page: '0' })
+  await expect(search).toHaveValue('')
+  await expect(category).toHaveValue('')
+  await expect(region).toHaveValue('')
+  await expect(reports).not.toBeChecked()
+})

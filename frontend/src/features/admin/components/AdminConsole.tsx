@@ -71,6 +71,10 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
     return () => window.clearTimeout(timer)
   }, [postKeyword, postSearchPending])
   const postList = useAdminPosts({ ...postFilters, q: postSearch }, tab === 'posts' && !postSearchPending)
+  if (postFilters.page > 0 && postList.emptyLaterPage) {
+    setPostFilters({ ...postFilters, page: 0 })
+    setOpenPost(null)
+  }
   const postDetail = useAdminPostDetail(tab === 'posts' ? openPost : null)
   const keyword = filters.q.trim()
   const searchPending = !isMockApi && keyword !== search
@@ -196,7 +200,11 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
       ) : (
         <Posts
           filters={postFilters}
-          changeFilters={(next) => { setPostFilters((current) => ({ ...current, page: 0, ...next })); setOpenPost(null) }}
+          changeFilters={(next) => {
+            setPostFilters((current) => ({ ...current, page: 0, ...next }))
+            if (next.q !== undefined && !next.q.trim()) setPostSearch('')
+            setOpenPost(null)
+          }}
           posts={posts}
           server={isMockApi ? null : postList}
           searching={postSearchPending}
@@ -486,6 +494,8 @@ type PostsProps = {
 
 function Posts({ posts, filters, changeFilters, server, searching, openId, onToggle, detail, reports, isBanned, onDelete, removePost, removeComment, onAddComment }: PostsProps) {
   const { q, category, regionId, reportedOnly, page } = filters
+  const keyword = q.trim().toLowerCase()
+  const filtered = !!(keyword || category || regionId || reportedOnly)
   const reportsByPost = new Map<string, Report[]>()
   for (const report of reports) {
     if (report.postId === null) continue
@@ -499,7 +509,7 @@ function Posts({ posts, filters, changeFilters, server, searching, openId, onTog
   const loading = !!server && (searching || server.loading)
   const error = !!server && !searching && server.error
   const list: AdminPostRow[] = server ? (loading || error ? [] : server.rows) : posts
-    .filter((p) => (!category || p.cat === category) && (!regionId || p.region === regionId) && (!q || `${p.title} ${p.body} ${p.author}`.toLowerCase().includes(q.toLowerCase())))
+    .filter((p) => (!category || p.cat === category) && (!regionId || p.region === regionId) && (!keyword || `${p.title} ${p.body} ${p.author}`.toLowerCase().includes(keyword)))
     .map((p) => ({ ...p, id: String(p.id), commentCount: p.comments.length, reportCount: reportsByPost.get(String(p.id))?.length ?? 0 }))
     .filter((p) => !reportedOnly || p.reportCount > 0)
     .sort((a, b) => (reportedOnly ? b.reportCount - a.reportCount : 0) || b.ts - a.ts)
@@ -524,6 +534,7 @@ function Posts({ posts, filters, changeFilters, server, searching, openId, onTog
           <input type="checkbox" checked={reportedOnly} onChange={(e) => changeFilters({ reportedOnly: e.target.checked })} />
           신고된 글만
         </label>
+        {filtered && <Button variant="line" onClick={() => changeFilters(DEFAULT_POST_FILTERS)}>조건 초기화</Button>}
         {server?.regionError && <Button variant="line" onClick={() => void server.retryRegions()}>동네 다시 불러오기</Button>}
       </div>
       <div className={styles.tableWrap}>
@@ -547,7 +558,7 @@ function Posts({ posts, filters, changeFilters, server, searching, openId, onTog
                 <td colSpan={9} className={styles.empty}>
                   {loading ? <span role="status">게시글을 불러오고 있어요…</span> : error ? (
                     <div role="alert">게시글을 불러오지 못했어요. <Button variant="line" onClick={() => void server?.retry()}>다시 시도</Button></div>
-                  ) : '게시글이 없어요.'}
+                  ) : filtered ? '조건에 맞는 게시글이 없어요.' : '게시글이 없어요.'}
                 </td>
               </tr>
             )}

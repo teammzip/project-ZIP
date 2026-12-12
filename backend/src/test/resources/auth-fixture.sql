@@ -93,6 +93,9 @@ CREATE TABLE uploaded_files (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, deleted_at TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+CREATE TABLE withdrawal_file_deletions (
+    storage_key VARCHAR(40) PRIMARY KEY, queued_at TIMESTAMP(3) NOT NULL, next_attempt_at TIMESTAMP(3) NOT NULL
+);
 CREATE TABLE place_review_photos (review_kind VARCHAR(10) NOT NULL, review_id BIGINT NOT NULL, file_id BIGINT NOT NULL, sort_order TINYINT DEFAULT 0 NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL, PRIMARY KEY (review_kind, review_id, file_id), UNIQUE (file_id),
     FOREIGN KEY (file_id) REFERENCES uploaded_files (id) ON DELETE CASCADE);

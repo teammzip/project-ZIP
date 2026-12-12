@@ -127,7 +127,7 @@ point는 null 또는 lat/lon 한 쌍이며 위도 ±90, 경도 ±180, 소수점 
 
 연결된 프로필 사진은 응답의 avatarUrl로 공개 표시됩니다. 연결 전/해제 후에는 유효한 소유자 토큰으로만 읽을 수 있습니다. 다른 회원·삭제 파일·문서 파일·존재하지 않는 파일 연결은 404이며 요청의 닉네임 변경도 롤백됩니다. 프론트에서 캐릭터를 고르거나 기본으로 돌아가면 avatarFileId를 null로 해제합니다.
 
-기본 저장 위치는 **백엔드 실행 작업 디렉터리의 `var/uploads`**입니다. 작업 디렉터리를 바꿔도 같은 파일을 보려면 로컬 설정의 `ZIP_UPLOAD_DIR=C:/원하는/절대경로`로 고정하세요. 이 폴더는 Git에서 제외하며 DB와 함께 별도 백업해야 합니다. 실패한 업로드 트랜잭션의 파일은 정리하지만, 업로드 성공 후 PATCH를 취소한 미연결 파일과 교체된 사진의 물리 파일 정리·계정 탈퇴 시 파일 삭제·외부 저장소 이관은 후속 작업입니다.
+기본 저장 위치는 **백엔드 실행 작업 디렉터리의 `var/uploads`**입니다. 작업 디렉터리를 바꿔도 같은 파일을 보려면 로컬 설정의 `ZIP_UPLOAD_DIR=C:/원하는/절대경로`로 고정하세요. 이 폴더는 Git에서 제외하며 DB와 함께 별도 백업해야 합니다. 실패한 업로드 트랜잭션의 파일은 롤백 후 정리하고, 아무 곳에도 연결되지 않은 업로드는 생성 7일 뒤부터 정리 대상이 됩니다. 계정 탈퇴 파일은 [회원 탈퇴 파일 삭제와 재시도](../wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)를 따릅니다.
 
 프론트 프로필 편집에서 소개·캐릭터·색·사진을 저장하고 새로고침/재로그인 시 유지되는지 확인하세요. 실제 API 모드는 서버 응답을 표시용 zip-profile 캐시에 동기화하며 저장 실패 시 완료 안내를 띄우지 않습니다. mock 모드는 기존 브라우저 저장 동작을 유지합니다.
 
@@ -177,7 +177,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | POST `/api/posts/{id}/comments` · PATCH · DELETE `/api/comments/{id}` | 200자, 내 댓글만 수정 · 삭제, `comment_count` 를 서버가 맞춤 |
 | POST `/api/reports` | 대상 작성자 · 제목/댓글을 서버가 복사(스냅샷). 같은 대상 두 번 409, 내 글 · 댓글 400, 기타(OTHER)는 detail 필수 |
 
-- **첨부**: `POST /api/files` 로 사진(JPEG · PNG)을 올린 뒤 `attachmentIds` 로 붙여요. 최대 5개 · 합계 2MB · 내가 올린 파일 · 다른 글이나 프로필 사진에 안 쓰인 파일만. 수정에서 뺀 첨부는 연결을 끊고 파일도 지워요(커밋 뒤). 문서(PDF 등)는 악성 파일 · 개인정보 노출 위험이 있어 받지 않기로 했어요(사진만).
+- **첨부**는 공용 업로드에서 받은 파일 ID를 `attachmentIds`로 연결합니다. 서버는 본인 소유 여부와 기존 연결, 장수와 합계 용량을 검사합니다. 수정에서 뺀 파일은 연결을 끊고 커밋 뒤 디스크에서 삭제합니다. [게시글 첨부 계약](../frontend/API.md#7-커뮤니티--첨부--신고-) · [공용 사진 API](../frontend/API.md#공용-사진-api)
 - **정지 회원**: 보안 설정에서 토큰 자체가 막혀요. **동네 인증**: 글쓰기 · 댓글 · 공감은 `POST /api/me/region-verify`(`com.zip.backend.region`, 카카오 좌표 → 행정구역)로 인증한 지 30일 안이어야 해요(403 `REGION_VERIFY_REQUIRED`). 카카오가 시 · 군 · 구를 비워 보내는 세종은 시 · 도 이름을, "성남시 분당구"처럼 구가 있는 시는 앞의 시 이름(성남시)만 써서 전국 `regions`(249개) · 쓰레기 배출표와 같은 시 단위로 맞춰요. `RegionVerifyIntegrationTests` 6개 + 격리 MySQL · 실제 카카오로 확인.
 - **관리자** (`AdminCommunityController`, `/api/admin/**` 는 ADMIN 만):
   - GET `/api/admin/posts?category=&regionId=&q=&reportedOnly=&page=` 공개 글 요약 50개씩 (`AdminPostResponse.Page`). 검색은 제목·표시 줄을 제외한 본문·작성자 닉네임을 확인하며, 신고 필터를 켜면 글·댓글의 전체 신고 수 기준으로 먼저 정렬합니다.
@@ -219,7 +219,9 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | API | 현재 동작 |
 |---|---|
 | GET `/api/events?from=&to=` | 내 일정 (기간 400일 이내, 없으면 전부 최대 10,000개). 매년 반복 기념일은 늘 포함. 이전 `If-None-Match`와 현재 `ETag`가 일치하면 본문 없이 `304`를 반환해요. [조건부 조회](../wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회) |
-| POST · PATCH · DELETE `/api/events/{id}` | `{ date, time, title, category, anniv, yearly, done, source }` — PATCH 는 보낸 칸만. 제목 60자, 시간 HH:MM 또는 ""(종일), `source` USER · RENT(만들 때만) |
+| POST `/api/events` | `CalendarEventRequest.Create`는 `date`와 `title`을 필요로 해요. 선택 `source`는 `USER`가 기본값이고 `RENT`를 지정할 수 있어요. 등록한 일정을 `201`로 돌려줘요. |
+| PATCH `/api/events/{id}` | `CalendarEventRequest.Update`는 값을 생략하거나 `null`로 보내면 기존 값을 사용해요. 시간·분류는 `""`로 지울 수 있어요. `source`가 들어와도 출처를 보존하고 수정한 일정을 `200`으로 돌려줘요. |
+| DELETE `/api/events/{id}` | 내 일정을 삭제하고 `204`를 반환해요. |
 | (완료 표시) | PATCH `/api/events/{id}` 에 `{ done }` — 완료 시각(`done_at`)은 완료로 바뀔 때만 적고 해제하면 지움. 예전 전용 경로 `/done` 은 2026-11-28 에 지움 |
 | GET · POST `/api/event-categories`, PATCH · DELETE `/{id}` | 처음 쓸 때 기본 5개 + 미분류 생성. 이름 20자, 같은 이름 409, 미분류는 바꾸기 · 지우기 400 |
 | GET · POST `/api/event-presets`, PATCH · DELETE `/{id}` | 직접 만든 항목. 같은 카테고리에 같은 이름이 있으면 POST 는 그것을 돌려주고 PATCH 는 409 |
@@ -227,7 +229,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 - 기념일(`anniv`)은 시간 · 카테고리 · 완료가 없고, 매년 반복(`yearly`)은 기념일만 (DB CHECK 와 같음).
 - 카테고리 지우기는 일정 → 미분류, 기본 항목 삭제, 직접 만든 항목 → 미분류(겹치는 이름은 기존 것만 남김)를 한 트랜잭션에서 해요. MySQL 은 같은 표를 하위 질의로 읽으며 지우지 못해서(1093) 겹치는 이름을 먼저 읽어요.
-- **검증**: `CalendarIntegrationTests` 7개(배출표 1개 포함) + 격리 MySQL 에서 실제 백엔드로 이모지 기본 카테고리 · TIME · 기념일 CHECK · RENT · 이름 바꾸기 · 지우기 확인. 프론트 동기화는 `frontend/tests/calendar-sync.test.mjs` 8개.
+- 등록·수정 입력과 기존 음력 기념일의 검증 근거는 [일정 등록·수정 요청 DTO](../wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)에서 확인할 수 있어요.
 
 ## 알림
 
@@ -259,6 +261,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | `memos` | 휴지통으로 이동한 지 30일 이상 | 보관 기간이 끝나면 조회와 복원이 종료돼요. [메모 메뉴와 휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통) |
 
 - 설정: `zip.cleanup.enabled`(`DATA_CLEANUP_ENABLED`, 기본 true, 테스트는 false) · `zip.cleanup.notification-days`(`NOTIFICATION_KEEP_DAYS`, 기본 90).
+- 같은 설정으로 [탈퇴 파일 삭제 재시도](../wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도) 예약 작업도 켜고 끕니다.
 - **검증**: `DataCleanupTests`(지울 것 · 남길 것 · 두 번 실행해도 같음). 실제 MySQL 에서 같은 조건을 개수 세기로 확인.
 
 ## 동네 목록

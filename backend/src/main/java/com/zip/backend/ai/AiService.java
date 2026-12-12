@@ -90,10 +90,10 @@ public class AiService {
             .toList();
     }
 
-    public Map<String, Object> create(long userId, String entryPoint, String topic) {
+    public AiConversationResponse.Created create(long userId, String entryPoint, String topic) {
         if (!ENTRY_POINTS.contains(entryPoint)) throw new ApiException(400, "시작한 곳을 확인해 주세요.");
         long id = repository.createConversation(userId, repository.topicId(topic), entryPoint, clock.instant());
-        return Map.of("id", Long.toString(id));
+        return new AiConversationResponse.Created(Long.toString(id));
     }
 
     public List<AiMessageResponse> messages(long userId, long conversationId) {

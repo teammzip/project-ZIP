@@ -112,6 +112,8 @@
 
 AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다. 등록을 확정하면 **가계부에서 고지서 보기**로 `reply.card.data.bill`의 `month`와 `id`에 해당하는 고지서 행을 엽니다. 등록 월이 없는 이전 답변은 고정 지출 목록으로 연결됩니다. [AI 대화 사진 폼](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [저장된 고지서 카드 응답](service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
 
+사진 폼에서 새 대화가 필요하면 [대화 생성 응답](service-integrations.md#ai-대화-응답-dto)의 문자열 ID를 먼저 받고, 고지서 등록 결과는 사진 등록 결정 응답에서 읽습니다.
+
 가계부 › 지출 › 고정 지출의 **고지서 가져오기**에서 전기·가스·수도·관리비 사진을 읽고 항목 이름, 종류, 최종 납부액, 납부 기한을 수정할 수 있습니다. 발행처와 청구 연월은 원본을 대조할 때 표시합니다. 기본 등록 월은 조회 월이며 과거 또는 현재 청구 연월을 선택할 수 있습니다. 확인 후 등록하면 해당 월로 이동하고 미납 항목을 표시합니다. [가져오기 화면](../../frontend/src/features/documents/BillDocumentImport.tsx) · [API 계약](../../frontend/API.md#가계부에서-고지서-가져오기-2026-11-29)
 
 가져오기로 등록을 완료하면 응답의 `id`와 `month`를 사용해 [수기 신고서 작성 여부](ledger-memos.md#수기-신고서-초안)를 묻습니다. [가져오기 응답](../../frontend/src/features/documents/api.ts)

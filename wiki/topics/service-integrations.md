@@ -34,9 +34,23 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 2026-12-06부터 내 정보의 데이터 초기화 확인 창은 서버에 저장한 AI 대화도 모든 기기에서 삭제된다고 안내합니다. 서버 모드에서는 `DELETE /api/ai/conversations`가 성공한 뒤 이 기기의 기록을 초기화합니다. 요청이 실패하면 기기 기록을 보존하고 같은 창에서 다시 시도할 수 있습니다. 모의 모드에서는 서버 호출 없이 이 기기의 기록을 초기화합니다. [설정 화면](../../frontend/src/pages/my/SettingsPage.tsx) · [AI 대화 API](../../frontend/src/features/ai/api.ts) · [브라우저 검증](../../frontend/e2e/settings-notifications.spec.ts)
 
+### AI 운영 정책 안내
+
+2026-12-11 AI 대화에 사진을 보내면 사진 내용을 활용한 답변을 만들기 위해 Google의 Gemini API로 사진을 전송한다고 안내했습니다. ZIP 대화 기록의 사진 파일 저장 여부와 공급자의 데이터 처리 조건을 구분합니다. 개인정보 처리방침의 외부 이전 항목에는 첨부 사진과 답변에 쓰이는 최근 대화 내용을 명시했습니다. **새 대화**는 이전 기록을 유지하면서 빈 화면을 열고, 목록의 **지우기**는 확인 후 해당 대화와 메시지를 삭제합니다. 내 정보에서 데이터 초기화를 완료하거나 탈퇴하면 ZIP에 저장된 AI 대화 전체가 삭제됩니다. [화면 기본 약관](../../frontend/src/features/legal/content.ts) · [Gemini 요청](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [대화 화면](../../frontend/src/features/ai/components/AiAssistant.tsx) · [V21 적용](../../db/migrations/README.md#ai-정책-문구-v21)
+
+**팀에서 확정할 사항**
+
+- 정정 문구에 새 약관 버전을 발행할지, 기존 회원에게 어떤 방식으로 공지하거나 다시 동의받을지 결정합니다. 이번 V21은 운영 정책과 처리방침의 해당 문구를 기존 버전에서 정정하며 시행일과 이미 기록된 동의를 보존합니다.
+- 실제 배포에서 쓰는 Gemini 계정과 계약의 데이터 보유 기간, 처리 위치 및 이용 조건을 확인해 안내 범위를 정합니다. 대화 삭제의 안내 범위는 ZIP에 저장된 기록입니다. 공급자가 보유하는 데이터와 ZIP 백업에 남은 데이터의 삭제·보존 기준은 각각 확인합니다.
+- 사진을 보내기 전에 전송 목적을 별도로 표시할 위치와 시점을 정합니다. 출시 검증에서는 사진을 보낸 뒤 답변을 받는 흐름, 새 대화 뒤 이전 기록 다시 열기, 한 건 삭제 뒤 재접속 시 조회 불가, 데이터 초기화 뒤 전체 목록 비우기를 확인합니다.
+
 ## AI 대화 응답 DTO
 
+현재 홈에서 보이는 공용 **AI 도우미 열기** 버튼은 `/ai`로 이동합니다. 그곳에서 생성한 대화의 시작 위치는 `AI_PAGE`입니다. `HOME_MODAL`은 별도의 `HomeAiCard`가 여는 `ChatModal`에서 사용하는 값입니다. 현재 화면 코드에서 `HomeAiCard`는 정의와 내보내기가 남아 있습니다. AI 화면의 목록은 시작 위치로 거르지 않으므로 예전에 `HOME_MODAL`로 저장된 대화도 함께 읽습니다. [공용 AI 버튼](../../frontend/src/components/layout/AppLayout.tsx#L57) · [AI 화면의 생성 호출](../../frontend/src/features/ai/components/AiChat.tsx#L288) · [홈 카드](../../frontend/src/features/ai/components/HomeAiCard.tsx#L58) · [AI 화면 목록](../../frontend/src/features/ai/components/AiAssistant.tsx#L60)
+
 2026-11-29에 대화 목록은 `AiConversationResponse`로, 메시지 목록과 질문·답변 저장 결과는 `AiMessageResponse`로 타입화했습니다. 목록의 ID와 수정 시각은 문자열이며, 값이 없는 `title`과 `topic`은 각각 `null`로 보냅니다. `entryPoint`도 목록에 포함됩니다. [대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
+
+2026-12-12에 대화 생성 응답을 `AiConversationResponse.Created`로 정의했습니다. 생성은 `201`과 문자열 `{ id }`를 반환합니다. 목록은 선택 `entryPoint`로 홈 또는 AI 화면을 거를 수 있고 생략 시 두 위치를 함께 읽습니다. 최근 20개까지 수정 시각과 ID 내림차순으로 정렬합니다. 생성의 선택 `topic`, 목록의 `entryPoint`와 `title`·`topic`의 `null`을 OpenAPI와 프론트 타입에 맞췄습니다. 홈의 최근 대화와 AI 화면 목록이 같은 요청 함수와 목록 타입을 씁니다. [생성 구현](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L86) · [OpenAPI 경로](../../backend/openapi.yaml#L1372) · [프론트 API](../../frontend/API.md#8-ai-)
 
 메시지의 문자열 ID·역할·본문·작성 시각과 `{ user, reply }` 구조를 유지합니다. 카드가 없으면 `card`를 생략합니다. 카드가 있으면 `type`과 `data`로 반환하고, 지출 요약과 여러 종류의 링크가 사용하는 `data`는 원래 JSON 구조를 보존합니다. 고지서 사진의 인식·등록·취소 응답도 같은 메시지 DTO를 `reply`에 사용합니다. [메시지 DTO](../../backend/src/main/java/com/zip/backend/ai/AiMessageResponse.java) · [대화 서비스](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [고지서 API](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
 

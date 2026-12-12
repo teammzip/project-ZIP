@@ -295,6 +295,29 @@ class CalendarIntegrationTests {
             .andExpect(jsonPath("$.source").value("RENT"));
     }
 
+    @Test void createRequiresDateAndTitleWhileUpdateKeepsOmittedAndNullFields() throws Exception {
+        for (String body : List.of("null", "{}", "{\"date\":null,\"title\":\"일정\"}", "{\"date\":\"2026-11-24\",\"title\":null}")) {
+            call(me, post("/api/events"), body).andExpect(status().isBadRequest());
+        }
+        String id = create(me, """
+            {"date":"2026-11-24","time":"08:05","title":"월세 납부일","category":"집 관리","done":true,"source":"RENT"}
+            """);
+        call(me, patch("/api/events/{id}", id), "null").andExpect(status().isBadRequest());
+        call(me, patch("/api/events/{id}", id), "{}").andExpect(status().isOk());
+        call(me, patch("/api/events/{id}", id), """
+            {"date":null,"title":null,"time":null,"category":null,"done":null,"source":"USER"}
+            """).andExpect(status().isOk()).andExpect(content().json("""
+            {"id":"%s","date":"2026-11-24","time":"08:05","title":"월세 납부일","category":"집 관리",
+             "done":true,"source":"RENT","anniv":false,"yearly":false}
+            """.formatted(id), JsonCompareMode.STRICT));
+        call(me, patch("/api/events/{id}", id), """
+            {"time":"","category":"","done":false}
+            """).andExpect(status().isOk()).andExpect(content().json("""
+            {"id":"%s","date":"2026-11-24","time":"","title":"월세 납부일","category":null,
+             "done":false,"source":"RENT","anniv":false,"yearly":false}
+            """.formatted(id), JsonCompareMode.STRICT));
+    }
+
     @Test void renamingAndDeletingCategoriesMovesEventsAndPresets() throws Exception {
         String catId = JsonPath.read(call(me, post("/api/event-categories"), "{\"name\":\"반려동물\"}").andExpect(status().isCreated())
             .andExpect(jsonPath("$", aMapWithSize(5))).andExpect(jsonPath("$.id").isString())

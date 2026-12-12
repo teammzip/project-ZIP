@@ -1,5 +1,6 @@
 package com.zip.backend.maintenance;
 
+import com.zip.backend.files.WithdrawalFileDeletion;
 import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,16 +18,26 @@ public class DataCleanupScheduler {
     private final DataCleanupService service;
     private final Clock clock;
     private final ScheduledJobMetrics.Job job;
+    private final WithdrawalFileDeletion withdrawalFiles;
+    private final ScheduledJobMetrics.Job withdrawalFilesJob;
 
-    public DataCleanupScheduler(DataCleanupService service, Clock clock, ScheduledJobMetrics metrics) {
+    public DataCleanupScheduler(DataCleanupService service, Clock clock, ScheduledJobMetrics metrics,
+        WithdrawalFileDeletion withdrawalFiles) {
         this.service = service;
         this.clock = clock;
         this.job = metrics.register("data_cleanup");
+        this.withdrawalFiles = withdrawalFiles;
+        this.withdrawalFilesJob = metrics.register("withdrawal_file_deletion");
     }
 
     @Scheduled(initialDelayString = "120000", fixedDelayString = "21600000")
     public void cleanup() {
         job.record(this::cleanupExpiredData);
+    }
+
+    @Scheduled(initialDelayString = "60000", fixedDelayString = "60000")
+    public void retryWithdrawalFiles() {
+        withdrawalFilesJob.record(withdrawalFiles::retryDue);
     }
 
     private boolean cleanupExpiredData() {

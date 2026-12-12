@@ -71,16 +71,31 @@ class AiChatTests {
     @Test void anEmptyConversationKeepsNullFieldsInTheList() throws Exception {
         seedUser(1, "tester01");
         String token = login("tester01");
-        String id = newConversation(token, "HOME_MODAL", null);
+        var creation = mvc.perform(post("/api/ai/conversations").header("Authorization", token).contentType("application/json")
+                .content("""
+                    {"entryPoint":"HOME_MODAL"}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").isString());
+        String id = com.jayway.jsonpath.JsonPath.read(creation.andReturn().getResponse().getContentAsString(), "$.id");
+        creation.andExpect(content().json("""
+            {"id":"%s"}
+            """.formatted(id), JsonCompareMode.STRICT));
+        String aiPageId = newConversation(token, "AI_PAGE", null);
         jdbc.update("UPDATE ai_conversations SET updated_at = ? WHERE id = ?",
             Timestamp.from(Instant.parse("2026-11-21T02:00:00Z")), Long.parseLong(id));
 
-        mvc.perform(get("/api/ai/conversations").header("Authorization", token))
+        mvc.perform(get("/api/ai/conversations").header("Authorization", token).param("entryPoint", "HOME_MODAL"))
             .andExpect(status().isOk())
             .andExpect(content().json("""
                 [{"id":"%s","title":null,"topic":null,"entryPoint":"HOME_MODAL","updatedAt":"2026-11-21T02:00:00Z"}]
-                """.formatted(id), JsonCompareMode.STRICT))
-            .andExpect(jsonPath("$[0].id").isString());
+                """.formatted(id), JsonCompareMode.STRICT));
+        mvc.perform(get("/api/ai/conversations").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].id").value(aiPageId)).andExpect(jsonPath("$[0].entryPoint").value("AI_PAGE"))
+            .andExpect(jsonPath("$[1].id").value(id));
+        mvc.perform(get("/api/ai/conversations").header("Authorization", token).param("entryPoint", "UNKNOWN"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test void aQuestionIsAnsweredAndBothMessagesAreSaved() throws Exception {

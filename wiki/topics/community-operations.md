@@ -531,6 +531,10 @@ DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. �
 
 2026-12-10 적용. 관리자 게시글 탭은 `GET /api/admin/posts`로 `AdminPostResponse.Page`를 읽습니다. 서버는 공개 글을 검색어·분류·동네·신고 여부로 거른 뒤 50개씩 반환합니다. 검색은 제목, 표시 줄을 제외한 본문, 작성자 닉네임의 부분 일치를 사용합니다. 목록 SQL은 표에 필요한 칸과 댓글·신고 수만 반환합니다. 신고 수는 글과 달린 댓글의 전체 신고 이력을 합산하며, 신고 필터를 켜면 신고 수와 최신순으로 정렬합니다. 동네 선택지는 공개 행정구역 조회를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminPostResponse.java) · [목록 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [관리자 API](../../frontend/API.md#11-관리자--이용-정지-)
 
+2026-12-11 화면에서 검색어 앞뒤 공백을 제거하고 입력이 멈춘 뒤 300ms에 요청합니다. 조건을 변경하면 첫 페이지를 읽고, 이전·다음 이동과 조회 재시도에는 검색어·분류·동네·신고 여부를 유지합니다. 삭제 후처럼 두 번째 이후 페이지가 성공 응답으로 비면 같은 조건의 첫 페이지로 돌아갑니다. 첫 페이지에 결과가 없으면 안내하고, 조건 초기화로 전체 목록을 열 수 있습니다. [게시글 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [프론트 목록 요청](../../frontend/src/features/community/useAdminCommunity.ts)
+
+2026-12-12 공용 API 문서를 대조했습니다. 관리자 게시글은 검색 조건과 `page`를 사용하며, [AI 대화 목록](service-integrations.md#ai-대화-응답-dto)은 별도 경로에서 시작 위치를 선택하고 최근 20개까지 읽습니다.
+
 게시글을 펼치면 관리자 전용 `GET /api/admin/posts/{id}`로 본문·첨부·공개 댓글을 읽습니다. 상세에서 조회수를 늘리지 않으며 숨김·삭제 게시글은 `404`입니다. 신고 관리에서는 신고 당시 내용을 먼저 표시하고, 원글을 확인하거나 삭제할 때 현재 상세를 조회합니다. 서버의 글과 댓글 ID를 문자열 그대로 써서 페이지나 댓글 순서와 관계없이 신고 처리·삭제 대상을 결정합니다. 목록 배지는 전체 신고 수를 표시하며, 펼친 상세에 표시하는 개별 신고 기록은 관리자 신고 API의 최근 500건 범위를 따릅니다. 댓글 등록과 삭제 뒤 목록·상세·신고를 갱신합니다. [관리자 컨트롤러](../../backend/src/main/java/com/zip/backend/community/AdminCommunityController.java) · [프론트 요청](../../frontend/src/features/community/useAdminCommunity.ts) · [신고 화면](../../frontend/src/features/admin/components/AdminReports.tsx)
 
 로컬 H2의 커뮤니티·알림 40건, 격리 MySQL 8.0.46의 관리자 조회 1건, 격리 WebKit의 관리자 화면 3건이 통과했습니다. 목록에서 제외한 필드, 상세의 첨부·댓글, 다음 페이지, 검색·신고 필터, 조회수와 관리자 권한, 신고 화면의 상세 조회와 경고, 큰 문자열 ID의 댓글 삭제와 저장 재시도를 확인했습니다. [H2 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 테스트](../../frontend/e2e/admin-members.spec.ts)

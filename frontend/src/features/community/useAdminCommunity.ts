@@ -109,7 +109,9 @@ export function useAdminPosts(filters: AdminPostFilters, active: boolean) {
     ownerId: p.author.id, ts: Date.parse(p.createdAt), likes: p.likes, commentCount: p.commentCount, reportCount: p.reportCount,
   }))
   return { rows, regionOptions, regionError: regions.isError, retryRegions: regions.refetch, categories: Object.keys(CATEGORY_CODE),
-    hasNext: !!query.data?.hasNext, loading: query.isPending, error: query.isError, retry: query.refetch }
+    hasNext: !!query.data?.hasNext,
+    emptyLaterPage: enabled && params.page > 0 && query.isSuccess && query.fetchStatus === 'idle' && query.data.items.length === 0,
+    loading: query.isPending, error: query.isError, retry: query.refetch }
 }
 
 export function useAdminCommunity(me: string) {

@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import com.zip.backend.common.Jwts;
+import com.zip.backend.files.WithdrawalFileDeletion;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -17,11 +18,14 @@ public class AuthController {
     private final AuthSessions sessions;
     private final RefreshCookie cookie;
     private final Validator validator;
-    public AuthController(AuthService auth, AuthSessions sessions, RefreshCookie cookie, Validator validator) {
+    private final WithdrawalFileDeletion withdrawalFiles;
+    public AuthController(AuthService auth, AuthSessions sessions, RefreshCookie cookie, Validator validator,
+        WithdrawalFileDeletion withdrawalFiles) {
         this.auth = auth;
         this.sessions = sessions;
         this.cookie = cookie;
         this.validator = validator;
+        this.withdrawalFiles = withdrawalFiles;
     }
 
     @PostMapping("/login")
@@ -65,7 +69,8 @@ public class AuthController {
     @DeleteMapping("/me")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void withdraw(@AuthenticationPrincipal Jwt jwt) {
-        auth.withdraw(Jwts.userId(jwt), Jwts.sessionId(jwt));
+        var fileKeys = auth.withdraw(Jwts.userId(jwt), Jwts.sessionId(jwt));
+        withdrawalFiles.deleteAfterWithdrawal(fileKeys);
     }
 
     @PatchMapping("/me/password")

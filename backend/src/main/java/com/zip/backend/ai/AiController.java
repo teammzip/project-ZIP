@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,7 +32,7 @@ public class AiController {
 
     @PostMapping("/api/ai/conversations")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRequest request) {
+    public AiConversationResponse.Created create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRequest request) {
         return ai.create(userId(jwt), request.entryPoint(), request.topic());
     }
 

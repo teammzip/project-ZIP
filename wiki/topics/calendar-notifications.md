@@ -4,28 +4,6 @@
 
 ## 일정 저장과 반복 기념일
 
-일정과 메모가 사용하는 공통 목록 엔진은 동시 조회를 차례로 적용하고, 그 사이의 저장·삭제가 끝나면 오래된 응답을 다시 확인합니다. [일정 목록의 조건부 조회](#일정-목록의-조건부-조회)와 [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)는 변경 없는 본문 전송을 줄입니다.
-
-커뮤니티의 [행정구역·동네 인증 경로](community-operations.md#행정구역주변-동네동네-인증-응답-dto)와 달력에서 사용하는 일정·배출표 경로는 공용 OpenAPI의 서로 다른 절에 정의합니다. 고정 지출 삭제와 연결 메모 처리는 [월별 청구 경로](fixed-expenses.md#삭제-후-월별-캐시-갱신)에 정의합니다. [일정 OpenAPI](../../backend/openapi.yaml#L444)
-
-- 완료 표시는 일반 수정 `PATCH /api/events/{id}`의 `done`으로 저장합니다. 완료로 바뀔 때만 `done_at`을 적고, 해제하면 지웁니다. 화면이 쓰지 않던 완료 전용 `PATCH /api/events/{id}/done`은 2026-11-28에 지웠습니다. [일정 API](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [완료 표시 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
-
-- 일정 화면에 할 일을 함께 표시합니다. 서버 모드에서는 일정·카테고리·항목 버튼을 각각 `/api/events`, `/api/event-categories`, `/api/event-presets`에서 회원별로 관리합니다. 일반 일정은 완료할 때 완료 시각을 저장하고, 완료를 해제하면 시각을 지웁니다. [일정 컨트롤러](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java)
-- 일정 제목 검색은 화면이 받은 일정 안에서 합니다. 서버의 `GET /api/events/search`(최대 100건)는 화면에서 쓰지 않아 2026-11-28에 지웠습니다. 일정을 기간별로만 받는 구조로 바꾸면 서버 검색을 다시 만들어야 합니다. [일정 컨트롤러](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [일정 저장소](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [OpenAPI](../../backend/openapi.yaml) · [공용 API 문서](../../frontend/API.md)
-- 기념일은 원본 한 행에 저장하고 시간·카테고리·완료를 적용하지 않습니다. 매년 반복은 기념일만 지원합니다. 조회한 원본을 화면에서 연도별로 표시하며, 2월 29일은 평년에 2월 28일로 표시합니다. [화면 계산](../../frontend/src/features/life/derive.ts) · [DB 저장 계약](../../db/README.md#일정과-카테고리) · [기념일 마이그레이션](database.md#기념일-마이그레이션)
-- 2026-11-26 같은 [화면 계산](../../frontend/src/features/life/derive.ts) 파일의 동네 인증 판정만 고쳤고 기념일 · 일정 계산은 바뀌지 않았습니다. 프론트 테스트 207개가 통과했습니다. 동네 인증 규칙은 [커뮤니티 문서](community-operations.md#동네-글과-조회-집계)에 있습니다.
-- 카테고리를 삭제하면 일정과 사용자가 직접 만든 항목은 미분류로 옮깁니다. 미분류에 같은 이름의 버튼이 있으면 하나만 남깁니다. 화면은 카테고리 변경 후 서버에서 일정 목록을 다시 읽습니다. [카테고리 저장](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [일정 동기화](../../frontend/src/features/life/calendarSync.ts)
-
-일정 생성·수정이 거절되면 일정 화면의 [초안 복구](application.md#저장하지-못한-메모일정-복구)에서 제목·날짜·시간·카테고리를 다시 열어 저장할 수 있습니다. [일정 편집 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [일정 동기화](../../frontend/src/features/life/calendarSync.ts)
-
-- 2026-11-29 **남은 일정 기준 통일**: 끝내지 않은 일정(완료 · 기념일 제외, 날짜 무관)을 한 계산(`pendingEvents` · `splitPending`)으로 셉니다. 홈 '전체 일정' 카드는 남은 개수와 다음 일정, 지난 미완료 수를 보여 주고, 내 정보는 '이번 달 남은 일정'(완료 제외)을 셉니다. 둘 다 일정 화면의 새 **남은 일정** 목록(`?mode=pending`, 지난 것은 "지남" 표시, 쓰레기 배출 제외)을 엽니다. 그전에는 홈 카드가 몇 달 전 일정까지 계속 '남음'에 넣었고, 눌러서 가는 '전체' 목록은 완료 · 기념일 · 배출 일정까지 섞여 카드 숫자와 달랐습니다. 내 정보 칸은 완료한 일정도 셌습니다. [화면 계산](../../frontend/src/features/life/derive.ts) · [홈 카드](../../frontend/src/features/life/components/HomeWidgets.tsx) · [일정 목록](../../frontend/src/features/life/components/CalendarBoard.tsx)
-- 2026-12-05 사용자 요청으로 홈 첫 요약 카드를 **'이번 주 일정'**으로 바꿨습니다(그전 '전체 일정'). 이번 주(월 ~ 일, `weekRange`) 일정 중 끝내지 않은 개수 · 진행 막대 · 다음 할 일 · 이번 주 지난 미완료 수를 같은 `splitPending` 규칙으로 보여 주고, 누르면 일정 화면 **이번 주 할 일**(`?mode=week`)을 엽니다. 기념일 카드는 이름 앞 🎉 대신 아이콘 칸을 씁니다. 홈 알림 칸(`HomeNotiCard`)은 홈에 늘 펼쳐 두지 않고 "N월 현황" 제목 옆 알림 동그라미(안 읽은 수 배지)를 누르면 창으로 열리며, 알림 목록 · 닫기 · 읽음 처리와 API는 같습니다. 넓은 화면(1281px 이상) 일정 화면은 할 일 목록 · 배출표를 달력 왼쪽 칸에 둡니다. 남은 일정 기준(`pendingEvents`)과 내 정보 '이번 달 남은 일정'은 그대로입니다. [홈 카드](../../frontend/src/features/life/components/HomeWidgets.tsx) · [메모 · 알림 동그라미](../../frontend/src/pages/home/HomeQuickOpen.tsx) · [화면 배치](application.md#브랜드-표면-마이페이지-일정--메모--가계부)
-- 2026-12-03 사용자 요청으로 내 정보 **'이번 달 남은 일정'** 숫자는 이번 달 중 **날짜가 안 지났고(오늘 포함)** 끝내지 않은 일정만 셉니다(`remainingThisMonth`, 완료 · 기념일 제외). 지난 날짜의 미완료 일정은 이 숫자에서 빠지지만, 눌러서 여는 '남은 일정' 목록과 홈 카드에는 그대로 "지남"으로 남습니다. [내 정보 요약](../../frontend/src/features/life/components/MyInfo.tsx) · [테스트](../../frontend/tests/remaining-events.test.mjs)
-- 2026-11-29 **다가오는 기념일 카드**: 누르면 그 기념일 날짜의 일정(`?date=`)이 열립니다(그전에는 기념일 '추가' 칸이 열림. 기념일이 없을 때만 추가 칸). 매년 기념일이 시작한 해보다 앞선 해의 날짜를 보여 주던 문제(예: 2028년에 시작하는 기념일의 2027년 D-day)를 고쳐 달력과 같게 했고, "외 N개"는 1년 치 대신 30일 안의 개수입니다. [기념일 계산](../../frontend/src/features/life/derive.ts) · [카드](../../frontend/src/features/life/components/HomeAnnivCard.tsx)
-
-
-<a id="기념일-등록-화면-통합-검토"></a>
-
 ### 기념일 입력 통합
 
 2026-12-11 사용자 요청으로 별도 기념일 탭을 **직접 입력**에 합쳤습니다. 기록 방법은 빠른 추가 / 직접 입력이며, 직접 입력의 **일정 종류: 일반 일정 / 생일 / 기타 기념일**로 입력 항목을 고릅니다. 일반 일정은 기존 양력 날짜·시간·카테고리를, 기타 기념일은 기존 양력 날짜·매년 반복을 사용합니다. **생일**에서만 생년월일의 양력·음력·윤달·없는 음력 날짜의 대체 방식을 고르거나 내 생년월일을 가져옵니다. 설문·내 정보의 생년월일 선택은 기존 역법 선택을 유지합니다. 기념일의 별도 표시, 홈 D-day, 알림과 완료·남은 할 일 제외는 보존합니다.
@@ -63,11 +41,23 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 ### 일정 응답 DTO
 
-2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L441) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2670) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
+2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L443) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2957) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
 
-응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`로 표시합니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L108)
+응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`로 표시합니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L263)
 
-브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts#L208) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L53) · [OpenAPI](../../backend/openapi.yaml#L450)
+브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L66) · [OpenAPI](../../backend/openapi.yaml#L450)
+
+### 일정 등록·수정 요청 DTO
+
+2026-12-12에 `POST /api/events`를 `CalendarEventRequest.Create`와 OpenAPI의 `EventCreateInput`으로, `PATCH /api/events/{id}`를 `CalendarEventRequest.Update`와 `EventUpdateInput`으로 분리했습니다. 등록은 `date`와 `title`을 요구하고, `source`를 생략하거나 `null`로 보내면 `USER`를 사용합니다. 수정의 필드는 모두 선택이며 생략하거나 `null`이면 기존 값을 사용합니다. `time: ""`는 종일, `category: ""`는 분류 없음, `done: false`는 완료 해제로 저장합니다. 기존 클라이언트가 수정 시 `source`를 보내도 저장된 출처를 유지합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventRequest.java) · [OpenAPI 일정 경로](../../backend/openapi.yaml#L443) · [프론트 API](../../frontend/API.md#3-일정--쓰레기-배출-)
+
+두 요청은 날짜·제목·분류와 기념일 규칙을 같은 서비스에서 검증합니다. 음력 생일에는 음력 원본을 저장하고, 이관된 기타 음력 기념일은 원본을 유지한 상태에서 제목과 반복을 편집할 수 있습니다. 프론트의 일정 동기화도 등록·수정에 각각 요청 타입을 적용하고, 저장 대기나 초안 복구에서 만들던 요청 본문을 유지합니다. [서비스 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L79) · [기념일 입력](#기념일-입력-통합) · [프론트 동기화](../../frontend/src/features/life/calendarSync.ts) · [등록·수정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L298)
+
+### 일정 RENT 등록 요청 집계
+
+2026-12-12 적용. 기존 일정 등록 API는 `RENT`를 계속 허용합니다. 인증을 통과한 `POST /api/events`에서 등록 요청 DTO의 `source`가 정확히 `RENT`이면 서비스에 전달하기 전에 카운터를 한 번 올립니다. 날짜나 제목 검증에 실패한 등록 시도도 집계합니다. 인증 실패, JSON 해석 실패, `source` 생략·`null`·`USER`, 일정 조회·수정은 집계에서 제외합니다. 각 재시도는 별도의 요청으로 셉니다. [일정 등록 경로](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java)
+
+`zip_calendar_event_create_rent_requests_total`은 요청 라벨이 없는 누적 횟수입니다. 집계 과정에서 요청 본문이나 회원·앱 식별값을 로그, 지표, DB에 기록하지 않습니다. 호출 앱을 구분하지 않으므로 증가한 값으로 알 수 있는 것은 해당 요청의 발생 여부입니다. [내부 관리 포트에서 확인](../../backend/README.md#일정-rent-등록-요청-수-확인) · [관리 포트 HTTP 통합 테스트](../../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java)
 
 ### 일정 목록의 조건부 조회
 
@@ -96,6 +86,8 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 ## 알림 생성과 읽음 상태
 
 2026-12-10 공용 API 문서를 대조했습니다. [관리자 게시글 상세](community-operations.md#관리자-게시글-목록상세-응답-dto)는 열 때 본문과 댓글을 읽으며, 운영자 댓글 등록과 글·댓글 삭제에서 기존 알림 생성 경로를 사용합니다.
+
+2026-12-12 공용 API 문서에서 [AI 대화 조회](service-integrations.md#ai-대화-응답-dto)의 시작 위치 필터를 대조했습니다. 일정 목록은 위 조건부 조회 절의 기간과 `If-None-Match`를 사용합니다.
 
 ### 알림 받기 저장
 
@@ -148,7 +140,6 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 `GET /api/notifications`는 본인 알림을 `status`(`all`, `unread`, `read`)로 필터링하고 `{ items, unreadCount }`를 반환합니다. `PATCH /api/notifications/read`는 `{ ids }` 본문을 받고 빈 배열이면 전체를 읽음 처리합니다. `DELETE /api/notifications`는 `ids` 쿼리로 지정한 읽은 알림을 삭제합니다. 읽은 알림은 알림 전체 보기에서 확인할 수 있습니다. [알림 API 계약](../../frontend/API.md#6-알림-) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java)
 
 2026-11-29 **앱 안 알림 정리**(사용자 결정: 휴대폰 푸시는 HTTPS 배포 뒤로 미룸, 알림 받기를 끄면 경고 · 문의 답변까지 지금처럼 모두 막음). 알림 숫자를 한 값(`badge`)으로 모아 종 · 메뉴 · 마이페이지 탭 · 알림함 머리가 같은 숫자를 보이고, 알림 받기를 끄면 어디서나 0입니다(그전에는 빨간 점만 숨고 숫자는 보였음). '모두 읽음'은 받은 100개가 아니라 내 알림 전부를 읽음 처리합니다(`ids: []`). 다른 앱을 보다 돌아오거나 알림 받기를 바꾸면 바로 다시 받습니다. 홈 알림 칸의 '닫기'는 읽음 처리이고(그전에는 이 브라우저에서 그날만 숨김), 갈 곳이 있는 알림은 내용을 누르면 그 화면으로 갑니다. 설정의 안내 문구는 실제 범위(일정 · 월세 · 댓글 · 공지 · 문의 답변)로 고쳤습니다. 가짜 API 모드는 서버에서 없앤 배출 알림을 빼고 알림을 끄면 만들지 않습니다. 서버는 전세로 바꿔 그 달 미납 월세 기록이 지워지면 안 읽은 월세 알림도 정리합니다. 남은 일(당시): 링크 없는 운영 알림(글 숨김 · 경고 등)은 눌러도 이동하지 않고, 경고는 경고 창과 알림의 읽음이 따로입니다. 월세 금액만 바꾸면 이미 보낸 알림의 금액은 그대로입니다. → 2026-12-02 해결: [운영 조치 알림](community-operations.md#운영-조치-알림의-이동-화면) · [월세 알림 내용 갱신](fixed-expenses.md#월세-알림). [알림 훅](../../frontend/src/features/life/notifications.ts) · [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) · [월세 알림 정리](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java) · [테스트](../../backend/src/test/java/com/zip/backend/notification/RentReminderTests.java)
-
 
 ### 알림 목록 조회 부하 줄이기
 

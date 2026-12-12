@@ -157,15 +157,19 @@ class AdminCommunityIntegrationTests {
         call(admin, get("/api/admin/posts").param("page", "1"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.items[0].id").value(oldId)).andExpect(jsonPath("$.hasNext").value(false));
         for (String keyword : new String[]{"마포주민", "특별한 본문", "이전 글"}) {
-            call(admin, get("/api/admin/posts").param("q", keyword).param("regionId", "2").param("category", "TIP"), null)
+            call(admin, get("/api/admin/posts").param("q", keyword).param("regionId", "2")
+                .param("category", "TIP").param("reportedOnly", "true"), null)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].id").value(oldId));
+                .andExpect(jsonPath("$.items[0].id").value(oldId)).andExpect(jsonPath("$.hasNext").value(false));
         }
         call(admin, get("/api/admin/posts").param("q", "특별한 본문").param("regionId", "3"), null)
             .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
         call(admin, get("/api/admin/posts").param("reportedOnly", "true"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.items[*].id", contains(oldId, "1049")))
             .andExpect(jsonPath("$.items[*].reportCount", contains(2, 1)));
+        call(admin, get("/api/admin/posts").param("q", "특별한 본문").param("regionId", "2")
+            .param("category", "TIP").param("reportedOnly", "true").param("page", "1"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.hasNext").value(false));
     }
 
     @Test void deletingPostOrCommentMarksTheirReportsHidden() throws Exception {

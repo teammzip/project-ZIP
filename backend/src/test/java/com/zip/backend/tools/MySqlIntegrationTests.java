@@ -14,11 +14,14 @@ import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.bills.BillRepository;
 import com.zip.backend.bills.BillService;
+import com.zip.backend.calendar.CalendarEventRequest;
 import com.zip.backend.calendar.CalendarService;
 import com.zip.backend.common.ApiExceptionHandler;
 import com.zip.backend.common.Sql;
 import com.zip.backend.community.CommunityService;
 import com.zip.backend.documents.OcrSpaceClient;
+import com.zip.backend.files.ProfileFileService;
+import com.zip.backend.files.WithdrawalFileDeletion;
 import com.zip.backend.maintenance.ScheduledJobMetrics;
 import com.zip.backend.map.MapService;
 import com.zip.backend.memo.MemoService;
@@ -33,6 +36,8 @@ import com.zip.backend.settings.SettingsService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,6 +56,7 @@ import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
@@ -75,6 +81,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -120,6 +127,9 @@ class MySqlIntegrationTests {
     @Autowired MapService map;
     @Autowired MemoService memos;
     @Autowired TransactionTemplate transactions;
+    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired ProfileFileService fileStorage;
+    @Value("${zip.files.directory}") String uploadDirectory;
     @MockitoBean GeminiClient gemini;
     @MockitoBean OcrSpaceClient ocr;
     @MockitoSpyBean Clock clock;
@@ -141,7 +151,8 @@ class MySqlIntegrationTests {
         var before = previous.queryForList("SELECT * FROM events ORDER BY id");
         var installed = history(previous);
         assertThat(installed).contains("19:SQL").doesNotContain("20:SQL");
-        runMigration("migrate", schema);
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("20").load().migrate();
         assertThat(history(previous)).hasSize(installed.size() + 1).startsWith(installed.toArray(String[]::new)).endsWith("20:SQL");
         assertThat(previous.queryForList("SELECT is_birthday FROM events ORDER BY id", Boolean.class)).containsOnly(false).hasSize(4);
         var after = previous.queryForList("SELECT * FROM events ORDER BY id");
@@ -149,6 +160,42 @@ class MySqlIntegrationTests {
         assertThat(after).isEqualTo(before);
         assertThatThrownBy(() -> previous.update("UPDATE events SET is_birthday=1 WHERE id=4"))
             .isInstanceOf(org.springframework.dao.DataAccessException.class).hasMessageContaining("chk_event_birthday");
+    }
+
+    @Test
+    void aiPolicyWordingMigrationMatchesFreshTermsAndPreservesAgreements() throws Exception {
+        String schema = "zip_terms_v20";
+        var previous = createDatabase(schema);
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("20").load().migrate();
+        previous.update("INSERT INTO users(id,login_id,nickname) VALUES (501,'aipolicy501','약관 검증')");
+        previous.update("""
+            INSERT INTO user_term_agreements(user_id,terms_id,agreed_at)
+            SELECT 501,id,CURRENT_TIMESTAMP FROM terms_documents WHERE version='2026-10-18'
+            """);
+
+        String metadata = "SELECT id,doc_type,version,title,consent_kind,is_required,effective_at FROM terms_documents ORDER BY id";
+        String agreements = "SELECT * FROM user_term_agreements ORDER BY terms_id";
+        String content = "SELECT content FROM terms_documents WHERE version='2026-10-18' ORDER BY doc_type";
+        var beforeMetadata = previous.queryForList(metadata);
+        var beforeAgreements = previous.queryForList(agreements);
+        var beforeContent = previous.queryForList(content, String.class);
+        assertThat(beforeAgreements).hasSize(3);
+        assertThat(beforeContent).anyMatch(body -> body.contains("사진 속 내용을 직접 분석하지는 않아요"));
+
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("21").load().migrate();
+        assertThat(history(previous)).endsWith("21:SQL");
+        assertThat(previous.queryForList(metadata)).isEqualTo(beforeMetadata);
+        assertThat(previous.queryForList(agreements)).isEqualTo(beforeAgreements);
+        assertThat(previous.queryForList(content, String.class)).isNotEqualTo(beforeContent)
+            .isEqualTo(jdbc.queryForList(content, String.class));
+
+        var response = mvc.perform(get("/api/terms")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        List<String> policy = JsonPath.read(response, "$[?(@.docType == 'POLICY')].content");
+        assertThat(policy).singleElement().asString()
+            .contains("Google의 Gemini API로 사진을 전송해요", "이전 대화는 목록에 남아요", "‘지우기’");
     }
 
     @Test
@@ -161,7 +208,7 @@ class MySqlIntegrationTests {
                 """)).andExpect(status().isOk()).andExpect(jsonPath("$.birth").value("2000-02-30"));
         assertThat(jdbc.queryForObject("SELECT birth_date FROM user_personal_info WHERE user_id=?", LocalDate.class, user))
             .isEqualTo(LocalDate.of(2000, 4, 4));
-        var event = calendar.createEvent(user, new CalendarService.EventInput("2000-04-04", "", "음력 생일", "", true, true, false, null,
+        var event = calendar.createEvent(user, new CalendarEventRequest.Create("2000-04-04", "", "음력 생일", "", true, true, false, null,
             "lunar", "2000-02-30", false, "lastDay", true));
         assertThat(event.originalDate()).isEqualTo("2000-02-30");
         assertThat(event.birthday()).isTrue();
@@ -169,7 +216,7 @@ class MySqlIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT original_date FROM events WHERE id=?", String.class, event.id())).isEqualTo("2000-02-30");
         assertThatThrownBy(() -> jdbc.update("UPDATE events SET is_anniversary=0, repeat_yearly=0 WHERE id=?", event.id()))
             .isInstanceOf(org.springframework.dao.DataAccessException.class);
-        var updated = calendar.updateEvent(user, event.id(), new CalendarService.EventInput("2000-01-01", null, null, null, null, null, null, null,
+        var updated = calendar.updateEvent(user, event.id(), new CalendarEventRequest.Update("2000-01-01", null, null, null, null, null, null,
             "solar", null, false, null, null));
         assertThat(updated.calendarType()).isNull();
         assertThat(updated.birthday()).isTrue();
@@ -650,12 +697,68 @@ class MySqlIntegrationTests {
     void freshDatabaseInstallsSchemaAndDataAndCanMigrateAgain() throws SQLException {
         List<String> installed = history(jdbc);
         assertThat(installed).startsWith("1:SQL", "2:SQL", "3:SQL", "4:SQL");
+        assertThat(installed).contains("22:SQL");
         assertReferenceData(jdbc);
 
         runMigration("migrate", FRESH);
 
         assertThat(history(jdbc)).isEqualTo(installed);
         assertReferenceData(jdbc);
+    }
+
+    @Test
+    void withdrawalRetriesFailedFileWithANewWorkerAndPreservesSharedFile() throws Exception {
+        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        when(clock.instant()).thenReturn(now);
+        String token = login("withdrawpic");
+        String otherToken = login("keepfiles");
+        long ownerId = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'withdrawpic'", Long.class);
+        long otherId = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'keepfiles'", Long.class);
+        Path root = Files.createDirectories(Path.of(uploadDirectory));
+        Path blocked = root.resolve(UUID.randomUUID() + ".png");
+        Path shared = root.resolve(UUID.randomUUID() + ".png");
+        Path missing = root.resolve(UUID.randomUUID() + ".png");
+        String blockedUrl = "/api/files/content/" + blocked.getFileName();
+        String sharedUrl = "/api/files/content/" + shared.getFileName();
+        String missingUrl = "/api/files/content/" + missing.getFileName();
+        jdbc.update("""
+            INSERT INTO uploaded_files (user_id, original_name, storage_url, mime_type, size_bytes, deleted_at)
+            VALUES (?, 'blocked.png', ?, 'image/png', 1, CURRENT_TIMESTAMP), (?, 'shared.png', ?, 'image/png', 1, NULL),
+                   (?, 'shared.png', ?, 'image/png', 1, NULL), (?, 'missing.png', ?, 'image/png', 1, NULL)
+            """, ownerId, blockedUrl, ownerId, sharedUrl, otherId, sharedUrl, ownerId, missingUrl);
+
+        Files.createDirectory(blocked);
+        Files.writeString(shared, "photo");
+        try {
+            call(token, delete("/api/auth/me"), null).andExpect(status().isNoContent());
+            call(token, get("/api/auth/me"), null).andExpect(status().isUnauthorized());
+            call(otherToken, get(blockedUrl), null).andExpect(status().isNotFound());
+            call(otherToken, get(sharedUrl), null).andExpect(status().isOk());
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM uploaded_files WHERE user_id = ?", Integer.class, ownerId)).isZero();
+            assertThat(jdbc.queryForList("SELECT storage_key FROM withdrawal_file_deletions", String.class))
+                .containsExactly(blocked.getFileName().toString());
+            assertThat(jdbc.queryForObject("SELECT next_attempt_at FROM withdrawal_file_deletions", Timestamp.class).toInstant())
+                .isEqualTo(now.plusSeconds(300));
+
+            Files.delete(blocked);
+            Files.writeString(blocked, "photo");
+            var earlyWorker = new WithdrawalFileDeletion(jdbc, fileStorage, Clock.fixed(now.plusSeconds(299), ZoneOffset.UTC), transactionManager);
+            assertThat(earlyWorker.retryDue()).isTrue();
+            assertThat(blocked).exists();
+
+            var restartedWorker = new WithdrawalFileDeletion(jdbc, fileStorage, Clock.fixed(now.plusSeconds(300), ZoneOffset.UTC), transactionManager);
+            assertThat(restartedWorker.retryDue()).isTrue();
+            assertThat(restartedWorker.retryDue()).isTrue();
+            assertThat(blocked).doesNotExist();
+            assertThat(shared).exists();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM withdrawal_file_deletions", Integer.class)).isZero();
+
+            call(otherToken, delete("/api/auth/me"), null).andExpect(status().isNoContent());
+            assertThat(shared).doesNotExist();
+        } finally {
+            Files.deleteIfExists(blocked);
+            Files.deleteIfExists(shared);
+        }
     }
 
     @Test
