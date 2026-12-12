@@ -7,12 +7,12 @@
 - 🔶 **서버만 있음**: 백엔드 API는 있는데 화면은 아직 프론트에 적힌 내용을 써요.
 - 각 장의 처음 표 중 일부는 **처음에 세운 제안**이에요. 실제 구현이 제안과 달라진 곳은 장마다 "현재 서버" 안내를 붙였어요. 정확한 주소는 백엔드 `*Controller.java` 가 기준이에요.
 
-> 마지막 대조: 2026-11-21 — 최신 dev 의 백엔드 Controller 전체 · 프론트 호출 코드와 맞춰 봤어요.
+> 2026-12-11 부분 점검에서 공용 사진, 동네 인증, 커뮤니티·관리자 제재, AI 대화·약관 설명을 실행 코드와 대조했어요. 전체 경로 대조 기록은 2026-11-21이에요.
 
 | 영역 | 상태 | DB 표 |
 |---|---|---|
 | [인증 · 내 정보](#1-인증--내-정보-) | ✅ | `users` `social_accounts` `auth_sessions` `email_verifications` `password_resets` `user_term_agreements` `withdrawal_logs` `user_profiles` `user_personal_info` |
-| [설정 · 동네 · 설문 · 내 집 정보](#2-설정--동네-) | ✅ | `user_settings` `home_contracts` `housing_surveys` `regions` `region_neighbors` · `users.region_verified_at` (동네 목록 · 이웃 조회 API 있음, 화면은 아직 안 씀) |
+| [설정 · 동네 · 설문 · 내 집 정보](#2-설정--동네-) | ✅ | `user_settings` `home_contracts` `housing_surveys` `regions` `region_neighbors` · `users.region_verified_at` |
 | [일정 · 쓰레기 배출](#3-일정--쓰레기-배출-) | ✅ | `events`(기념일·매년 반복 포함) `event_categories` `event_presets` `trash_schedules` |
 | [월세 · 고정 지출 · 대출](#4-월세--고정-지출-) | ✅ | `bill_items` `bill_payments` `bill_document_keys` `bill_photo_imports` `bill_photo_drafts` `rent_payments` `housing_loans` `loan_interest_charges` |
 | [가계부 · 월급](#5-가계부-수입--기타-지출-) | ✅ | `ledger_categories` `incomes` `expenses` `salary_settings` `salary_records` + VIEW 2개 |
@@ -151,9 +151,10 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 
 ### 내 개인 정보
 
-음력 응답에는 `birthCalendar: "lunar"`, `birthLeapMonth`를 포함하고 `birth`는 원본 음력 문자열을 반환합니다. 양력 응답은 기존 네 필드를 유지합니다. DB `birth_date`는 항상 양력이며 나이도 해당 양력 생년월일로 계산합니다. 설문도 같은 역법 필드를 받습니다.
+음력 응답에는 `birthCalendar: "lunar"`, `birthLeapMonth`를 포함하고 `birth`는 원본 음력 문자열을 반환합니다. DB `birth_date`는 항상 양력이며 나이도 해당 양력 생년월일로 계산합니다. 설문도 같은 역법 필드를 받습니다.
 
 `GET /api/me/profile-info`와 `PATCH /api/me/profile-info`는 로그인한 본인의 `200` 응답으로 `{ username, email, nickname, birth }`를 반환합니다. 로그인 아이디, 이메일, 생년월일이 각각 없으면 해당 키에 `null`을 보내며, `nickname`은 문자열입니다.
+
 
 수정 본문에는 문자열 `nickname`과 `birth`를 모두 보냅니다. 닉네임은 앞뒤 공백을 제거한 뒤 2~12자입니다. 선택 항목 `birthCalendar`(solar/lunar, 기본 solar)와 `birthLeapMonth`(boolean, 기본 false)를 함께 보낼 수 있습니다. 생년월일은 입력한 역법의 `YYYY-MM-DD`이며 양력 변환 후 서울 시간대 기준 오늘까지여야 합니다. 음력은 1900-01-01 ~ 2050-11-18의 실제 날짜와 윤달 여부를 검증하며 빈 문자열 `""`로 보내면 미등록 상태로 저장합니다. 필수 필드 생략·`null`·계약에 없는 추가 필드는 `400`입니다. 개인 정보 행이 없으면 기존 주거 설문의 생년월일을 읽고, 개인 정보에서 비운 뒤에는 저장된 `null`을 반환합니다. [내 개인 정보 수정 계약](../wiki/topics/application.md#내-개인-정보-수정-요청-dto)
 
@@ -163,15 +164,15 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 - 사진은 `POST /api/files`로 올리고 `PATCH /api/auth/me`에 `{ avatarFileId, bio }`를 보내요. 캐릭터를 고르면 `{ avatarEmoji, avatarColor, avatarFileId: null }`, "기본으로"는 셋 다 `null`.
 - 한 줄 소개 최대 30자, 닉네임 2~12자 (닉네임은 같은 `PATCH /api/auth/me`)
 - 저장 위치는 **`user_profiles`**예요. avatar_file_id → uploaded_files로 URL을 조회해요. 기존 프로필 행이 없어도 최초 수정 시 생성해요. 생략한 필드는 유지하고, bio의 null은 빈 문자열로 저장해요. 캐릭터는 최대 20자, 배경은 #RRGGBB 형식, 사진 ID는 문자열이며 본인 소유의 삭제되지 않은 JPEG/PNG 파일만 허용해요. 잘못된 파일 ID이면 닉네임을 포함한 요청 전체를 롤백해요.
-- 업로드는 현재 프로필용 JPEG/PNG 단일 파일·2MB 이하를 지원해요. 내용 형식과 픽셀 범위를 검사하고 메타데이터를 제거해 저장해요. 연결된 프로필 사진은 `/api/files/content/{key}`에서 공개 조회되며 연결 전 파일은 본인 토큰으로만 조회해요. 커뮤니티 글 첨부도 같은 `POST /api/files` 로 사진만 올려요(문서 첨부는 받지 않음, 7장).
+- 프로필 사진은 [공용 사진 API](#공용-사진-api)로 올리고 조회해요.
 - 프론트는 서버 저장 성공 후에만 완료 안내를 보여요. 로그인·수정 응답·새로고침 조회에서 표시 캐시를 갱신하고 로그아웃 시 이전 회원 프로필을 비워요.
 
 ### 회원 탈퇴
 - `users` 한 줄을 지우면 개인 데이터는 CASCADE로 같이 지워져요. `withdrawal_logs`에는 지워진 번호와 시각만 남겨요.
 - ✅ 서버 구현됨: `DELETE /api/auth/me`(본문 없음, 성공 시 204). 로그인한 본인만 가능하고, 관리자 계정은 403("관리자 계정은 탈퇴할 수 없어요.")이에요. 일반·소셜 계정 모두 같고, 소셜 연결도 같이 지워져서 같은 소셜 계정으로 다시 로그인하면 새 가입이 돼요. 탈퇴 후 기존 토큰은 401이에요.
 - 정지 이력이 있는 회원의 재가입은 막지 않기로 해서 `banned_identities` 표를 없앴어요.
-- 업로드한 파일의 실제 저장소 파일은 서버가 따로 지워 주세요.
-- user_sanctions는 탈퇴 시 삭제돼요. 타인이 남긴 신고 스냅샷의 개인정보와 실제 저장소 파일도 정책에 따라 별도 정리해요.
+- 탈퇴가 완료되면 업로드 사진의 API 조회가 차단돼요. 서버는 실제 파일 삭제를 시도하고, 저장소 오류로 실패하면 자동으로 다시 시도해요. `204`는 회원 정보 삭제와 파일 정리 접수가 끝났다는 뜻이에요. [파일 삭제와 재시도](../wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)
+- `user_sanctions`는 탈퇴 시 삭제돼요. 타인이 남긴 신고 스냅샷의 개인정보는 정책에 따라 별도 정리해요.
 
 ---
 
@@ -235,11 +236,10 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 
 > **2026-11-15 구현**: `POST /api/me/region-verify { lat, lon }` → `{ region: { id, name, fullName }, dong, verifiedAt, expiresAt }`. 서버가 카카오 좌표 → 행정구역(`coord2regioncode`, 행정동 우선)으로 시 · 도 / 구 · 군을 찾아 `users.region_id` · `region_verified_at` 을 저장해요. 동네 표(regions)에 없는 구 · 군은 카카오 이름으로 만들어요(전국 인증 가능). 대한민국 밖 좌표 400, 카카오 키 없음 · 실패 503, 한 사람당 한 시간 10번(429). `GET /api/auth/me` 의 `regionVerifiedAt` 은 30일 안이면 시각, 아니면 null. **커뮤니티 글쓰기 · 댓글 · 공감은 서버가 30일 인증을 검사해요(403 `REGION_VERIFY_REQUIRED`).** 서버 모드 화면은 GPS 좌표만 보내고, 인증 여부도 `regionVerifiedAt` 으로 판단해요.
 - 마이페이지 > 내 정보 > 계정 · 설정의 **📍 동네 인증**, 또는 커뮤니티에서 인증 안 한 사람이 글쓰기 · 댓글 · 공감을 누르면 인증 창이 떠요.
-- 프론트가 휴대폰 위치(GPS) 좌표를 보내면, 서버가 좌표 → 행정구역(카카오 로컬 `coord2regioncode` 등)으로 바꿔 그 동네를 `users.region_id`로 정하고 인증 시각을 저장해요.
-  - 우리 동네와 다른 곳이면 프론트가 먼저 "지금 위치는 ○○구예요. 이 동네로 바꾸고 인증할까요?"를 물어보고, 확인하면 같은 요청을 보내요.
+- 서버 모드에서는 사용자가 인증을 시작하면 화면이 GPS 좌표를 보냅니다. 성공하면 서버가 찾은 동네와 인증 시각으로 로그인 회원 정보와 생활 설정의 표시를 갱신해요.
 - 인증은 **30일** 유지. 수동 동네 변경·재설문 시 인증을 초기화해요. 단순 실제 집 상세주소 수정과 동네 변경은 구분해요. regionLocation.source는 survey/verified/manual → DB SURVEY/VERIFIED/MANUAL, 좌표는 둘 다 없거나 유효한 한 쌍이어야 해요.
 - `GET /api/auth/me`의 `user`에 `regionVerifiedAt: "2026-10-25T10:58:00+09:00" | null`을 같이 주세요 (30일 지났거나 동네가 바뀌었으면 `null`).
-- 지금 프론트는 서버 없이 OpenStreetMap(Nominatim)으로 동네 이름을 찾고 브라우저(`zip-life`의 `regionVerify: { region, at }`)에 저장해요 → `features/life/locateRegion.ts`, `useRegionVerify()`.
+- 모의 API 모드는 Nominatim으로 동네 이름을 찾고 브라우저 생활 설정에 인증 정보를 저장해요.
 
 ---
 
@@ -275,8 +275,9 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
 | GET | `/api/events` | 선택 쿼리 `from`, `to` (함께 생략하거나 함께 지정) | `[event]` |
-| POST | `/api/events` | `{ date, time, title, category, anniv, yearly }` | `event` |
-| PATCH | `/api/events/{id}` | `{ date, time, title, category, anniv, yearly, done }` 중 바꿀 것 (완료 표시도 여기로. 예전 `/done` 경로는 2026-11-28에 지움) | `event` |
+| POST | `/api/events` | `EventCreateInput`. `date`, `title` 필수. `source`와 공통 선택 필드 사용 가능 | `201`과 `event` |
+| PATCH | `/api/events/{id}` | `EventUpdateInput`. `date`, `title`과 공통 선택 필드 중 수정할 값만 지정 | `200`과 `event` |
+
 | DELETE | `/api/events/{id}` | — | — |
 | GET | `/api/trash-schedules/me` | — | `200`과 `{ regionName, items }`. 내 집 주소로 시·군·구를 먼저 찾고, 주소가 비었거나 지역을 찾지 못하면 회원 주소로 다시 찾아요. 지역을 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보내요. 로그인하지 않으면 `401`이에요. |
 | GET | `/api/event-categories` | — | `200`과 `[EventCategory, …]` |
@@ -288,6 +289,8 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 | PATCH | `/api/event-presets/{id}` | `{ title, category }` | `200`과 수정한 `EventPreset` |
 | DELETE | `/api/event-presets/{id}` | — | `204` |
 
+- 일정 등록·수정의 공통 선택 필드는 `time`, `category`, `anniv`, `birthday`, `yearly`, `done`, `calendarType`, `originalDate`, `leapMonth`, `calendarFallback`입니다. 등록에서는 생략이나 `null`에 기본값을 사용해요. `source` 기본값은 `USER`이고 `RENT`도 지정할 수 있어요.
+- 수정에서는 생략하거나 `null`인 필드의 기존 값을 사용해요. `time: ""`는 종일, `category: ""`는 분류 없음으로 바꿔요. `{ "done": false }`만 보내면 완료를 해제할 수 있어요. 예전 요청이 `source`를 보내도 기존 출처를 유지해요. 두 요청 모두 JSON 객체가 필요해요. [등록·수정 요청 DTO](../wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
 - `EventCategory`는 `{ id, name, ico, system, items }`입니다. `system`은 변경·삭제가 제한되는 미분류에서 `true`이고, `items`는 기본 항목 제목 배열입니다. 기본 항목이 없으면 `[]`를 보냅니다.
 - `EventPreset`은 `{ id, title, category }`입니다. `category`는 분류 이름이고 두 응답 모두 `id`는 문자열입니다.
 
@@ -518,7 +521,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 ## 7. 커뮤니티 · 첨부 · 신고 ✅
 
-> **2026-11-15 백엔드 구현 · 프론트 연결 (회원 기능)**: 아래 표의 API가 모두 있어요. 서버 모드(`VITE_USE_MOCK=false`)에서 동네생활 화면 · 글 상세 · 글쓰기 · 홈 꿀팁이 서버를 써요. 응답에는 표의 모양에 `reported`(내가 신고했는지) · `homeTip` 이 더 있어요. 첨부는 사진(JPEG · PNG)만, 쓰기는 동네가 있어야 해요(403 `REGION_REQUIRED`). 관리자 화면의 게시글 관리 · 신고 관리(삭제 · 운영자 댓글 · 홈 꿀팁 지정 · 신고 처리)도 서버 모드에서 `/api/admin/**` 를 써요(11장). 회원 관리 · 경고 · 정지는 아직 브라우저 기록이에요. 자세한 서버 규칙은 [backend/IMPLEMENTATION.md](../backend/IMPLEMENTATION.md#커뮤니티).
+> 서버 모드의 글·댓글·공감·신고는 아래 API를 사용해요. 글쓰기·댓글·공감에는 동네 설정과 30일 이내 인증이 필요해요. 서버는 조건에 따라 `403 REGION_REQUIRED` 또는 `403 REGION_VERIFY_REQUIRED`를 반환해요. 회원 관리·경고·정지, 게시글 관리, 신고 처리는 [관리자 API](#11-관리자--이용-정지-)를 사용해요. 게시글 응답의 `homeTip`은 기존 데이터 호환용이며 홈 꿀팁 조회·지정·해제 API는 종료됐어요. [커뮤니티 구현](../backend/IMPLEMENTATION.md#커뮤니티)
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
@@ -575,18 +578,23 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 - `category`: `FREE` 자유 · `TIP` 꿀팁 · `QUESTION` 질문 · `TOWN` 동네 (프론트는 한글 이름으로 보여요)
 - `mine`: 토큰의 사용자가 쓴 글·댓글이면 `true` → 수정·삭제 버튼이 보여요. `liked`도 토큰 기준.
 - 숨김(`HIDDEN`)·삭제(`DELETED`) 글과 댓글은 목록에 넣지 마세요. `like_count`·`comment_count`는 서버가 맞춰 주세요.
-- **첨부**: 파일을 먼저 `POST /api/files`로 올리고 받은 `id`를 글 저장 때 `attachmentIds`로 보내요 (`uploaded_files` + `post_attachments`, 순서 = 배열 순서).
-  - 최대 20장 · 한 장 2MB(업로드) · 합계 20MB(2026-11-29에 5개 · 2MB에서 늘림) · **사진(JPEG · PNG)만** · 내가 올린 파일만 붙일 수 있게 서버에서 검사. 문서(PDF 등)는 악성 파일 · 개인정보 노출 위험이 있어 받지 않기로 했어요(2026-11-15).
+- **첨부**는 [공용 사진 API](#공용-사진-api)에서 받은 ID를 게시글 저장 시 `attachmentIds` 배열로 보내요. 서버는 배열 순서를 유지하고 게시글 한 건에 본인이 올린 사진 **최대 20장, 저장된 파일 크기 합계 20MB(20 × 1024²바이트)**를 허용해요. 다른 글·프로필·장소 리뷰에 연결된 사진은 붙일 수 없어요. 장수 또는 합계 한도를 넘으면 게시글 저장 요청은 `400`이에요.
   - 수정할 때 `attachmentIds`에서 빠진 파일은 연결을 끊고 지워 주세요.
   - **글 사이 사진 위치**(2026-11-29): 화면은 본문(`body`)에 `[사진 N]`만 있는 줄을 넣어 그 자리에 `attachmentIds`의 N번째(1부터) 사진을 보여 줘요. 문단 모양은 `[가운데 · 크게]` … `[/가운데 · 크게]`처럼 정렬(가운데 · 오른쪽) · 글자 크기(작게 · 크게 · 제목) · 굵게 · 글자색(빨강 · 파랑 · 초록 · 회색) · 인용을 ` · `로 이어 쓴 줄로 감싸요(없으면 왼쪽 · 보통 · 기본색). 목록은 줄 앞의 `• ` 글자 그대로예요. 서버는 본문을 글자 그대로, 첨부를 배열 순서대로 저장하기만 하면 돼요(API · DB 변경 없음). 표시가 없는 사진은 글 아래에 보여요.
   - 브라우저 저장 모드도 같은 규칙(사진만)이에요. 브라우저 모드는 첨부를 data URL로 저장하고(`Attachment { name, type, size, data }`), 서버 모드는 `/api/files/content/…` 주소를 써요.
   - 글 상세에서 사진을 누르면 화면 가득 크게 보기가 열려요(2026-12-02): 이 글의 사진끼리 ‹ › · 방향키 · 옆으로 밀기로 넘기고, Esc · ✕ · 사진 밖 빈 곳으로 닫고, "원본 저장"으로 내려받아요. 사진이 아닌 예전 첨부는 내려받기 링크 그대로예요.
 - **신고**: `targetType` `POST` · `COMMENT`, `reason` `ABUSE` · `FALSE_INFO` · `PRIVACY` · `AD_ILLEGAL` · `COPYRIGHT` · `OTHER` (`reports`).
-  - COMMENT targetId는 **comments.id**예요. 현재 브라우저의 postId/commentIndex를 서버 ID로 그대로 사용할 수 없어요. 서버 연결 때 안정적인 댓글 ID로 전환해야 해요.
+  - 서버 모드에서 `COMMENT`의 `targetId`는 댓글 응답의 `id`(`comments.id`)예요.
   - DB UNIQUE(reporter_id,target_type,target_id)는 기각/숨김 처리 후에도 같은 회원의 재신고를 막아요. target_author_snapshot/target_text_snapshot은 서버가 실제 대상에서 복사하고 클라이언트 값을 신뢰하지 않아요.
   - 화면: 남의 글은 작성자 줄, 남의 댓글은 오른쪽의 **[신고]** → 사유 하나 + 자세한 내용(기타는 필수, 200자) → 접수 후 "신고됨". 같은 사람이 같은 대상을 두 번 신고하면 409로 막아 주세요.
-  - 지금 프론트는 브라우저 `zip-reports`에 저장하고(`features/community/reports.ts`), 관리자 화면 게시글 관리에 "신고 N" 배지 · "신고된 글만" · 신고 내역이 보여요.
+  - 서버 모드는 `POST /api/reports`로 접수하고 관리자 화면에서 서버의 신고 내역을 조회해요. 모의 API 모드는 브라우저 `zip-reports`를 사용해요.
 - 정지된 회원은 글쓰기 · 댓글 · 좋아요가 403이어야 해요.
+
+### 공용 사진 API
+
+- `POST /api/files`는 `multipart/form-data`의 `file` 한 개를 받아 `{ id, name, type, size, url }`을 반환해요. 프로필·게시글·장소 리뷰가 이 API를 사용해요. JPEG/PNG만 허용하며 파일당 최대 2MB(2 × 1024²바이트)예요. 서버는 실제 이미지 형식과 픽셀 크기를 검사하고 재인코딩해 메타데이터를 제거해요. 크기 초과는 `413`이에요.
+- 회원별 업로드 기본 한도는 최근 24시간 50장(삭제 포함)과 현재 미연결 사진 40장이에요. 각각 `429 UPLOAD_DAILY_LIMIT`, `429 UPLOAD_PENDING_LIMIT`를 반환해요. 서버 설정 `zip.files.daily-limit`, `zip.files.pending-limit`으로 조정할 수 있어요.
+- `GET /api/files/content/{key}`에서 본인은 삭제되지 않은 자기 파일을 조회할 수 있어요. 프로필·공개 게시글·장소 리뷰에 연결된 사진은 공개 조회할 수 있어요. 접근할 수 없거나 존재하지 않는 파일은 `404`예요. `DELETE /api/files/{id}/unused`는 본인의 미연결 사진만 정리하며, 대상이 없거나 정리할 수 없는 상태에서도 `204`를 반환해요.
 - [동네 인증](#동네-인증)을 안 했거나 30일이 지난 회원도 글쓰기 · 댓글 · 좋아요가 403이어야 해요 (읽기는 누구나).
 - 프론트 대응: `features/community/types.ts` (지금은 댓글에 `id`가 없어 순서로 고쳐요. 서버가 생기면 `id`로 바꿔요)
 
@@ -598,8 +606,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
-| GET | `/api/ai/conversations?entryPoint=HOME_MODAL` | — | `[{ id, title, topic, updatedAt }]` |
-| POST | `/api/ai/conversations` | `{ entryPoint, topic }` | `{ id }` ("새 대화") |
+| GET | `/api/ai/conversations` | 선택 query `entryPoint` | `200`과 `[{ id, title, topic, entryPoint, updatedAt }]` |
+| POST | `/api/ai/conversations` | `{ entryPoint, topic? }` | `201`과 `{ id: string }` |
 | GET | `/api/ai/conversations/{id}/messages/page` | query `beforeId?`, `limit?` | `{ messages: [message], nextBeforeId: string \| null }` |
 | GET | `/api/ai/conversations/{id}/messages` | — | 기존 호환용 전체 `[message]` |
 | POST | `/api/ai/conversations/{id}/messages` | JSON `{ text, topic? }` 또는 multipart `{ photo, text?, topic? }` | `{ user: message, reply: message }` |
@@ -608,15 +616,16 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 >
 > | 주소 | 하는 일 |
 > |---|---|
-> | `GET /api/ai/conversations?entryPoint=` | 내 대화방 목록(최근 20개, 새것 먼저) |
-> | `POST /api/ai/conversations` `{ entryPoint, topic? }` | 새 대화방 → `{ id }` (201) |
 > | `GET /api/ai/conversations/{id}/messages/page` | 최근 메시지 또는 이전 메시지 한 페이지 |
 > | `POST /api/ai/conversations/{id}/messages` | **AI에게 질문** → `{ user, reply }`. 서버가 같은 대화방의 최근 메시지 최대 12개를 함께 보냄 |
 > | `POST /api/ai/conversations/{id}/exchanges` `{ text, reply, card? }` | 앱이 직접 답한 질문·답(정해진 분야·지출 요약 카드·데모 답변)을 저장. AI 호출·하루 한도 없음 |
 > | `DELETE /api/ai/conversations/{id}` · `DELETE /api/ai/conversations` | 대화방 하나 / 내 대화 전부(데이터 초기화) 삭제 → 204 |
 >
+> - `entryPoint`는 `HOME_MODAL` 또는 `AI_PAGE`입니다. 조회에서 생략하면 두 위치를 함께 읽습니다. 내 대화를 수정 시각 내림차순으로 최대 20개 반환하고, 시각이 같으면 ID 내림차순으로 정렬합니다. ID는 문자열이고 `updatedAt`은 UTC 날짜·시각 문자열입니다. 목록의 `title`과 `topic`은 값이 없으면 키와 `null`을 함께 보냅니다.
+> - 생성에는 `entryPoint`가 필수입니다. `topic`은 최대 20자이며 생략이나 `null`을 허용합니다. 공백이거나 활성 주제에 해당하지 않으면 주제 없이 저장합니다. 생성과 목록에서 잘못된 `entryPoint`를 보내면 `400`을 반환합니다.
 > - 다른 사람의 대화방은 모두 404예요. 회원 탈퇴 시 대화도 함께 지워져요(FK CASCADE).
-> - AI 화면에서는 2MB 이하 JPG·PNG 한 장을 `photo`로 보내요. 사진과 함께 보내는 `text`는 선택이고, 생략하면 질문 텍스트를 `사진을 첨부했어요.`로 기록해요. 텍스트만 보내는 JSON 요청에는 공백이 아닌 `text`가 필요해요. [AI 사진 대화](../wiki/topics/service-integrations.md#ai-사진-대화)
+> - AI 화면에서는 2MB 이하 JPG·PNG 한 장을 `photo`로 보내요. 서버는 질문에 답할 때 사진을 Gemini 요청에 포함하고 앱의 대화 기록에는 사진 파일을 저장하지 않아요. 사진과 함께 보내는 `text`는 선택이고, 생략하면 질문 텍스트를 `사진을 첨부했어요.`로 기록해요. 텍스트만 보내는 JSON 요청에는 공백이 아닌 `text`가 필요해요. [AI 사진 대화](../wiki/topics/service-integrations.md#ai-사진-대화)
+> - 화면에서 **새 대화**를 선택하면 빈 대화를 열고 이전 대화는 목록에서 다시 읽을 수 있어요. 기존 대화 삭제는 목록의 삭제 또는 내 정보의 데이터 초기화에서 위 삭제 API로 처리해요.
 > - 질문 1번마다 `ai_usage_daily`가 +1 (하루 기본 30번, 넘으면 429 `AI_LIMIT`). AI 호출이 실패하면(502 `AI_FAILED`) 아무것도 저장하지 않고 횟수도 되돌려요. 키가 없으면 503 `AI_DISABLED`.
 > - Gemini의 사용량 제한 응답(429)은 503 `AI_QUOTA`로 안내하고 질문 횟수를 되돌려요. `/ai`의 ‘사용 방법’에서 전체 기능 안내를 분류별로 볼 수 있어요. 고객센터 문의 방법도 바로 확인할 수 있어요. 각 안내는 브라우저에서 표시하고, ‘질문 다시 보내기’를 누르면 같은 대화방에 원래 질문을 다시 보내요.
 > - 제목(`title`)은 첫 질문 30자. 대화방 하나에 말풍선 400개까지. 사진은 저장하지 않아요(`attachment_id`는 비워 둠).
@@ -638,9 +647,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
   - `LINK`는 AI 주제 추천 `{ to: '/ai', topicId, keyword }`, 주변 장소 검색 `{ to: '/map', nearbyKeyword }`, 앱 바로가기 `{ to, label? }`를 받습니다. 앱 바로가기의 `to`는 `/`로 시작하는 앱 경로입니다. 고지서 등록 링크의 `bill`은 등록 결정 API가 생성합니다.
   - 새 카드의 `data`에 정의되지 않은 필드가 있거나 JSON 문자열이 4000자를 넘으면 `400`을 반환하고 질문과 답변을 함께 저장하지 않습니다. 조회 시에는 저장 당시 구조를 반환합니다. [카드 저장 계약](../wiki/topics/service-integrations.md#ai-대화-카드-저장-요청-dto)
 - `topic` 코드는 `ai_topics.code`와 같아요: `qna` `guide` `nearby` `trash` `cook` `clean` `contract` `landlord` `bill` `summary` (`features/ai/topics.ts`).
-  - **guide(🧭 사용 방법)** 는 ai_topics 기본 데이터에 반영돼 있어요. "월세 납부 기록은 어디서 해요?" 같은 질문에 **기능 위치를 알려 주고 그 화면으로 가는 버튼**을 줘요.
-  - 답에 버튼이 붙으면 `card: { "type": "LINK", "data": { "label": "월세·공과금 (고정 지출) 바로가기", "to": "/my/budget/expense" } }`로 주세요. `to`는 앱 화면 주소예요 (`/my/calendar` · `/my/budget/expense` · `/my/budget/expense/spend` · `/my/budget/income` · `/my/memo` · `/my/noti` · `/my/settings` · `/map` · `/community` · `/ai`).
-  - 지금은 프론트가 키워드로 찾아요 (`guideFor`). 실제 AI를 붙이면 질문을 보내 어느 화면인지 받아 오도록 바꿔요.
+  - **guide(사용 방법)**를 선택하면 화면에서 분류별 사용 안내와 앱 바로가기를 열어요. 이 안내를 보는 동작은 Gemini를 호출하지 않아요.
 - `entryPoint`: `HOME_MODAL`(홈 "AI와 대화") · `AI_PAGE`(AI 메뉴)
 - 지출 요약 카드는 **보낸 그때의 숫자**를 `card_data` JSON에 저장해서 다시 열어도 같게 보여요.
 - **사진은 답을 만든 뒤 저장하지 않아요** (개인정보 처리방침). `ai_messages.attachment_id`는 비워 두세요.
@@ -707,8 +714,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 |---|---|---|
 | GET | `/api/terms` | `[{ docType, version, title, content, consentKind, required }]` (지금 시행 중인 것) |
 
-- 약관 본문은 지금 프론트의 `src/features/legal/content.ts`에 있고, DB `terms_documents`에도 **같은 본문 · 버전(`2026-10-18`)**이 들어 있어요.
-- 약관을 고칠 땐 **프론트 `LEGAL_VERSION`과 DB에 새 버전 줄을 같이** 추가해 주세요. 이전 버전 동의 기록은 지우지 않아요.
+- 서버는 DB `terms_documents`에서 종류별로 현재 시행 중인 문서를 반환해요. 프론트의 기본 문구와 동의 요청 버전은 `src/features/legal/content.ts`에서 관리해요. 현재 코드의 동의 버전은 `2026-10-18`이에요.
+- 새 동의 버전을 발행하기로 하면 프론트 `LEGAL_VERSION`과 DB의 시행 버전을 함께 갱신하고 이전 동의 기록은 보존해요. [V21](../db/migrations/README.md#ai-정책-문구-v21)은 현재 버전에서 AI 처리·삭제 설명을 정정해요.
 
 ---
 
@@ -716,7 +723,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 서버 모드의 회원 관리·신고 관리·게시글 관리와 회원의 경고 안내·제재 이력은 아래 API를 사용합니다. 사용 중 정지되면 `403 SUSPENDED` 안내 후 로그아웃합니다. 자세한 규칙은 [백엔드 구현 문서](../backend/IMPLEMENTATION.md#회원-관리--경고--정지)에서 확인합니다.
 
-`role = ADMIN`만 쓸 수 있어요 (아니면 **403**). 프론트는 관리자 계정을 로그인하자마자 `/admin`으로 보내고, 앱 화면에는 못 들어가게 막아요.
+`/api/admin/**`는 `role = ADMIN`이 필요하며, 로그인한 일반 회원은 `403`을 받아요. 아래 `/api/me/**`는 로그인한 본인의 내역을 대상으로 해요. 프론트는 관리자 계정의 로그인 후 `/admin`을 열어요.
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
@@ -725,7 +732,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | POST | `/api/admin/members/lookup` | `{ nicknames: string[] }` (최대 100개) | `[member]` (닉네임이 일치하는 일반 회원) |
 | GET | `/api/admin/members/{id}/sanctions` | — | `[sanction]` (조치 이력) |
 | POST | `/api/admin/members/{id}/sanctions` | `{ type, days, reason }` | `member` |
-| DELETE | `/api/admin/members/{id}/sanctions/active` | — (정지 해제) | `member` |
+| DELETE | `/api/admin/members/{id}/sanctions/active` | 본문 생략 또는 `{ reason }` (해제 사유, 최대 200자) | `member` |
 | GET | `/api/me/sanctions` | — | `[{ id, type, days, reason, at, revoked }]` (내 조치 이력) |
 | GET | `/api/me/moderated-content` | — | `[{ type, action, text, placeName, postId, postVisible, reason, at }]` (운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰, 최근 50개) |
 | GET | `/api/admin/posts?category=&regionId=&q=&reportedOnly=&page=0` | — | `{ items: [adminPostSummary], hasNext }` |
@@ -733,6 +740,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | POST | `/api/admin/posts/{id}/comments` | `{ body, parentId? }` | `201`과 등록 댓글 (`staff: true`) |
 | DELETE | `/api/admin/posts/{id}?reason=` · `/api/admin/comments/{id}?reason=` | — (사유는 쿼리로, 200자. `delete_reason` 에 저장) | — |
 | GET | `/api/admin/reports?status=RECEIVED` | — | `[report]` |
+| PATCH | `/api/admin/reports?targetType=&targetId=` | `{ status }` (`HIDDEN` 또는 `DISMISSED`) | `204` (해당 대상의 접수 중 신고 처리) |
+| POST | `/api/me/warnings/seen` | `{ ids }` (확인한 경고 ID 배열, 최대 100개). 본문이나 배열이 비어 있으면 변경 없이 처리 | `204` |
 
 ```json
 { "id": "3", "nickname": "청소고수", "username": "cleanking", "provider": "EMAIL", "joinedAt": "2026-05-15",
@@ -766,13 +775,9 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 - 정지 기간이 끝나면 `users.status`를 `ACTIVE`로 돌려 주세요 (로그인할 때 확인해도 돼요).
 - 정지 중이면: 로그인 · 글쓰기 · 댓글 · 좋아요 막기, 재가입은 막지 않아요(`banned_identities` 표 삭제).
   - 탈퇴 시 user_sanctions는 함께 삭제돼요.
-- **현재 브라우저 가짜 API의 화면**: 정지된 계정은 앱 대신 **이용 정지 안내(`/suspended`)**만 보고(정지 기간 · 사유 · 횟수 · 문의하기 · 로그아웃), 아직 확인 안 한 **경고**가 있으면 앱에 들어올 때 **경고 안내 창**(사유 · 누적 경고)이 한 번 떠요.
-  - 예시 보기: `/suspended?demo`, 아무 화면 주소 뒤 `?demo=warn`
-  - 서버가 생기면 `GET /api/auth/me`의 `user`에 `suspension: { until, permanent, reason, count } | null`, `warnCount`, `unseenWarnings: [{ id, reason, at }]`를 같이 주세요.
-  - 정지 중인 사람의 다른 API 요청은 **403** + `{ "message": "이용이 정지된 계정이에요. …", "code": "SUSPENDED" }`로 주는 것을 제안해요. **현재 apiClient는 401만 공통 처리**하므로 403/code 기반 정지 화면 이동은 프론트 연동 때 추가해야 해요.
-  - 경고 창에서 "확인했어요"를 누르면 `POST /api/me/warnings/seen { ids }`로 알려 줄게요 (DB: `user_sanctions.seen_at`에 반영). 같은 경고의 알림도 읽음이 되고, 경고 알림을 먼저 읽으면 경고 창은 다시 뜨지 않아요(2026-12-02, [6장](#6-알림-)).
+- 서버 모드에서 사용 중 `403 SUSPENDED`를 받으면 정지 안내 후 로그아웃해요. 로그인 가능한 회원의 `GET /api/auth/me` 응답에서 `warnCount`와 `unseenWarnings`를 읽어요. 경고 확인은 `POST /api/me/warnings/seen`으로 저장하고 해당 알림도 읽음으로 바뀌어요. 경고 알림을 먼저 읽는 경우도 같은 확인 상태를 사용해요. [알림](#6-알림-)
 - 글 · 댓글 삭제는 `status = DELETED` + 작성자에게 경고/정지를 같이 걸 수 있어요 (위 `sanctions` API를 이어서 호출).
-- 지금은 가짜 API와 `src/features/moderation`이 브라우저(`zipban-records`)에서 이 규칙을 흉내 내요.
+- 모의 API 모드는 브라우저의 `zipban-records`를 사용해요. 정지 안내·경고 예시는 `/suspended?demo`와 화면 주소의 `?demo=warn`으로 볼 수 있어요.
 
 ---
 
@@ -897,7 +902,7 @@ DB 저장 공간은 다음과 같이 반영되어 있어요. 실제 API 구현�
 | 알림·지원·AI | notifications.deleted_at, support_inquiries, ai_topics.guide, ai_messages.LINK |
 
 - 본인 확인은 이메일 인증만 써요(`password_resets.method = EMAIL`). 휴대전화 인증은 없앴어요.
-- 첨부 MIME·5개/2MB, 소유권, JSON 내부 원소, 관리자 역할, 동네 인증 유효기간은 서버가 검사해요.
+- 서버는 [커뮤니티 첨부](#7-커뮤니티--첨부--신고-)와 [공용 사진](#공용-사진-api)의 한도·형식·소유권, JSON 내부 원소, 관리자 역할, 동네 인증 유효기간을 검사해요.
 - DB 구조 감사는 54테이블 + VIEW 2개 (세부 수치는 `db/tests/schema_expected.json`) 기준이에요. API 구현이나 권한 테스트 통과를 뜻하지 않아요.
 
 ## 브라우저 저장 (localStorage)

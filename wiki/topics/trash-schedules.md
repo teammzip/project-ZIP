@@ -23,6 +23,8 @@
 
 2026-12-11 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)에 커뮤니티 글·댓글 쓰기 횟수 제한(429)을 추가하며 이 문서가 다루는 API 절을 대조했습니다. 이 문서의 API 계약은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
 
+2026-12-12 공용 API 문서를 대조했습니다. AI 화면의 시작 위치로 조회 범위를 고르는 계약은 [AI 대화 목록](service-integrations.md#ai-대화-응답-dto)에 있고, 일정의 배출표는 로그인한 회원의 주소로 위 배출표 경로를 조회합니다.
+
 ## 배출일 알림
 
 **2026-11-28에 없앴습니다.** 사용자가 일정 화면의 우리 동네 배출표 보기로 배출 요일을 확인할 수 있으니 알림은 없어도 된다고 결정했습니다. 서버의 배출 알림 예약 작업(`TrashReminderService` · `TrashReminderScheduler`)과 관련 테스트·설정(`zip.trash.reminder.*` · `TRASH_REMINDER_*`)을 지웠습니다. 현재 알림 받기를 바꿔도 배출표는 내 집 주소 또는 회원 주소를 사용해 조회합니다. [백엔드 배출표 설명](../../backend/IMPLEMENTATION.md#쓰레기-배출표) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)

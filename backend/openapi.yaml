@@ -125,7 +125,7 @@ paths:
       tags: [인증 · 내 정보]
       summary: 회원 탈퇴 (개인 데이터 CASCADE 삭제, withdrawal_logs 기록)
       responses:
-        '204': { description: 탈퇴 완료 }
+        '204': { description: 탈퇴 완료. 업로드 파일의 API 조회는 차단되며 실제 파일 삭제가 실패하면 서버가 재시도합니다. }
   /api/auth/me/password:
     patch:
       tags: [인증 · 내 정보]
@@ -302,10 +302,12 @@ paths:
       summary: 경고 창 "확인했어요" (user_sanctions.seen_at)
       description: '같은 경고의 알림(link = sanctions, refId = 경고 번호)도 읽음으로 바꿉니다 (2026-12-02).'
       requestBody:
-        required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/IdList' }
+            schema:
+              type: object
+              properties:
+                ids: { type: array, maxItems: 100, items: { type: string }, description: 확인한 경고 ID. 배열이 비어 있거나 생략되면 상태를 바꾸지 않습니다. }
       responses:
         '204': { description: 기록 완료 }
 
@@ -466,25 +468,29 @@ paths:
     post:
       tags: [일정 · 쓰레기 배출]
       summary: 일정 추가 (기념일은 anniv, 매년 반복은 yearly)
+      description: 날짜와 제목이 필요합니다. 선택 필드를 생략하거나 null을 보내면 기본값을 사용합니다.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/EventInput' }
+            schema: { $ref: '#/components/schemas/EventCreateInput' }
       responses:
         '201': { description: 추가된 일정, content: { application/json: { schema: { $ref: '#/components/schemas/Event' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /api/events/{id}:
     patch:
       tags: [일정 · 쓰레기 배출]
       summary: 일정 수정 (바꿀 칸만)
+      description: 생략하거나 null인 필드는 기존 값을 사용합니다. 시간과 분류는 빈 문자열로 지울 수 있습니다. 기존 클라이언트가 source를 보내도 출처는 유지됩니다.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/EventInput' }
+            schema: { $ref: '#/components/schemas/EventUpdateInput' }
       responses:
         '200': { description: 바뀐 일정, content: { application/json: { schema: { $ref: '#/components/schemas/Event' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [일정 · 쓰레기 배출]
@@ -1308,8 +1314,8 @@ paths:
   /api/files:
     post:
       tags: [커뮤니티 · 첨부 · 신고]
-      summary: 파일 올리기 — 현재 프로필 JPEG/PNG 1개·2MB 이하 지원
-      description: 현재 구현은 프로필 사진 업로드만 지원. 실제 이미지 형식·픽셀 크기를 검사하고 메타데이터를 제거해 저장. 커뮤니티 문서 및 여러 첨부 합계 검증은 후속 구현.
+      summary: 프로필·게시글·장소 리뷰에 쓸 사진 한 장 올리기
+      description: JPEG/PNG 한 장을 최대 2MB(2 × 1024²바이트)까지 받습니다. 실제 이미지 형식과 픽셀 크기를 검사하고 메타데이터를 제거해 저장합니다. 게시글 첨부 장수와 합계 용량은 게시글 저장 요청에서 검사합니다.
       requestBody:
         required: true
         content:
@@ -1322,20 +1328,20 @@ paths:
       responses:
         '200': { description: 올린 파일, content: { application/json: { schema: { $ref: '#/components/schemas/Attachment' } } } }
         '413': { description: 용량 초과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '429': { description: "회원당 업로드 제한 — code: UPLOAD_DAILY_LIMIT(24시간 50장, 지운 사진 포함) · UPLOAD_PENDING_LIMIT(아직 글 · 프로필 · 리뷰에 안 붙인 사진 20장). 숫자는 서버 설정으로 바뀔 수 있음", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "회원별 기본 제한은 UPLOAD_DAILY_LIMIT(최근 24시간 50장, 삭제 포함)와 UPLOAD_PENDING_LIMIT(미연결 사진 40장)입니다. 서버의 zip.files.daily-limit 및 zip.files.pending-limit 설정으로 조정할 수 있습니다.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/files/{id}/unused:
     delete:
       tags: [인증 · 내 정보]
-      summary: 올렸지만 프로필에 쓰지 않은 내 사진 지우기 (프로필 저장 취소 때)
+      summary: 프로필·게시글·장소 리뷰에 연결하지 않은 내 사진 정리
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
       responses:
-        '204': { description: 삭제 완료 }
+        '204': { description: 처리 완료. 삭제 가능한 파일이 없어도 동일한 응답 }
   /api/files/content/{key}:
     get:
       tags: [인증 · 내 정보]
-      summary: 프로필 사진 조회
-      description: 프로필에 연결된 사진은 공개 조회. 연결 전 업로드는 유효한 업로더 토큰으로만 조회. 삭제되거나 연결 해제된 사진은 익명 요청에 404.
+      summary: 사진 조회
+      description: 프로필·공개 게시글·장소 리뷰에 연결된 사진은 공개 조회할 수 있습니다. 업로더는 삭제되지 않은 자신의 파일을 조회할 수 있습니다. 파일이 없거나 접근할 수 없으면 404입니다.
       security: []
       parameters:
         - { name: key, in: path, required: true, schema: { type: string } }
@@ -1372,21 +1378,21 @@ paths:
       tags: [AI]
       summary: 대화 목록
       parameters:
-        - { name: entryPoint, in: query, schema: { type: string, enum: [HOME_MODAL, AI_PAGE] } }
+        - name: entryPoint
+          in: query
+          description: 생략하면 홈과 AI 화면에서 시작한 대화를 함께 조회합니다.
+          schema: { $ref: '#/components/schemas/AiConversationEntryPoint' }
       responses:
         '200':
-          description: 대화
+          description: 내 대화 최근 20개까지. 수정 시각 내림차순이며, 같으면 ID 내림차순입니다.
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  type: object
-                  properties:
-                    id: { type: string }
-                    title: { type: string }
-                    topic: { type: string }
-                    updatedAt: { type: string, format: date-time }
+                maxItems: 20
+                items: { $ref: '#/components/schemas/AiConversationSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [AI]
       summary: 새 대화
@@ -1394,13 +1400,15 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                entryPoint: { type: string, enum: [HOME_MODAL, AI_PAGE] }
-                topic: { type: string }
+            schema: { $ref: '#/components/schemas/AiConversationCreateInput' }
       responses:
-        '200': { description: 만든 대화, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } }
+        '201':
+          description: 만든 대화의 ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiConversationCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     delete:
       tags: [AI]
       summary: 내 AI 대화 전부 지우기 (설정의 "데이터 초기화")
@@ -1423,7 +1431,7 @@ paths:
     post:
       tags: [AI]
       summary: 텍스트 또는 사진으로 질문 보내기
-      description: 같은 대화의 최근 메시지를 참고합니다. ZIP에는 질문·답변 텍스트만 저장합니다.
+      description: 같은 대화의 최근 메시지를 참고합니다. 첨부 사진은 답변 생성을 위한 Gemini 요청에 포함됩니다. ZIP 대화 기록에는 사진 파일을 저장하지 않습니다.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -2004,6 +2012,13 @@ paths:
       tags: [관리자 · 이용 정지]
       summary: 정지 해제
       parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 200, nullable: true, description: 해제 사유 }
       responses:
         '200': { description: 바뀐 회원, content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } } }
   /api/admin/posts:
@@ -2957,22 +2972,35 @@ components:
         originalDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: '음력 원본 날짜. date는 변환한 양력 날짜' }
         leapMonth: { type: boolean, description: '음력 원본의 윤달 여부' }
         calendarFallback: { type: string, enum: [lastDay, solar], description: '없는 음력 날짜는 해당 음력 월 말일(윤달이 없으면 평달 말일) 또는 처음 등록한 양력 월일로 대체. 생략 시 lastDay' }
-    EventInput:
+    EventCreateInput:
+      allOf:
+        - $ref: '#/components/schemas/EventWriteOptions'
+        - type: object
+          required: [date, title]
+          properties:
+            date: { type: string, format: date, description: 일정 날짜. 음력 생일이면 저장하는 날짜는 음력 원본을 양력으로 변환한 값입니다. }
+            title: { type: string, minLength: 1, maxLength: 60, description: 앞뒤 공백을 제외한 한 줄 제목 }
+            source: { type: string, enum: [USER, RENT, null], nullable: true, default: USER, description: 생성 시에만 지정하는 출처 }
+    EventUpdateInput:
+      allOf:
+        - $ref: '#/components/schemas/EventWriteOptions'
+        - type: object
+          properties:
+            date: { type: string, format: date, nullable: true }
+            title: { type: string, minLength: 1, maxLength: 60, nullable: true, description: 앞뒤 공백을 제외한 한 줄 제목 }
+    EventWriteOptions:
       type: object
       properties:
-        date: { type: string, format: date }
-        time: { type: string }
-        title: { type: string, maxLength: 60 }
-        category: { type: string, nullable: true }
-        anniv: { type: boolean }
-        birthday: { type: boolean, description: '생일이면 true 및 anniv=true. 기타 기념일·일반 일정은 false. 수정에서 생략 시 유지' }
-        yearly: { type: boolean }
-        done: { type: boolean }
-        source: { type: string, enum: [USER, RENT] }
-        calendarType: { type: string, enum: [solar, lunar], description: '생략 시 기존 역법 유지(신규는 양력). 새 음력 날짜 설정은 생일에만 허용하며 이관된 기존 음력 기념일은 날짜·윤달·대체 방식 그대로 저장 가능' }
-        originalDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: '음력 원본 날짜. date는 변환한 양력 날짜' }
-        leapMonth: { type: boolean, description: '음력 원본의 윤달 여부' }
-        calendarFallback: { type: string, enum: [lastDay, solar], description: '없는 음력 날짜는 해당 음력 월 말일(윤달이 없으면 평달 말일) 또는 처음 등록한 양력 월일로 대체. 생략 시 lastDay' }
+        time: { type: string, nullable: true, description: 'HH:MM. 빈 문자열이면 종일' }
+        category: { type: string, nullable: true, description: '카테고리 이름. 빈 문자열이면 분류 없음' }
+        anniv: { type: boolean, nullable: true, description: 기념일이면 true. 기념일에는 시간·분류·완료를 적용하지 않습니다. }
+        birthday: { type: boolean, nullable: true, description: 생일이면 true로 지정하고 anniv도 true로 설정합니다. }
+        yearly: { type: boolean, nullable: true, description: 기념일에만 매년 반복을 지정할 수 있습니다. }
+        done: { type: boolean, nullable: true }
+        calendarType: { type: string, enum: [solar, lunar, null], nullable: true, description: '신규는 기본 양력. 음력 날짜는 생일에만 설정·변경할 수 있고 이관된 기타 음력 기념일의 원본은 보존됩니다.' }
+        originalDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', nullable: true, description: '음력 원본 날짜. 음력 생일을 등록하거나 양력 일정을 음력 생일로 변경할 때 필요합니다.' }
+        leapMonth: { type: boolean, nullable: true, description: 음력 원본의 윤달 여부 }
+        calendarFallback: { type: string, enum: [lastDay, solar, null], nullable: true, description: '없는 음력 날짜를 월 말일 또는 처음 등록한 양력 월일로 대체합니다. 신규 기본값은 lastDay입니다.' }
     EventCategory:
       type: object
       required: [id, name, ico, system, items]
@@ -3257,7 +3285,7 @@ components:
         commentCount: { type: integer }
         views: { type: integer, format: int64, minimum: 0 }
         reported: { type: boolean, description: 내가 이 글을 신고했는지 }
-        homeTip: { type: boolean, description: 관리자가 홈 꿀팁으로 지정한 글인지 }
+        homeTip: { type: boolean, description: 기존 홈 꿀팁 데이터 호환용 필드 }
         thumbnail: { type: string, nullable: true, description: '붙인 순서로 첫 사진 첨부의 주소 (사진이 없으면 null). 목록 요약(GET /api/posts · /mine · /popular · /trending)은 attachments 대신 이 값만 줍니다.' }
         attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' }, description: 회원 게시글 상세 · 쓰기 응답에 포함 }
         comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
@@ -3268,7 +3296,7 @@ components:
         category: { $ref: '#/components/schemas/PostCategory' }
         title: { type: string, maxLength: 60 }
         body: { type: string, maxLength: 500 }
-        attachmentIds: { type: array, maxItems: 20, items: { type: string } }
+        attachmentIds: { type: array, maxItems: 20, items: { type: string }, description: 본인 사진 ID를 표시할 순서로 보냅니다. 저장된 파일 크기의 합계는 20MB(20 × 1024²바이트)까지 허용합니다. }
     SearchTermInput:
       type: object
       required: [term]
@@ -3412,6 +3440,29 @@ components:
                   properties:
                     type: { type: string, enum: [LINK] }
                     data: { $ref: '#/components/schemas/RegisteredBillLinkData' }
+    AiConversationEntryPoint:
+      type: string
+      enum: [HOME_MODAL, AI_PAGE]
+    AiConversationCreateInput:
+      type: object
+      required: [entryPoint]
+      properties:
+        entryPoint: { $ref: '#/components/schemas/AiConversationEntryPoint' }
+        topic: { type: string, nullable: true, maxLength: 20, description: 생략하거나 비우면 주제 없이 시작합니다. 활성 주제에 해당하지 않는 값도 주제 없이 저장합니다. }
+    AiConversationCreated:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+    AiConversationSummary:
+      type: object
+      required: [id, title, topic, entryPoint, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string, nullable: true }
+        topic: { type: string, nullable: true }
+        entryPoint: { $ref: '#/components/schemas/AiConversationEntryPoint' }
+        updatedAt: { type: string, format: date-time }
     AiMessage:
       type: object
       required: [id, role, text, createdAt]

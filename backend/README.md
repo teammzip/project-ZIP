@@ -69,7 +69,7 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 
 **운영 전제 두 가지**
 - **화면과 API 는 같은 도메인**이어야 해요. 서버에 CORS 설정이 없고, 로그인 유지(refresh) 쿠키가 같은 출처에서만 동작해요. 프록시나 플랫폼 설정으로 `https://도메인/` 의 화면, `/api/**`(소셜 로그인 시작 `/api/oauth2/authorization/**` 포함), 소셜 로그인 콜백 `/login/oauth2/code/**` 를 한 도메인에서 내보내요.
-- **백엔드는 한 대만** 띄워요. 예약 작업 3개(계약 자동 등록 · 월세 알림 · 오래된 데이터 정리), 남용 방지 횟수, 소셜 로그인 진행 상태가 서버 메모리에 있어서 여러 대면 중복 알림이 생기거나 제한이 대수만큼 늘어나요.
+- **백엔드는 한 대만** 띄워요. 일부 예약 작업과 요청 제한, 소셜 로그인 진행 상태는 단일 인스턴스를 전제로 해요.
 
 **운영에서 꼭 넣을 값** (⚠️ = 기본값이 개발용이라 그대로 두면 운영에서 문제가 됨)
 
@@ -96,7 +96,7 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 | `KAKAO_PER_USER_PER_MINUTE`(30) · `KAKAO_DAILY_LIMIT`(30000) | 카카오 무료 한도 보호: 한 사람 1분 · 서버 하루 호출 수 (한국 시간) |
 | `AI_DAILY_LIMIT`(30) · `GEMINI_MODEL`(`gemini-3.1-flash-lite`) | 한 사람 하루 AI 질문 수 · 쓰는 모델 |
 | `ZIP_COMMUNITY_POST_GAP_SECONDS`(30) · `ZIP_COMMUNITY_POST_WINDOW_MINUTES`(10) · `ZIP_COMMUNITY_POST_PER_WINDOW`(5) · `ZIP_COMMUNITY_POST_PER_DAY`(30) · `ZIP_COMMUNITY_NEW_ACCOUNT_HOURS`(24) · `ZIP_COMMUNITY_NEW_ACCOUNT_POST_PER_DAY`(10) · `ZIP_COMMUNITY_COMMENT_GAP_SECONDS`(5) · `ZIP_COMMUNITY_COMMENT_WINDOW_MINUTES`(1) · `ZIP_COMMUNITY_COMMENT_PER_WINDOW`(10) · `ZIP_COMMUNITY_COMMENT_PER_DAY`(200) | 커뮤니티 도배 방지: 글 · 댓글 연속 작성 간격 · 짧은 창 · 하루 상한, 새 계정 기준 ([위키](../wiki/topics/community-operations.md#글댓글-쓰기-횟수-제한)) |
-| `DATA_CLEANUP_ENABLED`(true) · `NOTIFICATION_KEEP_DAYS`(90) | 6시간마다 만료 세션 · 인증번호 정리, 알림 보관 일수 |
+| `DATA_CLEANUP_ENABLED`(true) · `NOTIFICATION_KEEP_DAYS`(90) | 6시간마다 만료 세션 · 인증번호 정리, 알림 보관 일수. 같은 정리 설정으로 [탈퇴 파일 삭제 재시도](../wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)를 실행해요. |
 | 인증 메일 · 사진 남용 방지 | 위 [처음 설정](#처음-설정)의 두 번째 표 |
 
 ### 백엔드 운영 감시
@@ -109,9 +109,26 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 | --- | --- |
 | `/actuator/health/liveness` | 앱 생존 상태. MySQL·SMTP 연결을 검사하지 않습니다. |
 | `/actuator/health/readiness` | 앱의 요청 수신 상태와 MySQL 연결. DB 연결 실패 시 `503`, 복구되면 `200`입니다. |
-| `/actuator/prometheus` | Prometheus 형식 지표. 예약 작업 실행 시간·실패 횟수·마지막 성공 시각을 포함합니다. |
+| `/actuator/prometheus` | Prometheus 형식 지표. 예약 작업 상태와 [일정 `RENT` 등록 요청 수](#일정-rent-등록-요청-수-확인)를 포함합니다. |
 
 같은 호스트에서 `curl --user zip-monitor http://127.0.0.1:8081/actuator/health/readiness`로 확인합니다. `curl`이 비밀번호를 요청합니다. [예약 작업 지표와 팀 스테이징 확인 항목](../wiki/topics/project-status.md#백엔드-운영-감시-적용-순서)
+
+#### 일정 `RENT` 등록 요청 수 확인
+
+새 버전을 배포한 뒤 위 관리 포트를 활성화하고, 서버 호스트에서 수집기 계정으로 다음 명령을 실행합니다. 관리 포트가 `8081`과 다르면 실제 설정값을 씁니다.
+
+```bash
+curl --fail --silent --show-error --user zip-monitor http://127.0.0.1:8081/actuator/prometheus \
+  | grep '^zip_calendar_event_create_rent_requests_total '
+```
+
+출력값은 해당 프로세스 시작 이후의 누적 횟수입니다. 서버가 시작하면 `0.0`부터 노출됩니다. 기간별로 확인하려면 운영 Prometheus가 모든 백엔드 인스턴스의 내부 관리 포트를 수집하도록 설정하고, 예를 들어 최근 30일을 다음과 같이 조회합니다.
+
+```promql
+sum(increase(zip_calendar_event_create_rent_requests_total[30d]))
+```
+
+`increase`는 수집된 표본을 기준으로 재시작을 보정하고 조회 구간 양 끝을 추정합니다. 결과가 없거나 `0`이면 배포 시점과 각 인스턴스의 수집 상태를 함께 확인합니다. 집계 대상과 개인정보 처리 범위는 [일정 RENT 등록 요청 집계](../wiki/topics/calendar-notifications.md#일정-rent-등록-요청-집계)에서 확인합니다. [Prometheus `increase`](https://prometheus.io/docs/prometheus/latest/querying/functions/#increase)
 
 ## 테스트
 

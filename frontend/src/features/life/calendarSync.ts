@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { apiClient } from '@/lib/apiClient'
 import { isMockApi } from '@/lib/apiMode'
+import type { CalendarDate } from '@/lib/birthCalendar'
 import { rejected, RETRY_DELAYS, startListSync, syncStorage, type SyncId } from '@/lib/listSync'
 import { createSaveRecovery } from '@/lib/saveRecovery'
 import { calendarHooks, type CategoryOp } from './calendarHooks'
@@ -15,7 +16,22 @@ import type { CalEvent, CustomPreset, EventCategory } from './types'
  * 일정은 카테고리를 이름으로 보내서, 카테고리 저장이 끝난 뒤에 보내요(없는 이름이라고 거절되지 않게).
  * - 서버와 맞춘 적 없는 브라우저의 직접 만든 카테고리 · 항목 버튼 · 일정은 처음 한 번 서버로 옮겨요. */
 
-type ServerEvent = import('@/lib/birthCalendar').CalendarDate & { id: string; date: string; time: string; title: string; category: string | null; done: boolean; anniv: boolean; yearly: boolean; birthday?: boolean }
+type ServerEvent = CalendarDate & { id: string; date: string; time: string; title: string; category: string | null; done: boolean; anniv: boolean; yearly: boolean; birthday?: boolean }
+type EventUpdateRequest = {
+  date?: string | null
+  time?: string | null
+  title?: string | null
+  category?: string | null
+  anniv?: boolean | null
+  birthday?: boolean | null
+  yearly?: boolean | null
+  done?: boolean | null
+  calendarType?: CalendarDate['calendarType'] | null
+  originalDate?: string | null
+  leapMonth?: boolean | null
+  calendarFallback?: CalendarDate['calendarFallback'] | null
+}
+type EventCreateRequest = EventUpdateRequest & { date: string; title: string; source?: 'USER' | 'RENT' | null }
 type ServerCategory = { id: string; name: string; ico: string; system: boolean; items: string[] }
 type ServerPreset = { id: string; title: string; category: string }
 
@@ -32,7 +48,7 @@ const toEvent = (e: ServerEvent): CalEvent => ({
   ...(e.calendarType === 'lunar' ? { calendarType: e.calendarType, originalDate: e.originalDate, leapMonth: !!e.leapMonth, calendarFallback: e.calendarFallback ?? 'lastDay' } : {}),
 })
 
-const fields = (e: CalEvent) => ({
+const fields = (e: CalEvent): Omit<EventCreateRequest, 'source'> => ({
   date: e.date,
   time: e.time ?? '',
   title: e.title,
@@ -229,8 +245,14 @@ export function startCalendarSync(userId: string, setTimer: typeof setTimeout = 
       snapshot = typeof tag === 'string' && tag ? { tag, items } : undefined
       return { items, extra: null }
     },
-    create: async (e) => Number((await apiClient.post<ServerEvent>('/events', fields(e))).data.id),
-    update: (sid, e) => apiClient.patch(`/events/${sid}`, fields(e)),
+    create: async (e) => {
+      const body: EventCreateRequest = fields(e)
+      return Number((await apiClient.post<ServerEvent>('/events', body)).data.id)
+    },
+    update: (sid, e) => {
+      const body: EventUpdateRequest = fields(e)
+      return apiClient.patch<ServerEvent>(`/events/${sid}`, body)
+    },
     onRejectedSave: eventRecovery.record,
     remove: (sid) => apiClient.delete(`/events/${sid}`),
     waitFor: () => queue, // 카테고리 저장이 먼저

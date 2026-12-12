@@ -120,6 +120,10 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 2026-12-09의 `V18__salary_auto_registration_mode.sql`은 `salary_settings.auto_register`를 추가합니다. 기존 설정은 기본값 `1`로 자동 등록 방식을 유지합니다. 실제 수령액 기록을 선택한 회원은 이 값을 `0`으로 저장합니다. 월급 거래와 `salary_records`의 월별 연결은 그대로 보존합니다. [V18 마이그레이션](../../db/flyway/V18__salary_auto_registration_mode.sql) · [적용 절차](../../db/migrations/README.md#월급-자동-등록-선택-v18) · [설정과 거래 반영](fixed-expenses.md#매달-실제-수령액-기록)
 
+## 탈퇴 파일 삭제 대기열 V22
+
+2026-12-12 [V22](../../db/flyway/V22__withdrawal_file_deletions.sql)는 회원 외래 키가 없는 `withdrawal_file_deletions`를 추가합니다. ASCII 이진 비교를 사용하는 `storage_key` 기본 키로 동일한 파일의 작업을 한 건만 저장합니다. `(next_attempt_at, storage_key)` 인덱스는 실행 가능 시각이 빠른 순서로 읽는 데 사용합니다. [스키마](../../db/schema.sql) · [삭제 동작](application.md#회원-탈퇴-파일-삭제와-재시도)
+
 ## 마이그레이션 정합성 점검
 
 2026-11-28 `656c0b4` 기준 작업 트리에서 Flyway를 배포 전 단계로 도입했습니다. 신규 DB에서는 `V1` 스키마와 `V2`~`V4` 전국 참조 데이터를 적용합니다. 기존 DB는 백업 복원본에서 구형 SQL과 전국 데이터 적용 여부를 확인한 뒤 `flywayBaseline`으로 `V4`를 한 번 기록합니다. 다음 변경부터 `db/flyway`에 버전 파일을 추가하고 `flywayMigrate`가 적용과 체크섬 검증을 맡습니다. [적용 절차](../../db/migrations/README.md#flyway로-적용하기) · [기준 SQL](../../db/flyway/V1__schema.sql) · [Gradle 패키징](../../backend/build.gradle) · [실행 코드](../../backend/src/main/java/com/zip/backend/tools/DatabaseMigration.java) · [Flyway 이력](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/flyway-schema-history-table)

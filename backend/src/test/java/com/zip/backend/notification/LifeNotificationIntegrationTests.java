@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zip.backend.calendar.CalendarEventRequest;
 import com.zip.backend.calendar.CalendarService;
 import java.time.Clock;
 import java.time.Instant;
@@ -53,7 +54,7 @@ class LifeNotificationIntegrationTests {
 
     @Test void lunarSmallMonthNotificationsUseSameFallbackDateForBirthdaysAndExistingAnniversaries() {
         org.mockito.Mockito.when(clock.instant()).thenReturn(java.time.Instant.parse("2026-04-16T03:00:00Z"));
-        calendar.createEvent(1, new CalendarService.EventInput("2000-04-04", "", "음력 생일 알림", "", true, true, false, null,
+        calendar.createEvent(1, new CalendarEventRequest.Create("2000-04-04", "", "음력 생일 알림", "", true, true, false, null,
             "lunar", "2000-02-30", false, "lastDay", true));
         jdbc.update("""
             INSERT INTO events(user_id,title,event_date,is_anniversary,repeat_yearly,calendar_type,original_date)
@@ -147,7 +148,8 @@ class LifeNotificationIntegrationTests {
     @Test void rollingBackAnEventWriteKeepsTheExistingCheck() throws Exception {
         assertEquals(List.of(), titles());
         transactions.executeWithoutResult(status -> {
-            calendar.createEvent(1, new CalendarService.EventInput(today.toString(), null, "취소한 일정", null, null, null, null, null));
+            calendar.createEvent(1, new CalendarEventRequest.Create(today.toString(), null, "취소한 일정", null,
+                null, null, null, null, null, null, null, null, null));
             status.setRollbackOnly();
         });
         assertEquals(List.of(), titles());

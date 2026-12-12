@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zip.backend.files.WithdrawalFileDeletion;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -38,6 +39,8 @@ class OperationsMonitoringIntegrationTests {
     private static final String PASSWORD = UUID.randomUUID().toString();
     private static final String HEALTH = "/actuator/health/";
     private static final String METRICS = "/actuator/prometheus";
+    private static final String EVENTS = "/api/events";
+    private static final String RENT_REQUESTS = "zip_calendar_event_create_rent_requests_total";
 
     @DynamicPropertySource
     static void credentials(DynamicPropertyRegistry properties) {
@@ -97,12 +100,58 @@ class OperationsMonitoringIntegrationTests {
 
         var cleanup = mock(DataCleanupService.class);
         when(cleanup.cleanup(any())).thenReturn(new DataCleanupService.Result(0, 0, 0, 0));
-        new DataCleanupScheduler(cleanup, clock, jobMetrics).cleanup();
+        var withdrawalFiles = mock(WithdrawalFileDeletion.class);
+        when(withdrawalFiles.retryDue()).thenReturn(true);
+        var scheduler = new DataCleanupScheduler(cleanup, clock, jobMetrics, withdrawalFiles);
+        scheduler.cleanup();
+        scheduler.retryWithdrawalFiles();
         var scrape = get(managementPort, METRICS, collector);
         assertThat(scrape.statusCode()).isEqualTo(200);
         assertThat(scrape.body()).contains("zip_scheduled_job_duration_seconds_count{result=\"success\",task=\"data_cleanup\"} 1",
             "zip_scheduled_job_duration_seconds_count{result=\"failure\",task=\"data_cleanup\"} 0",
-            "zip_scheduled_job_last_success_timestamp_seconds{task=\"data_cleanup\"}");
+            "zip_scheduled_job_last_success_timestamp_seconds{task=\"data_cleanup\"}",
+            "zip_scheduled_job_duration_seconds_count{result=\"success\",task=\"withdrawal_file_deletion\"} 1");
+    }
+
+    @Test
+    @Sql("/auth-fixture.sql")
+    void prometheusCountsOnlyParsedAuthenticatedRentCreateRequestsWithoutLabels() throws Exception {
+        String member = loginMember();
+        String rentEvent = """
+            {"date":"2026-12-12","title":"Test rent event","source":"RENT"}
+            """;
+        assertRentRequestCount(0.0);
+        assertThat(sendJson("POST", EVENTS, null, rentEvent).statusCode()).isEqualTo(401);
+        assertThat(sendJson("POST", EVENTS, member, "{\"source\":\"RENT\",").statusCode()).isEqualTo(400);
+        assertThat(sendJson("POST", EVENTS, member, "null").statusCode()).isEqualTo(400);
+        assertThat(sendJson("POST", EVENTS, member, rentEvent.replace("\"RENT\"", "\"USER\"")).statusCode()).isEqualTo(201);
+        assertThat(sendJson("POST", EVENTS, member, rentEvent.replace("\"RENT\"", "null")).statusCode()).isEqualTo(201);
+        assertThat(sendJson("POST", EVENTS, member, """
+            {"date":"2026-12-12","title":"RENT"}
+            """).statusCode()).isEqualTo(201);
+        assertRentRequestCount(0.0);
+
+        var created = sendJson("POST", EVENTS, member, rentEvent);
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(JsonPath.<String>read(created.body(), "$.source")).isEqualTo("RENT");
+        assertRentRequestCount(1.0);
+
+        String id = JsonPath.read(created.body(), "$.id");
+        assertThat(sendJson("PATCH", EVENTS + "/" + id, member, """
+            {"title":"Updated rent event","source":"RENT"}
+            """).statusCode()).isEqualTo(200);
+        assertThat(get(appPort, EVENTS, member).statusCode()).isEqualTo(200);
+        assertRentRequestCount(1.0);
+
+        assertThat(sendJson("POST", EVENTS, member, "{\"source\":\"RENT\"}").statusCode()).isEqualTo(400);
+        assertRentRequestCount(2.0);
+    }
+
+    private void assertRentRequestCount(double expected) throws Exception {
+        var scrape = get(managementPort, METRICS, collectorAuthorization());
+        assertThat(scrape.statusCode()).isEqualTo(200);
+        assertThat(scrape.body().lines().filter(line -> line.startsWith(RENT_REQUESTS)))
+            .containsExactly(RENT_REQUESTS + " " + expected);
     }
 
     private String loginMember() throws Exception {
@@ -130,6 +179,14 @@ class OperationsMonitoringIntegrationTests {
 
     private HttpResponse<String> get(int port, String path, String authorization) throws Exception {
         var request = HttpRequest.newBuilder(uri(port, path)).GET();
+        if (authorization != null) request.header("Authorization", authorization);
+        return send(request);
+    }
+
+    private HttpResponse<String> sendJson(String method, String path, String authorization, String body) throws Exception {
+        var request = HttpRequest.newBuilder(uri(appPort, path))
+            .header("Content-Type", "application/json")
+            .method(method, HttpRequest.BodyPublishers.ofString(body));
         if (authorization != null) request.header("Authorization", authorization);
         return send(request);
     }

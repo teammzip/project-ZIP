@@ -31,7 +31,7 @@ npm run dev      # → 브라우저에서 http://localhost:3000
 준비물: Java 17, MySQL 8, [Flyway로 준비한 DB](db/migrations/README.md#flyway로-적용하기).
 
 1. `backend/application-local.properties.example`을 참고해 `backend/application-local.properties`를 만들고 `DB_URL` · `DB_USERNAME` · `DB_PASSWORD` · `JWT_SECRET`(Base64, 32바이트 이상)을 채워요. MySQL 포트와 DB 이름은 각자 환경에 맞게 `DB_URL`에 적어요. 메일 인증은 `MAIL_*`, 지도 · 동네 인증은 `KAKAO_REST_KEY` 값이 필요해요(example 참고). 이 파일은 깃에 올라가지 않아요.
-   - 새 DB에는 Flyway가 구조와 전국 지역·배출표·이웃 관계를 설치해요. Flyway를 처음 도입하는 기존 DB는 [등록 절차](db/migrations/README.md#flyway로-적용하기)를 따라 기준 버전을 기록해요. 이 버전의 서버를 시작하기 전에 대상 DB에 [V20](db/migrations/README.md#생일-기념일-구분-v20)까지 적용해요.
+   - 새 DB에는 Flyway가 구조와 전국 지역·배출표·이웃 관계를 설치해요. Flyway를 처음 도입하는 기존 DB는 [등록 절차](db/migrations/README.md#flyway로-적용하기)를 따라 기준 버전을 기록해요. 이 버전의 서버를 시작하기 전에 대상 DB에 [V22](db/migrations/README.md#탈퇴-파일-삭제-대기열-v22)까지 적용해요.
 2. (선택) 소셜 로그인: 키가 있는 공급자만 켜져요. 값은 `backend/application-local.properties`나 아래 파일에 넣어요(깃에 올라가지 않아요).
 
    | 공급자 | 파일 | 키 이름 | 콘솔에 등록할 리디렉션 URI |

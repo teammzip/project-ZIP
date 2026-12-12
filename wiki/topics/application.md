@@ -18,7 +18,7 @@ ZIP의 프론트엔드는 React·TypeScript·Vite로 구성됩니다. 실제 서
 
 2026-12-08 로컬 `backend`의 `05da2e7`과 로컬 `origin/dev`의 `8846a6e`를 기준으로 확인했습니다. React 화면과 API 서버가 분리된 구조이며, 서버는 도메인별 패키지를 한 Spring Boot JAR로 배포하는 모놀리스입니다. 인증·가계부·커뮤니티 등의 도메인은 같은 JVM과 MySQL을 사용합니다. 내 집 정보를 저장할 때 백엔드의 관리비 변경 코드가 고정 지출 서비스를 직접 호출하는 흐름이 한 예입니다. [서버 시작점](../../backend/src/main/java/com/zip/backend/BackendApplication.java) · [서버 빌드](../../backend/build.gradle) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [고정 지출 동기화](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java)
 
-배포 문서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공하고 백엔드는 한 인스턴스로 시작하도록 안내합니다. 예약 작업 세 개는 이 인스턴스에서 실행되며 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. Actuator 상태·Micrometer 지표는 인증된 별도 관리 포트에서 노출하며, 관리 포트는 기본값에서 꺼져 있습니다. 스테이징 문서의 Nginx와 호스팅 구성은 배포 후보이며 실제 배포와 복원 결과는 미확인입니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시) · [스테이징 리허설](staging-rehearsal.md)
+배포 문서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공하고 백엔드는 한 인스턴스로 시작하도록 안내합니다. 예약 작업은 이 인스턴스에서 실행되며 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. Actuator 상태·Micrometer 지표는 인증된 별도 관리 포트에서 노출하며, 관리 포트는 기본값에서 꺼져 있습니다. 스테이징 문서의 Nginx와 호스팅 구성은 배포 후보이며 실제 배포와 복원 결과는 미확인입니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시) · [일정 RENT 등록 요청 집계](calendar-notifications.md#일정-rent-등록-요청-집계) · [스테이징 리허설](staging-rehearsal.md)
 
 ```mermaid
 flowchart TB
@@ -42,7 +42,7 @@ flowchart TB
             Calendar ~~~ Life ~~~ AI
         end
         API --> Modules
-        Modules ~~~ Jobs["계약 자동 등록 · 월세 알림 · 데이터 정리<br/>Spring @Scheduled"]
+        Modules ~~~ Jobs["계약 자동 등록 · 월세 알림 · 데이터 정리 · 탈퇴 파일 삭제<br/>Spring @Scheduled"]
     end
 
     Backend --> DB[("MySQL 8 · 공유 DB<br/>JdbcTemplate · 일부 JPA · Flyway")]
@@ -109,7 +109,7 @@ flowchart TB
 | 적용 완료 | 메모 목록·등록·수정 응답 (2026-11-28) | [공통 메모 응답 DTO와 기존 응답 계약](ledger-memos.md#메모-응답-dto) |
 | 적용 완료 | 가계부 메모 초안 준비 요청 (2026-12-03) | 기존 메모를 여는 입력과 초안 키로 준비하는 입력을 구분합니다. [가계부 메모 초안 준비 요청 DTO](ledger-memos.md#가계부-메모-초안-준비-요청-dto) |
 | 적용 완료 | 공지 목록·상세·팝업·관리자 등록 및 수정 응답 (2026-11-29) | [공지 응답 DTO](community-operations.md#공지-응답-dto) |
-| 적용 완료 | AI 대화 목록·메시지와 질문·답변 저장 응답 (2026-11-29) | [AI 대화 응답 DTO](service-integrations.md#ai-대화-응답-dto) · [텍스트·사진 요청 계약](service-integrations.md#ai-사진-대화) |
+| 적용 완료 | AI 대화 생성·목록·메시지와 질문·답변 저장 응답 | [AI 대화 응답 DTO](service-integrations.md#ai-대화-응답-dto) · [텍스트·사진 요청 계약](service-integrations.md#ai-사진-대화) |
 | 적용 완료 | AI 대화의 고지서 인식·등록 결정 응답 (2026-11-30) | [고지서 인식·결정 응답 DTO](service-integrations.md#ai-대화-고지서-응답-dto) |
 | 적용 완료 | AI 대화 카드 저장 요청 (2026-12-05) | [AI 대화 카드 저장 요청 DTO](service-integrations.md#ai-대화-카드-저장-요청-dto) |
 | 적용 완료 | 가계부 고지서·수기 신고서 OCR 미리보기와 확정 | `/api/documents`는 미리보기 응답·확정 요청·저장 결과에 `record`를 사용합니다. 수기 신고서의 고지서 메모 조회·저장에는 `ReportMemo`와 `ReportWrite`를 사용합니다. 브라우저는 가계부 가져오기의 저장 응답과 AI 등록 성공 카드에서 받은 문자열 `id`와 `month`를 공통 `RegisteredBill` 타입으로 읽어 [가계부의 월·고지서 연결](ledger-memos.md#수기-신고서-초안)에 사용합니다. [문서 API](../../backend/src/main/java/com/zip/backend/documents/DocumentImportController.java) · [브라우저 문서 API](../../frontend/src/features/documents/api.ts) · [수기 신고서 API](../../frontend/API.md#수기-신고서-초안-2026-11-29) |
@@ -140,8 +140,6 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 
 고정 지출의 월별 등록·수정과 [납부·해지 요청 DTO](fixed-expenses.md#납부해지-요청-dto), [관리자 요약 통계 응답 DTO](community-operations.md#관리자-요약-통계-응답-dto)를 적용했습니다.
 
-새 AI 대화 생성과 가계부 메모 초안 준비는 문자열 `id` 한 개를 반환합니다. 회원 게시글 수와 이메일 인증·계정 찾기·비밀번호 재설정 확인·토큰 갱신 응답도 단일 필드이므로 같은 계약을 수정할 때 타입을 검토합니다. 최근 12개월 수입 합계는 월이 키인 자료 형태를 사용합니다. AI 대화 생성의 HTTP 상태 코드와 대화 목록 필드 차이는 [OpenAPI 계약 검토](#dto와-별도로-검토할-최적화)를 참고합니다. [대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34) · [가계부 메모 초안 준비](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L37) · [인증 프론트 계약](../../frontend/src/features/auth/types.ts)
-
 행정구역과 동네 관련 조회·인증은 [응답 DTO 적용 기록](community-operations.md#행정구역주변-동네동네-인증-응답-dto)을 참고합니다. DTO를 적용할 때는 JSON 필드명·자료형·금액 단위·필드 생략과 `null`·검증 오류 상태를 기존 HTTP 테스트로 비교합니다. 요청 `record`가 있는 API도 실제 계약과 대조합니다.
 
 2026-12-09 로컬 `backend`(`ac8bd97`)의 작업 트리에서 남은 후보를 확인했습니다.
@@ -149,7 +147,12 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 - **AI 고지서 등록·취소 요청**은 2026-12-09에 적용했습니다. 입력에서 JSON 불리언을 확인한 뒤 등록 또는 취소를 처리합니다. [등록·취소 요청 DTO](service-integrations.md#ai-고지서-등록취소-요청-dto)
 - **내가 쓴 장소 리뷰 응답.** 2026-12-10 저장소 행과 공개 목록 DTO를 분리하고 프로필의 개수와 수정용 단건 조회를 추가했습니다. [내 리뷰 응답 계약](map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
 
-메모 폴더 목록과 등록·이름 변경은 `{ id, name }` 레코드 하나를 공유합니다. 새 AI 대화의 생성 응답 `{ id }`와 함께 관련 계약을 변경할 때 타입의 위치를 정리할 수 있습니다. [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L22) · [대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34)
+메모 폴더 목록과 등록·이름 변경은 `{ id, name }` 레코드 하나를 공유합니다. 관련 계약을 변경할 때 타입의 위치를 정리할 수 있습니다. [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L22)
+
+2026-12-10 로컬 `backend`(`2366257`) 작업 트리 재검토. 화면별 응답을 나눠 관리자 게시글에는 [목록·상세 분리](community-operations.md#관리자-게시글-목록상세-응답-dto), 장소 리뷰에는 [목록·개수·수정 조회](map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)를 적용했습니다. 댓글 응답의 `reported`와 `parentId`는 관리자 상세에서도 쓰는 공통 OpenAPI 스키마에 추가했습니다. [댓글 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L40)
+
+2026-12-12 로컬 `backend`(`155b542`) 작업 트리에서 [AI 대화 생성·목록 계약 정리](service-integrations.md#ai-대화-응답-dto)와 [일정 등록·수정 요청 분리](calendar-notifications.md#일정-등록수정-요청-dto)를 적용했습니다. 일정은 등록의 필수값과 수정에서 생략한 값을 유지하는 규칙을 각각 요청 타입에 표현하며 음력 생일과 V20에서 이관한 기존 음력 기념일에 같은 검증을 사용합니다.
+
 
 #### 회원 정보 수정 요청 DTO
 
@@ -173,6 +176,7 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 2026-11-30 `884aa86`을 기준으로 본인의 `GET`·`PATCH /api/me/profile-info`에 공통 `ProfileInfoResponse`를 적용했습니다. 두 요청 모두 `200`과 `username`, `email`, `nickname`, `birth`를 반환합니다. 아이디·이메일·생년월일이 없으면 해당 키의 값은 `null`입니다. 개인 정보 행이 없으면 생년월일은 기존 주거 설문에서 읽습니다. 개인 정보에서 생년월일을 지운 뒤에는 개인 정보 행의 `null`이 우선합니다. 수정 입력은 [별도 요청 계약](#내-개인-정보-수정-요청-dto)에 따릅니다. [개인 정보 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoController.java) · [개인 정보 응답 DTO](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoResponse.java) · [프론트 API 계약](../../frontend/API.md#내-개인-정보)
 
 #### 내 개인 정보 수정 요청 DTO
+
 
 2026-12-10부터 설문·개인 정보의 생년월일에 음력·양력과 윤달을 추가했습니다. `birth`는 입력한 역법의 원본 문자열이며, 음력 응답에는 `birthCalendar: "lunar"`와 `birthLeapMonth`가 추가됩니다. 수정 시 선택 항목을 생략하면 기존 양력 요청과 호환됩니다. 나이는 출생 당시 양력 날짜로 계산합니다. 아래 12월 5일의 두 필드 계약은 기본 요청으로 유지하며, 현재 선택 필드·DB 의미·지원 범위는 [기념일 역법 정책](calendar-notifications.md#기념일-음력양력-지원-점검)을 따릅니다.
 
@@ -210,7 +214,7 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 - 인기 검색어와 오타 교정 후보에 [공개 글 존재 확인](community-operations.md#인기-검색어-후보의-공개-글-확인)을 적용했습니다.
 - 내 집 정보의 [대출 설정 조회](home-info.md#대출-설정-조회와-정산)를 2회에서 1회로 줄였습니다. 저장에서도 변경 전·후의 대출 설정을 각각 재사용합니다.
 - AI 화면과 홈 AI 창은 최근 메시지 한 페이지를 요청합니다. AI 화면에서는 메시지 ID를 기준으로 이전 페이지를 열 수 있습니다. [대화 메시지 나눠 읽기](service-integrations.md#대화-메시지-나눠-읽기)
-- OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 2026-12-07 재확인 결과 댓글 스키마에 서버가 보내는 `reported`·`parentId`가 빠져 있고, 최상위 댓글의 `parentId`는 `null`입니다. AI 대화 목록 스키마에는 `entryPoint`와 `title`·`topic`의 `null` 허용이 빠져 있고, 대화 생성 상태는 문서가 `200`, 서버가 `201`입니다. 일정 조회는 브라우저 호출에 맞춰 문서를 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [댓글 OpenAPI](../../backend/openapi.yaml#L3110) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L38) · [AI 대화 OpenAPI](../../backend/openapi.yaml#L1342) · [AI 대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 대화 생성](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L34)
+- OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 12월 7일 점검에서 찾은 댓글 필드, 일정 조회와 AI 대화 생성·목록 계약 차이도 각 작업에서 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L38) · [AI 대화 계약](service-integrations.md#ai-대화-응답-dto)
 
 #### 2026-12-09 후속 조회·캐시 후보
 
@@ -219,6 +223,7 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 3. **지도 저장 리스트 일반 조회에서 회원 잠금 줄이기.** 2026-12-10 일반 조회와 기본 리스트 생성·미분류 즐겨찾기 보정을 분리했습니다. [저장 리스트 조회의 회원 잠금](map-place-ids.md#저장-리스트-조회의-회원-잠금)
 
 인기 검색어는 캐시를 새로 채울 때 후보별 `EXISTS`가 최대 30번 실행될 수 있습니다. 5분 캐시와 8개를 찾으면 끝나는 조건을 포함해 현재 쿼리 횟수와 실행 시간을 기록한 뒤, 같은 공개 글 판정과 순위를 보존하는 일괄 처리와 비교합니다. [인기 검색어 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L81)
+
 
 ## 화면에서 호출하지 않는 API
 
@@ -286,7 +291,7 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 
 약관 동의가 필요한 소셜 회원의 `/welcome` 화면은 회원가입·계정 찾기와 같은 `AccountLayout`을 사용합니다. 다른 계정으로 시작하려면 이 화면에서 로그아웃할 수 있습니다. [PR #153](https://github.com/teammzip/project-ZIP/pull/153) · [라우터](../../frontend/src/app/router.tsx) · [계정 화면 레이아웃](../../frontend/src/components/layout/AccountLayout.tsx)
 
-소셜 로그인은 `social_accounts`에서 제공자와 제공자 사용자 번호로 ZIP 회원을 찾습니다. 첫 로그인에는 `users.signup_provider`에 가입 제공자를 기록합니다. 회원 탈퇴로 `users` 행을 삭제하면 소셜 연결과 인증 세션도 외래 키로 삭제되며, 같은 소셜 계정으로 다시 로그인하면 새 ZIP 회원이 생성됩니다. 탈퇴 처리는 탈퇴 시각 기록, 영향을 받은 게시글의 공감·댓글 수 갱신, 커밋 이후 업로드 파일 정리도 수행합니다. [소셜 로그인과 탈퇴 처리](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [회원과 소셜 연결·세션 스키마](../../db/schema.sql) · [탈퇴 API 계약](../../frontend/API.md#회원-탈퇴)
+소셜 로그인은 `social_accounts`에서 제공자와 제공자 사용자 번호로 ZIP 회원을 찾습니다. 첫 로그인에는 `users.signup_provider`에 가입 제공자를 기록합니다. 회원 탈퇴로 `users` 행을 삭제하면 소셜 연결과 인증 세션도 외래 키로 삭제되며, 같은 소셜 계정으로 다시 로그인하면 새 ZIP 회원이 생성됩니다. 탈퇴 처리는 탈퇴 시각을 기록하고 영향을 받은 게시글의 공감·댓글 수를 갱신합니다. [소셜 로그인과 탈퇴 처리](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [회원과 소셜 연결·세션 스키마](../../db/schema.sql) · [탈퇴 API 계약](../../frontend/API.md#회원-탈퇴)
 
 로그인·가입·소셜 인증 성공 시 서버가 재발급용 HttpOnly 쿠키를 발급합니다. 프론트는 액세스 토큰의 만료 시각을 읽을 수 있고 만료까지 5초 이하라면, 보호 API를 보내기 전에 `POST /api/auth/refresh`를 완료합니다. 전송 뒤 Bearer 인증 401을 받으면 원래 요청을 한 번 재시도합니다. 서버는 재발급 시 DB의 토큰 해시를 교체하며, 로그아웃이나 세션 만료 후에는 같은 세션의 재발급을 거부합니다. 프론트는 같은 세션의 동시 요청을 묶고, 지원 브라우저의 탭 간에는 Web Locks로 갱신을 조정합니다. 갱신 중 계정이 바뀌면 이전 요청을 전송하지 않습니다. 로그인 유지 선택 시 브라우저를 다시 열어도 세션 만료 전까지 복원할 수 있습니다. [인증 세션](../../backend/src/main/java/com/zip/backend/auth/AuthSessions.java) · [재발급 쿠키](../../backend/src/main/java/com/zip/backend/auth/RefreshCookie.java) · [인증 초기화](../../frontend/src/app/setupApi.ts) · [프론트 HTTP 처리](../../frontend/src/lib/apiClient.ts) · [회귀 테스트](../../frontend/tests/auth-refresh.test.mjs)
 
@@ -296,6 +301,14 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 - **인증 메일 발송 제한**은 이메일 주소마다 1분 1통·1시간 10통에 더해, 같은 IP에서 10분 5통·하루 20통, 서버 전체 시간당 100통·하루 400통입니다(2026-11-25). 주소를 바꿔 가며 보내는 가입 인증 남용을 막고, 메일 계정의 발송 한도에 걸려 모든 회원의 가입·계정 찾기가 멈추는 일을 막습니다. 서버 전체 상한을 먼저 확인해 막힐 요청이 IP 횟수를 쓰지 않으며, IP 제한은 서버 메모리에서 세므로 재시작하면 초기화됩니다. 프록시 뒤에서는 `server.forward-headers-strategy=native`(기본값, 환경 변수 `SERVER_FORWARD_HEADERS_STRATEGY`)로 `X-Forwarded-For`의 실제 IP를 읽습니다. Tomcat은 바로 연결한 곳이 내부 주소일 때만 이 헤더를 믿습니다. 같은 설정으로 `X-Forwarded-Proto: https`면 refresh 쿠키에 Secure가 붙고, 소셜 로그인의 `{baseUrl}`도 https 주소로 만들어집니다(2026-11-27). [프록시 헤더 검증](../../backend/src/test/java/com/zip/backend/ForwardedHeadersTests.java) 숫자는 [백엔드 설정](../../backend/README.md#처음-설정)의 환경 변수로 바꿉니다. [이메일 인증](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java) · [IP 제한](../../backend/src/main/java/com/zip/backend/common/IpWindowLimit.java) · [발송 요청](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailCheckController.java) · [검증](../../backend/src/test/java/com/zip/backend/RateLimitTests.java)
 - **가입과 계정 찾기**는 이메일 인증을 사용합니다. 이메일 가입과 소셜 첫 동의 화면은 주소 입력 없이 진행하며, 주소 입력은 [주거 설문과 내 집 정보](home-info.md#주소와-회원-설정)에서 할 수 있습니다. 서버는 가입과 첫 동의의 약관 버전과 동의 여부를 확인합니다. 2026-11-25에 두 API의 선택 `address`를 실제 요청 처리에 맞춰 문서화했습니다. [OpenAPI](../../backend/openapi.yaml) · [프론트 연동 계약](../../frontend/API.md#회원가입) · [가입 처리](../../backend/src/main/java/com/zip/backend/auth/signup/SignupService.java) · [첫 동의 처리](../../backend/src/main/java/com/zip/backend/auth/AuthController.java)
 - **약관 동의 후 회원 주소 변경**은 `PATCH /api/auth/me`로 처리합니다. 서버는 비어 있지 않은 최대 200자의 주소를 저장하고 주소에서 찾은 시·군·구를 회원의 동네에 반영합니다. [회원 주소 변경 API](../../frontend/API.md#회원-주소-변경) · [주소 저장 및 동네 갱신](../../backend/src/main/java/com/zip/backend/auth/AuthService.java)
+
+### 회원 탈퇴 파일 삭제와 재시도
+
+2026-12-12 작업 트리 기준으로 탈퇴 트랜잭션이 서버에서 발급한 공용 업로드 파일 키를 `withdrawal_file_deletions`에 등록한 뒤 회원과 파일 메타데이터를 삭제합니다. 롤백하면 삭제 요청도 취소됩니다. 대기열에는 UUID 파일 키, 등록 시각, 다음 시도 시각을 저장합니다. 회원 외래 키가 없어 탈퇴 또는 서버 재시작 뒤에도 작업을 읽을 수 있습니다. 회원과 업로드 메타데이터가 지워지면 파일 API의 조회는 바로 차단됩니다. [V22](../../db/flyway/V22__withdrawal_file_deletions.sql) · [탈퇴 트랜잭션](../../backend/src/main/java/com/zip/backend/auth/AuthService.java)
+
+- 커밋 직후 최대 100건의 삭제를 시도합니다. 예약 작업은 서버 시작 1분 뒤부터 매 실행 완료 후 1분마다 최대 100건씩 확인합니다. 저장소 오류가 발생한 파일은 5분 뒤부터 재시도할 수 있습니다. 파일이 삭제됐거나 정상 저장소에서 이미 없으면 작업을 제거합니다. 실패한 작업은 DB에 남습니다. [삭제 작업](../../backend/src/main/java/com/zip/backend/files/WithdrawalFileDeletion.java) · [예약 실행](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)
+- 삭제 작업을 개별 행으로 잠가 중복 실행을 조정합니다. 같은 키를 다른 활성 업로드에서 사용 중인 경우 파일을 남기고, 남은 계정의 탈퇴 시 키를 다시 등록합니다. 업로드 폴더가 없거나 파일 자리에 일반 파일 이외의 항목이 있으면 작업을 보존합니다. [파일 처리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
+- 운영에서 `DATA_CLEANUP_ENABLED=true`와 기존 영구 `ZIP_UPLOAD_DIR` 연결을 확인합니다. 실패 시 서버 로그와 관리 포트의 `task="withdrawal_file_deletion"` 실행 지표를 보고, 대기열의 가장 오래된 `queued_at`으로 지연을 확인할 수 있습니다. 이관 이전에 탈퇴한 회원의 기존 잔존 파일을 찾으려면 별도의 저장소 대조가 필요합니다. [V22 배포 순서](../../db/migrations/README.md#탈퇴-파일-삭제-대기열-v22) · [팀 검증 절차](staging-rehearsal.md#3-배포-확인과-복원-대조용-데이터-준비)
 
 ### 요청과 파일 접근 경계
 

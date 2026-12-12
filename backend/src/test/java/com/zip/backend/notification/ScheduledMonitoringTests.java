@@ -78,7 +78,8 @@ class ScheduledMonitoringTests {
     @Test
     void cleanupKeepsTheLastSuccessDuringFailureAndAdvancesAfterRecovery() {
         var service = mock(DataCleanupService.class);
-        var scheduler = new DataCleanupScheduler(service, clock, new ScheduledJobMetrics(registry, clock));
+        var scheduler = new DataCleanupScheduler(service, clock, new ScheduledJobMetrics(registry, clock),
+            mock(com.zip.backend.files.WithdrawalFileDeletion.class));
         var later = NOW.plusSeconds(21600);
         when(clock.instant()).thenReturn(NOW);
         when(service.cleanup(NOW)).thenReturn(new DataCleanupService.Result(0, 0, 0, 0));

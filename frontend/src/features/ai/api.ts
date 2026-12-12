@@ -11,6 +11,9 @@ export const AI_REPLY_TIMEOUT = 45_000
 /* AI 대화 서버 API (frontend/API.md 8장, DB: ai_conversations · ai_messages).
  * 브라우저는 우리 서버에만 묻고 Gemini 키는 서버에만 있어요. */
 export type EntryPoint = 'HOME_MODAL' | 'AI_PAGE'
+type CreateConversationRequest = { entryPoint: EntryPoint; topic?: string | null }
+type CreateConversationResponse = { id: string }
+type ConversationListParams = { entryPoint?: EntryPoint }
 export type AiAnswer = { text: string; kind: 'reply' | 'gemini-quota' | 'unavailable' }
 
 type SavedSpendData = Pick<SpendCard, 'month' | 'total'> & Partial<Omit<SpendCard, 'month' | 'total'>>
@@ -104,10 +107,11 @@ const toMsg = (m: ServerMessage): SavedMessage => {
 }
 
 /** 새 대화방을 만들고 id 를 돌려줌 */
-export async function createConversation(entryPoint: EntryPoint, topic?: string): Promise<string | null> {
+export async function createConversation(entryPoint: EntryPoint, topic?: string | null): Promise<string | null> {
   if (isMockApi) return null
   try {
-    const { data } = await apiClient.post<{ id: string }>('/ai/conversations', { entryPoint, topic: topic ?? null })
+    const request: CreateConversationRequest = { entryPoint, topic: topic ?? null }
+    const { data } = await apiClient.post<CreateConversationResponse>('/ai/conversations', request)
     return data.id
   } catch {
     return null
@@ -118,8 +122,7 @@ export async function createConversation(entryPoint: EntryPoint, topic?: string)
 export async function loadLatestConversation(entryPoint: EntryPoint): Promise<{ id: string; msgs: ChatMsg[] } | null> {
   if (isMockApi) return null
   try {
-    const list = await apiClient.get<Array<{ id: string }>>('/ai/conversations', { params: { entryPoint } })
-    const latest = list.data[0]
+    const [latest] = await readConversations({ entryPoint })
     if (!latest) return null
     const { msgs } = await loadConversation(latest.id)
     return { id: latest.id, msgs }
@@ -178,10 +181,13 @@ export async function recordExchange(conversationId: string | null, text: string
 /** 대화 목록 한 줄 (GET /api/ai/conversations). title = 첫 질문 요약, 질문 없이 만든 대화는 null */
 export type ConversationSummary = { id: string; title: string | null; topic: string | null; entryPoint: EntryPoint; updatedAt: string }
 
-/** 내 AI 대화 목록 (홈 · AI 화면 모두, 최근 20개). 모의 API 모드는 서버에 저장하지 않아 빈 목록 */
+async function readConversations(params?: ConversationListParams): Promise<ConversationSummary[]> {
+  return (await apiClient.get<ConversationSummary[]>('/ai/conversations', params && { params })).data
+}
+
+/** 홈과 AI 화면을 포함한 내 AI 대화 목록 (최근 20개). */
 export async function listConversations(): Promise<ConversationSummary[]> {
-  if (isMockApi) return []
-  return (await apiClient.get<ConversationSummary[]>('/ai/conversations')).data
+  return isMockApi ? [] : readConversations()
 }
 
 /** 생략하면 최근 메시지, 기준 ID가 있으면 그보다 오래된 메시지 한 페이지를 반환합니다. */

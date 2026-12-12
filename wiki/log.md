@@ -1924,3 +1924,43 @@
 ## [2026-12-11] update | 커뮤니티 글·댓글 쓰기 횟수 제한
 
 - 회원별 글·댓글 작성 간격·짧은 창·하루 상한과 새 계정 기준을 [커뮤니티 운영](topics/community-operations.md#글댓글-쓰기-횟수-제한)에 기록하고 [API 계약](../frontend/API.md#글--댓글-쓰기-횟수-제한)에 429 코드를 추가했습니다.
+
+## [2026-12-11] record | 구현 기준 요구사항과 API 계약 정리
+
+- 공용 사진과 커뮤니티 첨부, 관리자 제재·신고, 동네 인증, AI 사진·대화 계약을 현재 코드와 맞췄습니다. OpenAPI 124개 경로·내부 참조 509개와 기존 프론트 테스트 28건을 확인했습니다. [계약 정리와 판정 기준](topics/project-status.md#구현-기준-계약-정리)
+- AI 운영 정책의 안내, 탈퇴 후 삭제 기준, 기존 음력 기념일 이관의 예외, 출시 합격 기준은 [팀 결정 사항](topics/project-status.md#구현-기준-계약-정리)에 정리했습니다.
+
+## [2026-12-11] record | 관리자 게시글의 검색 조건과 빈 페이지 복귀
+
+- 로컬 `backend`의 `155b542`에서 검색어·분류·동네·신고 여부를 서버가 50개씩 나누기 전에 적용하는 동작을 확인했습니다. 두 번째 이후 페이지가 조회 성공 뒤 비면 같은 조건의 첫 페이지로 돌아가도록 연결하고, 조건 초기화와 검색 결과 없음 안내를 추가했습니다. [게시글 관리 계약](topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
+- H2 관리자 통합 테스트 12건에서 검색과 세 필터의 조합이 페이지를 나누기 전에 적용되는지 확인했습니다. 격리 WebKit 4건에서는 조건을 유지한 이동·재시도와 마지막 글 삭제 뒤 첫 페이지 복귀를 검증했습니다. 프론트 Node 354건, 빌드·린트와 변경 범위 위키 검사가 통과했습니다. [서버 테스트](../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [화면 테스트](../frontend/e2e/admin-members.spec.ts)
+
+## [2026-12-11] record | AI 운영 정책의 사진 전송과 대화 삭제 안내
+
+- 화면 기본 약관, DB 스키마의 기본 약관과 V21로 공급자 전송 목적, 새 대화, 한 건 삭제, 전체 삭제를 실제 동작에 맞게 설명했습니다. V21은 운영 정책·개인정보 처리방침의 해당 문장만 갱신하고 기존 동의 버전·시행일·동의 기록을 유지합니다. 실환경의 버전 발행·공지·재동의, Gemini 보유 조건, 사진 전송 전 안내는 팀 결정으로 남았습니다. [AI 운영 정책 안내](topics/service-integrations.md#ai-운영-정책-안내) · [V21 적용](../db/migrations/README.md#ai-정책-문구-v21)
+- 프론트 약관·AI 테스트 21건, 린트, DB 정적 검사 8건, 격리 MySQL 40건이 통과했습니다. V20→V21 이관 전후 약관 식별자·시행일·기존 동의 기록과 새 DB의 약관 본문을 대조했고, 격리 환경의 약관 API에서 정정 문구를 확인했습니다. [MySQL 검사](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+## [2026-12-12] record | AI 대화 생성 DTO와 목록 API 계약
+
+- `AiConversationResponse.Created`로 생성 응답을 타입화하고, 생성 `201`과 문자열 `id`, 목록의 `entryPoint`와 `title`·`topic`의 `null`을 OpenAPI와 프론트 계약에 반영했습니다. 홈의 최근 대화와 AI 화면 목록은 조회 함수와 응답 타입을 공유합니다. [AI 대화 계약](topics/service-integrations.md#ai-대화-응답-dto)
+- H2 AI·고지서 49건, 프론트 Node 355건과 빌드·린트가 통과했습니다. OpenAPI 내부 참조 519개와 AI 경로의 스키마를 검사했고, 작업 범위의 Second Brain 문서 누락 후보는 0개였습니다. [구현·검증 현황](topics/project-status.md#개선-우선순위-검토)
+
+## [2026-12-12] record | 회원 탈퇴 파일 삭제 자동 재시도
+
+- 회원 탈퇴와 같은 트랜잭션에서 공용 업로드의 파일 키를 V22 대기열에 등록합니다. 커밋 직후 첫 삭제를 시도하고, 실패 시 5분 뒤부터 예약 작업이 재시도합니다. 같은 키를 쓰는 활성 업로드는 보존합니다. [구현과 운영 기준](topics/application.md#회원-탈퇴-파일-삭제와-재시도) · [V22 적용 순서](../db/migrations/README.md#탈퇴-파일-삭제-대기열-v22)
+- 백엔드 H2 534건과 격리 MySQL 41건이 통과했습니다. H2의 외부 공급자 검증 2건은 건너뛰었습니다. 탈퇴 롤백 시 파일과 계정 보존, 저장소 오류 뒤 새 작업 실행기의 재시도, 다른 계정 사진 보존, 반복 실행, V22 적용을 검증했습니다. DB 정적 검사 8건과 OpenAPI 파싱도 통과했습니다. [탈퇴 테스트](../backend/src/test/java/com/zip/backend/WithdrawalTests.java) · [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+- 팀 환경에서는 영구 업로드 볼륨으로 재시작하면서 삭제 복구를 확인합니다. V22 적용 이전에 이미 사라진 업로드 메타데이터는 별도의 저장소 대조가 필요합니다. [스테이징 확인](topics/staging-rehearsal.md#3-배포-확인과-복원-대조용-데이터-준비)
+
+## [2026-12-12] record | 일정 등록·수정 요청 DTO 분리
+
+- 로컬 `backend`의 `155b542` 작업 트리에서 등록의 필수 날짜·제목과 수정의 선택 필드를 각각 요청 DTO, OpenAPI, 프론트 요청 타입으로 정의했습니다. 수정에서 생략·`null`이면 기존 값을 쓰고, 빈 문자열로 시간·분류를 지우며, 기존 클라이언트가 `source`를 보내도 출처를 보존합니다. [일정 요청 계약](topics/calendar-notifications.md#일정-등록수정-요청-dto)
+- 일정·음력 날짜·알림 테스트 32건과 프론트 Node 355건, 빌드·린트, OpenAPI 내부 참조 523개 검사가 통과했습니다. `HEAD`와 로컬 `origin/dev` 기준으로 일정 변경 파일과 현재 위키 변경을 대조한 Second Brain 검사에서 누락 후보는 0개였습니다. [검증 범위](topics/project-status.md#개선-우선순위-검토)
+
+## [2026-12-12] record | 일정 RENT 등록 요청 카운터 적용
+
+- `POST /api/events`의 `RENT` 허용을 유지하고 `zip_calendar_event_create_rent_requests_total`을 추가했습니다. 관리 포트의 HTTP 통합 테스트에서 초기 `0.0`, 등록 성공과 검증 실패의 증가, 집계 제외 요청, 라벨 없는 출력과 접근 제한을 확인했습니다. 관리 HTTP 4건, 일정 18건, 월세 알림 5건이 통과했습니다. 운영 배포와 수집 연결은 확인 범위에 포함되지 않았습니다. [집계 범위](topics/calendar-notifications.md#일정-rent-등록-요청-집계) · [운영 조회 절차](../backend/README.md#일정-rent-등록-요청-수-확인)
+
+## [2026-12-12] record | V21·V22의 dev 통합 후보 점검
+
+- [PR #212](https://github.com/teammzip/project-ZIP/pull/212) 병합본 `86cc1f9`에 완료 작업을 통합했습니다. 도배 방지의 문서와 API 계약을 보존했으며 서버 실행 전 마이그레이션 안내는 V22가 기준입니다. 관련 H2 90건, 격리 MySQL 41건, DB 정적 검사 8건, 프론트 Node 355건과 린트·빌드, 임시 브라우저 6건이 통과했습니다. [구현·검증 현황](topics/project-status.md#검증된-부분)
+- V23을 포함한 후보에서 `GET /api/events`가 인증·일정 조회 외에 생일 설정을 추가로 조회하여 SQL 상한 검사가 실패했습니다. V23과 연결된 생일·기념일 화면 변경을 보류했습니다. 팀 VM의 공개 HTTPS·외부 인증·별도 복원, 후속 DTO·조회 최적화는 별도 작업입니다. [조회 상한 검사](../backend/src/test/java/com/zip/backend/QueryBudgetTests.java#L86) · [스테이징 리허설](topics/staging-rehearsal.md)

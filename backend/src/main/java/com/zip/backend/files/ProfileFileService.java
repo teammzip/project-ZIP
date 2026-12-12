@@ -6,7 +6,10 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,8 +24,9 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class ProfileFileService {
     private static final long MAX_BYTES = 2 * 1024 * 1024;
+    static final String CONTENT_PREFIX = "/api/files/content/";
     /** 저장 파일 이름 (UUID.jpg|png). 사진을 보여 줄 때마다 쓰여서 한 번만 컴파일 */
-    private static final java.util.regex.Pattern CONTENT_KEY = java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)");
+    static final java.util.regex.Pattern CONTENT_KEY = java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)");
     private final Path root;
     private final JdbcTemplate jdbc;
     private final AuthRepository auth;
@@ -134,7 +138,7 @@ public class ProfileFileService {
                 }
             });
             Files.write(target, bytes.toByteArray(), java.nio.file.StandardOpenOption.CREATE_NEW);
-            String url = "/api/files/content/" + key;
+            String url = CONTENT_PREFIX + key;
             String name = file.getOriginalFilename();
             name = name == null ? "profile." + format : name.replace('\\', '/');
             name = name.substring(name.lastIndexOf('/') + 1);
@@ -155,7 +159,7 @@ public class ProfileFileService {
 
     /**
      * Removes stored picture files (given as /api/files/content/<key> urls) once the surrounding transaction has
-     * committed, so a rolled-back withdrawal never loses files. A failure is logged and does not undo the withdrawal.
+     * committed, so a rollback never loses files. Used for individual attachment removal and abandoned uploads.
      */
     public void deleteAfterCommit(java.util.List<String> urls) {
         if (urls.isEmpty()) return;
@@ -165,7 +169,7 @@ public class ProfileFileService {
                 Path target = root.resolve(key).normalize();
                 if (!target.startsWith(root)) continue; // never touch anything outside the upload folder
                 try { Files.deleteIfExists(target); }
-                catch (IOException error) { org.slf4j.LoggerFactory.getLogger(ProfileFileService.class).error("Failed to delete file of a withdrawn user {}", target, error); }
+                catch (IOException error) { org.slf4j.LoggerFactory.getLogger(ProfileFileService.class).error("Failed to delete upload {}", target, error); }
             }
         };
         if (!TransactionSynchronizationManager.isSynchronizationActive()) { cleanup.run(); return; }
@@ -174,11 +178,29 @@ public class ProfileFileService {
         });
     }
 
+    void deleteStoredUpload(String key) throws IOException {
+        if (!CONTENT_KEY.matcher(key).matches()) throw new IOException("Invalid upload key");
+        // A missing storage directory can mean the volume is unavailable. Keep the job in that case.
+        if (!Files.readAttributes(root, BasicFileAttributes.class).isDirectory()) {
+            throw new IOException("Upload storage is not a directory");
+        }
+        Path target = root.resolve(key);
+        try {
+            if (!Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isRegularFile()) {
+                throw new IOException("Upload path is not a regular file");
+            }
+            Files.delete(target);
+        } catch (NoSuchFileException absent) {
+            // Recheck storage before acknowledging a missing file, including after an interrupted prior attempt.
+            if (!Files.isDirectory(root)) throw absent;
+        }
+    }
+
     public Content content(String key, Long viewerId) {
         if (!CONTENT_KEY.matcher(key).matches()) {
             throw new ApiException(404, "사진이 없어요.");
         }
-        String url = "/api/files/content/" + key;
+        String url = CONTENT_PREFIX + key;
         var types = jdbc.query("""
             SELECT f.mime_type FROM uploaded_files f WHERE f.storage_url = ? AND f.deleted_at IS NULL
             AND (f.user_id = ? OR EXISTS (SELECT 1 FROM user_profiles p WHERE p.avatar_file_id = f.id AND p.user_id = f.user_id)

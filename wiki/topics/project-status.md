@@ -1,6 +1,7 @@
 # 구현·검증 현황
 
-2026-12-11 [기념일을 직접 입력으로 통합](calendar-notifications.md#기념일-입력-통합)하고 일반 일정 / 생일 / 기타 기념일로 구분했습니다. V20은 기존 음력 기념일의 분류와 역법을 보존하며 사용자가 편집에서 생일을 선택할 수 있습니다. 초안 적용 이력과 수정한 V20의 검증 범위는 [DB 적용 기록](database.md#생일-기념일-구분-v20)을 확인합니다.
+
+2026-12-11 [기념일을 직접 입력으로 통합](calendar-notifications.md#기념일-입력-통합)했습니다. V20은 기존 음력 기념일의 분류와 역법을 보존합니다. 초안 적용 이력과 수정한 V20의 검증 범위는 [DB 적용 기록](database.md#생일-기념일-구분-v20)을 확인합니다.
 
 2026-12-10 [생년월일·생일 기념일의 음력·양력과 윤달](calendar-notifications.md#기념일-음력양력-지원-점검)을 반영했습니다. 나이·달력·홈 D-day·서버 알림이 같은 변환 자료를 사용하고 없는 음력 날짜의 말일/양력 대체를 지원합니다. H2 71건, Node 353건, 스키마 대조 8건, 격리 MySQL 1건, 생일 WebKit PC·모바일 2건이 통과했습니다. 이후 사용자 요청으로 로컬 `zip_test`를 전체 백업하고 V19를 적용했습니다. 성공 이력·7개 컬럼·4개 제약·기존 데이터 보존과 전체 구조 감사 M01~M07 통과를 확인했습니다. [로컬 적용 기록](database.md#생년월일기념일-역법-마이그레이션). 운영 DB 적용과 서버 재시작·실제 브라우저 연결 검증은 별도입니다.
 
@@ -81,6 +82,14 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 ### 개선 우선순위 검토
 
+2026-12-12 로컬 `backend` 작업 트리에서 [AI 대화 생성 DTO와 목록 계약](service-integrations.md#ai-대화-응답-dto)을 적용했습니다. H2 AI·고지서 통합 테스트 49건과 프론트 Node 355건, 빌드·린트, OpenAPI 내부 참조 519개 검사가 통과했습니다.
+
+같은 날 [일정 등록·수정 요청 DTO](calendar-notifications.md#일정-등록수정-요청-dto)를 분리했습니다. 일정·음력 날짜·알림 테스트 32건, 프론트 Node 355건과 빌드·린트, OpenAPI 내부 참조 523개 검사가 통과했습니다. Second Brain은 로컬 `HEAD`와 `origin/dev` 각각에서 일정 변경 파일과 현재 작업 트리의 위키 변경을 대조했습니다.
+
+2026-12-11 [관리자 검색·필터와 빈 페이지 복귀](community-operations.md#관리자-게시글-목록상세-응답-dto)를 확인했습니다.
+
+2026-12-10 로컬 `backend`(`2366257`) 작업 트리에서 [남은 DTO](application.md#후속-dto-후보)를 확인했습니다. 첫 페이지만 검색하던 관리자 화면은 [게시글 목록·상세 DTO 분리](community-operations.md#관리자-게시글-목록상세-응답-dto)와 함께 서버 페이지·검색에 연결했습니다. 내 정보의 리뷰 선조회는 [개수·편집 단건 조회](map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)로 분리했습니다. 운영 응답 시간과 규모별 효과는 미측정입니다.
+
 2026-12-09 로컬 `backend`(`ac8bd97`) 작업 트리에서 [AI 고지서 등록·취소 요청 DTO](service-integrations.md#ai-고지서-등록취소-요청-dto)와 [사진 고지서 저장 월만 갱신](fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)을 적용했습니다. 캐시 변경은 관련 프론트 테스트 58건에서 확인했습니다. 운영 응답 시간은 미측정입니다. [일정 전송·지도 목록 잠금](application.md#2026-12-09-후속-조회캐시-후보)은 12월 9~10일에 적용했습니다.
 
 2026-12-08 [인기 검색어 DTO](community-operations.md#인기-검색어-요청응답-dto), [저장된 AI 카드 응답 DTO](service-integrations.md#저장된-ai-메시지의-카드-응답-dto), [공지 목록 조회의 본문 컬럼 제외](community-operations.md#공지-응답-dto), [내 집 정보의 대출 설정 조회 재사용](home-info.md#대출-설정-조회와-정산), [검색어 후보의 공개 글 존재 확인](community-operations.md#인기-검색어-후보의-공개-글-확인), [AI 대화 메시지 나눠 읽기](service-integrations.md#대화-메시지-나눠-읽기)는 PR #209 이후의 로컬 변경입니다. 2026-12-09 로컬에서 [메모 목록을 회원별 버전으로 판정](ledger-memos.md#메모-목록의-조건부-조회)하도록 바꿨습니다. 운영 응답 시간은 미측정입니다. [후속 DTO](application.md#후속-dto-후보) · [별도 최적화 후보](application.md#dto와-별도로-검토할-최적화)
@@ -112,8 +121,11 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 - `zip_scheduled_job_duration_seconds_count`의 `result="failure"`는 실패한 실행 수이고, `_sum`은 같은 구분의 누적 실행 초입니다. `zip_scheduled_job_last_success_timestamp_seconds`에는 마지막 완전 성공의 Unix 시각이 들어갑니다. 처리할 대상이 없는 정상 실행도 성공입니다. 후보 조회 오류, 잘못된 저장 시간대, 일부 회원 처리 실패는 실패로 기록하고 이전 성공 시각을 보존합니다. 지표에는 `task`와 `result`만 붙입니다. [지표 구현](../../backend/src/main/java/com/zip/backend/maintenance/ScheduledJobMetrics.java) · [예약 작업 테스트](../../backend/src/test/java/com/zip/backend/notification/ScheduledMonitoringTests.java)
 - 작업명은 `rent_reminder`와 `contract_expense`(각 1분), `data_cleanup`(6시간)입니다. 꺼진 작업의 지표는 등록되지 않습니다. 재시작하면 카운터가 초기화되고 마지막 성공 시각은 첫 성공 전까지 `0`이므로, 경보 기준에 시작 대기 시간과 지표 수집 자체의 실패를 반영합니다. [월세 알림](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java) · [계약 자동 등록](../../backend/src/main/java/com/zip/backend/bills/ContractExpenseScheduler.java) · [데이터 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)
 - 팀 스테이징 실제 배포·복원 리허설에서 내부 수집 경로를 연결하고 DB 장애와 복구 시 경보 발생·해제를 확인합니다. [관리 HTTP 통합 테스트](../../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java) · [Jira 출시 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10001)
+- 2026-12-12 일정 등록의 `RENT` 요청 카운터가 비공개 관리 포트에서 노출되는 것을 로컬 HTTP 통합 테스트로 확인했습니다. 운영에서는 새 버전 배포와 수집 연결 후 확인합니다. [집계 범위](calendar-notifications.md#일정-rent-등록-요청-집계) · [운영 조회 절차](../../backend/README.md#일정-rent-등록-요청-수-확인)
 
 ## 검증된 부분
+
+2026-12-12 [PR #212](https://github.com/teammzip/project-ZIP/pull/212)가 병합된 `86cc1f9`에 V21·V22와 화면·API 변경을 합친 임시 체크아웃에서 재확인했습니다. 관련 H2 90건, 격리 MySQL 41건, DB 정적 검사 8건, 프론트 Node 355건과 린트·빌드, 임시 브라우저 6건이 통과했습니다. [통합 확인 기록](../log.md#2026-12-12-record--v21v22의-dev-통합-후보-점검)
 
 2026-12-10 [지도 저장 리스트 조회의 회원 잠금](map-place-ids.md#저장-리스트-조회의-회원-잠금) 변경 후 일반 조회와 최초 보정의 동시성, 회원별 리스트 소유권, 리스트 삭제 시 즐겨찾기 보존 범위를 확인했습니다.
 
@@ -300,6 +312,19 @@ PR #186은 관리비 행의 설정을 열어야 편집 버튼이 보이는지, �
 - **기능**은 계정·인증, 주거·계약 비용, 가계부·메모, 일정·배출표·앱 알림, 커뮤니티, 지도·동네, AI·문서 인식, 고객센터·관리자 등 여덟 영역에 서버 연결이 있습니다. 실제 배포와 같은 환경에서는 두 계정 간 격리, 모바일 저장·재접속, 월 경계와 재기동 전후의 금액·알림, 운영 키를 쓰는 외부 연동이 남았습니다. 휴대폰 푸시는 보류 상태이고 배출일 알림은 범위에서 제거했습니다. [구현 범위](#구현된-부분) · [환경별 미검증 항목](#검증해야-될-부분) · [알림 변경](calendar-notifications.md#알림-생성과-읽음-상태)
 - **비기능**은 인증·권한, 회원별 데이터 분리, Flyway, PR 자동 검사에 코드나 테스트 근거가 있습니다. 브라우저 검사는 복구 흐름에 테스트용 HTTP 응답을 사용하고, 가계부와 고정 지출에는 실제 Spring과 격리 MySQL을 사용합니다. 운영 HTTPS·재배포, DB와 업로드 복원, 예약 작업 실패 감지, 동시 사용량을 반영한 성능, 실제 처리방침과 외부 서비스 정책 준수에는 운영 증거가 필요합니다. Nominatim 요청 경로는 설문 검색·날씨 외에도 동네 위치 확인과 국내로 판별되지 않은 주소의 정산 시간대 조회에 있습니다. 배포 전 모든 호출 경로에서 앱 전체 한도를 지키는지와 집 주소·정확한 좌표의 전송을 줄일 수 있는지 확인합니다. [배포 설정](../../backend/README.md#운영-배포-설정) · [브라우저 테스트](#실제-서버-브라우저-검사) · [외부 API 운영 조건](service-integrations.md#외부-api의-운영-조건) · [동네 위치 확인](../../frontend/src/features/life/locateRegion.ts) · [정산 시간대 조회](../../frontend/src/features/life/billingTimeZoneApi.ts)
 - **출시 기준 제안**은 운영과 같은 환경에서 출시 범위에 포함된 기능의 필수 시나리오를 모두 통과하고, 다른 회원 데이터 노출·유실·금액 오류·중복 저장이 0건인 것입니다. DB와 업로드를 실제로 복원하고 운영 담당자가 장애를 감지해 복구할 수 있어야 합니다. 초기 목표로 핵심 API 월 가용성 99.5% 이상, 예상 피크의 2배에서 목록 조회 p95 500ms 이내·저장 p95 1초 이내, 허용 데이터 손실 시간(RPO) 24시간 이내·복구 시간(RTO) 4시간 이내를 제안합니다. AI·OCR 응답 시간은 공급자 연동으로 따로 측정합니다. [기존 개선 우선순위](#개선-우선순위-검토)
+
+### 구현 기준 계약 정리
+
+2026-12-11 로컬 `backend`의 `baf08c5`와 이후 작업 트리에서 [화면 API 계약](../../frontend/API.md), [OpenAPI](../../backend/openapi.yaml), [백엔드 구현 안내](../../backend/IMPLEMENTATION.md#커뮤니티)를 대조했습니다. 사진 장수·용량과 회원별 업로드 기본 한도, 사진 조회 권한, 서버 모드의 관리자 제재·신고와 동네 인증, AI 사진·대화 동작을 현재 코드에 맞췄습니다. [공용 사진 서비스](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java) · [회원 제재 API](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [AI 사진 대화](service-integrations.md#ai-사진-대화)
+
+- **판정 기준**은 형식·용량·소유권이 유효한 20장 저장, 21장 또는 합계 초과 시 `400`, 사진 한 장 크기 초과 시 `413`, 일반 회원의 관리자 API 요청 시 `403`입니다. 새 대화 뒤 이전 기록을 다시 열 수 있고, 한 건을 지우면 삭제한 대화의 재조회는 `404`입니다. [첨부 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [관리자 계약](../../frontend/API.md#11-관리자--이용-정지-) · [AI 대화 계약](../../frontend/API.md#8-ai-)
+- **검증**에서 OpenAPI의 중복 키 검사, 124개 경로의 파싱과 내부 참조 509개 확인, 사진·동네·AI 대화·약관 관련 기존 프론트 테스트 28건이 통과했습니다. 위 경계 조건을 포함한 실제 서버 전수 테스트는 출시 후보 검증 범위입니다.
+
+| 팀에서 결정할 요구사항 | 결정 및 검증에 필요한 내용 |
+| --- | --- |
+| AI 사진 처리 안내와 대화 삭제 | 현행 동작에 맞춘 문구를 작성했습니다. 약관 버전 발행·공지·재동의, 배포에 쓰는 Gemini의 보관 조건, 전송 전 안내 위치는 팀 확정이 필요합니다. [AI 운영 정책 안내](service-integrations.md#ai-운영-정책-안내) |
+| 탈퇴 후 삭제와 예외 보관 | 자동 재시도를 구현했습니다. 파일 삭제 완료 시한, 장기 실패 대응 담당자, 백업 보존 기간과 복원 시 삭제 요구 반영 기준은 팀에서 정합니다. [탈퇴 파일 정리](application.md#회원-탈퇴-파일-삭제와-재시도) |
+| V20의 기존 음력 기념일 이관 | 기존 음력 기념일의 분류와 날짜를 보존하고, 필요한 경우 소유자가 편집에서 생일을 선택합니다. 배포 전 초안 적용 이력을 확인합니다. [V20 이관](database.md#생일-기념일-구분-v20) |
 
 ### Jira KAN 요구사항 점검
 

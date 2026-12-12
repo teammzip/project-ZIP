@@ -1,5 +1,7 @@
 package com.zip.backend.calendar;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -21,10 +23,14 @@ import static com.zip.backend.common.Jwts.userId;
 public class CalendarController {
     private final CalendarService calendar;
     private final JsonMapper json;
+    private final Counter rentCreateRequests;
 
-    public CalendarController(CalendarService calendar, JsonMapper json) {
+    public CalendarController(CalendarService calendar, JsonMapper json, MeterRegistry metrics) {
         this.calendar = calendar;
         this.json = json;
+        this.rentCreateRequests = Counter.builder("zip.calendar.event.create.rent.requests")
+            .description("Authenticated calendar event creation requests with source RENT")
+            .register(metrics);
     }
 
     /** from · to 가 없으면 전부 */
@@ -49,12 +55,14 @@ public class CalendarController {
 
     @PostMapping("/api/events")
     @ResponseStatus(HttpStatus.CREATED)
-    public CalendarEventResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) CalendarService.EventInput input) {
-        return calendar.createEvent(userId(jwt), input);
+    public CalendarEventResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) CalendarEventRequest.Create input) {
+        long user = userId(jwt);
+        if (input != null && "RENT".equals(input.source())) rentCreateRequests.increment();
+        return calendar.createEvent(user, input);
     }
 
     @PatchMapping("/api/events/{id}")
-    public CalendarEventResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) CalendarService.EventInput input) {
+    public CalendarEventResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) CalendarEventRequest.Update input) {
         return calendar.updateEvent(userId(jwt), id, input);
     }
 

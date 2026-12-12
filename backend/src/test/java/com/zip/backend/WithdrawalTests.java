@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -28,6 +29,7 @@ class WithdrawalTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired AuthService auth;
+    @Autowired TransactionTemplate transactions;
     @Value("${zip.files.directory}") String uploadDirectory;
 
     private void seedEmailAccount(String role) {
@@ -98,16 +100,44 @@ class WithdrawalTests {
     @Test void uploadedPictureFilesAreDeletedFromDisk() throws Exception {
         seedEmailAccount("USER");
         String token = login();
-        var file = new MockMultipartFile("file", "profile.png", "image/png", png());
-        String body = mvc.perform(multipart("/api/files").file(file).header("Authorization", "Bearer " + token))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String url = com.jayway.jsonpath.JsonPath.read(body, "$.url");
-        Path stored = Path.of(uploadDirectory).toAbsolutePath().normalize().resolve(url.substring(url.lastIndexOf('/') + 1));
+        Path stored = uploadPicture(token);
         assertTrue(Files.isRegularFile(stored));
 
         mvc.perform(delete("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
         assertFalse(Files.exists(stored));
         assertEquals(0, count(jdbc, "uploaded_files"));
+        assertEquals(0, count(jdbc, "withdrawal_file_deletions"));
+    }
+
+    @Test void withdrawalRollbackKeepsAccountAndFileAndRemovesDeletionJob() throws Exception {
+        seedEmailAccount("USER");
+        String token = login();
+        long sessionId = jdbc.queryForObject("SELECT id FROM auth_sessions WHERE user_id = 1", Long.class);
+        Path stored = uploadPicture(token);
+        try {
+            transactions.executeWithoutResult(status -> {
+                auth.withdraw(1, sessionId);
+                assertEquals(1, count(jdbc, "withdrawal_file_deletions"));
+                assertEquals(0, count(jdbc, "users"));
+                assertTrue(Files.isRegularFile(stored));
+                status.setRollbackOnly();
+            });
+            assertEquals(0, count(jdbc, "withdrawal_file_deletions"));
+            assertEquals(0, count(jdbc, "withdrawal_logs"));
+            assertEquals(1, count(jdbc, "uploaded_files"));
+            assertTrue(Files.isRegularFile(stored));
+            mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        } finally {
+            Files.deleteIfExists(stored);
+        }
+    }
+
+    private Path uploadPicture(String token) throws Exception {
+        var file = new MockMultipartFile("file", "profile.png", "image/png", png());
+        String body = mvc.perform(multipart("/api/files").file(file).header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String url = com.jayway.jsonpath.JsonPath.read(body, "$.url");
+        return Path.of(uploadDirectory).resolve(url.substring(url.lastIndexOf('/') + 1));
     }
 
     @Test void socialAccountWithdrawsAndCanSignUpAgainAsNewUser() throws Exception {

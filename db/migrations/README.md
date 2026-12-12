@@ -195,3 +195,11 @@ node db/tests/run-isolated-mysql.cjs                                      # 격�
 [V20](../flyway/V20__birthday_anniversary_kind.sql)은 `events.is_birthday`를 기본값 `FALSE`로 추가합니다. V19에는 생일 구분이 없었으므로 기존 일정을 생일로 분류하는 데이터 갱신 없이 원본 음력·변환 양력·윤달·매년 반복·대체 방식을 보존합니다. 생일 지정은 사용자가 선택합니다. [통합 입력 화면과 저장 계약](../../wiki/topics/calendar-notifications.md#기념일-입력-통합)
 
 V19 이하 대상은 DB 백업과 접속 대상 확인 후 Flyway로 V20을 적용합니다. `flywayInfo`에서 V20 성공을 확인한 다음 새 서버를 시작합니다. 미공개 V20 초안을 적용한 DB는 체크섬과 `chk_event_birthday` 정의가 다릅니다. 그런 환경은 초안 적용 전 백업을 별도 DB에 복원해 정식 V20을 적용한 뒤 데이터를 대조합니다. 초안 적용 뒤 새로 저장한 일정이 있다면 복원 전에 별도 보존하고 분류를 확인합니다. 체크섬만 바꾸는 Flyway `repair`로는 제약이나 기존 분류가 보정되지 않습니다.
+
+## AI 정책 문구 V21
+
+[V21](../flyway/V21__ai_policy_wording.sql)은 운영 정책과 개인정보 처리방침의 AI 사진 전송 및 대화 삭제 문구를 갱신합니다. `2026-10-18` 버전의 문서 본문 중 해당 문장만 바꾸며 약관 ID·시행일·회원 동의 기록을 유지합니다. 서버 모드의 화면은 DB 문구를 우선 사용하므로 배포 대상에 V21을 적용한 뒤 `GET /api/terms`의 `POLICY`와 `PRIVACY` 본문을 확인합니다. [안내 동작과 팀 결정 사항](../../wiki/topics/service-integrations.md#ai-운영-정책-안내)
+
+## 탈퇴 파일 삭제 대기열 V22
+
+[V22](../flyway/V22__withdrawal_file_deletions.sql)는 `withdrawal_file_deletions`를 추가합니다. 대상 DB 백업과 접속 대상을 확인하고 `flywayMigrate`를 실행합니다. `flywayInfo`에서 V22 성공을 확인한 뒤 기존 업로드 볼륨을 연결해 새 백엔드를 시작합니다. 적용 시 대기열은 비어 있고, 이 버전의 백엔드로 처리한 탈퇴부터 작업이 등록됩니다. [저장 방식과 검증](../../wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)

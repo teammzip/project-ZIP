@@ -121,6 +121,9 @@
       "table": "uploaded_files"
     },
     {
+      "table": "withdrawal_file_deletions"
+    },
+    {
       "table": "user_profiles"
     },
     {
@@ -3679,6 +3682,36 @@
       "collation": ""
     },
     {
+      "table": "withdrawal_file_deletions",
+      "column": "storage_key",
+      "type": "varchar(40)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "ascii",
+      "collation": "ascii_bin"
+    },
+    {
+      "table": "withdrawal_file_deletions",
+      "column": "queued_at",
+      "type": "datetime(3)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "withdrawal_file_deletions",
+      "column": "next_attempt_at",
+      "type": "datetime(3)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
       "table": "user_profiles",
       "column": "user_id",
       "type": "bigint unsigned",
@@ -5444,6 +5477,11 @@
       "table": "uploaded_files",
       "name": "PRIMARY",
       "columns": "id"
+    },
+    {
+      "table": "withdrawal_file_deletions",
+      "name": "PRIMARY",
+      "columns": "storage_key"
     },
     {
       "table": "user_profiles",

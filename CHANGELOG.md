@@ -29,8 +29,15 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-12
+- Codex — 일정 등록의 `RENT` 허용을 유지하고 비공개 운영 지표에 개인정보 없이 요청 횟수를 집계합니다. [일정 RENT 집계](wiki/topics/calendar-notifications.md#일정-rent-등록-요청-집계)
+- Codex — 회원 탈퇴와 같은 트랜잭션에 업로드 파일 삭제를 등록하고, 저장소 오류나 서버 재시작 뒤 예약 작업에서 이어서 삭제합니다. 탈퇴 H2 8건과 격리 MySQL 41건 통과. [재시도 동작](wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)
+- Codex — AI 대화 생성 응답 DTO를 적용하고 생성 `201`, 목록 필드, 선택 주제를 OpenAPI와 프론트 타입에 맞췄습니다. [AI 대화 계약](wiki/topics/service-integrations.md#ai-대화-응답-dto)
+- Codex — 일정 등록·수정 요청 DTO를 분리하고 등록 필수값과 수정의 생략·`null`·빈 문자열 동작을 OpenAPI와 프론트 타입에 반영했습니다. [일정 요청 계약](wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
+
 ### 2026-12-11
 - jgkim7848-lab — 커뮤니티 글 · 댓글 도배 방지: 회원별로 글 30초 · 10분 5개 · 하루 30개(가입 24시간까지 10개), 댓글 5초 · 1분 10개 · 하루 200개. 지운 글도 세고 관리자는 제외, 넘으면 429. [쓰기 횟수 제한](wiki/topics/community-operations.md#글댓글-쓰기-횟수-제한)
+- Codex — 사진 업로드·게시글 첨부, 관리자 제재·신고, 동네 인증과 AI 대화의 API 문서를 현재 구현과 대조했습니다. OpenAPI 내부 참조 509개와 관련 프론트 28건 통과. [계약 정리와 팀 결정 사항](wiki/topics/project-status.md#구현-기준-계약-정리)
 - Codex — 생일 구분을 저장·조회하고 신규 음력 날짜 선택을 생일에만 제공하며, 기존 음력 기념일의 이름과 반복을 수정할 수 있게 했습니다. [생일 저장 계약](wiki/topics/calendar-notifications.md#기념일-입력-통합)
 
 ### 2026-12-10
@@ -259,7 +266,11 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-12
+- Codex — `V22__withdrawal_file_deletions.sql`로 탈퇴 파일 키와 재시도 시각을 저장하는 대기열을 추가했습니다. [V22 적용 순서](db/migrations/README.md#탈퇴-파일-삭제-대기열-v22)
+
 ### 2026-12-11
+- Codex — `V21__ai_policy_wording.sql`을 추가해 Gemini 사진 전송 목적과 대화 삭제 방법을 DB 제공 문구와 화면 기본 문구에 반영했습니다. [AI 운영 정책 안내](wiki/topics/service-integrations.md#ai-운영-정책-안내)
 - Codex — `V20__birthday_anniversary_kind.sql`로 생일 구분을 추가하며 기존 음력 기념일의 분류·원본 날짜·윤달·반복 설정을 보존합니다. V19→V20을 포함한 격리 MySQL 39건 통과. [V20](wiki/topics/database.md#생일-기념일-구분-v20)
 
 ### 2026-12-10
@@ -384,6 +395,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-11
+- Codex — 관리자 게시글의 서버 페이지에 빈 페이지 복귀와 조건 초기화를 추가했습니다. [게시글 관리](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
 - Codex — 일반 일정·생일·기타 기념일을 직접 입력에 통합하고, 기존 음력 기념일을 편집할 때 저장된 음력 날짜를 표시합니다. [통합 입력](wiki/topics/calendar-notifications.md#기념일-입력-통합)
 - Codex — 설문 수입 문서 브라우저 테스트가 완료 후 홈의 수입 내역 링크를 거쳐 등록 월을 확인하도록 바꿨습니다. [업로드 전 검사](wiki/log.md#2026-12-11-record--v19와-완료한-변경-업로드-전-검사)
 
