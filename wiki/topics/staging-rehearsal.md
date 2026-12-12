@@ -107,6 +107,8 @@ GitHub `dev`의 `81c5bd1`은 PR #209를 병합했고, 해당 커밋의 Tests가 
 
 지표 수집 연결이 끊겼을 때의 경보도 별도로 확인합니다. [Prometheus 경보 규칙](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/)
 
+2026-12-12 [수집기·경보 규칙 초안](../../deploy/monitoring/README.md)을 추가했습니다. 로컬 MySQL 8.0에서 DB 중지 후 약 1분 만에 준비 상태 경보가 발생해 Alertmanager에 전달되고 복구 후 준비 상태가 정상으로 돌아오는 것을 확인했습니다. 실제 채널 전달과 해제 알림, 수집 단절 경보는 스테이징에서 확인합니다.
+
 ## 7. 결과 기록과 완료 판정
 
 - [ ] 실제 HTTPS 배포와 SMTP·소셜 로그인 검증을 마쳤습니다.

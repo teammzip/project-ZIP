@@ -1,0 +1,12 @@
+modules:
+  # 200 만 성공으로 봐요. 준비 상태가 503 이면 probe_success 가 0 이에요.
+  http_2xx_auth:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4
+      basic_auth:
+        username: zip-monitor
+        password_file: /run/secrets/zip_monitor_password

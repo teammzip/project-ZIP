@@ -1995,3 +1995,8 @@
 
 - 로컬 `backend` 작업 트리에서 `PATCH /api/events/{id}`가 저장된 분류 번호(`EventRow.categoryId`)를 그대로 쓰도록 바꿨습니다. 분류 이름을 다시 찾는 조회는 `category`를 보낸 때만 실행합니다. 응답 계약과 외래 키 동작은 바뀌지 않았습니다. [일정 등록·수정 요청 계약](topics/calendar-notifications.md#일정-등록수정-요청-dto) · [후속 후보 상태](topics/application.md#메모-요청-분리-후-재확인한-최적화-후보)
 - 변경 전 `QueryBudgetTests`의 새 테스트가 분류 이름 조회 1회를 보고 실패함을 확인한 뒤, 적용 후 0회로 통과했습니다. 일정 H2 통합 테스트 18건과 SQL 예산 테스트 4건이 통과했습니다. 분류 삭제와 동시 수정은 실제 경쟁 상황을 재현하지 않았습니다.
+
+## [2026-12-12] record | 지표 수집기·경보 규칙 초안 추가
+
+- 요청에 따라 [deploy/monitoring/](../deploy/monitoring/README.md)에 Prometheus·Blackbox exporter·Alertmanager 설정과 경보 규칙 11개, [Compose 덧붙임](../deploy/docker-compose.monitoring.yml)을 추가했습니다. 근거는 [백엔드 운영 감시](../backend/README.md#백엔드-운영-감시)의 관리 포트·수집기 계정·지표 이름과 [스테이징 6단계](topics/staging-rehearsal.md#6-db-장애와-복구-경보-확인)입니다.
+- 로컬 Docker에서 규칙·설정 검사, 실제 수집, DB 중지 시 준비 상태 경보 발생과 복구를 확인했습니다. 웹훅의 실제 채널 전달, 수집 단절·하트비트 경보는 확인하지 않았습니다. [staging-rehearsal](topics/staging-rehearsal.md)

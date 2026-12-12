@@ -1,0 +1,55 @@
+# 지표 수집기와 경보 규칙 초안
+
+Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)에 덧붙여 [스테이징 리허설 6단계](../../wiki/topics/staging-rehearsal.md#6-db-장애와-복구-경보-확인)(DB 장애·복구 경보)를 확인하는 구성이에요. 백엔드의 관리 포트와 지표는 [백엔드 운영 감시](../../backend/README.md#백엔드-운영-감시)를 따라요.
+
+| 파일 | 역할 |
+|---|---|
+| [prometheus.yml](prometheus.yml) | 백엔드 지표(`/actuator/prometheus`)와 생존·준비 상태 프로브를 15초마다 수집 |
+| [blackbox.yml](blackbox.yml) | 관리 포트의 `liveness`·`readiness`를 수집기 계정으로 호출(200만 성공) |
+| [alerts.yml](alerts.yml) | 경보 규칙 11개 |
+| [alertmanager.yml](alertmanager.yml) | Slack 호환 웹훅으로 발생·해제 알림(Discord는 주소 끝에 `/slack`) |
+| [../docker-compose.monitoring.yml](../docker-compose.monitoring.yml) | 위 3개 서비스를 켜고 백엔드의 관리 포트를 Compose 내부 네트워크에서만 열어요 |
+
+## 준비
+
+1. 수집기 비밀번호를 만들고 파일과 해시를 준비해요. 비밀 파일은 `deploy/monitoring/secrets/`에 두며 Git에 올라가지 않아요.
+   ```bash
+   mkdir -p deploy/monitoring/secrets
+   PW=$(openssl rand -base64 24 | tr -d '\n')
+   printf '%s' "$PW" > deploy/monitoring/secrets/zip-monitor-password      # 줄바꿈 없이
+   printf '%s' 'https://hooks.slack.com/services/...' > deploy/monitoring/secrets/alert-webhook-url
+   docker run --rm httpd:2.4-alpine htpasswd -nbBC 12 zip-monitor "$PW" | cut -d: -f2   # BCrypt 해시
+   ```
+2. `deploy/.env`에 `ZIP_MANAGEMENT_PASSWORD_HASH='위 해시'`를 **작은따옴표로** 넣어요(해시의 `$`가 Compose 변수로 해석되지 않게).
+3. 비밀 파일은 컨테이너(`nobody`)가 읽을 수 있어야 해요(`chmod 644`).
+4. 실행: `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.monitoring.yml --env-file deploy/.env up -d`
+5. 접속은 SSH 터널로 해요. Prometheus `127.0.0.1:9090`, Alertmanager `127.0.0.1:9093`은 서버 안에서만 열려요. 공개 Nginx에는 `/actuator`를 추가하지 않아요.
+
+## 경보 규칙
+
+| 규칙 | 조건 | 심각도 |
+|---|---|---|
+| `ZipReadinessFailing` | 준비 상태가 200이 아님(MySQL 연결 실패 포함) 1분 | critical |
+| `ZipLivenessFailing` | 생존 상태 실패 1분 | critical |
+| `ZipMetricsScrapeFailing` · `ZipMetricsMissing` | 지표 수집 실패 2분 · 수집 대상 없음 5분 | critical |
+| `ZipScheduledJobFailed` | 최근 5분 안에 예약 작업 실패 | warning |
+| `ZipFrequentJobStale` | 1분 주기 작업(`rent_reminder`·`contract_expense`·`withdrawal_file_deletion`)의 마지막 성공이 10분 초과 | warning |
+| `ZipCleanupJobStale` | `data_cleanup`의 마지막 성공이 13시간 초과 | warning |
+| `ZipHttp5xxRateHigh` · `ZipDbPoolWaiting` · `ZipHeapHigh` | 5xx 5% 초과 · DB 연결 대기 · 힙 90% 초과(각 5~10분) | warning |
+| `Watchdog` | 항상 발생. 외부 하트비트(예: healthchecks.io)에 연결하면 Prometheus·Alertmanager 자체 장애를 알 수 있어요 | none |
+
+재시작하면 마지막 성공 시각이 0이라서 정체 판정 규칙은 가동 15분(정리 작업은 14시간) 뒤부터 적용돼요. 임계값은 리허설 결과를 보고 조정해요.
+
+## 리허설 6단계 확인 순서
+
+1. `docker compose ... stop db`로 DB를 끊고 시각을 기록해요. 약 1분 뒤 `ZipReadinessFailing`이 발생하고 채널로 알림이 와야 해요. 생존 상태는 계속 200이에요.
+2. `docker compose ... start db`로 복구해요. 준비 상태가 200으로 돌아오고 `[RESOLVED]` 알림이 와야 해요. 해제 시각을 기록해요.
+3. `docker compose ... stop prometheus` 대신 `backend`의 관리 포트 비밀번호를 틀리게 바꾸면 `ZipMetricsScrapeFailing`을 확인할 수 있어요. Prometheus가 죽는 경우는 `Watchdog` 하트비트로 감지해요.
+
+## 로컬에서 확인한 범위 (2026-12-12)
+
+- `promtool check rules`(11개)와 `amtool check-config`가 통과했어요.
+- 실제 백엔드·MySQL 8.0과 함께 띄워 대상 4개(지표, 생존, 준비, 자체)가 `up`이었고, 수집기 계정 인증과 `password_file`(줄바꿈 없는 파일)이 동작했어요.
+- DB를 끊자 약 1분 뒤 `ZipReadinessFailing`이 발생해 Alertmanager에 전달됐고, 예약 작업 실패(`ZipScheduledJobFailed`)와 DB 연결 대기 경보도 함께 발생했어요. 복구하면 준비 상태가 25초 안에 1로 돌아왔어요.
+- 웹훅은 존재하지 않는 주소로 시험해 **실제 채널 전달과 `[RESOLVED]` 알림은 확인하지 못했어요.** 스테이징에서 확인해요.
+- 확인하지 않은 것: 지표 수집 단절 경보의 실제 발생, 5xx 비율·힙 규칙(요청이 없어 데이터 없음), Watchdog 하트비트 연결.
