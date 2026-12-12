@@ -30,6 +30,9 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-12
+- Codex — 이메일 인증 확인·아이디 찾기·비밀번호 재설정 1단계·토큰 재발급 응답을 `Map`에서 record로 바꾸고, OpenAPI `VerificationToken`·`FindIdResult`·`ResetToken`·`AccessToken`과 프론트 응답 타입을 맞췄습니다. 비밀번호 재설정 1단계에 `404`를 명시했습니다. [인증 응답 계약](frontend/API.md#1-인증--내-정보-)
+- Codex — 일정 수정은 저장된 분류 번호를 그대로 쓰고, 분류 이름 조회는 `category`를 보낸 때만 합니다. 제목·완료만 바꾸는 수정에서 분류 조회 1회를 줄였습니다. [일정 수정 계약](wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
+- Codex — 모든 실패 응답을 `ApiErrorResponse`(`message`, 선택 `code`) record로 통일하고, 보안 필터의 401·403·정지 응답도 같은 모양으로 씁니다. OpenAPI `Error`와 프론트 `ApiErrorBody`를 맞췄습니다. [오류 응답 계약](frontend/API.md#0-공통-규칙)
 - Claude — 컨테이너 배포 초안 `deploy/`(백엔드·웹 Dockerfile, Nginx 템플릿, Compose, 백업 스크립트)를 추가했습니다. [배포 초안](deploy/README.md) · [스테이징 계획](wiki/topics/staging-rehearsal.md) (검증: 이미지 빌드, V1~V23 적용, 앱 시작, 자체 서명 HTTPS 응답. 실제 배포는 미검증)
 - Codex — 일정 목록과 내 생일 표시 설정을 한 SQL로 읽어 일반 인증 요청의 조회를 2회로 줄였습니다. [자동 생일과 조회 기준](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
 - Codex — 메모 등록·수정 요청 DTO를 분리하고 부분 수정과 초안 확정·휴지통 계약을 OpenAPI 및 프론트 타입에 반영했습니다. [메모 요청 계약](wiki/topics/ledger-memos.md#메모-등록수정-요청-dto)

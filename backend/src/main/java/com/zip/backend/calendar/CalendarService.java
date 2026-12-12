@@ -90,7 +90,7 @@ public class CalendarService {
         if (input == null) throw new ApiException(400, "일정 내용을 보내 주세요.");
         repository.ensureDefaults(userId);
         if (repository.countEvents(userId) >= EVENTS_MAX) throw new ApiException(400, "일정은 " + String.format("%,d", EVENTS_MAX) + "개까지 만들 수 있어요.");
-        var blank = new CalendarRepository.EventRow(0, null, null, null, null, false, "USER", false, false, "solar", null, false, "lastDay", false);
+        var blank = new CalendarRepository.EventRow(0, null, null, null, null, null, false, "USER", false, false, "solar", null, false, "lastDay", false);
         var values = values(userId, blank, input, input.source());
         long id = repository.insertEvent(userId, values, now());
         changes.publishEvent(new EventChanged(userId));
@@ -129,7 +129,8 @@ public class CalendarService {
             if (!in.time().isEmpty() && !TIME.matcher(in.time()).matches()) throw new ApiException(400, "시간은 HH:MM 이에요 (종일이면 빈 값).");
             time = in.time().isEmpty() ? null : LocalTime.parse(in.time());
         }
-        Long categoryId = e.category() == null ? null : repository.categoryByName(userId, e.category()).map(CalendarRepository.CategoryRow::id).orElse(null);
+        // 저장된 분류 번호를 그대로 쓴다 (수정 때 이름으로 다시 찾지 않음). 분류를 바꿀 때만 이름으로 찾는다
+        Long categoryId = e.categoryId();
         if (in.category() != null) {
             categoryId = in.category().isEmpty() ? null
                 : repository.categoryByName(userId, in.category()).orElseThrow(() -> new ApiException(400, "없는 카테고리예요: " + in.category())).id();

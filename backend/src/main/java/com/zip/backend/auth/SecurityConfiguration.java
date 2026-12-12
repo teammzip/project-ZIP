@@ -26,7 +26,9 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
+import com.zip.backend.common.ApiErrorResponse;
 import com.zip.backend.common.Jwts;
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 public class SecurityConfiguration {
@@ -62,7 +64,7 @@ public class SecurityConfiguration {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthRepository repository, Clock clock,
-        ObjectProvider<ClientRegistrationRepository> socialClients, OAuthLoginHandler oauthHandler) throws Exception {
+        ObjectProvider<ClientRegistrationRepository> socialClients, OAuthLoginHandler oauthHandler, ObjectMapper json) throws Exception {
         // Protected APIs use bearer auth. Refresh requires a same-origin custom header and a SameSite cookie.
         http.csrf(csrf -> csrf.disable())
             .formLogin(form -> form.disable()).httpBasic(basic -> basic.disable())
@@ -82,11 +84,11 @@ public class SecurityConfiguration {
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors
-                .authenticationEntryPoint((request, response, error) -> authenticationFailure(response, error))
-                .accessDeniedHandler((request, response, error) -> forbidden(response)))
+                .authenticationEntryPoint((request, response, error) -> authenticationFailure(response, error, json))
+                .accessDeniedHandler((request, response, error) -> forbidden(response, json)))
             .oauth2ResourceServer(resource -> resource
-                .authenticationEntryPoint((request, response, error) -> authenticationFailure(response, error))
-                .accessDeniedHandler((request, response, error) -> forbidden(response))
+                .authenticationEntryPoint((request, response, error) -> authenticationFailure(response, error, json))
+                .accessDeniedHandler((request, response, error) -> forbidden(response, json))
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
                     long userId = Jwts.userId(token);
                     long sessionId = Jwts.sessionId(token);
@@ -112,23 +114,25 @@ public class SecurityConfiguration {
     }
 
     private static void authenticationFailure(HttpServletResponse response,
-        org.springframework.security.core.AuthenticationException error) throws IOException {
+        org.springframework.security.core.AuthenticationException error, ObjectMapper json) throws IOException {
         if (error instanceof SuspendedAuthenticationException) {
-            response.setStatus(403);
-            response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"message\":\"이용이 정지된 계정이에요.\",\"code\":\"SUSPENDED\"}");
+            writeError(response, 403, ApiErrorResponse.of("이용이 정지된 계정이에요.", "SUSPENDED"), json);
             return;
         }
-        response.setStatus(401);
         response.setHeader("WWW-Authenticate", "Bearer");
-        response.setContentType("application/json;charset=UTF-8");
-        response.getWriter().write("{\"message\":\"로그인이 필요하거나 만료됐어요.\"}");
+        writeError(response, 401, ApiErrorResponse.of("로그인이 필요하거나 만료됐어요."), json);
     }
 
-    private static void forbidden(HttpServletResponse response) throws IOException {
-        response.setStatus(403);
+    private static void forbidden(HttpServletResponse response, ObjectMapper json) throws IOException {
+        writeError(response, 403, ApiErrorResponse.of("접근 권한이 없어요."), json);
+    }
+
+    /** 보안 필터가 직접 쓰는 실패 응답도 컨트롤러의 오류와 같은 {@link ApiErrorResponse} 모양 */
+    private static void writeError(HttpServletResponse response, int status, ApiErrorResponse body, ObjectMapper json)
+        throws IOException {
+        response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");
-        response.getWriter().write("{\"message\":\"접근 권한이 없어요.\"}");
+        response.getWriter().write(json.writeValueAsString(body));
     }
 
     static class SuspendedAuthenticationException extends org.springframework.security.oauth2.core.OAuth2AuthenticationException {

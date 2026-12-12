@@ -39,7 +39,7 @@
 | 날짜 | 날짜 `"2026-10-24"`, 시각 `"18:00"`, 연월 `"2026-10"`, 일시는 ISO `"2026-10-24T09:00:00+09:00"` |
 | 금액 | **원 단위 정수**. 단 하나, 설정의 월세(`rent`)만 화면과 같은 **만원 단위** (`user_settings.rent_amount`) |
 | ENUM 값 | 필드별 DTO를 따르세요. provider, incomeType, 설문의 kind/incomePeriod, regionLocation.source는 소문자 → DB 대문자로 변환해요. 나머지 명시된 TIP/GENERAL 등은 그대로예요 |
-| 실패 | `{ "message": "이미 가입된 이메일이에요." }` — 이 문장이 화면에 그대로 보여요 |
+| 실패 | 모든 실패(4xx·5xx)는 `{ "message": "이미 가입된 이메일이에요." }` 한 가지 모양이에요. `message`는 화면에 그대로 보여요. `code`는 화면이 분기할 때만 함께 와요(예: `SUSPENDED`, `AI_QUOTA`). `code`가 없으면 키 자체가 없어요(`null`이 아님). 프론트 타입은 `ApiErrorBody`(`frontend/src/lib/apiClient.ts`), 백엔드는 `ApiErrorResponse`, OpenAPI는 `Error`와 같아요. 보안 필터(401·403)가 보내는 응답도 같은 모양이에요 |
 | 401 | 토큰이 없거나 만료되면 **401**. 프론트가 자동으로 로그아웃시켜요 |
 | 403 | 권한이 없으면 **403** (일반 회원이 관리자 API, 정지된 회원이 글쓰기 등) |
 | 목록 | 아래 개별 표의 응답을 우선해요. 글·회원은 페이지 응답, 그 외 배열 응답은 현재 제안이에요. 알림 등 배열 목록에도 페이지 처리가 필요하면 프론트 연동 전에 계약을 조정해요 |
@@ -66,7 +66,7 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 | POST | `/api/auth/email/send` | `{ email, purpose }` | — |
 | POST | `/api/auth/email/verify` | `{ email, code, purpose }` | `{ verificationToken }` |
 | POST | `/api/auth/find-id` | `{ nickname, email, emailVerificationToken }` | `{ username }` |
-| POST | `/api/auth/password-reset/verify` | `{ username, email, emailVerificationToken }` | `{ resetToken }` |
+| POST | `/api/auth/password-reset/verify` | `{ username, email, emailVerificationToken }` | `{ resetToken }`. 아이디·이메일이 맞지 않으면 `404`(`ACCOUNT_NOT_FOUND`) |
 | POST | `/api/auth/password-reset` | `{ resetToken, newPassword }` | — |
 | GET | `/api/oauth2/authorization/{kakao\|google\|naver}` | (페이지 이동) | 끝나면 `/oauth/callback#token=...`으로 보내기 |
 

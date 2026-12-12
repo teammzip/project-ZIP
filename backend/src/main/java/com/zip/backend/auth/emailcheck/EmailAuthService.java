@@ -9,7 +9,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
@@ -116,7 +115,7 @@ public class EmailAuthService {
 
     /** Checks the code (every try counts, 5 at most) and returns the one-time verification token. */
     @Transactional(noRollbackFor = ApiException.class)
-    public Map<String, Object> verify(String rawEmail, String rawCode, String rawPurpose) {
+    public EmailCheckResponses.Verified verify(String rawEmail, String rawCode, String rawPurpose) {
         String email = normalize(rawEmail);
         String purpose = purpose(rawPurpose);
         String code = rawCode == null ? "" : rawCode.strip();
@@ -131,7 +130,7 @@ public class EmailAuthService {
         if (!same) throw new ApiException(400, "인증번호가 맞지 않아요.", "CODE_WRONG");
         String token = randomToken(random);
         if (!repository.markVerified(row.id(), sha256(token), now)) throw new ApiException(400, "인증번호를 다시 받아 주세요.", "CODE_EXPIRED");
-        return Map.of("verificationToken", token);
+        return new EmailCheckResponses.Verified(token);
     }
 
     /**

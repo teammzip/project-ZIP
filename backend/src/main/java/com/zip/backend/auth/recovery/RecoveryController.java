@@ -1,7 +1,6 @@
 package com.zip.backend.auth.recovery;
 
 import jakarta.validation.Valid;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,10 +17,10 @@ public class RecoveryController {
     public RecoveryController(RecoveryService recovery) { this.recovery = recovery; }
 
     @PostMapping("/find-id")
-    public Map<String, Object> findId(@Valid @RequestBody RecoveryRequests.FindId request) { return recovery.findId(request); }
+    public RecoveryResponses.FindId findId(@Valid @RequestBody RecoveryRequests.FindId request) { return recovery.findId(request); }
 
     @PostMapping("/password-reset/verify")
-    public Map<String, Object> verifyPasswordReset(@Valid @RequestBody RecoveryRequests.PasswordResetVerify request) {
+    public RecoveryResponses.PasswordResetToken verifyPasswordReset(@Valid @RequestBody RecoveryRequests.PasswordResetVerify request) {
         return recovery.verifyPasswordReset(request);
     }
 

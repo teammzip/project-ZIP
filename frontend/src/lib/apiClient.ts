@@ -7,6 +7,9 @@ const options = {
 export const apiClient = axios.create(options)
 export const publicAuthClient = axios.create({ ...options, withCredentials: true })
 
+/** 백엔드 실패 응답 본문 (backend ApiErrorResponse · openapi.yaml Error). code 는 화면이 분기할 때만 옴 */
+export type ApiErrorBody = { message: string; code?: string }
+
 type Session = { key: string | null; token: string | null }
 type AuthBinding = {
   getSession: () => Session
@@ -37,7 +40,7 @@ export function shouldRefreshAccessToken(token: string) {
 function refreshSession(binding: AuthBinding, key: string, token: string) {
   if (pending?.key === key) return pending.promise
   const promise = binding.refresh({ key, token }).catch((failure: unknown) => {
-    if (binding.getSession().key === key && isAxiosError<{ message?: string; code?: string }>(failure)) {
+    if (binding.getSession().key === key && isAxiosError<ApiErrorBody>(failure)) {
       if (failure.response?.status === 401) binding.onUnauthorized()
       if (failure.response?.status === 403 && failure.response.data?.code === 'SUSPENDED') {
         binding.onSuspended(failure.response.data.message ?? '이용이 정지된 계정이에요.')
@@ -78,7 +81,7 @@ apiClient.interceptors.request.use((config: AuthRequest) => {
 apiClient.interceptors.response.use(
   (res) => res,
   async (error: unknown) => {
-    if (!auth || !isAxiosError<{ message?: string; code?: string }>(error)) throw error
+    if (!auth || !isAxiosError<ApiErrorBody>(error)) throw error
     const binding = auth
     const request = error.config as AuthRequest | undefined
     const session = binding.getSession()
@@ -102,7 +105,7 @@ apiClient.interceptors.response.use(
 /* 에러를 화면에 보여줄 한 줄 문장으로 바꿈.
  * 백엔드는 실패 응답을 { "message": "..." } 형태로 주기로 맞추면 그 문장이 그대로 보입니다. */
 export function getErrorMessage(error: unknown, fallback = '잠시 후 다시 시도해 주세요.'): string {
-  if (isAxiosError<{ message?: string }>(error)) {
+  if (isAxiosError<Partial<ApiErrorBody>>(error)) {
     if (error.response?.data?.message) return error.response.data.message
     if (!error.response) return '서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.'
   }

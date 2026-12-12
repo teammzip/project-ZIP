@@ -39,6 +39,9 @@ public class AuthSessions {
 
     public record LoginResponse(String accessToken, UserResponse user) {}
 
+    /** 토큰 재발급 응답. 새 refresh 쿠키는 Set-Cookie 로만 보냄 */
+    public record AccessTokenResponse(String accessToken) {}
+
     public record Login(Issued session, UserResponse user) {
         public LoginResponse body() {
             return new LoginResponse(session.accessToken(), user);

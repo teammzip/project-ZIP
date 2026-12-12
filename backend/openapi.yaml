@@ -100,7 +100,7 @@ paths:
             Set-Cookie:
               description: 갱신된 HttpOnly 재발급 쿠키
               schema: { type: string }
-          content: { application/json: { schema: { type: object, required: [accessToken], properties: { accessToken: { type: string } } } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccessToken' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: 이용 정지된 계정, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/auth/me:
@@ -182,7 +182,7 @@ paths:
       responses:
         '200':
           description: 확인 완료
-          content: { application/json: { schema: { type: object, properties: { verificationToken: { type: string } } } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/VerificationToken' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
   /api/auth/find-id:
     post:
@@ -203,7 +203,7 @@ paths:
       responses:
         '200':
           description: 찾은 아이디
-          content: { application/json: { schema: { type: object, properties: { username: { type: string } } } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/FindIdResult' } } }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/auth/password-reset/verify:
     post:
@@ -224,7 +224,8 @@ paths:
       responses:
         '200':
           description: 확인 완료
-          content: { application/json: { schema: { type: object, properties: { resetToken: { type: string } } } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/ResetToken' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/auth/password-reset:
     post:
       tags: [인증 · 내 정보]
@@ -2511,12 +2512,39 @@ components:
       type: string
       pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'
       example: '2026-11'
+    AccessToken:
+      description: 토큰 재발급 응답. 새 refresh 쿠키는 Set-Cookie 헤더로만 옵니다.
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken: { type: string, description: 새 액세스 토큰 }
+    VerificationToken:
+      description: 인증번호 확인 응답. 한 번만 쓸 수 있고, 가입·아이디 찾기·비밀번호 재설정 요청에 그대로 보냅니다.
+      type: object
+      required: [verificationToken]
+      properties:
+        verificationToken: { type: string }
+    FindIdResult:
+      description: 아이디 찾기 결과
+      type: object
+      required: [username]
+      properties:
+        username: { type: string }
+    ResetToken:
+      description: 비밀번호 재설정 1단계 통과 증명. 15분 안에 한 번만 `password-reset`에 보냅니다.
+      type: object
+      required: [resetToken]
+      properties:
+        resetToken: { type: string }
     Error:
+      description: |
+        모든 실패 응답(4xx·5xx)의 본문 모양입니다. 백엔드 ApiErrorResponse와 같습니다.
+        보안 필터(401·403)가 보내는 응답도 같은 모양입니다. code 는 있을 때만 보내며, 없으면 키 자체가 없습니다(null 아님).
       type: object
       required: [message]
       properties:
-        message: { type: string, example: 이미 가입된 이메일이에요. }
-        code: { type: string, example: SUSPENDED, description: '정지 중이면 SUSPENDED → 프론트가 정지 화면으로' }
+        message: { type: string, example: 이미 가입된 이메일이에요., description: '화면에 그대로 보이는 한 줄 문장' }
+        code: { type: string, example: SUSPENDED, description: '화면이 분기할 때만 쓰는 값. SUSPENDED(정지 403 → 정지 화면으로)처럼 서비스가 정한 코드이며 API마다 값이 다릅니다' }
     IdList:
       type: object
       required: [ids]

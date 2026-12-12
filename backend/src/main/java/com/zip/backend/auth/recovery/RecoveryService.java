@@ -7,7 +7,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Locale;
-import java.util.Map;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,17 +32,17 @@ public class RecoveryService {
 
     /** Find id: the nickname must belong to the verified email. The token is spent even when nothing matches. */
     @Transactional(noRollbackFor = ApiException.class)
-    public Map<String, Object> findId(RecoveryRequests.FindId request) {
+    public RecoveryResponses.FindId findId(RecoveryRequests.FindId request) {
         String email = EmailAuthService.normalize(request.email());
         emailAuth.consume(email, request.emailVerificationToken(), "FIND_ID");
         String username = recovery.usernameByNicknameAndEmail(request.nickname().strip(), email)
             .orElseThrow(() -> new ApiException(404, "입력한 정보와 맞는 계정이 없어요.", "ACCOUNT_NOT_FOUND"));
-        return Map.of("username", username);
+        return new RecoveryResponses.FindId(username);
     }
 
     /** Reset step 1: id + verified email match, so hand out a short-lived one-time reset token. */
     @Transactional(noRollbackFor = ApiException.class)
-    public Map<String, Object> verifyPasswordReset(RecoveryRequests.PasswordResetVerify request) {
+    public RecoveryResponses.PasswordResetToken verifyPasswordReset(RecoveryRequests.PasswordResetVerify request) {
         String email = EmailAuthService.normalize(request.email());
         Long userId = emailAuth.consume(email, request.emailVerificationToken(), "RESET_PASSWORD");
         String username = request.username().strip().toLowerCase(Locale.ROOT);
@@ -53,7 +52,7 @@ public class RecoveryService {
         var now = clock.instant();
         String token = EmailAuthService.randomToken(random);
         recovery.insertPasswordReset(userId, EmailAuthService.sha256(token), now, now.plus(Duration.ofMinutes(15)));
-        return Map.of("resetToken", token);
+        return new RecoveryResponses.PasswordResetToken(token);
     }
 
     /** Reset step 2: the new password. All sessions of that account are signed out. */

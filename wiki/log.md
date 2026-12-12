@@ -1980,3 +1980,18 @@
 
 - 요청에 따라 [deploy/](../deploy/README.md)에 백엔드·웹 Dockerfile, Nginx 템플릿, Docker Compose, 백업 스크립트를 추가했습니다. 근거는 [운영 배포 설정](../backend/README.md#운영-배포-설정)의 환경변수와 [스테이징 계획](topics/staging-rehearsal.md)의 서울 VM 한 대 구성입니다.
 - 로컬 Docker에서 Compose 문법·Nginx 설정 검사, 이미지 빌드, 빈 MySQL 8.0의 V1~V23 적용, 앱 계정 권한으로 백엔드 시작, 자체 서명 HTTPS의 화면·SPA·`/api` 응답과 보안 헤더를 확인했습니다. 실제 클라우드·인증서·SMTP·소셜 로그인·복원은 확인하지 않았습니다. [staging-rehearsal](topics/staging-rehearsal.md)
+
+## [2026-12-12] record | 공통 오류 응답 record 통일
+
+- 로컬 `backend` 작업 트리에서 모든 실패 응답을 `ApiErrorResponse`(`message`, `code`는 값이 있을 때만) record로 바꾸고, 보안 필터의 401·403·정지 응답도 `ObjectMapper`로 같은 record를 씁니다. 메시지 문구와 상태 코드는 바꾸지 않았습니다. [응답 계약](topics/application.md#api-데이터-계약과-dto)
+- OpenAPI `Error` 스키마 설명, 프론트 `ApiErrorBody` 타입, [API 공통 규칙](../frontend/API.md#0-공통-규칙)을 같은 계약으로 맞췄습니다. 백엔드 전체 테스트 550건(건너뜀 2건, 실패 0건), 프론트 Node 359건과 빌드·린트가 통과했습니다. OpenAPI YAML의 자동 파싱 검사는 저장소에 없어 실행하지 않았습니다.
+
+## [2026-12-12] record | 이메일 인증·계정 복구·토큰 재발급 응답 record 적용
+
+- 로컬 `backend` 작업 트리에서 `verify`(`EmailCheckResponses.Verified`), `find-id`(`RecoveryResponses.FindId`), `password-reset/verify`(`RecoveryResponses.PasswordResetToken`), `refresh`(`AuthSessions.AccessTokenResponse`)의 `Map` 응답을 record로 바꿨습니다. JSON 키와 값은 같고, 응답 DTO는 OpenAPI의 `VerificationToken`·`FindIdResult`·`ResetToken`·`AccessToken`과 맞췄습니다. [응답 계약](topics/application.md#api-데이터-계약과-dto)
+- 프론트 `VerificationTokenResponse`·`PasswordResetVerifyResponse`·`AccessTokenResponse` 타입을 추가해 API 호출과 재발급 코드에서 사용합니다. 재설정 1단계의 `404`(`ACCOUNT_NOT_FOUND`)를 OpenAPI와 [API 문서](../frontend/API.md#1-인증--내-정보-)에 명시했습니다. 백엔드 전체 테스트 550건(건너뜀 2건, 실패 0건), 프론트 빌드·타입 검사가 통과했습니다.
+
+## [2026-12-12] record | 일정 수정의 분류 재조회 제거
+
+- 로컬 `backend` 작업 트리에서 `PATCH /api/events/{id}`가 저장된 분류 번호(`EventRow.categoryId`)를 그대로 쓰도록 바꿨습니다. 분류 이름을 다시 찾는 조회는 `category`를 보낸 때만 실행합니다. 응답 계약과 외래 키 동작은 바뀌지 않았습니다. [일정 등록·수정 요청 계약](topics/calendar-notifications.md#일정-등록수정-요청-dto) · [후속 후보 상태](topics/application.md#메모-요청-분리-후-재확인한-최적화-후보)
+- 변경 전 `QueryBudgetTests`의 새 테스트가 분류 이름 조회 1회를 보고 실패함을 확인한 뒤, 적용 후 0회로 통과했습니다. 일정 H2 통합 테스트 18건과 SQL 예산 테스트 4건이 통과했습니다. 분류 삭제와 동시 수정은 실제 경쟁 상황을 재현하지 않았습니다.

@@ -104,6 +104,12 @@ export type EmailPurpose = 'SIGNUP' | 'FIND_ID' | 'RESET_PASSWORD'
 /** POST /auth/find-id — 닉네임 + 이메일 인증 */
 export type FindIdRequest = { nickname: string; email: string; emailVerificationToken: string }
 export type FindIdResponse = { username: string }
+/** POST /auth/email/verify 응답 — 한 번만 쓰는 인증 토큰 (가입·아이디 찾기·재설정 요청에 함께 보냄) */
+export type VerificationTokenResponse = { verificationToken: string }
+/** POST /auth/password-reset/verify 응답 — 15분 안에 한 번만 쓰는 재설정 토큰 */
+export type PasswordResetVerifyResponse = { resetToken: string }
+/** POST /auth/refresh 응답. 새 refresh 쿠키는 Set-Cookie로만 옴 */
+export type AccessTokenResponse = { accessToken: string }
 
 /** POST /auth/password-reset/verify — 아이디 + 이메일 인증이 맞으면 재설정 토큰을 줌 */
 export type PasswordResetVerifyRequest = { username: string; email: string; emailVerificationToken: string }
@@ -128,9 +134,9 @@ export interface AuthApi {
   /** POST /auth/email/send — 이메일로 인증번호 보내기 */
   sendEmailCode(email: string, purpose: EmailPurpose): Promise<void>
   /** POST /auth/email/verify — 인증번호 확인. 맞으면 다음 요청에 함께 보낼 값을 줌 */
-  verifyEmailCode(email: string, code: string, purpose: EmailPurpose): Promise<{ verificationToken: string }>
+  verifyEmailCode(email: string, code: string, purpose: EmailPurpose): Promise<VerificationTokenResponse>
   findId(req: FindIdRequest): Promise<FindIdResponse>
-  verifyPasswordReset(req: PasswordResetVerifyRequest): Promise<{ resetToken: string }>
+  verifyPasswordReset(req: PasswordResetVerifyRequest): Promise<PasswordResetVerifyResponse>
   resetPassword(req: PasswordResetRequest): Promise<void>
   changePassword(req: ChangePasswordRequest): Promise<void>
   /** GET /auth/me — 토큰으로 내 정보 조회 (소셜 로그인 콜백에서 사용) */
