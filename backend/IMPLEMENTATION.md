@@ -314,10 +314,12 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 |---|---|
 | GET `/api/memos` | 고정 우선·최근 수정 순이며 `q`는 제목·본문에서 검색해요. `includeTrash=true`면 보관 기간이 남은 휴지통 메모도 조회해요. `ETag`가 `If-None-Match`와 일치하면 메모 본문 조회를 생략하고 `304`로 응답해요. [조건부 조회](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회) |
 | POST `/api/memos` | `{ title, body, color, pinned, checklist, items }` (전부 선택) → 201. 회원당 1,000개까지 |
-| PATCH `/api/memos/{id}` | 보낸 필드를 갱신합니다. `items`는 목록 전체를 교체합니다. `trashed: true`로 이동하고 `false`로 복원해요. [메모 자동 저장](../wiki/topics/ledger-memos.md#메모-자동-저장의-변경-필드) · [휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통) |
+| PATCH `/api/memos/{id}` | 보낸 필드를 갱신합니다. `items`는 목록 전체를 교체합니다. `complete: true`로 가계부 초안을 확정하고 `trashed: true`로 휴지통에 이동하거나 `false`로 복원해요. [메모 자동 저장](../wiki/topics/ledger-memos.md#메모-자동-저장의-변경-필드) · [휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통) |
 | DELETE `/api/memos/{id}` | 204, 활성 메모 즉시 삭제 |
 | DELETE `/api/memos/trash/{id}` | 204, 휴지통 메모 영구 삭제 |
 | GET · PUT `/api/me/home-memos` | `HomeMemosResponse`에 `ids`를 항상 포함해요. 자동 표시 `null`, 선택 없음 `[]`, 직접 선택한 문자열 ID 배열을 구분해요. [홈 메모 설정 계약](../wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto) |
+
+일반 메모의 등록·수정은 `MemoRequest.Create`와 `MemoRequest.Update`를 각각 받습니다. 서비스의 본문·항목·폴더 검증은 공유합니다. [메모 등록·수정 요청 계약](../wiki/topics/ledger-memos.md#메모-등록수정-요청-dto)
 
 - 길이: 제목 60자 한 줄, 글 5,000자, 체크 항목 한 줄 100자 · 200개. 색: 노랑 · 분홍 · 하늘 · 초록 · 보라 · 흰색.
 - `items` · `home_memo_ids` 는 JSON 글자로 저장하고 읽어요 (따옴표 · 역슬래시 포함 확인).

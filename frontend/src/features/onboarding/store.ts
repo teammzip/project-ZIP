@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { BirthdayDisplay } from '@/lib/birthCalendar'
 
 /* 첫 로그인 설문의 브라우저 캐시. 서버 연결 모드의 계약·수입 설정은 API 응답을 기준으로 조회한다.
  * 모의 모드는 이 저장소를 사용한다. 금액은 모두 원 단위. */
@@ -14,6 +15,7 @@ export type HousingSurvey = {
   birth: string
   birthCalendar?: 'solar' | 'lunar'
   birthLeapMonth?: boolean
+  birthdayDisplay?: BirthdayDisplay
   /** 2. 간략한 주소 */
   address: string
   /** 주소 검색에서 선택한 행정구역의 중심 좌표. 기존 설문에는 없을 수 있음. */

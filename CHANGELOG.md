@@ -30,6 +30,8 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-12
+- Codex — 일정 목록과 내 생일 표시 설정을 한 SQL로 읽어 일반 인증 요청의 조회를 2회로 줄였습니다. [자동 생일과 조회 기준](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
+- Codex — 메모 등록·수정 요청 DTO를 분리하고 부분 수정과 초안 확정·휴지통 계약을 OpenAPI 및 프론트 타입에 반영했습니다. [메모 요청 계약](wiki/topics/ledger-memos.md#메모-등록수정-요청-dto)
 - Codex — 일정 등록의 `RENT` 허용을 유지하고 비공개 운영 지표에 개인정보 없이 요청 횟수를 집계합니다. [일정 RENT 집계](wiki/topics/calendar-notifications.md#일정-rent-등록-요청-집계)
 - Codex — 회원 탈퇴와 같은 트랜잭션에 업로드 파일 삭제를 등록하고, 저장소 오류나 서버 재시작 뒤 예약 작업에서 이어서 삭제합니다. 탈퇴 H2 8건과 격리 MySQL 41건 통과. [재시도 동작](wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)
 - Codex — AI 대화 생성 응답 DTO를 적용하고 생성 `201`, 목록 필드, 선택 주제를 OpenAPI와 프론트 타입에 맞췄습니다. [AI 대화 계약](wiki/topics/service-integrations.md#ai-대화-응답-dto)
@@ -267,6 +269,7 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-12
+- Codex — `V23__profile_birthday_display.sql`로 프로필 생일 표시 기준과 기존 기념일 연결을 추가했습니다. 격리 MySQL에서 V22→V23 이관과 데이터 보존을 검증했습니다. [V23 적용 순서](db/migrations/README.md#내-생일-표시-v23)
 - Codex — `V22__withdrawal_file_deletions.sql`로 탈퇴 파일 키와 재시도 시각을 저장하는 대기열을 추가했습니다. [V22 적용 순서](db/migrations/README.md#탈퇴-파일-삭제-대기열-v22)
 
 ### 2026-12-11
@@ -393,6 +396,9 @@
 ## 프론트엔드
 
 `frontend/` — React 앱
+
+### 2026-12-12
+- Codex — 내 정보·첫 주거 설문에서 내 생일 자동 표시를 설정하고 달력에서 읽기 전용으로 표시합니다. [표시 방식](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
 
 ### 2026-12-11
 - Codex — 관리자 게시글의 서버 페이지에 빈 페이지 복귀와 조건 초기화를 추가했습니다. [게시글 관리](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)

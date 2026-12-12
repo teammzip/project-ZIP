@@ -187,6 +187,12 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 `id`와 값이 있는 `folderId`는 문자열입니다. `folderId`와 `ledgerContext`는 각각 값이 없으면 `null`을 보냅니다. `createdAt`과 `updatedAt`은 ISO 8601 문자열이고, `draft`는 가계부 초안 확정 후 `false`가 됩니다. `items`는 저장된 체크리스트 JSON을 읽어 돌려주므로 항목 순서와 기존 객체의 속성을 보존합니다. [프론트 메모 동기화](../../frontend/src/features/memo/sync.ts) · [메모 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
 
+### 메모 등록·수정 요청 DTO
+
+2026-12-12 적용. `POST /api/memos`는 `MemoRequest.Create`와 OpenAPI `MemoInput`을 사용합니다. `{ body }`만 보낼 수 있고 본문을 생략하거나 `null`로 보내면 빈 메모에 기본값을 채워 `201`을 반환합니다. 이전 요청에 포함된 `complete`와 `trashed`는 등록에서 무시합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoRequest.java) · [등록·수정 API](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L46)
+
+`PATCH /api/memos/{id}`는 `MemoRequest.Update`와 OpenAPI `MemoUpdateInput`을 사용합니다. 생략·`null` 필드는 기존 값을 유지합니다. 빈 본문·빈 항목·고정 해제와 빈 문자열을 사용한 미분류 이동은 저장합니다. `complete: true`는 가계부 초안을 확정하고 `trashed`는 이동 또는 복원을 처리합니다. 본문이 없거나 JSON `null`이면 본인 메모 수정은 `400`입니다. 기존 서비스가 입력 검증과 저장을 처리합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java#L124) · [프론트 요청 타입](../../frontend/src/features/memo/types.ts) · [프론트 동기화](../../frontend/src/features/memo/sync.ts) · [API 문서](../../frontend/API.md#12-메모)
+
 ### 메모 목록의 조건부 조회
 
 2026-12-09부터 `GET /api/memos`는 회원 ID, 앞뒤 공백을 제거한 검색어, DB에 저장한 회원별 목록 버전으로 `ETag`를 만듭니다. `If-None-Match`가 일치하면 버전만 읽고 본문 없는 `304`를 반환합니다. 태그가 없거나 다르면 같은 DB 스냅샷에서 메모 목록을 읽어 `200`과 목록을 보냅니다. 검색 결과에 포함되지 않은 메모가 바뀌어도 회원 버전이 바뀌므로 새 결과를 내려줄 수 있습니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [조회 스냅샷](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [응답 계약](../../backend/openapi.yaml)

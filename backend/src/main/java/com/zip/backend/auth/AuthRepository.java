@@ -111,7 +111,7 @@ public class AuthRepository {
     }
 
     record Member(long id, String username, String email, String nickname, String address, String provider,
-        String role, String status, boolean firstLogin, Instant agreedAt, boolean hasPersonalInfo, LocalDate birth, String birthCalendar, String birthOriginal, boolean birthLeapMonth,
+        String role, String status, boolean firstLogin, Instant agreedAt, boolean hasPersonalInfo, LocalDate birth, String birthCalendar, String birthOriginal, boolean birthLeapMonth, String birthdayDisplay,
         String regionId, String regionName, String regionFullName, Instant regionVerifiedAt,
         long warnCount, long banCount, Profile profile) {}
 
@@ -132,7 +132,7 @@ public class AuthRepository {
     private static final String MEMBER_SQL = """
         SELECT u.id, u.login_id, u.email, u.nickname, u.address, u.signup_provider, u.role, u.status,
                u.housing_survey_status, u.region_id, u.region_verified_at, r.name AS region_name,
-               parent.name AS province_name, i.user_id AS personal_info_user_id, i.birth_date, i.birth_calendar, i.birth_original, i.birth_leap_month,
+               parent.name AS province_name, i.user_id AS personal_info_user_id, i.birth_date, i.birth_calendar, i.birth_original, i.birth_leap_month, i.birthday_display,
                (%s) AS agreed_at, counts.warn_count, counts.ban_count, %s
         FROM users u
         LEFT JOIN regions r ON r.id = u.region_id
@@ -156,7 +156,7 @@ public class AuthRepository {
                 rs.getString("nickname"), rs.getString("address"), rs.getString("signup_provider"),
                 rs.getString("role"), rs.getString("status"), "PENDING".equals(rs.getString("housing_survey_status")),
                 instant(rs, "agreed_at"), rs.getObject("personal_info_user_id") != null,
-                rs.getObject("birth_date", LocalDate.class), rs.getString("birth_calendar"), rs.getString("birth_original"), rs.getBoolean("birth_leap_month"), rs.getString("region_id"), name,
+                rs.getObject("birth_date", LocalDate.class), rs.getString("birth_calendar"), rs.getString("birth_original"), rs.getBoolean("birth_leap_month"), rs.getString("birthday_display"), rs.getString("region_id"), name,
                 parent == null ? name : parent + " " + name, instant(rs, "region_verified_at"),
                 rs.getLong("warn_count"), rs.getLong("ban_count"), profile(rs, row));
         }, userId, userId).stream().findFirst();

@@ -5,7 +5,7 @@ import { isMockApi } from '@/lib/apiMode'
 import { RETRY_DELAYS, SAVE_DELAY, startListSync, type SyncId } from '@/lib/listSync'
 import { createSaveRecovery } from '@/lib/saveRecovery'
 import { useMemoStore } from './store'
-import type { Memo, MemoChanges, MemoItem } from './types'
+import type { Memo, MemoChanges, MemoCreateRequest, MemoItem, MemoUpdateRequest } from './types'
 
 /* 서버 모드 메모 동기화 (frontend/API.md 12장). 화면은 지금처럼 useMemoStore 를 쓰고, 메모 목록은 공통 엔진(lib/listSync)이 서버와 맞춰요.
  * 여기서는 메모만의 것: 서버 모양 ↔ 화면 모양, 홈 메모 순서(새 메모가 서버 번호를 받은 뒤 서버 번호로 저장). */
@@ -31,7 +31,11 @@ const toMemo = (m: ServerMemo): Memo => ({
   updatedAt: Date.parse(m.updatedAt),
 })
 
-const fields = (m: Memo) => ({ title: m.title, body: m.body, color: m.color, pinned: m.pinned, checklist: m.checklist, items: m.items, folderId: m.folderId ?? '' })
+const fields = (m: Memo) => ({
+  title: m.title, body: m.body, color: m.color, pinned: m.pinned, checklist: m.checklist, items: m.items, folderId: m.folderId ?? '',
+} satisfies MemoCreateRequest)
+
+const patchMemo = (id: SyncId, body: MemoUpdateRequest) => apiClient.patch<ServerMemo>(`/memos/${id}`, body)
 
 function memoChanges(before: Memo, after: Memo): MemoChanges {
   const changes: MemoChanges = {}
@@ -175,13 +179,13 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     update: async (sid, m: RecoveryMemo) => {
       const changes = m.changedFields ? Object.fromEntries(m.changedFields.map((key) => [key, m[key]])) : fields(m)
       const body = payload(changes)
-      if (Object.keys(body).length) await apiClient.patch(`/memos/${sid}`, body)
+      if (Object.keys(body).length) await patchMemo(sid, body)
     },
     partialUpdate: {
       changes: memoChanges,
       save: async (sid, changes) => {
         const body = payload(changes)
-        if (Object.keys(body).length) return toMemo((await apiClient.patch<ServerMemo>(`/memos/${sid}`, body)).data)
+        if (Object.keys(body).length) return toMemo((await patchMemo(sid, body)).data)
       },
       apply: applySaved,
     },
@@ -205,7 +209,7 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
           await apiClient.delete(`/memos/trash/${serverId}`)
           return item
         }
-        const { data } = await apiClient.patch<ServerMemo>(`/memos/${serverId}`, { ...payload(changes ?? {}), trashed: action === 'trash' })
+        const { data } = await patchMemo(serverId, { ...payload(changes ?? {}), trashed: action === 'trash' })
         const saved = toMemo(data)
         if ((saved.trashedAt != null) !== (action === 'trash')) throw new Error('휴지통 상태를 확인하지 못했어요. 다시 시도해 주세요.')
         return { ...saved, id }
@@ -230,7 +234,7 @@ export function startMemoSync(userId: string, setTimer: typeof setTimeout = setT
     }
     const request = memos.saveNow(id, async (serverId, _memo, changes) => {
       checkSession()
-      const { data } = await apiClient.patch<ServerMemo>(`/memos/${serverId}`, { ...payload(changes ?? {}), complete: true })
+      const { data } = await patchMemo(serverId, { ...payload(changes ?? {}), complete: true })
       checkSession()
       if (data.draft !== false) throw new Error('메모 확정을 확인하지 못했어요. 다시 저장해 주세요.')
       return { ...toMemo(data), id }

@@ -124,6 +124,12 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 2026-12-12 [V22](../../db/flyway/V22__withdrawal_file_deletions.sql)는 회원 외래 키가 없는 `withdrawal_file_deletions`를 추가합니다. ASCII 이진 비교를 사용하는 `storage_key` 기본 키로 동일한 파일의 작업을 한 건만 저장합니다. `(next_attempt_at, storage_key)` 인덱스는 실행 가능 시각이 빠른 순서로 읽는 데 사용합니다. [스키마](../../db/schema.sql) · [삭제 동작](application.md#회원-탈퇴-파일-삭제와-재시도)
 
+## 내 생일 표시 V23
+
+[V23](../../db/flyway/V23__profile_birthday_display.sql)은 `user_personal_info`에 `birthday_display`와 `birthday_event_id`를 추가합니다. 기존 행의 표시 설정은 `off`, 기념일 연결은 `NULL`입니다. 설정을 켜려면 생년월일이 필요하고, 사용자가 연결한 기념일을 삭제하면 외래 키가 연결만 해제합니다. 저장 API는 본인의 매년 반복 기념일만 연결할 수 있게 검증합니다. [DB 적용 절차](../../db/migrations/README.md#내-생일-표시-v23) · [달력 표시와 조회](calendar-notifications.md#내-생일-표시-v23) · [격리 MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+2026-12-12 MySQL 8.0.46의 일회용 컨테이너에서 V22까지 적용한 뒤 합성 프로필·기념일을 넣고 V23만 올렸습니다. 이전 Flyway 이력과 기존 행 전체가 보존됐고, 적용 검증과 재실행 시 추가 적용 0건을 확인했습니다. 생년월일 없는 표시와 존재하지 않는 기념일 연결은 제약으로 거절됐습니다. V23 신규 설치에서도 설정 저장과 연결된 일정 삭제 시 연결 해제를 확인했습니다. [검증 기록](../log.md#2026-12-12-record--v23-일정-조회와-마이그레이션-검증)
+
 ## 마이그레이션 정합성 점검
 
 2026-11-28 `656c0b4` 기준 작업 트리에서 Flyway를 배포 전 단계로 도입했습니다. 신규 DB에서는 `V1` 스키마와 `V2`~`V4` 전국 참조 데이터를 적용합니다. 기존 DB는 백업 복원본에서 구형 SQL과 전국 데이터 적용 여부를 확인한 뒤 `flywayBaseline`으로 `V4`를 한 번 기록합니다. 다음 변경부터 `db/flyway`에 버전 파일을 추가하고 `flywayMigrate`가 적용과 체크섬 검증을 맡습니다. [적용 절차](../../db/migrations/README.md#flyway로-적용하기) · [기준 SQL](../../db/flyway/V1__schema.sql) · [Gradle 패키징](../../backend/build.gradle) · [실행 코드](../../backend/src/main/java/com/zip/backend/tools/DatabaseMigration.java) · [Flyway 이력](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/flyway-schema-history-table)

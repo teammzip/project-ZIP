@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, Card, Modal, Segmented } from '@/components/ui'
 import { SaveRecovery } from '@/components/SaveRecovery'
@@ -14,6 +14,7 @@ import { trashIco } from '../data/catalog'
 import { EV_COLOR_TRASH, UNCATEGORIZED, catColor, evColor } from '../data/presets'
 import { expandAnniversaries, isTrash, pendingEvents, sortEvents, trashEventsBetween, weekRange } from '../derive'
 import { useLifeStore } from '../store'
+import { useVisibleCalendarEvents } from '../visibleCalendarEvents'
 import type { CalEvent, TrashEvent } from '../types'
 import cal from './calendar.module.css'
 import { CategorySelect, RecordCard, type Picked } from './RecordCard'
@@ -36,7 +37,8 @@ const MODES: CalMode[] = ['today', 'week', 'day', 'pending', 'all']
  * - 오른쪽: 일정 기록하기(카테고리 항목 버튼 → 달력에서 날짜 누르기 / 직접 입력) + 할 일 목록
  * ?mode=today|week|day|pending|all 로 목록 보기를 고름. week 는 주간 달력도 함께 열고, date 가 있으면 그 날짜를 우선함. */
 export function CalendarBoard() {
-  const { events, addEvent, categories } = useLifeStore(useShallow((s) => ({ events: s.events, addEvent: s.addEvent, categories: s.categories })))
+  const events = useVisibleCalendarEvents()
+  const { addEvent, categories } = useLifeStore(useShallow((s) => ({ addEvent: s.addEvent, categories: s.categories })))
   const now = useToday()
   const today = todayStr()
   const [params] = useSearchParams()
@@ -494,14 +496,14 @@ function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, 
                 {ev.anniv && <small className={cal.evCategory}>{calendarLabel(ev)}{ev.originalDate ? ` ${ev.originalDate}` : ''}</small>}
                 {ev.title}
               </span>
-              <span className={cal.evActions}>
+              {ev.profileBirthday ? <Link className={common.link} to="/my/settings?sheet=personal">내 정보에서 변경</Link> : <span className={cal.evActions}>
               <button type="button" className={styles.evEdit} onClick={() => setEditingId(ev.id)} aria-label={`${ev.title} 일정 수정`}>
                 수정
               </button>
               <button type="button" className={common.del} onClick={() => removeEvent(ev.id)} aria-label={`${ev.title} 일정 삭제`} title="삭제">
                 ×
               </button>
-              </span>
+              </span>}
             </li>
           )
         })}
@@ -584,7 +586,8 @@ function EventFields({ draft, change, disabled, autoFocus }: {
 
 /** 달력·홈에서 여는 일정 창: 그날 일정 모두(시간순, 쓰레기 배출 포함) + 완료 체크 · 수정 · 삭제 + 이 날에 바로 추가 */
 export function DayDetail({ date, onClose, onAdd, onMoved }: { date: string | null; onClose: () => void; onAdd: (title: string, time: string) => void; onMoved?: (date: string) => void }) {
-  const { events, removeEvent, toggleEvent, categories } = useLifeStore(useShallow((s) => ({ events: s.events, removeEvent: s.removeEvent, toggleEvent: s.toggleEvent, categories: s.categories })))
+  const events = useVisibleCalendarEvents()
+  const { removeEvent, toggleEvent, categories } = useLifeStore(useShallow((s) => ({ removeEvent: s.removeEvent, toggleEvent: s.toggleEvent, categories: s.categories })))
   const [editingId, setEditingId] = useState<CalEvent['id'] | null>(null)
   const [title, setTitle] = useState('')
   const [time, setTime] = useState('')
@@ -643,7 +646,7 @@ export function DayDetail({ date, onClose, onAdd, onMoved }: { date: string | nu
                   <b>{ev.title}</b>
                   <small>{trashEv ? ev.detail : ev.anniv ? `${calendarLabel(ev)}${ev.originalDate ? ` ${ev.originalDate}` : ''}` : ev.category || UNCATEGORIZED}</small>
                 </span>
-                {!trashEv && (
+                {!trashEv && (ev.profileBirthday ? <Link className={common.link} to="/my/settings?sheet=personal" onClick={close}>내 정보에서 변경</Link> : (
                   <span className={cal.dayBtns}>
                     <button type="button" onClick={() => setEditingId(ev.id)} aria-label={`${ev.title} 수정`}>
                       수정
@@ -652,7 +655,7 @@ export function DayDetail({ date, onClose, onAdd, onMoved }: { date: string | nu
                       삭제
                     </button>
                   </span>
-                )}
+                ))}
               </li>
             )
           })}

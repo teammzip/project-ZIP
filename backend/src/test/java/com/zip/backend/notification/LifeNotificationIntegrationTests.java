@@ -36,7 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Sql({"/auth-fixture.sql", "/home-info-fixture.sql"})
+@Sql({"/auth-fixture.sql", "/home-info-fixture.sql", "/profile-info-fixture.sql"})
 class LifeNotificationIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
@@ -63,6 +63,20 @@ class LifeNotificationIntegrationTests {
         life.sync(1);
         assertEquals(List.of("calendar:2026-04-16", "calendar:2026-04-16"), jdbc.queryForList(
             "SELECT link_view FROM notifications WHERE user_id=1 AND title IN ('음력 생일 알림','기존 음력 기념일 알림')", String.class));
+    }
+
+    @Test void changingBirthdayDisplayReconcilesUpcomingRemindersWithoutDuplicatingTheManualRecord() throws Exception {
+        when(clock.instant()).thenReturn(Instant.parse("2026-04-16T03:00:00Z"));
+        calendar.createEvent(1, new CalendarEventRequest.Create("2000-04-04", "", "🎉 내 생일", "", true, true, false, null,
+            "lunar", "2000-02-30", false, "lastDay", true));
+        life.sync(1);
+        assertEquals(List.of("calendar:2026-04-16"), jdbc.queryForList("SELECT link_view FROM notifications WHERE user_id=1", String.class));
+        changeEvent(patch("/api/me/profile-info"), """
+            {"nickname":"마포주민","birth":"2000-04-04","birthdayDisplay":"lunar"}
+            """).andExpect(status().isOk());
+        life.sync(1);
+        assertEquals(List.of("calendar:2026-04-16"), jdbc.queryForList("SELECT link_view FROM notifications WHERE user_id=1 AND deleted_at IS NULL", String.class));
+        assertEquals(List.of(0L), jdbc.queryForList("SELECT ref_id FROM notifications WHERE user_id=1 AND deleted_at IS NULL", Long.class));
     }
 
     @BeforeEach void seed() throws Exception {

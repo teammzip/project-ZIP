@@ -26,6 +26,8 @@ export type CalEvent = CalendarDate & {
   anniv?: boolean
   /** 생일 기념일: 이 경우에만 양력·음력 선택을 제공 */
   birthday?: boolean
+  /** 내 정보에서 계산한 읽기 전용 생일 */
+  profileBirthday?: boolean
   /** 선택한 역법을 기준으로 기념일을 매년 반복 (달력에는 그 해마다 보임, 저장은 한 번만) */
   yearly?: boolean
 }

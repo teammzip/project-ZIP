@@ -9,11 +9,17 @@ import { birthCalendar } from './helpers/birth-calendar.mjs'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 const require = createRequire(import.meta.url)
+const featureMocks = {
+  '@/components/BirthdayDisplayField': { BirthdayDisplayField: () => null },
+  '@/features/life/calendarSync': { refreshCalendarEvents: () => {} },
+  '@/features/life/store': { useLifeStore: (selector) => selector({ events: [] }) },
+}
 function render(query, mock = false, survey = null) {
   const exports = {}
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/features/profile/components/ProfilePersonalInfo.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { exports, require: (name) => {
+    if (name in featureMocks) return featureMocks[name]
     if (name === '@tanstack/react-query') return { useQuery: () => query, useQueryClient: () => ({}) }
     if (name === '@/features/auth') return { useAuthStore: (selector) => selector({ user: { id: 'a', nickname: '데모이름', address: '로컬 주소' }, sessionKey: 'token' }) }
     if (name === '@/features/auth/api') return { isMockApi: mock }
@@ -55,13 +61,14 @@ function editor({ fail = false } = {}) {
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/features/profile/components/ProfilePersonalInfo.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { exports, require: (name) => {
+    if (name in featureMocks) return featureMocks[name]
     if (name === 'react') return { useState(initial) {
       const slot = index++
       if (!(slot in values)) values[slot] = typeof initial === 'function' ? initial() : initial
       return [values[slot], (next) => { values[slot] = typeof next === 'function' ? next(values[slot]) : next }]
     } }
     if (name === '@tanstack/react-query') return {
-      useQuery: () => ({ data: info }), useQueryClient: () => ({ setQueryData: (_key, saved) => { info = saved } }),
+      useQuery: () => ({ data: info }), useQueryClient: () => ({ setQueryData: (_key, saved) => { info = saved }, invalidateQueries: async () => {} }),
     }
     if (name === '@/features/auth') return { useAuthStore: authStore }
     if (name === '@/features/auth/api') return { isMockApi: false }
@@ -122,15 +129,16 @@ test('취소하면 API 호출 없이 기존 표시로 돌아간다', () => {
   assert.equal(ui.input('personal-nickname').props.value, '기존이름')
 })
 
-test('저장은 이름·생년월일만 보내고 성공 응답을 표시한다', async () => {
+test('개인 정보 저장은 계정 키를 제외하고 생년월일을 지우면 생일 자동 표시를 끈다', async () => {
   const ui = editor()
   ui.button('수정').props.onClick()
   ui.input('personal-nickname').props.onChange({ target: { value: '새이름' } })
   ui.input('personal-birth').props.onChange({ target: { value: '' } })
   await ui.button('저장').props.onClick()
   assert.equal(ui.calls[0].path, '/me/profile-info')
-  assert.deepEqual(Object.keys(ui.calls[0].body).sort(), ['birth', 'nickname'])
+  assert.deepEqual(Object.keys(ui.calls[0].body).sort(), ['birth', 'birthdayDisplay', 'birthdayEventId', 'nickname'])
   assert.equal(ui.calls[0].body.birth, '')
+  assert.equal(ui.calls[0].body.birthdayDisplay, 'off')
   assert.equal(ui.calls[0].body.nickname, '새이름')
   assert.equal(ui.auth.user.nickname, '새이름')
   assert.equal(ui.auth.user.birth, null)

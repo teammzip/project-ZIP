@@ -248,6 +248,31 @@ class MemoIntegrationTests {
             """.formatted(id, createdAt, createdAt), JsonCompareMode.STRICT));
     }
 
+    @Test void memoCreationUsesDefaultsAndPatchDistinguishesNullFromEmptyValues() throws Exception {
+        call(me, post("/api/memos"), null).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.body").value("")).andExpect(jsonPath("$.items.length()").value(0));
+        call(me, post("/api/memos"), "null").andExpect(status().isCreated())
+            .andExpect(jsonPath("$.title").value("")).andExpect(jsonPath("$.color").value("노랑"));
+
+        var created = call(me, post("/api/memos"), """
+            {"title":"자동 저장","body":"기존 본문","pinned":true,"items":[{"text":"할 일","done":null}],
+             "complete":true,"trashed":true}
+            """).andExpect(status().isCreated()).andExpect(jsonPath("$.draft").value(false))
+            .andExpect(jsonPath("$.trashedAt").doesNotExist()).andExpect(jsonPath("$.items[0].done").value(false));
+        String id = JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id");
+        call(me, patch("/api/memos/{id}", id), "null").andExpect(status().isBadRequest());
+        call(me, patch("/api/memos/{id}", id), """
+            {"title":"새 제목","body":null,"pinned":null,"items":null,"complete":null,"trashed":null}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("새 제목"))
+            .andExpect(jsonPath("$.body").value("기존 본문")).andExpect(jsonPath("$.pinned").value(true))
+            .andExpect(jsonPath("$.items[0].text").value("할 일")).andExpect(jsonPath("$.trashedAt").doesNotExist());
+        call(me, patch("/api/memos/{id}", id), """
+            {"body":"","pinned":false,"items":[]}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("새 제목"))
+            .andExpect(jsonPath("$.body").value("")).andExpect(jsonPath("$.pinned").value(false))
+            .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
     @Test void listAndUpdatePreserveLedgerDraftAndStoredChecklistJson() throws Exception {
         var draft = call(me, post("/api/memos/ledger-draft"), """
             {"kind":"spend","label":"기타 지출 · 식비","key":"0123456789abcdef0123456789abcdef"}

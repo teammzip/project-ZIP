@@ -1,6 +1,8 @@
 package com.zip.backend.notification;
 
 import com.zip.backend.calendar.CalendarService.EventChanged;
+import com.zip.backend.calendar.ProfileBirthday;
+import com.zip.backend.common.BirthCalendar;
 import com.zip.backend.common.Sql;
 import java.sql.Time;
 import java.time.Clock;
@@ -163,6 +165,7 @@ public class LifeNotificationService {
     private List<Want> events(long userId, LocalDate today, Instant now) {
         var end = today.plusDays(AHEAD_DAYS);
         var out = new ArrayList<Want>();
+        var birthday = ProfileBirthday.read(jdbc, userId);
         jdbc.query("""
             SELECT id, title, event_date, event_time, is_done, is_anniversary, repeat_yearly, calendar_type, original_date, leap_month, calendar_fallback FROM events
             WHERE user_id = ? AND ((event_date BETWEEN ? AND ?) OR (is_anniversary = TRUE AND repeat_yearly = TRUE))
@@ -170,6 +173,8 @@ public class LifeNotificationService {
             var date = rs.getDate("event_date").toLocalDate();
             boolean anniv = rs.getBoolean("is_anniversary"), yearly = rs.getBoolean("repeat_yearly");
             if (!anniv && rs.getBoolean("is_done")) return;
+            if (birthday != null && birthday.covers(rs.getLong("id"), rs.getString("title"), date, anniv, yearly,
+                rs.getString("calendar_type"), rs.getString("original_date"), rs.getBoolean("leap_month"))) return;
             Time time = rs.getTime("event_time");
             var dates = yearly ? com.zip.backend.common.BirthCalendar.occurrences(date, today.getYear(), today.getYear() + 1, rs.getString("calendar_type"), rs.getString("original_date"), rs.getBoolean("leap_month"), rs.getString("calendar_fallback")) : List.of(date);
             for (var on : dates) {
@@ -178,6 +183,14 @@ public class LifeNotificationService {
                 out.add(new Want(EVENT, rs.getLong("id"), "calendar:" + on, rs.getString("title"), DAY.format(on) + " · " + when, notifyAt(on.minusDays(AHEAD_DAYS), now)));
             }
         }, userId, java.sql.Date.valueOf(today), java.sql.Date.valueOf(end));
+        if (birthday != null) {
+            var dates = BirthCalendar.occurrences(birthday.date(), today.getYear(), end.getYear(), birthday.display(), birthday.originalDate(), birthday.leapMonth(), "lastDay");
+            for (var on : dates) {
+                if (on.isBefore(today) || on.isAfter(end)) continue;
+                String label = birthday.originalDate() == null ? "양력 생일" : "음력 생일";
+                out.add(new Want(EVENT, ProfileBirthday.ID, "calendar:" + on, ProfileBirthday.TITLE, DAY.format(on) + " · " + label, notifyAt(on.minusDays(AHEAD_DAYS), now)));
+            }
+        }
         return out;
     }
 

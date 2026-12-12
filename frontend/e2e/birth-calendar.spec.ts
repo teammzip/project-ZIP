@@ -136,4 +136,69 @@ for (const width of [390, 1366]) {
     await expect(page.getByRole('button', { name: '4월 16일, 일정 1개' })).toBeVisible()
     await expect(page.getByRole('button', { name: '🎉 수정한 입주 기념일 일정 수정' })).toBeAttached()
   })
+
+  test(`내 생일 표시 선택·미리보기와 기존 기념일 보존 (${width}px)`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 950 })
+    await page.clock.setFixedTime(new Date('2026-03-31T03:00:00Z'))
+    const user = { id: '105', username: 'birthcheck', nickname: '생일검증', email: 'birthday@example.test', birth: '2000-04-04', birthCalendar: 'solar', birthLeapMonth: false, birthdayDisplay: 'off', birthdayEventId: '', birthdayEventTitle: '🎉 기존 생일', provider: 'email', address: '', firstLogin: false }
+    const token = `fixture.${Buffer.from(JSON.stringify({ sid: '105' })).toString('base64url')}.token`
+    await page.addInitScript(({ user, token }) => {
+      if (!sessionStorage.getItem('zip-auth')) sessionStorage.setItem('zip-auth', JSON.stringify({ user, token }))
+    }, { user, token })
+    const rows: Array<Record<string, unknown>> = [
+      { id: '76', title: '🎉 기존 생일', date: '2000-04-04', time: '', anniv: true, yearly: true, birthday: true, calendarType: 'lunar', originalDate: '2000-02-30', leapMonth: false, calendarFallback: 'lastDay' },
+    ]
+    await page.route('**/*', async (route) => {
+      const req = route.request(), url = new URL(req.url())
+      if (url.origin !== baseURL) return route.abort()
+      if (!url.pathname.startsWith('/api/')) return route.continue()
+      if (url.pathname === '/api/auth/me') return route.fulfill({ json: user })
+      if (url.pathname === '/api/me/profile-info') {
+        if (req.method() === 'PATCH') Object.assign(user, req.postDataJSON())
+        return route.fulfill({ json: user })
+      }
+      if (url.pathname === '/api/events') {
+        if (user.birthdayDisplay !== 'off') {
+          const profileBirthday = { id: '0', title: '🎉 내 생일', date: '2000-04-04', time: '', anniv: true, yearly: true, birthday: true,
+            source: 'PROFILE_BIRTHDAY', ...(user.birthdayDisplay === 'lunar' ? { calendarType: 'lunar', originalDate: '2000-02-30', leapMonth: false, calendarFallback: 'lastDay' } : {}) }
+          return route.fulfill({ json: [...rows.filter((row) => row.id !== user.birthdayEventId), profileBirthday] })
+        }
+        return route.fulfill({ json: rows })
+      }
+      if (url.pathname === '/api/notifications') return route.fulfill({ json: { items: [], unreadCount: 0 } })
+      if (url.pathname === '/api/me/home-info') return route.fulfill({ json: { settings: { rent: 0, rentDay: 1, homeAddress: '', moveIn: '', contractEnd: '' }, contract: null, loan: null, charges: [], managementBill: null } })
+      if (url.pathname === '/api/event-categories') return route.fulfill({ json: [{ id: '1', name: '미분류', ico: '📌', system: true, items: [] }] })
+      if (['/api/event-presets', '/api/memos', '/api/memo-folders', '/api/notices/popups'].includes(url.pathname)) return route.fulfill({ json: [] })
+      return route.fulfill({ status: 404, json: {} })
+    })
+
+    await page.goto('/my/settings')
+    await page.getByRole('button', { name: /내 정보.*이름 · 생년월일/ }).click()
+    const personal = page.getByRole('region', { name: '내 개인 정보' })
+    await personal.getByRole('button', { name: '내 개인 정보 수정' }).click()
+    await expect(personal.getByRole('combobox', { name: '생년월일 양력·음력' })).toHaveValue('solar')
+    await personal.getByRole('combobox', { name: '내 생일 표시', exact: true }).selectOption('solar')
+    await expect(personal).toContainText('다음 생일 · 2026-04-04')
+    await personal.getByRole('combobox', { name: '내 생일 표시', exact: true }).selectOption('lunar')
+    await expect(personal).toContainText('다음 생일 · 2026-04-16 (음력 2월 30일 기준)')
+    await personal.getByRole('combobox', { name: '기존 내 생일 기념일 연결 (선택)' }).selectOption('76')
+    await personal.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(personal).toContainText('개인 정보를 저장했어요.')
+    await expect(personal).toContainText('음력으로 표시')
+    await expect(personal).toContainText('2000-04-04')
+    await expect(personal).toContainText('만 25세')
+    expect(user.birthdayEventId).toBe('76')
+
+    await page.goto('/my/calendar?date=2026-04-16')
+    await expect(page.getByRole('button', { name: '4월 16일, 일정 1개' })).toBeVisible()
+    await page.getByRole('link', { name: '내 정보에서 변경' }).click()
+    await personal.getByRole('button', { name: '내 개인 정보 수정' }).click()
+    await personal.getByRole('combobox', { name: '내 생일 표시', exact: true }).selectOption('off')
+    await personal.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(personal).toContainText('표시 안 함')
+
+    await page.goto('/my/calendar?date=2026-04-16')
+    await expect(page.getByRole('button', { name: '4월 16일, 일정 1개' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '🎉 기존 생일 일정 수정' })).toBeVisible()
+  })
 }

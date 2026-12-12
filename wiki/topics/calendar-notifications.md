@@ -14,6 +14,14 @@
 
 이관 시험은 V19의 음력 생일, 윤달 비생일 기념일, 양력 기념일, 일반 일정을 대상으로 원래 열 전체와 분류를 대조합니다. 화면 검사는 합성 API를 사용해 기존 음력 기념일 편집과 반복 표시를 확인합니다. [화면 검사](../../frontend/e2e/birth-calendar.spec.ts) · [동기화 검사](../../frontend/tests/calendar-sync.test.mjs) · [API 검사](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java).
 
+### 내 생일 표시 V23
+
+내 정보와 첫 주거 설문에서 **표시 안 함 / 양력으로 표시 / 음력으로 표시**를 선택합니다. 켜면 내 출생일을 기준으로 달력·홈 기념일과 일정 알림에 `🎉 내 생일`을 표시합니다. 달력에는 `id: "0"`, `source: "PROFILE_BIRTHDAY"`인 읽기 전용 반복 기념일을 반환합니다. 표시 기준을 바꾸려면 내 정보를 엽니다. [선택 화면](../../frontend/src/components/BirthdayDisplayField.tsx) · [알림 처리](../../backend/src/main/java/com/zip/backend/notification/LifeNotificationService.java) · [저장과 적용](database.md#내-생일-표시-v23)
+
+본인이 연결한 연간 반복 기념일과 제목·반복 날짜가 일치하는 본인 생일은 자동 생일이 켜져 있는 동안 목록과 새 알림에서 중복 표시하지 않습니다. 자동 확인의 제목은 `내 생일` 또는 `닉네임 생일`이고, 양력 월일이나 음력 월일·윤달이 일치해야 합니다. 직접 등록한 행은 보존하고 끄면 다시 목록에 표시합니다. [중복 확인 코드](../../backend/src/main/java/com/zip/backend/calendar/ProfileBirthday.java) · [화면 회귀 테스트](../../frontend/e2e/birth-calendar.spec.ts)
+
+활성 회원의 `GET /api/events`는 세션 확인 1회와 내 일정·활성 생일 설정을 읽는 SQL 1회를 사용합니다. 회원을 기준으로 조회하므로 일정이 비어 있거나 기간 조건으로 걸러져도 프로필 생일을 표시합니다. 실제 일정의 기간·정렬·반복·소유자 조건을 유지합니다. [일정 쿼리](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [SQL 상한 회귀 테스트](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java)
+
 ### 기념일 음력·양력 지원 점검
 
 2026-12-10 사용자 요청으로 음력·양력 생년월일과 기념일을 구현했습니다. 2026-12-11 후속 요청으로 역법 선택 범위를 생년월일·생일 기념일로 제한하고 [직접 입력 통합](#기념일-입력-통합)을 적용했습니다.
@@ -41,9 +49,9 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 ### 일정 응답 DTO
 
-2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L443) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2957) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
+2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L443) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2964) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
 
-응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`로 표시합니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L263)
+응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`이고, [자동 생일 표시](#내-생일-표시-v23)는 `PROFILE_BIRTHDAY`입니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L263)
 
 브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L66) · [OpenAPI](../../backend/openapi.yaml#L450)
 

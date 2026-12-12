@@ -13,7 +13,17 @@ test('공통 변환표의 매월 첫날·말일은 원본 한국 음력 라이�
     const raw = iso({ year, month, day })
     const expected = source.setLunarDate(year, month, day, leap) ? iso(source.getSolarCalendar()) : null
     assert.equal(calendar.lunarToSolar(raw, leap), expected, `${raw} leap=${leap}`)
+    if (expected) assert.equal(JSON.stringify(calendar.solarToLunar(expected)), JSON.stringify({ date: raw, leapMonth: leap }))
   }
+})
+
+test('양력 입력의 음력 생일 미리보기는 출생연도로 환산하고 올해 반복일을 보여 준다', () => {
+  const solar = calendar.birthdayRepeat('2000-04-04', 'solar', false, 'solar')
+  const lunar = calendar.birthdayRepeat('2000-04-04', 'solar', false, 'lunar')
+  assert.equal(lunar.originalDate, '2000-02-30')
+  assert.equal(calendar.nextBirthday(solar, '2026-03-31'), '2026-04-04')
+  assert.equal(calendar.nextBirthday(lunar, '2026-03-31'), '2026-04-16')
+  assert.equal(calendar.birthdayRepeat('1899-01-01', 'solar', false, 'lunar'), null)
 })
 
 test('한국 음력 설·윤달과 잘못된 원본을 구분한다', () => {

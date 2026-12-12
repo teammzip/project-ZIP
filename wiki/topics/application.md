@@ -154,6 +154,8 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 2026-12-12 로컬 `backend`(`155b542`) 작업 트리에서 [AI 대화 생성·목록 계약 정리](service-integrations.md#ai-대화-응답-dto)와 [일정 등록·수정 요청 분리](calendar-notifications.md#일정-등록수정-요청-dto)를 적용했습니다. 일정은 등록의 필수값과 수정에서 생략한 값을 유지하는 규칙을 각각 요청 타입에 표현하며 음력 생일과 V20에서 이관한 기존 음력 기념일에 같은 검증을 사용합니다.
 
 
+메모는 [등록·수정 요청 DTO](ledger-memos.md#메모-등록수정-요청-dto)를 분리했습니다. 등록은 내용 필드를 받고 수정은 가계부 초안 확정과 휴지통 상태도 받습니다.
+
 #### 회원 정보 수정 요청 DTO
 
 2026-12-06 적용. `PATCH /api/auth/me`의 `MemberUpdateRequest`가 키의 조합과 실제 JSON 자료형을 확인한 뒤 프로필 수정 또는 주소·동의 입력을 서비스에 넘깁니다. 프론트 타입과 OpenAPI는 프로필 편집, 회원 주소 변경, 소셜 첫 동의를 각각 표현합니다. 프로필 꾸미기 필드를 주소나 약관과 섞으면 `400`입니다. 닉네임은 세 요청에서 사용할 수 있고 성공하면 공통 `UserResponse`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/auth/MemberUpdateRequest.java) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts) · [OpenAPI](../../backend/openapi.yaml#L2476) · [프론트 API](../../frontend/API.md#1-인증--내-정보-)
@@ -179,6 +181,8 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 
 
 2026-12-10부터 설문·개인 정보의 생년월일에 음력·양력과 윤달을 추가했습니다. `birth`는 입력한 역법의 원본 문자열이며, 음력 응답에는 `birthCalendar: "lunar"`와 `birthLeapMonth`가 추가됩니다. 수정 시 선택 항목을 생략하면 기존 양력 요청과 호환됩니다. 나이는 출생 당시 양력 날짜로 계산합니다. 아래 12월 5일의 두 필드 계약은 기본 요청으로 유지하며, 현재 선택 필드·DB 의미·지원 범위는 [기념일 역법 정책](calendar-notifications.md#기념일-음력양력-지원-점검)을 따릅니다.
+
+V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목으로 받습니다. 내 정보에서는 `birthdayEventId`도 선택할 수 있습니다. 표시를 켠 계정의 개인 정보·설문·인증 회원 응답에 `birthdayDisplay`를 포함합니다. [표시 정책](calendar-notifications.md#내-생일-표시-v23) · [필드 계약](../../frontend/API.md#내-개인-정보)
 
 2026-12-05 적용. `PATCH /api/me/profile-info`는 `ProfileInfoRequest`에서 `nickname`과 `birth` 두 문자열을 검증합니다. 누락·`null`·타입이 다른 값·추가 필드는 `400`입니다. 닉네임은 앞뒤 공백을 제거하고 유니코드 코드 포인트 2~12자를 허용합니다. 생년월일은 서울 기준 오늘까지의 실제 `YYYY-MM-DD` 날짜나 저장된 생년월일을 지우는 빈 문자열 `""`입니다. OpenAPI와 프론트 수정 타입에 날짜와 빈 문자열의 의미를 맞췄습니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/ProfileInfoRequest.java) · [OpenAPI](../../backend/openapi.yaml#L255) · [프론트 요청](../../frontend/src/features/profile/components/ProfilePersonalInfo.tsx)
 

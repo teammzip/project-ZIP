@@ -9,7 +9,9 @@ import { LoanFields, useLoanStore, validateLoanTerms, type LoanTerms } from '@/f
 import { cx } from '@/lib/cx'
 import { useAge } from '@/lib/useAge'
 import { CalendarDateInput } from '@/components/CalendarDateInput'
-import type { CalendarType } from '@/lib/birthCalendar'
+import { BirthdayDisplayField } from '@/components/BirthdayDisplayField'
+import { birthdayRepeat, type BirthdayDisplay, type CalendarType } from '@/lib/birthCalendar'
+import { refreshCalendarEvents } from '@/features/life/calendarSync'
 import common from '@/styles/common.module.css'
 import { useHousingSurveyStore, type ContractKind, type HousingSurvey, type IncomePeriod } from './store'
 import styles from './SurveyPage.module.css'
@@ -60,6 +62,7 @@ export function SurveyPage() {
   const [incomeMode, setIncomeMode] = useState<'' | 'automatic' | 'manual'>('')
   const [birthCalendar, setBirthCalendar] = useState<CalendarType>('solar')
   const [birthLeapMonth, setBirthLeapMonth] = useState(false)
+  const [birthdayDisplay, setBirthdayDisplay] = useState<BirthdayDisplay>('off')
   const { age } = useAge(f.birth, birthCalendar, birthLeapMonth)
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }))
 
@@ -78,6 +81,10 @@ export function SurveyPage() {
     }
     if (f.birth && age === null) {
       setError('올바른 생년월일을 입력해 주세요.')
+      return
+    }
+    if (birthdayDisplay !== 'off' && !birthdayRepeat(f.birth, birthCalendar, birthLeapMonth, birthdayDisplay)) {
+      setError('생년월일과 생일 표시 기준을 확인해 주세요.')
       return
     }
     let loan: LoanTerms | undefined
@@ -101,7 +108,7 @@ export function SurveyPage() {
     const mgmtFee = monthly && mgmtIncluded ? 0 : num(f.mgmtFee)
     const answers: HousingSurvey = {
       userId: user.id,
-      birth: f.birth, birthCalendar, birthLeapMonth,
+      birth: f.birth, birthCalendar, birthLeapMonth, birthdayDisplay,
       address: selectedAddress,
       addressPoint: selectedPoint ?? undefined,
       kind: kind ?? 'monthly',
@@ -133,7 +140,7 @@ export function SurveyPage() {
         const input: HousingOnboardingInput = {
           action: 'save',
           ...(selectedAddress ? { address: selectedAddress } : {}),
-          ...(f.birth ? { birth: f.birth, birthCalendar, birthLeapMonth } : {}),
+          ...(f.birth ? { birth: f.birth, birthCalendar, birthLeapMonth, birthdayDisplay } : {}),
           ...(salaryDocument ? { salaryDocument: { ...salaryDocument, autoRegister: incomeMode === 'automatic' } }
             : incomeMode === 'manual' ? { salary: { autoRegister: false } }
               : incomeMode === 'automatic' ? { salary: { amount: answers.income, incomePeriod, paymentDay: answers.incomePaymentDay!, autoRegister: true } } : {}),
@@ -159,6 +166,8 @@ export function SurveyPage() {
         // 설문 응답은 회원 정보이므로 저장된 계약·대출은 공통 조회에서 다시 받는다.
         void loadHomeInfo({ reset: true }).catch(() => {})
         updateUser(savedUser)
+        refreshCalendarEvents()
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
         void queryClient.invalidateQueries({ queryKey: ['monthly-bills'] })
         void queryClient.invalidateQueries({ queryKey: ['ledger'] })
         void queryClient.invalidateQueries({ queryKey: salarySettingsKey(user.id, sessionKey), exact: true })
@@ -173,7 +182,11 @@ export function SurveyPage() {
       saveSettings({ ...settings, ...(selectedAddress ? { region: selectedAddress,
         regionLocation: { userId: user.id, region: selectedAddress, source: 'survey', point: selectedPoint ?? undefined } } : {}),
         ...(kind && f.rent !== '' ? { rent: answers.rent / 10000 } : {}) })
-      if (kind || incomeMode) saveSurvey(answers)
+      if (f.birth) {
+        const currentUser = useAuthStore.getState().user
+        if (currentUser) updateUser({ ...currentUser, birth: f.birth, birthCalendar, birthLeapMonth, birthdayDisplay })
+      }
+      if (kind || incomeMode || f.birth) saveSurvey(answers)
       if (kind && mgmtFee > 0) addBill('관리비', mgmtFee, '관리비')
       if (loan) saveLoan(loan)
       else if (kind && hasLoan === false) stopLoan()
@@ -252,7 +265,8 @@ export function SurveyPage() {
           <form className={styles.form} onSubmit={submit}>
             <section className={styles.sec}>
               <h2><i aria-hidden="true">🎂</i>생년월일</h2>
-              <CalendarDateInput label="생년월일" value={{ date: f.birth, calendarType: birthCalendar, leapMonth: birthLeapMonth }} onChange={(value) => { set('birth', value.date); setBirthCalendar(value.calendarType); setBirthLeapMonth(value.leapMonth) }} disabled={saving} />
+              <CalendarDateInput label="생년월일" value={{ date: f.birth, calendarType: birthCalendar, leapMonth: birthLeapMonth }} onChange={(value) => { set('birth', value.date); setBirthCalendar(value.calendarType); setBirthLeapMonth(value.leapMonth); if (!value.date) setBirthdayDisplay('off') }} disabled={saving} />
+              <BirthdayDisplayField birth={f.birth} calendar={birthCalendar} leap={birthLeapMonth} value={birthdayDisplay} onChange={setBirthdayDisplay} disabled={saving} />
               <p id="survey-age" className={styles.sub} aria-live="polite">
                 {age !== null ? `만 ${age}세` : f.birth ? '올바른 생년월일을 입력해 주세요.' : ''}
               </p>

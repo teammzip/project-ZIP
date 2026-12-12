@@ -1,6 +1,8 @@
 package com.zip.backend;
 
 import com.zip.backend.auth.AuthService;
+import com.zip.backend.calendar.CalendarEventRequest;
+import com.zip.backend.calendar.CalendarService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +23,42 @@ class ProfileInfoTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired AuthService auth;
+    @Autowired CalendarService calendar;
+
+    @Test void profileBirthdayProjectsOnceAndPreservesOtherAndLinkedAnniversaries() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "display-birthday", "birth@example.com", "내별명").accessToken();
+        long id = jdbc.queryForObject("SELECT id FROM users WHERE email='birth@example.com'", Long.class);
+        var named = anniversary(id, "🎉 내별명 생일");
+        var linked = anniversary(id, "내가 쓰던 이름");
+        var friend = anniversary(id, "친구 생일");
+        save(token, """
+            {"nickname":"내별명","birth":"2000-04-04","birthdayDisplay":"lunar","birthdayEventId":"%s"}
+            """.formatted(linked)).andExpect(status().isOk()).andExpect(jsonPath("$.birth").value("2000-04-04"))
+            .andExpect(jsonPath("$.birthdayDisplay").value("lunar")).andExpect(jsonPath("$.birthdayEventId").value(linked));
+        mvc.perform(get("/api/events").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].id").value(friend)).andExpect(jsonPath("$[1].source").value("PROFILE_BIRTHDAY"))
+            .andExpect(jsonPath("$[1].originalDate").value("2000-02-30"));
+        mvc.perform(delete("/api/events/0").header("Authorization", "Bearer " + token)).andExpect(status().is4xxClientError());
+        save(token, """
+            {"nickname":"내별명","birth":"2000-04-04","birthdayDisplay":"off"}
+            """).andExpect(status().isOk());
+        var restored = calendar.events(id, null, null).stream().map(event -> event.id()).toList();
+        org.junit.jupiter.api.Assertions.assertTrue(restored.size() == 3 && restored.containsAll(java.util.List.of(named, linked, friend)));
+        save(token, """
+            {"nickname":"내별명","birth":"1899-01-01","birthdayDisplay":"lunar"}
+            """).andExpect(status().isBadRequest());
+        auth.socialLogin("GOOGLE", "other-birthday", "other@example.com", "다른사람");
+        var other = anniversary(jdbc.queryForObject("SELECT id FROM users WHERE email='other@example.com'", Long.class), "다른 사람 기록");
+        save(token, """
+            {"nickname":"내별명","birth":"2000-04-04","birthdayDisplay":"solar","birthdayEventId":"%s"}
+            """.formatted(other)).andExpect(status().isBadRequest());
+    }
+
+    private String anniversary(long userId, String title) {
+        return calendar.createEvent(userId, new CalendarEventRequest.Create("2000-04-04", "", title, "", true, true, false, null,
+            null, null, null, null, null)).id();
+    }
 
     @Test void lunarBirthKeepsOriginalButDatabaseDateAndAgeBasisAreSolar() throws Exception {
         String token = auth.socialLogin("GOOGLE", "lunar-birth", null, "음력회원").accessToken();
