@@ -3,6 +3,7 @@ package com.zip.backend.community;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
+/** 공개 게시글 상세·등록·수정 응답. 댓글과 첨부는 항상 배열로 반환한다. */
 public record PostResponse(
     String id,
     Region region,
@@ -21,12 +22,12 @@ public record PostResponse(
     boolean homeTip,
     /** 첫 사진 첨부의 주소 (목록 사진용, 사진이 없으면 null) */
     @JsonInclude(JsonInclude.Include.ALWAYS) String thumbnail,
-    @JsonInclude(JsonInclude.Include.NON_NULL) List<Attachment> attachments,
-    @JsonInclude(JsonInclude.Include.NON_NULL) List<Comment> comments
+    List<Attachment> attachments,
+    List<Comment> comments
 ) {
-    public record Page(List<PostResponse> items, boolean hasNext,
+    public record Page(List<PostSummaryResponse> items, boolean hasNext,
         @JsonInclude(JsonInclude.Include.NON_NULL) String suggestedQuery) {
-        public Page(List<PostResponse> items, boolean hasNext) { this(items, hasNext, null); }
+        public Page(List<PostSummaryResponse> items, boolean hasNext) { this(items, hasNext, null); }
     }
 
     public record Region(String id, String name) {}

@@ -15,7 +15,10 @@ export type LedgerMemoDraft = {
   updatedAt?: number
 }
 
-type LedgerMemoDraftRequest = Pick<LedgerMemoDraft, 'kind' | 'label'> & (
+/** POST /api/memos/ledger-draft 응답 (LedgerMemoDraftResponse 백엔드 record, id 는 문자열 메모 ID) */
+export type LedgerMemoDraftResponse = { id: string }
+
+type LedgerMemoDraftRequest =Pick<LedgerMemoDraft, 'kind' | 'label'> & (
   { memoId: string } | { key: string; incomeType?: LedgerMemoDraft['incomeType'] }
 )
 
@@ -23,7 +26,7 @@ export async function prepareLedgerMemo({ key, kind, incomeType, label, memoId }
   const input: LedgerMemoDraftRequest = memoId != null
     ? { kind, label, memoId }
     : { kind, label, key, ...(kind === 'income' && incomeType !== undefined ? { incomeType } : {}) }
-  return (await apiClient.post<{ id: string }>('/memos/ledger-draft', input)).data
+  return (await apiClient.post<LedgerMemoDraftResponse>('/memos/ledger-draft', input)).data
 }
 
 const prefix = 'zip-ledger-memo-draft:'

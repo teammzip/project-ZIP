@@ -15,7 +15,7 @@ export const categoryName = (code: string) => CATEGORY_NAME[code] ?? code
 type ServerPerson = { id: string; nickname: string }
 export type ServerComment = { id: string; author: ServerPerson; body: string; mine: boolean; reported: boolean; staff?: boolean; parentId?: string | null; createdAt: string }
 export type ServerAttachment = { id: string; name: string; type: string; size: number; url: string }
-export type ServerPost = {
+export type ServerPostSummary = {
   id: string
   region: { id: string; name: string }
   category: string
@@ -29,15 +29,18 @@ export type ServerPost = {
   likes: number
   liked: boolean
   reported: boolean
-  homeTip?: boolean
+  homeTip: boolean
   commentCount: number
   /** 첫 사진 주소 (목록 요약 · 상세 모두, 사진이 없으면 null) */
-  thumbnail?: string | null
-  attachments?: ServerAttachment[]
-  comments?: ServerComment[]
+  thumbnail: string | null
 }
 
-type PostLikeResponse = Pick<ServerPost, 'liked' | 'likes'>
+export type ServerPostDetail = ServerPostSummary & {
+  attachments: ServerAttachment[]
+  comments: ServerComment[]
+}
+
+type PostLikeResponse = Pick<ServerPostSummary, 'liked' | 'likes'>
 type SearchTermInput = { term: string }
 type PopularSearchTermsResponse = { terms: string[] }
 
@@ -45,7 +48,7 @@ export const toComment = (c: ServerComment): Comment => ({ id: c.id, author: c.a
 
 export const toAttachment = (a: ServerAttachment): Attachment => ({ id: a.id, name: a.name, type: a.type, size: a.size, data: a.url })
 
-export const toPost = (p: ServerPost): Post => ({
+export const toPostSummary = (p: ServerPostSummary): Post => ({
   id: Number(p.id),
   region: p.region.name,
   cat: categoryName(p.category),
@@ -60,9 +63,15 @@ export const toPost = (p: ServerPost): Post => ({
   reported: p.reported,
   homeTip: !!p.homeTip,
   commentCount: p.commentCount,
-  comments: (p.comments ?? []).map(toComment),
-  attachments: (p.attachments ?? []).map(toAttachment),
+  comments: [],
+  attachments: [],
   thumbnail: p.thumbnail ?? undefined,
+})
+
+const toPostDetail = (p: ServerPostDetail): Post => ({
+  ...toPostSummary(p),
+  comments: p.comments.map(toComment),
+  attachments: p.attachments.map(toAttachment),
 })
 
 export type Scope = 'here' | 'near' | 'all'
@@ -107,14 +116,14 @@ export const communityApi = {
   /** regionId: 다른 동네 둘러보기 — 내 동네 대신 그 동네를 기준으로 거름 */
   posts: async (scope: Scope, cat: string, q: string, sort: PostSort, page: number, signal: AbortSignal, regionId?: string): Promise<PostPage> => {
     const params = { ...postFilters(scope, cat, q, regionId), sort, page }
-    const { items, ...pageInfo } = (await apiClient.get<PostList<ServerPost>>('/posts', { params, signal })).data
-    return { ...pageInfo, items: items.map(toPost) }
+    const { items, ...pageInfo } = (await apiClient.get<PostList<ServerPostSummary>>('/posts', { params, signal })).data
+    return { ...pageInfo, items: items.map(toPostSummary) }
   },
   myPostCount: async (signal: AbortSignal) => (await apiClient.get<{ count: number }>('/posts/my-count', { signal })).data.count,
   /** 내가 쓴 글 (공개 글, 최신순, 20개씩) */
   myPosts: async (page: number, signal: AbortSignal): Promise<PostPage> => {
-    const { items, ...pageInfo } = (await apiClient.get<PostList<ServerPost>>('/posts/mine', { params: { page }, signal })).data
-    return { ...pageInfo, items: items.map(toPost) }
+    const { items, ...pageInfo } = (await apiClient.get<PostList<ServerPostSummary>>('/posts/mine', { params: { page }, signal })).data
+    return { ...pageInfo, items: items.map(toPostSummary) }
   },
   /** 인기 검색어 (최근 7일 많이 검색한 순, 최대 8개) */
   searchTerms: async (signal: AbortSignal) => (await apiClient.get<PopularSearchTermsResponse>('/posts/search-terms', { signal })).data.terms,
@@ -123,18 +132,18 @@ export const communityApi = {
     const body: SearchTermInput = { term }
     return apiClient.post<void>('/posts/search-terms', body)
   },
-  post: async (id: number) => toPost((await apiClient.get<ServerPost>(`/posts/${id}`)).data),
+  post: async (id: number) => toPostDetail((await apiClient.get<ServerPostDetail>(`/posts/${id}`)).data),
   recordView: (id: number) => apiClient.post(`/posts/${id}/views`),
-  popularPosts: async () => (await apiClient.get<ServerPost[]>('/posts/popular')).data.map(toPost),
+  popularPosts: async () => (await apiClient.get<ServerPostSummary[]>('/posts/popular')).data.map(toPostSummary),
   trendingPosts: async (scope: Scope, cat: string, q: string, signal: AbortSignal, regionId?: string) =>
-    (await apiClient.get<ServerPost[]>('/posts/trending', { params: postFilters(scope, cat, q, regionId), signal })).data.map(toPost),
+    (await apiClient.get<ServerPostSummary[]>('/posts/trending', { params: postFilters(scope, cat, q, regionId), signal })).data.map(toPostSummary),
   neighbors: async () => (await apiClient.get<Neighbors>('/posts/neighbors')).data,
   /** 전체 지역 (시 · 도 → 시 · 군 · 구). "다른 동네 주변 보기"의 선택 메뉴용 */
   regions: async () => (await apiClient.get<RegionRow[]>('/regions')).data,
   /** 고른 시 · 군 · 구와 맞닿은 지역 (주소 · 글 범위와 상관없이 둘러보기) */
   regionNeighbors: async (regionId: string) => (await apiClient.get<NeighborRow[]>(`/regions/${encodeURIComponent(regionId)}/neighbors`)).data,
-  create: async (draft: PostDraft) => toPost((await apiClient.post<ServerPost>('/posts', await postBody(draft))).data),
-  update: async (id: number, draft: PostDraft) => toPost((await apiClient.patch<ServerPost>(`/posts/${id}`, await postBody(draft))).data),
+  create: async (draft: PostDraft) => toPostDetail((await apiClient.post<ServerPostDetail>('/posts', await postBody(draft))).data),
+  update: async (id: number, draft: PostDraft) => toPostDetail((await apiClient.patch<ServerPostDetail>(`/posts/${id}`, await postBody(draft))).data),
   remove: (id: number) => apiClient.delete(`/posts/${id}`),
   like: async (id: number, on: boolean) => (await (on ? apiClient.put : apiClient.delete)<PostLikeResponse>(`/posts/${id}/like`)).data,
   /** parentId: 답글이면 단 댓글 번호 */

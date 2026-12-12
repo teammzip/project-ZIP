@@ -156,6 +156,16 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 
 메모는 [등록·수정 요청 DTO](ledger-memos.md#메모-등록수정-요청-dto)를 분리했습니다. 등록은 내용 필드를 받고 수정은 가계부 초안 확정과 휴지통 상태도 받습니다.
 
+2026-12-12 로컬 `backend`의 `5bf84f7`에서 메모 요청 분리와 V23 반영 후 실행 경로를 다시 확인했습니다. 아래는 후속 제안이며 운영 성능 측정 결과는 없습니다.
+
+| 남은 DTO 후보 | 현재 구현과 도입 이점 | 적용 시 확인할 사항 |
+| --- | --- | --- |
+| 일반 커뮤니티 게시글 목록·상세 응답 분리 — 적용 완료 | 2026-12-12 목록·인기 글·월간 순위에 `PostSummaryResponse`, 상세·등록·수정에 `PostResponse`를 사용하도록 분리했습니다. 프론트와 OpenAPI에도 필수 필드를 표현합니다. [게시글 DTO 계약](community-operations.md#게시글-응답-dto) | 목록은 본문 전체와 썸네일을 제공합니다. 본문 크기를 줄이는 후속 작업에는 미리보기·검색·기존 호출자 검증이 필요합니다. |
+| 적용 완료 (2026-12-12) 공통 오류 응답 | 예외 처리기가 `Map`으로 `message`와 선택 `code`를 조립하고, 인증 필터는 JSON 문자열을 직접 씁니다. 공통 응답 DTO와 프론트 타입을 맞추면 상태별 오류 계약을 함께 확인하기 쉽습니다. [예외 응답](../../backend/src/main/java/com/zip/backend/common/ApiExceptionHandler.java) · [인증 응답](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java#L117) · [프론트 오류 처리](../../frontend/src/lib/apiClient.ts) | 선택 `code`의 생략, 상태 코드, `WWW-Authenticate` 헤더, 정지 화면 전환을 보존합니다. DTO 도입 자체의 속도 개선은 기대 근거가 없습니다. |
+| 적용 완료 (2026-12-12) 이메일 인증·계정 복구·토큰 갱신 응답 | `verificationToken`, `username`, `resetToken`, `accessToken`을 각 `Map`으로 반환합니다. 의미별 응답 DTO로 필드명과 문자열 타입을 고정할 수 있습니다. 각 응답이 한 필드라 앞의 후보보다 우선순위가 낮습니다. [이메일 인증](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java#L119) · [계정 복구](../../backend/src/main/java/com/zip/backend/auth/recovery/RecoveryService.java#L36) · [토큰 갱신](../../backend/src/main/java/com/zip/backend/auth/AuthController.java#L40) | 인증 목적, 일회성 토큰 소비·만료와 쿠키 처리를 보존합니다. |
+
+메모 폴더와 일정 분류 이름·프리셋 요청은 이미 `record`가 있습니다. 월을 동적 키로 쓰는 수입 합계 `Map<String, Long>`과 게시글 수(`PostCountResponse`)와 메모 초안 ID(`LedgerMemoDraftResponse`) 응답은 2026-12-12에 record로 바꿨습니다. 클래스 위치나 이름 변경만으로는 추가 검증이나 조회 감소가 생기지 않습니다. [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L24) · [일정 요청](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L60) · [수입 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java#L49) · [초안 준비](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L39)
+
 #### 회원 정보 수정 요청 DTO
 
 2026-12-06 적용. `PATCH /api/auth/me`의 `MemberUpdateRequest`가 키의 조합과 실제 JSON 자료형을 확인한 뒤 프로필 수정 또는 주소·동의 입력을 서비스에 넘깁니다. 프론트 타입과 OpenAPI는 프로필 편집, 회원 주소 변경, 소셜 첫 동의를 각각 표현합니다. 프로필 꾸미기 필드를 주소나 약관과 섞으면 `400`입니다. 닉네임은 세 요청에서 사용할 수 있고 성공하면 공통 `UserResponse`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/auth/MemberUpdateRequest.java) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts) · [OpenAPI](../../backend/openapi.yaml#L2476) · [프론트 API](../../frontend/API.md#1-인증--내-정보-)
@@ -228,6 +238,18 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 
 인기 검색어는 캐시를 새로 채울 때 후보별 `EXISTS`가 최대 30번 실행될 수 있습니다. 5분 캐시와 8개를 찾으면 끝나는 조건을 포함해 현재 쿼리 횟수와 실행 시간을 기록한 뒤, 같은 공개 글 판정과 순위를 보존하는 일괄 처리와 비교합니다. [인기 검색어 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L81)
 
+
+#### 메모 요청 분리 후 재확인한 최적화 후보
+
+2026-12-12 로컬 `backend`의 `5bf84f7`에서 확인했습니다. 아래의 횟수는 해당 코드 구간의 SQL 기준입니다. 일반 일정 목록과 활성 생일 설정은 V23에서 같은 SQL로 읽도록 개선했으며, 후속 후보는 다음과 같습니다. [현재 일정 조회](calendar-notifications.md#내-생일-표시-v23)
+
+| 후보 | 현재 비용과 개선 방향 | 검증 조건 |
+| --- | --- | --- |
+| 적용 완료 (2026-12-12) 일정 수정 시 기존 분류 ID 재사용 | 제목·완료만 바꿔도 기존 분류 이름으로 ID를 다시 조회합니다. 처음 읽는 `EventRow`에 분류 ID를 포함하면 기존 분류 재조회 1회를 줄일 수 있습니다. 새 분류 검증은 필요합니다. [수정 값 조립](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L136) · [행과 조회 컬럼](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java#L181) | 분류 생략·해제·변경, 분류 삭제와의 동시 처리, 기념일 전환을 확인합니다. |
+| 적용 완료 (2026-12-12) AI 사진 고지서 결정의 초안 조회 통합 | 초안을 `SELECT * … FOR UPDATE`로 읽고 대기 상태일 때 `expires_at`을 다시 조회합니다. 첫 조회를 필요한 열의 타입 있는 행으로 매핑하면서 `ResultSet.getTimestamp`를 사용하면 해당 초안 읽기를 2회에서 1회로 줄일 수 있습니다. [결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L94) | MySQL `DATETIME` 변환, 소유권·행 잠금, 만료, 동일 결정 재시도와 반대 결정 거부를 보존합니다. |
+| 보류 (2026-12-12 검토) 관리자 신고 건수·목록 조회 분리 | 탭 배지도 `AdminConsole`이 같은 전체 목록에서 대기 대상 수를 세므로, 건수 전용 API만 추가하면 목록 조회가 그대로 남습니다. 목록 페이지화와 함께 정해야 해서 보류합니다. 관리자 공통 훅은 활성 탭과 관계없이 최대 500건의 신고를 받고 브라우저에서 대기 대상 수를 셉니다. 대기 건수는 가벼운 집계로 읽고 상세 목록은 신고 탭에서 페이지별로 읽는 방안을 검토합니다. [조회 훅](../../frontend/src/features/community/useAdminCommunity.ts#L117) · [대기 대상 집계](../../frontend/src/features/admin/components/AdminConsole.tsx#L92) · [500건 제한](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L579) | 동일 대상의 중복 신고를 한 건으로 세는 현재 기준을 보존합니다. 최근 500건 범위를 전체 범위로 확장할지는 제품 동작으로 결정하고 검색·처리 후 갱신도 확인합니다. |
+| 보류 (2026-12-12 검토) 일정 목록의 304 판정 비용 축소 | 입력 목록이 많아 판정 버전을 빠뜨리면 304 오판이 나므로 보류합니다. 현재는 전체 조회·응답 생성·JSON 직렬화 후 ETag를 계산합니다. 회원별 변경 버전으로 먼저 판정하는 방안을 검토할 수 있습니다. [조건부 응답](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java#L37) · [메모의 버전 기반 판정](ledger-memos.md#메모-목록의-조건부-조회) | 일정·분류 변경 외에 V23 생일 설정과 기존 생일 중복 제외에 쓰는 닉네임, 조회 기간을 판정에 반영합니다. 누락하면 새 값이 생겨도 304가 나올 수 있습니다. |
+| 적용 완료 (2026-12-12) 인기 검색어 캐시 만료 시 중복 갱신 억제 | 5분 캐시가 만료된 순간 여러 요청이 들어와도 잠금으로 한 요청만 정리·후보 조회·최대 30회의 공개 글 존재 확인을 실행하고, 나머지는 그 결과를 씁니다. 같은 인스턴스 안에서만 유효하며, 후보 일괄 판정은 아직 하지 않았습니다. [캐시 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L81) | 실패 후 재시도, 대기 시간, 공개 글 판정과 최대 8개 순위를 보존합니다. 인스턴스별 메모리 캐시의 범위와 실제 동시 부하를 측정합니다. |
 
 ## 화면에서 호출하지 않는 API
 

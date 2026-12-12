@@ -20,6 +20,9 @@ import com.zip.backend.common.Jwts;
 @RestController
 @RequestMapping("/api/ai/conversations/{conversationId}/bill-photo")
 public class BillPhotoController {
+    /** 잠근 초안 한 줄: 칸들(Map)과 만료 시각(Timestamp) */
+    private record LockedDraft(java.util.Map<String, Object> columns, java.sql.Timestamp expiresAt) {}
+
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.zip.backend.ai.AiRepository conversations;
     private final GeminiClient gemini;
@@ -101,9 +104,13 @@ public class BillPhotoController {
             auth.lockUser(user);
             if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");
             requireBillConversation(user,conversationId);
-            var drafts=jdbc.queryForList("SELECT * FROM bill_photo_drafts WHERE id=? AND user_id=? AND conversation_id=? FOR UPDATE",draftId,user,conversationId);
+            // 한 번의 잠금 조회로 모든 칸과 만료 시각(Timestamp)을 함께 읽음. 만료 시각은 getTimestamp 로 읽어야 MySQL DATETIME 에서도 맞음
+            var drafts=jdbc.query("SELECT * FROM bill_photo_drafts WHERE id=? AND user_id=? AND conversation_id=? FOR UPDATE",
+                (rs,row)->new LockedDraft(new org.springframework.jdbc.core.ColumnMapRowMapper().mapRow(rs,row), rs.getTimestamp("expires_at")),
+                draftId,user,conversationId);
             if(drafts.isEmpty()) throw new ApiException(404,"인식 결과를 찾을 수 없어요.");
-            var draft=drafts.get(0);
+            var draft=drafts.get(0).columns();
+            var expiresAt=drafts.get(0).expiresAt();
             String decidedState = register ? "REGISTERED" : "CANCELLED";
             var inputJson = (ObjectNode) json.readTree((String) draft.get("input_json"));
             if (!"PENDING".equals(draft.get("state"))) {
@@ -113,9 +120,6 @@ public class BillPhotoController {
                 }
                 throw new ApiException(409, "이미 처리한 인식 결과예요.");
             }
-            // 만료 시각은 Timestamp 로 다시 읽음: MySQL 드라이버는 queryForList 의 DATETIME 을 LocalDateTime 으로 돌려줘서
-            // Map 값을 Timestamp 로 바꾸면 실제 서버에서만 500이 났음(H2 테스트는 Timestamp). 저장할 때와 같은 변환(getTimestamp)으로 비교
-            var expiresAt=jdbc.queryForObject("SELECT expires_at FROM bill_photo_drafts WHERE id=?",java.sql.Timestamp.class,draftId);
             if(expiresAt==null || !expiresAt.toInstant().isAfter(clock.instant())) throw new ApiException(410,"인식 결과가 만료됐어요. 사진을 다시 올려 주세요.");
             BillResponse bill = null;
             if(register) {

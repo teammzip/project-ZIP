@@ -1168,7 +1168,7 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/PostInput' } } }
       responses:
-        '200': { description: 쓴 글, content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } }
+        '201': { description: 쓴 글의 상세 (댓글·첨부 배열 포함), content: { application/json: { schema: { $ref: '#/components/schemas/Post' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
   /api/posts/my-count:
     get:
@@ -1224,7 +1224,7 @@ paths:
       tags: [커뮤니티 · 첨부 · 신고]
       summary: 내 동네 공개 게시글 조회 수 순위 (최대 3개)
       responses:
-        '200': { description: 조회 수 상위 게시글, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Post' } } } } }
+        '200': { description: 조회 수 상위 게시글 요약, content: { application/json: { schema: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/PostSummary' } } } } }
   /api/posts/trending:
     get:
       tags: [커뮤니티 · 첨부 · 신고]
@@ -1236,7 +1236,7 @@ paths:
         - { name: q, in: query, description: '게시글 목록과 같은 검색어. 앞뒤 공백을 뺀 뒤 최대 40자.', schema: { type: string } }
         - { name: regionId, in: query, description: '이 동네를 기준으로 조회합니다. scope=all과 함께 쓸 수 없습니다.', schema: { type: string } }
       responses:
-        '200': { description: 이번 달 반응이 많은 공개 게시글 요약. 해당하는 글이 없으면 빈 배열., content: { application/json: { schema: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/Post' } } } } }
+        '200': { description: 이번 달 반응이 많은 공개 게시글 요약. 해당하는 글이 없으면 빈 배열., content: { application/json: { schema: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/PostSummary' } } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3303,14 +3303,16 @@ components:
         staff: { type: boolean, description: '운영자 댓글 → ''운영자'' 표시, 신고 · 수정 불가' }
         parentId: { type: string, nullable: true, description: 답글이 달린 댓글 ID. 일반 댓글이면 null. }
         createdAt: { type: string, format: date-time }
-    Post:
+    PostSummary:
       type: object
+      description: 일반 목록·내 글·인기 글·월간 순위의 응답. 본문 전체를 포함하고 댓글·첨부 필드는 생략합니다.
+      required: [id, region, category, title, body, author, mine, createdAt, updatedAt, likes, liked, commentCount, views, reported, homeTip, thumbnail]
       properties:
         id: { type: string, example: '10' }
         region: { $ref: '#/components/schemas/RegionRef' }
         category: { $ref: '#/components/schemas/PostCategory' }
-        title: { type: string, maxLength: 60 }
-        body: { type: string, maxLength: 500 }
+        title: { type: string, maxLength: 100 }
+        body: { type: string, maxLength: 2000 }
         author: { $ref: '#/components/schemas/Author' }
         mine: { type: boolean }
         createdAt: { type: string, format: date-time }
@@ -3321,16 +3323,23 @@ components:
         views: { type: integer, format: int64, minimum: 0 }
         reported: { type: boolean, description: 내가 이 글을 신고했는지 }
         homeTip: { type: boolean, description: 기존 홈 꿀팁 데이터 호환용 필드 }
-        thumbnail: { type: string, nullable: true, description: '붙인 순서로 첫 사진 첨부의 주소 (사진이 없으면 null). 목록 요약(GET /api/posts · /mine · /popular · /trending)은 attachments 대신 이 값만 줍니다.' }
-        attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' }, description: 회원 게시글 상세 · 쓰기 응답에 포함 }
-        comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
+        thumbnail: { type: string, nullable: true, description: 붙인 순서로 첫 사진 첨부의 주소. 사진이 없으면 명시적 null. }
+    Post:
+      description: 일반 게시글 상세·등록·수정 응답. 댓글·첨부는 항상 배열이며 항목이 없으면 빈 배열입니다.
+      allOf:
+        - $ref: '#/components/schemas/PostSummary'
+        - type: object
+          required: [attachments, comments]
+          properties:
+            attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
+            comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
     PostInput:
       type: object
       required: [category, title, body]
       properties:
         category: { $ref: '#/components/schemas/PostCategory' }
-        title: { type: string, maxLength: 60 }
-        body: { type: string, maxLength: 500 }
+        title: { type: string, maxLength: 100 }
+        body: { type: string, maxLength: 2000 }
         attachmentIds: { type: array, maxItems: 20, items: { type: string }, description: 본인 사진 ID를 표시할 순서로 보냅니다. 저장된 파일 크기의 합계는 20MB(20 × 1024²바이트)까지 허용합니다. }
     SearchTermInput:
       type: object
@@ -3347,8 +3356,9 @@ components:
         terms: { type: array, maxItems: 8, items: { type: string, maxLength: 40 } }
     PostPage:
       type: object
+      required: [items, hasNext]
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/Post' } }
+        items: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/PostSummary' } }
         hasNext: { type: boolean }
         suggestedQuery:
           type: string

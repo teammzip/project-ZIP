@@ -152,7 +152,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 가계부 메모 초안 준비 요청 DTO
 
-2026-12-03부터 `POST /api/memos/ledger-draft`의 `LedgerMemoDraftRequest`가 `kind`와 `label`을 확인한 뒤 입력에 맞는 검증을 적용합니다. 브라우저는 기존 메모를 열 때 `memoId`, 초안을 준비할 때 `key`와 필요한 `incomeType`을 보냅니다. 서버는 두 경로에서 `200`과 문자열 `id`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoDraftRequest.java) · [프론트 요청](../../frontend/src/features/life/ledgerMemoNavigation.ts#L19) · [OpenAPI 요청 정의](../../backend/openapi.yaml#L3207)
+2026-12-03부터 `POST /api/memos/ledger-draft`의 `LedgerMemoDraftRequest`가 `kind`와 `label`을 확인한 뒤 입력에 맞는 검증을 적용합니다. 브라우저는 기존 메모를 열 때 `memoId`, 초안을 준비할 때 `key`와 필요한 `incomeType`을 보냅니다. 서버는 두 경로에서 `200`과 문자열 `id`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoDraftRequest.java) · [프론트 요청](../../frontend/src/features/life/ledgerMemoNavigation.ts#L19) · [OpenAPI 초안 준비 요청](../../backend/openapi.yaml#L3858)
 
 - `memoId`가 `null`이 아니면 `key`보다 우선합니다. 문자열 또는 정수 ID에 대해 같은 회원·가계부 종류인지 확인하며 일치하는 메모가 없으면 `404`입니다.
 - `memoId`를 생략하거나 `null`을 보내면 32자리 16진수 `key`로 기존 초안을 찾습니다. 같은 키의 `draft:`·`saved:` 기록을 먼저 확인하고, 새 수입 초안을 만들 때만 `incomeType`을 검사합니다. 이 값이 생략되거나 `null`이면 `fixed`입니다. 초안 폐기에서도 같은 키 형식을 검사합니다. [초안 준비·폐기 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)

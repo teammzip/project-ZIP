@@ -1,7 +1,6 @@
 package com.zip.backend.community;
 
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -28,8 +27,8 @@ public class CommunityController {
     }
 
     @GetMapping("/api/posts/my-count")
-    public Map<String, Long> myPostCount(@AuthenticationPrincipal Jwt jwt) {
-        return Map.of("count", community.myPostCount(userId(jwt)));
+    public PostCountResponse myPostCount(@AuthenticationPrincipal Jwt jwt) {
+        return new PostCountResponse(community.myPostCount(userId(jwt)));
     }
 
     /** 내가 쓴 글 (공개 글, 최신순, 20개씩). /api/posts/{id} 보다 먼저 맞춰지도록 고정 경로 */
@@ -56,10 +55,10 @@ public class CommunityController {
     public CommunityNeighborsResponse neighbors(@AuthenticationPrincipal Jwt jwt) { return community.neighbors(userId(jwt)); }
 
     @GetMapping("/api/posts/popular")
-    public List<PostResponse> popularPosts(@AuthenticationPrincipal Jwt jwt) { return community.popularPosts(userId(jwt)); }
+    public List<PostSummaryResponse> popularPosts(@AuthenticationPrincipal Jwt jwt) { return community.popularPosts(userId(jwt)); }
 
     @GetMapping("/api/posts/trending")
-    public List<PostResponse> trendingPosts(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String scope,
+    public List<PostSummaryResponse> trendingPosts(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String scope,
         @RequestParam(required = false) String category, @RequestParam(required = false) String q,
         @RequestParam(required = false) String regionId) {
         return community.trendingPosts(userId(jwt), scope, category, q, regionId);

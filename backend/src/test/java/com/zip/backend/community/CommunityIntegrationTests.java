@@ -3,6 +3,7 @@ package com.zip.backend.community;
 import static com.zip.backend.common.Zones.KOREA;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -10,6 +11,9 @@ import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.YearMonth;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -363,12 +367,21 @@ class CommunityIntegrationTests {
             .andExpect(status().isCreated()).andExpect(jsonPath("$.thumbnail").value("/api/files/content/second"))
             .andReturn().getResponse().getContentAsString(), "$.id");
         write(mapo, "FREE", "글만", "내용");
-        for (String path : new String[] {"/api/posts", "/api/posts/mine", "/api/posts/popular"}) {
-            call(mapo, get(path), null).andExpect(status().isOk())
-                .andExpect(jsonPath(path.equals("/api/posts/popular") ? "$[?(@.id == '" + photo + "')].thumbnail" : "$.items[?(@.id == '" + photo + "')].thumbnail")
-                    .value("/api/files/content/second"))
-                .andExpect(jsonPath(path.equals("/api/posts/popular") ? "$[?(@.title == '글만')].thumbnail" : "$.items[?(@.title == '글만')].thumbnail")
-                    .value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())));
+        call(mapo, post("/api/posts/{id}/comments", photo), "{\"body\":\"사진을 확인했어요\"}").andExpect(status().isCreated());
+        call(mapo, put("/api/posts/{id}/like", photo), null).andExpect(status().isOk());
+        String detail = call(mapo, get("/api/posts/{id}", photo), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.attachments.length()").value(2)).andExpect(jsonPath("$.comments.length()").value(1))
+            .andReturn().getResponse().getContentAsString();
+        Map<String, Object> expectedSummary = new LinkedHashMap<>(JsonPath.<Map<String, Object>>read(detail, "$"));
+        expectedSummary.remove("attachments");
+        expectedSummary.remove("comments");
+        for (String path : new String[] {"/api/posts", "/api/posts/mine", "/api/posts/popular", "/api/posts/trending"}) {
+            String response = call(mapo, get(path), null).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            List<Map<String, Object>> rows = JsonPath.read(response, path.equals("/api/posts") || path.equals("/api/posts/mine") ? "$.items" : "$");
+            assertEquals(expectedSummary, rows.stream().filter(row -> photo.equals(row.get("id"))).findFirst().orElseThrow());
+            var withoutPhoto = rows.stream().filter(row -> "글만".equals(row.get("title"))).findFirst().orElseThrow();
+            assertTrue(withoutPhoto.containsKey("thumbnail"));
+            assertEquals(null, withoutPhoto.get("thumbnail"));
         }
         call(mapo, get("/api/posts"), null).andExpect(jsonPath("$.items[0].attachments").doesNotHaveJsonPath());
         // 첫 사진을 빼면 다음 사진으로

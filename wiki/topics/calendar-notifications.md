@@ -53,7 +53,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`이고, [자동 생일 표시](#내-생일-표시-v23)는 `PROFILE_BIRTHDAY`입니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L263)
 
-브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L66) · [OpenAPI](../../backend/openapi.yaml#L450)
+브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L66) · [기간 조회 OpenAPI](../../backend/openapi.yaml#L443)
 
 ### 일정 등록·수정 요청 DTO
 

@@ -527,18 +527,18 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
-| GET | `/api/posts?scope=here\|near\|all&category=TIP&q=&sort=&page=0` | — | `{ items: [post], hasNext, suggestedQuery? }` |
+| GET | `/api/posts?scope=here\|near\|all&category=TIP&q=&sort=&page=0` | — | `{ items: [postSummary], hasNext, suggestedQuery? }` |
 | GET | `/api/posts?regionId=21&scope=here\|near&…` | — | 같은 모양. 다른 동네 둘러보기(2026-11-28): 내 동네 대신 `regionId` 동네 기준(scope 생략 시 here). `scope=all` 과 함께면 400, 없는 동네면 404. 내 동네 · 글 쓰는 동네는 그대로 |
 | GET | `/api/posts/my-count` | — | `{ count }` (로그인한 회원의 전체 공개 게시글 수) |
-| GET | `/api/posts/mine?page=` | — | `{ items: [post], hasNext }` 내가 쓴 공개 글 (동네와 상관없이 최신순, 20개씩 — my-count 와 같은 범위). 내 정보 › 내가 쓴 글 (2026-11-29) |
+| GET | `/api/posts/mine?page=` | — | `{ items: [postSummary], hasNext }` 내가 쓴 공개 글 (동네와 상관없이 최신순, 20개씩 — my-count 와 같은 범위). 내 정보 › 내가 쓴 글 (2026-11-29) |
 | GET | `/api/posts/search-terms` | — | `{ terms: [string] }` 인기 검색어: 최근 7일 많이 검색한 순 최대 8개. 지금 공개 글로 검색되는 말만, 서버가 5분 기억. 화면은 8개가 안 되면 기본 단어로 채움 (2026-11-29) |
 | POST | `/api/posts/search-terms` | `{ term: string }` | 확정한 검색어만 셈 (Enter · 검색 결과 글 열기 · 인기 검색어 누르기). 공백·소문자 정리 후 1~40자이고 남은 제어 문자가 없어야 함. 누락·`null`·유효하지 않은 값은 `400`. 기록하거나 중복·하루 30개 한도로 생략하면 본문 없이 `204`. 누가 검색했는지는 저장 안 함 |
-| GET | `/api/posts/popular` | — | `[post]` (내 동네 공개 글, 조회 수순 최대 3개, 목록 요약 모양) |
-| GET | `/api/posts/trending` | `?scope=&category=&q=&regionId=` | `[post]` 이번 달 지금 뜨는 동네 이야기. 한국 시간으로 이번 달에 작성한 공개 글을 공감 수 + 2 × 댓글 수 내림차순으로 최대 5개 반환. 동점이면 작성 시각·ID 내림차순. 동네·주제·검색 조건은 `GET /api/posts`와 같고 결과가 없으면 `[]` |
+| GET | `/api/posts/popular` | — | `[postSummary]` (내 동네 공개 글, 조회 수순 최대 3개) |
+| GET | `/api/posts/trending` | `?scope=&category=&q=&regionId=` | `[postSummary]` 이번 달 지금 뜨는 동네 이야기. 한국 시간으로 이번 달에 작성한 공개 글을 공감 수 + 2 × 댓글 수 내림차순으로 최대 5개 반환. 동점이면 작성 시각·ID 내림차순. 동네·주제·검색 조건은 `GET /api/posts`와 같고 결과가 없으면 `[]` |
 | GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. `scope=near` 글 목록과 같은 지역 관계를 사용하고 같은 시 · 도를 먼저 표시합니다. 상위 시 · 도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `region: null, neighbors: []` |
 | POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |
 | GET | `/api/posts/{id}` | — | `post` (댓글 포함) |
-| POST | `/api/posts` | `{ category, title, body, attachmentIds }` | `post`. 쓰기 횟수를 넘으면 429 `POST_TOO_FAST` · `POST_DAILY_LIMIT` (아래 "글 · 댓글 쓰기 횟수 제한") |
+| POST | `/api/posts` | `{ category, title, body, attachmentIds }` | `201`과 `post`. 쓰기 횟수를 넘으면 429 `POST_TOO_FAST` · `POST_DAILY_LIMIT` (아래 "글 · 댓글 쓰기 횟수 제한") |
 | PATCH | `/api/posts/{id}` | `{ category, title, body, attachmentIds }` | `post` (내 글만) |
 | DELETE | `/api/posts/{id}` | — | — (내 글만, `status = DELETED`) |
 | PUT · DELETE | `/api/posts/{id}/like` | — | `{ liked, likes }` |
@@ -571,11 +571,12 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 { "id": "10", "region": { "id": "2", "name": "마포구" }, "category": "TIP",
   "title": "곰팡이 제거 꿀팁", "body": "…", "author": { "id": "3", "nickname": "청소고수" }, "mine": false,
   "createdAt": "2026-10-20T21:10:00+09:00", "updatedAt": "2026-10-20T21:10:00+09:00",
-  "likes": 12, "liked": true, "commentCount": 1, "views": 24, "thumbnail": "/api/files/content/…",
+  "likes": 12, "liked": true, "reported": false, "homeTip": false, "commentCount": 1, "views": 24, "thumbnail": "/api/files/content/…",
   "attachments": [{ "id": "40", "name": "before.jpg", "type": "image/jpeg", "size": 183000, "url": "https://…" }],
   "comments": [{ "id": "8", "author": { "id": "1", "nickname": "지기" }, "body": "감사해요!", "mine": true, "createdAt": "…" }] }
 ```
-- **목록 요약**(`GET /api/posts` · `/api/posts/mine` · `/api/posts/popular` · `/api/posts/trending`)에는 `comments` · `attachments`가 없고, 목록 사진용 `thumbnail`(붙인 순서로 첫 사진 첨부의 주소, 사진이 없으면 `null`)만 있어요. 상세 · 쓰기 응답도 같은 `thumbnail`을 줘요. 목록 한 쪽의 첫 사진은 한 번의 조회로 읽어요(2026-12-02).
+- `postSummary`는 `PostSummaryResponse`와 프론트 `ServerPostSummary`에 대응해요. 본문 전체와 목록 사진용 `thumbnail`을 포함하고 `comments`·`attachments`는 생략해요. 사진이 없으면 `thumbnail`은 명시적 `null`이에요. `post`는 상세·등록·수정의 `PostResponse`와 `ServerPostDetail`에 대응하며 `comments`·`attachments`를 항상 배열로 보내요. 항목이 없으면 `[]`예요. 목록 한 쪽의 첫 사진은 한 번의 조회로 읽어요. [응답 DTO 계약](../wiki/topics/community-operations.md#게시글-응답-dto)
+- 글 제목은 앞뒤 공백 제거 후 1~100자 한 줄, 본문은 1~2,000자예요. 요청과 목록·상세 응답의 OpenAPI 길이 제한은 현재 서버 검증에 맞춰요.
 - `scope`: `here`(우리 동네) · `near`(주변 동네, `region_neighbors` — 육지 경계가 맞닿은 시 · 군 · 구, 전국) · `all`(전체). 동네는 글쓴이의 `users.region_id`.
 - `category`: `FREE` 자유 · `TIP` 꿀팁 · `QUESTION` 질문 · `TOWN` 동네 (프론트는 한글 이름으로 보여요)
 - `mine`: 토큰의 사용자가 쓴 글·댓글이면 `true` → 수정·삭제 버튼이 보여요. `liked`도 토큰 기준.

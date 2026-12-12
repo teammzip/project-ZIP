@@ -97,7 +97,7 @@ public class CommunityService {
         return new PostResponse.Page(items, hasNext, suggestion);
     }
 
-    public List<PostResponse> trendingPosts(long viewerId, String scope, String category, String q, String regionId) {
+    public List<PostSummaryResponse> trendingPosts(long viewerId, String scope, String category, String q, String regionId) {
         var range = postRange(scope, regionId);
         var filter = filter(category, q, 0);
         var regions = postRegions(viewerId, range, regionId);
@@ -152,7 +152,7 @@ public class CommunityService {
         return new CommunityNeighborsResponse.Region(Long.toString(region.id()), region.name(), region.sido());
     }
 
-    public List<PostResponse> popularPosts(long viewerId) {
+    public List<PostSummaryResponse> popularPosts(long viewerId) {
         var region = repository.userRegion(viewerId);
         if (region.isEmpty()) return List.of();
         return summaries(repository.popularPosts(viewerId, region.get(), HOME_POST_LIMIT), viewerId);
@@ -516,27 +516,28 @@ public class CommunityService {
     // ---------- 응답 모양 (frontend/API.md 7장) ----------
 
     /** 목록용 요약 (댓글 · 첨부 없이). 목록 사진은 이 쪽의 글 전부의 첫 사진을 한 번에 읽어요 */
-    private List<PostResponse> summaries(List<CommunityRepository.PostRow> rows, long viewerId) {
+    private List<PostSummaryResponse> summaries(List<CommunityRepository.PostRow> rows, long viewerId) {
         var thumbnails = repository.firstImages(rows.stream().map(CommunityRepository.PostRow::id).toList());
-        return rows.stream().map(row -> post(row, viewerId, null, null, thumbnails.get(row.id()))).toList();
+        return rows.stream().map(row -> new PostSummaryResponse(
+            Long.toString(row.id()), new PostResponse.Region(Long.toString(row.regionId()), row.regionName()),
+            row.category(), row.title(), row.body(), new PostResponse.Author(Long.toString(row.userId()), row.nickname()),
+            row.userId() == viewerId, row.createdAt().toString(),
+            row.updatedAt() == null ? row.createdAt().toString() : row.updatedAt().toString(),
+            row.likes(), row.liked(), row.reported(), row.comments(), row.views(), row.homeTip(), thumbnails.get(row.id())))
+            .toList();
     }
 
     private static PostResponse post(CommunityRepository.PostRow row, long viewerId,
         List<CommunityRepository.CommentRow> comments, List<CommunityRepository.AttachmentRow> attachments) {
         // 상세는 첨부 중 첫 사진 (목록 요약과 같은 기준)
-        String thumbnail = attachments == null ? null : attachments.stream().filter(a -> a.type() != null && a.type().startsWith("image/"))
+        String thumbnail = attachments.stream().filter(a -> a.type() != null && a.type().startsWith("image/"))
             .map(CommunityRepository.AttachmentRow::url).findFirst().orElse(null);
-        return post(row, viewerId, comments, attachments, thumbnail);
-    }
-
-    private static PostResponse post(CommunityRepository.PostRow row, long viewerId,
-        List<CommunityRepository.CommentRow> comments, List<CommunityRepository.AttachmentRow> attachments, String thumbnail) {
         var region = new PostResponse.Region(Long.toString(row.regionId()), row.regionName());
         var author = new PostResponse.Author(Long.toString(row.userId()), row.nickname());
         String createdAt = row.createdAt().toString();
         String updatedAt = row.updatedAt() == null ? createdAt : row.updatedAt().toString();
-        var attachmentResponses = attachments == null ? null : attachments.stream().map(CommunityService::attachment).toList();
-        var commentResponses = comments == null ? null : comments.stream().map(c -> comment(c, viewerId)).toList();
+        var attachmentResponses = attachments.stream().map(CommunityService::attachment).toList();
+        var commentResponses = comments.stream().map(c -> comment(c, viewerId)).toList();
         return new PostResponse(Long.toString(row.id()), region, row.category(), row.title(), row.body(), author,
             row.userId() == viewerId, createdAt, updatedAt, row.likes(), row.liked(), row.reported(), row.comments(),
             row.views(), row.homeTip(), thumbnail, attachmentResponses, commentResponses);
