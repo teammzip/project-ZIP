@@ -37,7 +37,8 @@ export type ServerPostSummary = {
 
 export type ServerPostDetail = ServerPostSummary & {
   attachments: ServerAttachment[]
-  comments: ServerComment[]
+  /** 서버 상세 응답에는 항상 있지만, 댓글이 없는 응답(이전 서버 · 테스트 응답)도 빈 목록으로 다룸 */
+  comments?: ServerComment[]
 }
 
 type PostLikeResponse = Pick<ServerPostSummary, 'liked' | 'likes'>
@@ -70,7 +71,7 @@ export const toPostSummary = (p: ServerPostSummary): Post => ({
 
 const toPostDetail = (p: ServerPostDetail): Post => ({
   ...toPostSummary(p),
-  comments: p.comments.map(toComment),
+  comments: (p.comments ?? []).map(toComment),
   attachments: p.attachments.map(toAttachment),
 })
 
