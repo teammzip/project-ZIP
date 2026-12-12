@@ -199,6 +199,75 @@ class MySqlIntegrationTests {
     }
 
     @Test
+    void profileBirthdayMigrationFromV22PreservesExistingProfilesAndEvents() throws SQLException {
+        String schema = "zip_profile_birthday_v22";
+        var previous = createDatabase(schema);
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("22").load().migrate();
+        previous.update("INSERT INTO users(id,login_id,nickname) VALUES (501,'oldbirth501','이전회원'),(502,'oldbirth502','생일없음')");
+        previous.update("""
+            INSERT INTO user_personal_info(user_id,birth_date,birth_calendar,birth_original,birth_leap_month)
+            VALUES (501,'2023-03-22','lunar','2023-02-01',1),(502,NULL,'solar',NULL,0)
+            """);
+        previous.update("""
+            INSERT INTO events(id,user_id,title,event_date,is_anniversary,repeat_yearly,calendar_type,original_date,leap_month,calendar_fallback,is_birthday)
+            VALUES (1,501,'기존 음력 입주','2023-03-22',1,1,'lunar','2023-02-01',1,'solar',0),
+                   (2,501,'직접 저장한 생일','2000-04-04',1,1,'lunar','2000-02-30',0,'lastDay',1),
+                   (3,502,'일반 일정','2026-04-16',0,0,'solar',NULL,0,'lastDay',0)
+            """);
+        var profiles = previous.queryForList("SELECT * FROM user_personal_info ORDER BY user_id");
+        var events = previous.queryForList("SELECT * FROM events ORDER BY id");
+        var installed = history(previous);
+        assertThat(installed).endsWith("22:SQL").doesNotContain("23:SQL");
+
+        var flyway = Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("23").load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        flyway.validate();
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        assertThat(history(previous)).hasSize(installed.size() + 1)
+            .startsWith(installed.toArray(String[]::new)).endsWith("23:SQL");
+        var upgradedProfiles = previous.queryForList("SELECT * FROM user_personal_info ORDER BY user_id");
+        upgradedProfiles.forEach(row -> {
+            assertThat(row.remove("birthday_display")).isEqualTo("off");
+            assertThat(row.remove("birthday_event_id")).isNull();
+        });
+        assertThat(upgradedProfiles).isEqualTo(profiles);
+        assertThat(previous.queryForList("SELECT * FROM events ORDER BY id")).isEqualTo(events);
+        assertThatThrownBy(() -> previous.update("UPDATE user_personal_info SET birthday_display='lunar' WHERE user_id=502"))
+            .isInstanceOf(org.springframework.dao.DataAccessException.class).hasMessageContaining("chk_birthday_display");
+        assertThatThrownBy(() -> previous.update("UPDATE user_personal_info SET birthday_event_id=999 WHERE user_id=501"))
+            .isInstanceOf(org.springframework.dao.DataAccessException.class).hasMessageContaining("fk_personal_birthday_event");
+    }
+
+    @Test
+    void profileBirthdayDisplayUsesV23AndKeepsManualEventRows() throws Exception {
+        String token = login("birthmode");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='birthmode'", Long.class);
+        jdbc.update("""
+            INSERT INTO user_term_agreements(user_id,terms_id,agreed_at)
+            SELECT ?,id,CURRENT_TIMESTAMP FROM terms_documents
+            """, user);
+        var existing = calendar.createEvent(user, new CalendarEventRequest.Create("2001-04-04", "", "이전 기념일", "", true, true, false, null,
+            null, null, null, null, null));
+        call(token, put("/api/me/housing-onboarding"), """
+            {"action":"save","birth":"2000-04-04","birthdayDisplay":"lunar"}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.birthdayDisplay").value("lunar"));
+        assertThat(jdbc.queryForObject("SELECT birthday_display FROM user_personal_info WHERE user_id=?", String.class, user)).isEqualTo("lunar");
+        call(token, patch("/api/me/profile-info"), """
+            {"nickname":"생일검증","birth":"2000-04-04","birthdayDisplay":"lunar","birthdayEventId":"%s"}
+            """.formatted(existing.id())).andExpect(status().isOk());
+        assertThat(calendar.events(user, null, null)).singleElement().satisfies(event -> {
+            assertThat(event.source()).isEqualTo("PROFILE_BIRTHDAY");
+            assertThat(event.originalDate()).isEqualTo("2000-02-30");
+        });
+        assertThat(jdbc.queryForObject("SELECT title FROM events WHERE id=?", String.class, existing.id())).isEqualTo("이전 기념일");
+        calendar.deleteEvent(user, existing.id());
+        assertThat(jdbc.queryForObject("SELECT birthday_event_id FROM user_personal_info WHERE user_id=?", Long.class, user)).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='23' AND success=1", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     void lunarBirthAndAnniversaryPersistThroughMySqlMigration() throws Exception {
         String token = login("lunarcheck");
         long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='lunarcheck'", Long.class);

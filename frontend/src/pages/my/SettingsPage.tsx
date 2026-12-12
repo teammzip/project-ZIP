@@ -72,6 +72,7 @@ export function SettingsPage() {
   const sanctionsOpen = sheet === 'sanctions' || searchParams.get('sheet') === 'sanctions'
   // 가계부 월세 · 관리비의 "내 집 정보에서 수정" 링크는 /my/settings?sheet=home 으로 와서 내 집 정보 창을 바로 열어요
   const homeOpen = sheet === 'life' || searchParams.get('sheet') === 'home'
+  const personalOpen = sheet === 'personal' || searchParams.get('sheet') === 'personal'
   const closeSheetParam = () => {
     setSheet(null)
     if (!searchParams.has('sheet')) return
@@ -267,8 +268,8 @@ export function SettingsPage() {
         }
       }} onSaved={() => notify('프로필을 바꿨어요.')} />
 
-      <Modal open={sheet === 'personal'} onClose={close} title="내 정보">
-        {sheet === 'personal' && <PersonalInfoCard />}
+      <Modal open={personalOpen} onClose={closeSheetParam} title="내 정보">
+        {personalOpen && <PersonalInfoCard />}
       </Modal>
 
       <Modal open={salaryOpen} onClose={() => setSalaryOpen(false)} title="수입 정보">

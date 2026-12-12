@@ -3,6 +3,8 @@ package com.zip.backend;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.zip.backend.auth.AuthService;
 import java.lang.reflect.InvocationTargetException;
@@ -22,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
@@ -68,6 +71,7 @@ class QueryBudgetTests {
 
     @Autowired MockMvc mvc;
     @Autowired AuthService auth;
+    @Autowired JdbcTemplate jdbc;
 
     /** 두 번째 호출(기본값 만들기 같은 첫 호출 비용이 빠진 평소 상태)의 SQL 개수 */
     int statements(String token, MockHttpServletRequestBuilder request) throws Exception {
@@ -91,6 +95,53 @@ class QueryBudgetTests {
         assertThat(statements(token, get("/api/ledger/income").param("month", month).param("timeZone", "Asia/Seoul").param("incomeType", "fixed"))).isLessThanOrEqualTo(5);
         assertThat(statements(token, get("/api/me/salary/months/" + month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(3);
         assertThat(statements(token, get("/api/me/home-info"))).isLessThanOrEqualTo(10);
+    }
+
+    @Test
+    void eventsUseTwoStatementsWithProfileBirthdayOffSolarOrLunar() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "birthday-budget", "birthday-budget@example.test", "생일예산").accessToken();
+        auth.socialLogin("GOOGLE", "other-budget", "other-budget@example.test", "다른회원");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE email='birthday-budget@example.test'", Long.class);
+        long other = jdbc.queryForObject("SELECT id FROM users WHERE email='other-budget@example.test'", Long.class);
+        jdbc.update("INSERT INTO user_personal_info(user_id, birth_date) VALUES (?, '2000-04-04')", user);
+        jdbc.update("INSERT INTO user_personal_info(user_id, birth_date, birthday_display) VALUES (?, '1999-01-01', 'solar')", other);
+        jdbc.update("INSERT INTO events(user_id, title, event_date) VALUES (?, '다른 회원 일정', '2026-04-16')", other);
+
+        listEvents(token, false).andExpect(jsonPath("$.length()").value(0));
+        jdbc.update("UPDATE user_personal_info SET birthday_display='solar' WHERE user_id=?", user);
+        listEvents(token, false).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].source").value("PROFILE_BIRTHDAY"))
+            .andExpect(jsonPath("$[0].date").value("2000-04-04"));
+
+        jdbc.update("INSERT INTO events(user_id, title, event_date) VALUES (?, '기간 밖 일정', '2026-05-01')", user);
+        // A ranged query that finds no event rows still returns the repeating profile birthday.
+        listEvents(token, true).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value("0"));
+        jdbc.update("""
+            INSERT INTO events(user_id, title, event_date, is_anniversary, repeat_yearly, calendar_type, original_date, leap_month, calendar_fallback)
+            VALUES (?, '기존 음력 기념일', '2023-03-22', TRUE, TRUE, 'lunar', '2023-02-01', TRUE, 'solar')
+            """, user);
+        jdbc.update("UPDATE user_personal_info SET birthday_display='lunar' WHERE user_id=?", user);
+        listEvents(token, true).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].title").value("기존 음력 기념일"))
+            .andExpect(jsonPath("$[0].originalDate").value("2023-02-01"))
+            .andExpect(jsonPath("$[0].leapMonth").value(true))
+            .andExpect(jsonPath("$[0].calendarFallback").value("solar"))
+            .andExpect(jsonPath("$[0].birthday").doesNotExist())
+            .andExpect(jsonPath("$[1].source").value("PROFILE_BIRTHDAY"))
+            .andExpect(jsonPath("$[1].originalDate").value("2000-02-30"));
+        jdbc.update("UPDATE user_personal_info SET birthday_display='off' WHERE user_id=?", user);
+        listEvents(token, true).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("기존 음력 기념일"));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions listEvents(String token, boolean ranged) throws Exception {
+        var request = get("/api/events").header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        if (ranged) request.param("from", "2026-04-01").param("to", "2026-04-30");
+        STATEMENTS.set(0);
+        var result = mvc.perform(request).andExpect(status().isOk());
+        assertThat(STATEMENTS.get()).isEqualTo(2);
+        return result;
     }
 
     @Test

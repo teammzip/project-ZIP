@@ -72,7 +72,17 @@ public class CalendarService {
                 throw new ApiException(400, "기간은 " + RANGE_MAX_DAYS + "일 이내로 골라 주세요.");
             }
         }
-        return repository.events(userId, start, end, EVENTS_MAX).stream().map(CalendarService::event).toList();
+        var list = repository.events(userId, start, end, EVENTS_MAX);
+        var birthday = list.birthday();
+        if (birthday == null) return list.rows().stream().map(CalendarService::event).toList();
+        var visible = new ArrayList<CalendarEventResponse>();
+        for (var row : list.rows()) {
+            if (!birthday.covers(row.id(), row.title(), row.date(), row.anniv(), row.yearly(), row.calendarType(), row.originalDate(), row.leapMonth())) {
+                visible.add(event(row));
+            }
+        }
+        visible.add(birthday.response());
+        return List.copyOf(visible);
     }
 
     @Transactional

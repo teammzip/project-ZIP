@@ -4852,6 +4852,26 @@
       "collation": ""
     },
     {
+      "table": "user_personal_info",
+      "column": "birthday_display",
+      "type": "varchar(5)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "user_personal_info",
+      "column": "birthday_event_id",
+      "type": "bigint unsigned",
+      "nullable": "YES",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
       "table": "home_contracts",
       "column": "user_id",
       "type": "bigint unsigned",
@@ -6295,6 +6315,14 @@
     },
     {
       "table": "user_personal_info",
+      "name": "fk_personal_birthday_event",
+      "column": "birthday_event_id",
+      "target": "events",
+      "target_column": "id",
+      "delete_rule": "SET NULL"
+    },
+    {
+      "table": "user_personal_info",
       "name": "fk_user_personal_info_user",
       "column": "user_id",
       "target": "users",
@@ -6482,6 +6510,10 @@
     {
       "table": "place_review_reports",
       "name": "chk_place_review_reports_place_key"
+    },
+    {
+      "table": "user_personal_info",
+      "name": "chk_birthday_display"
     },
     {
       "table": "user_personal_info",

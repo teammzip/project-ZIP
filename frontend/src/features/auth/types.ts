@@ -1,3 +1,5 @@
+import type { BirthdayDisplay } from '@/lib/birthCalendar'
+
 /* 인증 관련 타입. 백엔드와 요청/응답 모양을 맞출 때 이 파일을 기준으로 이야기하면 됩니다. */
 
 export type SocialProvider = 'kakao' | 'google' | 'naver'
@@ -13,6 +15,8 @@ export type User = {
   birth?: string | null
   birthCalendar?: 'solar' | 'lunar'
   birthLeapMonth?: boolean
+  birthdayDisplay?: BirthdayDisplay
+  birthdayEventId?: string
   address: string
   /** 사는 동네 (DB users.region_id → regions). name 은 구 이름, fullName 은 시 · 도를 붙인 이름("서울특별시 중구"). 주소에서 동네를 못 찾으면 없음 */
   region?: { id: string; name: string; fullName?: string } | null

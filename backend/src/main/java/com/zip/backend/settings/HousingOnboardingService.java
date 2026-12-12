@@ -26,9 +26,10 @@ public class HousingOnboardingService {
     private final DocumentImportService documents;
     private final Clock clock;
     private final JsonMapper json;
+    private final ProfileBirth profileBirth;
 
     public HousingOnboardingService(JdbcTemplate jdbc, AuthRepository accounts, AuthService auth, HomeInfoService homes,
-            SettingsRepository settings, SalaryService salaries, DocumentImportService documents, Clock clock, JsonMapper json) {
+            SettingsRepository settings, SalaryService salaries, DocumentImportService documents, Clock clock, JsonMapper json, ProfileBirth profileBirth) {
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.auth = auth;
@@ -38,6 +39,7 @@ public class HousingOnboardingService {
         this.documents = documents;
         this.clock = clock;
         this.json = json;
+        this.profileBirth = profileBirth;
     }
 
     @Transactional
@@ -59,8 +61,11 @@ public class HousingOnboardingService {
         String address = answers.address();
         if (address != null) auth.saveOnboardingAddress(user, address);
         String birth = answers.birth();
+        String display = answers.birthdayDisplay();
         if (birth != null) {
-            ProfileBirth.save(jdbc, user, ProfileBirth.parse(birth, answers.birthCalendar(), answers.birthLeapMonth(), clock), birth, answers.birthCalendar(), answers.birthLeapMonth());
+            profileBirth.save(user, ProfileBirth.parse(birth, answers.birthCalendar(), answers.birthLeapMonth(), clock), birth, answers.birthCalendar(), answers.birthLeapMonth(), display, null);
+        } else if (display != null && !"off".equals(display)) {
+            throw SettingsInput.bad("생년월일을 입력해 주세요.");
         }
         var salaryDocument = answers.salaryDocument();
         if (salaryDocument != null) {

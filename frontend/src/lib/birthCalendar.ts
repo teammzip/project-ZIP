@@ -1,6 +1,8 @@
 import years from '../../../shared/korean-lunar-years.json'
 
 export type CalendarType = 'solar' | 'lunar'
+export type BirthdayDisplay = CalendarType | 'off'
+export const birthdayDisplayLabels = { off: '표시 안 함', solar: '양력으로 표시', lunar: '음력으로 표시' } satisfies Record<BirthdayDisplay, string>
 export type CalendarFallback = 'lastDay' | 'solar'
 export type CalendarDate = { calendarType?: CalendarType; originalDate?: string | null; leapMonth?: boolean; calendarFallback?: CalendarFallback }
 const table = years as unknown as Record<string, [string, number, number[]]>
@@ -27,6 +29,42 @@ export function lunarToSolar(value: string, leapMonth = false): string | null {
 
 export function birthToSolar(birth: string, calendarType: CalendarType = 'solar', leapMonth = false): string | null {
   return calendarType === 'lunar' ? lunarToSolar(birth, leapMonth) : validSolarDate(birth) ? birth : null
+}
+
+export function solarToLunar(date: string): { date: string; leapMonth: boolean } | null {
+  if (!validSolarDate(date)) return null
+  const solar = Date.parse(`${date}T00:00:00Z`)
+  const solarYear = Number(date.slice(0, 4))
+  for (let year = solarYear; year >= solarYear - 1; year--) {
+    const row = table[year]
+    if (!row) continue
+    let offset = (solar - Date.parse(`${row[0]}T00:00:00Z`)) / DAY
+    if (offset < 0) continue
+    for (const [index, days] of row[2].entries()) {
+      if (offset < days) {
+        const leap = row[1] > 0 && index === row[1]
+        const month = row[1] > 0 && index >= row[1] ? index : index + 1
+        return { date: `${year}-${String(month).padStart(2, '0')}-${String(offset + 1).padStart(2, '0')}`, leapMonth: leap }
+      }
+      offset -= days
+    }
+  }
+  return null
+}
+
+export function birthdayRepeat(birth: string, calendar: CalendarType | undefined, leap: boolean | undefined, display: BirthdayDisplay): (CalendarDate & { date: string }) | null {
+  if (display === 'off') return null
+  const date = birthToSolar(birth, calendar, leap)
+  if (!date) return null
+  if (display === 'solar') return { date, calendarType: 'solar' }
+  const lunar = solarToLunar(date)
+  return lunar ? { date, calendarType: 'lunar', originalDate: lunar.date, leapMonth: lunar.leapMonth } : null
+}
+
+export function nextBirthday(repeat: NonNullable<ReturnType<typeof birthdayRepeat>>, today: string): string | null {
+  const year = Number(today.slice(0, 4))
+  const dates = [year - 1, year, year + 1].map((y) => anniversaryDate(repeat.date, y, repeat))
+  return dates.filter((d): d is string => d !== null && d >= today && d >= repeat.date).sort()[0] ?? null
 }
 
 /** Same policy and table as backend BirthCalendar. year is a lunar year for lunar input. */

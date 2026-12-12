@@ -14,7 +14,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 ### 내가 쓴 장소 리뷰 응답 DTO
 
-2026-12-10 로컬 `backend`(`2366257`) 작업 트리에서 화면별 조회를 분리했습니다. 세 API 모두 인증된 회원 ID로 범위를 정합니다. [리뷰 OpenAPI](../../backend/openapi.yaml#L1644) · [프론트 API 계약](../../frontend/API.md#9-지도-) · [장소 리뷰 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java)
+2026-12-10 로컬 `backend`(`2366257`) 작업 트리에서 화면별 조회를 분리했습니다. 세 API 모두 인증된 회원 ID로 범위를 정합니다. [리뷰 OpenAPI](../../backend/openapi.yaml#L1652) · [프론트 API 계약](../../frontend/API.md#9-지도-) · [장소 리뷰 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java)
 
 | 화면 | 조회 | 응답 |
 | --- | --- | --- |

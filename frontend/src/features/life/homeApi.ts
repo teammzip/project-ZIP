@@ -12,6 +12,7 @@ import type { ServerBill } from './billsApi'
 import type { SalaryInput } from './salaryApi'
 import type { ReviewedSalaryDocument } from '@/features/documents/IncomeDocumentImport'
 import { useLifeStore } from './store'
+import type { BirthdayDisplay } from '@/lib/birthCalendar'
 
 type Contract = { kind: ContractKind; deposit: number; mgmtIncluded: boolean; mgmtFee: number; contractFee: number }
 export type HomeInput = Contract & { homeAddress?: string | null; rent: number; rentDay: number; moveIn?: string; contractEnd?: string; loan?: LoanTerms | null }
@@ -25,6 +26,7 @@ export type HousingOnboardingInput = { action: 'skip' } | {
   birth?: string
   birthCalendar?: 'solar' | 'lunar'
   birthLeapMonth?: boolean
+  birthdayDisplay?: BirthdayDisplay
   salary?: SalaryInput | { amount: number; incomePeriod: 'monthly' | 'annual'; paymentDay?: number }
   salaryDocument?: ReviewedSalaryDocument & { autoRegister?: boolean }
   timeZone?: string

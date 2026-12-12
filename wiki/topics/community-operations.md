@@ -523,7 +523,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ### 관리자 게시글·댓글 신고 목록 응답 DTO
 
-2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L2956) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
+2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3367) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
 
 DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. 게시글과 원글을 찾을 수 없는 댓글 신고의 전체 JSON을 비교했고, 관리자 권한, 상태 필터, 같은 시각의 ID 내림차순, 삭제 전후의 제목·삭제 사유를 확인했습니다. [관리자 커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
 

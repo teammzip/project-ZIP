@@ -151,10 +151,11 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 
 ### 내 개인 정보
 
-음력 응답에는 `birthCalendar: "lunar"`, `birthLeapMonth`를 포함하고 `birth`는 원본 음력 문자열을 반환합니다. DB `birth_date`는 항상 양력이며 나이도 해당 양력 생년월일로 계산합니다. 설문도 같은 역법 필드를 받습니다.
+음력 응답에는 `birthCalendar: "lunar"`, `birthLeapMonth`를 포함하고 `birth`는 원본 음력 문자열을 반환합니다. DB `birth_date`는 항상 양력이며 나이도 해당 양력 생년월일로 계산합니다. 설문도 같은 역법 필드를 받습니다. 내 생일 표시가 켜져 있으면 설문·내 정보·본인 인증 응답에 `birthdayDisplay: "solar" | "lunar"`가 포함됩니다.
 
 `GET /api/me/profile-info`와 `PATCH /api/me/profile-info`는 로그인한 본인의 `200` 응답으로 `{ username, email, nickname, birth }`를 반환합니다. 로그인 아이디, 이메일, 생년월일이 각각 없으면 해당 키에 `null`을 보내며, `nickname`은 문자열입니다.
 
+설문 저장과 내 정보 수정은 `birthdayDisplay`(`off`, `solar`, `lunar`)를 선택 항목으로 받습니다. 생략하면 기존 설정을 유지하며 초기값은 `off`입니다. 생년월일을 비우면 표시도 꺼집니다. `lunar`는 양력 출생일을 자동 환산하며 지원 범위 밖 날짜는 `400`입니다. 내 정보의 `birthdayEventId`는 본인의 매년 반복 기념일을 연결합니다. 생략하면 유지하고 `""`는 해제합니다. 응답은 연결된 `birthdayEventId`와 `birthdayEventTitle`을 포함합니다.
 
 수정 본문에는 문자열 `nickname`과 `birth`를 모두 보냅니다. 닉네임은 앞뒤 공백을 제거한 뒤 2~12자입니다. 선택 항목 `birthCalendar`(solar/lunar, 기본 solar)와 `birthLeapMonth`(boolean, 기본 false)를 함께 보낼 수 있습니다. 생년월일은 입력한 역법의 `YYYY-MM-DD`이며 양력 변환 후 서울 시간대 기준 오늘까지여야 합니다. 음력은 1900-01-01 ~ 2050-11-18의 실제 날짜와 윤달 여부를 검증하며 빈 문자열 `""`로 보내면 미등록 상태로 저장합니다. 필수 필드 생략·`null`·계약에 없는 추가 필드는 `400`입니다. 개인 정보 행이 없으면 기존 주거 설문의 생년월일을 읽고, 개인 정보에서 비운 뒤에는 저장된 `null`을 반환합니다. [내 개인 정보 수정 계약](../wiki/topics/application.md#내-개인-정보-수정-요청-dto)
 
@@ -289,6 +290,7 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 | PATCH | `/api/event-presets/{id}` | `{ title, category }` | `200`과 수정한 `EventPreset` |
 | DELETE | `/api/event-presets/{id}` | — | `204` |
 
+- 내 생일 표시를 켜면 `GET /api/events`에 `id: "0"`, `source: "PROFILE_BIRTHDAY"`인 읽기 전용 연간 기념일이 추가됩니다. 연결했거나 자동 확인한 기존 생일은 목록에서 잠시 제외합니다. 표시를 끄면 기존 일정은 다시 조회됩니다. [일치 조건](../wiki/topics/calendar-notifications.md#내-생일-표시-v23)
 - 일정 등록·수정의 공통 선택 필드는 `time`, `category`, `anniv`, `birthday`, `yearly`, `done`, `calendarType`, `originalDate`, `leapMonth`, `calendarFallback`입니다. 등록에서는 생략이나 `null`에 기본값을 사용해요. `source` 기본값은 `USER`이고 `RENT`도 지정할 수 있어요.
 - 수정에서는 생략하거나 `null`인 필드의 기존 값을 사용해요. `time: ""`는 종일, `category: ""`는 분류 없음으로 바꿔요. `{ "done": false }`만 보내면 완료를 해제할 수 있어요. 예전 요청이 `source`를 보내도 기존 출처를 유지해요. 두 요청 모두 JSON 객체가 필요해요. [등록·수정 요청 DTO](../wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
 - `EventCategory`는 `{ id, name, ico, system, items }`입니다. `system`은 변경·삭제가 제한되는 미분류에서 `true`이고, `items`는 기본 항목 제목 배열입니다. 기본 항목이 없으면 `[]`를 보냅니다.
@@ -807,8 +809,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
 | GET | `/api/memos` | 선택 쿼리 `q`, `includeTrash=true`와 선택 헤더 `If-None-Match` | `200`과 `[memo]` (고정 먼저, 최근 수정 순), 목록이 같으면 본문 없는 `304` |
-| POST | `/api/memos` | `{ title, body, color, pinned, checklist, items, folderId }` (전부 선택) | `201`과 `memo` |
-| PATCH | `/api/memos/{id}` | 바꾼 칸만 (`items`는 배열 통째로), 가계부 초안 확정은 `complete: true`, 휴지통 이동·복원은 `trashed: true`·`false` | `200`과 `memo` |
+| POST | `/api/memos` | `MemoCreateRequest`의 `title`, `body`, `color`, `pinned`, `checklist`, `items`, `folderId`는 모두 선택 | `201`과 `memo` |
+| PATCH | `/api/memos/{id}` | `MemoUpdateRequest`로 변경 필드를 보냅니다. `items`는 배열 전체, 초안 확정은 `complete: true`, 휴지통 이동·복원은 `trashed: true`·`false` | `200`과 `memo` |
 | DELETE | `/api/memos/{id}` | — | `204`, 활성 메모 즉시 삭제 |
 | DELETE | `/api/memos/trash/{id}` | — | `204`, 휴지통 메모 영구 삭제 |
 | POST | `/api/memos/ledger-draft` | 기존 메모를 열면 `{ kind, label, memoId }`, 초안을 준비하면 `{ kind, label, key, incomeType? }` | `200`과 `{ id }` (문자열 ID) |
@@ -819,6 +821,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | DELETE | `/api/memo-folders/{id}` | — | 204, 메모는 미분류로 보존 |
 
 서버 모드 동기화는 메모 목록의 `ETag`와 마지막 서버 목록을 로그인 세션의 메모리에 보관합니다. 창 포커스 복귀나 새로고침 이벤트에서 `If-None-Match`로 확인하고 `304`이면 기존 서버 목록 위에 아직 저장되지 않은 편집을 반영합니다. 홈 메모 설정은 매번 별도로 조회합니다. [메모 목록 동기화](../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+
+등록 본문을 생략하거나 `null`로 보내면 기본값으로 빈 메모를 만들어요. 기존 호출이 등록에 `complete`나 `trashed`를 보내면 서버는 두 값을 무시해요. 수정에는 JSON 객체가 필요하고 생략한 필드와 `null`로 보낸 필드는 유지해요. `body: ""`, `items: []`, `pinned: false`는 수정 값으로 반영해요. [메모 등록·수정 요청 계약](../wiki/topics/ledger-memos.md#메모-등록수정-요청-dto)
 
 기본 목록은 활성 메모만 반환해요. `includeTrash=true`면 복원 가능한 휴지통 메모도 포함하고 해당 메모에만 이동 시각 `trashedAt`(ISO 8601)을 반환해요. 30일 보관과 화면 동작은 [메모 메뉴와 휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)을 참고하세요.
 
@@ -832,7 +836,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
   "createdAt": "2026-10-23T10:38:00+09:00", "updatedAt": "2026-10-24T10:38:00+09:00" }
 ```
 - `checklist`가 `true`면 `items`(줄마다 체크), 아니면 `body`(글)를 써요. 바꿀 때 프론트가 글 한 줄 ↔ 항목 하나로 바꿔서 보내요.
-- 빠른 메모는 `{ body: "택배 반품" }`만 보내요 (제목 없음 → 화면은 첫 줄을 제목처럼 보여 줘요).
+- 빠른 메모는 API에 `{ body: "택배 반품" }`만 보내도 등록돼요. 앱에서는 사용자가 입력한 본문을 공통 등록 요청의 기본값과 함께 전송하고, 화면에서 첫 줄을 제목처럼 보여 줘요.
 - 길이: 제목 60자, 글 5,000자, 항목 한 줄 100자.
 - `color`: `노랑` · `분홍` · `하늘` · `초록` · `보라` · `흰색` (영문 코드로 바꿔도 돼요: `YELLOW` 등)
 - 현재 표: `memos(id, user_id FK CASCADE, title VARCHAR(60), body TEXT, color, is_pinned, is_checklist, items JSON, created_at, updated_at)` + `(user_id, is_pinned, updated_at)` 인덱스

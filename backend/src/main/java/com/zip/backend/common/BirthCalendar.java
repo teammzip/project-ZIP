@@ -1,6 +1,7 @@
 package com.zip.backend.common;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import tools.jackson.databind.JsonNode;
@@ -49,6 +50,28 @@ public final class BirthCalendar {
     }
 
     private static LocalDate solarAnniversary(LocalDate base, int year) { return base.withYear(year); }
+
+    public record LunarDate(String date, boolean leapMonth) {}
+
+    public static LunarDate fromSolar(LocalDate date) {
+        for (int year = date.getYear(); year >= date.getYear() - 1; year--) {
+            var row = YEARS.get(Integer.toString(year));
+            if (row == null) continue;
+            long offset = ChronoUnit.DAYS.between(LocalDate.parse(row.get(0).asString()), date);
+            if (offset < 0) continue;
+            int leapMonth = row.get(1).asInt();
+            int index = 0;
+            for (var length : row.get(2)) {
+                int days = length.asInt();
+                boolean leap = leapMonth > 0 && index == leapMonth;
+                int month = leapMonth > 0 && index >= leapMonth ? index : index + 1;
+                if (offset < days) return new LunarDate(String.format("%04d-%02d-%02d", year, month, offset + 1), leap);
+                offset -= days;
+                index++;
+            }
+        }
+        return null;
+    }
 
     public static LocalDate anniversary(LocalDate base, int year, String type, String original, boolean leap, String fallback) {
         if (!"lunar".equals(type) || original == null) return solarAnniversary(base, year);

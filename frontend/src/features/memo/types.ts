@@ -23,3 +23,18 @@ export type Memo = {
 }
 
 export type MemoChanges = Partial<Pick<Memo, 'title' | 'body' | 'color' | 'pinned' | 'checklist' | 'items' | 'folderId'>>
+
+export type MemoCreateRequest = {
+  title?: string | null
+  body?: string | null
+  color?: string | null
+  pinned?: boolean | null
+  checklist?: boolean | null
+  items?: { text: string; done?: boolean | null }[] | null
+  folderId?: string | null
+}
+
+export type MemoUpdateRequest = MemoCreateRequest & {
+  complete?: boolean | null
+  trashed?: boolean | null
+}

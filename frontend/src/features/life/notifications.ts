@@ -8,6 +8,7 @@ import { relTime } from '@/lib/date'
 import { buildMockRentNoti, buildNotis, type Noti } from './derive'
 import { withDefaults } from './notiTypes'
 import { useLifeStore } from './store'
+import { useVisibleCalendarEvents } from './visibleCalendarEvents'
 
 /* 서버 알림은 id 앞에 's'를 붙이고 읽음 · 삭제를 서버에 저장해요.
  * 목업 모드의 일정 · 월세 알림은 브라우저에서 계산하고 읽음 · 삭제를 zip-life에 저장해요. */
@@ -74,7 +75,8 @@ function useServerNotis() {
  * notiOn: 꺼져 있으면 홈 알림 칸은 비우고 알림함은 "꺼져 있어요" 안내와 함께 지난 알림만 보여 줌 */
 export function useNotis() {
   const { kind } = useHousingContract()
-  const { events, settings, notiRead, notiDeleted, rentPaid } = useLifeStore(useShallow((s) => ({ events: s.events, settings: s.settings, notiRead: s.notiRead, notiDeleted: s.notiDeleted, rentPaid: s.rentPaid })))
+  const events = useVisibleCalendarEvents()
+  const { settings, notiRead, notiDeleted, rentPaid } = useLifeStore(useShallow((s) => ({ settings: s.settings, notiRead: s.notiRead, notiDeleted: s.notiDeleted, rentPaid: s.rentPaid })))
   const server = useServerNotis()
   // 가짜 API 모드: 알림을 끄면 일정 · 월세 알림도 만들지 않음 (서버와 같게). 종류별로 끈 것도 만들지 않음
   const types = withDefaults(settings.notiTypes)

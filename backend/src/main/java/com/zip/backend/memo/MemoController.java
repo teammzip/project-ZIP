@@ -45,13 +45,13 @@ public class MemoController {
 
     @PostMapping("/api/memos")
     @ResponseStatus(HttpStatus.CREATED)
-    public MemoResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) MemoService.MemoInput input) {
-        return memos.create(userId(jwt), input);
+    public MemoResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) MemoRequest.Create input) {
+        return memos.create(userId(jwt), input == null ? null : input.toInput());
     }
 
     @PatchMapping("/api/memos/{id}")
-    public MemoResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) MemoService.MemoInput input) {
-        return memos.update(userId(jwt), id, input);
+    public MemoResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) MemoRequest.Update input) {
+        return memos.update(userId(jwt), id, input == null ? null : input.toInput());
     }
 
     @DeleteMapping("/api/memos/{id}")

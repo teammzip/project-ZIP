@@ -2269,21 +2269,26 @@ paths:
             ETag: { description: 현재 메모 목록의 변경 확인 값, schema: { type: string } }
     post:
       tags: [메모]
-      summary: 메모 쓰기 (빠른 메모는 body 만)
+      summary: 메모 등록 (빠른 메모는 body만 보내도 됨)
       requestBody:
+        description: 본문을 생략하거나 null이면 기본값으로 빈 메모를 만듭니다. 등록에서 complete와 trashed는 무시합니다.
         content: { application/json: { schema: { $ref: '#/components/schemas/MemoInput' } } }
       responses:
         '201': { description: 쓴 메모, content: { application/json: { schema: { $ref: '#/components/schemas/Memo' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /api/memos/{id}:
     patch:
       tags: [메모]
-      summary: 메모 수정 또는 휴지통 이동·복원
+      summary: 메모 부분 수정·초안 확정·휴지통 이동·복원
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
+        description: JSON 객체를 보내며 생략하거나 null로 지정한 필드는 유지합니다.
         content: { application/json: { schema: { $ref: '#/components/schemas/MemoUpdateInput' } } }
       responses:
         '200': { description: 바뀐 메모, content: { application/json: { schema: { $ref: '#/components/schemas/Memo' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [메모]
       summary: 활성 메모 즉시 삭제
@@ -2611,6 +2616,7 @@ components:
               at: { type: string, format: date-time }
         birthCalendar: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생년월일 응답에만 lunar를 포함' }
         birthLeapMonth: { type: boolean, description: '음력 윤달 여부. 양력에서는 false' }
+        birthdayDisplay: { type: string, enum: [solar, lunar], description: '켜진 내 생일 표시 기준. 생략 시 표시 안 함' }
     SignupRequest:
       type: object
       required: [username, password, nickname, email, emailVerificationToken, agreeTerms, agreePrivacy, agreePolicy, ageOver14, termsVersion]
@@ -2859,6 +2865,7 @@ components:
                 - { type: string, enum: [''] }
             birthCalendar: { type: string, enum: [solar, lunar], default: solar }
             birthLeapMonth: { type: boolean, default: false }
+            birthdayDisplay: { type: string, enum: ['off', solar, lunar], description: '내 생일 연간 표시 기준. lunar는 출생 당시 날짜를 자동 환산' }
             timeZone: { type: string, maxLength: 100, default: Asia/Seoul, description: 월급 설정용 시간대 }
             salary:
               oneOf:
@@ -2964,9 +2971,9 @@ components:
         title: { type: string, maxLength: 60, example: 택배 반품 }
         category: { type: string, nullable: true, example: 연락·행정, description: 'null = 미분류' }
         done: { type: boolean }
-        source: { type: string, enum: [USER, RENT] }
+        source: { type: string, enum: [USER, RENT, PROFILE_BIRTHDAY], description: 'PROFILE_BIRTHDAY는 id 0인 읽기 전용 기념일' }
         anniv: { type: boolean, description: '기념일 (events.is_anniversary)' }
-        birthday: { type: boolean, description: '생일 기념일일 때만 true로 포함 (events.is_birthday). 이관된 기존 음력 기념일에는 생략' }
+        birthday: { type: boolean, description: '자동 생일과 직접 등록한 생일 기념일에 true를 반환합니다. 이관된 기존 음력 기념일에는 생략합니다.' }
         yearly: { type: boolean, description: '매년 반복 (events.repeat_yearly)' }
         calendarType: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생일과 이관된 음력 기념일 응답에서 lunar' }
         originalDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', description: '음력 원본 날짜. date는 변환한 양력 날짜' }
@@ -3808,21 +3815,33 @@ components:
         name: { type: string, minLength: 1, maxLength: 40 }
     MemoInput:
       type: object
+      nullable: true
       properties:
-        title: { type: string, maxLength: 60 }
-        body: { type: string, maxLength: 5000 }
-        color: { type: string, enum: [노랑, 분홍, 하늘, 초록, 보라, 흰색] }
-        pinned: { type: boolean }
-        checklist: { type: boolean }
-        items: { type: array, items: { $ref: '#/components/schemas/MemoItem' } }
-        folderId: { type: string, nullable: true, description: '생략/null은 유지, 빈 문자열은 미분류, 문자열 ID는 본인 폴더로 이동' }
+        title: { type: string, nullable: true, maxLength: 60 }
+        body: { type: string, nullable: true, maxLength: 5000 }
+        color: { type: string, nullable: true, enum: [노랑, 분홍, 하늘, 초록, 보라, 흰색, null] }
+        pinned: { type: boolean, nullable: true }
+        checklist: { type: boolean, nullable: true }
+        items:
+          type: array
+          nullable: true
+          maxItems: 200
+          description: 빈 배열이면 체크 항목을 비웁니다.
+          items: { $ref: '#/components/schemas/MemoItemInput' }
+        folderId: { type: string, nullable: true, description: '등록에서 생략/null/빈 문자열이면 미분류입니다. 수정에서 생략/null이면 유지하고 빈 문자열이면 미분류로 이동합니다.' }
+    MemoItemInput:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 100 }
+        done: { type: boolean, nullable: true, description: 생략하거나 null이면 미완료 }
     MemoUpdateInput:
       allOf:
         - $ref: '#/components/schemas/MemoInput'
         - type: object
           properties:
-            complete: { type: boolean, description: true이면 작성 중인 가계부 메모를 확정 }
-            trashed: { type: boolean, description: 'true면 휴지통으로 이동, false면 30일 이내 복원' }
+            complete: { type: boolean, nullable: true, description: true이면 작성 중인 가계부 메모를 확정 }
+            trashed: { type: boolean, nullable: true, description: 'true면 휴지통으로 이동, false면 30일 이내 복원' }
     LedgerMemoKey:
       type: string
       pattern: '^[a-fA-F0-9]{32}$'
@@ -3881,6 +3900,9 @@ components:
         birth: { type: string, nullable: true, description: '입력한 역법의 YYYY-MM-DD. 음력 2월 30일 허용' }
         birthCalendar: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생년월일 응답에만 lunar를 포함' }
         birthLeapMonth: { type: boolean, description: '음력 윤달 여부. 양력에서는 false' }
+        birthdayDisplay: { type: string, enum: [solar, lunar], description: '켜진 내 생일 표시 기준. 생략 시 표시 안 함' }
+        birthdayEventId: { type: string, description: '중복을 피하기 위해 연결한 기존 기념일 ID' }
+        birthdayEventTitle: { type: string, description: 연결한 기존 기념일 제목 }
     ProfileInfoUpdate:
       type: object
       required: [nickname, birth]
@@ -3899,6 +3921,8 @@ components:
               enum: ['']
         birthCalendar: { type: string, enum: [solar, lunar], description: '생략 시 양력. 음력 생년월일 응답에만 lunar를 포함' }
         birthLeapMonth: { type: boolean, description: '음력 윤달 여부. 양력에서는 false' }
+        birthdayDisplay: { type: string, enum: ['off', solar, lunar], description: '생략 시 기존 기준 유지. 생년월일을 비우면 off' }
+        birthdayEventId: { type: string, maxLength: 20, description: '본인의 매년 반복 기념일 ID. 빈 문자열은 연결 해제. 생략 시 기존 연결 유지' }
     CommunityNeighborsResponse:
       type: object
       required: [region, neighbors]

@@ -211,7 +211,8 @@ public class AuthService {
             user.nickname(), birth, user.address() == null ? "" : user.address(), user.provider().toLowerCase(Locale.ROOT),
             user.role(), user.status(), user.firstLogin(), agreedAt == null ? null : agreedAt.toString(), region,
             user.warnCount(), user.banCount(), warnings, verifiedAt == null ? null : verifiedAt.toString(),
-            profile.bio(), profile.avatarFileId(), profile.avatarUrl(), profile.avatarEmoji(), profile.avatarColor(), "lunar".equals(user.birthCalendar()) ? "lunar" : null, "lunar".equals(user.birthCalendar()) ? user.birthLeapMonth() : null);
+            profile.bio(), profile.avatarFileId(), profile.avatarUrl(), profile.avatarEmoji(), profile.avatarColor(), "lunar".equals(user.birthCalendar()) ? "lunar" : null, "lunar".equals(user.birthCalendar()) ? user.birthLeapMonth() : null,
+            "off".equals(user.birthdayDisplay()) ? null : user.birthdayDisplay());
     }
 
     @Transactional

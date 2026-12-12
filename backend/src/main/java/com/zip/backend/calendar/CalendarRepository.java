@@ -181,34 +181,56 @@ public class CalendarRepository {
     public record EventRow(long id, LocalDate date, LocalTime time, String title, String category, boolean done, String source,
         boolean anniv, boolean yearly, String calendarType, String originalDate, boolean leapMonth, String calendarFallback, boolean birthday) {}
 
-    private static final String EVENT_SQL = """
-        SELECT e.id, e.event_date, e.event_time, e.title, c.name AS category_name, e.is_done, e.source, e.is_anniversary, e.repeat_yearly, e.calendar_type, e.original_date, e.leap_month, e.calendar_fallback, e.is_birthday
-        FROM events e LEFT JOIN event_categories c ON c.id = e.category_id
+    private static final String EVENT_COLUMNS = """
+        e.id, e.event_date, e.event_time, e.title, c.name AS category_name, e.is_done, e.source,
+        e.is_anniversary, e.repeat_yearly, e.calendar_type, e.original_date, e.leap_month, e.calendar_fallback, e.is_birthday
         """;
 
-    private static EventRow event(ResultSet rs, int row) throws SQLException {
+    private static EventRow event(ResultSet rs) throws SQLException {
         Time time = rs.getTime("event_time");
         return new EventRow(rs.getLong("id"), rs.getDate("event_date").toLocalDate(), time == null ? null : time.toLocalTime(),
             rs.getString("title"), rs.getString("category_name"), rs.getBoolean("is_done"), rs.getString("source"),
             rs.getBoolean("is_anniversary"), rs.getBoolean("repeat_yearly"), rs.getString("calendar_type"), rs.getString("original_date"), rs.getBoolean("leap_month"), rs.getString("calendar_fallback"), rs.getBoolean("is_birthday"));
     }
 
-    /** 내 일정. from · to 가 있으면 그 사이 (매년 반복 기념일은 날짜와 상관없이 늘 넣음 — 화면이 그해 날짜로 펼침) */
-    public List<EventRow> events(long userId, LocalDate from, LocalDate to, int limit) {
-        var sql = new StringBuilder(EVENT_SQL).append(" WHERE e.user_id = ?");
-        var args = new ArrayList<Object>(List.of(userId));
+    record EventList(List<EventRow> rows, ProfileBirthday birthday) {}
+
+    /** 회원을 기준으로 조회해 일치하는 일정이 없어도 프로필 생일을 읽는다. */
+    EventList events(long userId, LocalDate from, LocalDate to, int limit) {
+        var sql = new StringBuilder("SELECT ").append(EVENT_COLUMNS).append("""
+            , p.birth_date, p.birthday_display, p.birthday_event_id, u.nickname
+            FROM users u
+            LEFT JOIN user_personal_info p ON p.user_id = u.id AND p.birthday_display <> 'off' AND p.birth_date IS NOT NULL
+            LEFT JOIN events e ON e.user_id = u.id
+            """);
+        var args = new ArrayList<Object>();
         if (from != null) {
             sql.append(" AND (e.repeat_yearly = 1 OR e.event_date BETWEEN ? AND ?)");
             args.add(java.sql.Date.valueOf(from));
             args.add(java.sql.Date.valueOf(to));
         }
-        sql.append(" ORDER BY e.event_date, e.event_time, e.id LIMIT ?");
+        sql.append("""
+             LEFT JOIN event_categories c ON c.id = e.category_id
+             WHERE u.id = ? ORDER BY e.event_date, e.event_time, e.id LIMIT ?
+            """);
+        args.add(userId);
         args.add(limit);
-        return jdbc.query(sql.toString(), CalendarRepository::event, args.toArray());
+        return jdbc.query(sql.toString(), rs -> {
+            var rows = new ArrayList<EventRow>();
+            if (!rs.next()) return new EventList(rows, null);
+            var birthday = ProfileBirthday.fromRow(rs);
+            do {
+                if (rs.getObject("id") != null) rows.add(event(rs));
+            } while (rs.next());
+            return new EventList(rows, birthday);
+        }, args.toArray());
     }
 
     public Optional<EventRow> event(long userId, long id) {
-        return jdbc.query(EVENT_SQL + " WHERE e.user_id = ? AND e.id = ?", CalendarRepository::event, userId, id).stream().findFirst();
+        return jdbc.query("SELECT " + EVENT_COLUMNS + """
+            FROM events e LEFT JOIN event_categories c ON c.id = e.category_id
+            WHERE e.user_id = ? AND e.id = ?
+            """, (rs, row) -> event(rs), userId, id).stream().findFirst();
     }
 
     public int countEvents(long userId) {

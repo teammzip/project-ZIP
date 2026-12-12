@@ -26,7 +26,8 @@ CREATE TABLE password_resets (
 CREATE TABLE user_personal_info (
     user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     birth_date DATE,
-    birth_calendar VARCHAR(5) NOT NULL DEFAULT 'solar', birth_original VARCHAR(10), birth_leap_month BOOLEAN NOT NULL DEFAULT FALSE
+    birth_calendar VARCHAR(5) NOT NULL DEFAULT 'solar', birth_original VARCHAR(10), birth_leap_month BOOLEAN NOT NULL DEFAULT FALSE,
+    birthday_display VARCHAR(5) NOT NULL DEFAULT 'off', birthday_event_id BIGINT
 );
 CREATE TABLE user_settings (
     user_id BIGINT PRIMARY KEY, rent_amount DECIMAL(14,4) DEFAULT 0 NOT NULL,

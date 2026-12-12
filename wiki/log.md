@@ -1964,3 +1964,14 @@
 
 - [PR #212](https://github.com/teammzip/project-ZIP/pull/212) 병합본 `86cc1f9`에 완료 작업을 통합했습니다. 도배 방지의 문서와 API 계약을 보존했으며 서버 실행 전 마이그레이션 안내는 V22가 기준입니다. 관련 H2 90건, 격리 MySQL 41건, DB 정적 검사 8건, 프론트 Node 355건과 린트·빌드, 임시 브라우저 6건이 통과했습니다. [구현·검증 현황](topics/project-status.md#검증된-부분)
 - V23을 포함한 후보에서 `GET /api/events`가 인증·일정 조회 외에 생일 설정을 추가로 조회하여 SQL 상한 검사가 실패했습니다. V23과 연결된 생일·기념일 화면 변경을 보류했습니다. 팀 VM의 공개 HTTPS·외부 인증·별도 복원, 후속 DTO·조회 최적화는 별도 작업입니다. [조회 상한 검사](../backend/src/test/java/com/zip/backend/QueryBudgetTests.java#L86) · [스테이징 리허설](topics/staging-rehearsal.md)
+
+## [2026-12-12] record | 메모 등록·수정 요청 DTO 적용
+
+- 로컬 `backend`의 `7630ed2` 작업 트리에서 메모 등록·수정 요청을 분리했습니다. 빠른 등록과 빈 등록의 기본값, 부분 수정에서 생략·`null`과 빈 값의 차이, 초안 확정과 휴지통 이동·복원을 검증했습니다. 모델 내부의 항목·폴더 검증과 수기 신고서의 메모 저장 경로를 사용합니다. [메모 요청 계약](topics/ledger-memos.md#메모-등록수정-요청-dto) · [API 회귀 테스트](../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
+- H2 49건, 프론트 Node 35건과 모의 API를 사용한 격리 WebKit 6건이 통과했습니다. 프론트 빌드·린트와 OpenAPI 내부 참조 526개도 검사했습니다. 공용 API 문서를 참조하는 위키 주제에서 관련 OpenAPI 링크를 대조했습니다. [구현·검증 현황](topics/project-status.md#개선-우선순위-검토)
+
+## [2026-12-12] record | V23 일정 조회와 마이그레이션 검증
+
+- `7630ed2` 기준 작업 트리에서 일정과 활성 생일 설정을 회원별로 같은 SQL에서 읽습니다. 일반 인증 요청의 SQL은 3회에서 2회로 줄었고, 설정 켜짐·꺼짐, 기간 내 일정이 없는 계정, 다른 회원의 데이터 분리, 기존 음력 기념일과 알림을 검증했습니다. 기존의 직접 등록·편집 동작을 유지했습니다. [일정 및 표시 기준](topics/calendar-notifications.md#내-생일-표시-v23)
+- H2 547건과 일회용 MySQL 8.0.46의 43건이 통과했습니다. H2에서 선택 실행인 실제 Gemini·OCR.space 테스트 2건은 건너뛰었습니다. MySQL은 V22→V23 업그레이드·Flyway 검증과 재실행, 기존 프로필·기념일 보존, 제약·설정 저장을 합성 데이터로 검증했습니다. [마이그레이션 검증](topics/database.md#내-생일-표시-v23)
+- 프론트 Node 356건, 린트·빌드, 모의 API를 사용한 별도 포트의 임시 Chromium 6건, DB 정적 검사 8건, OpenAPI 내부 참조 526개가 통과했습니다. 운영 DB와 개인 브라우저 프로필에 연결하지 않았습니다. [구현·검증 현황](topics/project-status.md#검증된-부분)

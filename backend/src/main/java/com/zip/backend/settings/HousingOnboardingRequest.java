@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class HousingOnboardingRequest {
-    private static final Set<String> SAVE_FIELDS = Set.of("action", "address", "birth", "birthCalendar", "birthLeapMonth", "salary", "salaryDocument", "timeZone", "home");
+    private static final Set<String> SAVE_FIELDS = Set.of("action", "address", "birth", "birthCalendar", "birthLeapMonth", "birthdayDisplay", "salary", "salaryDocument", "timeZone", "home");
     private static final Object OMITTED = new Object();
     private final Submission submission;
 
@@ -19,7 +19,7 @@ public final class HousingOnboardingRequest {
             submission = new Skip();
         } else if ("save".equals(action) && SAVE_FIELDS.containsAll(body.keySet())) {
             submission = new Save(body.getOrDefault("address", OMITTED), body.getOrDefault("birth", OMITTED),
-                body.getOrDefault("birthCalendar", "solar"), body.getOrDefault("birthLeapMonth", false), body.getOrDefault("salary", OMITTED), body.getOrDefault("salaryDocument", OMITTED),
+                body.getOrDefault("birthCalendar", "solar"), body.getOrDefault("birthLeapMonth", false), body.getOrDefault("birthdayDisplay", OMITTED), body.getOrDefault("salary", OMITTED), body.getOrDefault("salaryDocument", OMITTED),
                 body.getOrDefault("timeZone", OMITTED), body.getOrDefault("home", OMITTED));
         } else {
             submission = null;
@@ -35,7 +35,7 @@ public final class HousingOnboardingRequest {
 
     record Skip() implements Submission {}
 
-    record Save(Object rawAddress, Object rawBirth, Object rawBirthCalendar, Object rawBirthLeapMonth, Object rawSalary, Object rawSalaryDocument, Object rawTimeZone, Object rawHome) implements Submission {
+    record Save(Object rawAddress, Object rawBirth, Object rawBirthCalendar, Object rawBirthLeapMonth, Object rawBirthdayDisplay, Object rawSalary, Object rawSalaryDocument, Object rawTimeZone, Object rawHome) implements Submission {
         String address() {
             return rawAddress == OMITTED ? null : SettingsInput.text(rawAddress, "집 주소", 200, false);
         }
@@ -52,6 +52,8 @@ public final class HousingOnboardingRequest {
             if (!(rawBirthLeapMonth instanceof Boolean value)) throw SettingsInput.bad("윤달 여부를 확인해 주세요.");
             return value;
         }
+
+        String birthdayDisplay() { return rawBirthdayDisplay == OMITTED ? null : ProfileBirth.display(rawBirthdayDisplay); }
 
         boolean hasSalary() { return rawSalary != OMITTED; }
 

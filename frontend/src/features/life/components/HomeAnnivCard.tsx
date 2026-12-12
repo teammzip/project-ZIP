@@ -3,7 +3,7 @@ import { cx } from '@/lib/cx'
 import { monthDay } from '@/lib/date'
 import { calendarLabel } from '@/lib/birthCalendar'
 import { ddayText, upcomingAnniversaries } from '../derive'
-import { useLifeStore } from '../store'
+import { useVisibleCalendarEvents } from '../visibleCalendarEvents'
 import home from './home.module.css'
 import { StatIcon } from './StatIcon'
 import styles from './HomeAnnivCard.module.css'
@@ -12,7 +12,7 @@ import styles from './HomeAnnivCard.module.css'
  * 카드를 누르면 일정 화면에서 그 기념일 날짜를 열고, 기념일이 없으면 기념일 추가 칸을 엶.
  * "더"는 앞으로 30일 안의 기념일만 셈 (1년 치를 다 세면 숫자가 커서 뜻이 흐려짐) */
 export function HomeAnnivCard() {
-  const events = useLifeStore((s) => s.events)
+  const events = useVisibleCalendarEvents()
   const list = upcomingAnniversaries(events)
   const next = list[0]
   const soon = list.filter((a) => a.diff <= 30).length
@@ -35,7 +35,7 @@ export function HomeAnnivCard() {
       ) : (
         <>
           <span className={cx(home.statValue, home.valueSm)}>기념일이 없어요</span>
-          <span className={home.statSub}>눌러서 생일 · 기념일을 추가해 보세요</span>
+          <span className={home.statSub}>눌러서 기념일을 추가해 보세요</span>
         </>
       )}
     </Link>
