@@ -55,6 +55,13 @@ class ApiExceptionHandlerTests {
     }
 
     @Test
+    void codeKeyIsOmittedWhenThereIsNoCode() throws Exception {
+        // ApiErrorResponse.code 는 NON_NULL: 코드가 없으면 "code": null 이 아니라 키 자체가 없어야 함
+        mvc.perform(get("/number?n=abc")).andExpect(jsonPath("$.code").doesNotExist());
+        mvc.perform(get("/boom")).andExpect(jsonPath("$.code").doesNotExist());
+    }
+
+    @Test
     void existingApiErrorsAreUnchanged() throws Exception {
         mvc.perform(get("/api-error")).andExpect(status().isNotFound())
             .andExpect(jsonPath("$.message").value("글이 없어요.")).andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));

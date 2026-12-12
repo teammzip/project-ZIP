@@ -86,7 +86,7 @@
 | 계약 전체 저장의 `loan` | 전세 대출의 이자 자동 기록을 중지합니다. | `null`도 중지합니다. 대출 조건 객체는 전세 계약에 저장할 수 있습니다. |
 | 대출 전용 저장의 `loan` | `400`을 반환합니다. | 네 조건이 있는 객체는 전세 대출을 설정하고 `null`은 중지합니다. |
 
-같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 OpenAPI](../../backend/openapi.yaml#L345) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
+같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 조회·저장 OpenAPI](../../backend/openapi.yaml#L347) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
 
 ## 생활 설정 전체 저장 요청 DTO
 

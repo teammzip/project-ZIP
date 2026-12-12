@@ -1975,3 +1975,46 @@
 - `7630ed2` 기준 작업 트리에서 일정과 활성 생일 설정을 회원별로 같은 SQL에서 읽습니다. 일반 인증 요청의 SQL은 3회에서 2회로 줄었고, 설정 켜짐·꺼짐, 기간 내 일정이 없는 계정, 다른 회원의 데이터 분리, 기존 음력 기념일과 알림을 검증했습니다. 기존의 직접 등록·편집 동작을 유지했습니다. [일정 및 표시 기준](topics/calendar-notifications.md#내-생일-표시-v23)
 - H2 547건과 일회용 MySQL 8.0.46의 43건이 통과했습니다. H2에서 선택 실행인 실제 Gemini·OCR.space 테스트 2건은 건너뛰었습니다. MySQL은 V22→V23 업그레이드·Flyway 검증과 재실행, 기존 프로필·기념일 보존, 제약·설정 저장을 합성 데이터로 검증했습니다. [마이그레이션 검증](topics/database.md#내-생일-표시-v23)
 - 프론트 Node 356건, 린트·빌드, 모의 API를 사용한 별도 포트의 임시 Chromium 6건, DB 정적 검사 8건, OpenAPI 내부 참조 526개가 통과했습니다. 운영 DB와 개인 브라우저 프로필에 연결하지 않았습니다. [구현·검증 현황](topics/project-status.md#검증된-부분)
+
+## [2026-12-12] record | 메모 요청 분리 후 DTO와 조회 최적화 후보 재검토
+
+- 로컬 `backend`의 `5bf84f7`에서 메모 등록·수정 요청, 일반 게시글 응답과 프론트 변환, 오류·인증 응답을 대조했습니다. [후속 DTO 후보](topics/application.md#후속-dto-후보)에 타입 분리의 이점과 기존 record·동적 월별 Map을 유지할 수 있는 범위를 기록했습니다.
+- 일정 수정의 분류 ID 재조회, AI 고지서 결정의 만료 시각 재조회, 관리자 신고의 전체 선조회, 일정 304의 직렬화 비용과 인기 검색어 캐시 만료 시 동시 갱신을 확인했습니다. [최적화 후보와 검증 조건](topics/application.md#메모-요청-분리-후-재확인한-최적화-후보)에 현재 실행 경로와 제안을 구분했습니다. 실행 테스트와 운영 성능 측정은 이번 정적 검토에 포함되지 않았습니다. [개선 우선순위](topics/project-status.md#개선-우선순위-검토)
+
+## [2026-12-12] record | 일반 게시글 목록·상세 응답 DTO 분리
+
+- 로컬 `backend`의 `5bf84f7` 작업 트리에서 목록·내 글·인기 글·월간 순위에 `PostSummaryResponse`, 상세·등록·수정에 `PostResponse`를 적용했습니다. 본문 전체와 썸네일을 제공하고 상세의 댓글·첨부를 필수 배열로 표현했습니다. OpenAPI와 프론트 타입·변환도 응답별로 구분했습니다. [게시글 응답 계약](topics/community-operations.md#게시글-응답-dto)
+- 사용자 확인에 따라 서버의 제목 100자·본문 2,000자와 등록 `201`, 최신 관리자 목록·상세 계약을 문서 기준으로 삼았습니다. 변경 전 계약 회귀 테스트와 변경 후 H2 44건, 프론트 커뮤니티 Node 30건, 빌드·린트가 통과했습니다. OpenAPI 내부 참조 527개와 게시글 DTO 필드·경로 검사도 통과했습니다. [검증 범위](topics/project-status.md#개선-우선순위-검토)
+- 공용 API 문서와 연결된 주제의 조회·스키마 근거를 대조하고 해당 링크를 보완했습니다. 로컬 `HEAD`와 `origin/dev` 기준으로 이번 게시글 변경과 위키를 대조한 Second Brain 누락 후보는 0개이며 수정 Markdown의 상대 파일 링크 검사도 통과했습니다.
+
+## [2026-12-12] record | 공통 오류 응답 record 통일
+
+- 로컬 `backend` 작업 트리에서 모든 실패 응답을 `ApiErrorResponse`(`message`, `code`는 값이 있을 때만) record로 바꾸고, 보안 필터의 401·403·정지 응답도 `ObjectMapper`로 같은 record를 씁니다. 메시지 문구와 상태 코드는 바꾸지 않았습니다. [응답 계약](topics/application.md#api-데이터-계약과-dto)
+- OpenAPI `Error` 스키마 설명, 프론트 `ApiErrorBody` 타입, [API 공통 규칙](../frontend/API.md#0-공통-규칙)을 같은 계약으로 맞췄습니다. 백엔드 전체 테스트 550건(건너뜀 2건, 실패 0건), 프론트 Node 359건과 빌드·린트가 통과했습니다. OpenAPI YAML의 자동 파싱 검사는 저장소에 없어 실행하지 않았습니다.
+
+## [2026-12-12] record | 컨테이너 배포 초안 추가
+
+- 요청에 따라 [deploy/](../deploy/README.md)에 백엔드·웹 Dockerfile, Nginx 템플릿, Docker Compose, 백업 스크립트를 추가했습니다. 근거는 [운영 배포 설정](../backend/README.md#운영-배포-설정)의 환경변수와 [스테이징 계획](topics/staging-rehearsal.md)의 서울 VM 한 대 구성입니다.
+- 로컬 Docker에서 Compose 문법·Nginx 설정 검사, 이미지 빌드, 빈 MySQL 8.0의 V1~V23 적용, 앱 계정 권한으로 백엔드 시작, 자체 서명 HTTPS의 화면·SPA·`/api` 응답과 보안 헤더를 확인했습니다. 실제 클라우드·인증서·SMTP·소셜 로그인·복원은 확인하지 않았습니다. [staging-rehearsal](topics/staging-rehearsal.md)
+
+## [2026-12-12] record | 이메일 인증·계정 복구·토큰 재발급 응답 record 적용
+
+- 로컬 `backend` 작업 트리에서 `verify`(`EmailCheckResponses.Verified`), `find-id`(`RecoveryResponses.FindId`), `password-reset/verify`(`RecoveryResponses.PasswordResetToken`), `refresh`(`AuthSessions.AccessTokenResponse`)의 `Map` 응답을 record로 바꿨습니다. JSON 키와 값은 같고, 응답 DTO는 OpenAPI의 `VerificationToken`·`FindIdResult`·`ResetToken`·`AccessToken`과 맞췄습니다. [응답 계약](topics/application.md#api-데이터-계약과-dto)
+- 프론트 `VerificationTokenResponse`·`PasswordResetVerifyResponse`·`AccessTokenResponse` 타입을 추가해 API 호출과 재발급 코드에서 사용합니다. 재설정 1단계의 `404`(`ACCOUNT_NOT_FOUND`)를 OpenAPI와 [API 문서](../frontend/API.md#1-인증--내-정보-)에 명시했습니다. 백엔드 전체 테스트 550건(건너뜀 2건, 실패 0건), 프론트 빌드·타입 검사가 통과했습니다.
+
+## [2026-12-12] record | 일정 수정의 분류 재조회 제거
+
+- 로컬 `backend` 작업 트리에서 `PATCH /api/events/{id}`가 저장된 분류 번호(`EventRow.categoryId`)를 그대로 쓰도록 바꿨습니다. 분류 이름을 다시 찾는 조회는 `category`를 보낸 때만 실행합니다. 응답 계약과 외래 키 동작은 바뀌지 않았습니다. [일정 등록·수정 요청 계약](topics/calendar-notifications.md#일정-등록수정-요청-dto) · [후속 후보 상태](topics/application.md#메모-요청-분리-후-재확인한-최적화-후보)
+- 변경 전 `QueryBudgetTests`의 새 테스트가 분류 이름 조회 1회를 보고 실패함을 확인한 뒤, 적용 후 0회로 통과했습니다. 일정 H2 통합 테스트 18건과 SQL 예산 테스트 4건이 통과했습니다. 분류 삭제와 동시 수정은 실제 경쟁 상황을 재현하지 않았습니다.
+
+## [2026-12-12] record | 지표 수집기·경보 규칙 초안 추가
+
+- 요청에 따라 [deploy/monitoring/](../deploy/monitoring/README.md)에 Prometheus·Blackbox exporter·Alertmanager 설정과 경보 규칙 11개, [Compose 덧붙임](../deploy/docker-compose.monitoring.yml)을 추가했습니다. 근거는 [백엔드 운영 감시](../backend/README.md#백엔드-운영-감시)의 관리 포트·수집기 계정·지표 이름과 [스테이징 6단계](topics/staging-rehearsal.md#6-db-장애와-복구-경보-확인)입니다.
+- 로컬 Docker에서 규칙·설정 검사, 실제 수집, DB 중지 시 준비 상태 경보 발생과 복구를 확인했습니다. 웹훅의 실제 채널 전달, 수집 단절·하트비트 경보는 확인하지 않았습니다. [staging-rehearsal](topics/staging-rehearsal.md)
+
+## [2026-12-12] record | 작은 응답 record·AI 결정 조회·인기 검색어 캐시 갱신 정리
+
+- `GET /api/posts/my-count`의 `{count}`는 `PostCountResponse`, `POST /api/memos/ledger-draft`의 `{id}`는 `LedgerMemoDraftResponse`로 바꿨습니다. JSON 모양은 같고, 프론트 메모 초안 준비 응답에 명명된 타입을 추가했습니다. 커뮤니티 `server.ts`는 다른 작업의 미커밋 변경이 있어 인라인 타입을 그대로 두었습니다. [게시글 수](../backend/src/main/java/com/zip/backend/community/PostCountResponse.java) · [메모 초안](../backend/src/main/java/com/zip/backend/memo/LedgerMemoDraftResponse.java)
+- AI 사진 고지서 결정은 초안을 잠금 조회할 때 `expires_at`을 `Timestamp`로 함께 읽어 같은 초안을 두 번 읽지 않습니다. MySQL `DATETIME` 변환 주의는 유지합니다. [결정 처리](../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
+- 인기 검색어 캐시는 만료 시점에 잠금으로 한 요청만 갱신합니다. 같은 인스턴스 안에서만 유효합니다. [캐시 갱신](../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java)
+- 관리자 신고 건수 분리와 일정 목록 304 판정 축소는 보류했습니다. 근거는 [조회 최적화 후보](topics/application.md#후속-dto-후보)에 있습니다.

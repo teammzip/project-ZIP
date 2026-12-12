@@ -45,6 +45,8 @@ public class PopularSearchTerms {
     private final Map<Long, Set<String>> countedToday = new ConcurrentHashMap<>();
     private volatile LocalDate countedDay;
     private volatile Cached cached;
+    /** 캐시 갱신 구간 잠금 (후보마다 공개 글 확인 쿼리를 하므로 동시 갱신을 막음) */
+    private final Object refreshLock = new Object();
 
     private record Cached(Instant at, List<String> terms) {}
 
@@ -79,9 +81,18 @@ public class PopularSearchTerms {
 
     /** 인기 검색어 (많이 검색한 순, 최대 8개). 부족하면 적은 대로 */
     public List<String> top() {
-        var now = clock.instant();
         var hit = cached;
-        if (hit != null && hit.at().plus(CACHE).isAfter(now)) return hit.terms();
+        if (hit != null && hit.at().plus(CACHE).isAfter(clock.instant())) return hit.terms();
+        // 만료 시점에 요청이 몰려도 한 번에 한 요청만 갱신하고, 나머지는 갱신 결과를 기다렸다가 씀
+        synchronized (refreshLock) {
+            var now = clock.instant();
+            hit = cached;
+            if (hit != null && hit.at().plus(CACHE).isAfter(now)) return hit.terms();
+            return refresh(now);
+        }
+    }
+
+    private List<String> refresh(Instant now) {
         var today = LocalDate.ofInstant(now, KOREA);
         jdbc.update("DELETE FROM post_search_terms WHERE searched_on < ?", Date.valueOf(today.minusDays(KEEP_DAYS)));
         var candidates = jdbc.queryForList("SELECT term FROM post_search_terms WHERE searched_on >= ? GROUP BY term "

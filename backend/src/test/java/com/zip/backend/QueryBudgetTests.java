@@ -2,6 +2,7 @@ package com.zip.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -40,6 +41,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class QueryBudgetTests {
     static final AtomicInteger STATEMENTS = new AtomicInteger();
     static final AtomicInteger MEMO_READS = new AtomicInteger();
+    static final AtomicInteger CATEGORY_READS = new AtomicInteger();
 
     @TestConfiguration
     static class Counting {
@@ -63,6 +65,9 @@ class QueryBudgetTests {
                 if (n.equals("prepareStatement") || n.equals("createStatement") || n.equals("prepareCall")) STATEMENTS.incrementAndGet();
                 if (n.equals("prepareStatement") && args[0] instanceof String sql && sql.contains(" FROM memos ")) {
                     MEMO_READS.incrementAndGet();
+                }
+                if (n.equals("prepareStatement") && args[0] instanceof String sql && sql.contains("FROM event_categories WHERE")) {
+                    CATEGORY_READS.incrementAndGet(); // 이름으로 분류를 찾는 조회 (categoryByName)
                 }
                 try { return method.invoke(target, args); } catch (InvocationTargetException e) { throw e.getCause(); }
             });
@@ -167,5 +172,26 @@ class QueryBudgetTests {
             assertThat(STATEMENTS.get()).isEqualTo(2); // authentication and version
             assertThat(MEMO_READS.get()).isZero();
         }
+    }
+
+    @Test
+    void titleOnlyUpdateOfCategorizedEventKeepsItsCategoryWithoutLookingItUpAgain() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "update-budget", "update-budget@example.test", "수정예산").accessToken();
+        String authorization = "Bearer " + token;
+        var created = mvc.perform(post("/api/events").header(HttpHeaders.AUTHORIZATION, authorization)
+            .contentType("application/json").content("{\"date\":\"2026-06-10\",\"title\":\"분류 있는 일정\",\"category\":\"집 관리\"}"))
+            .andReturn().getResponse();
+        assertThat(created.getStatus()).isEqualTo(201);
+        var id = java.util.regex.Pattern.compile("\"id\":\"(\\d+)\"").matcher(created.getContentAsString());
+        assertThat(id.find()).isTrue();
+
+        CATEGORY_READS.set(0);
+        mvc.perform(patch("/api/events/" + id.group(1)).header(HttpHeaders.AUTHORIZATION, authorization)
+            .contentType("application/json").content("{\"title\":\"바꾼 제목\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.title").value("바꾼 제목"))
+            .andExpect(jsonPath("$.category").value("집 관리"));
+        // 저장된 분류 번호를 그대로 쓰므로 분류 이름 조회는 없어야 함
+        assertThat(CATEGORY_READS.get()).isZero();
     }
 }

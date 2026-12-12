@@ -17,7 +17,7 @@
 
 동네 인증과 배출표는 시·군·구 단위로 지역을 정리하지만, 배출표는 회원의 저장된 주소를 기준으로 조회합니다. 인증 응답과 공개 지역 목록은 [동네 응답 DTO](community-operations.md#행정구역주변-동네동네-인증-응답-dto)에서 확인합니다.
 
-`GET /api/trash-schedules/me`는 `TrashScheduleResponse`를 반환합니다. `items`의 각 장소에는 `place`, `general`, `food`, `recycle`이 있습니다. 종류별 `days`는 일요일 0부터 토요일 6까지의 숫자 배열이고, `startTime`은 `18:00` 같은 배출 시작 시각입니다. 배출 정보가 없는 종류는 키를 포함하고 값은 `null`로 보냅니다. 시·군·구를 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보냅니다. 로그인 정보가 없거나 유효하지 않으면 `401`이 응답됩니다. [배출표 DTO](../../backend/src/main/java/com/zip/backend/calendar/TrashScheduleResponse.java) · [OpenAPI 배출표 스키마](../../backend/openapi.yaml#L2926) · [배출표 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L210)
+`GET /api/trash-schedules/me`는 `TrashScheduleResponse`를 반환합니다. `items`의 각 장소에는 `place`, `general`, `food`, `recycle`이 있습니다. 종류별 `days`는 일요일 0부터 토요일 6까지의 숫자 배열이고, `startTime`은 `18:00` 같은 배출 시작 시각입니다. 배출 정보가 없는 종류는 키를 포함하고 값은 `null`로 보냅니다. 시·군·구를 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보냅니다. 로그인 정보가 없거나 유효하지 않으면 `401`이 응답됩니다. [배출표 DTO](../../backend/src/main/java/com/zip/backend/calendar/TrashScheduleResponse.java) · [OpenAPI 배출표 스키마](../../backend/openapi.yaml#L2948) · [배출표 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L210)
 
 2026-12-06 `f6ab660`에서 공용 API 문서의 수입 문서·고지서 변경과 배출표 절을 대조했습니다. 배출표 조회 경로, 주소 우선순위, 응답은 기존 배출표 계약을 따릅니다. 배출표 조회는 일정과 알림을 생성하지 않으며, 로그인과 주소 우선순위를 검증하는 테스트에서도 이를 확인합니다. [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [서버 조회](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L257) · [통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L237)
 

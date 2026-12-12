@@ -1,0 +1,101 @@
+# ZIP 경보 규칙 초안. 임계값은 스테이징 리허설에서 실제 값으로 조정해요.
+groups:
+  - name: zip-availability
+    rules:
+      - alert: ZipReadinessFailing
+        expr: probe_success{job="zip-health", instance=~".*/readiness"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "백엔드 준비 상태 실패(DB 연결 확인)"
+          description: "/actuator/health/readiness 가 200 이 아니에요. MySQL 연결이나 앱 상태를 확인해요."
+
+      - alert: ZipLivenessFailing
+        expr: probe_success{job="zip-health", instance=~".*/liveness"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "백엔드 생존 상태 실패"
+          description: "앱이 응답하지 않아요. 컨테이너 상태와 로그를 확인해요."
+
+      - alert: ZipMetricsScrapeFailing
+        expr: up{job="zip-backend"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "백엔드 지표 수집 실패"
+          description: "수집기 인증(zip-monitor), 관리 포트, 네트워크를 확인해요. 이 상태에서는 아래 예약 작업 경보가 동작하지 않아요."
+
+      - alert: ZipMetricsMissing
+        expr: absent(up{job="zip-backend"})
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "백엔드 수집 대상이 없어요"
+          description: "Prometheus 설정이나 서비스 탐색을 확인해요."
+
+  - name: zip-scheduled-jobs
+    rules:
+      - alert: ZipScheduledJobFailed
+        expr: increase(zip_scheduled_job_duration_seconds_count{result="failure"}[5m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "예약 작업 실패: {{ $labels.task }}"
+          description: "최근 5분 안에 {{ $labels.task }} 가 실패했어요. 서버 로그의 원인 문장을 확인해요."
+
+      # 재시작하면 마지막 성공 시각이 0 이라서, 가동 후 일정 시간이 지난 뒤부터 판정해요.
+      - alert: ZipFrequentJobStale
+        expr: |
+          (time() - zip_scheduled_job_last_success_timestamp_seconds{task=~"rent_reminder|contract_expense|withdrawal_file_deletion"} > 600)
+          and on(instance) (process_uptime_seconds > 900)
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "1분 주기 예약 작업이 멈춤: {{ $labels.task }}"
+          description: "{{ $labels.task }} 의 마지막 성공이 10분 넘게 지났어요."
+
+      - alert: ZipCleanupJobStale
+        expr: |
+          (time() - zip_scheduled_job_last_success_timestamp_seconds{task="data_cleanup"} > 46800)
+          and on(instance) (process_uptime_seconds > 50400)
+        labels: { severity: warning }
+        annotations:
+          summary: "데이터 정리 작업이 멈춤"
+          description: "6시간 주기 작업의 마지막 성공이 13시간 넘게 지났어요."
+
+  - name: zip-capacity
+    rules:
+      - alert: ZipHttp5xxRateHigh
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "서버 오류(5xx) 비율 5% 초과"
+          description: "최근 5분 요청 중 5xx 비율이 높아요. 서버 로그를 확인해요."
+
+      - alert: ZipDbPoolWaiting
+        expr: hikaricp_connections_pending > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "DB 연결 풀 대기 발생"
+          description: "연결을 기다리는 요청이 5분 넘게 있어요."
+
+      - alert: ZipHeapHigh
+        expr: sum(jvm_memory_used_bytes{area="heap"}) / sum(jvm_memory_max_bytes{area="heap"}) > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "JVM 힙 사용률 90% 초과"
+          description: "메모리 부족 가능성이 있어요. VM 사양과 -XX:MaxRAMPercentage 를 확인해요."
+
+  # 항상 발생하는 경보. 외부 하트비트 서비스(예: healthchecks.io)로 보내면 Prometheus·Alertmanager 자체가 죽은 것도 알 수 있어요.
+  - name: zip-meta
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels: { severity: none }
+        annotations:
+          summary: "경보 파이프라인 동작 확인용(항상 발생)"

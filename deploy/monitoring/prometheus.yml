@@ -1,0 +1,43 @@
+# ZIP 지표 수집기 초안. 백엔드 관리 포트(8081)는 Compose 내부 네트워크에서만 열려 있어요.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # 앱 지표(예약 작업·JVM·HTTP·DB 연결 풀). 수집이 끊기면 up == 0 이에요.
+  - job_name: zip-backend
+    metrics_path: /actuator/prometheus
+    basic_auth:
+      username: zip-monitor
+      password_file: /run/secrets/zip_monitor_password
+    static_configs:
+      - targets: ["backend:8081"]
+
+  # 생존·준비 상태. 준비 상태는 MySQL 연결이 끊기면 503 이라 probe_success 가 0 이 돼요.
+  - job_name: zip-health
+    metrics_path: /probe
+    params:
+      module: [http_2xx_auth]
+    static_configs:
+      - targets:
+          - http://backend:8081/actuator/health/liveness
+          - http://backend:8081/actuator/health/readiness
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

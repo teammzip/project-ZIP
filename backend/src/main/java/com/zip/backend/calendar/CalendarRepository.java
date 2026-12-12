@@ -178,18 +178,21 @@ public class CalendarRepository {
 
     // ---------- 일정 ----------
 
-    public record EventRow(long id, LocalDate date, LocalTime time, String title, String category, boolean done, String source,
+    /** categoryId 는 저장된 분류 번호(없으면 null). 수정 때 이름을 다시 찾지 않고 이 번호를 그대로 쓴다. */
+    public record EventRow(long id, LocalDate date, LocalTime time, String title, String category, Long categoryId, boolean done, String source,
         boolean anniv, boolean yearly, String calendarType, String originalDate, boolean leapMonth, String calendarFallback, boolean birthday) {}
 
     private static final String EVENT_COLUMNS = """
-        e.id, e.event_date, e.event_time, e.title, c.name AS category_name, e.is_done, e.source,
+        e.id, e.event_date, e.event_time, e.title, c.name AS category_name, e.category_id, e.is_done, e.source,
         e.is_anniversary, e.repeat_yearly, e.calendar_type, e.original_date, e.leap_month, e.calendar_fallback, e.is_birthday
         """;
 
     private static EventRow event(ResultSet rs) throws SQLException {
         Time time = rs.getTime("event_time");
+        long rawCategoryId = rs.getLong("category_id");
+        Long categoryId = rs.wasNull() ? null : rawCategoryId; // wasNull 은 바로 앞에 읽은 칸에 대해서만 쓴다
         return new EventRow(rs.getLong("id"), rs.getDate("event_date").toLocalDate(), time == null ? null : time.toLocalTime(),
-            rs.getString("title"), rs.getString("category_name"), rs.getBoolean("is_done"), rs.getString("source"),
+            rs.getString("title"), rs.getString("category_name"), categoryId, rs.getBoolean("is_done"), rs.getString("source"),
             rs.getBoolean("is_anniversary"), rs.getBoolean("repeat_yearly"), rs.getString("calendar_type"), rs.getString("original_date"), rs.getBoolean("leap_month"), rs.getString("calendar_fallback"), rs.getBoolean("is_birthday"));
     }
 

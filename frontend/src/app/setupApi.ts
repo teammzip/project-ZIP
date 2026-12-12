@@ -2,6 +2,7 @@ import { useAuthStore } from '@/features/auth'
 import { authApi, isMockApi } from '@/features/auth/api'
 import { bindAuth, publicAuthClient, shouldRefreshAccessToken } from '@/lib/apiClient'
 import { readSessionId, readSharedToken } from '@/features/auth/store/authStore'
+import type { AccessTokenResponse } from '@/features/auth/types'
 import { isAxiosError } from 'axios'
 import { useLifeStore } from '@/features/life/store'
 import { useProfileStore } from '@/features/profile/store'
@@ -49,7 +50,7 @@ async function refreshAccess(sessionKey: string | null, token: string | null) {
       current.replaceToken(shared)
       return
     }
-    const { data } = await publicAuthClient.post<{ accessToken: string }>('/auth/refresh', undefined, {
+    const { data } = await publicAuthClient.post<AccessTokenResponse>('/auth/refresh', undefined, {
       headers: { 'X-Zip-Session': id },
     })
     if (useAuthStore.getState().sessionKey === sessionKey) current.replaceToken(data.accessToken)

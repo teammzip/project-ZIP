@@ -4,7 +4,6 @@ import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.common.ApiException;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
-import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -36,7 +35,7 @@ public class LedgerMemoController {
     }
     @PostMapping("/api/memos/ledger-draft")
     @Transactional
-    public Map<String, Object> prepare(@AuthenticationPrincipal Jwt jwt, @RequestBody LedgerMemoDraftRequest request) {
+    public LedgerMemoDraftResponse prepare(@AuthenticationPrincipal Jwt jwt, @RequestBody LedgerMemoDraftRequest request) {
         long user=Jwts.userId(jwt);auth.lockUser(user);
         if(!auth.sessionActive(Jwts.sessionId(jwt),user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");
         String source = request.kind();
@@ -45,7 +44,7 @@ public class LedgerMemoController {
         if (memoId != null) {
             var ids=jdbc.queryForList("SELECT id FROM memos WHERE id=? AND user_id=? AND ledger_source=? AND trashed_at IS NULL",Long.class,memoId,user,source);
             if(ids.isEmpty()) throw new ApiException(404,"내 가계부 메모를 찾을 수 없어요.");
-            return Map.of("id", memoId.toString());
+            return new LedgerMemoDraftResponse(memoId.toString());
         }
         String key = request.key();
         String draftKey = "draft:" + key;
@@ -53,10 +52,10 @@ public class LedgerMemoController {
             (rs, row) -> new ExistingDraft(rs.getLong("id"), rs.getTimestamp("trashed_at")), user, source, draftKey, "saved:" + key);
         if (!existing.isEmpty()) {
             var draft = existing.get(0);
-            if (draft.trashedAt() == null) return Map.of("id", Long.toString(draft.id()));
+            if (draft.trashedAt() == null) return new LedgerMemoDraftResponse(Long.toString(draft.id()));
             if (draft.trashedAt().toInstant().isAfter(clock.instant().minus(MemoService.TRASH_RETENTION))) {
                 memos.setTrashed(user, draft.id(), null);
-                return Map.of("id", Long.toString(draft.id()));
+                return new LedgerMemoDraftResponse(Long.toString(draft.id()));
             }
             memos.delete(user, draft.id(), true);
         }
@@ -78,7 +77,7 @@ public class LedgerMemoController {
         }
         String title = label.substring(0, Math.min(MemoService.TITLE_MAX, label.length()));
         long id = memos.insertLedgerDraft(user, source, draftKey, title, label, folderId, now);
-        return Map.of("id", Long.toString(id));
+        return new LedgerMemoDraftResponse(Long.toString(id));
     }
 
     private record ExistingDraft(long id, java.sql.Timestamp trashedAt) {}

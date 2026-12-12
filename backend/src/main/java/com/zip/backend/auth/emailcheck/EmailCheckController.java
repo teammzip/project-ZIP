@@ -2,7 +2,6 @@ package com.zip.backend.auth.emailcheck;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,7 +25,7 @@ public class EmailCheckController {
     }
 
     @PostMapping("/verify")
-    public Map<String, Object> verifyEmailCode(@Valid @RequestBody EmailCheckRequests.EmailVerify request) {
+    public EmailCheckResponses.Verified verifyEmailCode(@Valid @RequestBody EmailCheckRequests.EmailVerify request) {
         return emailAuth.verify(request.email(), request.code(), request.purpose());
     }
 }

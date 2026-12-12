@@ -64,7 +64,7 @@
 
 ### 납부·해지 요청 DTO
 
-2026-12-05 적용. `BillSettlementRequest.Payment`는 `paid` 한 필드만 받고, 실제 JSON 불리언 `true`와 `false`를 검증합니다. `BillSettlementRequest.Termination`은 `effectiveDate` 한 필드만 받고, `YYYY-MM-DD`로 표기한 실제 날짜를 검증합니다. 생략, `null`, 추가 필드와 타입이 다른 값은 `400`입니다. 해지일 생략과 명시적 `null`은 기존과 같이 각각 필수 필드 오류와 날짜 형식 오류로 응답합니다. 성공하면 두 API 모두 본문 없이 `204`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillSettlementRequest.java) · [OpenAPI](../../backend/openapi.yaml#L789) · [프론트 API](../../frontend/API.md#고정-지출-납부--해지-2026-11-19)
+2026-12-05 적용. `BillSettlementRequest.Payment`는 `paid` 한 필드만 받고, 실제 JSON 불리언 `true`와 `false`를 검증합니다. `BillSettlementRequest.Termination`은 `effectiveDate` 한 필드만 받고, `YYYY-MM-DD`로 표기한 실제 날짜를 검증합니다. 생략, `null`, 추가 필드와 타입이 다른 값은 `400`입니다. 해지일 생략과 명시적 `null`은 기존과 같이 각각 필수 필드 오류와 날짜 형식 오류로 응답합니다. 성공하면 두 API 모두 본문 없이 `204`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillSettlementRequest.java) · [납부 OpenAPI](../../backend/openapi.yaml#L911) · [해지 OpenAPI](../../backend/openapi.yaml#L930) · [프론트 API](../../frontend/API.md#고정-지출-납부--해지-2026-11-19)
 
 컨트롤러는 검증한 `boolean`·`LocalDate`를 서비스에 넘깁니다. 요청 시간대의 미래 월 납부 제한과 오늘부터 가능한 해지일 조건, 회원·세션 확인, 반복 납부·해지, 월세 알림 정리는 서비스에서 처리합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java) · [HTTP 계약 테스트](../../backend/src/test/java/com/zip/backend/BillIntegrationTests.java)
 

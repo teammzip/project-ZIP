@@ -1,0 +1,22 @@
+# 알림 채널 초안: Slack 호환 웹훅(Discord 는 웹훅 주소 끝에 /slack 을 붙이면 돼요).
+# 주소는 secrets/alert-webhook-url 파일에 한 줄로 넣어요(Git 에 올리지 않음).
+# 이메일을 쓰려면 email_configs 를 추가해요(Gmail 앱 비밀번호 사용).
+route:
+  receiver: team-chat
+  group_by: [alertname, instance]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+  routes:
+    # 항상 발생하는 Watchdog 은 팀 채널로 보내지 않아요. 하트비트 서비스를 연결할 때 이 줄을 바꿔요.
+    - matchers: [alertname="Watchdog"]
+      receiver: heartbeat-none
+
+receivers:
+  - name: team-chat
+    slack_configs:
+      - api_url_file: /run/secrets/alert_webhook_url
+        send_resolved: true   # 복구(경보 해제)도 알려요. 리허설에서 해제 시각을 기록해요.
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }} — {{ .Annotations.description }}{{ "\n" }}{{ end }}'
+  - name: heartbeat-none

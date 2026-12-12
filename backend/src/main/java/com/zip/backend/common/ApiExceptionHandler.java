@@ -1,7 +1,6 @@
 package com.zip.backend.common;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
@@ -16,46 +15,44 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** 모든 오류 응답을 {"message"(, "code")} 한 가지 모양으로 보냄. 화면은 message 를 그대로 보여 줘요. */
+/** 모든 오류 응답을 {@link ApiErrorResponse} 한 가지 모양으로 보냄. 화면은 message 를 그대로 보여 줘요. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
-    ResponseEntity<Map<String, String>> handleUploadSize(org.springframework.web.multipart.MaxUploadSizeExceededException error) {
-        return ResponseEntity.status(413).body(Map.of("message", "사진은 2MB 이하여야 해요."));
+    ResponseEntity<ApiErrorResponse> handleUploadSize(org.springframework.web.multipart.MaxUploadSizeExceededException error) {
+        return ResponseEntity.status(413).body(ApiErrorResponse.of("사진은 2MB 이하여야 해요."));
     }
 
     @ExceptionHandler(ApiException.class)
-    ResponseEntity<Map<String, String>> handleApi(ApiException error) {
-        return ResponseEntity.status(error.status()).body(error.code() == null
-            ? Map.of("message", error.getMessage())
-            : Map.of("message", error.getMessage(), "code", error.code()));
+    ResponseEntity<ApiErrorResponse> handleApi(ApiException error) {
+        return ResponseEntity.status(error.status()).body(ApiErrorResponse.of(error.getMessage(), error.code()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException error) {
+    ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException error) {
         var field = error.getBindingResult().getFieldErrors().stream().findFirst();
-        return ResponseEntity.badRequest().body(Map.of("message", field
+        return ResponseEntity.badRequest().body(ApiErrorResponse.of(field
             .map(e -> e.getField() + ": " + e.getDefaultMessage()).orElse("입력값을 확인해 주세요.")));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<Map<String, String>> handleJson(HttpMessageNotReadableException error) {
-        return ResponseEntity.badRequest().body(Map.of("message", "요청 JSON 형식을 확인해 주세요."));
+    ResponseEntity<ApiErrorResponse> handleJson(HttpMessageNotReadableException error) {
+        return ResponseEntity.badRequest().body(ApiErrorResponse.of("요청 JSON 형식을 확인해 주세요."));
     }
 
     /** 주소의 숫자 자리에 글자를 넣는 등 요청 값의 형식이 틀림 (?month=abc, /api/bills/abc) */
     @ExceptionHandler(TypeMismatchException.class)
-    ResponseEntity<Map<String, String>> handleTypeMismatch(TypeMismatchException error) {
-        return ResponseEntity.badRequest().body(Map.of("message", "요청 값의 형식을 확인해 주세요."));
+    ResponseEntity<ApiErrorResponse> handleTypeMismatch(TypeMismatchException error) {
+        return ResponseEntity.badRequest().body(ApiErrorResponse.of("요청 값의 형식을 확인해 주세요."));
     }
 
     /** 서비스가 미리 막지 못한 중복 · 제약 위반 (UNIQUE 키 · 외래 키 등). 같은 요청을 두 번 보낸 경우가 대부분이라 409 */
     @ExceptionHandler(DataIntegrityViolationException.class)
-    ResponseEntity<Map<String, String>> handleIntegrity(DataIntegrityViolationException error, HttpServletRequest request) {
+    ResponseEntity<ApiErrorResponse> handleIntegrity(DataIntegrityViolationException error, HttpServletRequest request) {
         log.warn("Data integrity violation on {} {}: {}", request.getMethod(), request.getRequestURI(), error.getMostSpecificCause().getMessage());
-        return ResponseEntity.status(409).body(Map.of("message", "이미 처리됐거나 다른 정보와 맞지 않아 저장하지 못했어요. 새로고침한 뒤 다시 시도해 주세요."));
+        return ResponseEntity.status(409).body(ApiErrorResponse.of("이미 처리됐거나 다른 정보와 맞지 않아 저장하지 못했어요. 새로고침한 뒤 다시 시도해 주세요."));
     }
 
     /**
@@ -65,15 +62,15 @@ public class ApiExceptionHandler {
      * - 정말 예상하지 못한 오류만 500. 내부 내용(SQL · 스택)은 응답에 넣지 않고 서버 로그에만 남김
      */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Map<String, String>> handleUnexpected(Exception error, HttpServletRequest request) throws Exception {
+    ResponseEntity<ApiErrorResponse> handleUnexpected(Exception error, HttpServletRequest request) throws Exception {
         if (error instanceof AccessDeniedException || error instanceof AuthenticationException) throw error;
         if (error instanceof ErrorResponse framework) {
             HttpStatusCode status = framework.getStatusCode();
             if (status.is5xxServerError()) log.error("Server error on {} {}", request.getMethod(), request.getRequestURI(), error);
-            return ResponseEntity.status(status).body(Map.of("message", frameworkMessage(status.value())));
+            return ResponseEntity.status(status).body(ApiErrorResponse.of(frameworkMessage(status.value())));
         }
         log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), error);
-        return ResponseEntity.status(500).body(Map.of("message", "서버에서 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."));
+        return ResponseEntity.status(500).body(ApiErrorResponse.of("서버에서 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요."));
     }
 
     private static String frameworkMessage(int status) {

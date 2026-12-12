@@ -1,0 +1,16 @@
+# 화면 + Nginx 이미지 (빌드 컨텍스트는 저장소 루트): docker build -f deploy/web.Dockerfile -t zip-web .
+FROM node:22 AS build
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+# 화면 코드가 ../shared(음력 자료)를 읽으므로 frontend 와 같은 레벨에 복사해요.
+COPY shared/ /src/shared/
+# npm run build 는 VITE_USE_MOCK 을 false 로 고정하고 API 를 상대 경로 /api 로 불러요.
+RUN npm run build
+
+FROM nginx:1.27-alpine
+# /etc/nginx/templates/*.template 은 시작할 때 환경변수(DOMAIN)가 채워져 conf.d 로 들어가요.
+COPY deploy/nginx/zip.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /src/frontend/dist /usr/share/nginx/html
+EXPOSE 80 443

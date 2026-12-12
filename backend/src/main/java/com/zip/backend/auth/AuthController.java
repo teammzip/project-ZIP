@@ -4,7 +4,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -37,12 +36,12 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public Map<String, String> refresh(@RequestHeader(value = "X-Zip-Session", defaultValue = "0") long id,
+    public AuthSessions.AccessTokenResponse refresh(@RequestHeader(value = "X-Zip-Session", defaultValue = "0") long id,
         @CookieValue(value = RefreshCookie.NAME, required = false) String credential,
         HttpServletRequest servlet, HttpServletResponse response) {
         var session = sessions.refresh(id, RefreshCookie.token(id, credential));
         cookie.write(servlet, response, session);
-        return Map.of("accessToken", session.accessToken());
+        return new AuthSessions.AccessTokenResponse(session.accessToken());
     }
 
     @GetMapping("/me")

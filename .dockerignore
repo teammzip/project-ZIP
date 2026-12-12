@@ -1,0 +1,14 @@
+**/node_modules
+**/.git
+frontend/dist
+frontend/test-results
+backend/build
+backend/.gradle
+backend/var
+backend/application-local.properties
+secrets
+db/backups
+db/private
+.env
+.env.*
+!.env.example

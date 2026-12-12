@@ -165,6 +165,8 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 ## 커뮤니티
 
+일반 목록·내 글·인기 글·월간 순위에는 `PostSummaryResponse`, 상세·등록·수정에는 `PostResponse`를 반환합니다. 본문 전체와 썸네일을 보존하고 상세의 댓글·첨부를 필수 배열로 정의합니다. OpenAPI와 프론트도 이 구분을 사용합니다. [응답 계약](../wiki/topics/community-operations.md#게시글-응답-dto)
+
 `com.zip.backend.community` (CommunityController · CommunityService · CommunityRepository). 모두 로그인 후 요청이며 응답 모양은 `frontend/API.md` 7장과 같아요.
 
 | API | 현재 동작 |
