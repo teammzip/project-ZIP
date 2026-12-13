@@ -107,6 +107,17 @@ class IncomeDocumentImportTests {
         preview(file, owner).andExpect(status().isOk());
     }
 
+    @Test void retryOfASavedConfirmationReturnsTheReceiptBeforeValidatingTheNewValues() throws Exception {
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"INTEREST","amount":15000,"receivedDate":"2026-01-15"}
+            """);
+        String id = draft(preview(file("image/png", PNG), owner));
+        String saved = confirm(id, owner, "이자", RECEIVED_DATE, 18000).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        confirm(id, owner, "", "9999-12-31", -1).andExpect(status().isOk()).andExpect(content().json(saved));
+        assertEquals(1, count("incomes"));
+    }
+
     @Test void repeatedSalaryCannotCreateAnotherRecordAndFailedConfirmationRollsBack() throws Exception {
         when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
             {"kind":"SALARY","amount":2300000,"receivedDate":"2026-01-15"}

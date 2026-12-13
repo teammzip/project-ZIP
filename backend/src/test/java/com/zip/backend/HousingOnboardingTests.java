@@ -166,6 +166,26 @@ class HousingOnboardingTests {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM income_document_imports", Integer.class));
     }
 
+    @Test void surveyRejectsADocumentAlreadyConfirmedInTheLedger() throws Exception {
+        when(gemini.enabled()).thenReturn(true);
+        when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn("""
+            {"kind":"SALARY","amount":2700000,"receivedDate":"2026-01-22"}
+            """);
+        var image = new MockMultipartFile("file", "salary.png", "image/png", new byte[]{(byte)137,80,78,71,13,10,26,10});
+        var response = mvc.perform(multipart("/api/documents/incomes/preview").file(image)
+            .param("timeZone", "Asia/Seoul").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String draft = json.readTree(response).path("draftId").asString();
+        mvc.perform(post("/api/documents/incomes/{id}/register", draft).header("Authorization", "Bearer " + token)
+            .contentType("application/json").content("{\"cat\":\"월급\",\"amount\":2700000,\"receivedDate\":\"2026-01-22\"}"))
+            .andExpect(status().isOk());
+        submit("""
+            {"action":"save","salaryDocument":{"draftId":"%s","amount":2700000,"receivedDate":"2026-01-22"}}
+            """.formatted(draft)).andExpect(status().isConflict());
+        read("/api/auth/me").andExpect(jsonPath("$.firstLogin").value(true));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
+    }
+
     @Test void partialAnswersPersistAndReplayDoesNotOverwrite() throws Exception {
         submit("""
             {"action":"save","birth":"1995-06-01",
