@@ -1,0 +1,544 @@
+{
+  "checkedOn": "2026-12-13",
+  "scope": "Google-managed free Cloud Shell, standalone synthetic Docker Compose Nori benchmark; not zip-staging and not Gemini Cloud Assist execution",
+  "priorPreflight": "nori-staging-gcp-preflight-results-v1.json",
+  "priorSizing": "nori-staging-gcp-isolation-options-v1.json",
+  "rawRunnerResult": {
+    "file": "nori-staging-cloudshell-trial-results-v1.json",
+    "bytes": 18803,
+    "sha256": "3df6edf2c425491ec7c264d7c1c07f02664da1b1267cf391029a0c19eb4c548f",
+    "exactRemoteFileMatch": true
+  },
+  "localBaseline": "nori-staging-trial-results-v1.json",
+  "inputVerification": {
+    "archive": "db/private/zip-nori-staging-2026-12-13.tar.gz",
+    "archiveBytes": 62916425,
+    "sha256": "b020bdbd7586323f8edc7043ff0b2c033408a3fec38e30bd8adb8f45227e7efe",
+    "localAndRemoteArchiveMatch": true,
+    "localAndRemoteRunnerIdentityFieldsMatch": [
+      "fixtureSha256",
+      "gitBase",
+      "jarSha256",
+      "runnerSha256",
+      "adapterSha256",
+      "posts",
+      "rulesSha256",
+      "comparisonScopeSha256",
+      "refinementAdapterSha256",
+      "experiment",
+      "workloadSha256",
+      "mixedRunnerSha256",
+      "durableInputs",
+      "capacityWorkloadSha256",
+      "rebuildWorkloadSha256",
+      "rebuildRestartWorkloadSha256"
+    ]
+  },
+  "authorization": {
+    "authorizedEnvironment": "Cloud Shell, conditional on zero cost and separation from existing service",
+    "maximumAdditionalCostUsd": 0
+  },
+  "cost": {
+    "cloudShellServicePriceUsd": 0,
+    "projectBillableResourcesCreatedOrUsedForBenchmark": false,
+    "paidVmCreated": false,
+    "promotionalCreditsUsedForBenchmark": false,
+    "gcloudProjectApiCallsFromCloudShell": 0,
+    "expectedAdditionalCloudCostUsd": 0,
+    "invoiceIndependentlyVerified": false,
+    "notes": "Existing project billing is not included in this assessment. Cloud Shell public image pulls and local Docker runtime used; no project cloud storage, server, external IP or network was created.",
+    "sources": [
+      "https://cloud.google.com/shell/pricing",
+      "https://docs.cloud.google.com/shell/docs/how-cloud-shell-works",
+      "https://docs.cloud.google.com/shell/docs/quotas-limits"
+    ]
+  },
+  "environment": {
+    "provider": "Google Cloud Shell managed per-user ephemeral VM, outside project",
+    "defaultDockerEnvironment": true,
+    "hostDifferentFromZipStaging": true,
+    "cpuLogical": 2,
+    "memoryTotalMiB": 7943,
+    "memoryAvailableMiB": [
+      5931,
+      5925
+    ],
+    "swapTotalMiB": 0,
+    "filesystemSizeGiB": 119,
+    "filesystemAvailableGiB": 52,
+    "homeAvailableGiB": 4.5,
+    "dockerComposeVersion": "5.8.1",
+    "existingDockerContainers": 0,
+    "existingDockerImages": 0,
+    "existingDockerVolumes": 0,
+    "initialVmMaxMapCount": 65530,
+    "trialVmMaxMapCount": 1048576,
+    "finalVmMaxMapCount": 65530,
+    "actualVersions": {
+      "platform": "linux",
+      "logicalProcessors": 2,
+      "isolation": {
+        "cluster": "zip-nori-trial",
+        "mysql": "zip-nori-trial-db",
+        "noriTokens": [
+          "분리",
+          "수거",
+          "안내"
+        ]
+      },
+      "mysql": "8.0.46",
+      "tokenSize": 2,
+      "stopwordEnabled": true,
+      "mysqlBufferPoolMiB": 128,
+      "elasticsearch": "9.5.7",
+      "elasticHeapMiB": 512,
+      "noriPlugin": "9.5.7"
+    },
+    "productionCapacityEquivalent": false
+  },
+  "isolation": {
+    "composeProjects": [
+      "zip-nori-trial-cloudshell-20261213",
+      "zip-nori-trial-cloudshell-20261213b"
+    ],
+    "benchmarkProject": "zip-nori-trial-cloudshell-20261213b",
+    "actualNetworkInternal": true,
+    "actualNetworkDriver": "bridge",
+    "hostPortBindings": {
+      "nori-api": {},
+      "nori-db": {},
+      "nori-es": {}
+    },
+    "runnerConfiguredHostPorts": [],
+    "dedicatedVolumes": [
+      "zip-nori-trial-cloudshell-20261213b_nori-db-data",
+      "zip-nori-trial-cloudshell-20261213b_nori-es-data"
+    ],
+    "originalComposeUnmodified": true,
+    "containerResourceLimitsExplicitlySet": false,
+    "syntheticDataOnly": true,
+    "productionApplicationCredentialsUsed": false,
+    "projectIamFirewallPublicAddressOrDataChanged": false
+  },
+  "deployment": {
+    "firstAttempt": {
+      "result": "failed before workload",
+      "reason": "SQL files extracted under umask 077 were mode 600; MySQL entrypoint received Permission denied reading schema.sql.",
+      "composeProjectStopped": true
+    },
+    "secondAttempt": {
+      "result": "all three services healthy",
+      "resolution": "Re-extracted identical archive under umask 022 inside private directory; generated fresh private env under 077 and used fresh project/volumes.",
+      "allServicesHealthyBeforeRun": true
+    },
+    "workloadStartUtc": "2026-12-13T09:17:11Z",
+    "workloadExitUtc": "2026-12-13T09:20:47Z",
+    "exitCode": 1
+  },
+  "thresholds": {
+    "searchScheduledToResponseP95Ms": 500,
+    "writeScheduledToResponseP95Ms": 1000,
+    "dispatchP95Ms": 50,
+    "clientMaxInFlight": 256,
+    "requiresNoDropsErrorsOrViolations": true
+  },
+  "comparison": {
+    "stages": [
+      {
+        "name": "search-20",
+        "seconds": 60,
+        "searchPerSecond": 20,
+        "perWriteOperationPerSecond": 1,
+        "passesPilot": false,
+        "localPassesPilot": true,
+        "maxInFlight": 88,
+        "operations": {
+          "search": {
+            "scheduled": 1200,
+            "successful": 1200,
+            "successPercent": 100,
+            "dropped": 0,
+            "errors": {},
+            "fallback": {
+              "timeout": 90
+            },
+            "responseP95Ms": 3897.62,
+            "scheduledToResponseP95Ms": 3899.18,
+            "dispatchP95Ms": 4.51,
+            "localSuccessful": 1200,
+            "localScheduledToResponseP95Ms": 65.78,
+            "cloudToLocalP95Ratio": 59.28
+          },
+          "create": {
+            "scheduled": 60,
+            "successful": 60,
+            "successPercent": 100,
+            "dropped": 0,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 2727.47,
+            "scheduledToResponseP95Ms": 2730.19,
+            "dispatchP95Ms": 4.65,
+            "localSuccessful": 60,
+            "localScheduledToResponseP95Ms": 50.91,
+            "cloudToLocalP95Ratio": 53.63
+          },
+          "edit": {
+            "scheduled": 60,
+            "successful": 60,
+            "successPercent": 100,
+            "dropped": 0,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 2259.48,
+            "scheduledToResponseP95Ms": 2260.22,
+            "dispatchP95Ms": 3.93,
+            "localSuccessful": 60,
+            "localScheduledToResponseP95Ms": 46,
+            "cloudToLocalP95Ratio": 49.14
+          },
+          "delete": {
+            "scheduled": 60,
+            "successful": 60,
+            "successPercent": 100,
+            "dropped": 0,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 2405.77,
+            "scheduledToResponseP95Ms": 2406.5,
+            "dispatchP95Ms": 4.66,
+            "localSuccessful": 60,
+            "localScheduledToResponseP95Ms": 34.44,
+            "cloudToLocalP95Ratio": 69.88
+          }
+        }
+      },
+      {
+        "name": "search-40",
+        "seconds": 60,
+        "searchPerSecond": 40,
+        "perWriteOperationPerSecond": 2,
+        "passesPilot": true,
+        "localPassesPilot": true,
+        "maxInFlight": 14,
+        "operations": {
+          "search": {
+            "scheduled": 2400,
+            "successful": 2400,
+            "successPercent": 100,
+            "dropped": 0,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 112.08,
+            "scheduledToResponseP95Ms": 113.87,
+            "dispatchP95Ms": 3.49,
+            "localSuccessful": 2400,
+            "localScheduledToResponseP95Ms": 38.14,
+            "cloudToLocalP95Ratio": 2.99
+          },
+          "create": {
+            "scheduled": 120,
+            "successful": 120,
+            "successPercent": 100,
+            "dropped": 0,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 110.24,
+            "scheduledToResponseP95Ms": 113.01,
+            "dispatchP95Ms": 3.69,
+            "localSuccessful": 120,
+            "localScheduledToResponseP95Ms": 44.64,
+            "cloudToLocalP95Ratio": 2.53
+          },
+          "edit": {
+            "scheduled": 120,
+            "successful": 120,
+            "successPercent": 100,
+            "dropped": 0,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 68.94,
+            "scheduledToResponseP95Ms": 71.61,
+            "dispatchP95Ms": 3.28,
+            "localSuccessful": 120,
+            "localScheduledToResponseP95Ms": 33.51,
+            "cloudToLocalP95Ratio": 2.14
+          },
+          "delete": {
+            "scheduled": 120,
+            "successful": 120,
+            "successPercent": 100,
+            "dropped": 0,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 71.45,
+            "scheduledToResponseP95Ms": 72.27,
+            "dispatchP95Ms": 3.57,
+            "localSuccessful": 120,
+            "localScheduledToResponseP95Ms": 25.96,
+            "cloudToLocalP95Ratio": 2.78
+          }
+        }
+      },
+      {
+        "name": "search-60",
+        "seconds": 60,
+        "searchPerSecond": 60,
+        "perWriteOperationPerSecond": 3,
+        "passesPilot": false,
+        "localPassesPilot": true,
+        "maxInFlight": 256,
+        "operations": {
+          "search": {
+            "scheduled": 3600,
+            "successful": 1436,
+            "successPercent": 39.89,
+            "dropped": 2067,
+            "errors": {
+              "TimeoutError": 97
+            },
+            "fallback": {
+              "http-404": 1436
+            },
+            "responseP95Ms": 13872.36,
+            "scheduledToResponseP95Ms": 13875.85,
+            "dispatchP95Ms": 3.82,
+            "localSuccessful": 3600,
+            "localScheduledToResponseP95Ms": 89.02,
+            "cloudToLocalP95Ratio": 155.87
+          },
+          "create": {
+            "scheduled": 180,
+            "successful": 81,
+            "successPercent": 45,
+            "dropped": 99,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 11742.22,
+            "scheduledToResponseP95Ms": 11742.81,
+            "dispatchP95Ms": 3.46,
+            "localSuccessful": 180,
+            "localScheduledToResponseP95Ms": 43.48,
+            "cloudToLocalP95Ratio": 270.07
+          },
+          "edit": {
+            "scheduled": 180,
+            "successful": 69,
+            "successPercent": 38.33,
+            "dropped": 111,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 10728.11,
+            "scheduledToResponseP95Ms": 10742.42,
+            "dispatchP95Ms": 3.94,
+            "localSuccessful": 180,
+            "localScheduledToResponseP95Ms": 29.67,
+            "cloudToLocalP95Ratio": 362.06
+          },
+          "delete": {
+            "scheduled": 180,
+            "successful": 72,
+            "successPercent": 40,
+            "dropped": 108,
+            "errors": {},
+            "fallback": {},
+            "responseP95Ms": 10442.3,
+            "scheduledToResponseP95Ms": 10443.03,
+            "dispatchP95Ms": 3.79,
+            "localSuccessful": 180,
+            "localScheduledToResponseP95Ms": 24.15,
+            "cloudToLocalP95Ratio": 432.42
+          }
+        }
+      }
+    ],
+    "totals": {
+      "cloudShell": {
+        "search": {
+          "scheduled": 7200,
+          "successful": 5036,
+          "successPercent": 69.94,
+          "dropped": 2067,
+          "errors": {
+            "TimeoutError": 97
+          },
+          "fallback": {
+            "timeout": 90,
+            "http-404": 1436
+          }
+        },
+        "create": {
+          "scheduled": 360,
+          "successful": 261,
+          "successPercent": 72.5,
+          "dropped": 99,
+          "errors": {},
+          "fallback": {}
+        },
+        "edit": {
+          "scheduled": 360,
+          "successful": 249,
+          "successPercent": 69.17,
+          "dropped": 111,
+          "errors": {},
+          "fallback": {}
+        },
+        "delete": {
+          "scheduled": 360,
+          "successful": 252,
+          "successPercent": 70,
+          "dropped": 108,
+          "errors": {},
+          "fallback": {}
+        }
+      },
+      "local": {
+        "search": {
+          "scheduled": 7200,
+          "successful": 7200,
+          "successPercent": 100,
+          "dropped": 0,
+          "errors": {},
+          "fallback": {
+            "http-404": 3600
+          }
+        },
+        "create": {
+          "scheduled": 360,
+          "successful": 360,
+          "successPercent": 100,
+          "dropped": 0,
+          "errors": {},
+          "fallback": {}
+        },
+        "edit": {
+          "scheduled": 360,
+          "successful": 360,
+          "successPercent": 100,
+          "dropped": 0,
+          "errors": {},
+          "fallback": {}
+        },
+        "delete": {
+          "scheduled": 360,
+          "successful": 360,
+          "successPercent": 100,
+          "dropped": 0,
+          "errors": {},
+          "fallback": {}
+        }
+      }
+    },
+    "localLogicalCpu": 16
+  },
+  "resourceSamples": {
+    "count": 30,
+    "minAvailableKiB": 3721260,
+    "minAvailableMiB": 3634.04,
+    "maximumLoadAverage1Minute": 11.5,
+    "allThreeTrialServicesAfterFailure": {
+      "running": true,
+      "healthy": true,
+      "restartCountEach": 0,
+      "oomKilledEach": false
+    },
+    "interpretation": "CPU contention likely contributed (2 logical CPU, high load average, no OOM and available RAM), but causality and warm-up effects have not been isolated."
+  },
+  "rebuild": {
+    "runnerPassed": false,
+    "fixedLoadPassed": false,
+    "localRunnerPassed": true,
+    "localFixedLoadPassed": true,
+    "initialDocuments": 10160,
+    "originalIndexMissingHttpStatus": 404,
+    "scannerStopReached": true,
+    "partialBatchesByPassingCodeAssertions": 10,
+    "partialRowsByPassingCodeAssertions": 2560,
+    "structuredRestartBlockMissing": true,
+    "scannerStoppedSuccessfulOperations": {
+      "delete": 58,
+      "edit": 55,
+      "search": 1167,
+      "fallback": 1167,
+      "create": 65
+    },
+    "stoppedDurationMs": null,
+    "resumedSameIndex": false,
+    "replayDurationMs": null,
+    "aliasRestored": false,
+    "aliasConfirmationMs": null,
+    "fullFinalInventoryCompared": false,
+    "finalInventoryMismatches": null,
+    "finalQualityPagesRestored": null,
+    "observedFixedLoadViolationCount": 0,
+    "fullStalePrivacyCheckCompleted": false,
+    "fullPrivacyOrStaleViolations": null,
+    "failure": {
+      "type": "TimeoutError",
+      "timeoutMs": 15000,
+      "location": "run-nori-rebuild.cjs:294 expectPost in scanner-stopped phase (before replay and final verification)",
+      "peakSearchTimeouts": 97
+    },
+    "local": {
+      "stoppedDurationMs": 2018.6,
+      "replayDurationMs": 5720.18,
+      "aliasConfirmationMs": 63327.96,
+      "finalDocuments": 10532,
+      "mismatches": 0,
+      "pending": 0,
+      "privacyOrStaleViolations": 0,
+      "qualityPagesRestored": 31
+    }
+  },
+  "postFailureReadOnly": {
+    "trialDatabasePosts": 10430,
+    "outboxRows": 10430,
+    "pendingOutboxRows": 0,
+    "partialReplacementIndexCount": 2784,
+    "originalIndexOrAliasHttpStatus": 404,
+    "countDifference": 7646,
+    "notProofOfFullIntegrity": true
+  },
+  "cleanup": {
+    "bothTrialProjectsStopped": true,
+    "remainingRunningDockerContainers": 0,
+    "resourceSamplerStopped": true,
+    "kernelSettingRestored": true,
+    "uploadedArchiveAndRemoteResultMovedOutOfPersistentHome": true,
+    "testVolumesRetainedOnlyOnEphemeralHost": true,
+    "localOriginalResultPreserved": true
+  },
+  "existingStaging": {
+    "publicBefore": {
+      "/": 200,
+      "/terms": 200,
+      "/api/posts": 401
+    },
+    "publicAfter": {
+      "/": 200,
+      "/terms": 200,
+      "/api/posts": 401
+    },
+    "priorSameDayReadOnlyContainerPreflightCount": 6,
+    "immediateBeforeSshCheckSucceeded": false,
+    "afterSshCheck": {
+      "runningNames": [
+        "zip-alertmanager-1",
+        "zip-prometheus-1",
+        "zip-backend-1",
+        "zip-blackbox-1",
+        "zip-web-1",
+        "zip-db-1"
+      ],
+      "mysqlHealthy": true,
+      "allRestartCountZero": true,
+      "allOomKilledFalse": true
+    },
+    "noBenchmarkTrafficOrDeploymentOnStaging": true
+  },
+  "decision": {
+    "status": "HOLD",
+    "reason": "Two of three load stages failed; scanner stopped but replay, alias, inventory and complete privacy checks were never reached. Zero observed violations in completed load responses is not a pass.",
+    "next": "Keep Nori off existing staging. Under a strict zero-cost constraint, preserve local successful benchmark and investigate early latency and fallback CPU bottlenecks locally; repeat unchanged workload on an authorized adequately provisioned isolated host if available. Do not create paid VM."
+  }
+}

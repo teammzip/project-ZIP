@@ -369,4 +369,4 @@ async function run({ plan, report, save, proxy, elastic, app, mysql, readSql, sc
     }
 }
 
-module.exports = { run };
+module.exports = { run, drive, stageSummary };

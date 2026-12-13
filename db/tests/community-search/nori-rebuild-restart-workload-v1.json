@@ -1,0 +1,10 @@
+{
+  "version": "nori-rebuild-restart-v1",
+  "frozenOn": "2026-12-13",
+  "stopAfterBatches": 10,
+  "minimumStoppedMs": 2000,
+  "editId": 500,
+  "deleteId": 501,
+  "createdTitle": "별목련 필통 복구 확인",
+  "editedTitle": "해오라기 외투걸이 복구 확인"
+}

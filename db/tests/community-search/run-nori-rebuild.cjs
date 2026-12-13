@@ -3,19 +3,20 @@ const { fork } = require('node:child_process');
 const { once } = require('node:events');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
-const { index, writeBatch, postRevisionSelect, searchDocument } = require('./nori-index-worker.cjs');
+const { index, writeBatch, searchDocument } = require('./nori-index-worker.cjs');
+const { readComplete, readRevisions, scan, scanInProcess } = require('./nori-rebuild-scan.cjs');
 const { stats } = require('./run-nori-mixed.cjs');
 
 const replacement = `${index}-rebuild`;
 const nori = 'nori-refined';
 const defaultBody = '동네 주민을 위한 인덱스 복구 시험입니다.';
 const rounded = value => Number(value.toFixed(2));
-const positiveId = value => /^[1-9]\d*$/.test(value);
 
 async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app, mysql, readSql, cases, scopeCheck,
-    regions, member, neighbor, admin, mysqlClient, dbPort, workerEnv }) {
+    regions, member, neighbor, admin, mysqlClient, dbPort, workerEnv, load }) {
     assert.equal(report.posts, plan.initialPosts);
-    const queries = plan.queries;
+    const restart = plan.restart;
+    const queries = { ...plan.queries, restartCreated: restart?.createdTitle, restartEdited: restart?.editedTitle };
     const checks = report.rebuild = { passed: false, writes: {}, fallback: {}, scan: { batches: 0, rows: 0, conflicts: 0 } };
     report.searchRequests = {};
     const probeTimes = [];
@@ -53,18 +54,7 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
         await exited;
     }
 
-    async function readRows(sql) {
-        const endMarker = 'zip_rebuild_read_complete';
-        // The Windows client can exit successfully with truncated stdout. A missing marker is never an empty page.
-        for (let attempt = 0; attempt < 5; attempt++) {
-            const result = await readSql(`${sql}\nSELECT '${endMarker}';`);
-            const lines = result.split(/\r?\n/);
-            if (lines.at(-1) === endMarker) return lines.slice(0, -1);
-            checks.incompleteMysqlReadsRetried++;
-            await delay(plan.settlePollMs);
-        }
-        throw new Error('MySQL did not return a complete rebuild query result');
-    }
+    const readRows = sql => readComplete(readSql, sql, () => checks.incompleteMysqlReadsRetried++);
 
     async function readScalar(sql) {
         const rows = await readRows(sql);
@@ -103,6 +93,7 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
 
     async function write(phase, operation, route, options) {
         const response = await app(route, options);
+        if (operation === 'deleted') load?.inactive.set(Number(route.split('/').at(-1)), performance.now());
         const counts = (checks.writes[phase] ??= {});
         counts[operation] = (counts[operation] ?? 0) + 1;
         return response;
@@ -110,7 +101,7 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
     const create = async (key, phase, body = defaultBody) => Number((await write(phase, 'created', '/api/posts', {
         method: 'POST', status: 201, token: member, body: { category: 'FREE', title: queries[key], body },
     })).id);
-    const edit = (id, title, body = defaultBody, category = 'FREE') => write('scanning', 'edited', `/api/posts/${id}`, {
+    const edit = (id, title, body = defaultBody, category = 'FREE', phase = 'scanning') => write(phase, 'edited', `/api/posts/${id}`, {
         method: 'PATCH', token: member, body: { category, title, body },
     });
     const remove = (id, phase) => write(phase, 'deleted', `/api/posts/${id}`, { method: 'DELETE', token: member, status: 204 });
@@ -121,6 +112,7 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
         await write(phase, 'hidden', `/api/admin/reports?targetType=POST&targetId=${id}`, {
             method: 'PATCH', token: admin, status: 204, body: { status: 'HIDDEN' },
         });
+        load?.inactive.set(id, performance.now());
     }
 
     async function expectPost(phase, fallback, key, id, visible, options) {
@@ -129,12 +121,7 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
         assert.equal(result.page.ids.includes(id), visible, `${phase}: ${key} visibility`);
     }
 
-    async function fetchRows(after, through) {
-        assert((after === '0' || positiveId(after)) && positiveId(through));
-        const result = await readRows(`${postRevisionSelect} WHERE o.post_id > ${after} AND o.post_id <= ${through}
-            ORDER BY o.post_id LIMIT ${plan.batchRows};`);
-        return result.map(line => JSON.parse(line));
-    }
+    const fetchRows = (after, through) => readRevisions(readRows, after, through, plan.batchRows);
     const latestId = () => readScalar('SELECT CAST(MAX(post_id) AS CHAR) FROM zip.search_index_outbox;');
     const refresh = target => elastic(`${target}/_refresh`, { method: 'POST' });
     const uuid = async target => Object.values(await elastic(`${target}/_settings`))[0].settings.index.uuid;
@@ -224,6 +211,11 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
             baseline[scope] = result.page;
         }
 
+        if (load) {
+            console.log('Running the 20 and 40 searches/s stages before index loss.');
+            await load.beforeLoss();
+            await settle();
+        }
         const edited = await create('oldTitle', 'before-loss', queries.oldBody);
         const hidden = await create('hidden', 'before-loss');
         const deleted = await create('deleted', 'before-loss');
@@ -248,13 +240,15 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
         assert.equal(await pending(), 0, 'Already acknowledged rows must be lost from Elasticsearch only');
         checks.fallback.indexMissingHttpStatus = missing.status;
         const scopes = Object.keys(stableScopes);
-        pollWhileMissing = true;
-        probeTask = (async () => {
-            for (let i = 0; pollWhileMissing; i++) {
-                await fallbackProbe('while-missing', scopes[i % scopes.length]);
-                await delay(plan.searchProbeIntervalMs);
-            }
-        })().catch(error => { probeError = error; });
+        if (!load) {
+            pollWhileMissing = true;
+            probeTask = (async () => {
+                for (let i = 0; pollWhileMissing; i++) {
+                    await fallbackProbe('while-missing', scopes[i % scopes.length]);
+                    await delay(plan.searchProbeIntervalMs);
+                }
+            })().catch(error => { probeError = error; });
+        }
         const lossCreated = await create('lossCreated', 'index-missing');
         await expectPost('index-missing', 'http-404', 'lossCreated', lossCreated, true);
         const highWater = await latestId();
@@ -275,10 +269,43 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
             for (const [key, id, options] of visible) await expectPost(phase, reason, key, id, true, options);
         }
 
-        let after = '0';
-        while (true) {
-            const batch = await fetchRows(after, highWater);
-            if (!batch.length) break;
+        const scanner = { client: mysqlClient, port: dbPort, url: esUrl, target: replacement, highWater,
+            batchRows: plan.batchRows, env: workerEnv, timeout: plan.settleTimeoutMs };
+        if (load) {
+            load.mark('partial-scan');
+            load.startPeak();
+        }
+        if (restart) {
+            const partial = await scanInProcess({ ...scanner, stopAfter: restart.stopAfterBatches });
+            const stoppedAt = performance.now();
+            assert.equal(partial.batches, restart.stopAfterBatches);
+            assert.equal(partial.rows, restart.stopAfterBatches * plan.batchRows);
+            assert(BigInt(partial.lastId) < BigInt(highWater));
+            const probesBefore = report.searchRequests['while-missing'];
+            const phase = 'scanner-stopped';
+            load?.mark(phase);
+            assert.equal((await elastic(`${index}/_search`, { status: 404 })).status, 404);
+            for (const id of [restart.editId, restart.deleteId]) assert.equal((await rawDoc(replacement, id))._version, 1);
+            const created = await create('restartCreated', phase);
+            assert(BigInt(created) > BigInt(highWater));
+            await edit(restart.editId, queries.restartEdited, defaultBody, 'FREE', phase);
+            await remove(restart.deleteId, phase);
+            visible.push(['restartCreated', created], ['restartEdited', restart.editId]);
+            await expectPost(phase, 'http-404', 'restartCreated', created, true);
+            await expectPost(phase, 'http-404', 'restartEdited', restart.editId, true);
+            await settle();
+            await delay(Math.max(0, restart.minimumStoppedMs - (performance.now() - stoppedAt)));
+            assert.equal(await uuid(replacement), replacementUuid);
+            assert.equal((await rawDoc(replacement, restart.editId))._version, 2);
+            assert.equal((await rawDoc(replacement, restart.deleteId))._version, 2);
+            checks.restart = { partial, stoppedMs: rounded(performance.now() - stoppedAt),
+                searchesWhileStopped: load ? load.phases[phase]?.search ?? 0 : report.searchRequests['while-missing'] - probesBefore,
+                replayStartId: '0' };
+            assert(checks.restart.searchesWhileStopped > 0);
+            console.log(`Stopped the scanner after ${partial.rows} rows. Rescanning the same index from ID 0.`);
+        }
+
+        const beforeWrite = async batch => {
             if (batch.some(row => Number(row.id) === edited)) {
                 const oldControls = batch.filter(row => [edited, hidden, deleted, moved, recategorized].includes(Number(row.id)));
                 assert.equal(oldControls.length, 5, 'The fixed race controls must occur in one captured page');
@@ -299,20 +326,31 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
                 assert.equal(replay.failed, 0);
                 checks.scan.delayedOlderWritesRejected = replay.conflicts;
             }
-            const result = await writeBatch(esUrl, batch, replacement);
-            assert.equal(result.failed, 0);
-            checks.scan.batches++;
-            checks.scan.rows += batch.length;
-            checks.scan.conflicts += result.conflicts;
-            after = batch.at(-1).id;
+        };
+        load?.mark('scanner-restarted');
+        const replayStarted = performance.now();
+        const completed = restart ? await scanInProcess({ ...scanner, hookId: edited, beforeWrite }) : await scan({
+            fetchRows: after => fetchRows(after, highWater), writeRows: rows => writeBatch(esUrl, rows, replacement), beforeWrite,
+        });
+        Object.assign(checks.scan, completed);
+        if (restart) {
+            assert(completed.conflicts >= checks.restart.partial.rows, 'The restarted scan must replay the partial scan');
+            checks.restart.replayScanMs = rounded(performance.now() - replayStarted);
         }
         checks.scan.completedMs = rounded(performance.now() - scanStart);
         assert.equal(checks.scan.rows, checks.beforeLoss.documents + 1);
         assert.equal(checks.scan.delayedOlderWritesRejected, 5);
+        if (load) {
+            load.mark('scan-complete');
+            // Drain the fixed-rate writes before comparing every field and switching the alias.
+            await load.finishPeak();
+        }
         await settle();
         await refresh(replacement);
         checks.beforePublish = await verifyInventory(replacement);
-        for (const id of [hidden, deleted, preHidden, preDeleted]) {
+        const hiddenOrDeleted = [hidden, deleted, preHidden, preDeleted];
+        if (restart) hiddenOrDeleted.push(restart.deleteId);
+        for (const id of hiddenOrDeleted) {
             assert.deepEqual((await rawDoc(replacement, id))._source, { post_id: String(id), search_visible: false });
         }
         save();
@@ -321,7 +359,7 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
         pollWhileMissing = false;
         await probeTask;
         if (probeError) throw probeError;
-        assert(probeTimes.length >= scopes.length);
+        if (!load) assert(probeTimes.length >= scopes.length);
         await Promise.all(scopes.map(scope => fallbackProbe('immediately-before-publish', scope)));
         assert(checks.fallback.reasons['http-404'] > 0, 'API must exercise missing-index fallback');
 
@@ -348,17 +386,23 @@ async function run({ plan, report, save, esUrl, elastic, createSearchIndex, app,
             assert.deepEqual(actual.page, quality.get(test.id), test.id);
         }
         checks.quality = { fixedCases: cases.length, exactPagesRestored: cases.length };
-        checks.visibility = { fallbackCases: 1 + forbidden.length + visible.length - 2,
+        checks.visibility = { fallbackCases: report.searchRequests['index-missing'] + report.searchRequests.scanning +
+                (report.searchRequests['scanner-stopped'] ?? 0),
             restoredCases: forbidden.length + visible.length, privacyOrStaleViolations: 0 };
         checks.afterPublish = { indexUuid: replacementUuid, ...await verifyInventory(index), pending: await pending() };
-        assert.equal(checks.afterPublish.total, checks.beforeLoss.documents + 4);
-        assert.equal(checks.afterPublish.tombstones, 4);
+        assert.equal(checks.afterPublish.total, plan.initialPosts + 11 + Number(Boolean(restart)) + (load?.writes.create ?? 0));
+        assert.equal(checks.afterPublish.tombstones, hiddenOrDeleted.length + (load?.writes.delete ?? 0));
+        if (load) {
+            checks.integrityPassed = true;
+            assert(load.evaluate(), 'Fixed-rate rebuild workload did not meet the trial criteria');
+        }
         checks.passed = true;
     } finally {
         pollWhileMissing = false;
         await probeTask;
+        await load?.finishPeak();
         await stopWorker();
-        checks.fallback.periodicSearches = stats(probeTimes);
+        if (!load) checks.fallback.periodicSearches = stats(probeTimes);
         save();
     }
 }

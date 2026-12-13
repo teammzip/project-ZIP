@@ -4,15 +4,58 @@
         tools.jackson.databind.json.JsonMapper.builder().build();
     private static final long COMPARISON_BUDGET_MS = Long.getLong("zip.search.comparison.budget-ms", 0);
     private static final boolean COMPARISON_DURABLE = Boolean.getBoolean("zip.search.comparison.durable");
+    private static final boolean COMPARISON_CPU_TUNING = Boolean.getBoolean("zip.search.comparison.cpu-tuning");
+    private static final long COMPARISON_MISSING_BACKOFF_MS = Long.getLong("zip.search.comparison.missing-backoff-ms", 0);
+    private static volatile long comparisonMissingUntil = Long.MIN_VALUE;
 
     private static final class ComparisonUnavailable extends IllegalStateException {
-        ComparisonUnavailable(String reason, Throwable cause) { super(reason, cause); }
+        final boolean cached;
+        ComparisonUnavailable(String reason, Throwable cause) { this(reason, cause, false); }
+        ComparisonUnavailable(String reason, Throwable cause, boolean cached) { super(reason, cause); this.cached = cached; }
+    }
+
+    // Only the isolated trial installs these transactionally maintained columns.
+    private static boolean comparisonProjection() {
+        return COMPARISON_CPU_TUNING && !"like-legacy".equals(comparisonMode());
+    }
+
+    private List<PostRow> comparisonLikePage(long viewerId, List<Long> regions, String category, List<SearchTerm> terms,
+        String phrase, boolean compactSingleQuery, int limit, int offset) {
+        var candidates = new StringBuilder("SELECT p.id FROM posts p");
+        var candidateArgs = new ArrayList<Object>();
+        appendPostFilters(candidates, candidateArgs, regions, category, terms);
+        comparisonLikeOrder(candidates, candidateArgs, terms, phrase, compactSingleQuery);
+        candidates.append(" LIMIT ? OFFSET ?");
+        candidateArgs.addAll(List.of(limit, offset));
+
+        // Materialize only the ordered page of IDs before the joins/response-field hydration.
+        // Both selection and hydration occur in the same MySQL statement/snapshot.
+        var sql = new StringBuilder(POST_SQL).append(" JOIN (").append(candidates)
+            .append(") trial_page ON trial_page.id = p.id");
+        var args = new ArrayList<Object>(List.of(viewerId, viewerId));
+        args.addAll(candidateArgs);
+        // Derived-table order is not guaranteed: explicitly repeat the exact ordering on the selected page.
+        comparisonLikeOrder(sql, args, terms, phrase, compactSingleQuery);
+        return jdbc.query(sql.toString(), CommunityRepository::post, args.toArray());
+    }
+
+    private static void comparisonLikeOrder(StringBuilder sql, List<Object> args, List<SearchTerm> terms,
+        String phrase, boolean compactSingleQuery) {
+        sql.append(" ORDER BY ");
+        appendRelevanceOrder(sql, args, terms, phrase, compactSingleQuery);
+        if (compactSingleQuery) {
+            sql.append("(");
+            appendMatch(sql, args, false, true, terms.get(0).pattern());
+            sql.append(") DESC, ");
+        }
+        sql.append("p.created_at DESC, p.id DESC");
     }
 
     private static String comparisonMode() {
         var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
         if (attributes instanceof org.springframework.web.context.request.ServletRequestAttributes request) {
-            return request.getRequest().getHeader("X-Zip-Search-Experiment");
+            String requested = request.getRequest().getHeader("X-Zip-Search-Experiment");
+            return requested == null ? System.getProperty("zip.search.comparison.default-mode") : requested;
         }
         return null;
     }
@@ -78,7 +121,14 @@
                 }
             }
             String keys = checkRevision ? String.join(",", java.util.Collections.nCopies(ids.size(), "(?,?)")) : Sql.marks(ids);
-            var found = jdbc.query(hydrate + keys + ")", CommunityRepository::post, hydrateArgs.toArray())
+            // MySQL may otherwise scan a large region for the cross-table (ID, revision) tuple.
+            // The redundant primary-key predicate narrows the candidates, without removing revision or visibility checks.
+            String hydrateSql = hydrate + keys + ")";
+            if (COMPARISON_CPU_TUNING && checkRevision) {
+                hydrateSql += " AND p.id IN (" + Sql.marks(ids) + ")";
+                hydrateArgs.addAll(ids);
+            }
+            var found = jdbc.query(hydrateSql, CommunityRepository::post, hydrateArgs.toArray())
                 .stream().collect(Collectors.toMap(PostRow::id, row -> row));
             for (Long id : ids) {
                 var post = found.get(id);
@@ -97,6 +147,9 @@
 
     private static tools.jackson.databind.JsonNode comparisonHits(Map<String, Object> query, long deadline) {
         try {
+            if (COMPARISON_MISSING_BACKOFF_MS > 0 && System.nanoTime() < comparisonMissingUntil) {
+                throw new ComparisonUnavailable("http-404", null, true);
+            }
             var uri = java.net.URI.create(System.getProperty("zip.search.comparison.url") + "/posts-comparison/_search");
             long remaining = deadline == 0 ? java.util.concurrent.TimeUnit.SECONDS.toNanos(4) : deadline - System.nanoTime();
             if (remaining <= 0) throw new ComparisonUnavailable("timeout", null);
@@ -105,7 +158,16 @@
                 .POST(java.net.http.HttpRequest.BodyPublishers.ofString(COMPARISON_JSON.writeValueAsString(query))).build();
             var handler = java.net.http.HttpResponse.BodyHandlers.ofString();
             var response = deadline == 0 ? COMPARISON_HTTP.send(request, handler) : comparisonResponse(request, handler, deadline);
-            if (response.statusCode() != 200) throw new ComparisonUnavailable("http-" + response.statusCode(), null);
+            if (response.statusCode() != 200) {
+                if (COMPARISON_MISSING_BACKOFF_MS > 0 && response.statusCode() == 404) {
+                    var error = COMPARISON_JSON.readTree(response.body());
+                    if (error != null && "index_not_found_exception".equals(error.path("error").path("type").asString())) {
+                        comparisonMissingUntil = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(COMPARISON_MISSING_BACKOFF_MS);
+                    }
+                }
+                throw new ComparisonUnavailable("http-" + response.statusCode(), null);
+            }
+            comparisonMissingUntil = Long.MIN_VALUE;
             var data = COMPARISON_JSON.readTree(response.body());
             if (data == null || !data.path("timed_out").isBoolean() || data.path("timed_out").asBoolean()
                 || !data.path("_shards").path("failed").isIntegralNumber() || data.path("_shards").path("failed").asInt() != 0
@@ -145,5 +207,6 @@
         if (attributes instanceof org.springframework.web.context.request.ServletRequestAttributes request
             && request.getResponse() != null) {
             request.getResponse().setHeader("X-Zip-Search-Fallback", failure.getMessage());
+            if (failure.cached) request.getResponse().setHeader("X-Zip-Search-Fallback-Cached", "true");
         }
     }
