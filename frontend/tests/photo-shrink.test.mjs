@@ -73,7 +73,8 @@ test('글쓰기 · 리뷰 · 고지서 사진은 크기 검사 전에 줄인다'
   assert.match(source('../src/features/map/components/PlaceReviews.tsx'), /shrinkPhoto\(file\)[\s\S]*PHOTO_BYTES/)
   const bill = source('../src/features/ai/components/BillPhotoQuestion.tsx')
   assert.match(bill, /shrinkPhoto\(photo, \{ maxSide: 2400/)
-  assert.match(bill, /body\.append\('photo', sending\)/)
+  assert.match(bill, /readBillPhoto\(id, \{[^}]*photo: sending \}\)/)
+  assert.match(source('../src/features/ai/api.ts'), /body\.append\('photo', photo\)/)
 })
 
 test('AI 질문은 서버의 Gemini 대기(30초)보다 길게 기다린다', () => {

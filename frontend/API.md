@@ -390,7 +390,8 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 본인 소유의 공과금·생활비(`bill`) 대화에서 사용합니다.
 
-- `POST /api/ai/conversations/{id}/bill-photo`는 multipart `photo`, 선택 `question`, 그리고 `month`, `timeZone`을 받습니다. 프론트는 월과 시간대를 query로 보냅니다. 응답 `200`은 문자열 `draftId`, `preview: { name, tag, amount, dueDate }`, `reply`입니다. 금액은 원 단위 정수이고 납부 기한은 `YYYY-MM-DD`입니다. 인식 단계는 초안만 저장합니다.
+- `POST /api/ai/conversations/{id}/bill-photo`의 프론트 `BillPhotoRequest`는 `month`와 `timeZone`을 쿼리로, `photo`와 선택 `question`을 multipart로 보냅니다. 서버는 월·시간대·질문을 multipart 텍스트 필드로도 받으며, 질문은 쿼리로도 받을 수 있습니다. 필드별로 한 위치에 보내면 됩니다. `photo`는 필수이며 2MB 이하 JPG·PNG를 받습니다. `month`는 `YYYY-MM` 형식이고 지정한 `timeZone`의 현재 월 또는 이전 월이어야 합니다. 질문을 생략하거나 `""`를 보내면 “고지서의 금액과 납부 기한을 읽어 주세요.”를 사용합니다. 공백뿐이거나 2,000자를 넘으면 `400`입니다.
+- 인식 성공 `200`의 `BillPhotoResponse`는 문자열 `draftId`, `preview: { name, tag, amount, dueDate }`, `reply`입니다. 금액은 원 단위 정수이고 납부 기한은 `YYYY-MM-DD`입니다. 인식 단계는 등록 대기 초안과 대화 메시지를 저장하며, 가계부 지출은 등록 확인 후에 생깁니다.
 - `POST /api/ai/conversations/{id}/bill-photo/{draftId}/decision`에 `{ "register": true }`를 보내 가계부 고정 지출에 등록하고, `{ "register": false }`를 보내 취소합니다. `register`는 JSON 불리언 필수 값입니다. 필드 생략, `null`, 문자열과 숫자는 `400`이며 초안과 대화 기록을 유지합니다. 응답 `200`은 `{ registered, reply }`입니다. 등록 성공은 `registered: true`와 `reply.card`의 `LINK` 카드(`data: { to: "/my/budget/expense", bill }`)를 반환합니다. 취소는 `registered: false`를 반환하며 `card`를 생략합니다.
 - `reply`는 대화 메시지와 같은 `id`, `role`, `text`, `createdAt`, 선택 `card`를 사용합니다. 앱의 등록 확인 문구는 `reply.text`를 사용합니다.
 
@@ -542,11 +543,15 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | PATCH | `/api/posts/{id}` | `{ category, title, body, attachmentIds }` | `post` (내 글만) |
 | DELETE | `/api/posts/{id}` | — | — (내 글만, `status = DELETED`) |
 | PUT · DELETE | `/api/posts/{id}/like` | — | `{ liked, likes }` |
-| POST | `/api/posts/{id}/comments` | `{ body, parentId? }` | `comment` (쓰기 횟수를 넘으면 429 `COMMENT_TOO_FAST` · `COMMENT_DAILY_LIMIT`. `parentId` = 답글. 한 단계만: 답글에 단 답글은 그 묶음의 맨 위 댓글로. 응답 · 상세의 댓글에도 `parentId`) |
-| PATCH | `/api/comments/{id}` | `{ body }` | `comment` (내 댓글만) |
+| POST | `/api/posts/{id}/comments` | `CommentCreateRequest` `{ body, parentId? }` | `201`과 `comment`. 쓰기 횟수를 넘으면 `429` (`COMMENT_TOO_FAST` · `COMMENT_DAILY_LIMIT`) |
+| PATCH | `/api/comments/{id}` | `CommentUpdateRequest` `{ body }` | `200`과 `comment` (내 댓글만) |
 | DELETE | `/api/comments/{id}` | — | — (내 댓글만) |
 | POST | `/api/files` | `multipart/form-data` (`file`) | `{ id, name, type, size, url }` |
 | POST | `/api/reports` | `{ targetType, targetId, reason, detail }` | — |
+
+### 댓글 등록·수정 요청
+
+API의 `body`는 양끝 공백을 제거한 뒤 1~200자입니다. 회원·관리자 화면 입력란은 최대 100자입니다. 일반·관리자 등록의 `parentId`에는 답글을 달 같은 글의 공개 댓글 ID를 보냅니다. 생략·`null`·공백이면 일반 댓글이 되고, 답글에 답글을 달면 그 묶음의 맨 위 댓글에 연결됩니다. 수정에서 이전 호출이 보낸 `parentId`는 무시하며 기존 연결을 유지합니다. 등록·수정 응답과 게시글 상세의 댓글에는 `parentId`가 포함됩니다. [댓글 요청 계약](../wiki/topics/community-operations.md#댓글-등록수정-요청-dto)
 
 ### 글 · 댓글 쓰기 횟수 제한
 
@@ -575,7 +580,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
   "attachments": [{ "id": "40", "name": "before.jpg", "type": "image/jpeg", "size": 183000, "url": "https://…" }],
   "comments": [{ "id": "8", "author": { "id": "1", "nickname": "지기" }, "body": "감사해요!", "mine": true, "createdAt": "…" }] }
 ```
-- `postSummary`는 `PostSummaryResponse`와 프론트 `ServerPostSummary`에 대응해요. 본문 전체와 목록 사진용 `thumbnail`을 포함하고 `comments`·`attachments`는 생략해요. 사진이 없으면 `thumbnail`은 명시적 `null`이에요. `post`는 상세·등록·수정의 `PostResponse`와 `ServerPostDetail`에 대응하며 `comments`·`attachments`를 항상 배열로 보내요. 항목이 없으면 `[]`예요. 목록 한 쪽의 첫 사진은 한 번의 조회로 읽어요. [응답 DTO 계약](../wiki/topics/community-operations.md#게시글-응답-dto)
+- `postSummary`는 `PostSummaryResponse`와 프론트 `ServerPostSummary`에 대응해요. 본문은 사진·서식 줄을 뺀 앞 120자 미리보기 `preview`만 보내고(목록 칸에 그대로 씀), 목록 사진용 `thumbnail`을 포함하며 `comments`·`attachments`는 생략해요. 전체 `body`는 상세 응답에서만 보내요. 사진이 없으면 `thumbnail`은 명시적 `null`이에요. `post`는 상세·등록·수정의 `PostResponse`와 `ServerPostDetail`에 대응하며 전체 `body`를 가지고 `comments`·`attachments`를 항상 배열로 보내요. 항목이 없으면 `[]`예요. 목록 한 쪽의 첫 사진은 한 번의 조회로 읽어요. [응답 DTO 계약](../wiki/topics/community-operations.md#게시글-응답-dto)
 - 글 제목은 앞뒤 공백 제거 후 1~100자 한 줄, 본문은 1~2,000자예요. 요청과 목록·상세 응답의 OpenAPI 길이 제한은 현재 서버 검증에 맞춰요.
 - `scope`: `here`(우리 동네) · `near`(주변 동네, `region_neighbors` — 육지 경계가 맞닿은 시 · 군 · 구, 전국) · `all`(전체). 동네는 글쓴이의 `users.region_id`.
 - `category`: `FREE` 자유 · `TIP` 꿀팁 · `QUESTION` 질문 · `TOWN` 동네 (프론트는 한글 이름으로 보여요)
@@ -599,7 +604,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 - 회원별 업로드 기본 한도는 최근 24시간 50장(삭제 포함)과 현재 미연결 사진 40장이에요. 각각 `429 UPLOAD_DAILY_LIMIT`, `429 UPLOAD_PENDING_LIMIT`를 반환해요. 서버 설정 `zip.files.daily-limit`, `zip.files.pending-limit`으로 조정할 수 있어요.
 - `GET /api/files/content/{key}`에서 본인은 삭제되지 않은 자기 파일을 조회할 수 있어요. 프로필·공개 게시글·장소 리뷰에 연결된 사진은 공개 조회할 수 있어요. 접근할 수 없거나 존재하지 않는 파일은 `404`예요. `DELETE /api/files/{id}/unused`는 본인의 미연결 사진만 정리하며, 대상이 없거나 정리할 수 없는 상태에서도 `204`를 반환해요.
 - [동네 인증](#동네-인증)을 안 했거나 30일이 지난 회원도 글쓰기 · 댓글 · 좋아요가 403이어야 해요 (읽기는 누구나).
-- 프론트 대응: `features/community/types.ts` (지금은 댓글에 `id`가 없어 순서로 고쳐요. 서버가 생기면 `id`로 바꿔요)
+- 프론트 서버 모드는 댓글 응답의 `id`로 수정·삭제를 요청합니다. 모의 모드는 화면의 댓글 순서로 대상을 찾습니다. [프론트 댓글 호출](src/features/community/useCommunity.ts)
 
 ---
 
@@ -673,22 +678,27 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/places/reviews/mine` | — | `[{ id, placeId, placeName, rating, body, createdAt }]` 내가 쓴 리뷰 페이지의 DB·카카오 통합 목록. 최신순이며 내용이 없으면 `body: ""` |
 | GET | `/api/places/reviews/mine/count` | — | `{ count }` 내 정보에 표시하는 로그인 회원의 DB·카카오 장소 리뷰 개수 합계 |
 | GET | `/api/places/{id}/reviews` | — | `[{ id, rating, body, photos: [{ id, url }], author: { id, nickname, avatarUrl, avatarEmoji, avatarColor, reviewCount, ratingAvg }, createdAt, reportedByMe }]` 최신순 (장소 상세 아래 리뷰). id = DB 장소 `12` 또는 카카오 장소 `kakao:123` |
-| POST | `/api/places/{id}/reviews` | `{ rating(1~5), body(300자, 선택), name(카카오 장소만, 60자), photoIds(선택, 5장까지 — 먼저 `POST /api/files` 로 올린 내 사진) }` | — (한 사람당 한 장소 하나, 두 번이면 409. 카카오 장소는 `name` 없으면 400) |
+| POST | `/api/places/{id}/reviews` | `PlaceReviewCreateRequest` `{ rating, body?, name?, photoIds? }` | 204 (카카오 장소는 `name` 필수, 한 사람이 같은 장소에 다시 쓰면 409) |
 | GET | `/api/places/{id}/reviews/mine` | — | `{ id, rating, body, photos: [{ id, url }] }` 수정 창에서 해당 장소의 본인 리뷰 한 건 조회. 기존 사진은 첨부 순서이며 사진이 없으면 `[]`, 내 리뷰가 없으면 404 |
-| PUT | `/api/places/{id}/reviews/mine` | `{ rating, body, photoIds }` | — 내 리뷰 고치기 (빠진 사진은 서버가 지움, 없으면 404) |
+| PUT | `/api/places/{id}/reviews/mine` | `PlaceReviewUpdateRequest` `{ rating, body?, photoIds? }` | 204 (내 리뷰가 없으면 404) |
 | DELETE | `/api/places/{id}/reviews/mine` | — | — 내 리뷰 지우기 (없으면 404) |
 | POST | `/api/places/{id}/reviews/{reviewId}/reports` | `{ reason, detail }` (사유는 커뮤니티 신고와 같음) | — 남의 리뷰 신고 (내 리뷰 400 · 같은 리뷰 두 번 409) |
 | GET | `/api/places/review-summary?ids=12,kakao:123` | — | `[{ id, rating, count }]` 지도 목록 별점 (100곳까지, 리뷰 없는 곳은 빠짐) |
-| GET | `/api/admin/place-review-reports?status=` | — | 관리자 리뷰 신고 목록 `[{ id, reviewKind, reviewId, placeId, placeName, review: { author, text, rating, deleted }, reason, detail, reporter, status, createdAt }]` |
+| GET | `/api/admin/place-review-reports?status&page&size` | — | 관리자 리뷰 신고 한 쪽 `{ items: [{ id, reviewKind, reviewId, placeId, placeName, review: { author, text, rating, deleted }, reason, detail, reporter, status, createdAt }], hasNext }`. `size`(1~50, 기본 20)는 리뷰 묶음 수. `status`: RECEIVED · DONE · HIDDEN · DISMISSED |
+| GET | `/api/admin/place-review-reports/counts` | — | `{ pending, done }` 처리 대기 · 처리 완료 리뷰 수 |
 | PATCH | `/api/admin/place-review-reports/{id}` | `{ status: HIDDEN \| DISMISSED }` | — HIDDEN = 리뷰 삭제 + 쓴 사람 알림, DISMISSED = 문제없음 (그 리뷰의 접수 중 신고 전부) |
 | GET | `/api/me/place-favorites` | — | `[placeId]` (DB 장소는 숫자 문자열, 카카오 장소는 `"kakao:카카오장소id"`) |
 | PUT · DELETE | `/api/me/place-favorites/{placeId}` | 카카오 장소만 `{ name, category }` | — (★ 누르기 · 풀기) |
 | GET | `/api/me/place-favorites/kakao` | — | `[{ id: "kakao:…", name, category }]` (저장 목록에 보일 이름 · 종류) |
+| GET | `/api/me/saved-places` | — | `{ favorites: [장소 키], kakaoFavorites: [{ id, name, category }], lists: [{ id, name, color, placeIds }] }` (지도 화면 · 저장 창이 한 번에 읽음. 리스트 준비는 `/me/place-lists`와 같음) |
 | GET | `/api/me/place-lists` | — | `[{ id, name, color, placeIds }]` (★ 저장 창의 내 리스트. 처음이면 "내 장소"를 만들고 리스트에 안 든 저장 장소를 넣어 줌) |
 | POST | `/api/me/place-lists` | `{ name, color }` (20자 · `#RRGGBB`) | `{ id, name, color, placeIds: [] }` (같은 이름 409, 20개까지) |
 | PATCH · DELETE | `/api/me/place-lists/{id}` | `{ name, color }` | — (삭제하면 이 리스트에만 있던 장소는 저장도 풀림) |
 | PUT | `/api/me/place-favorites/{placeId}/lists` | `{ listIds, name?, category? }` | — (★ 저장 창의 [저장]: 고른 리스트들에 넣음, 비우면 저장 풂. 처음 저장하는 카카오 장소는 name · category 필요) |
 | GET · PUT | `/api/me/map-settings` | `{ categories: ["세탁방", …], keywords: ["빵집"] }` | 같은 모양 (칩에 보일 종류 · 직접 추가한 검색어) |
+
+- **리뷰 요청**은 등록·수정 모두 별점 `rating`(1~5)이 필수이고, `body`는 앞뒤 공백을 빼고 300자까지예요. 본문을 생략하거나 `null`·빈 문자열로 보내면 본문 없이 저장해요. 카카오 장소 리뷰를 등록할 때만 장소 이름 `name`(1~60자)이 필요해요. 이전 클라이언트가 수정 요청에 보낸 `name`은 무시해요.
+- **리뷰 사진**은 `POST /api/files`로 올린 내 사진 ID를 `photoIds`에 최대 5개 보내요. 수정에서는 유지할 기존 사진과 새 사진을 모두 원하는 순서로 보내요. 목록에서 뺀 사진은 삭제되고, `photoIds`를 생략하거나 `null`·`[]`를 보내면 기존 사진이 모두 삭제돼요. [장소 리뷰 요청 계약](../wiki/topics/map-place-ids.md#장소-리뷰-등록수정-요청-dto)
 
 ```json
 { "id": "3", "category": "세탁방", "name": "코인빨래방 합정점", "description": "도보 약 3분 · 24시간",
@@ -740,9 +750,10 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/me/moderated-content` | — | `[{ type, action, text, placeName, postId, postVisible, reason, at }]` (운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰, 최근 50개) |
 | GET | `/api/admin/posts?category=&regionId=&q=&reportedOnly=&page=0` | — | `{ items: [adminPostSummary], hasNext }` |
 | GET | `/api/admin/posts/{id}` | — | `{ id, title, author, body, attachments, comments }` |
-| POST | `/api/admin/posts/{id}/comments` | `{ body, parentId? }` | `201`과 등록 댓글 (`staff: true`) |
+| POST | `/api/admin/posts/{id}/comments` | `CommentCreateRequest` `{ body, parentId? }` | `201`과 등록 댓글 (`staff: true`). [댓글 요청](#댓글-등록수정-요청)과 같은 본문·답글 규칙 |
 | DELETE | `/api/admin/posts/{id}?reason=` · `/api/admin/comments/{id}?reason=` | — (사유는 쿼리로, 200자. `delete_reason` 에 저장) | — |
-| GET | `/api/admin/reports?status=RECEIVED` | — | `[report]` |
+| GET | `/api/admin/reports?status=&postId=&page=&size=` | — (`status`: RECEIVED 대기 · DONE 처리 완료 · HIDDEN · DISMISSED, 없으면 전부. `postId`: 그 글과 그 글 댓글의 신고만. 대상 묶음 단위, `size` 기본 20 · 최대 50) | `{ hasNext, items: [report] }` |
+| GET | `/api/admin/reports/counts` | — | `{ pending, done }` (탭 배지 · 탭 개수, 대상 수) |
 | PATCH | `/api/admin/reports?targetType=&targetId=` | `{ status }` (`HIDDEN` 또는 `DISMISSED`) | `204` (해당 대상의 접수 중 신고 처리) |
 | POST | `/api/me/warnings/seen` | `{ ids }` (확인한 경고 ID 배열, 최대 100개). 본문이나 배열이 비어 있으면 변경 없이 처리 | `204` |
 
@@ -764,7 +775,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
   - 장소 리뷰는 신고로 운영자가 지운 것만(`action` = `DELETED`) 나옵니다. 리뷰 줄은 지워져서 신고 당시 내용과 장소 이름(`placeName`)으로 보여 주고, 내용이 없으면 `별점 N점만 남긴 리뷰`입니다. 작성자는 신고할 때 남긴 `place_review_reports.target_user_id`(V11)로 찾으므로, V11 전에 신고됐고 그때 이미 지워진 리뷰는 나오지 않습니다. 작성자가 먼저 지운 리뷰의 신고를 처리하면 운영자가 지운 것이 아니라서 빠집니다.
   - `at`은 삭제 시각 → 그 대상 신고의 마지막 처리 시각(신고 숨김은 삭제 시각이 없음) → 수정 시각 순서로 고르고, 리뷰는 신고 처리 시각입니다. 가짜 API 모드에는 이 칸이 없습니다.
 
-- **신고 관리 탭**은 같은 대상에 들어온 신고를 처리 상태별로 묶어 보여 줍니다. `GET /api/admin/reports`는 `{ id, targetType, targetId, postId, target, reason, detail, reporter, status, createdAt }`의 배열입니다. `target`에는 게시글이면 `title`, 댓글이면 `text`가 들어가며 두 경우 모두 `author`, `deleted`, `deleteReason`을 보냅니다. 삭제 사유가 없으면 `deleteReason`은 `null`이고, 댓글이 없어 원글을 찾을 수 없으면 `postId`도 `null`입니다. `reporter`는 `{ id, nickname }`입니다. [문제없음]은 `DISMISSED`, 내용 삭제는 `HIDDEN`으로 처리하며, 같은 대상의 신고는 `PATCH /api/admin/reports?targetType=&targetId=`에서 함께 처리합니다. 글·댓글을 지우면 관련 신고도 `HIDDEN`으로 바뀝니다.
+- **신고 관리 탭**은 같은 대상에 들어온 신고를 처리 상태별로 묶어 보여 줍니다. 탭(처리 대기 · 처리 완료 · 전체)을 바꾸면 `status`(RECEIVED · DONE · 없음)로 첫 쪽을 다시 받고, **더 보기**로 다음 쪽을 이어 받습니다. 목록은 신고 탭을 열 때만 요청합니다. 탭 배지와 개수는 `GET /api/admin/reports/counts`의 대상 수입니다. 게시글 관리에서 글을 펼치면 `postId`로 그 글과 댓글의 신고를 처리 상태와 관계없이 모두(한 쪽 50개씩 끝까지) 받습니다. `items`의 각 신고는 `{ id, targetType, targetId, postId, target, reason, detail, reporter, status, createdAt }`입니다. `target`에는 게시글이면 `title`, 댓글이면 `text`가 들어가며 두 경우 모두 `author`, `deleted`, `deleteReason`을 보냅니다. 삭제 사유가 없으면 `deleteReason`은 `null`이고, 댓글이 없어 원글을 찾을 수 없으면 `postId`도 `null`입니다. `reporter`는 `{ id, nickname }`입니다. [문제없음]은 `DISMISSED`, 내용 삭제는 `HIDDEN`으로 처리하며, 같은 대상의 신고는 `PATCH /api/admin/reports?targetType=&targetId=`에서 함께 처리합니다. 글·댓글을 지우면 관련 신고도 `HIDDEN`으로 바뀝니다.
 - **조치 → DB** (`user_sanctions`)
 
 | 화면의 조치 | `type` · `days` | `sanction_type` | `ends_at` | `users.status` |
@@ -837,6 +848,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
   "createdAt": "2026-10-23T10:38:00+09:00", "updatedAt": "2026-10-24T10:38:00+09:00" }
 ```
 - `checklist`가 `true`면 `items`(줄마다 체크), 아니면 `body`(글)를 써요. 바꿀 때 프론트가 글 한 줄 ↔ 항목 하나로 바꿔서 보내요.
+- 응답 `items`는 순서대로 반환되는 배열입니다. 새로 저장한 항목에는 문자열 `text`와 불리언 `done`이 모두 들어갑니다. 기존 항목의 추가 속성, 필드 생략, `null`은 응답에서 보존합니다. 화면은 글자가 없으면 빈 칸, 완료 값이 `true`가 아니면 미완료로 표시합니다. 제목만 수정할 때 `items`를 다시 보내지 않습니다. [메모 응답 DTO](../wiki/topics/ledger-memos.md#메모-응답-dto)
 - 빠른 메모는 API에 `{ body: "택배 반품" }`만 보내도 등록돼요. 앱에서는 사용자가 입력한 본문을 공통 등록 요청의 기본값과 함께 전송하고, 화면에서 첫 줄을 제목처럼 보여 줘요.
 - 길이: 제목 60자, 글 5,000자, 항목 한 줄 100자.
 - `color`: `노랑` · `분홍` · `하늘` · `초록` · `보라` · `흰색` (영문 코드로 바꿔도 돼요: `YELLOW` 등)
@@ -876,14 +888,15 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/notices` | — | `[notice]` (고정 먼저, 새 것부터, 최대 100개, `body` 없음) |
 | GET | `/api/notices/popups` | — | `[notice]` 앱을 열면 띄울 팝업 공지 (`body` 포함, 새 것부터 최대 5개) |
 | GET | `/api/notices/{id}` | — | `notice` (`body` 포함). 없으면 404 |
-| POST | `/api/admin/notices` | `{ title, body, pinned, popup, notify }` | 201 `notice` (관리자만. `notify: true` 면 알림을 켠 일반 회원 모두에게 알림) |
-| PATCH | `/api/admin/notices/{id}` | `{ title, body, pinned, popup }` | `notice` (관리자만) |
+| POST | `/api/admin/notices` | `NoticeCreateRequest` `{ title, body, pinned?, popup?, notify? }` | 201 `notice` (관리자만) |
+| PATCH | `/api/admin/notices/{id}` | `NoticeUpdateRequest` `{ title, body, pinned?, popup? }` | 200 `notice` (관리자만). 없으면 404 |
 | DELETE | `/api/admin/notices/{id}` | — | 204 (관리자만) |
 
 ```json
 { "id": "3", "title": "11월 점검 안내", "body": "…", "pinned": true, "popup": false, "author": "운영자", "createdAt": "2026-11-21T02:00:00Z", "updatedAt": "2026-11-21T02:00:00Z" }
 ```
-- 제목 1~100자, 내용 1~5,000자(앞뒤 공백 제거). 비면 · 넘으면 400.
+- 등록과 수정 모두 제목 1~100자, 내용 1~5,000자(앞뒤 공백 제거)를 보내요. 비거나 길이를 넘으면 `400`이에요. `pinned`·`popup`을 생략하거나 `null`로 보내면 `false`로 저장해요. 수정에서 생략해도 이전 값을 유지하지 않아요.
+- 등록 시 `notify: true`를 보내면 전체 알림과 공지 알림을 켠 일반 회원에게 발송해요. `false`·`null`·생략이면 발송하지 않아요. 이전 클라이언트가 수정 요청에 보낸 `notify`는 무시해요.
 - **팝업**(`popup: true`): 회원이 앱을 열면 모달로 떠요. 아래 **일주일 동안 보지 않기**(이 브라우저에 회원별로 7일 기억)와 **닫기**(이번 방문만, 다음에 앱을 열면 다시 뜸)가 있어요. 여러 개면 새 것부터 하나씩. 관리자가 팝업을 끄면 더는 안 떠요.
 - 로그인 회원만 볼 수 있어요(비로그인 401). 일반 회원이 `/api/admin/notices` 를 부르면 403.
 

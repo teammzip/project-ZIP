@@ -67,7 +67,7 @@ export function LoanInterestCard() {
   return <Card title="전세 대출 이자" actions={<Button variant="line" disabled={stopping} onClick={() => { setEditing(!editing); setMessage(''); setError('') }}>{editing ? '설정 닫기' : plan ? '대출 정보 수정' : '대출 이자 설정'}</Button>}>
     <div className={styles.card}>
       {plan ? <>
-        <div className={common.sumRow}>
+        <div className={cx(common.sumRow, styles.summary)}>
           <div><small>대출 금액</small><b>{won(plan.principal)}</b></div>
           <div><small>연 이율</small><b>{plan.annualRate}%</b></div>
           <div><small>월 예상 이자</small><b>{won(monthlyInterest(plan.principal, plan.annualRate))}</b></div>

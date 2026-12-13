@@ -1,14 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/ui'
 import { reasonLabel, type Report } from '@/features/community'
-import { reviewApi, reviewKeys, type AdminReviewReport } from '@/features/map'
+import { reviewApi, reviewKeys, type AdminReviewReport, type ReviewReportFilter } from '@/features/map'
 import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
 import { relTime } from '@/lib/date'
 import styles from './Admin.module.css'
-
-type Filter = 'pending' | 'done' | 'all'
 
 /** 같은 리뷰에 들어온 신고 묶음 */
 type Group = { key: string; first: AdminReviewReport; reports: AdminReviewReport[]; pending: boolean; latest: number }
@@ -16,10 +14,17 @@ type Group = { key: string; first: AdminReviewReport; reports: AdminReviewReport
 /** 장소 리뷰 신고 관리 (GET · PATCH /api/admin/place-review-reports). 리뷰별로 묶어 보고, 리뷰 삭제 · 문제없음 처리 */
 export function AdminReviewReports() {
   const qc = useQueryClient()
-  const [filter, setFilter] = useState<Filter>('pending')
+  const [filter, setFilter] = useState<ReviewReportFilter>('pending')
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [confirmKey, setConfirmKey] = useState<string | null>(null)
-  const reports = useQuery({ queryKey: reviewKeys.admin, queryFn: reviewApi.adminReports, staleTime: 10_000 })
+  const reports = useInfiniteQuery({
+    queryKey: reviewKeys.adminList(filter),
+    queryFn: ({ pageParam }) => reviewApi.adminReports(filter, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, _pages, lastPage) => (last.hasNext ? lastPage + 1 : undefined),
+    staleTime: 10_000,
+  })
+  const counts = useQuery({ queryKey: reviewKeys.adminCounts, queryFn: reviewApi.adminReportCounts, staleTime: 10_000 })
   const resolve = useMutation({
     mutationFn: (v: { reportId: string; status: 'HIDDEN' | 'DISMISSED' }) => reviewApi.resolve(v.reportId, v.status),
     onSuccess: () => {
@@ -30,7 +35,7 @@ export function AdminReviewReports() {
   })
 
   const map = new Map<string, Group>()
-  for (const r of reports.data ?? []) {
+  for (const r of reports.data?.pages.flatMap((page) => page.items) ?? []) {
     const key = `${r.reviewKind}:${r.reviewId}`
     let g = map.get(key)
     if (!g) {
@@ -41,9 +46,7 @@ export function AdminReviewReports() {
     g.pending ||= r.status === 'RECEIVED'
     g.latest = Math.max(g.latest, Date.parse(r.createdAt) || 0)
   }
-  const groups = [...map.values()]
-  const pendingCount = groups.filter((g) => g.pending).length
-  const list = groups
+  const list = [...map.values()]
     .filter((g) => (filter === 'pending' ? g.pending : filter === 'done' ? !g.pending : true))
     .sort((a, b) => Number(b.pending) - Number(a.pending) || b.reports.length - a.reports.length || b.latest - a.latest)
 
@@ -53,9 +56,9 @@ export function AdminReviewReports() {
         <div className={styles.seg} role="tablist" aria-label="리뷰 신고 보기">
           {(
             [
-              ['pending', `처리 대기 ${pendingCount}`],
-              ['done', `처리 완료 ${groups.length - pendingCount}`],
-              ['all', `전체 ${groups.length}`],
+              ['pending', `처리 대기 ${counts.data?.pending ?? 0}`],
+              ['done', `처리 완료 ${counts.data?.done ?? 0}`],
+              ['all', `전체 ${(counts.data?.pending ?? 0) + (counts.data?.done ?? 0)}`],
             ] as const
           ).map(([v, label]) => (
             <button key={v} type="button" role="tab" aria-selected={filter === v} className={cx(filter === v && styles.on)} onClick={() => setFilter(v)}>
@@ -67,7 +70,7 @@ export function AdminReviewReports() {
       </div>
 
       {reports.isLoading && <p className={styles.hint} role="status">리뷰 신고를 불러오고 있어요…</p>}
-      {reports.isError && <p className={cx(styles.hint, styles.hot)} role="alert">리뷰 신고를 불러오지 못했어요. 새로고침해 주세요.</p>}
+      {(reports.isError || counts.isError) && <p className={cx(styles.hint, styles.hot)} role="alert">리뷰 신고를 불러오지 못했어요. 새로고침해 주세요.</p>}
       {resolve.isError && <p className={cx(styles.hint, styles.hot)} role="alert">{getErrorMessage(resolve.error, '처리하지 못했어요. 잠시 후 다시 시도해 주세요.')}</p>}
 
       <div className={styles.reportList}>
@@ -156,6 +159,11 @@ export function AdminReviewReports() {
             </article>
           )
         })}
+        {reports.hasNextPage && (
+          <Button variant="line" disabled={reports.isFetchingNextPage} onClick={() => void reports.fetchNextPage()}>
+            {reports.isFetchingNextPage ? '불러오는 중…' : '더 보기'}
+          </Button>
+        )}
         {!reports.isLoading && !list.length && <p className={styles.empty}>{filter === 'pending' ? '처리할 리뷰 신고가 없어요 👍' : '리뷰 신고 내역이 없어요.'}</p>}
       </div>
     </main>

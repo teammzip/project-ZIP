@@ -64,8 +64,8 @@ export function withoutMapSync(apply: () => void) {
 
 /** 서버의 저장 장소 · 카카오 장소 이름 · 저장 리스트를 다시 받아 화면에 넣음 */
 export async function refreshSavedFromServer() {
-  const [favs, favNames, lists] = await Promise.all([mapApi.favorites(), mapApi.kakaoFavorites(), mapApi.placeLists()])
-  withoutMapSync(() => useMapStore.setState({ favs, favNames, lists }))
+  const saved = await mapApi.savedPlaces()
+  withoutMapSync(() => useMapStore.setState(saved))
 }
 
 /** 서버 모드일 때 지도 설정(칩 · 검색어) · 즐겨찾기를 서버와 맞춤: 들어올 때 서버 값을 받고, 바뀌면 서버에 저장.
@@ -77,11 +77,11 @@ export function useMapServerSync() {
     let ready = false
     let alive = true
     const pull = () =>
-      Promise.all([mapApi.settings(), mapApi.favorites(), mapApi.kakaoFavorites(), mapApi.placeLists()])
-        .then(([settings, favs, favNames, lists]) => {
+      Promise.all([mapApi.settings(), mapApi.savedPlaces()])
+        .then(([settings, saved]) => {
           if (!alive) return
           ready = false
-          useMapStore.setState({ on: settings.categories, custom: settings.keywords, favs, favNames, lists })
+          useMapStore.setState({ on: settings.categories, custom: settings.keywords, ...saved })
           ready = true
         })
         .catch(() => {

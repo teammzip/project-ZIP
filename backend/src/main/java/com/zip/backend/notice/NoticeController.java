@@ -27,12 +27,12 @@ public class NoticeController {
 
     @PostMapping("/api/admin/notices")
     @ResponseStatus(HttpStatus.CREATED)
-    public NoticeResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) NoticeService.NoticeInput input) {
+    public NoticeResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) NoticeRequest.Create input) {
         return notices.create(Jwts.userId(jwt), input);
     }
 
     @PatchMapping("/api/admin/notices/{id}")
-    public NoticeResponse update(@PathVariable String id, @RequestBody(required = false) NoticeService.NoticeInput input) {
+    public NoticeResponse update(@PathVariable String id, @RequestBody(required = false) NoticeRequest.Update input) {
         return notices.update(id, input);
     }
 

@@ -16,6 +16,7 @@ vm.runInNewContext(compile('../src/features/life/ledgerQueries.ts'), {
   exports: queries, require: (name) => name === '@tanstack/react-query' ? { queryOptions } : {},
 })
 const code = compile('../src/features/ai/components/BillPhotoQuestion.tsx')
+const apiCode = compile('../src/features/ai/api.ts')
 const fixed = (month, owner = 'owner', session = 'session', zone = 'Asia/Seoul') => queries.monthlyBillsOptions(owner, session, zone, month, true).queryKey
 
 function setup(fail = false, shrinkPhoto = async (file) => file, decisionError, registeredBill = { id: '42', month: '2026-11' }) {
@@ -28,7 +29,24 @@ function setup(fail = false, shrinkPhoto = async (file) => file, decisionError, 
   client.invalidateQueries = (filters) => { invalidations++; return invalidate(filters) }
   const useAuthStore = (selector) => selector(auth)
   useAuthStore.getState = () => auth
-  vm.runInNewContext(code, { exports, FormData, require: (name) => {
+  const apiClient = { post: async (...args) => {
+    calls.push(args)
+    if (fail) throw new Error('사진 인식 실패')
+    if (!args[0].endsWith('/decision')) return { data: { draftId: 'draft-1', reply: { text: '전기 42000원, 납부 기한 2026-12-05를 가계부에 등록할까요?' } } }
+    if (decisionError) { const error = decisionError; decisionError = undefined; throw error }
+    const reply = args[1].register ? {
+      text: '등록했어요.',
+      card: { type: 'LINK', data: { to: '/my/budget/expense', bill: registeredBill } },
+    } : { text: '등록하지 않았어요.' }
+    return { data: { registered: args[1].register, reply } }
+  } }
+  const aiApi = {}
+  vm.runInNewContext(apiCode, { exports: aiApi, FormData, require: (name) => {
+    if (name === '@/lib/apiClient') return { apiClient }
+    if (name === '@/features/auth/api') return { isMockApi: false }
+    return require(name)
+  } })
+  vm.runInNewContext(code, { exports, require: (name) => {
     if (name === 'react') return {
       useState(initial) { const slot = index++; if (!(slot in values)) values[slot] = initial; return [values[slot], (value) => { values[slot] = value }] },
       useRef: (current) => ({ current }),
@@ -41,18 +59,8 @@ function setup(fail = false, shrinkPhoto = async (file) => file, decisionError, 
     if (name === '@/features/life/useLocalMonth') return { useLocalMonth: () => clock }
     if (name === '@/features/life/monthlyPeriod') return require('../src/features/life/monthlyPeriod.ts')
     if (name === '@/components/ui') return { Button: 'button' }
-    if (name === '../api') return { AI_REPLY_TIMEOUT: 45_000, createConversation: async () => '9' }
-    if (name === '@/lib/apiClient') return { getErrorMessage: (e) => e.message, apiClient: { post: async (...args) => {
-      calls.push(args)
-      if (fail) throw new Error('사진 인식 실패')
-      if (!args[0].endsWith('/decision')) return { data: { draftId: 'draft-1', reply: { text: '전기 42000원, 납부 기한 2026-12-05를 가계부에 등록할까요?' } } }
-      if (decisionError) { const error = decisionError; decisionError = undefined; throw error }
-      const reply = args[1].register ? {
-        text: '등록했어요.',
-        card: { type: 'LINK', data: { to: '/my/budget/expense', bill: registeredBill } },
-      } : { text: '등록하지 않았어요.' }
-      return { data: { registered: args[1].register, reply } }
-    } } }
+    if (name === '../api') return { ...aiApi, createConversation: async () => '9' }
+    if (name === '@/lib/apiClient') return { getErrorMessage: (e) => e.message, apiClient }
     if (name === '@/lib/shrinkPhoto') return { shrinkPhoto }
     if (name.endsWith('.css')) return { default: {} }
     return require(name)
@@ -87,6 +95,8 @@ test('압축한 고지서와 질문을 전송하고 성공 응답의 저장 월�
   assert.equal(ui.calls[0][0], '/ai/conversations/9/bill-photo')
   assert.equal(ui.calls[0][1].get('photo').name, 'bill.jpg')
   assert.equal(ui.calls[0][1].get('question'), '고지서를 확인해 주세요.')
+  assert.equal(ui.calls[0][1].has('month'), false)
+  assert.equal(ui.calls[0][1].has('timeZone'), false)
   assert.equal(ui.calls[0][2].timeout, 45_000)
   assert.equal(ui.calls[0][2].params.month, '2026-11')
   assert.equal(ui.calls[0][2].params.timeZone, 'Asia/Seoul')

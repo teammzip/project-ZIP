@@ -367,6 +367,13 @@ CREATE TABLE IF NOT EXISTS `memo_list_versions` (
   CONSTRAINT `fk_memo_list_versions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='회원별 메모 목록의 조건부 조회 변경 값';
 
+CREATE TABLE IF NOT EXISTS `calendar_list_versions` (
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `version` CHAR(36) NOT NULL,
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `fk_calendar_list_versions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='회원별 일정 목록의 조건부 조회 변경 값';
+
 -- 공과금 항목: 내가 관리하는 공과금 종류(가스·전기·수도 등)와 평소 금액. 항목은 한 번 만들어 두고 달마다 납부 기록(bill_payments)을 붙입니다.
 CREATE TABLE IF NOT EXISTS `bill_items` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '공과금 항목 아이디 — 자동 증가',

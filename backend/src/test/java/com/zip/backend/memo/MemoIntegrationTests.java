@@ -280,16 +280,18 @@ class MemoIntegrationTests {
         String id = JsonPath.read(draft.andReturn().getResponse().getContentAsString(), "$.id");
         Long folder = jdbc.queryForObject("SELECT folder_id FROM memos WHERE id = ?", Long.class, id);
         var createdAt = Instant.parse("2026-11-24T03:00:00Z");
+        String storedItems = """
+            [{"text":"영수증 확인","done":false,"tag":"확인"},
+             {"text":"완료한 항목","done":true},{"text":"이전 항목"},{"text":null,"done":null},null]
+            """;
         jdbc.update("UPDATE memos SET items = ?, is_checklist = TRUE, created_at = ?, updated_at = ? WHERE id = ?",
-            """
-            [{"text":"영수증 확인","done":false,"tag":"확인"}]
-            """, Timestamp.from(createdAt), Timestamp.from(createdAt), id);
+            storedItems, Timestamp.from(createdAt), Timestamp.from(createdAt), id);
 
         call(me, get("/api/memos"), null).andExpect(status().isOk()).andExpect(content().json("""
             [{"id":"%s","title":"기타 지출 · 식비","body":"","color":"노랑","pinned":false,"checklist":true,
-              "items":[{"text":"영수증 확인","done":false,"tag":"확인"}],"createdAt":"%s","updatedAt":"%s",
+              "items":%s,"createdAt":"%s","updatedAt":"%s",
               "ledgerContext":"기타 지출 · 식비","draft":true,"folderId":"%s"}]
-            """.formatted(id, createdAt, createdAt, folder), JsonCompareMode.STRICT));
+            """.formatted(id, storedItems, createdAt, createdAt, folder), JsonCompareMode.STRICT));
 
         var updated = call(me, patch("/api/memos/{id}", id), """
             {"complete":true,"folderId":""}
@@ -297,9 +299,9 @@ class MemoIntegrationTests {
         var updatedAt = jdbc.queryForObject("SELECT updated_at FROM memos WHERE id = ?", Timestamp.class, id).toInstant();
         updated.andExpect(content().json("""
             {"id":"%s","title":"기타 지출 · 식비","body":"","color":"노랑","pinned":false,"checklist":true,
-             "items":[{"text":"영수증 확인","done":false,"tag":"확인"}],"createdAt":"%s","updatedAt":"%s",
+             "items":%s,"createdAt":"%s","updatedAt":"%s",
              "ledgerContext":"기타 지출 · 식비","draft":false,"folderId":null}
-            """.formatted(id, createdAt, updatedAt), JsonCompareMode.STRICT));
+            """.formatted(id, storedItems, createdAt, updatedAt), JsonCompareMode.STRICT));
     }
 
     @Test void inputIsChecked() throws Exception {

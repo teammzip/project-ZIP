@@ -65,6 +65,10 @@ public class MapController {
     @GetMapping("/api/me/place-lists")
     public List<PlaceResponse.PlaceList> placeLists(@AuthenticationPrincipal Jwt jwt) { return map.placeLists(userId(jwt)); }
 
+    /** 저장한 장소 · 카카오 장소 이름 · 저장 리스트를 한 번에 (리스트 준비는 /api/me/place-lists 와 같음) */
+    @GetMapping("/api/me/saved-places")
+    public PlaceResponse.SavedPlaces savedPlaces(@AuthenticationPrincipal Jwt jwt) { return map.savedPlaces(userId(jwt)); }
+
     @PostMapping("/api/me/place-lists")
     @ResponseStatus(HttpStatus.CREATED)
     public PlaceResponse.PlaceList createPlaceList(@AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) MapRequests.PlaceListInput input) {

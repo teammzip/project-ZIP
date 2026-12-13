@@ -96,13 +96,13 @@ public class CommunityController {
     @PostMapping("/api/posts/{id}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse.Comment addComment(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
-        @RequestBody(required = false) CommunityRequests.CommentInput input) {
+        @RequestBody(required = false) CommunityRequests.CommentCreate input) {
         return community.addComment(userId(jwt), id, input);
     }
 
     @PatchMapping("/api/comments/{id}")
     public PostResponse.Comment updateComment(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
-        @RequestBody(required = false) CommunityRequests.CommentInput input) {
+        @RequestBody(required = false) CommunityRequests.CommentUpdate input) {
         return community.updateComment(userId(jwt), id, input);
     }
 

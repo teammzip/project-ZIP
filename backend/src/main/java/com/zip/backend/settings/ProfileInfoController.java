@@ -1,5 +1,6 @@
 package com.zip.backend.settings;
 
+import com.zip.backend.calendar.CalendarListVersion;
 import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.common.ApiException;
 import java.time.Clock;
@@ -55,6 +56,7 @@ public class ProfileInfoController {
         auth.lockUser(id);
         if (!auth.sessionActive(Jwts.sessionId(jwt), id, clock.instant())) throw new ApiException(401, "로그인이 만료됐어요.");
         jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", input.nickname(), id);
+        CalendarListVersion.advance(jdbc, id);
         profileBirth.save(id, input.birthDate(), input.original(), input.calendar(), input.leap(), input.display(), input.eventId());
         return get(jwt);
     }

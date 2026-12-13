@@ -125,6 +125,7 @@ class MySqlIntegrationTests {
     @Autowired CalendarService calendar;
     @Autowired CommunityService community;
     @Autowired MapService map;
+    @Autowired com.zip.backend.map.PlaceReviewService placeReviews;
     @Autowired MemoService memos;
     @Autowired TransactionTemplate transactions;
     @Autowired PlatformTransactionManager transactionManager;
@@ -196,6 +197,125 @@ class MySqlIntegrationTests {
         List<String> policy = JsonPath.read(response, "$[?(@.docType == 'POLICY')].content");
         assertThat(policy).singleElement().asString()
             .contains("Google의 Gemini API로 사진을 전송해요", "이전 대화는 목록에 남아요", "‘지우기’");
+    }
+
+    @Test
+    void categoryColorsPersistThroughV24AndRemainMemberScoped() throws Exception {
+        String token = login("colorv24");
+        String other = login("colother24");
+        var created = call(token, post("/api/event-categories"), """
+            {"name":"색 검증","color":"#AABBCC"}
+            """).andExpect(status().isCreated()).andExpect(jsonPath("$.color").value("#aabbcc"));
+        String id = JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id");
+        assertThat(jdbc.queryForObject("SELECT color FROM event_categories WHERE id=?", String.class, id)).isEqualTo("#aabbcc");
+        call(other, patch("/api/event-categories/" + id), "{\"color\":\"#123456\"}").andExpect(status().isNotFound());
+        call(token, patch("/api/event-categories/" + id), "{\"name\":\"바뀐 분류\",\"color\":\"#12ABEF\"}")
+            .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForMap("SELECT name,color FROM event_categories WHERE id=?", id))
+            .containsEntry("name", "바뀐 분류").containsEntry("color", "#12abef");
+        call(token, patch("/api/event-categories/" + id), "{\"color\":\"\"}").andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT color FROM event_categories WHERE id=?", String.class, id)).isNull();
+        call(token, patch("/api/event-categories/" + id), "{\"color\":\"invalid\"}").andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='24' AND success=1", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void calendarMigrationsFromV23ThroughV24AndV25PreserveDataAndEnforceOwnership() throws SQLException {
+        var previous = createDatabase("zip_calendar_v23");
+        var flyway = Flyway.configure().dataSource(dataSource("zip_calendar_v23")).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("23").load();
+        flyway.migrate();
+        previous.update("INSERT INTO users(id,login_id,nickname) VALUES (501,'v25owner','버전검증'),(502,'v24other','다른회원')");
+        previous.update("INSERT INTO event_categories(id,user_id,name,ico,sort_order) VALUES (601,501,'기존 분류','📅',0)");
+        previous.update("""
+            INSERT INTO events(id,user_id,title,event_date,is_anniversary,repeat_yearly,calendar_type,original_date,leap_month,calendar_fallback,is_birthday)
+            VALUES (1,501,'기존 음력 입주','2023-03-22',1,1,'lunar','2023-02-01',1,'solar',0),
+                   (2,501,'기존 생일','2000-04-04',1,1,'lunar','2000-02-30',0,'lastDay',1),
+                   (3,502,'다른 회원 일정','2026-04-16',0,0,'solar',NULL,0,'lastDay',0)
+            """);
+        previous.update("""
+            INSERT INTO user_personal_info(user_id,birth_date,birthday_display,birthday_event_id)
+            VALUES (501,'2000-04-04','lunar',2),(502,NULL,'off',NULL)
+            """);
+        var users = previous.queryForList("SELECT * FROM users ORDER BY id");
+        var events = previous.queryForList("SELECT * FROM events ORDER BY id");
+        var profiles = previous.queryForList("SELECT * FROM user_personal_info ORDER BY user_id");
+        var installed = history(previous);
+        var categories = previous.queryForList("SELECT * FROM event_categories ORDER BY id");
+        flyway = Flyway.configure().dataSource(dataSource("zip_calendar_v23")).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("24").load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        flyway.validate();
+        var upgradedCategories = previous.queryForList("SELECT * FROM event_categories ORDER BY id");
+        upgradedCategories.forEach(row -> assertThat(row.remove("color")).isNull());
+        assertThat(upgradedCategories).isEqualTo(categories);
+        assertThat(history(previous)).hasSize(installed.size() + 1).endsWith("24:SQL");
+        previous.update("UPDATE event_categories SET color='#12abef' WHERE id=601");
+        assertThatThrownBy(() -> previous.update("UPDATE event_categories SET color='invalid' WHERE id=601"))
+            .isInstanceOf(org.springframework.dao.DataAccessException.class).hasMessageContaining("chk_event_categories_color");
+        var coloredCategories = previous.queryForList("SELECT * FROM event_categories ORDER BY id");
+        flyway = Flyway.configure().dataSource(dataSource("zip_calendar_v23")).locations("classpath:db/migration")
+            .placeholderReplacement(false).target("25").load();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        flyway.validate();
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        assertThat(history(previous)).hasSize(installed.size() + 2)
+            .startsWith(installed.toArray(String[]::new)).endsWith("24:SQL", "25:SQL");
+        assertThat(previous.queryForList("SELECT * FROM event_categories ORDER BY id")).isEqualTo(coloredCategories);
+        assertThat(previous.queryForList("SELECT * FROM users ORDER BY id")).isEqualTo(users);
+        assertThat(previous.queryForList("SELECT * FROM events ORDER BY id")).isEqualTo(events);
+        assertThat(previous.queryForList("SELECT * FROM user_personal_info ORDER BY user_id")).isEqualTo(profiles);
+        assertThat(previous.queryForObject("SELECT COUNT(*) FROM calendar_list_versions", Integer.class)).isZero();
+        com.zip.backend.calendar.CalendarListVersion.advance(previous, 501);
+        String first = previous.queryForObject("SELECT version FROM calendar_list_versions WHERE user_id=501", String.class);
+        com.zip.backend.calendar.CalendarListVersion.advance(previous, 501);
+        assertThat(previous.queryForObject("SELECT version FROM calendar_list_versions WHERE user_id=501", String.class)).isNotEqualTo(first);
+        assertThat(previous.queryForObject("SELECT COUNT(*) FROM calendar_list_versions", Integer.class)).isEqualTo(1);
+        assertThatThrownBy(() -> previous.update("INSERT INTO calendar_list_versions(user_id,version) VALUES (999,?)", UUID.randomUUID().toString()))
+            .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        previous.update("DELETE FROM users WHERE id=501");
+        assertThat(previous.queryForObject("SELECT COUNT(*) FROM calendar_list_versions", Integer.class)).isZero();
+        assertThat(previous.queryForObject("SELECT COUNT(*) FROM events WHERE user_id=502", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void versionedCalendarListsRevalidateBirthdaySettingsAndKeepLegacyLunarEvents() throws Exception {
+        String token = login("calendarv25");
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='calendarv25'", Long.class);
+        // 생일이 아닌 음력 일정은 새로 만들 수 없어서, V20 이전부터 있던 행을 그대로 넣음
+        jdbc.update("""
+            INSERT INTO events(user_id,title,event_date,is_anniversary,repeat_yearly,calendar_type,original_date,leap_month,calendar_fallback)
+            VALUES (?, '음력 입주 기념일', '2023-03-22', 1, 1, 'lunar', '2023-02-01', 1, 'solar')
+            """, user);
+        String eventId = jdbc.queryForObject("SELECT id FROM events WHERE user_id=?", Long.class, user).toString();
+        var before = jdbc.queryForMap("SELECT * FROM events WHERE id=?", eventId);
+        String tag = call(token, get("/api/events"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        for (String mode : List.of("solar", "lunar", "off")) {
+            call(token, patch("/api/me/profile-info"), """
+                {"nickname":"검증%s","birth":"2000-04-04","birthdayDisplay":"%s"}
+                """.formatted(mode, mode)).andExpect(status().isOk());
+            var fresh = call(token, get("/api/events").header(HttpHeaders.IF_NONE_MATCH, tag), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(mode.equals("off") ? 1 : 2))
+                .andExpect(jsonPath("$[0].title").value("음력 입주 기념일"))
+                .andExpect(jsonPath("$[0].originalDate").value("2023-02-01"))
+                .andExpect(jsonPath("$[0].leapMonth").value(true))
+                .andExpect(jsonPath("$[0].calendarFallback").value("solar"));
+            String nextTag = fresh.andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+            assertThat(nextTag).isNotEqualTo(tag);
+            call(token, get("/api/events").header(HttpHeaders.IF_NONE_MATCH, nextTag), null)
+                .andExpect(status().isNotModified()).andExpect(content().bytes(new byte[0]));
+            tag = nextTag;
+            assertThat(jdbc.queryForMap("SELECT * FROM events WHERE id=?", eventId)).isEqualTo(before);
+        }
+        String version = jdbc.queryForObject("SELECT version FROM calendar_list_versions WHERE user_id=?", String.class, user);
+        assertThatThrownBy(() -> transactions.execute(status -> {
+            calendar.updateEvent(user, eventId, new CalendarEventRequest.Update(null, null, "롤백 제목", null, null, null, null,
+                null, null, null, null, null));
+            throw new IllegalStateException("synthetic rollback");
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT version FROM calendar_list_versions WHERE user_id=?", String.class, user)).isEqualTo(version);
+        assertThat(jdbc.queryForMap("SELECT * FROM events WHERE id=?", eventId)).isEqualTo(before);
     }
 
     @Test
@@ -1553,6 +1673,44 @@ class MySqlIntegrationTests {
         assertThat(detail.body()).endsWith("관리자 본문");
         assertThat(detail.comments()).singleElement().satisfies(comment -> assertThat(comment.id()).isEqualTo(commentId.toString()));
         assertThat(detail.attachments()).isEmpty();
+    }
+
+    @Test
+    void reportGroupPagesAndSavedPlacesRunOnMySql() throws Exception {
+        login("reportpageqa");
+        Long member = jdbc.queryForObject("SELECT id FROM users WHERE login_id='reportpageqa'", Long.class);
+        jdbc.update("DELETE FROM place_review_reports");
+        jdbc.update("DELETE FROM reports");
+        String insert = "INSERT INTO place_review_reports (reporter_id, review_kind, review_id, place_key, place_name_snapshot, reason, status, created_at)"
+            + " VALUES (?, 'KAKAO', ?, 'kakao:777', '격리 식당', 'ABUSE', ?, ?)";
+        jdbc.update(insert, member, 1, "RECEIVED", Timestamp.from(Instant.parse("2025-01-01T00:00:00Z")));
+        jdbc.update(insert, member, 2, "DISMISSED", Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")));
+        jdbc.update(insert, member, 3, "HIDDEN", Timestamp.from(Instant.parse("2026-02-01T00:00:00Z")));
+
+        assertThat(placeReviews.adminReportCounts()).satisfies(counts -> {
+            assertThat(counts.pending()).isEqualTo(1);
+            assertThat(counts.done()).isEqualTo(2);
+        });
+        var first = placeReviews.adminReports(null, 0, 2);
+        assertThat(first.hasNext()).isTrue();
+        assertThat(first.items()).extracting(item -> item.reviewId()).containsExactly("1", "3");
+        assertThat(placeReviews.adminReports(null, 1, 2).items()).extracting(item -> item.reviewId()).containsExactly("2");
+        assertThat(placeReviews.adminReports("RECEIVED", 0, 20).items()).extracting(item -> item.reviewId()).containsExactly("1");
+        assertThat(placeReviews.adminReports("DONE", 0, 20).items()).extracting(item -> item.reviewId()).containsExactly("3", "2");
+        assertThat(placeReviews.adminReports("HIDDEN", 0, 20).items()).extracting(item -> item.reviewId()).containsExactly("3");
+
+        jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES (?, 'POST', 900001, 'ABUSE')", member);
+        jdbc.update("INSERT INTO reports (reporter_id, target_type, target_id, reason, status) VALUES (?, 'POST', 900002, 'ABUSE', 'DISMISSED')", member);
+        assertThat(community.reportCounts().pending()).isEqualTo(1);
+        assertThat(community.reportCounts().done()).isEqualTo(1);
+        for (String filter : new String[] {"RECEIVED", "DONE", "DISMISSED"}) {
+            assertThat(community.adminReports(filter, null, 0, 20).items()).hasSize(1);
+        }
+        assertThat(community.adminReports(null, 900001L, 0, 20).items()).hasSize(1);
+        jdbc.update("DELETE FROM place_review_reports");
+        jdbc.update("DELETE FROM reports");
+
+        assertThat(map.savedPlaces(member).lists()).isNotEmpty();
     }
 
     private int registerManagement(String owner, YearMonth month, String name, CountDownLatch start) throws Exception {

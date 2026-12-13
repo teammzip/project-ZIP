@@ -171,6 +171,9 @@ CREATE TABLE memo_folders (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT 
 CREATE TABLE memo_list_versions (
     user_id BIGINT PRIMARY KEY, version CHAR(36) NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE);
+CREATE TABLE calendar_list_versions (
+    user_id BIGINT PRIMARY KEY, version CHAR(36) NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE);
 CREATE TABLE memos (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL, title VARCHAR(60) DEFAULT '' NOT NULL, body CLOB NOT NULL,
     folder_id BIGINT REFERENCES memo_folders(id) ON DELETE SET NULL,
     ledger_source VARCHAR(10), ledger_key VARCHAR(40), ledger_label VARCHAR(120), UNIQUE(user_id,ledger_source,ledger_key),

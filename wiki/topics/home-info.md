@@ -2,7 +2,7 @@
 
 2026-11-24 코드 및 계약 확인 · [수집 기준](../raw/index.md#2026-11-24--api-계약-변경-반영) · [위키 색인](../index.md)
 
-서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L347) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
+서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L348) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
 
 2026-12-11 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)에 커뮤니티 글·댓글 쓰기 횟수 제한(429)을 추가하며 이 문서가 다루는 API 절을 대조했습니다. 이 문서의 API 계약은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
 
@@ -86,7 +86,7 @@
 | 계약 전체 저장의 `loan` | 전세 대출의 이자 자동 기록을 중지합니다. | `null`도 중지합니다. 대출 조건 객체는 전세 계약에 저장할 수 있습니다. |
 | 대출 전용 저장의 `loan` | `400`을 반환합니다. | 네 조건이 있는 객체는 전세 대출을 설정하고 `null`은 중지합니다. |
 
-같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 조회·저장 OpenAPI](../../backend/openapi.yaml#L347) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
+같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 조회·저장 OpenAPI](../../backend/openapi.yaml#L348) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
 
 ## 생활 설정 전체 저장 요청 DTO
 

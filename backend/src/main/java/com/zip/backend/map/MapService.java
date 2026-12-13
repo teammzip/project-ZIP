@@ -218,15 +218,23 @@ public class MapService {
 
     /** 저장한 장소 id. DB 장소는 번호, 카카오 장소는 "kakao:카카오장소id" */
     public List<String> favorites(long userId) {
+        return favoriteKeys(repository.favorites(userId), repository.kakaoFavorites(userId));
+    }
+
+    private static List<String> favoriteKeys(List<Long> places, List<MapRepository.KakaoFavorite> kakao) {
         var ids = new ArrayList<String>();
-        repository.favorites(userId).forEach(id -> ids.add(Long.toString(id)));
-        repository.kakaoFavorites(userId).forEach(f -> ids.add(KakaoPlaceId.toKey(f.kakaoPlaceId())));
+        places.forEach(id -> ids.add(Long.toString(id)));
+        kakao.forEach(f -> ids.add(KakaoPlaceId.toKey(f.kakaoPlaceId())));
         return ids;
     }
 
     /** 저장한 카카오 장소 (저장 목록에 보일 이름 · 종류). 지도 핀용 좌표는 없음 */
     public List<PlaceResponse.KakaoFavorite> kakaoFavorites(long userId) {
-        return repository.kakaoFavorites(userId).stream()
+        return kakaoResponses(repository.kakaoFavorites(userId));
+    }
+
+    private static List<PlaceResponse.KakaoFavorite> kakaoResponses(List<MapRepository.KakaoFavorite> rows) {
+        return rows.stream()
             .map(f -> new PlaceResponse.KakaoFavorite(KakaoPlaceId.toKey(f.kakaoPlaceId()), f.name(), f.category())).toList();
     }
 
@@ -282,21 +290,26 @@ public class MapService {
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
     /** 리스트 목록 + 각 리스트의 장소 키. 리스트가 하나도 없으면 "내 장소"를 만들고, 리스트에 안 든 저장 장소는 첫 리스트에 넣음 */
-    public List<PlaceResponse.PlaceList> placeLists(long userId) {
-        var existing = readOnly.execute(status -> loadPlaceLists(userId, false));
+    public List<PlaceResponse.PlaceList> placeLists(long userId) { return savedPlaces(userId).lists(); }
+
+    /** 저장한 장소 키 · 카카오 장소 · 저장 리스트를 같은 시점의 값으로. 리스트 준비 규칙은 placeLists 와 같음 */
+    public PlaceResponse.SavedPlaces savedPlaces(long userId) {
+        var existing = readOnly.execute(status -> loadSavedPlaces(userId, false));
         if (existing != null) return existing;
 
         // 새 트랜잭션에서 회원을 먼저 잠가, 대기 중 끝난 저장이나 최초 조회의 결과를 읽음.
         return transaction.execute(status -> {
             repository.lockUser(userId);
-            return loadPlaceLists(userId, true);
+            return loadSavedPlaces(userId, true);
         });
     }
 
-    private List<PlaceResponse.PlaceList> loadPlaceLists(long userId, boolean repair) {
+    /** repair 가 false 인데 리스트를 만들거나 채워야 하면 null */
+    private PlaceResponse.SavedPlaces loadSavedPlaces(long userId, boolean repair) {
         var lists = repository.placeLists(userId);
         if (lists.isEmpty() && !repair) return null;
-        var saved = favorites(userId);
+        var kakao = repository.kakaoFavorites(userId);
+        var saved = favoriteKeys(repository.favorites(userId), kakao);
         var items = repository.placeListItems(userId);
         var inSomeList = items.stream().map(MapRepository.PlaceListItem::placeKey).collect(Collectors.toSet());
         var orphans = saved.stream().filter(key -> !inSomeList.contains(key)).toList();
@@ -318,7 +331,7 @@ public class MapService {
                 .filter(savedSet::contains).toList();
             result.add(new PlaceResponse.PlaceList(Long.toString(list.id()), list.name(), list.color(), keys));
         }
-        return result;
+        return new PlaceResponse.SavedPlaces(saved, kakaoResponses(kakao), result);
     }
 
     @Transactional

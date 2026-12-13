@@ -3,8 +3,6 @@ package com.zip.backend.settings;
 import com.zip.backend.notification.NotificationKind;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -55,18 +53,12 @@ public class SettingsRepository {
     }
 
     /** 종류별 알림 받기 (설정 줄이 없으면 모두 켜짐). 순서는 NotificationKind 순서 */
-    public Map<String, Boolean> notificationTypes(long userId) {
-        var columns = Arrays.stream(NotificationKind.values()).map(NotificationKind::column).collect(Collectors.joining(", "));
-        var saved = jdbc.query("SELECT " + columns + " FROM user_settings WHERE user_id = ?", (rs, row) -> {
-            var map = new LinkedHashMap<String, Boolean>();
-            for (var kind : NotificationKind.values()) map.put(kind.key(), rs.getBoolean(kind.column()));
-            return map;
-        }, userId).stream().findFirst();
-        return saved.orElseGet(() -> {
-            var all = new LinkedHashMap<String, Boolean>();
-            for (var kind : NotificationKind.values()) all.put(kind.key(), true);
-            return all;
-        });
+    public NotificationTypes notificationTypes(long userId) {
+        var saved = jdbc.query("SELECT noti_event, noti_rent, noti_comment, noti_notice, noti_support, noti_moderation "
+            + "FROM user_settings WHERE user_id = ?", (rs, row) -> new NotificationTypes(
+                rs.getBoolean("noti_event"), rs.getBoolean("noti_rent"), rs.getBoolean("noti_comment"),
+                rs.getBoolean("noti_notice"), rs.getBoolean("noti_support"), rs.getBoolean("noti_moderation")), userId);
+        return saved.stream().findFirst().orElseGet(NotificationTypes::allOn);
     }
 
     /** 바꾼 종류만 저장 (칸 이름은 NotificationKind 의 고정값) */

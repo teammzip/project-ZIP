@@ -65,7 +65,9 @@ public class CalendarService {
 
     // ---------- 일정 ----------
 
-    public List<CalendarEventResponse> events(long userId, String from, String to) {
+    public record EventListResponse(String tag, List<CalendarEventResponse> items) {}
+
+    private LocalDate[] range(String from, String to) {
         LocalDate start = null, end = null;
         if (from != null || to != null) {
             start = date(from, "from");
@@ -74,9 +76,22 @@ public class CalendarService {
                 throw new ApiException(400, "기간은 " + RANGE_MAX_DAYS + "일 이내로 골라 주세요.");
             }
         }
-        var list = repository.events(userId, start, end, EVENTS_MAX);
+        return new LocalDate[] {start, end};
+    }
+
+    public List<CalendarEventResponse> events(long userId, String from, String to) {
+        return events(userId, from, to, null).items();
+    }
+
+    /** 변경 값과 목록을 한 SQL로 읽는다. 기간 오류는 조건부 요청에서도 400이다. */
+    public EventListResponse events(long userId, String from, String to, String ifNoneMatch) {
+        LocalDate[] bounds = range(from, to);
+        String expected = CalendarListVersion.expectedVersion(userId, from, to, ifNoneMatch);
+        var list = repository.events(userId, bounds[0], bounds[1], EVENTS_MAX, expected);
+        String tag = CalendarListVersion.tag(userId, from, to, list.version());
+        if (expected.equals(list.version())) return new EventListResponse(tag, List.of());
         var birthday = list.birthday();
-        if (birthday == null) return list.rows().stream().map(CalendarService::event).toList();
+        if (birthday == null) return new EventListResponse(tag, list.rows().stream().map(CalendarService::event).toList());
         var visible = new ArrayList<CalendarEventResponse>();
         for (var row : list.rows()) {
             if (!birthday.covers(row.id(), row.title(), row.date(), row.anniv(), row.yearly(), row.calendarType(), row.originalDate(), row.leapMonth())) {
@@ -84,7 +99,7 @@ public class CalendarService {
             }
         }
         visible.add(birthday.response());
-        return List.copyOf(visible);
+        return new EventListResponse(tag, List.copyOf(visible));
     }
 
     @Transactional

@@ -27,17 +27,35 @@ function apiWith(client, uploads = []) {
 
 const summary = {
   id: '10', region: { id: '2', name: '서울특별시 마포구' }, category: 'TIP', title: '사진 글',
-  body: '[사진 1]\n[가운데]\n본문 전체를 보존해요\n[/가운데]', author: { id: '1', nickname: '마포주민' },
+  preview: '본문 전체를 보존해요', author: { id: '1', nickname: '마포주민' },
   mine: true, createdAt: '2026-12-12T01:00:00Z', updatedAt: '2026-12-12T02:00:00Z',
   views: 12, likes: 3, liked: true, reported: false, homeTip: false, commentCount: 1,
   thumbnail: '/api/files/content/photo',
 }
 const detail = {
   ...summary,
+  body: '[사진 1]\n[가운데]\n본문 전체를 보존해요\n[/가운데]',
   attachments: [{ id: '50', name: 'photo.png', type: 'image/png', size: 1000, url: summary.thumbnail }],
   comments: [{ id: '70', author: { id: '2', nickname: '이웃' }, body: '확인했어요', mine: false,
     reported: true, staff: false, parentId: null, createdAt: '2026-12-12T02:00:00Z' }],
 }
+
+test('댓글 등록은 답글 ID를 선택해 보내고 수정은 본문만 보낸다', async () => {
+  const writes = []
+  const save = (method) => async (path, body) => {
+    writes.push({ method, path, body: JSON.parse(JSON.stringify(body)) })
+    return { data: detail.comments[0] }
+  }
+  const api = apiWith({ post: save('POST'), patch: save('PATCH') })
+  await api.addComment(10, '첫 댓글')
+  await api.addComment(10, '답글', '70')
+  await api.updateComment('71', '수정한 답글')
+  assert.deepEqual(writes, [
+    { method: 'POST', path: '/posts/10/comments', body: { body: '첫 댓글' } },
+    { method: 'POST', path: '/posts/10/comments', body: { body: '답글', parentId: '70' } },
+    { method: 'PATCH', path: '/comments/71', body: { body: '수정한 답글' } },
+  ])
+})
 
 test('목록·내 글·인기 글·월간 순위는 본문과 썸네일을 보존하며 상세 배열 없이 변환한다', async () => {
   const calls = []
@@ -57,7 +75,7 @@ test('목록·내 글·인기 글·월간 순위는 본문과 썸네일을 보�
   const popular = await api.popularPosts()
   const trending = await api.trendingPosts('near', '전체', '', signal)
   for (const post of [page.items[0], mine.items[0], popular[0], trending[0]]) {
-    assert.equal(post.body, summary.body)
+    assert.equal(post.body, summary.preview)
     assert.equal(post.thumbnail, summary.thumbnail)
     assert.equal(post.commentCount, 1)
     assert.equal(post.likes, 3)
@@ -72,7 +90,7 @@ test('상세 조회·등록·수정 응답에서 댓글과 첨부를 읽고 저�
   const writes = []
   const save = async (path, body) => { writes.push({ path, body }); return { data: detail } }
   const api = apiWith({ get: async () => ({ data: detail }), post: save, patch: save })
-  const draft = { cat: '꿀팁', title: summary.title, body: summary.body, attachments: [] }
+  const draft = { cat: '꿀팁', title: summary.title, body: detail.body, attachments: [] }
   for (const post of [await api.post(10), await api.create(draft), await api.update(10, draft)]) {
     assert.equal(post.comments[0].id, '70')
     assert.equal(post.comments[0].text, '확인했어요')
@@ -81,12 +99,12 @@ test('상세 조회·등록·수정 응답에서 댓글과 첨부를 읽고 저�
     assert.equal(post.attachments[0].data, summary.thumbnail)
   }
   assert.deepEqual(JSON.parse(JSON.stringify(writes)), ['/posts', '/posts/10'].map((path) => ({
-    path, body: { category: 'TIP', title: summary.title, body: summary.body, attachmentIds: [] },
+    path, body: { category: 'TIP', title: summary.title, body: detail.body, attachmentIds: [] },
   })))
 })
 
 test('사진과 댓글이 없는 상세는 빈 배열로 변환한다', async () => {
-  const api = apiWith({ get: async () => ({ data: { ...summary, thumbnail: null, attachments: [], comments: [] } }) })
+  const api = apiWith({ get: async () => ({ data: { ...summary, body: detail.body, thumbnail: null, attachments: [], comments: [] } }) })
   const post = await api.post(10)
   assert.equal(post.thumbnail, undefined)
   assert.equal(post.attachments.length, 0)

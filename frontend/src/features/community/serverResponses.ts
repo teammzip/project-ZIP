@@ -16,7 +16,8 @@ export type ServerPostSummary = {
   region: { id: string; name: string }
   category: string
   title: string
-  body: string
+  /** 목록은 본문 전체 대신 사진·서식을 뺀 앞 120자를 받는다. */
+  preview: string
   author: ServerPerson
   mine: boolean
   createdAt: string
@@ -31,7 +32,8 @@ export type ServerPostSummary = {
   thumbnail: string | null
 }
 
-export type ServerPostDetail = ServerPostSummary & {
+export type ServerPostDetail = Omit<ServerPostSummary, 'preview'> & {
+  body: string
   attachments: ServerAttachment[]
   /** 서버 상세 응답에는 항상 있지만, 댓글이 없는 응답(이전 서버 · 테스트 응답)도 빈 목록으로 다룸 */
   comments?: ServerComment[]
@@ -57,7 +59,7 @@ export const toPostSummary = (p: ServerPostSummary): Post => ({
   region: p.region.name,
   cat: categoryName(p.category),
   title: p.title,
-  body: p.body,
+  body: p.preview,
   author: p.author.nickname,
   ownerId: p.author.id,
   ts: Date.parse(p.createdAt),
@@ -73,7 +75,8 @@ export const toPostSummary = (p: ServerPostSummary): Post => ({
 })
 
 export const toPostDetail = (p: ServerPostDetail): Post => ({
-  ...toPostSummary(p),
+  ...toPostSummary({ ...p, preview: p.body }),
+  body: p.body,
   comments: (p.comments ?? []).map(toComment),
   attachments: p.attachments.map(toAttachment),
 })

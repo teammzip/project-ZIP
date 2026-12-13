@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Modal } from '@/components/ui'
-import { isPending, plainBody, reasonLabel, reportTargetKey, type AdminPostFilters, type AdminPostRow, type Report, useAdminCommunity, useAdminPostDetail, useAdminPosts } from '@/features/community'
+import { plainBody, reasonLabel, type AdminPostFilters, type AdminPostRow, type Report, type ReportFilter, useAdminCommunity, useAdminPostDetail, useAdminPostReports, useAdminPosts } from '@/features/community'
 import { AdminNotices } from '@/features/notice'
 import { AdminInquiries } from '@/features/support'
 import { banLabel, fmtAt, isActive, useAdminModeration, type AdminMemberFilters, type BanRecord } from '@/features/moderation'
@@ -53,9 +53,10 @@ function joinedAt(nick: string) {
 const actionText = (e: { warn?: boolean; days: number | null }) => (e.warn ? '경고' : e.days ? `${e.days}일 정지` : '영구 정지')
 
 export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLogout: () => void; logoutPending?: boolean }) {
-  const admin = useAdminCommunity(me)
-  const { posts, reports } = admin
+  const [reportFilter, setReportFilter] = useState<ReportFilter>('pending')
   const [tab, setTab] = useState<Tab>('members')
+  const admin = useAdminCommunity(me, reportFilter, tab === 'reports')
+  const { posts, reports } = admin
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
@@ -76,6 +77,7 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
     setOpenPost(null)
   }
   const postDetail = useAdminPostDetail(tab === 'posts' ? openPost : null)
+  const postReports = useAdminPostReports(tab === 'posts' ? openPost : null)
   const keyword = filters.q.trim()
   const searchPending = !isMockApi && keyword !== search
   useEffect(() => {
@@ -89,7 +91,7 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
   const moderation = useAdminModeration({ ...filters, q: search }, page, tab === 'members' && !searchPending, authorNames)
   const { records, ban, warn, unban, server } = moderation
   // 처리 대기 신고 = 신고가 들어온 대상(글 · 댓글) 중 아직 처리 안 한 것
-  const pendingTargets = new Set(reports.filter(isPending).map(reportTargetKey)).size
+  const pendingTargets = admin.pendingTargets
   /** 글 · 댓글을 지우면 거기 들어온 신고도 '삭제함'으로 처리 */
   const deletePost = (id: string, reason?: string) => admin.removePost(id, reason).then(moderation.refresh)
   const deleteComment = (id: string, index: number, commentId?: string, reason?: string) => admin.removeComment(id, index, commentId, reason).then(moderation.refresh)
@@ -189,6 +191,8 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
         />
       ) : tab === 'reports' ? (
         <AdminReports posts={posts} reports={reports} loadPost={admin.loadPost}
+          filter={reportFilter} onFilterChange={setReportFilter} counts={admin.reportCounts}
+          hasNext={admin.reportsHasNext} loadingMore={admin.reportsLoadingMore} onLoadMore={() => void admin.loadMoreReports()}
           resolve={(match, status) => void admin.resolve(match, status).catch((error) => window.alert(getErrorMessage(error)))}
           records={records} onDelete={confirmDelete} removePost={deletePost} removeComment={deleteComment} />
       ) : tab === 'reviews' ? (
@@ -210,13 +214,14 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
           searching={postSearchPending}
           openId={openPost}
           onToggle={(id) => setOpenPost(openPost === id ? null : id)}
-          detail={postDetail}
+          detail={{ ...postDetail, loading: postDetail.loading || postReports.loading, error: postDetail.error || postReports.error,
+            retry: () => { void postReports.retry(); return postDetail.retry() } }}
           isBanned={(nick) => isActive(records[nick])}
           onDelete={confirmDelete}
           removePost={deletePost}
           removeComment={deleteComment}
           onAddComment={async (id, body) => { await admin.addStaffComment(id, body); await moderation.refresh() }}
-          reports={reports}
+          reports={postReports.reports}
         />
       )}
 

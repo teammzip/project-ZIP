@@ -42,6 +42,13 @@ type ServerMessagePage = { messages: ServerMessage[]; nextBeforeId: string | nul
 type SavedMessage = ChatMsg & { id: string }
 export type ConversationPage = { msgs: SavedMessage[]; nextBeforeId: string | null }
 
+export type BillPhotoRequest = {
+  month: string
+  timeZone: string
+  question?: string
+  photo: File
+}
+
 export type BillPhotoResponse = {
   draftId: string
   preview: { name: string; tag: string; amount: number; dueDate: string }
@@ -53,6 +60,17 @@ export type BillPhotoDecisionRequest = { register: boolean }
 export type BillPhotoDecisionResponse = {
   registered: boolean
   reply: Omit<ServerMessage, 'card'> & { card?: RegisteredBillCard }
+}
+
+export async function readBillPhoto(conversationId: string, { month, timeZone, question, photo }: BillPhotoRequest): Promise<BillPhotoResponse> {
+  const body = new FormData()
+  body.append('photo', photo)
+  if (question !== undefined) body.append('question', question)
+  const { data } = await apiClient.post<BillPhotoResponse>(`/ai/conversations/${conversationId}/bill-photo`, body, {
+    params: { month, timeZone },
+    timeout: AI_REPLY_TIMEOUT,
+  })
+  return data
 }
 
 type ExchangeCard =

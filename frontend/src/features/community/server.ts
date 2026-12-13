@@ -5,7 +5,7 @@ import type { PostSort } from './postSearch'
 import {
   CATEGORY_CODE, toPostDetail, toPostPage, toPostSummary,
   type PopularSearchTermsResponse, type PostCountResponse, type PostLikeResponse, type PostList,
-  type SearchTermInput, type ServerPostDetail, type ServerPostSummary,
+  type SearchTermInput, type ServerComment, type ServerPostDetail, type ServerPostSummary,
 } from './serverResponses'
 import type { Attachment, Post, PostDraft } from './types'
 
@@ -13,6 +13,8 @@ import type { Attachment, Post, PostDraft } from './types'
  * 응답 모양과 화면 모양 변환은 serverResponses.ts, 첨부는 먼저 POST /api/files 로 올린 뒤 id 로 붙여요. */
 
 export { CATEGORY_CODE, categoryName } from './serverResponses'
+export type CommentCreateRequest = { body: string; parentId?: string | null }
+export type CommentUpdateRequest = { body: string; parentId?: never }
 
 export type Scope = 'here' | 'near' | 'all'
 export type PostPage = PostList<Post>
@@ -81,8 +83,14 @@ export const communityApi = {
   remove: (id: number) => apiClient.delete(`/posts/${id}`),
   like: async (id: number, on: boolean) => (await (on ? apiClient.put : apiClient.delete)<PostLikeResponse>(`/posts/${id}/like`)).data,
   /** parentId: 답글이면 단 댓글 번호 */
-  addComment: (postId: number, body: string, parentId?: string) => apiClient.post(`/posts/${postId}/comments`, parentId ? { body, parentId } : { body }),
-  updateComment: (commentId: string, body: string) => apiClient.patch(`/comments/${commentId}`, { body }),
+  addComment: (postId: number, body: string, parentId?: string) => {
+    const request: CommentCreateRequest = parentId ? { body, parentId } : { body }
+    return apiClient.post<ServerComment>(`/posts/${postId}/comments`, request)
+  },
+  updateComment: (commentId: string, body: string) => {
+    const request: CommentUpdateRequest = { body }
+    return apiClient.patch<ServerComment>(`/comments/${commentId}`, request)
+  },
   removeComment: (commentId: string) => apiClient.delete(`/comments/${commentId}`),
   report: (targetType: 'POST' | 'COMMENT', targetId: string, reason: string, detail: string) =>
     apiClient.post('/reports', { targetType, targetId, reason, detail }),

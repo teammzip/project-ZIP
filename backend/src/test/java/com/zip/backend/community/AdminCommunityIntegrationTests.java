@@ -90,7 +90,7 @@ class AdminCommunityIntegrationTests {
         call(admin, get("/api/admin/reports").param("status", "RECEIVED"), null)
             .andExpect(status().isOk())
             .andExpect(content().json("""
-                [
+                {"hasNext": false, "items": [
                   {
                     "id": "102", "targetType": "COMMENT", "targetId": "404", "postId": null,
                     "target": { "text": "", "author": "", "deleted": true, "deleteReason": null },
@@ -103,10 +103,10 @@ class AdminCommunityIntegrationTests {
                     "reason": "AD_ILLEGAL", "detail": "상세 사유", "reporter": { "id": "2", "nickname": "용산주민" },
                     "status": "RECEIVED", "createdAt": "2026-11-29T00:00:00Z"
                   }
-                ]
+                ]}
                 """.formatted(postId), JsonCompareMode.STRICT));
         call(admin, get("/api/admin/reports").param("status", "DISMISSED"), null)
-            .andExpect(status().isOk()).andExpect(content().json("[]", JsonCompareMode.STRICT));
+            .andExpect(status().isOk()).andExpect(content().json("{\"hasNext\": false, \"items\": []}", JsonCompareMode.STRICT));
         call(admin, get("/api/admin/reports").param("status", "INVALID"), null).andExpect(status().isBadRequest());
     }
 
@@ -118,7 +118,8 @@ class AdminCommunityIntegrationTests {
         String id = json(call(member, post("/api/posts"), """
             {"category":"FREE","title":"질문 있어요","body":"질문 본문","attachmentIds":["41"]}
             """).andExpect(status().isCreated()), "$.id");
-        call(reporter, post("/api/posts/{id}/comments", id), "{\"body\":\"저도 궁금해요\"}").andExpect(status().isCreated());
+        String parent = json(call(reporter, post("/api/posts/{id}/comments", id), "{\"body\":\"저도 궁금해요\"}")
+            .andExpect(status().isCreated()), "$.id");
         call(admin, post("/api/admin/posts/{id}/comments", id), "{\"body\":\"운영자 안내입니다\"}")
             .andExpect(status().isCreated()).andExpect(jsonPath("$.staff").value(true));
         call(admin, get("/api/admin/posts"), null).andExpect(status().isOk())
@@ -137,6 +138,11 @@ class AdminCommunityIntegrationTests {
         call(member, get("/api/posts/{id}", id), null).andExpect(jsonPath("$.comments[1].staff").value(true))
             .andExpect(jsonPath("$.comments[0].staff").value(false)).andExpect(jsonPath("$.commentCount").value(2))
             .andExpect(jsonPath("$.views").value(0));
+        call(admin, post("/api/admin/posts/{id}/comments", id), """
+            {"body":" 운영자 답글입니다 ","parentId":"%s"}
+            """.formatted(parent)).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.body").value("운영자 답글입니다"))
+            .andExpect(jsonPath("$.parentId").value(parent)).andExpect(jsonPath("$.staff").value(true));
         call(admin, delete("/api/admin/posts/{id}", id), null).andExpect(status().isNoContent());
         call(admin, get("/api/admin/posts/{id}", id), null).andExpect(status().isNotFound());
     }
@@ -181,10 +187,15 @@ class AdminCommunityIntegrationTests {
         call(reporter, post("/api/reports"), "{\"targetType\":\"COMMENT\",\"targetId\":\"" + commentId + "\",\"reason\":\"ABUSE\"}").andExpect(status().isNoContent());
         call(reporter, post("/api/reports"), "{\"targetType\":\"COMMENT\",\"targetId\":\"" + otherComment + "\",\"reason\":\"ABUSE\"}").andExpect(status().isNoContent());
 
-        call(admin, get("/api/admin/reports").param("status", "RECEIVED"), null).andExpect(jsonPath("$.length()").value(3))
-            .andExpect(jsonPath("$[0].targetType").value("COMMENT")).andExpect(jsonPath("$[0].postId").value(other))
-            .andExpect(jsonPath("$[0].target.text").value("나쁜 댓글")).andExpect(jsonPath("$[0].reporter.nickname").value("용산주민"))
-            .andExpect(jsonPath("$[0].target.deleted").value(false));
+        call(admin, get("/api/admin/reports").param("status", "RECEIVED"), null).andExpect(jsonPath("$.hasNext").value(false)).andExpect(jsonPath("$.items.length()").value(3))
+            .andExpect(jsonPath("$.items[0].targetType").value("COMMENT")).andExpect(jsonPath("$.items[0].postId").value(other))
+            .andExpect(jsonPath("$.items[0].target.text").value("나쁜 댓글")).andExpect(jsonPath("$.items[0].reporter.nickname").value("용산주민"))
+            .andExpect(jsonPath("$.items[0].target.deleted").value(false));
+        // 대상 묶음 2개씩: 첫 쪽은 다음 쪽이 있고, 둘째 쪽은 나머지 1개
+        call(admin, get("/api/admin/reports").param("status", "RECEIVED").param("size", "2"), null).andExpect(jsonPath("$.hasNext").value(true)).andExpect(jsonPath("$.items.length()").value(2));
+        call(admin, get("/api/admin/reports").param("status", "RECEIVED").param("size", "2").param("page", "1"), null).andExpect(jsonPath("$.hasNext").value(false)).andExpect(jsonPath("$.items.length()").value(1));
+        call(admin, get("/api/admin/reports/counts"), null).andExpect(jsonPath("$.pending").value(3)).andExpect(jsonPath("$.done").value(0));
+        call(admin, get("/api/admin/reports").param("size", "0"), null).andExpect(status().isBadRequest());
 
         call(admin, delete("/api/admin/posts/{id}", id).param("reason", "광고"), null).andExpect(status().isNoContent());
         // 지운 운영자 · 사유가 남음
@@ -195,11 +206,32 @@ class AdminCommunityIntegrationTests {
 
         call(admin, delete("/api/admin/comments/{id}", otherComment), null).andExpect(status().isNoContent());
         call(member, get("/api/posts/{id}", other), null).andExpect(jsonPath("$.commentCount").value(0));
-        call(admin, get("/api/admin/reports").param("status", "RECEIVED"), null).andExpect(jsonPath("$.length()").value(0));
-        call(admin, get("/api/admin/reports"), null).andExpect(jsonPath("$.length()").value(3))
-            .andExpect(jsonPath("$[2].target.deleted").value(true))
-            .andExpect(jsonPath("$[2].target.title").value("광고"))
-            .andExpect(jsonPath("$[2].target.deleteReason").value("광고"));
+        call(admin, get("/api/admin/reports").param("status", "RECEIVED"), null).andExpect(jsonPath("$.items.length()").value(0));
+        call(admin, get("/api/admin/reports/counts"), null).andExpect(jsonPath("$.pending").value(0)).andExpect(jsonPath("$.done").value(3));
+        call(admin, get("/api/admin/reports").param("status", "DONE"), null).andExpect(jsonPath("$.items.length()").value(3))
+            .andExpect(jsonPath("$.items[2].target.deleted").value(true))
+            .andExpect(jsonPath("$.items[2].target.title").value("광고"))
+            .andExpect(jsonPath("$.items[2].target.deleteReason").value("광고"));
+        call(admin, get("/api/admin/reports"), null).andExpect(jsonPath("$.items.length()").value(3));
+    }
+
+    @Test void reportListByPostIncludesItsCommentReportsInEveryStatus() throws Exception {
+        call(admin, get("/api/admin/reports/counts"), null).andExpect(jsonPath("$.pending").value(0)).andExpect(jsonPath("$.done").value(0));
+        String id = writePost("신고된 글");
+        String commentId = json(call(member, post("/api/posts/{id}/comments", id), "{\"body\":\"욕설\"}"), "$.id");
+        String other = writePost("다른 글");
+        String otherComment = json(call(member, post("/api/posts/{id}/comments", other), "{\"body\":\"나쁜 댓글\"}"), "$.id");
+        call(reporter, post("/api/reports"), "{\"targetType\":\"POST\",\"targetId\":\"" + id + "\",\"reason\":\"AD_ILLEGAL\"}").andExpect(status().isNoContent());
+        call(reporter, post("/api/reports"), "{\"targetType\":\"COMMENT\",\"targetId\":\"" + commentId + "\",\"reason\":\"ABUSE\"}").andExpect(status().isNoContent());
+        call(reporter, post("/api/reports"), "{\"targetType\":\"COMMENT\",\"targetId\":\"" + otherComment + "\",\"reason\":\"ABUSE\"}").andExpect(status().isNoContent());
+        call(admin, patch("/api/admin/reports").param("targetType", "POST").param("targetId", id), "{\"status\":\"DISMISSED\"}").andExpect(status().isNoContent());
+
+        // 처리한 글 신고와 대기 중인 댓글 신고가 함께, 다른 글의 신고는 빠짐
+        call(admin, get("/api/admin/reports").param("postId", id), null).andExpect(jsonPath("$.items.length()").value(2))
+            .andExpect(jsonPath("$.items[*].targetId", org.hamcrest.Matchers.containsInAnyOrder(id, commentId)))
+            .andExpect(jsonPath("$.hasNext").value(false));
+        call(admin, get("/api/admin/reports").param("postId", id).param("size", "1"), null).andExpect(jsonPath("$.hasNext").value(true));
+        call(admin, get("/api/admin/reports").param("postId", "0"), null).andExpect(status().isBadRequest());
     }
 
     @Test void resolvingReportsDismissesOrHidesTheTarget() throws Exception {

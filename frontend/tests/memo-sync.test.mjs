@@ -191,6 +191,31 @@ test('변경 없는 목록은 본문 없이 받고 홈 선택과 저장 대기 �
   assert.equal(t.server.calls.filter(([method]) => method === 'POST').length, 0)
 })
 
+test('이전 체크리스트 항목을 표시할 때만 기본값을 사용하고 제목 수정 시 다시 저장하지 않는다', async () => {
+  const storedItems = [
+    { text: '영수증 확인', done: true, tag: '확인' },
+    { text: '이전 항목' },
+    { text: null, done: null },
+    null,
+  ]
+  const t = setup({ server: [memo(1, '', { checklist: true, items: storedItems })] })
+  const stop = t.start()
+  await t.settle()
+  assert.deepEqual(plain(t.store.getState().memos[0].items), [
+    { text: '영수증 확인', done: true },
+    { text: '이전 항목', done: false },
+    { text: '', done: false },
+    { text: '', done: false },
+  ])
+  t.edit(1, { title: '새 제목' })
+  await t.runTimers()
+  assert.deepEqual(t.server.calls.filter(([method]) => method === 'PATCH'), [
+    ['PATCH', '/memos/1', { title: '새 제목' }],
+  ])
+  assert.deepEqual(t.server.memos.get(1).items, storedItems)
+  stop()
+})
+
 test('자동 저장 전 목록이 늦게 오면 적용하지 않고 저장 후 목록을 다시 받는다', async () => {
   const t = setup({ server: [memo(1, '원래')] })
   t.start()

@@ -50,12 +50,20 @@ public class AdminCommunityController {
     @PostMapping("/posts/{id}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse.Comment staffComment(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
-        @RequestBody(required = false) CommunityRequests.CommentInput input) {
+        @RequestBody(required = false) CommunityRequests.CommentCreate input) {
         return community.adminComment(adminId(jwt), id, input);
     }
 
+    /** 신고 목록 한 쪽 (대상 묶음 size 개씩, 기본 20). status: RECEIVED · DONE · HIDDEN · DISMISSED, 없으면 전부. postId: 그 글과 댓글의 신고만 */
     @GetMapping("/reports")
-    public List<AdminReportResponse> reports(@RequestParam(required = false) String status) { return community.adminReports(status); }
+    public AdminReportResponse.Page reports(@RequestParam(required = false) String status, @RequestParam(required = false) Long postId,
+        @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return community.adminReports(status, postId, page, size);
+    }
+
+    /** 탭 배지 · 탭 개수 (처리 대기 대상 수, 처리 완료 대상 수) */
+    @GetMapping("/reports/counts")
+    public AdminReportResponse.Counts reportCounts() { return community.reportCounts(); }
 
     /** 같은 대상(글 하나 · 댓글 하나)의 접수 중 신고를 한꺼번에 처리 */
     @PatchMapping("/reports")

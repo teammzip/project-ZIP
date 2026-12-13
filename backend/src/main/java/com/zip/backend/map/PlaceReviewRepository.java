@@ -291,8 +291,48 @@ public class PlaceReviewRepository {
     public record AdminReportRow(long id, String kind, long reviewId, String placeKey, String placeName, String author, String text, Integer rating,
         boolean gone, String reason, String detail, long reporterId, String reporterNickname, String status, Instant createdAt) {}
 
-    /** 관리자 리뷰 신고 목록 (status 가 null 이면 전부). gone = 리뷰가 지금 없음 (지워짐) */
-    public List<AdminReportRow> adminReports(String status) {
+    public record ReportGroup(String kind, long reviewId) {}
+
+    /** 신고 목록 한 쪽에 들어갈 리뷰들. 대기 신고가 있는 리뷰 먼저, 신고가 많은 순, 최근 신고 순 */
+    public List<ReportGroup> reportGroups(String status, int limit, int offset) {
+        var having = status == null ? "" : switch (status) {
+            case "RECEIVED" -> " HAVING SUM(CASE WHEN status = 'RECEIVED' THEN 1 ELSE 0 END) > 0";
+            case "DONE" -> " HAVING SUM(CASE WHEN status = 'RECEIVED' THEN 1 ELSE 0 END) = 0";
+            default -> " HAVING SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) > 0";
+        };
+        var args = new java.util.ArrayList<Object>();
+        if (status != null && !"RECEIVED".equals(status) && !"DONE".equals(status)) args.add(status);
+        args.add(limit);
+        args.add(offset);
+        return jdbc.query("SELECT review_kind, review_id FROM place_review_reports GROUP BY review_kind, review_id" + having
+            + " ORDER BY MAX(CASE WHEN status = 'RECEIVED' THEN 1 ELSE 0 END) DESC, COUNT(*) DESC, MAX(created_at) DESC, MAX(id) DESC LIMIT ? OFFSET ?",
+            (rs, row) -> new ReportGroup(rs.getString("review_kind"), rs.getLong("review_id")), args.toArray());
+    }
+
+    public record ReportGroupCounts(long pending, long total) {}
+
+    /** 처리 대기 리뷰 수 · 신고된 전체 리뷰 수. 대기 신고가 하나라도 있으면 대기 */
+    public ReportGroupCounts reportGroupCounts() {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(waiting), 0) AS pending, COUNT(*) AS total"
+            + " FROM (SELECT MAX(CASE WHEN status = 'RECEIVED' THEN 1 ELSE 0 END) AS waiting FROM place_review_reports GROUP BY review_kind, review_id) g",
+            (rs, row) -> new ReportGroupCounts(rs.getLong("pending"), rs.getLong("total")));
+    }
+
+    /** 고른 리뷰들의 신고 (status 가 null 이면 전부, DONE 은 대기가 아닌 신고). 최근 순. gone = 리뷰가 지금 없음 (지워짐) */
+    public List<AdminReportRow> reportsOf(List<ReportGroup> groups, String status) {
+        if (groups.isEmpty()) return List.of();
+        var args = new java.util.ArrayList<Object>();
+        for (var group : groups) {
+            args.add(group.kind());
+            args.add(group.reviewId());
+        }
+        var itemStatus = "";
+        if ("DONE".equals(status)) itemStatus = " AND r.status <> 'RECEIVED'";
+        else if (status != null) {
+            itemStatus = " AND r.status = ?";
+            args.add(status);
+        }
+        var keys = String.join(" OR ", java.util.Collections.nCopies(groups.size(), "(r.review_kind = ? AND r.review_id = ?)"));
         var sql = """
             SELECT r.id, r.review_kind, r.review_id, r.place_key, r.place_name_snapshot, r.target_author_snapshot, r.target_text_snapshot,
                    r.target_rating_snapshot, r.reason, r.detail, r.status, r.created_at, r.reporter_id, ru.nickname AS reporter_nickname,
@@ -301,7 +341,7 @@ public class PlaceReviewRepository {
             JOIN users ru ON ru.id = r.reporter_id
             LEFT JOIN place_reviews pr ON r.review_kind = 'PLACE' AND pr.id = r.review_id
             LEFT JOIN kakao_place_reviews kr ON r.review_kind = 'KAKAO' AND kr.id = r.review_id
-            """ + (status == null ? "" : " WHERE r.status = ?") + " ORDER BY r.created_at DESC, r.id DESC LIMIT 500";
+            """ + " WHERE (" + keys + ")" + itemStatus + " ORDER BY r.created_at DESC, r.id DESC";
         org.springframework.jdbc.core.RowMapper<AdminReportRow> mapper = (rs, row) -> {
             int rating = rs.getInt("target_rating_snapshot");
             Integer ratingSnapshot = rs.wasNull() ? null : rating;
@@ -310,7 +350,10 @@ public class PlaceReviewRepository {
                 rs.getBoolean("gone"), rs.getString("reason"), rs.getString("detail"), rs.getLong("reporter_id"), rs.getString("reporter_nickname"),
                 rs.getString("status"), rs.getTimestamp("created_at").toInstant());
         };
-        return status == null ? jdbc.query(sql, mapper) : jdbc.query(sql, mapper, status);
+        // 응답의 신고 순서도 묶음 순서를 따름 (같은 묶음 안에서는 최근 순 유지)
+        var rows = new java.util.ArrayList<>(jdbc.query(sql, mapper, args.toArray()));
+        rows.sort(java.util.Comparator.comparingInt(row -> groups.indexOf(new ReportGroup(row.kind(), row.reviewId()))));
+        return rows;
     }
 
     /** 신고 한 건이 가리키는 리뷰 (종류, 리뷰 id, 장소 키) */

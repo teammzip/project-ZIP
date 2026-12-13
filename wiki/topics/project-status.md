@@ -1,5 +1,7 @@
 # 구현·검증 현황
 
+2026-12-13 로컬 `backend`의 `a79aaa4` 작업과 dev `35acff1`(PR #216·#217)을 별도 검증본에서 통합했습니다. V24는 일정 분류 색상, V25는 일정 목록 버전입니다. 활성 회원 일정 목록은 최초·변경 후·304 모두 인증 포함 SQL 2회이며, 격리 MySQL 8.0.46에서 V23→V24→V25 순차 적용과 기존 음력 기념일·생일 설정·분류 보존을 확인했습니다. H2 561건 통과·외부 연동 2건 건너뜀, MySQL 통합 46건과 추가 색상 API 1건, 프론트 Node 372건, 합성 API의 독립 Chromium 22건, 빌드·린트·DB 정적 8건·OpenAPI 내부 참조 567개가 통과했습니다. 실제 배포 DB 적용과 공개 서비스 검증은 별도입니다. [이관 검증](database.md#일정-목록-버전-v25)
+
 2026-12-12 로컬 `backend`에서 [V23 내 생일 자동 표시](calendar-notifications.md#내-생일-표시-v23)를 반영했습니다. 활성 회원의 `GET /api/events`는 표시 안 함·양력·음력에서 인증을 포함해 SQL 2회를 사용합니다. 기존 음력 기념일의 분류·원본·윤달·대체 기준을 보존합니다. [V22→V23 마이그레이션](database.md#내-생일-표시-v23)
 
 2026-12-11 [기념일을 직접 입력으로 통합](calendar-notifications.md#기념일-입력-통합)했습니다. V20은 기존 음력 기념일의 분류와 역법을 보존합니다. 초안 적용 이력과 수정한 V20의 검증 범위는 [DB 적용 기록](database.md#생일-기념일-구분-v20)을 확인합니다.
@@ -46,6 +48,7 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 ## 구현해야 될 부분
 
+- 출시 전 남은 일의 담당자·기한은 Jira 에픽 KAN-508(스테이징 리허설·출시 준비, 하위 작업 KAN-509~534)에서 관리합니다(2026-12-12 생성, 기한은 제안값이며 팀 확정 전).
 - 출시용 처리방침의 클라우드 업체와 데이터 보관 국가를 확정해야 합니다. [약관 현황](service-integrations.md)
 - 2026-11-25 코드 점검에서 출시 전에 보완할 항목을 확인했습니다(구현 변경 없음).
   - **화면 오류 처리**: 같은 날 해결했습니다. 최상위 경로의 `errorElement`가 화면 오류를 안내 화면(새로고침 · 홈으로)으로 바꾸고, 배포 뒤 옛 화면 파일을 받지 못한 오류는 10초에 한 번까지 자동으로 새로고침합니다. [라우터](../../frontend/src/app/router.tsx) · [오류 화면](../../frontend/src/pages/RouteErrorPage.tsx) · [옛 파일 판별](../../frontend/src/lib/staleChunk.ts)
@@ -83,9 +86,17 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 ### 개선 우선순위 검토
 
+2026-12-13 로컬 작업 트리에서 [관리자 공지 등록·수정 요청](community-operations.md#공지-등록수정-요청-dto)을 분리했습니다. 등록에만 있는 알림 옵션을 OpenAPI·프론트 타입에 맞췄습니다.
+
+같은 날 [장소 리뷰 등록·수정 요청](map-place-ids.md#장소-리뷰-등록수정-요청-dto)을 분리했습니다. 카카오 장소 등록의 이름 필드와 수정의 첨부 목록 교체 규칙을 OpenAPI·프론트 타입에 반영했습니다.
+
+장소 리뷰 적용 후 [댓글 등록·수정 요청](community-operations.md#댓글-등록수정-요청-dto)을 분리했습니다. 일반·관리자 등록 전용 `parentId`와 일반 등록 성공 상태 `201`을 OpenAPI·프론트 타입에 반영했습니다. 같은 날 관리자 신고의 지연 조회와 건수 통합 집계도 적용했습니다. 이후 소스 점검에서 [AI 사진 고지서의 요청·초안 타입 후보](application.md#후속-dto-후보)와 [AI 결정 답변 재사용·지도 저장 목록 중복 조회](application.md#dto와-별도로-검토할-최적화)를 확인했습니다.
+
+2026-12-13 로컬 `backend`의 `a79aaa4`와 작업 트리에서 [메모 체크리스트 항목 응답 DTO](ledger-memos.md#메모-응답-dto)를 적용했습니다. 조회 개선 후보는 관리자 신고 탭의 첫 페이지 요청 시점, AI 고지서 결정 답변 재사용, 인기 검색어의 공개 글 확인입니다. 일정 `304` 선판정은 V25 작업 트리의 검증 대상으로 구분했습니다. [현재 코드와 확인 조건](application.md#dto와-별도로-검토할-최적화)
+
 2026-12-12 로컬 `backend`의 `5bf84f7` 작업 트리에서 [일반 게시글 목록·상세 응답 DTO](community-operations.md#게시글-응답-dto)를 분리했습니다. 변경 전 목록·상세 계약 회귀 테스트와 변경 후 커뮤니티·관리자·쓰기 제한·인기 검색어·조회 상한 H2 44건이 통과했습니다. 프론트 커뮤니티 Node 30건과 빌드·린트, OpenAPI 내부 참조 527개와 목록 DTO 필드·경로·상세 필수 배열 검사도 통과했습니다. 현재 서버 기준의 제목·본문 길이와 등록 상태 코드를 문서에 반영했습니다.
 
-2026-12-12 로컬 `backend`에서 작은 `Map` 응답(`PostCountResponse`·`LedgerMemoDraftResponse`)을 record로 바꾸고, AI 고지서 결정의 만료 시각 재조회와 인기 검색어 캐시 중복 갱신을 줄였습니다. 관리자 신고 건수와 일정 304 판정은 보류 근거를 [조회 최적화 후보](application.md#후속-dto-후보)에 적었습니다. 2026-12-12 로컬 `backend`의 `5bf84f7`에서 메모 등록·수정 요청 분리와 V23 반영 후 [남은 DTO 후보](application.md#후속-dto-후보)와 [조회 최적화 후보](application.md#메모-요청-분리-후-재확인한-최적화-후보)를 코드 실행 경로로 재검토했습니다. 일반 게시글 목록·상세 분리는 같은 날 위 작업에서 완료했습니다. 남은 우선 후보는 공통 오류 응답의 타입 분리, 일정 수정의 분류 재조회와 AI 고지서 결정의 만료 시각 재조회 제거입니다. 운영 응답 시간과 부하별 효과는 미측정입니다. 2026-12-12 같은 날 이 중 공통 오류 응답(`ApiErrorResponse`)과 일정 수정의 분류 재조회 제거를 적용했습니다. 남은 후보는 AI 고지서 결정의 만료 시각 재조회입니다.
+2026-12-12 로컬 `backend`에서 작은 `Map` 응답(`PostCountResponse`·`LedgerMemoDraftResponse`)을 record로 바꾸고, AI 고지서 결정의 만료 시각 재조회와 인기 검색어 캐시 중복 갱신을 줄였습니다. 관리자 신고 건수와 일정 304 판정은 보류 근거를 [조회 최적화 후보](application.md#후속-dto-후보)에 적었습니다. 2026-12-12 로컬 `backend`의 `5bf84f7`에서 메모 등록·수정 요청 분리와 V23 반영 후 [남은 DTO 후보](application.md#후속-dto-후보)와 [조회 최적화 후보](application.md#메모-요청-분리-후-재확인한-최적화-후보)를 코드 실행 경로로 재검토했습니다. 일반 게시글 목록·상세 분리는 같은 날 위 작업에서 완료했습니다. 남은 우선 후보는 공통 오류 응답의 타입 분리, 일정 수정의 분류 재조회와 AI 고지서 결정의 만료 시각 재조회 제거입니다. 운영 응답 시간과 부하별 효과는 미측정입니다. 같은 날 이 세 가지(공통 오류 응답 `ApiErrorResponse`, 일정 수정의 분류 재조회 제거, AI 고지서 결정의 만료 시각 재조회 제거)를 모두 적용했습니다. 남은 보류 후보는 관리자 신고 건수·목록 조회 분리와 일정 목록의 304 판정 비용 축소입니다. 두 후보는 2026-12-13 작업 트리에서 [대상 단위 신고 페이지와 건수 API](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto), [V25 회원별 변경 값](calendar-notifications.md#일정-목록의-조건부-조회)으로 적용했습니다.
 
 2026-12-12 로컬 `backend` 작업 트리에서 [AI 대화 생성 DTO와 목록 계약](service-integrations.md#ai-대화-응답-dto)을 적용했습니다. H2 AI·고지서 통합 테스트 49건과 프론트 Node 355건, 빌드·린트, OpenAPI 내부 참조 519개 검사가 통과했습니다.
 
@@ -131,6 +142,12 @@ DB·프론트·백엔드 구현은 [JPA 적용 사례](database.md#신규-기능
 - 2026-12-12 일정 등록의 `RENT` 요청 카운터가 비공개 관리 포트에서 노출되는 것을 로컬 HTTP 통합 테스트로 확인했습니다. 운영에서는 새 버전 배포와 수집 연결 후 확인합니다. [집계 범위](calendar-notifications.md#일정-rent-등록-요청-집계) · [운영 조회 절차](../../backend/README.md#일정-rent-등록-요청-수-확인)
 
 ## 검증된 부분
+
+2026-12-13 오전 10:00 작업 트리(`a79aaa4` + 미커밋 변경) 복사본을 격리 환경(MySQL 8.0.46 새 DB, 가상 계정)에서 확인했습니다. 백엔드 H2 558건 실패 0(건너뜀 2), 격리 MySQL 43건, Flyway 24개 적용, 프론트 린트·빌드, 모의 API Playwright 51건이 통과했습니다. 프론트 Node 테스트는 361건 중 1건(`photo-shrink.test.mjs`가 요청 DTO 적용 전 코드 문자열을 찾음)이 실패했습니다. 같은 날 뒤에 이 검사를 고쳐 362건이 모두 통과했습니다([작업 로그](../log.md)). 실서버 브라우저 테스트(`test:e2e:real`) 1건도 통과했습니다. 임시 스크립트로 가입·메모·일정·가계부·커뮤니티·신고·권한·세션·계정 잠금·업로드 거부·작성 속도 제한 API를 확인했고, 브라우저에서 가입~온보딩·로그인·주요 화면·모바일 폭을 확인했습니다. 조회 API p95는 1인 사용 로컬에서 60ms 이하였으며 부하 시험이 아닙니다.
+
+확인하지 못한 항목은 Gemini 응답, 카카오 장소 검색·동네 인증(테스트 DB에 직접 값을 넣고 진행), OCR, 소셜 로그인, 실제 메일 발송입니다. 관찰 사항: 로그인 실패 잠금은 계정 단위이고 IP 단위 로그인 제한은 확인되지 않았으며, 좁은 폭의 메모 도구 버튼 2개가 빈 모양으로 보입니다.
+
+2026-12-13 [AI 고지서 사진 인식 요청 DTO](service-integrations.md#ai-고지서-사진-인식-요청-dto)를 적용한 로컬 작업 트리에서 관련 H2 통합 테스트 71건과 프론트 AI 테스트 41건이 통과했습니다. 쿼리·multipart·혼합 전송, 질문 기본값, 필수 필드 누락과 잘못된 값의 `400`, 성공 시 등록 대기 상태를 확인했습니다. 프론트 타입 검사와 린트, OpenAPI 쿼리·multipart 및 내부 참조 563개, 변경 범위의 로컬 Second Brain 검사도 통과했습니다. 인식은 Gemini 모의 응답으로 검증했습니다. [서버 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [프론트 전송 테스트](../../frontend/tests/ai-bill-photo.test.mjs)
 
 2026-12-12 V23을 합친 로컬 작업 트리에서 H2 547건, 격리 MySQL 8.0.46 43건, DB 정적 검사 8건, 프론트 Node 356건과 린트·빌드, 모의 API를 사용한 임시 Chromium 6건이 통과했습니다. [확인 범위](../log.md#2026-12-12-record--v23-일정-조회와-마이그레이션-검증)
 
@@ -367,3 +384,19 @@ DB 적용은 [Flyway 등록·확인 절차](../../db/migrations/README.md)와 [�
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
 
 2026-12-06 확인: 백엔드 최적화 1단계로 이 주제의 서버 코드에서 Jackson 3 지원 중단 `asText()`를 같은 동작의 `asString()`으로 바꾸고 컴파일 경고 · 안 쓰는 import · 주석의 변경 이력을 정리했습니다. API · SQL 결과 · 동작은 그대로입니다(백엔드 테스트 468 통과). [변경 기록](../log.md)
+
+#### 2026-12-13 Jira와 출시 준비 재점검
+
+[Jira KAN 전체 이슈](https://teamzip1234.atlassian.net/issues?jql=project%20%3D%20KAN) 371건을 조회했습니다. 완료 329건, 진행 중 3건, 해야 할 일 39건입니다. 에픽 6건과 샘플 3건을 제외한 실무 항목은 완료 326건, 미완료 36건입니다. [요구사항·설계 에픽](https://teamzip1234.atlassian.net/browse/KAN-167)의 하위 35건과 [통합·테스트 에픽](https://teamzip1234.atlassian.net/browse/KAN-171)의 하위 28건을 읽었습니다. [최신 출시 에픽](https://teamzip1234.atlassian.net/browse/KAN-508)의 하위 26건에는 모두 담당자와 완료 기준이 있습니다. 상태는 모두 해야 할 일이고 우선순위는 모두 Medium입니다. 제안 마일스톤은 팀 확정 전입니다.
+
+- 기능은 사용자 흐름, 화면 API, OpenAPI, 서버와 테스트를 연결할 수 있습니다. 설명이 `문구 수정`뿐인 두 이슈는 대상 화면, 기존 문구, 기대 문구와 검수 기준이 필요합니다. 출시 기능에는 Jira 이슈에서 계약, 테스트, 배포 SHA로 이동할 수 있는 링크를 남깁니다. [화면 API](../../frontend/API.md) · [OpenAPI](../../backend/openapi.yaml) · [KAN-403](https://teamzip1234.atlassian.net/browse/KAN-403) · [KAN-411](https://teamzip1234.atlassian.net/browse/KAN-411)
+- 2026-12-13 두 문구 이슈를 다시 확인했습니다. KAN-403(백엔드)·KAN-411(프론트)은 둘 다 `해야 할 일`, 담당 두두리안, 기한 2026-11-19이고 댓글·연결 항목이 없습니다. 두 이슈 번호를 적은 커밋은 확인되지 않았습니다. 기한일의 `ddec83d`는 [AdminConsole.tsx](../../frontend/src/features/admin/components/AdminConsole.tsx)와 [AccountFields.tsx](../../frontend/src/features/auth/components/AccountFields.tsx)의 안내 문구를 서버·가짜 API 모드별로 나눴고, 백엔드 쪽 변경(`build.gradle` 테스트 인코딩)은 문구가 아닙니다. 이 커밋이 두 이슈의 작업인지는 추정이며 완료 여부는 판정하지 않았습니다.
+- 로컬 `backend` `a79aaa4`와 작업 트리, 로컬 `origin/dev` `f7918f8`을 대조했습니다. `dev` 참조에 V22·V23이 있고, `react-router-dom` 7.18.7은 로컬 커밋에서 확인했습니다. `zip_test`의 V23 결과는 확인된 대상에 한정되므로 동일한 완료 기준의 KAN-516·526에는 각 담당자의 확인 대상 DB를 명시합니다. [내 생일 표시 V23](database.md#내-생일-표시-v23) · [KAN-516](https://teamzip1234.atlassian.net/browse/KAN-516) · [KAN-526](https://teamzip1234.atlassian.net/browse/KAN-526) · [KAN-531](https://teamzip1234.atlassian.net/browse/KAN-531)
+- KAN-524의 V24는 게시글 조회 중복 방지와 처리방침 반영을 묶었고, 작업 트리의 미추적 마이그레이션(당시 V24, 2026-12-13에 V25로 변경)은 `calendar_list_versions`를 추가합니다. 첫 백엔드 검사 43건 중 일정 테스트 2건이 실패했습니다. 테스트 코드가 바뀐 뒤 일정 통합 검사 19건을 다시 실행했고 생일 설정 저장을 포함한 목록 재검증 1건이 실패했습니다. 두 Gradle 실행에서 종료 시 `EOFException`도 기록됐습니다. 같은 날 다시 확인한 결과, 별도 빌드 디렉터리에서 일정·프로필·조회 상한·커뮤니티·공지·장소 리뷰·메모 H2 테스트 105건이 모두 통과해 생일 설정 재검증 실패는 재현되지 않았습니다. `EOFException`은 테스트 실패가 아니라 공유 `backend/build`에서 Gradle이 HTML 테스트 보고서를 만들며 결과 파일을 읽다 난 오류(Kryo `Buffer underflow`)였습니다. 다른 Gradle 실행과 같은 빌드 디렉터리를 쓰면 다시 날 수 있습니다. 출시 후보를 고를 때 V24의 범위·번호를 확정하고 기능별로 분리합니다. 일정 변경은 조건부 조회 계약과 격리 MySQL에서의 기존 데이터 회귀를 확인합니다. 프론트 린트·빌드와 커뮤니티 응답·일정 동기화 테스트 14건은 통과했습니다. [KAN-524](https://teamzip1234.atlassian.net/browse/KAN-524) · [V25 SQL](../../db/flyway/V25__calendar_list_versions.sql) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L245)
+- 2026-12-13 대조에서 [KAN-532](https://teamzip1234.atlassian.net/browse/KAN-532)가 요청한 남은 날 표시는 내 정보 동네 인증 칸에 `인증 유효기간 N일 남음` 형태로 이미 있습니다([SettingsPage](../../frontend/src/pages/my/SettingsPage.tsx#L177)). `D-3` 표기가 필요한지와 화면 테스트 여부는 담당자 확인 대상입니다. [KAN-531](https://teamzip1234.atlassian.net/browse/KAN-531)의 `a79aaa4`는 원격에 푸시하지 않은 상태입니다.
+- KAN-521의 백업 스크립트는 덤프와 업로드를 순차 작성합니다. POSIX 셸의 `set -e`에서 파이프 앞 명령이 실패해도 뒤 명령이 성공하면 계속 진행됨을 합성 명령으로 재현했습니다. 덤프 실패 시 체크섬 생성과 백업 확정을 중단하고, 쓰기 중지 등으로 DB·업로드의 기준 시점을 맞춘 뒤 복원합니다. [백업 스크립트](../../deploy/backup.sh#L4) · [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521)
+- 2026-12-13 미완료 실무 36건을 저장소와 다시 대조했습니다(Jira는 바꾸지 않음). 끝난 근거가 있거나 일부만 남은 것: [KAN-210](https://teamzip1234.atlassian.net/browse/KAN-210)은 [변경 기록](../../CHANGELOG.md) 2026-11-29에 초기화 완료로 적혀 있고, [KAN-501](https://teamzip1234.atlassian.net/browse/KAN-501)의 인덱스 5개는 [V9](../../db/flyway/V9__operational_indexes.sql)에 있으며, [KAN-531](https://teamzip1234.atlassian.net/browse/KAN-531)은 `a79aaa4`에 `package.json`·lock만 있어 푸시와 CHANGELOG 한 줄이 남았습니다. 저장소에서 미구현을 확인한 것: KAN-524의 조회 중복 방지(`view_count`를 바로 +1), KAN-525의 삭제 시한·관리자 알림([삭제 작업](../../backend/src/main/java/com/zip/backend/files/WithdrawalFileDeletion.java)은 재시도와 로그만), KAN-528의 처리방침 1번 항목 보완과 KAN-529의 5번 클라우드 업체·리전([content.ts](../../frontend/src/features/legal/content.ts)), KAN-502의 푸시 코드(보류). KAN-503의 범용 `GET/PUT /api/me/settings`는 프론트에서 호출하지 않아 유지 여부 결정이 남았습니다. 나머지는 팀 결정, 배포 환경, 팀원 DB나 직접 점검 결과가 필요해 저장소만으로 판정하지 않았습니다.
+- 2026-12-13 11시 16분(KST) 무렵 배포 주소 `https://project-zip-onstage.duckdns.org`를 읽기 전용으로 확인했습니다. 시작 화면이 열리고 HTTP는 HTTPS로 301 이동하며 `nginx/1.27.5`와 보안 헤더 4개가 있습니다([Nginx 설정](../../deploy/nginx/zip.conf.template)). 화면 파일은 실제 API 모드 빌드이고 `dev` `f7918f8` 수준의 문구를 담고 있으며, 같은 날 11시 9분에 병합된 PR #216(`c81cd58`)의 일정 색 안내 문구는 없습니다. 확인한 `/api` 경로(`/api/terms`, `/api/regions` 등)는 모두 **502**여서 로그인·데이터 기능은 확인하지 못했습니다. 원인과 서버의 배포 커밋은 미확인입니다. 또 `dev`에 `V24__event_category_color.sql`이 생겨, 작업 트리의 미추적 `V24__calendar_list_versions.sql`은 번호를 바꿔야 합니다.
+- V22는 삭제 실패를 대기열에서 재시도합니다. 파일별 최대 대기 시한, 가장 오래 남은 항목의 경보, 복원 후 이미 탈퇴한 사용자의 파일 처리 기준은 운영 요건으로 확정할 작업입니다. KAN-171의 완료 기록에는 로컬·CI 근거가 있고, 실제 GCP의 공개 HTTPS·외부 연동과 별도 복원·알림 결과는 이번에 조회한 자료에서 확인되지 않았습니다. [KAN-525](https://teamzip1234.atlassian.net/browse/KAN-525) · [KAN-171 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10025)
+
+권장 순서는 배포 범위와 GCP 권한·결제·도메인 확정, 배포 후보의 마이그레이션과 백업 점검, 공개 HTTPS 배포, 인증·두 계정 데이터 격리·V22·실기기 테스트, 별도 복원과 경보, 출시 승인입니다. 처리방침·삭제 시한과 성능 목표 확정은 서버 준비와 병행합니다. RPO 24시간·RTO 4시간은 복원 이슈의 검증 목표이며, 피크 부하와 응답 시간·오류율은 팀 합의와 실측이 필요합니다. [출시 작업 순서와 제안 일정](https://teamzip1234.atlassian.net/browse/KAN-508)
