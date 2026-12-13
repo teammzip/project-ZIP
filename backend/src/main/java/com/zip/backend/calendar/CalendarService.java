@@ -38,6 +38,7 @@ public class CalendarService {
     static final int RANGE_MAX_DAYS = 400;
     private static final Set<String> SOURCES = Set.of("USER", "RENT");
     private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
+    private static final Pattern COLOR = Pattern.compile("#[0-9a-f]{6}");
 
     private final CalendarRepository repository;
     private final AuthRepository auth;
@@ -57,7 +58,8 @@ public class CalendarService {
         this.readOnly.setReadOnly(true);
     }
 
-    public record NameInput(String name) {}
+    /** 카테고리 만들기 · 바꾸기. color: "#rrggbb", 빈 문자열은 자동 색으로 되돌림, 생략(null)은 그대로 */
+    public record NameInput(String name, String color) {}
     public record PresetInput(String title, String category) {}
     public record EventChanged(long userId) {}
 
@@ -186,7 +188,7 @@ public class CalendarService {
         }
         return repository.categories(userId).stream()
             .map(category -> new CalendarCategoryResponse(Long.toString(category.id()), category.name(), category.ico(),
-                category.system(), List.copyOf(itemsByCategory.getOrDefault(category.id(), List.of()))))
+                category.color(), category.system(), List.copyOf(itemsByCategory.getOrDefault(category.id(), List.of()))))
             .toList();
     }
 
@@ -194,21 +196,36 @@ public class CalendarService {
     public CalendarCategoryResponse createCategory(long userId, NameInput input) {
         repository.ensureDefaults(userId);
         var name = categoryName(input);
+        var color = input.color() == null ? null : categoryColor(input.color());
         long id = repository.insertCategory(userId, name, CalendarDefaults.CUSTOM_ICO, null, repository.nextCategoryOrder(userId));
         if (id == 0) throw new ApiException(409, "같은 이름의 카테고리가 이미 있어요.");
-        return new CalendarCategoryResponse(Long.toString(id), name, CalendarDefaults.CUSTOM_ICO, false, List.of());
+        if (color != null) repository.setCategoryColor(userId, id, color);
+        return new CalendarCategoryResponse(Long.toString(id), name, CalendarDefaults.CUSTOM_ICO, color, false, List.of());
     }
 
+    /** 이름 · 색 바꾸기 (보낸 것만). 미분류는 이름은 못 바꾸고 색만 바꿀 수 있음 */
     @Transactional
     public void renameCategory(long userId, String categoryId, NameInput input) {
         var category = repository.category(userId, Ids.parse(categoryId, "카테고리")).orElseThrow(() -> Ids.notFound("카테고리"));
-        if (category.system()) throw new ApiException(400, "미분류는 이름을 바꿀 수 없어요.");
-        var name = categoryName(input);
-        try {
-            repository.renameCategory(userId, category.id(), name);
-        } catch (DuplicateKeyException exists) {
-            throw new ApiException(409, "같은 이름의 카테고리가 이미 있어요.");
+        boolean recolor = input != null && input.color() != null;
+        if (!recolor || input.name() != null) {
+            if (category.system()) throw new ApiException(400, "미분류는 이름을 바꿀 수 없어요.");
+            var name = categoryName(input);
+            try {
+                repository.renameCategory(userId, category.id(), name);
+            } catch (DuplicateKeyException exists) {
+                throw new ApiException(409, "같은 이름의 카테고리가 이미 있어요.");
+            }
         }
+        if (recolor) repository.setCategoryColor(userId, category.id(), categoryColor(input.color()));
+    }
+
+    /** "#rrggbb" (대문자는 소문자로), 빈 문자열은 null = 자동 색 */
+    private static String categoryColor(String raw) {
+        var color = raw.strip().toLowerCase(java.util.Locale.ROOT);
+        if (color.isEmpty()) return null;
+        if (!COLOR.matcher(color).matches()) throw new ApiException(400, "색은 #RRGGBB 형식으로 보내 주세요.");
+        return color;
     }
 
     @Transactional

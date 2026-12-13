@@ -24,7 +24,7 @@ const DEFAULTS = ['집 관리', '청소·빨래', '돈·계약', '건강·생활
 function setup({ events = [], local = {}, synced = true, conditional = false } = {}) {
   // ---- 가짜 서버 ----
   const server = { cats: [], presets: [], events: new Map(), next: 500, calls: [], eventResponses: [], conditional }
-  const addCat = (name, system = false) => server.cats.push({ id: String(server.next++), name, ico: system ? '📌' : '🏷️', system, items: [] })
+  const addCat = (name, system = false) => server.cats.push({ id: String(server.next++), name, ico: system ? '📌' : '🏷️', color: null, system, items: [] })
   DEFAULTS.forEach((n) => addCat(n))
   addCat('미분류', true)
   for (const e of events) server.events.set(e.id, { done: false, category: null, anniv: false, yearly: false, time: '', ...e })
@@ -44,8 +44,11 @@ function setup({ events = [], local = {}, synced = true, conditional = false } =
       const cat = server.cats.find((c) => c.id === id)
       if (!cat) throw http(404)
       if (method === 'PATCH') {
-        for (const e of server.events.values()) if (e.category === cat.name) e.category = body.name
-        cat.name = body.name
+        if (body.color !== undefined) cat.color = body.color || null // 빈 문자열 = 자동 색
+        if (body.name !== undefined) {
+          for (const e of server.events.values()) if (e.category === cat.name) e.category = body.name
+          cat.name = body.name
+        }
         return null
       }
       if (method === 'DELETE') {
@@ -263,6 +266,31 @@ test('카테고리 이름 바꾸기 · 지우기는 카테고리 요청 하나�
   assert.equal(t.store.getState().events[0].category, '미분류')
   assert.equal(t.calls('PATCH', '/events').length, 0)
   assert.ok(!t.server.cats.some((c) => c.name === '연락'))
+})
+
+test('카테고리 색을 고르면 서버에 저장되고 다시 받아도 유지되며 자동으로 되돌릴 수 있다', async () => {
+  const t = setup()
+  t.start()
+  await t.settle()
+  t.store.getState().setCategoryColor('집 관리', '#3bb273')
+  t.store.getState().setCategoryColor('미분류', '#8a93a6')
+  await t.settle()
+  await t.runTimers()
+  assert.deepEqual(plain(t.calls('PATCH', '/event-categories').map(([, , body]) => body)), [{ color: '#3bb273' }, { color: '#8a93a6' }], '이름 없이 색만 보냄')
+  assert.equal(t.server.cats.find((c) => c.name === '집 관리').color, '#3bb273')
+  // 다시 받아도 고른 색이 남음
+  t.focus()
+  await t.settle()
+  await t.runTimers()
+  assert.equal(t.store.getState().categories.find((c) => c.name === '집 관리').color, '#3bb273')
+  assert.equal(t.store.getState().categories.find((c) => c.name === '청소·빨래').color, undefined)
+  // 자동으로 되돌리면 빈 문자열을 보내고 서버 값도 비움
+  t.store.getState().setCategoryColor('집 관리', null)
+  await t.settle()
+  await t.runTimers()
+  assert.deepEqual(plain(t.calls('PATCH', '/event-categories').at(-1)[2]), { color: '' })
+  assert.equal(t.server.cats.find((c) => c.name === '집 관리').color, null)
+  assert.equal(t.store.getState().categories.find((c) => c.name === '집 관리').color, undefined)
 })
 
 test('직접 만든 항목 버튼을 만들고 고치고 지우면 서버도 같이 바뀐다', async () => {

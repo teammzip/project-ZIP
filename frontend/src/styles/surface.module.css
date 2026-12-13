@@ -76,6 +76,7 @@
   --sum-pad: 4px 18px;
   --sum-bg: transparent;
   --sum-divider: 1px solid var(--b-line);
+  --sum-radius: 0;
   --sum-label-space: 6px;
   --sum-label-size: 12px;
   --sum-label-weight: 700;
@@ -85,6 +86,9 @@
   --sum-num-spacing: -0.03em;
   --sum-num-color: var(--b-ink);
   --sum-first-pad: 0;
+  --sum-m-gap: 0;
+  --sum-m-pad: 12px 0;
+  --sum-m-num-size: 20px;
 
   /* 작은 탭은 한 줄로 (좁으면 옆으로 밀어서 봄) */
   --seg-wrap: nowrap;

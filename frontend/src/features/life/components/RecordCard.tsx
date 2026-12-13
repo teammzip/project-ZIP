@@ -7,7 +7,7 @@ import { birthToSolar, calendarLabel, type CalendarDate, type CalendarType, type
 import { useAuthStore } from '@/features/auth'
 import { cx } from '@/lib/cx'
 import common from '@/styles/common.module.css'
-import { UNCATEGORIZED, catColor } from '../data/presets'
+import { CATEGORY_PALETTE, UNCATEGORIZED, catColor } from '../data/presets'
 import { useLifeStore } from '../store'
 import type { CustomPreset } from '../types'
 import cal from './calendar.module.css'
@@ -170,6 +170,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
           </ol>
 
           {/* 카테고리 탭 + ⚙ 편집 */}
+          <div className={cal.catsRow}>
           <div className={cal.cats} role="tablist" aria-label="카테고리">
             {groups.map((c) => (
               <button
@@ -178,7 +179,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
                 role="tab"
                 aria-selected={current?.name === c.name}
                 className={cx(cal.catTab, current?.name === c.name && cal.on)}
-                style={{ '--c': catColor(c.name, names) } as CSSProperties}
+                style={{ '--c': catColor(c.name, categories) } as CSSProperties}
                 onClick={() => setCatName(c.name)}
               >
                 <span className={cal.catIco}>{c.ico}</span>
@@ -186,9 +187,11 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
                 {hasPick(c.name) && <i className={cal.catDot} aria-label="골라 둔 항목 있음" />}
               </button>
             ))}
-            <button type="button" className={cx(cal.catTab, cal.catEdit, managing && cal.on)} aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
-              편집
-            </button>
+          </div>
+          {/* 편집은 카테고리가 아니라서 가로 스크롤 밖 오른쪽에 고정 */}
+          <button type="button" className={cx(cal.catTab, cal.catEdit, managing && cal.on)} aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
+            편집
+          </button>
           </div>
 
           {managing && (
@@ -203,7 +206,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
 
           {/* 고른 카테고리의 항목 타일 (기본 항목 + 직접 만든 항목) */}
           {current && (
-            <div className={cal.items} style={{ '--c': catColor(current.name, names) } as CSSProperties}>
+            <div className={cal.items} style={{ '--c': catColor(current.name, categories) } as CSSProperties}>
               {current.items.map((name) => (
                 <ItemTile key={name} title={name} on={isOn(name, current.name)} onClick={() => onChoose(isOn(name, current.name) ? null : { title: name, category: current.name })} />
               ))}
@@ -244,7 +247,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
 
           {/* 선택 카드 */}
           {picked && (
-            <div className={cal.pickCard} style={{ '--c': catColor(picked.category, names) } as CSSProperties}>
+            <div className={cal.pickCard} style={{ '--c': catColor(picked.category, categories) } as CSSProperties}>
               <div className={cal.pickTop}>
                 <span>선택한 항목</span>
                 <button type="button" className={cal.pickX} onClick={() => onChoose(null)} aria-label="선택 해제">
@@ -386,14 +389,19 @@ export function CategorySelect({ value, onChange, label }: { value: string; onCh
 
 /** ⚙ 편집: 카테고리 추가 · 이름 변경 · 삭제 (삭제한 카테고리의 항목과 일정은 미분류로, 미분류는 바꿀 수 없음) */
 function CategoryManager({ onRenamed, onClose }: { onRenamed: (from: string, to: string) => void; onClose: () => void }) {
-  const { categories, addCategory, renameCategory, deleteCategory } = useLifeStore(
-    useShallow((s) => ({ categories: s.categories, addCategory: s.addCategory, renameCategory: s.renameCategory, deleteCategory: s.deleteCategory })),
+  const { categories, addCategory, renameCategory, deleteCategory, setCategoryColor } = useLifeStore(
+    useShallow((s) => ({ categories: s.categories, addCategory: s.addCategory, renameCategory: s.renameCategory, deleteCategory: s.deleteCategory, setCategoryColor: s.setCategoryColor })),
   )
   const [target, setTarget] = useState(categories[0]?.name ?? UNCATEGORIZED)
   const [name, setName] = useState('')
   const [msg, setMsg] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
   const current = categories.some((c) => c.name === target) ? target : (categories[0]?.name ?? UNCATEGORIZED)
+  const currentColor = categories.find((c) => c.name === current)?.color
+  const paint = (color: string | null) => {
+    setCategoryColor(current, color)
+    setMsg(color ? `"${current}" 색을 ${CATEGORY_PALETTE.find((p) => p.color === color)?.label ?? color}(으)로 바꿨어요.` : `"${current}" 색을 자동으로 되돌렸어요.`)
+  }
 
   const run = (err: string | null, ok: string, next?: string) => {
     if (err) return setMsg(err)
@@ -420,6 +428,33 @@ function CategoryManager({ onRenamed, onClose }: { onRenamed: (from: string, to:
           label="편집할 카테고리"
         />
         <input className={common.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="새 이름" aria-label="새 이름" />
+      </div>
+      {/* 색: 누르면 바로 저장. 자동은 카테고리 순서대로 정해지는 색 */}
+      <div className={cal.swatches} role="radiogroup" aria-label={`${current} 색`}>
+        <span className={cal.swatchLabel}>색</span>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!currentColor}
+          className={cx(cal.swatchAuto, !currentColor && cal.swatchOn)}
+          style={{ '--c': catColor(current, categories.map((c) => (c.name === current ? { name: c.name } : c))) } as CSSProperties}
+          onClick={() => paint(null)}
+        >
+          자동
+        </button>
+        {CATEGORY_PALETTE.map((p) => (
+          <button
+            key={p.color}
+            type="button"
+            role="radio"
+            aria-checked={currentColor === p.color}
+            aria-label={p.label}
+            title={p.label}
+            className={cx(cal.swatch, currentColor === p.color && cal.swatchOn)}
+            style={{ '--c': p.color } as CSSProperties}
+            onClick={() => paint(p.color)}
+          />
+        ))}
       </div>
       <div className={cal.pickRow}>
         <Button variant="line" onClick={() => run(addCategory(name), `"${name.trim()}" 카테고리를 추가했어요.`, name.trim())}>

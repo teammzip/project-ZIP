@@ -525,22 +525,27 @@ paths:
         '200': { description: 카테고리, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/EventCategory' } } } } }
     post:
       tags: [일정 · 쓰레기 배출]
-      summary: 카테고리 추가
+      summary: 카테고리 추가 (색은 선택)
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/NameInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/EventCategoryCreate' } } }
       responses:
         '201': { description: 추가된 카테고리, content: { application/json: { schema: { $ref: '#/components/schemas/EventCategory' } } } }
+        '400': { description: '이름이 비었거나 20자 초과, 색 형식 오류' }
+        '409': { description: 같은 이름이 이미 있음 }
   /api/event-categories/{id}:
     patch:
       tags: [일정 · 쓰레기 배출]
-      summary: 카테고리 이름 변경 (그 카테고리의 일정 · 항목도 같이)
+      summary: 카테고리 이름 · 색 변경 (보낸 것만 바꿈, 이름을 바꾸면 그 카테고리의 일정 · 항목도 같이)
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/NameInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/EventCategoryUpdate' } } }
       responses:
         '204': { description: 변경 완료 }
+        '400': { description: '바꿀 값이 없음, 미분류 이름 변경, 이름 · 색 형식 오류' }
+        '404': { description: 내 카테고리가 아님 }
+        '409': { description: 같은 이름이 이미 있음 }
     delete:
       tags: [일정 · 쓰레기 배출]
       summary: 카테고리 삭제 (그 카테고리의 일정 · 항목은 미분류로)
@@ -2550,11 +2555,6 @@ components:
       required: [ids]
       properties:
         ids: { type: array, items: { type: string }, example: ['1', '2'] }
-    NameInput:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, maxLength: 24 }
     BodyInput:
       type: object
       required: [body]
@@ -3038,13 +3038,26 @@ components:
         calendarFallback: { type: string, enum: [lastDay, solar, null], nullable: true, description: '없는 음력 날짜를 월 말일 또는 처음 등록한 양력 월일로 대체합니다. 신규 기본값은 lastDay입니다.' }
     EventCategory:
       type: object
-      required: [id, name, ico, system, items]
+      required: [id, name, ico, color, system, items]
       properties:
         id: { type: string }
         name: { type: string, example: 집 관리 }
         ico: { type: string, example: '🏠' }
+        color: { type: string, nullable: true, pattern: '^#[0-9a-f]{6}$', example: '#ff8a4c', description: 사용자가 고른 색. null 이면 화면이 카테고리 순서대로 정함 }
         system: { type: boolean, description: 이름 변경과 삭제가 제한되는 시스템 분류이면 true }
         items: { type: array, items: { type: string }, example: ['에어컨 필터 청소'] }
+    EventCategoryCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 20 }
+        color: { type: string, pattern: '^#[0-9a-fA-F]{6}$', description: 선택. 소문자로 저장 }
+    EventCategoryUpdate:
+      type: object
+      description: name · color 중 하나 이상. 미분류는 color 만 바꿀 수 있음
+      properties:
+        name: { type: string, maxLength: 20 }
+        color: { type: string, pattern: '^(#[0-9a-fA-F]{6})?$', description: 빈 문자열이면 자동 색(null)으로 되돌림 }
     EventPreset:
       type: object
       required: [id, title, category]

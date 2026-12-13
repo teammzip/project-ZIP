@@ -342,7 +342,7 @@ class MySqlIntegrationTests {
         var created = call(token, post("/api/event-categories"), "{\"name\":\"  반려동물  \"}").andExpect(status().isCreated());
         String categoryId = id(created);
         created.andExpect(content().json("""
-            {"id":"%s","name":"반려동물","ico":"🏷️","system":false,"items":[]}
+            {"id":"%s","name":"반려동물","ico":"🏷️","color":null,"system":false,"items":[]}
             """.formatted(categoryId), JsonCompareMode.STRICT));
         String presetId = id(call(token, post("/api/event-presets"), "{\"title\":\"산책\",\"category\":\"반려동물\"}")
             .andExpect(status().isCreated()));

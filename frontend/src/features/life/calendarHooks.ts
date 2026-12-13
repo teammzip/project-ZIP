@@ -5,6 +5,7 @@ export type CategoryOp =
   | { type: 'addCategory'; name: string }
   | { type: 'renameCategory'; from: string; to: string }
   | { type: 'deleteCategory'; name: string }
+  | { type: 'categoryColor'; name: string; color: string | null }
   | { type: 'addPreset'; id: string; title: string; category: string }
   | { type: 'updatePreset'; id: string; title: string; category: string }
   | { type: 'removePreset'; id: string }
