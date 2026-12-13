@@ -31,6 +31,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-14
+- moon — 지도 설정의 분류·검색어를 SQL 한 번으로 읽습니다(저장값이 있으면 4회→1회). API 계약 변화 없음. [지도 설정](wiki/topics/map-place-ids.md#지도-응답-dto)
+
 ### 2026-12-13
 - moon — 가계부 고지서 판독에서 납부 기한·발행처·청구 연월이 객체나 배열로 오면 `500`이 나던 문제를 고쳐, 그 칸만 비운 미리보기를 돌려줍니다. [고지서 등록](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
 - moon — 수기 신고서 OCR을 OCR.space에서 Azure Document Intelligence로 바꿨습니다. 설정은 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`·`_KEY`이고 처리방침은 `V28__azure_ocr_privacy.sql`로 갱신합니다(검증: H2 574건·1건 건너뜀, MySQL 통합 48건, 합성 이미지 실제 판독). → [Azure 전환](wiki/topics/service-integrations.md#수기-신고서-azure-전환)

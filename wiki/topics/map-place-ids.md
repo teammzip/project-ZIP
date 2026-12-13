@@ -85,6 +85,7 @@ H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 문자열 키, 작�
 확인 방법은 세 가지입니다.
 - 바꾸기 전 `Map` 응답에서 칸 이름과 값 종류(글자·정수·소수·참거짓·`null`)를 뽑아 고정한 테스트가 바꾼 뒤에도 그대로 통과했습니다.
 - 임시 MySQL 8.0에서 바꾸기 전(`dev` `731e329`) 서버와 바꾼 뒤 서버의 응답 24개를 칸 순서를 무시하고 비교해 모두 같았습니다. 지도 설정 조회·저장은 MySQL 전용 문법(`JSON_TABLE`, `INSERT … AS n`)을 써서 H2 테스트가 없고, 이 비교로 확인했습니다.
+- 2026-12-14부터 지도 설정 조회는 `user_settings`의 분류·검색어 두 열을 한 번에 읽어 Java에서 배열로 바꿉니다. 줄이 없거나 `NULL`이면 저장 안 함(분류는 기본 4개, 검색어는 빈 목록), 빈 배열은 비운 상태 그대로입니다. 조회는 `JSON_TABLE`을 쓰지 않아 [H2 테스트](../../backend/src/test/java/com/zip/backend/map/MapSettingsReadTests.java)가 생겼고, 저장은 MySQL 전용 문법(`INSERT … AS n`)을 그대로 씁니다. [지도 저장소](../../backend/src/main/java/com/zip/backend/map/MapRepository.java)
 - 칸 순서는 이제 `record`에 적은 순서로 고정됩니다. 예전의 `Map.of`는 순서가 정해져 있지 않았습니다.
 
 [장소 응답](../../backend/src/main/java/com/zip/backend/map/PlaceResponse.java) · [리뷰 응답](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [응답 모양 테스트](../../backend/src/test/java/com/zip/backend/map/MapResponseContractTests.java)

@@ -4,17 +4,23 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
 
 @Repository
 public class MapRepository {
     private final JdbcTemplate jdbc;
+    private final JsonMapper json;
 
-    public MapRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public MapRepository(JdbcTemplate jdbc, JsonMapper json) {
+        this.jdbc = jdbc;
+        this.json = json;
+    }
 
     /** 같은 회원의 요청을 한 줄로 (트랜잭션 맨 처음에) */
     public void lockUser(long userId) {
@@ -177,17 +183,18 @@ public class MapRepository {
         }
     }
 
-    /** user_settings.map_categories · map_keywords 를 순서대로 (줄이 없거나 NULL 이면 비어 있음) */
-    public Optional<List<String>> mapList(long userId, String column) {
-        if (!column.equals("map_categories") && !column.equals("map_keywords")) throw new IllegalArgumentException(column);
-        var isNull = jdbc.queryForList("SELECT " + column + " IS NULL FROM user_settings WHERE user_id = ?",
-            Boolean.class, userId);
-        if (isNull.isEmpty() || isNull.get(0)) return Optional.empty();
-        return Optional.of(jdbc.queryForList("""
-            SELECT jt.v FROM user_settings s,
-            JSON_TABLE(s.%s, '$[*]' COLUMNS (i FOR ORDINALITY, v VARCHAR(50) PATH '$')) jt
-            WHERE s.user_id = ? ORDER BY jt.i
-            """.formatted(column), String.class, userId));
+    /** 저장한 지도 설정. 줄이 없거나 칸이 NULL 이면 null(저장 안 함), 비운 목록은 빈 배열 */
+    public record StoredMapSettings(List<String> categories, List<String> keywords) {}
+
+    /** user_settings.map_categories · map_keywords 를 한 번에 읽음 (배열 순서 그대로) */
+    public StoredMapSettings storedMapSettings(long userId) {
+        return jdbc.query("SELECT map_categories, map_keywords FROM user_settings WHERE user_id = ?",
+            (rs, row) -> new StoredMapSettings(strings(rs.getString("map_categories")), strings(rs.getString("map_keywords"))), userId)
+            .stream().findFirst().orElse(new StoredMapSettings(null, null));
+    }
+
+    private List<String> strings(String array) {
+        return array == null ? null : Arrays.asList(json.readValue(array, String[].class));
     }
 
     public void saveMapSettings(long userId, List<String> categories, List<String> keywords) {

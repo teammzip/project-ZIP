@@ -136,6 +136,20 @@ class MySqlIntegrationTests {
     @MockitoSpyBean Clock clock;
 
     @Test
+    void mapSettingsKeepUnsavedEmptyAndOrderedListsFromJsonColumns() {
+        jdbc.update("INSERT INTO users(id,login_id,nickname) VALUES (530,'mapsettings530','지도설정')");
+        var defaults = map.mapSettings(530);
+        assertThat(defaults.categories()).hasSize(4);
+        assertThat(defaults.keywords()).isEmpty();
+        jdbc.update("INSERT INTO user_settings(user_id,map_categories,map_keywords) VALUES (530,JSON_ARRAY(),NULL)");
+        assertThat(map.mapSettings(530).categories()).isEmpty();
+        jdbc.update("UPDATE user_settings SET map_categories=NULL, map_keywords=? WHERE user_id=530",
+            "[\"두 번째\",\"따옴표 \\\"와\\\\\",\"가\"]");
+        assertThat(map.mapSettings(530).categories()).isEqualTo(defaults.categories());
+        assertThat(map.mapSettings(530).keywords()).containsExactly("두 번째", "따옴표 \"와\\", "가");
+    }
+
+    @Test
     void birthdayKindMigrationPreservesV19Anniversaries() throws SQLException {
         String schema = "zip_birthday_v19";
         var previous = createDatabase(schema);
