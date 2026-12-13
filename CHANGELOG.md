@@ -33,15 +33,17 @@
 
 ### 2026-12-14
 - moon — 게시글 조회순·인기순(이달의 인기글 포함)은 글 ID를 먼저 골라 상세를 읽습니다. 응답과 API 계약 변화 없음. DB `V29`를 함께 적용합니다. [측정과 검증](wiki/topics/database.md#게시글-조회순인기순-인덱스-v29)
+- moon — 수입 문서 확정의 저장 값(분류·금액·수령일)을 내부 타입 하나로 넘깁니다. 동작·API 변화 없음. [수입 문서](wiki/topics/application.md#후속-dto-후보)
 - moon — 지도 설정의 분류·검색어를 SQL 한 번으로 읽습니다(저장값이 있으면 4회→1회). API 계약 변화 없음. [지도 설정](wiki/topics/map-place-ids.md#지도-응답-dto)
 
 ### 2026-12-13
 - moon — 가계부 고지서 판독에서 납부 기한·발행처·청구 연월이 객체나 배열로 오면 `500`이 나던 문제를 고쳐, 그 칸만 비운 미리보기를 돌려줍니다. [고지서 등록](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
+- moon — 수기 신고서 Azure 판독 결과를 하나로 이어진 `content` 대신 인쇄된 줄(`pages[].lines`) 단위로 읽어 줄바꿈을 유지합니다. 요금 항목이 금액과 같은 줄로 묶입니다. [Azure 전환](wiki/topics/service-integrations.md#수기-신고서-azure-전환)
 - moon — 수기 신고서 OCR을 OCR.space에서 Azure Document Intelligence로 바꿨습니다. 설정은 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`·`_KEY`이고 처리방침은 `V28__azure_ocr_privacy.sql`로 갱신합니다(검증: H2 574건·1건 건너뜀, MySQL 통합 48건, 합성 이미지 실제 판독). → [Azure 전환](wiki/topics/service-integrations.md#수기-신고서-azure-전환)
 - moon — Windows에서 받아도 셸 스크립트가 LF로 유지되게 `.gitattributes`에 `*.sh`를 지정했습니다. [복원 리허설](wiki/topics/staging-rehearsal.md)
 - moon — 첫 주거 설문의 월급 답변을 초안·자동 등록·실수령액 기록 타입으로 나누고, 각 방식에서 계약 저장 실패 시 롤백을 검증했습니다. [설문 월급 DTO](wiki/topics/fixed-expenses.md#월급-설정-저장-요청-dto)
 - moon — 게시글 조회 수를 회원·글마다 한국 시간 하루 한 번만 세고 내 글은 제외합니다. `POST /api/posts/{id}/views`가 `{ counted }`를 돌려주고, 30일 지난 조회 기록은 정리합니다. [조회 수 규칙](wiki/topics/community-operations.md)
-- Claude — `deploy/backup.sh`가 DB 덤프에 실패해도 성공으로 끝나던 문제 수정: 덤프 완료를 확인한 뒤 압축하고, 실패·중단 때는 덜 만들어진 백업 파일을 지움
+- moon — `deploy/backup.sh`가 DB 덤프에 실패해도 성공으로 끝나던 문제 수정: 덤프 완료를 확인한 뒤 압축하고, 실패·중단 때는 덜 만들어진 백업 파일을 지움
 - moon — 내 집 정보 저장이 저장 전 계약 행을 한 번에 읽고(SQL 3회→1회), 저장 장소 여부는 목록 대신 회원·장소 ID 한 건으로 확인합니다. API 계약 변화 없음(검증: H2 567건·외부 2건 건너뜀, MySQL 통합 47건) → [집 정보](wiki/topics/home-info.md)
 - moon — 장소 리뷰 신고 관리자 목록의 500건 상한을 없애고 리뷰 묶음 20개씩 받습니다(응답이 `{ items, hasNext }`로 바뀜, 건수는 `/counts`, 백엔드·프론트 함께 배포). [커뮤니티 운영](wiki/topics/community-operations.md#장소-리뷰-신고-목록의-묶음-페이지)
 - moon — 지도 저장 정보를 `GET /api/me/saved-places` 한 번으로 받습니다(요청 3회 → 1회, 백엔드 먼저 배포). [지도 저장 리스트](wiki/topics/map-place-ids.md#장소-검색과-저장-리스트)
@@ -311,6 +313,8 @@
 - moon — `V29__post_sort_indexes.sql`과 `schema.sql`에 게시글 조회순·인기순 인덱스 2개를 추가했습니다(데이터 변경 없음, 팀 DB·배포 DB 미적용). [V29 적용](db/migrations/README.md#게시글-정렬-인덱스-v29)
 
 ### 2026-12-13
+- moon — `V28__azure_ocr_privacy.sql`로 개인정보 처리방침의 수기 신고서 문자 인식 업체를 OCR.space에서 Azure(한국 중부 리전)로 바꿉니다. 약관 버전·동의 기록은 그대로입니다. (팀 DB·배포 DB 미적용) [V28](db/migrations/README.md#수기-신고서-ocr-업체-v28)
+- moon — Nori 재구축·장애 대체 시험용 Compose(`deploy/nori-trial/`)와 검증 스크립트·결과(`db/tests/community-search/`)를 추가했습니다. 운영 스키마·API 배포에는 적용하지 않습니다. [시험 환경](deploy/README.md#nori-재구축-시험-환경)
 - moon — `V27__post_views.sql`로 글 조회 기록 표를 추가하고 `schema.sql`에 반영했습니다. (팀 DB·배포 DB 미적용)
 - moon — `V26__privacy_collection_items.sql`과 `schema.sql` 기본 약관을 화면 처리방침과 맞췄습니다(동의 기록 유지). 이후 약관 마이그레이션까지 비교하도록 약관 MySQL 테스트를 고쳤습니다. (검증: 백엔드 567건 · MySQL 통합 47건 통과, 배포 DB 미적용)
 - moon — `V25__calendar_list_versions.sql`로 회원별 일정 목록 변경 값 표를 추가하고 `schema.sql`·스키마 검사 기대값을 맞췄습니다. Flyway 적용 뒤 새 백엔드를 배포합니다. [V25 적용](db/migrations/README.md#일정-목록-버전-v25) (검증본: 격리 MySQL 8.0.46에서 V23→V24→V25 이관·기존 데이터 보존 통과)
@@ -467,7 +471,9 @@
 - 곽성미 — 모바일 전세 대출 이자 카드에서 대출 금액·연 이율·월 예상 이자 숫자가 겹치던 문제를 고쳤습니다. 600px 이하에서는 줄 3개로 쌓고 구분선을 곧게 맞췄습니다. 390px·1100px 캡처, 운영 빌드 확인. [합계 줄 모바일 배치](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 
 ### 2026-12-12
+- moon — `react-router-dom`을 7.18.7로 올려 보안 취약점을 해결했습니다(`package.json`·`package-lock.json`).
 - moon — 일반 게시글 응답 타입을 목록용 `ServerPostSummary`와 상세·등록·수정용 `ServerPostDetail`로 나누고 변환 함수를 분리했습니다. [게시글 응답 계약](wiki/topics/community-operations.md#게시글-응답-dto) (검증: 프론트 커뮤니티 Node 30건, 빌드·린트)
+- moon — 게시글 상세 응답에 `comments`가 없어도 프론트가 빈 목록으로 처리합니다. 서버 계약(항상 배열)은 그대로입니다. [게시글 응답 계약](wiki/topics/community-operations.md#게시글-응답-dto) (검증: 프론트 Node 359건·빌드·린트, 사진 e2e)
 - moon — 실패 응답 본문 타입 `ApiErrorBody`를 정하고, 이메일 인증·비밀번호 재설정 1단계·토큰 재발급 응답 타입(`VerificationTokenResponse`·`PasswordResetVerifyResponse`·`AccessTokenResponse`)과 메모 초안 준비 응답 타입(`LedgerMemoDraftResponse`)을 API 호출에 적용했습니다. [오류 응답 계약](frontend/API.md#0-공통-규칙) (검증: 프론트 Node 359건, 빌드·린트)
 - moon — 내 정보·첫 주거 설문에서 내 생일 자동 표시를 설정하고 달력에서 읽기 전용으로 표시합니다. [표시 방식](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
 

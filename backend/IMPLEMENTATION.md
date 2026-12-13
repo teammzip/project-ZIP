@@ -175,6 +175,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | GET `/api/posts/neighbors` | "주변 동네" 탭 안내: 내 동네(`users.region_id`)와 이웃 동네 이름 `{ region, neighbors: [{ id, name, sido }] }`. 이웃은 같은 시 · 도 먼저 · 이름 순, 동네가 없으면 `region: null` |
 | GET `/api/posts/{id}` | 댓글(VISIBLE) · 첨부 포함, `mine` · `liked` · `reported` 는 토큰 기준 |
 | POST · PATCH · DELETE `/api/posts/{id}` | 쓰기는 동네(`region_id`)가 있어야 함(없으면 403 `REGION_REQUIRED`). 제목 100자 한 줄 · 본문 2000자. 수정 · 삭제는 내 글만(403), 삭제는 `status=DELETED` |
+| POST `/api/posts/{id}/views` | `200` `{ counted }`. 공개 글을 회원·글마다 한국 시간 하루 한 번만 조회 수에 더하고 내 글은 세지 않음(`post_views`). [조회 수 규칙](../wiki/topics/community-operations.md) |
 | PUT · DELETE `/api/posts/{id}/like` | 회원별 공감을 한 번만 반영하며 서버가 계산한 상태와 합계를 같은 DTO `{ liked, likes }`로 반환합니다. [공감 응답 DTO](../wiki/topics/community-operations.md#게시글-공감-응답-dto) |
 | POST `/api/posts/{id}/comments` · PATCH · DELETE `/api/comments/{id}` | 등록은 `CommentCreate` (`body`, 선택 `parentId`)로 `201`, 수정은 `CommentUpdate` (`body`)로 `200`. 본문 검증은 공통 200자, 수정·삭제는 내 댓글만 가능. `comment_count`는 서버에서 맞춤. [댓글 요청 DTO](../wiki/topics/community-operations.md#댓글-등록수정-요청-dto) |
 | POST `/api/reports` | 대상 작성자 · 제목/댓글을 서버가 복사(스냅샷). 같은 대상 두 번 409, 내 글 · 댓글 400, 기타(OTHER)는 detail 필수 |
@@ -262,6 +263,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | `email_verifications` | 요청한 지 하루 지난 인증 | 인증번호 3분 · 인증 완료 값 30분 · 요청 제한(1시간 10번)보다 김 |
 | `notifications` | 알릴 시각이 90일 지난 알림(읽음 여부 무관) | 일정 · 월세 알림의 중복 방지는 최근 날짜만 봄. 예전 쓰레기 알림 · "배출 정보가 없어요" 안내도 다시 보낼 일이 없어서 같이 지움(2026-11-28 부터) |
 | `memos` | 휴지통으로 이동한 지 30일 이상 | 보관 기간이 끝나면 조회와 복원이 종료돼요. [메모 메뉴와 휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통) |
+| `post_views` | 조회한 날짜가 30일 지난 기록(조회 수는 그대로) | 중복 확인은 오늘 기록만 봄 |
 
 - 설정: `zip.cleanup.enabled`(`DATA_CLEANUP_ENABLED`, 기본 true, 테스트는 false) · `zip.cleanup.notification-days`(`NOTIFICATION_KEEP_DAYS`, 기본 90).
 - 같은 설정으로 [탈퇴 파일 삭제 재시도](../wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도) 예약 작업도 켜고 끕니다.
@@ -357,6 +359,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | POST `/api/places/ai-search` | 프론트 `features/map/aiFind.ts`와 같은 키워드 규칙으로 최대 5곳 + `reasons` (실제 AI 미연결) |
 | GET · PUT · DELETE `/api/me/place-favorites` | `place_favorites`. 없는 장소는 404, 두 번 저장해도 204. 카카오 장소(`kakao:id`)는 PUT 본문 `{ name, category }`로 `kakao_place_favorites`에 id · 이름 · 종류만 저장(주소 · 좌표 없음, 한 사람당 200곳, 이름 60자 · 없는 종류는 400) |
 | GET `/api/me/place-favorites/kakao` | 저장한 카카오 장소 `[{ id, name, category }]` (저장 목록용) |
+| GET `/api/me/saved-places` | 저장한 장소 키·카카오 장소 이름과 종류·저장 리스트를 `{ favorites, kakaoFavorites, lists }` 한 번에 반환. 리스트 준비 규칙은 `/api/me/place-lists`와 같음. [지도 저장 리스트](../wiki/topics/map-place-ids.md#장소-검색과-저장-리스트) |
 | GET · POST · PATCH · DELETE `/api/me/place-lists` | 저장 리스트 `place_lists` · `place_list_items` (`db/migrations/20261115_03_place_lists.sql`). GET에서 리스트가 없으면 "내 장소"를 만들고 미분류 즐겨찾기는 첫 리스트에 넣음. 이름 20자 · 회원 안 중복 409 · 20개까지 · 색 `#RRGGBB`. 삭제 시 이 리스트에만 있던 장소는 저장 해제. [조회 트랜잭션](../wiki/topics/map-place-ids.md#저장-리스트-조회의-회원-잠금) |
 | PUT `/api/me/place-favorites/{placeId}/lists` | `{ listIds, name?, category? }` 로 리스트 소속을 통째로 바꿈. 비우면 저장 해제, 다른 회원 리스트는 404 |
 | GET · PUT `/api/me/map-settings` | `user_settings.map_categories · map_keywords`. NULL이면 정렬 순서 앞 4종류 · 빈 검색어. 없는 종류, 종류와 같은 검색어(12자 이내)는 400 |
@@ -368,7 +371,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | 리뷰 사진 | `place_review_photos` (리뷰당 5장). `POST /api/files` 로 올린 내 사진만, 다른 리뷰 · 글 · 프로필에 쓰인 파일은 400. 고치기에서 빠지거나 리뷰를 지우면(운영자 삭제 포함) 파일도 지움. 리뷰 사진은 누구나 볼 수 있음(`/api/files/content` 허용 목록에 추가), 커뮤니티 첨부 중복 검사에도 리뷰 사진 포함 |
 | POST `/api/places/{id}/reviews/{reviewId}/reports` | 리뷰 신고 `place_review_reports` (사유는 커뮤니티 신고와 같음, 내 리뷰 400 · 중복 409, 당시 작성자 · 내용 · 별점 · 장소 이름 스냅샷) |
 | GET `/api/places/review-summary` | 지도 목록 별점(100곳까지) |
-| GET · PATCH `/api/admin/place-review-reports` | 관리자 리뷰 신고: HIDDEN = 리뷰 삭제 + 작성자 SYSTEM 알림, DISMISSED = 문제없음. 관리자 화면 "리뷰 신고" 탭 |
+| GET `/api/admin/place-review-reports?status=&page=&size=` · GET `/counts` · PATCH `/{id}` | 관리자 리뷰 신고: 목록은 리뷰 묶음 단위 한 쪽 `{ items, hasNext }`(`size` 기본 20 · 최대 50), 건수는 `{ pending, done }` 리뷰 수. PATCH 의 HIDDEN = 리뷰 삭제 + 작성자 SYSTEM 알림, DISMISSED = 문제없음. 관리자 화면 "리뷰 신고" 탭. [묶음 페이지](../wiki/topics/community-operations.md#장소-리뷰-신고-목록의-묶음-페이지) |
 
 - **카카오 로컬 API**: `KAKAO_REST_KEY`(application-local.properties, Git 제외)가 있으면 `GET /api/places`의 `category` · `q` 검색을 카카오에서 지도 중심(`lat` · `lon`, 없으면 집) 반경 1km로 찾아 **DB에 저장하지 않고 그대로** 줘요(id는 `kakao:카카오장소id`). 카카오 운영 정책이 장소명 · 주소 · 좌표의 장기 저장을 제한하기 때문이에요. 즐겨찾기는 위 표처럼 id · 이름만 따로 저장하고(`db/migrations/20261115_kakao_place_favorites.sql`), 리뷰는 카카오 장소 id · 이름과 함께 `kakao_place_reviews` 에 따로 저장해요(주소 · 좌표 없음). 무료 쿼터를 지키려고 `KakaoQuota`가 같은 검색(약 100m 안)을 10분 메모리 캐시하고, 한 사람당 1분 `KAKAO_PER_USER_PER_MINUTE`(기본 30)번 · 서버 전체 하루 `KAKAO_DAILY_LIMIT`(기본 30000, 한국 시간 자정 초기화)번까지만 불러요. 카카오가 429를 주면 그날은 멈춰요. 키가 없거나 한도 · 오류면 DB 장소로 대신하고 응답 헤더 `X-Place-Notice: user-limit | daily-limit | error`로 이유를 알려요. 카카오 콘솔에서 카카오맵(로컬) 사용 설정을 켜야 하고, 유료 추가 사용은 켜지 않아요. 예전 코드가 저장한 카카오 장소(`places.source='KAKAO'`)는 정리 대상이에요. 기존 DB는 `db/migrations/20261108_places_kakao.sql`을 한 번 적용해야 해요.
 - **walkMin**: `users.home_lat · home_lon`이 있으면 직선 거리 ÷ 분당 67m(올림, 최소 1분), 없으면 설명의 "도보 약 N분", 둘 다 없으면 99.

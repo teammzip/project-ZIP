@@ -46,13 +46,13 @@
 
 ### 계약 관리비 저장 경계
 
-2026-11-30부터 `HomeInfoService`는 회원 잠금과 계약 저장 트랜잭션을 맡고, 관리비 항목 조회·연결·해지와 월별 미납 기록 갱신은 `BillService`에 요청합니다. 계약 유형이 바뀌면 기존 항목에 이전 유형을 기록하고 오늘부터 납부 예정인 미납분을 취소한 뒤 그 항목을 비활성화합니다. 계약과 대출 조건을 저장하면 `ContractPaymentChanges`가 계약 기간과 납부일을 전달하고, 고정 지출 서비스가 대상 관리비를 갱신한 뒤 이번 달 누락분을 등록합니다. 전세 대출 조건만 저장하는 경로도 같은 관리비 갱신을 사용합니다. [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L43) · [계약 납부 일정 변경](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java) · [고정 지출 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java)
+2026-11-30부터 `HomeInfoService`는 회원 잠금과 계약 저장 트랜잭션을 맡고, 관리비 항목 조회·연결·해지와 월별 미납 기록 갱신은 `BillService`에 요청합니다. 계약 유형이 바뀌면 기존 항목에 이전 유형을 기록하고 오늘부터 납부 예정인 미납분을 취소한 뒤 그 항목을 비활성화합니다. 계약과 대출 조건을 저장하면 `ContractPaymentChanges`가 계약 기간과 납부일을 전달하고, 고정 지출 서비스가 대상 관리비를 갱신한 뒤 이번 달 누락분을 등록합니다. 전세 대출 조건만 저장하는 경로도 같은 관리비 갱신을 사용합니다. [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L48) · [계약 납부 일정 변경](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java) · [고정 지출 서비스](../../backend/src/main/java/com/zip/backend/bills/BillService.java)
 
-관리비 재계산은 납부 완료, 삭제 표시, 과거 납부일, 계약 기간 밖 기록을 보존합니다. 납부일이 없는 미납 기록은 기존 반복 납부일을 기준으로 갱신 여부를 판단합니다. 새 반복 납부일이 이미 지났으면 기존 납부일을 유지하고 금액을 갱신합니다. 저장 중 오류가 나면 계약과 관리비가 함께 롤백됩니다. [납부 기록 보존 테스트](../../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java) · [API 롤백 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java#L138)
+관리비 재계산은 납부 완료, 삭제 표시, 과거 납부일, 계약 기간 밖 기록을 보존합니다. 납부일이 없는 미납 기록은 기존 반복 납부일을 기준으로 갱신 여부를 판단합니다. 새 반복 납부일이 이미 지났으면 기존 납부일을 유지하고 금액을 갱신합니다. 저장 중 오류가 나면 계약과 관리비가 함께 롤백됩니다. [납부 기록 보존 테스트](../../backend/src/test/java/com/zip/backend/ContractPaymentChangesTests.java) · [API 롤백 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java#L233)
 
-서버 모드에서 가계부 고정 지출의 활성 계약 관리비 행 설정에 있는 **계약 관리비 수정**을 누르면 기존 내 집 정보의 계약 편집 폼이 열립니다. 폼에서는 집 주소를 제외한 계약 조건을 편집합니다. 취소하면 입력을 버리고, `PUT /api/me/home-info`로 저장하면 선택한 조회 월을 유지하며 월별 지출 목록을 다시 읽습니다. 등록된 월의 납부 완료·취소는 별도의 월별 처리이며, 내 집 정보 API를 다시 조회하면 `managementBill.paid`에서 확인할 수 있습니다. 고정 지출 API에서 계약 관리비 자체에 금액·납부일 수정, 월별 삭제 또는 해지를 요청하면 `409`를 반환합니다. 일반 항목의 삭제는 [선택 월 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용합니다. 행 설정을 공유하는 일반 항목의 [납부 기한·해지일 갱신](fixed-expenses.md#고정-지출-폼-날짜-갱신)은 각 날짜 폼에서 처리합니다. [저장 후 목록 갱신](../../frontend/src/features/life/components/MyInfo.tsx#L200) · [가계부 진입점](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L145) · [수정 제한](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L163) · [납부·해지 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
+서버 모드에서 가계부 고정 지출의 활성 계약 관리비 행 설정에 있는 **계약 관리비 수정**을 누르면 기존 내 집 정보의 계약 편집 폼이 열립니다. 폼에서는 집 주소를 제외한 계약 조건을 편집합니다. 취소하면 입력을 버리고, `PUT /api/me/home-info`로 저장하면 선택한 조회 월을 유지하며 월별 지출 목록을 다시 읽습니다. 등록된 월의 납부 완료·취소는 별도의 월별 처리이며, 내 집 정보 API를 다시 조회하면 `managementBill.paid`에서 확인할 수 있습니다. 고정 지출 API에서 계약 관리비 자체에 금액·납부일 수정, 월별 삭제 또는 해지를 요청하면 `409`를 반환합니다. 일반 항목의 삭제는 [선택 월 캐시 갱신](fixed-expenses.md#삭제-후-월별-캐시-갱신)을 적용합니다. 행 설정을 공유하는 일반 항목의 [납부 기한·해지일 갱신](fixed-expenses.md#고정-지출-폼-날짜-갱신)은 각 날짜 폼에서 처리합니다. [저장 후 목록 갱신](../../frontend/src/features/life/components/MyInfo.tsx#L202) · [가계부 진입점](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx#L177) · [수정 제한](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L163) · [납부·해지 처리](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L34)
 
-가계부에서 계약 관리비의 납부 상태를 바꾸면 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)이 적용됩니다. 내 정보 요약의 납부 비율은 해당 월의 공통 고정 지출 조회를 읽습니다. [내 정보의 납부 비율](../../frontend/src/features/life/components/MyInfo.tsx#L114)
+가계부에서 계약 관리비의 납부 상태를 바꾸면 [납부 후 월별 캐시 갱신](fixed-expenses.md#납부-후-월별-캐시-갱신)이 적용됩니다. 내 정보 요약의 납부 비율은 해당 월의 공통 고정 지출 조회를 읽습니다. [내 정보의 납부 비율](../../frontend/src/features/life/components/MyInfo.tsx#L116)
 
 가계부에서 수동 등록한 일반 관리비의 변경은 계약에 반영되지 않습니다. 계약에 연결된 항목이 없을 때 내 집 정보에서 별도 관리비를 저장하면 이름과 분류가 모두 `관리비`인 활성 항목을 찾아 연결할 수 있습니다. 서버 모드의 신규 등록과 자동 등록은 [주거비 중복 등록 제한](fixed-expenses.md#주거비-중복-등록)을 따릅니다. [사진 고지서의 공통 저장 입력](fixed-expenses.md#사진-고지서의-공통-저장-입력)에도 같은 계약 관리비 중복 제한을 적용합니다. 모의 모드에서는 이름과 분류가 모두 `관리비`인 항목의 수정 금액을 브라우저 설문에 저장합니다. [기존 항목 연결](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [모의 모드 편집](../../frontend/src/features/life/components/FixedExpense.tsx#L148)
 
@@ -92,7 +92,7 @@
 
 ## 생활 설정 전체 저장 요청 DTO
 
-2026-12-04부터 `PUT /api/me/settings`는 `SettingsRequest`로 필수 항목, 원래 JSON 자료형, 선택 필드 생략 여부를 검증하고 서비스에 `SettingsInput`을 전달합니다. 월세는 만원 단위 숫자, 납부일은 정수값, 계약월 두 개는 연월 또는 빈 문자열, 알림 받기는 불리언입니다. 좌표를 보내면 위도·경도를 한 쌍으로 보내며 소수점은 최대 6자리입니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/settings/SettingsInput.java) · [OpenAPI](../../backend/openapi.yaml#L321)
+2026-12-04부터 `PUT /api/me/settings`는 `SettingsRequest`로 필수 항목, 원래 JSON 자료형, 선택 필드 생략 여부를 검증하고 서비스에 `SettingsInput`을 전달합니다. 월세는 만원 단위 숫자, 납부일은 정수값, 계약월 두 개는 연월 또는 빈 문자열, 알림 받기는 불리언입니다. 좌표를 보내면 위도·경도를 한 쌍으로 보내며 소수점은 최대 6자리입니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/settings/SettingsInput.java) · [OpenAPI](../../backend/openapi.yaml#L316)
 
 주소·동네를 생략하면 이전 설정을 읽어 사용합니다. `homeAddress: null`은 집 주소를 비우고 `regionLocation: null`만 보내면 동네 선택을 해제합니다. 저장 서비스는 회원 잠금 안에서 요청한 지역 ID와 이름이 일치하는지, `verified` 위치가 기존 위치·ID와 같은지 검사합니다. `notiTypes`를 담은 GET 응답도 그대로 PUT할 수 있으며, 종류별 변경은 전용 PATCH에서 저장합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L38) · [생활 설정 API](../../frontend/API.md#설정) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
@@ -112,7 +112,7 @@
 
 회원 주소 `users.address`와 내 집 상세주소는 별도로 저장합니다. 회원 주소 변경은 `PATCH /api/auth/me`의 `address`로, ‘내 집 정보’ 화면의 상세주소는 계약 정보와 함께 `PUT /api/me/home-info`의 `homeAddress`로 전달합니다. 배출표는 내 집 주소로 시·군·구를 찾지 못하면 회원 주소를 확인합니다. [회원 주소 변경 DTO](application.md#회원-정보-수정-요청-dto) · [내 집 정보 API](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [배출표 조회](trash-schedules.md)
 
-2026-12-03부터 내 집 주소 칸 아래에 주소가 비어 있거나 지역을 찾지 못하면 회원 주소로 다시 찾는다고 안내합니다. [내 집 주소 입력](../../frontend/src/features/life/components/MyInfo.tsx#L264) · [배출표 응답 DTO](trash-schedules.md#배출표-응답-dto)
+2026-12-03부터 내 집 주소 칸 아래에 주소가 비어 있거나 지역을 찾지 못하면 회원 주소로 다시 찾는다고 안내합니다. [내 집 주소 입력](../../frontend/src/features/life/components/MyInfo.tsx#L266) · [배출표 응답 DTO](trash-schedules.md#배출표-응답-dto)
 
 설문 주소와 동네 인증이 둘 다 있으면 홈 날씨는 지금처럼 설문 주소를 쓰고, 홈·동네 지도는 동네 인증을 먼저 씁니다. 2026-11-26부터 다른 기기에서 한 인증도 서버 회원 응답의 `region`(`fullName` 포함)으로 반영돼, 이 브라우저의 설문 선택보다 앞섭니다. [동네 선택 순서](service-integrations.md#홈-날씨-위치) · [회원 응답 계약](../../frontend/API.md#user-모양)
 

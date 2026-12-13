@@ -58,7 +58,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 `LedgerService`의 공개 등록·수정·삭제 메서드에서 각각 트랜잭션을 시작합니다. 회원 행을 잠근 뒤 세션을 다시 확인하고 소유권과 저장 규칙을 적용합니다. 거래·분류·메모 변경과 월급의 월별 연결은 같은 트랜잭션에 포함됩니다. [가계부 서비스](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)
 
-2026-11-30부터 수입·기타 지출 수정에서 거래 ID와 회원 ID로 기존 메모를 조회해 소유권과 메모 값을 함께 확인합니다. 성공한 수정 한 건의 대상 거래 SELECT가 두 번에서 한 번으로 줄었습니다. 결과가 없으면 기존과 같은 `404`를 반환하고, 결과 한 행의 메모가 SQL `NULL`이면 정상 수정합니다. 빈 메모로 수정하면 연결 메모를 갱신합니다. 2026-12-05부터 [월급 기록의 금액과 메모 수정](fixed-expenses.md#월급-자동-등록)도 이 저장 경로를 사용합니다. [수정 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L146) · [메모·소유권 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
+2026-11-30부터 수입·기타 지출 수정에서 거래 ID와 회원 ID로 기존 메모를 조회해 소유권과 메모 값을 함께 확인합니다. 성공한 수정 한 건의 대상 거래 SELECT가 두 번에서 한 번으로 줄었습니다. 결과가 없으면 기존과 같은 `404`를 반환하고, 결과 한 행의 메모가 SQL `NULL`이면 정상 수정합니다. 빈 메모로 수정하면 연결 메모를 갱신합니다. 2026-12-05부터 [월급 기록의 금액과 메모 수정](fixed-expenses.md#월급-자동-등록)도 이 저장 경로를 사용합니다. [수정 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L184) · [메모·소유권 통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
 2026-11-26 [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)에는 회원 응답용 동네 전체 이름 조회만 추가됐고, 가계부 저장이 쓰는 회원 잠금은 바뀌지 않았습니다. 백엔드 전체 356개 테스트가 통과했습니다. 2026-12-05 [회원 응답 조회 최적화](application.md#회원-응답-조회-최적화)에서도 가계부는 같은 회원 잠금을 사용합니다.
 
@@ -74,7 +74,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 기타 수입 조회와 월급 동기화
 
-2026-12-05부터 `GET /api/ledger/income?incomeType=other`는 월급 동기화 없이 해당 회원의 기타 수입 목록을 읽습니다. 이 요청에서 월급 동기화에 쓰던 회원 행 잠금과 월급 설정 조회를 생략합니다. 월급 기록은 고정 수입으로 저장되며, 고정 수입 목록(`incomeType=fixed` 또는 생략), [최근 12개월 수입 합계](#최근-12개월-수입-합계), 월급 설정 저장에서 수령일을 기준으로 동기화합니다. 기타 수입 화면만 열려 있으면 다음 월급 동기화 요청이 올 때 기록을 채웁니다. 목록의 응답 필드와 수입 유형별 프론트 캐시를 유지합니다. [수입 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L57) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [프론트 수입 조회](../../frontend/src/features/life/ledgerQueries.ts#L18)
+2026-12-05부터 `GET /api/ledger/income?incomeType=other`는 월급 동기화 없이 해당 회원의 기타 수입 목록을 읽습니다. 이 요청에서 월급 동기화에 쓰던 회원 행 잠금과 월급 설정 조회를 생략합니다. 월급 기록은 고정 수입으로 저장되며, 고정 수입 목록(`incomeType=fixed` 또는 생략), [최근 12개월 수입 합계](#최근-12개월-수입-합계), 월급 설정 저장에서 수령일을 기준으로 동기화합니다. 기타 수입 화면만 열려 있으면 다음 월급 동기화 요청이 올 때 기록을 채웁니다. 목록의 응답 필드와 수입 유형별 프론트 캐시를 유지합니다. [수입 조회](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L57) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [프론트 수입 조회](../../frontend/src/features/life/ledgerQueries.ts#L19)
 
 ### 고정 수입 목록·합계의 월급 동기화
 
@@ -100,11 +100,11 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 가계부·월급 등록의 생성 키
 
-2026-11-28 적용. 가계부 수입·기타 지출과 자동 월급의 신규 행은 `LedgerInsert`에서 JDBC `GeneratedKeyHolder`로 방금 삽입한 `AUTO_INCREMENT` ID를 받습니다. 가계부는 이 ID로 메모와 첫 수동 월급을 연결하며, 월급 자동 등록은 새 수입 행의 ID를 `salary_records.income_id`에 저장합니다. 새 행당 `SELECT MAX(id)` 조회가 한 번 줄어듭니다. [생성 키 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerInsert.java) · [가계부 신규 등록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L159) · [월급 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L164)
+2026-11-28 적용. 가계부 수입·기타 지출과 자동 월급의 신규 행은 `LedgerInsert`에서 JDBC `GeneratedKeyHolder`로 방금 삽입한 `AUTO_INCREMENT` ID를 받습니다. 가계부는 이 ID로 메모와 첫 수동 월급을 연결하며, 월급 자동 등록은 새 수입 행의 ID를 `salary_records.income_id`에 저장합니다. 새 행당 `SELECT MAX(id)` 조회가 한 번 줄어듭니다. [생성 키 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerInsert.java) · [가계부 신규 등록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L209) · [월급 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L165)
 
 첫 주거 설문의 월급 값은 [검증된 설문 월급 입력](fixed-expenses.md#월급-설정-저장-요청-dto)을 거쳐 회원 ID로 월급 설정 또는 초안에 저장하고, 설문의 계약 값은 내 집 정보와 같은 회원별 저장 경로를 사용합니다. 설문의 계약 값과 가계부의 계약 관리비 편집은 [내 집 정보 저장 DTO의 검증](home-info.md#내-집-정보대출-저장-요청-dto)을 공유합니다. 마이페이지와 설문은 같은 월급 금액 검증 규칙을 따르며, 자동 등록을 선택한 월급은 월별 동기화 규칙에 따라 고정 수입으로 들어갑니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java#L63) · [수입 행과 월급 연결 제약](../../db/schema.sql#L440)
 
-회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L85) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L97)
+회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L83) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L541)
 
 2026-11-29에는 월급 동기화의 달별 조회를 기간 단위 조회로 묶었습니다. 2026-12-06부터는 [고정 수입 목록·합계의 월급 동기화](#고정-수입-목록합계의-월급-동기화)에서 월급을 채울 때만 회원 행을 잠급니다. [월급 조회 비용](database.md)
 
@@ -122,11 +122,11 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 일반 메모의 등록·수정 요청이 서버에서 거절되면 메모 화면의 [초안 복구](application.md#저장하지-못한-메모일정-복구)에서 제목·본문·체크리스트·폴더를 확인하고 다시 저장할 수 있습니다. [메모 편집 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [메모 동기화](../../frontend/src/features/memo/sync.ts)
 
-2026-12-04 확인. 일반 메모의 네트워크 오류와 `5xx`는 페이지가 열려 있는 동안 재시도합니다. 동기화 이력이 있는 브라우저에서 서버 반영 전 새로고침하거나 탭을 닫으면 대기 중이던 저장 요청을 다시 읽지 못합니다. 서버 목록을 다시 받으면 기존 메모는 마지막 저장본을 표시하고, 서버가 생성하지 못한 새 메모는 목록에서 빠질 수 있습니다. [재시도와 서버 목록 병합](../../frontend/src/lib/listSync.ts#L140)
+2026-12-04 확인. 일반 메모의 네트워크 오류와 `5xx`는 페이지가 열려 있는 동안 재시도합니다. 동기화 이력이 있는 브라우저에서 서버 반영 전 새로고침하거나 탭을 닫으면 대기 중이던 저장 요청을 다시 읽지 못합니다. 서버 목록을 다시 받으면 기존 메모는 마지막 저장본을 표시하고, 서버가 생성하지 못한 새 메모는 목록에서 빠질 수 있습니다. [재시도와 서버 목록 병합](../../frontend/src/lib/listSync.ts#L173)
 
 2026-12-13부터 메모 화면 주소(`?ledgerDraft=키`)와 가계부 돌아가기 주소(`?memoReturn=키`)는 [ledgerMemoNavigation.ts](../../frontend/src/features/life/ledgerMemoNavigation.ts)의 `LEDGER_DRAFT_PARAM` · `MEMO_RETURN_PARAM` · `ledgerMemoEditorPath` · `isLedgerMemoEditorRoute`로만 만들고 읽습니다. 메모 화면 · 이어 쓰기 창 · 가계부 틀 · 메모 목록이 같은 함수를 써서 주소 규칙이 한 곳에 있습니다. [이동 주소 테스트](../../frontend/tests/ledger-memo-navigation.test.mjs)
 
-가계부에서 연 초안은 편집 내용을 같은 탭의 `sessionStorage`에 보관합니다. 같은 계정과 초안으로 다시 열면 그 내용을 복원하며, 탭을 완전히 닫거나 다른 기기에서 열 때는 서버에 반영된 내용까지 확인할 수 있습니다. **임시 입력 지우기**를 선택하면 그 키의 `draft:` 또는 `saved:` 메모를 삭제합니다. 이미 가계부 거래 ID로 연결한 메모는 이 삭제 대상에서 빠집니다. [편집 입력과 폐기](../../frontend/src/features/life/ledgerMemoNavigation.ts#L72) · [편집 복구](../../frontend/src/pages/my/MemoPage.tsx#L71) · [초안 삭제 범위](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L27)
+가계부에서 연 초안은 편집 내용을 같은 탭의 `sessionStorage`에 보관합니다. 같은 계정과 초안으로 다시 열면 그 내용을 복원하며, 탭을 완전히 닫거나 다른 기기에서 열 때는 서버에 반영된 내용까지 확인할 수 있습니다. **임시 입력 지우기**를 선택하면 그 키의 `draft:` 또는 `saved:` 메모를 삭제합니다. 이미 가계부 거래 ID로 연결한 메모는 이 삭제 대상에서 빠집니다. [편집 입력과 폐기](../../frontend/src/features/life/ledgerMemoNavigation.ts#L86) · [편집 복구](../../frontend/src/pages/my/MemoPage.tsx#L71) · [초안 삭제 범위](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L27)
 
 일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. PC의 홈 카드에는 [홈 메모 설정](#홈-메모-설정-응답-dto)이 적용되고, 모바일에서는 [홈 메모 목록](#모바일-홈-메모-목록)을 엽니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)
 
@@ -150,7 +150,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 메모 자동 저장의 변경 필드
 
-2026-12-08 적용. 서버 모드의 메모 자동 저장은 편집 전후를 비교해 변경한 필드를 모아서 `PATCH /api/memos/{id}`로 보냅니다. 고정 단독 편집은 `pinned`만, 폴더 이동 단독 편집은 `folderId`만 보냅니다. 본문의 빈 문자열, 빈 체크리스트, 고정 해제 `false`는 변경 값으로 보내고 미분류 이동은 `folderId: ""`를 씁니다. 글과 체크리스트 사이를 전환할 때는 표시 방식과 변환한 내용을 함께 보냅니다. 새 메모의 `POST`는 전체 입력을 사용하며 응답을 기다리는 동안의 편집만 새 ID의 `PATCH`에 추가합니다. [요청 생성](../../frontend/src/features/memo/sync.ts) · [메모 편집 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [메모 수정 API](../../backend/src/main/java/com/zip/backend/memo/MemoService.java#L116)
+2026-12-08 적용. 서버 모드의 메모 자동 저장은 편집 전후를 비교해 변경한 필드를 모아서 `PATCH /api/memos/{id}`로 보냅니다. 고정 단독 편집은 `pinned`만, 폴더 이동 단독 편집은 `folderId`만 보냅니다. 본문의 빈 문자열, 빈 체크리스트, 고정 해제 `false`는 변경 값으로 보내고 미분류 이동은 `folderId: ""`를 씁니다. 글과 체크리스트 사이를 전환할 때는 표시 방식과 변환한 내용을 함께 보냅니다. 새 메모의 `POST`는 전체 입력을 사용하며 응답을 기다리는 동안의 편집만 새 ID의 `PATCH`에 추가합니다. [요청 생성](../../frontend/src/features/memo/sync.ts) · [메모 편집 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [메모 수정 API](../../backend/src/main/java/com/zip/backend/memo/MemoService.java#L135)
 
 서버는 생략한 필드를 유지합니다. 목록을 다시 받거나 저장에 성공하면 서버 값 위에 이후에 바꾼 필드를 얹습니다. 같은 메모의 요청을 차례로 처리하고, 일시 오류 시 이전 요청과 그사이의 편집을 합쳐 다시 시도합니다. 여러 기기에서 같은 본문이나 체크리스트를 수정하면 그 필드에는 마지막 저장 값이 적용됩니다. 체크리스트 항목을 편집하면 `items` 배열을 보냅니다. 서버에서 이미 삭제한 폴더는 남은 요청에서 제외합니다. [공통 목록 동기화](../../frontend/src/lib/listSync.ts) · [실패·재편집 회귀 테스트](../../frontend/tests/memo-sync.test.mjs)
 
@@ -158,14 +158,14 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 가계부 메모 초안 준비 요청 DTO
 
-2026-12-03부터 `POST /api/memos/ledger-draft`의 `LedgerMemoDraftRequest`가 `kind`와 `label`을 확인한 뒤 입력에 맞는 검증을 적용합니다. 브라우저는 기존 메모를 열 때 `memoId`, 초안을 준비할 때 `key`와 필요한 `incomeType`을 보냅니다. 서버는 두 경로에서 `200`과 문자열 `id`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoDraftRequest.java) · [프론트 요청](../../frontend/src/features/life/ledgerMemoNavigation.ts#L19) · [OpenAPI 초안 준비 요청](../../backend/openapi.yaml#L3858)
+2026-12-03부터 `POST /api/memos/ledger-draft`의 `LedgerMemoDraftRequest`가 `kind`와 `label`을 확인한 뒤 입력에 맞는 검증을 적용합니다. 브라우저는 기존 메모를 열 때 `memoId`, 초안을 준비할 때 `key`와 필요한 `incomeType`을 보냅니다. 서버는 두 경로에서 `200`과 문자열 `id`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoDraftRequest.java) · [프론트 요청](../../frontend/src/features/life/ledgerMemoNavigation.ts#L31) · [OpenAPI 초안 준비 요청](../../backend/openapi.yaml#L4004)
 
 - `memoId`가 `null`이 아니면 `key`보다 우선합니다. 문자열 또는 정수 ID에 대해 같은 회원·가계부 종류인지 확인하며 일치하는 메모가 없으면 `404`입니다.
 - `memoId`를 생략하거나 `null`을 보내면 32자리 16진수 `key`로 기존 초안을 찾습니다. 같은 키의 `draft:`·`saved:` 기록을 먼저 확인하고, 새 수입 초안을 만들 때만 `incomeType`을 검사합니다. 이 값이 생략되거나 `null`이면 `fixed`입니다. 초안 폐기에서도 같은 키 형식을 검사합니다. [초안 준비·폐기 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java) · [통합 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java)
 
 ### 가계부 메모 초안의 생성 키
 
-2026-12-02부터 새 초안의 ID는 JDBC INSERT의 생성 키로 응답하고, 기본 폴더가 없으면 일반 폴더 생성에서 쓰는 JPA `IDENTITY` 방식으로 얻은 ID를 초안에 연결합니다. 신규 초안만 생성하면 후속 `SELECT`가 1회, 기본 폴더도 생성하면 2회 줄어듭니다. [초안 생성](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L95) · [기본 폴더 생성](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L34)
+2026-12-02부터 새 초안의 ID는 JDBC INSERT의 생성 키로 응답하고, 기본 폴더가 없으면 일반 폴더 생성에서 쓰는 JPA `IDENTITY` 방식으로 얻은 ID를 초안에 연결합니다. 신규 초안만 생성하면 후속 `SELECT`가 1회, 기본 폴더도 생성하면 2회 줄어듭니다. [초안 생성](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L127) · [기본 폴더 생성](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L35-L36)
 
 초안 준비는 회원 잠금 안에서 [요청 DTO의 경로별 규칙](#가계부-메모-초안-준비-요청-dto)을 적용합니다. 새 초안을 만들 때만 기본 폴더를 조회하고 필요하면 생성합니다. 기본 폴더가 없고 폴더가 100개면 미분류로 생성하며, 메모가 1,000개면 요청을 거부하고 그 요청에서 만든 폴더도 함께 롤백합니다. [검증 결과](project-status.md#검증된-부분)
 
@@ -177,7 +177,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 처음 메모를 연결할 때는 인식 초안 ID를 보내고, 저장된 텍스트 메모는 같은 신고서 창에서 바로 편집할 수 있습니다. 고정 지출 행의 **메모 열기**는 동일한 메모 ID로 이동합니다. 제목은 최대 60자, 본문은 최대 5,000자이며 기존 체크리스트 형식의 메모는 메모 화면에서 편집합니다. [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [메모 화면](../../frontend/src/pages/my/MemoPage.tsx)
 
-서버는 고지서가 해당 회원 소유이고 선택한 월에 등록되어 있는지 확인합니다. 신규 저장은 기존 `memos`에 메모를 만들고 `ledger_source='bill'`과 `ledger_key='고지서 항목 ID:월'`로 연결합니다. 기존 메모를 편집할 때는 같은 ID를 사용합니다. 저장·수정·삭제는 회원 잠금을 공유하고, 신고서 저장은 조회한 `revision`을 대조해 충돌 시 최신 메모를 다시 열도록 안내합니다. 같은 고지서에 이미 적용한 인식 초안을 다시 보내면 기존 메모를 반환합니다. 납부를 완료한 고지서에도 신고서 메모를 편집할 수 있으며, 고지서 행에는 [본문 앞부분](fixed-expenses.md#가계부에서-고지서-등록)을 반영합니다. PR #162의 독립 저장 API로 만든 초안은 일반 메모로 열립니다. [고지서 메모 저장](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java) · [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [연결 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [메모 스키마](../../db/schema.sql#L322) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)
+서버는 고지서가 해당 회원 소유이고 선택한 월에 등록되어 있는지 확인합니다. 신규 저장은 기존 `memos`에 메모를 만들고 `ledger_source='bill'`과 `ledger_key='고지서 항목 ID:월'`로 연결합니다. 기존 메모를 편집할 때는 같은 ID를 사용합니다. 저장·수정·삭제는 회원 잠금을 공유하고, 신고서 저장은 조회한 `revision`을 대조해 충돌 시 최신 메모를 다시 열도록 안내합니다. 같은 고지서에 이미 적용한 인식 초안을 다시 보내면 기존 메모를 반환합니다. 납부를 완료한 고지서에도 신고서 메모를 편집할 수 있으며, 고지서 행에는 [본문 앞부분](fixed-expenses.md#가계부에서-고지서-등록)을 반영합니다. PR #162의 독립 저장 API로 만든 초안은 일반 메모로 열립니다. [고지서 메모 저장](../../backend/src/main/java/com/zip/backend/documents/BillReportService.java) · [메모 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [연결 저장소](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java) · [메모 스키마](../../db/schema.sql#L338) · [API 계약](../../frontend/API.md#수기-신고서-초안-2026-11-29)
 
 2026-12-10 격리 WebKit과 모의 API로 모바일 등록 직후 편집 창, **나중에** 선택 후 다시 열기, 창을 닫을 때 초점 복귀, AI 등록 결과·이전 대화·기존 주소에서 고지서로 이동, 선택 항목 저장과 같은 메모 수정까지 확인했습니다. 해당 시나리오 3건을 포함한 전체 화면 테스트 40건, 프론트 Node 348건, 린트와 운영 빌드가 통과했습니다. [화면 테스트](../../frontend/e2e/document-import.spec.ts) · [저장과 갱신 테스트](../../frontend/tests/report-document-import.test.mjs)
 
@@ -189,11 +189,11 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 메모 응답 DTO
 
-2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`의 `200`은 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 본문은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2250) · [프론트 메모 API](../../frontend/API.md#12-메모-)
+2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`의 `200`은 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 본문은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2251) · [프론트 메모 API](../../frontend/API.md#12-메모-)
 
 `id`와 값이 있는 `folderId`는 문자열입니다. `folderId`와 `ledgerContext`는 각각 값이 없으면 `null`을 보냅니다. `createdAt`과 `updatedAt`은 ISO 8601 문자열이고, `draft`는 가계부 초안 확정 후 `false`가 됩니다. `items`는 저장된 체크리스트 JSON을 읽어 돌려주므로 항목 순서와 기존 객체의 속성을 보존합니다. [프론트 메모 동기화](../../frontend/src/features/memo/sync.ts) · [메모 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
 
-2026-12-13 목록·등록·수정 응답의 `items`에 항목 DTO를 적용했습니다. 표준 항목은 `MemoResponse.ChecklistItem`의 `text` 문자열과 `done` 불리언을 반환하고, 기존에 저장한 추가 속성, 생략된 필드와 `null`은 해당 항목의 JSON 그대로 보존합니다. OpenAPI의 `MemoItem`과 프론트의 `MemoItemResponse`가 두 형태를 표현합니다. 화면에서만 유효한 문자열이 없으면 빈 칸을 사용하고 `done: true`만 완료로 표시합니다. 체크리스트를 실제로 수정하면 기존 등록·수정 규칙에 따라 전체 배열을 교체합니다. [서버 응답](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [응답 스키마](../../backend/openapi.yaml#L3824) · [프론트 타입](../../frontend/src/features/memo/types.ts)
+2026-12-13 목록·등록·수정 응답의 `items`에 항목 DTO를 적용했습니다. 표준 항목은 `MemoResponse.ChecklistItem`의 `text` 문자열과 `done` 불리언을 반환하고, 기존에 저장한 추가 속성, 생략된 필드와 `null`은 해당 항목의 JSON 그대로 보존합니다. OpenAPI의 `MemoItem`과 프론트의 `MemoItemResponse`가 두 형태를 표현합니다. 화면에서만 유효한 문자열이 없으면 빈 칸을 사용하고 `done: true`만 완료로 표시합니다. 체크리스트를 실제로 수정하면 기존 등록·수정 규칙에 따라 전체 배열을 교체합니다. [서버 응답](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [응답 스키마](../../backend/openapi.yaml#L3825) · [프론트 타입](../../frontend/src/features/memo/types.ts)
 
 ### 메모 등록·수정 요청 DTO
 

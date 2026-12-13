@@ -49,9 +49,9 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 ### 일정 응답 DTO
 
-2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L444) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2992) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
+2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L444) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2993) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
 
-응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`이고, [자동 생일 표시](#내-생일-표시-v23)는 `PROFILE_BIRTHDAY`입니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L263)
+응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`이고, [자동 생일 표시](#내-생일-표시-v23)는 `PROFILE_BIRTHDAY`입니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L267)
 
 브라우저는 `GET /api/events`로 날짜 조건 없이 받아 달력과 날짜별 창에서 표시할 일정을 고릅니다. 기간 조회를 사용하는 클라이언트는 `from`과 `to`를 함께 보냅니다. 한쪽만 보내거나 기간이 역순이거나 날짜 차이가 400일을 넘으면 `400`입니다. 매년 반복하는 기념일은 기간 조회에도 포함됩니다. [프론트 조회](../../frontend/src/features/life/calendarSync.ts) · [기간 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L66) · [기간 조회 OpenAPI](../../backend/openapi.yaml#L444)
 
@@ -59,7 +59,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 2026-12-12에 `POST /api/events`를 `CalendarEventRequest.Create`와 OpenAPI의 `EventCreateInput`으로, `PATCH /api/events/{id}`를 `CalendarEventRequest.Update`와 `EventUpdateInput`으로 분리했습니다. 등록은 `date`와 `title`을 요구하고, `source`를 생략하거나 `null`로 보내면 `USER`를 사용합니다. 수정의 필드는 모두 선택이며 생략하거나 `null`이면 기존 값을 사용합니다. `time: ""`는 종일, `category: ""`는 분류 없음, `done: false`는 완료 해제로 저장합니다. 기존 클라이언트가 수정 시 `source`를 보내도 저장된 출처를 유지합니다. 2026-12-12에 수정은 일정에 저장된 분류 번호를 그대로 쓰고, `category`를 보낸 때만 이름으로 분류를 찾습니다. 제목·완료만 바꾸는 수정은 분류 이름 조회 1회를 하지 않습니다(`QueryBudgetTests`로 확인). 분류를 찾는 중에 그 분류가 지워졌다면 저장 시 외래 키 위반으로 `409`가 날 수 있습니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventRequest.java) · [OpenAPI 일정 경로](../../backend/openapi.yaml#L444) · [프론트 API](../../frontend/API.md#3-일정--쓰레기-배출-)
 
-두 요청은 날짜·제목·분류와 기념일 규칙을 같은 서비스에서 검증합니다. 음력 생일에는 음력 원본을 저장하고, 이관된 기타 음력 기념일은 원본을 유지한 상태에서 제목과 반복을 편집할 수 있습니다. 프론트의 일정 동기화도 등록·수정에 각각 요청 타입을 적용하고, 저장 대기나 초안 복구에서 만들던 요청 본문을 유지합니다. [서비스 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L79) · [기념일 입력](#기념일-입력-통합) · [프론트 동기화](../../frontend/src/features/life/calendarSync.ts) · [등록·수정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L298)
+두 요청은 날짜·제목·분류와 기념일 규칙을 같은 서비스에서 검증합니다. 음력 생일에는 음력 원본을 저장하고, 이관된 기타 음력 기념일은 원본을 유지한 상태에서 제목과 반복을 편집할 수 있습니다. 프론트의 일정 동기화도 등록·수정에 각각 요청 타입을 적용하고, 저장 대기나 초안 복구에서 만들던 요청 본문을 유지합니다. [서비스 검증](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L106) · [기념일 입력](#기념일-입력-통합) · [프론트 동기화](../../frontend/src/features/life/calendarSync.ts) · [등록·수정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L302)
 
 ### 일정 RENT 등록 요청 집계
 
@@ -81,7 +81,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 2026-11-30 `884aa86`을 기준으로 일정 분류의 목록·등록에 `CalendarCategoryResponse`를, 프리셋의 목록·등록·수정에 `CalendarPresetResponse`를 적용했습니다. 분류와 프리셋의 ID는 문자열입니다. 분류에는 `ico`, 미분류를 구분하는 `system`, 기본 항목 제목 배열 `items`가 포함됩니다. 기본 항목이 없으면 `items`는 빈 배열입니다. 프리셋의 `category`는 분류 이름입니다. [분류 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarCategoryResponse.java) · [프리셋 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarPresetResponse.java) · [프론트 동기화](../../frontend/src/features/life/calendarSync.ts)
 
-두 목록은 `200`, 등록은 `201`, 프리셋 수정은 `200`으로 응답하며, 분류 이름 변경과 두 삭제는 `204`로 처리합니다. 등록하려는 프리셋이 같은 분류에 이미 있으면 기존 항목을 반환합니다. [OpenAPI](../../backend/openapi.yaml#L510) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
+두 목록은 `200`, 등록은 `201`, 프리셋 수정은 `200`으로 응답하며, 분류 이름 변경과 두 삭제는 `204`로 처리합니다. 등록하려는 프리셋이 같은 분류에 이미 있으면 기존 항목을 반환합니다. [OpenAPI](../../backend/openapi.yaml#L520) · [프론트 API 계약](../../frontend/API.md#3-일정--쓰레기-배출-) · [일정 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
 2026-12-11 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)에 커뮤니티 글·댓글 쓰기 횟수 제한(429)을 추가하며 이 문서가 다루는 API 절을 대조했습니다. 이 문서의 API 계약은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
 
@@ -103,7 +103,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 ### 알림 받기 저장
 
-2026-12-02부터 내 정보의 스위치는 `PATCH /api/me/settings/notifications`에 불리언 `notiOn`을 보내고 저장한 값을 받습니다. 이전에는 생활 설정을 GET한 뒤 월세·납부일·계약 기간과 함께 PUT했습니다. 이제 서버는 회원 잠금과 세션 검증 후 `user_settings.noti_on`을 저장하며, 설정 행이 없는 회원은 같은 SQL에서 다른 항목을 DB 기본값으로 초기화합니다. [OpenAPI](../../backend/openapi.yaml#L338) · [설정 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java) · [저장소](../../backend/src/main/java/com/zip/backend/settings/SettingsRepository.java)
+2026-12-02부터 내 정보의 스위치는 `PATCH /api/me/settings/notifications`에 불리언 `notiOn`을 보내고 저장한 값을 받습니다. 이전에는 생활 설정을 GET한 뒤 월세·납부일·계약 기간과 함께 PUT했습니다. 이제 서버는 회원 잠금과 세션 검증 후 `user_settings.noti_on`을 저장하며, 설정 행이 없는 회원은 같은 SQL에서 다른 항목을 DB 기본값으로 초기화합니다. [OpenAPI](../../backend/openapi.yaml#L334) · [설정 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java) · [저장소](../../backend/src/main/java/com/zip/backend/settings/SettingsRepository.java)
 
 스위치는 먼저 화면에 반영되며 실패하면 이전 값으로 되돌립니다. 저장에 성공하면 알림 목록과 배지를 갱신하고 앱을 열 때 `GET /api/me/home-info`의 `settings.notiOn`으로 복원합니다. [알림 설정 요청](../../frontend/src/features/life/settingsApi.ts) · [알림 스위치](../../frontend/src/features/life/components/MyInfo.tsx) · [프론트 요청 테스트](../../frontend/tests/life-settings-noti.test.mjs)
 
@@ -136,7 +136,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 #### 알림 설정 요청 DTO
 
-2026-12-04 `dev`의 `ce0a1bd`를 기준으로 종류별 알림 설정 PATCH를 `NotificationPreferenceRequest`로 받습니다. 전체 또는 종류별 변경분 중 하나 이상을 받고, 생략한 값은 유지합니다. 명시적 `null`, 불리언 문자열, 빈 `notiTypes`, 알 수 없는 키는 저장 서비스 호출 전 `400`으로 거절합니다. 전체와 종류별 값을 함께 보냈을 때 한쪽이 유효하지 않으면 둘 다 보존합니다. 성공 시 `200`과 `notiOn`, 여섯 종류의 `notiTypes`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/NotificationPreferenceRequest.java) · [프론트 요청](../../frontend/src/features/life/settingsApi.ts) · [통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java) · [OpenAPI](../../backend/openapi.yaml#L338)
+2026-12-04 `dev`의 `ce0a1bd`를 기준으로 종류별 알림 설정 PATCH를 `NotificationPreferenceRequest`로 받습니다. 전체 또는 종류별 변경분 중 하나 이상을 받고, 생략한 값은 유지합니다. 명시적 `null`, 불리언 문자열, 빈 `notiTypes`, 알 수 없는 키는 저장 서비스 호출 전 `400`으로 거절합니다. 전체와 종류별 값을 함께 보냈을 때 한쪽이 유효하지 않으면 둘 다 보존합니다. 성공 시 `200`과 `notiOn`, 여섯 종류의 `notiTypes`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/NotificationPreferenceRequest.java) · [프론트 요청](../../frontend/src/features/life/settingsApi.ts) · [통합 테스트](../../backend/src/test/java/com/zip/backend/SettingsIntegrationTests.java) · [OpenAPI](../../backend/openapi.yaml#L334)
 
 ### 알림 종류와 표시
 
@@ -166,10 +166,10 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 ### 알림 목록 응답 DTO 검토
 
-2026-11-28에 `6c6079e`를 기준으로 `GET /api/notifications`의 `Map` 응답을 `NotificationListResponse`와 내부의 `Item` 레코드로 바꿨습니다. 프론트는 기존 `ServerNoti` 구조로 각 항목을 읽습니다. 읽음 처리 요청은 `ReadInput` 레코드를 사용하고 읽음·삭제는 `204`로 응답합니다. [목록 응답 DTO](../../backend/src/main/java/com/zip/backend/notification/NotificationListResponse.java) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java) · [프론트 타입](../../frontend/src/features/life/notifications.ts#L14)
+2026-11-28에 `6c6079e`를 기준으로 `GET /api/notifications`의 `Map` 응답을 `NotificationListResponse`와 내부의 `Item` 레코드로 바꿨습니다. 프론트는 기존 `ServerNoti` 구조로 각 항목을 읽습니다. 읽음 처리 요청은 `ReadInput` 레코드를 사용하고 읽음·삭제는 `204`로 응답합니다. [목록 응답 DTO](../../backend/src/main/java/com/zip/backend/notification/NotificationListResponse.java) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java) · [프론트 타입](../../frontend/src/features/life/notifications.ts#L19)
 
-- 문자열 `id`와 `refId`, ISO 형식 `notifyAt`, `body`·`link`·`refId`의 명시적 `null`을 보존합니다. OpenAPI의 목록 스키마와 항목의 `nullable`을 실제 응답에 맞췄습니다. 배출일 알림 제거 전에 저장된 항목은 `TRASH`로 조회될 수 있습니다. [알림 목록 스키마](../../backend/openapi.yaml#L2875) · [프론트 이동 규칙](../../frontend/src/features/life/notifications.ts#L30)
-- `items`는 필터에 맞는 최신 100건까지, `unreadCount`는 필터 및 목록 상한과 무관하게 회원의 표시 가능한 미읽음 전체 건수를 반환합니다. 통합 테스트가 응답 필드 전체와 100건을 넘어도 유지되는 미읽음 수를 확인합니다. [목록·건수 조회](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java#L37) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java#L71) · [기존 배출일 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java#L113)
+- 문자열 `id`와 `refId`, ISO 형식 `notifyAt`, `body`·`link`·`refId`의 명시적 `null`을 보존합니다. OpenAPI의 목록 스키마와 항목의 `nullable`을 실제 응답에 맞췄습니다. 배출일 알림 제거 전에 저장된 항목은 `TRASH`로 조회될 수 있습니다. [알림 목록 스키마](../../backend/openapi.yaml#L3338) · [프론트 이동 규칙](../../frontend/src/features/life/notifications.ts#L37)
+- `items`는 필터에 맞는 최신 100건까지, `unreadCount`는 필터 및 목록 상한과 무관하게 회원의 표시 가능한 미읽음 전체 건수를 반환합니다. 통합 테스트가 응답 필드 전체와 100건을 넘어도 유지되는 미읽음 수를 확인합니다. [목록·건수 조회](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java#L40) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java#L71) · [기존 배출일 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java#L245)
 
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)
 

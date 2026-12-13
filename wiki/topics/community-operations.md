@@ -35,11 +35,11 @@ H2 커뮤니티 테스트 34건과 격리 MySQL 8.0.46 월 경계 회귀 1건이
 
 ### 인기 검색어 후보의 공개 글 확인
 
-2026-12-08부터 인기 검색어 후보는 `SELECT EXISTS`로 전체 동네와 분류에서 일치하는 공개 글이 있는지만 확인합니다. 후보마다 최신 글 한 건의 작성자·지역·공감·신고 정보를 조회하던 조인과 정렬을 없앴습니다. 게시글의 작성자·지역 참조는 DB 외래 키로 보장합니다. 최근 7일 집계 순서, 후보 최대 30개, 응답 최대 8개, 5분 캐시는 유지합니다. [후보 집계와 확인](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java) · [공개 글 확인 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [게시글 스키마](../../db/schema.sql#L516)
+2026-12-08부터 인기 검색어 후보는 `SELECT EXISTS`로 전체 동네와 분류에서 일치하는 공개 글이 있는지만 확인합니다. 후보마다 최신 글 한 건의 작성자·지역·공감·신고 정보를 조회하던 조인과 정렬을 없앴습니다. 게시글의 작성자·지역 참조는 DB 외래 키로 보장합니다. 최근 7일 집계 순서, 후보 최대 30개, 응답 최대 8개, 5분 캐시는 유지합니다. [후보 집계와 확인](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java) · [공개 글 확인 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [게시글 스키마](../../db/schema.sql#L533)
 
 글 목록 검색과 존재 확인은 같은 공개 상태, 제목·본문 비교, 한글 복합어 공백 처리, `LIKE` 특수문자 처리, 본문 서식 줄 제외 조건을 사용합니다. [오타 교정 제안](#오타-교정-검색어-제안)도 존재 확인을 사용하며 현재 검색의 동네와 분류를 적용합니다. 후보별 조회 횟수는 같고 일치하는 글이 없으면 검색 조건을 계속 비교해야 합니다. [오타 교정 확인 경로](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [인기 검색어 통합 테스트](../../backend/src/test/java/com/zip/backend/community/PopularSearchTermsTests.java)
 
-H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커뮤니티 테스트 27건이 통과했습니다. MySQL에서는 서식 줄에만 등장하는 단어가 제외되고, 띄어쓰기가 있는 본문에 일치하는 복합어가 인기 검색어에 포함됨을 확인했습니다. [MySQL 검색 회귀 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L1004)
+H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커뮤니티 테스트 27건이 통과했습니다. MySQL에서는 서식 줄에만 등장하는 단어가 제외되고, 띄어쓰기가 있는 본문에 일치하는 복합어가 인기 검색어에 포함됨을 확인했습니다. [MySQL 검색 회귀 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L1504)
 
 2026-12-12부터 인기 검색어 캐시의 5분 만료 시점에는 한 요청만 목록을 새로 만듭니다(`PopularSearchTerms.top`의 잠금). 나머지 요청은 기다렸다가 같은 결과를 받으므로 동시에 `EXISTS` 후보 확인이 여러 번 실행되지 않습니다. 같은 서버 인스턴스 안에서만 유효하고, 여러 인스턴스 사이의 중복 갱신은 막지 않습니다. [캐시 갱신 코드](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L83) · 검증: 인기 검색어·관리자·AI 결정 관련 백엔드 테스트 통과.
 
@@ -63,7 +63,7 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 2026-12-13 적용. 일반·관리자 댓글 등록은 `CommunityRequests.CommentCreate`에 `body`와 선택 `parentId`를 받아 `201`을 반환합니다. `parentId`는 같은 글의 공개 댓글 ID입니다. 생략·`null`·공백은 일반 댓글로 처리하고, 답글을 지정하면 그 묶음의 맨 위 댓글에 연결합니다. 관리자 등록 응답의 `staff`는 `true`입니다.
 
-`PATCH /api/comments/{id}`는 댓글 작성자의 `CommentUpdate`에서 `body`만 받아 `200`을 반환합니다. 이전 수정 요청이 보낸 `parentId`는 무시하고 저장된 댓글 연결을 유지합니다. 두 요청은 양끝 공백 제거 뒤 1~200자의 본문 검증을 공유합니다. 응답은 `PostResponse.Comment`를 사용합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [댓글 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L219) · [OpenAPI](../../backend/openapi.yaml#L1288) · [프론트 요청 타입](../../frontend/src/features/community/server.ts) · [프론트 API](../../frontend/API.md#댓글-등록수정-요청)
+`PATCH /api/comments/{id}`는 댓글 작성자의 `CommentUpdate`에서 `body`만 받아 `200`을 반환합니다. 이전 수정 요청이 보낸 `parentId`는 무시하고 저장된 댓글 연결을 유지합니다. 두 요청은 양끝 공백 제거 뒤 1~200자의 본문 검증을 공유합니다. 응답은 `PostResponse.Comment`를 사용합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [댓글 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L227) · [OpenAPI](../../backend/openapi.yaml#L1289) · [프론트 요청 타입](../../frontend/src/features/community/server.ts) · [프론트 API](../../frontend/API.md#댓글-등록수정-요청)
 
 ### 글·댓글 쓰기 횟수 제한
 
@@ -100,7 +100,7 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 2026-12-12 로컬 `backend`의 `5bf84f7` 작업 트리에서 일반 게시글 목록·상세의 DTO를 분리했습니다. 목록·검색·내 글의 `PostResponse.Page`는 `PostSummaryResponse` 배열인 `items`와 `hasNext`를 반환합니다. 홈 인기 글·월간 순위도 같은 요약 DTO 배열을 반환합니다. 첫 페이지 검색 결과가 0건이면 [오타 교정 제안](#오타-교정-검색어-제안)의 `suggestedQuery`가 포함될 수 있습니다. 필터·정렬과 20건 페이지, 공감·신고·소유 여부, 문자열 ID와 시각을 보존합니다. [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PostSummaryResponse.java) · [서버 검색과 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
 
-상세 조회·등록·수정은 `PostResponse`를 반환하고 `comments`·`attachments`를 항상 배열로 포함하며 항목이 없으면 `[]`입니다. 목록 요약에는 두 필드를 생략합니다. 두 DTO 모두 사진이 없으면 `thumbnail: null`을 반환합니다. 댓글의 `parentId`는 답글이면 문자열 ID, 최상위 댓글이면 명시적 `null`입니다. 프론트는 `ServerPostSummary`·`ServerPostDetail`과 각 변환 경로를 사용합니다. 2026-12-13부터 응답 타입·목록 모양(`PostList`)·변환 함수는 [serverResponses.ts](../../frontend/src/features/community/serverResponses.ts)에 두고, [server.ts](../../frontend/src/features/community/server.ts)는 요청만 보냅니다. 관리자 목록·상세 응답은 `AdminPostSummaryResponse`·`AdminPostDetailResponse`로 이름을 구분하고 같은 `PostList`를 씁니다. 새 첨부 사진은 공통 [`uploadFile`](../../frontend/src/lib/apiClient.ts)로 올립니다. [상세 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [프론트 응답 타입](../../frontend/src/features/community/serverResponses.ts) · [API 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [프론트 회귀 테스트](../../frontend/tests/community-post-responses.test.mjs)
+상세 조회·등록·수정은 `PostResponse`를 반환하고 `comments`·`attachments`를 항상 배열로 포함하며 항목이 없으면 `[]`입니다. 목록 요약에는 두 필드를 생략합니다. 두 DTO 모두 사진이 없으면 `thumbnail: null`을 반환합니다. 댓글의 `parentId`는 답글이면 문자열 ID, 최상위 댓글이면 명시적 `null`입니다. 프론트는 `ServerPostSummary`·`ServerPostDetail`과 각 변환 경로를 사용합니다. 상세 타입의 `comments`는 선택값이고, 없으면 빈 목록으로 바꿉니다(2026-12-12, 댓글 목록이 없는 응답에서 화면이 오류를 내던 문제). 2026-12-13부터 응답 타입·목록 모양(`PostList`)·변환 함수는 [serverResponses.ts](../../frontend/src/features/community/serverResponses.ts)에 두고, [server.ts](../../frontend/src/features/community/server.ts)는 요청만 보냅니다. 관리자 목록·상세 응답은 `AdminPostSummaryResponse`·`AdminPostDetailResponse`로 이름을 구분하고 같은 `PostList`를 씁니다. 새 첨부 사진은 공통 [`uploadFile`](../../frontend/src/lib/apiClient.ts)로 올립니다. [상세 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [프론트 응답 타입](../../frontend/src/features/community/serverResponses.ts) · [API 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [프론트 회귀 테스트](../../frontend/tests/community-post-responses.test.mjs)
 
 2026-12-12 사용자가 현재 서버 코드와 최신 관리자 DTO 계약을 문서 정리 기준으로 확인했습니다. OpenAPI의 제목 60자·본문 500자와 등록 `200` 표기를 현행 100자·2,000자와 `201`로 맞췄습니다. `PostSummary`·`PostPage`와 상세 `Post`에 응답별 필수 필드를 명시했습니다. 관리자 목록·상세와 서버 검색은 [관리자 게시글 계약](#관리자-게시글-목록상세-응답-dto)을 따릅니다. [OpenAPI](../../backend/openapi.yaml) · [프론트 API](../../frontend/API.md#7-커뮤니티--첨부--신고-)
 
@@ -108,13 +108,13 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 #### 게시글 공감 응답 DTO
 
-2026-12-08 적용. `PUT`·`DELETE /api/posts/{id}/like`는 `200`과 `PostResponse.Like`를 반환합니다. `liked`는 요청한 회원의 공감 상태이고 `likes`는 처리 후 게시글의 공감 합계입니다. 두 필드는 항상 포함하고 마지막 공감을 취소하면 `{ "liked": false, "likes": 0 }`을 반환합니다. 같은 회원의 등록과 취소를 반복해도 합계는 한 번만 바뀝니다. 서버는 두 요청에서 글의 공개 상태를 확인하고, 공감을 추가할 때 동네 인증도 확인합니다. 프론트는 서버가 반환한 두 값을 상세와 목록 캐시에 반영합니다. [응답 타입](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [서버 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L176) · [공감 OpenAPI](../../backend/openapi.yaml#L1240) · [화면 캐시](../../frontend/src/features/community/useCommunity.ts#L148)
+2026-12-08 적용. `PUT`·`DELETE /api/posts/{id}/like`는 `200`과 `PostResponse.Like`를 반환합니다. `liked`는 요청한 회원의 공감 상태이고 `likes`는 처리 후 게시글의 공감 합계입니다. 두 필드는 항상 포함하고 마지막 공감을 취소하면 `{ "liked": false, "likes": 0 }`을 반환합니다. 같은 회원의 등록과 취소를 반복해도 합계는 한 번만 바뀝니다. 서버는 두 요청에서 글의 공개 상태를 확인하고, 공감을 추가할 때 동네 인증도 확인합니다. 프론트는 서버가 반환한 두 값을 상세와 목록 캐시에 반영합니다. [응답 타입](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [서버 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L214) · [공감 OpenAPI](../../backend/openapi.yaml#L1281) · [화면 캐시](../../frontend/src/features/community/useCommunity.ts#L160)
 
 2026-12-02부터 목록 요약에 목록 사진용 `thumbnail`(붙인 순서로 첫 사진 첨부의 `/api/files/content/…` 주소, 없으면 `null`)이 있습니다. 그전에는 요약에 첨부가 없고 화면의 목록 한 줄은 data URL 사진만 썸네일로 보여 줘서, 서버 모드에서는 사진 글도 썸네일이 보이지 않았습니다. 서버는 목록 한 쪽·인기 글·월간 순위의 첫 사진을 `post_attachments`·`uploaded_files` 한 번의 조회로 읽고(`CommunityRepository.firstImages`), 일반 상세·쓰기 응답은 첨부 목록에서 같은 기준으로 고릅니다. 화면은 `thumbnail`을 쓰고, 없으면 첨부 중 첫 사진(data URL 또는 `/api/files/` 주소)을 씁니다. [요약 사진 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [목록 한 줄](../../frontend/src/features/community/components/CommunityBoard.tsx) · [사진 고르기](../../frontend/src/features/community/types.ts) · [서버 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [화면 테스트](../../frontend/tests/community-photo-viewer.test.mjs)
 
 ### 글 사진 크게 보기
 
-2026-12-03 `39508f9`에서 합성 PNG 2장을 실제 Spring 파일 API로 업로드하고 격리 MySQL에 글을 만들었습니다. 목록에서 첫 사진이 로드되고 사진 없는 글에는 썸네일이 표시되지 않았습니다. 상세에서 두 사진이 순서대로 로드됐으며 크게 보기의 버튼·방향키, 390px 화면의 터치 입력, 닫기·초점 복귀, 저장한 파일명과 다운로드 성공을 확인했습니다. H2 커뮤니티·관리자 통합 테스트 25개와 프론트 사진 테스트 4개도 통과했습니다. [목록 화면](../../frontend/src/features/community/components/CommunityBoard.tsx#L382) · [상세 사진](../../frontend/src/features/community/components/PostEditor.tsx#L560) · [파일 응답](../../backend/src/main/java/com/zip/backend/files/ProfileFileController.java#L29) · [프론트 사진 테스트](../../frontend/tests/community-photo-viewer.test.mjs)
+2026-12-03 `39508f9`에서 합성 PNG 2장을 실제 Spring 파일 API로 업로드하고 격리 MySQL에 글을 만들었습니다. 목록에서 첫 사진이 로드되고 사진 없는 글에는 썸네일이 표시되지 않았습니다. 상세에서 두 사진이 순서대로 로드됐으며 크게 보기의 버튼·방향키, 390px 화면의 터치 입력, 닫기·초점 복귀, 저장한 파일명과 다운로드 성공을 확인했습니다. H2 커뮤니티·관리자 통합 테스트 25개와 프론트 사진 테스트 4개도 통과했습니다. [목록 화면](../../frontend/src/features/community/components/CommunityBoard.tsx#L389) · [상세 사진](../../frontend/src/features/community/components/PostEditor.tsx#L560) · [파일 응답](../../backend/src/main/java/com/zip/backend/files/ProfileFileController.java#L30) · [프론트 사진 테스트](../../frontend/tests/community-photo-viewer.test.mjs)
 
 2026-12-02부터 글 상세의 사진을 누르면 화면 가득 크게 보기(라이트박스)가 열립니다. 그전에는 사진이 `<a download>`로 감싸져 있어 누르면 파일이 내려받아졌습니다. 이 글의 사진끼리 본문에 보이는 순서대로 ‹ › 버튼 · 방향키 · 옆으로 밀기(50px 이상)로 넘기고, Esc · ✕ · 사진 밖 빈 곳을 누르면 닫히며, 창 안의 "원본 저장"으로 파일을 내려받습니다. 초점 가두기 · Esc · 배경 스크롤 막기 · 닫은 뒤 초점 되돌리기는 공용 `Modal`을 그대로 써서, 글 상세가 다른 창 안에 있어도 맨 위 창만 닫힙니다. 사진이 아닌 예전 첨부는 내려받기 링크 그대로입니다. 지도 리뷰의 사진 보기(`PlaceReviews.tsx`의 `PhotoViewer`)는 창 크기 안에서 보여 주는 단순한 모양이라 합치지 않고 커뮤니티 전용 부품으로 두었습니다. [크게 보기](../../frontend/src/features/community/components/PhotoLightbox.tsx) · [글 본문](../../frontend/src/features/community/components/PostEditor.tsx) · [테스트](../../frontend/tests/community-photo-viewer.test.mjs)
 
@@ -122,25 +122,25 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 2026-11-25 확인 · 로컬 `c3ed411`의 코드·스키마와 공식 문서 기준입니다. 운영 검색량, 게시글 건수, 응답 시간, 검색 품질은 측정하지 않았습니다.
 
-- **당시 검색 방식.** 2026-11-25의 `GET /api/posts`는 공개 상태의 글에 동네 범위와 카테고리를 적용하고, `q`가 있으면 제목이나 본문에 검색어가 연속으로 포함된 글을 최신순으로 반환했습니다. 2026-11-26 이후의 검색 방식은 [검색 정렬과 관련도](#검색-정렬과-관련도)를 참고합니다. 지역·상태·정렬용 인덱스는 있으나 `LIKE '%검색어%'`의 문자열 조건을 일반 B-tree 범위 조회로 처리할 수는 없습니다. 실제 읽는 행 수는 필터와 실행 계획에 따라 달라집니다. [게시글 인덱스](../../db/schema.sql#L533) · [MySQL 범위 최적화](https://dev.mysql.com/doc/refman/8.0/en/range-optimization.html)
+- **당시 검색 방식.** 2026-11-25의 `GET /api/posts`는 공개 상태의 글에 동네 범위와 카테고리를 적용하고, `q`가 있으면 제목이나 본문에 검색어가 연속으로 포함된 글을 최신순으로 반환했습니다. 2026-11-26 이후의 검색 방식은 [검색 정렬과 관련도](#검색-정렬과-관련도)를 참고합니다. 지역·상태·정렬용 인덱스는 있으나 `LIKE '%검색어%'`의 문자열 조건을 일반 B-tree 범위 조회로 처리할 수는 없습니다. 실제 읽는 행 수는 필터와 실행 계획에 따라 달라집니다. [게시글 인덱스](../../db/schema.sql#L550) · [MySQL 범위 최적화](https://dev.mysql.com/doc/refman/8.0/en/range-optimization.html)
 - **도입 후보.** 커뮤니티의 검색어가 있는 요청부터 비교하는 편이 적합합니다. Elasticsearch의 Nori로 한국어 형태소를 분석하고, BM25와 필드 가중치로 본문에 단어가 한 번 나온 글보다 제목이 검색 의도에 가까운 글을 위에 올릴 수 있습니다. `곰팡이 제거`와 `곰팡이를 제거하는 법` 같은 검색어·제목 조합을 품질 평가에 포함합니다. 동의어와 입력 중 추천은 수요가 확인된 뒤 별도로 튜닝합니다. 메모·일정은 회원별 조회 범위를 적용하는 기능이고, 지도 장소는 카카오 로컬 검색을 사용하므로 최초 비교 범위는 커뮤니티입니다. [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori) · [BM25](https://www.elastic.co/docs/solutions/search/ranking) · [필드 가중치](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-multi-match-query) · [가계부와 메모](ledger-memos.md) · [일정](calendar-notifications.md) · [지도 장소 검색](map-place-ids.md#장소-검색과-저장-리스트)
-- **도입 비용.** 검색 서비스의 메모리·디스크·모니터링과 장애 대응이 추가됩니다. 인덱스가 늦게 갱신될 수 있으므로 MySQL을 원본으로 두고, 게시글 등록·수정·삭제·신고 숨김·회원 탈퇴를 인덱스에 반영해야 합니다. 검색 인덱스에서 후보 ID를 가져오고 MySQL에서 현재 공개 상태와 동네·카테고리 범위를 다시 확인하면 반영 지연 중에도 노출을 막을 수 있습니다. 재시도·재색인과 검색 장애 시 MySQL로 전환하는 경로를 검증합니다. [게시글 상태 전환](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L241) · [신고 처리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L375) · [회원 탈퇴](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L230) · [인덱스 갱신](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter) · [샤드 운영 비용](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
+- **도입 비용.** 검색 서비스의 메모리·디스크·모니터링과 장애 대응이 추가됩니다. 인덱스가 늦게 갱신될 수 있으므로 MySQL을 원본으로 두고, 게시글 등록·수정·삭제·신고 숨김·회원 탈퇴를 인덱스에 반영해야 합니다. 검색 인덱스에서 후보 ID를 가져오고 MySQL에서 현재 공개 상태와 동네·카테고리 범위를 다시 확인하면 반영 지연 중에도 노출을 막을 수 있습니다. 재시도·재색인과 검색 장애 시 MySQL로 전환하는 경로를 검증합니다. [게시글 상태 전환](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L453) · [신고 처리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L578) · [회원 탈퇴](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L230) · [인덱스 갱신](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter) · [샤드 운영 비용](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
 - **판단 기준.** 운영 도입은 보류를 제안합니다. 같은 게시글과 대표 한국어 질의로 현재 `LIKE`, MySQL `FULLTEXT`의 한국어 지원 `ngram` 파서, Elasticsearch Nori를 비교합니다. 동네 범위별 API p95, 정답 글의 상위 5개 노출률, 결과 없음 비율, 삭제·숨김 후 미노출을 확인합니다. `ngram`은 기존 MySQL에서 비교할 수 있지만 문자 단위로 토큰화하므로 짧은 검색어와 부분 문자열의 결과 차이도 확인합니다. Elasticsearch가 품질 또는 부하 목표에서 운영 비용을 감수할 만큼 개선하면 게시글 검색부터 적용합니다. [MySQL ngram 전문 검색](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [MySQL 실행 계획과 실제 시간](https://dev.mysql.com/doc/refman/8.0/en/explain.html)
 
 ### 게시글 검색 비교 절차
 
-같은 게시글 스냅샷을 담은 격리 MySQL과 Elasticsearch에서 현재 `LIKE`·최신순, `FULLTEXT`·`ngram`·관련도순, Nori·BM25·제목 가중치 설정을 비교합니다. 후보마다 제목·본문, 로그인 계정, `scope`, 카테고리, 페이지 크기를 동일하게 맞춥니다. MySQL의 `ngram` 토큰 크기와 검색 모드, Elasticsearch의 분석기와 가중치를 기록하고 튜닝에 사용한 검색어와 최종 채점용 검색어를 구분합니다. 기존 통합 테스트의 동네 범위 및 본문 검색 사례는 회귀 테스트의 출발점입니다. 해당 테스트는 H2를 사용하므로 `FULLTEXT`와 DB 성능은 실제 MySQL에서 검증합니다. [커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java#L97) · [테스트 DB 설정](../../backend/src/test/resources/application-test.properties#L2) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [Nori 토큰 분석](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer)
+같은 게시글 스냅샷을 담은 격리 MySQL과 Elasticsearch에서 현재 `LIKE`·최신순, `FULLTEXT`·`ngram`·관련도순, Nori·BM25·제목 가중치 설정을 비교합니다. 후보마다 제목·본문, 로그인 계정, `scope`, 카테고리, 페이지 크기를 동일하게 맞춥니다. MySQL의 `ngram` 토큰 크기와 검색 모드, Elasticsearch의 분석기와 가중치를 기록하고 튜닝에 사용한 검색어와 최종 채점용 검색어를 구분합니다. 기존 통합 테스트의 동네 범위 및 본문 검색 사례는 회귀 테스트의 출발점입니다. 해당 테스트는 H2를 사용하므로 `FULLTEXT`와 DB 성능은 실제 MySQL에서 검증합니다. [커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java#L186) · [테스트 DB 설정](../../backend/src/test/resources/application-test.properties#L2) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [Nori 토큰 분석](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer)
 
 | 검증 영역 | 사례와 확인 기준 |
 | --- | --- |
 | 검색 품질 | 제목·본문 정확 일치, `곰팡이 제거`와 `곰팡이를 제거하는 법`, 복합어 띄어쓰기, 한 글자 `쌀`, 결과가 없어야 하는 검색을 포함합니다. 동의어·오타 보정은 기능을 켰을 때 개선과 오탐을 따로 평가합니다. 결과를 보기 전에 각 검색어의 의도와 관련 글을 표시하고, 방식별 상위 결과를 모아 빠진 판단을 보완합니다. 관련 글이 있는 질의의 상위 5개 성공률, 첫 관련 글의 순위, 결과 없음 비율과 정답이 없는 질의의 오탐을 집계합니다. [검색 순위 평가](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-rank-eval) |
-| 범위와 화면 | 같은 제목을 내 동네·이웃·비이웃과 다른 카테고리에 준비해 `here`·`near`·`all`에서 반환할 ID를 확인합니다. 동네 미설정, 로그인·정지 상태, 빈 검색어, 40자와 41자, `%`·`_`·`!` 문자 입력을 포함합니다. 20건·21건 경계와 점수 동점에서 `hasNext`·더 보기의 중복과 누락을 확인합니다. 서버 모드에서 검색어·동네 탭을 바꿀 때는 기존 300ms 입력 대기와 새 결과 표시를 확인합니다. [서버 범위·페이지 규칙](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L60) · [검색어 검증](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L353) · [화면 검색 요청](../../frontend/src/features/community/components/CommunityBoard.tsx#L69) |
+| 범위와 화면 | 같은 제목을 내 동네·이웃·비이웃과 다른 카테고리에 준비해 `here`·`near`·`all`에서 반환할 ID를 확인합니다. 동네 미설정, 로그인·정지 상태, 빈 검색어, 40자와 41자, `%`·`_`·`!` 문자 입력을 포함합니다. 20건·21건 경계와 점수 동점에서 `hasNext`·더 보기의 중복과 누락을 확인합니다. 서버 모드에서 검색어·동네 탭을 바꿀 때는 기존 300ms 입력 대기와 새 결과 표시를 확인합니다. [서버 범위·페이지 규칙](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78) · [검색어 검증](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L412) · [화면 검색 요청](../../frontend/src/features/community/components/CommunityBoard.tsx#L72) |
 | 성능 | 동일한 데이터와 요청 부하로 세 후보의 `/api/posts` 응답 시간을 동네 범위와 첫 페이지·더 보기별로 측정합니다. p50·p95·오류율, MySQL에서 읽은 행과 CPU, 검색 인덱스 용량과 메모리를 기록합니다. Elasticsearch 후보의 응답 시간에는 후보 ID 검색과 MySQL 재조회가 포함됩니다. 예상 운영 규모와 데이터 증가 조건에서 검색과 글 쓰기가 겹치는 상황도 확인합니다. [MySQL 실행 계획](https://dev.mysql.com/doc/refman/8.0/en/explain.html) |
 | 동기화와 장애 | 등록·수정 후 검색 가능해질 때까지 걸리는 시간을 측정합니다. 인덱스 갱신을 지연시켜도 글 삭제·신고 숨김·회원 탈퇴 직후 검색 응답에서 노출이 0건인지 확인합니다. 검색 후보를 걸러낸 뒤에도 유효한 글을 기준으로 `hasNext`가 계산되어야 합니다. 이전 갱신의 지연 재시도, 검색 서비스 타임아웃과 MySQL 대체, 복구 후 재색인을 검증합니다. [갱신의 검색 반영](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter) |
 
 동네 범위와 인증은 기존 [계약 차이 기록](../log.md#2026-11-25-record--elasticsearch-도입-근거-검토)을 참고합니다. 엔진 비교에는 `scope`를 명시하고 같은 로그인 상태를 사용합니다. 기본값 및 읽기 권한의 최종 합격 기준은 API 계약을 확정한 뒤 적용합니다. 공개 상태·범위 위반과 고정된 데이터에서의 페이지 중복·누락은 도입 차단 조건으로 제안합니다. 품질과 성능 목표는 채점 전에 정합니다.
 
-`곰팡이 제거`가 들어간 예시 글로 두 가지 검증을 시작할 수 있습니다. 우리 동네의 오래된 제거 방법 글 A와 본문에서만 단어를 언급한 최신 글 B를 두고, 방법을 찾는 검색에서 A의 순위를 비교합니다. 이웃 동네 공개 글 C, 비이웃 공개 글 D, 숨김 글 E, 삭제 글 F를 추가합니다. 같은 카테고리에서 일치하는 이 글들만 준비했다면 `here`는 A·B, `near`는 A·B·C, `all`은 A·B·C·D가 기대 ID 집합입니다. E·F는 공개 상태에서 먼저 색인하고 상태 변경 후 색인 반영을 지연시켜 API 응답을 검사합니다. [동네 범위와 정렬 조건](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L115)
+`곰팡이 제거`가 들어간 예시 글로 두 가지 검증을 시작할 수 있습니다. 우리 동네의 오래된 제거 방법 글 A와 본문에서만 단어를 언급한 최신 글 B를 두고, 방법을 찾는 검색에서 A의 순위를 비교합니다. 이웃 동네 공개 글 C, 비이웃 공개 글 D, 숨김 글 E, 삭제 글 F를 추가합니다. 같은 카테고리에서 일치하는 이 글들만 준비했다면 `here`는 A·B, `near`는 A·B·C, `all`은 A·B·C·D가 기대 ID 집합입니다. E·F는 공개 상태에서 먼저 색인하고 상태 변경 후 색인 반영을 지연시켜 API 응답을 검사합니다. [동네 범위와 정렬 조건](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L124)
 
 지역 범위 위반은 요청한 탭의 필터가 깨진 사례입니다. 비이웃의 공개 글은 `all`에서 조회할 수 있습니다. 삭제·숨김 글은 모든 범위에서 제외합니다. 목록 응답에 제목과 본문이 들어가므로 상세 페이지에서 차단해도 목록 응답에서 이미 내용이 노출될 수 있습니다. 한 건이라도 재현되면 순위·속도 개선과 별개로 운영 전환을 보류하고, MySQL의 현재 상태와 범위를 응답 직전에 확인하는 경로를 재검증합니다. [검색 결과 응답 필드](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L465) · [인덱스 반영 지연](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter)
 
@@ -167,15 +167,15 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 운영 도입은 보류하고 최신 MySQL 관련도순을 기준으로 게시글 검색 시제품을 비교하는 편을 제안합니다. 우선 `단수 언제 끝나요`와 `급수 중단 종료 공지`처럼 표현이 달라 후보가 빠지는 사례와 적합 글이 잡담 뒤에 놓이는 사례를 분리해 채점합니다. Nori의 형태소 분석과 사용자 사전, BM25와 제목·구문 가중치에 더해 여러 단어로 된 동의어는 검색 규칙을 별도로 관리합니다. 현재 MySQL에 제한적인 표현 보완을 추가하는 방식과 `FULLTEXT`·`ngram`도 함께 비교하고, `쌀`처럼 짧은 검색어와 기호가 포함된 검색어를 회귀에 넣습니다. [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer) · [순위 점수](https://www.elastic.co/docs/solutions/search/ranking) · [여러 단어 동의어 규칙](https://www.elastic.co/docs/reference/text-analysis/analysis-synonym-graph-tokenfilter) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html)
 
-새 비교에서는 `regionId`를 지정한 둘러보기와 서식 표시 줄을 제외한 본문을 포함합니다. 엔진별 상위 적중·누락과 MySQL 재조회를 포함한 HTTP API p95를 같은 데이터와 부하에서 비교합니다. 품질 개선으로 얻는 이점과 추가 인덱스 운영 비용을 판단하기 전에 성능 목표를 정하고, 색인 반영이 지연돼도 범위 밖·숨김·삭제 글 반환이 0건인지와 장애 시 대체 경로를 확인합니다. 2026-11-25의 엔진 비교와 11-27의 띄어쓰기 성능 수치는 데이터와 코드가 다른 실험입니다. 재검증에서 남긴 최신 코드의 부하와 검색 후보 비교는 [후속 실험](#표현-차이와-순위를-고정한-검색-엔진-비교)에서 확인합니다. [현재 검색 경로](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L144) · [동네 선택과 공개 게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L72) · [색인 반영 시점](https://www.elastic.co/docs/manage-data/data-store/near-real-time-search)
+새 비교에서는 `regionId`를 지정한 둘러보기와 서식 표시 줄을 제외한 본문을 포함합니다. 엔진별 상위 적중·누락과 MySQL 재조회를 포함한 HTTP API p95를 같은 데이터와 부하에서 비교합니다. 품질 개선으로 얻는 이점과 추가 인덱스 운영 비용을 판단하기 전에 성능 목표를 정하고, 색인 반영이 지연돼도 범위 밖·숨김·삭제 글 반환이 0건인지와 장애 시 대체 경로를 확인합니다. 2026-11-25의 엔진 비교와 11-27의 띄어쓰기 성능 수치는 데이터와 코드가 다른 실험입니다. 재검증에서 남긴 최신 코드의 부하와 검색 후보 비교는 [후속 실험](#표현-차이와-순위를-고정한-검색-엔진-비교)에서 확인합니다. [현재 검색 경로](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L150) · [동네 선택과 공개 게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78) · [색인 반영 시점](https://www.elastic.co/docs/manage-data/data-store/near-real-time-search)
 
 ### 표현 차이와 순위를 고정한 검색 엔진 비교
 
 2026-12-05 · `593353f`의 동네 게시글 검색 API를 기준으로 실행했습니다. 검색 호출 전에 검색어 30개와 검색 의도·동네·카테고리·적합 글·부분 적합 글·게시 시각을 고정했습니다. 조사·활용·띄어쓰기 6개, 다른 표현 6개, 기대 글이 더 오래되거나 더 최신인 순위 사례 각 5개, 한 글자·기호·서식·검색 결과 없음 등을 포함한 대조 8개입니다. 30개 중 완전히 적합한 글이 있는 검색은 26개입니다. 상위 5개는 적합 2점, 부분 적합 1점, 그 외 0점으로 채점합니다. [사전 고정 사례와 부하](../../db/tests/community-search/engine-comparison-v1.json)
 
-품질 채점 전에 범위 대조표의 `near`에 우리 동네에서 이웃 동네로 이동한 게시글 406을 추가했습니다. 이동한 이후에도 `near`에 속합니다. 이 ID 한 곳을 원래대로 되돌린 파일의 SHA-256은 최초 고정본 `d93a1f83914b2c4c525c97af3cf5601b53c8f883a96ef2e1c0ef8f44fd73bd09`와 같습니다. [동네 범위 계약](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L72)
+품질 채점 전에 범위 대조표의 `near`에 우리 동네에서 이웃 동네로 이동한 게시글 406을 추가했습니다. 이동한 이후에도 `near`에 속합니다. 이 ID 한 곳을 원래대로 되돌린 파일의 SHA-256은 최초 고정본 `d93a1f83914b2c4c525c97af3cf5601b53c8f883a96ef2e1c0ef8f44fd73bd09`와 같습니다. [동네 범위 계약](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78)
 
-- 현행 MySQL은 기본 관련도순의 `LIKE` 경로를 사용했습니다. MySQL `ngram`은 서식 줄을 제외한 본문과 제목을 보조 테이블에 두고, 토큰 크기 2 및 기본 불용어의 `FULLTEXT` 자연어 모드로 조회했습니다. Elasticsearch는 기본 Nori와 `combined_fields`의 제목 가중치 3 및 분석된 단어의 AND 조건을 사용했습니다. Nori에 동의어와 사용자 사전은 설정하지 않았습니다. Elasticsearch 후보의 현재 동네·카테고리·공개 상태를 MySQL에서 확인하고, 통과한 글의 제목과 본문도 MySQL에서 가져옵니다. [현행 검색 경로](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L144) · [실험용 조회 코드](../../db/tests/community-search/engine-comparison-repository.java.txt) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer) · [필드 통합 쿼리](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-combined-fields-query)
+- 현행 MySQL은 기본 관련도순의 `LIKE` 경로를 사용했습니다. MySQL `ngram`은 서식 줄을 제외한 본문과 제목을 보조 테이블에 두고, 토큰 크기 2 및 기본 불용어의 `FULLTEXT` 자연어 모드로 조회했습니다. Elasticsearch는 기본 Nori와 `combined_fields`의 제목 가중치 3 및 분석된 단어의 AND 조건을 사용했습니다. Nori에 동의어와 사용자 사전은 설정하지 않았습니다. Elasticsearch 후보의 현재 동네·카테고리·공개 상태를 MySQL에서 확인하고, 통과한 글의 제목과 본문도 MySQL에서 가져옵니다. [현행 검색 경로](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L150) · [실험용 조회 코드](../../db/tests/community-search/engine-comparison-repository.java.txt) · [MySQL ngram](https://dev.mysql.com/doc/refman/8.4/en/fulltext-search-ngram.html) · [Nori](https://www.elastic.co/docs/reference/elasticsearch/plugins/analysis-nori-tokenizer) · [필드 통합 쿼리](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-combined-fields-query)
 - Windows에서 JDK 17 `JAVA_HOME`을 설정하고 백엔드 `bootJar`를 만든 뒤 `node db/tests/community-search/compare-engines.cjs`로 재실행합니다. MySQL 설치 위치가 다르면 `ZIP_SEARCH_MYSQL_HOME`, Nori가 설치된 Elasticsearch 디렉터리 위치가 다르면 `ZIP_SEARCH_ES_HOME`, 비교할 JAR 경로가 다르면 `ZIP_SEARCH_JAR`로 지정합니다. 실행기는 고정 사례의 SHA-256을 확인한 후 로컬 전용 포트에서 각 서비스를 실행하고 `db/private/engine-comparison-*`에 전체 결과를 씁니다. [재실행 코드](../../db/tests/community-search/compare-engines.cjs)
 
 #### 품질과 순위
@@ -441,9 +441,101 @@ Cloud Shell은 Google 관리 임시 VM으로서 서비스 자체는 무료이나
 
 **도입 보류:** 무료 Cloud Shell에서 실행은 가능했으나 고정 요청률과 재구축 시험을 통과하지 못했습니다. 기존 스테이징은 변경하지 않습니다. 유료 별도 VM을 만들지 않는 조건에서 로컬에서 첫 구간의 지연과 MySQL 대체 경로의 CPU 경합을 분석하고, 충분한 자원을 갖춘 승인된 무료 격리 환경이 확보되면 동일 부하와 공개 범위 전체 대조를 재검증합니다. [구현·검증 현황](project-status.md) · [상세 비교 및 판정](../../db/tests/community-search/nori-staging-cloudshell-assessment-v1.json)
 
+##### 2026-12-14 로컬 격리 2 CPU 병목 개선 및 재시험
+
+사용자 요청에 따라 12월 13~14일 기존 로컬 Docker Desktop에서만 CPU 경합을 재현했습니다. 전체 호스트는 논리 CPU 16개·RAM 약 15.3GiB이며, 초기 비교 시험은 API·MySQL·Elasticsearch·실행기의 CPU를 `0,1`로 고정했습니다. 각 실행은 새 내부 네트워크와 전용 DB·색인 볼륨에 합성 글 10,160건으로 시작했고 호스트 포트 게시가 없었습니다. JAR·검색 규칙·고정 데이터·부하 계획·핵심 재구축 및 부하 실행기는 이전 시험과 같은 해시입니다. 파생 검색·작업자 및 진단 코드는 개선에 필요한 범위만 변경했습니다. 원본 저장소 파일은 작업 중 다른 변경인 회원별 게시글 일일 조회 기록용 메서드 두 개와 import가 추가되어 해시가 다르지만 이 시험의 검색·목록·쓰기 경로는 같음을 이미지 간 소스 대조로 확인했습니다. 서버 2 CPU 분리와 4 CPU 분리는 동일한 개선 이미지를 사용했습니다. Cloud Shell·Google Cloud VM·기존 `zip-staging`에는 이번 작업으로 접속하거나 변경하지 않았습니다.
+
+**병목 확인:** 변경 전 2 CPU 시험은 최고 구간 검색 2,836/3,600건만 성공하고 동시 요청 상한 256에 도달했습니다. MySQL `performance_schema`에서 문자열 정규화가 포함된 기존 `LIKE` 계열 2,864회에 누적 경과 시간 528.91초·검사 행 15,540,850개가 기록됐습니다. 정상 Nori의 ID·리비전 동시 비교는 3,259회에 검사 행 12,642,039개, 대기 작업 조회는 853회에 419,006개였습니다. Docker CPU 표본에서 MySQL 최대 124.14%와 API·Elasticsearch·실행기의 동시 CPU 사용을 확인했습니다. 누적 SQL 경과 시간은 동시 요청의 대기 시간이 겹치므로 CPU 사용 시간 자체와 같지 않습니다. 대표 검색의 실행 계획에서는 기존 정규식 135~288ms, 파생 문자열 73.3~76.3ms, 파생 문자열의 기본키 순차 스캔 42.2~127ms였습니다. 이 세 번씩의 단일 쿼리 실측은 API p95가 아닙니다. 바이너리 문자열 비교도 시험했으나 기존 DB 콜레이션과 결과 의미를 유지하기 위해 채택하지 않았습니다.
+
+**시험용 개선안:**
+
+- [대체 검색 및 Nori 어댑터](../../db/tests/community-search/engine-comparison-repository.java.txt)의 정규식 제거 본문·공백 제거 제목/본문을 [시험 DB 트리거](../../deploy/nori-trial/mysql-fallback-projection.sql)로 원본과 같은 트랜잭션에서 유지합니다. 먼저 원래 필터·관련도·페이지 규칙으로 글 ID를 뽑고, 같은 SQL 문에서 목록 데이터를 가져옵니다. Nori 후보 조회에도 ID 조건을 명시하되 현재 리비전·공개 상태·동네·카테고리 검사는 유지합니다.
+- [색인 작업자](../../db/tests/community-search/nori-index-worker.cjs)의 대기 작업 복합 인덱스를 사용하고, 색인 없음이 명시된 ES HTTP 404에만 250ms 재확인 간격을 적용합니다. 검색 결과·게시글 본문 캐시는 만들지 않습니다.
+- 2차 개선은 공개 글의 제목·본문 원문/공백 제거 표현에서 연속 한글 두 글자의 후보 인덱스를 유지합니다. 다른 Unicode 또는 본문 크기 범위를 벗어난 글은 후보 인덱스를 건너뛰고, 원문 `LIKE` 및 기존 정렬·공개 조건을 항상 적용합니다. 숨김·삭제된 글의 후보는 같은 트랜잭션에서 제거합니다. 색인 자체는 검색 결과를 결정하지 않으며 전체 대조를 수행합니다.
+- [CPU 분리 오버라이드](../../deploy/nori-trial/compose.cpu-study-split.yml)에서는 부하 생성기만 독립 CPU에 배치하고 실제 색인 작업자·스캐너는 서버 CPU에 유지합니다. 쓰기 제한의 회원·작성시각 조회에는 동일한 범위·횟수 규칙을 유지하는 커버링 인덱스를 추가했습니다. 실행 계획에서 `trial_writer_created`의 range/Using index를 확인했습니다. JVM CPU 설정도 서버 CPU 개수와 맞춥니다.
+
+고정 요청률 시험에서 예정 발송 시각부터 응답까지 p95의 변화는 다음과 같습니다. 기준은 검색 p95 500ms, 쓰기 1,000ms·누락/오류/위반 0·발송 지연 p95 50ms 이하입니다.
+
+| 로컬 구성 | 20 검색/s p95 | 40 검색/s p95 | 60 검색/s p95 | 최고 구간 검색 성공/예정 | 고정 부하 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 기존, 전체 2 CPU 공유 | 267.34 | 61.06 | 8,778.53 | 2,836/3,600 | 실패 |
+| 1차 파생 문자열·ID 조회·작업자 개선, 전체 2 CPU | 154.97 | 52.52 | 5,652.72 | 3,545/3,600 | 실패 |
+| 2차 한글 후보 인덱스, 전체 2 CPU | 442.22 | 102.67 | 7,541.68 | 3,413/3,600 | 실패 |
+| 서버 2 CPU + 부하 생성 1 CPU·쓰기 인덱스 | 246.99 | 115.06 | 5,662.91 | 3,571/3,600 | 실패 |
+| **서버 4 CPU + 부하 생성 1 CPU·동일 개선 코드** | **79.31** | **26.93** | **28.12** | **3,600/3,600** | **통과** |
+
+1차에서 Nori 후보 DB 재조회 검사 행 506,988개·대기 조회 22,496개로 감소했지만 대체 `LIKE` 누적 시간은 454.27초였습니다. 2차에서 후보·파생 `LIKE` 누적 시간은 341.24초였으며 전체 색인·대기 0건과 공개 범위 대조는 통과했으나 쓰기 유지 비용 및 CPU 경합 때문에 최고 구간 지연은 오히려 일부 악화됐습니다. 후보 인덱스는 합성 데이터 약 1만 건에서 약 218,000행·데이터와 인덱스 합 약 21MiB가 추가됐습니다. 서버 CPU를 4개로 늘린 동일 코드에서는 후보·파생 `LIKE`가 21.44+8.49=29.93초였으나 이 차이는 코드 변경만의 효과가 아니라 CPU 여유를 포함합니다. 따라서 개선 코드만으로 전체 2 CPU의 용량을 충족했다고 결론 내리지 않습니다.
+
+2차 및 서버 2 CPU 분리 시험은 고정 부하 실패와 별개로 재구축 정합성을 완료했습니다. 각각 전체 10,524/10,531건, ES-DB 불일치·대기·공개 범위/수정 전 내용 위반 0건이었고, 두 실행에서 각각 Nori 페이지 31개와 기존 `LIKE` 대비 페이지 278개의 완전 동등성·파생 문자열 및 후보 인덱스 전체 일치가 확인됐습니다. 추가 롤백 검사에서 편집기 표시 줄 제외·공백 제거, 수정 전 후보 제거, 숨김 후보 제거, 특수 Unicode 우회도 통과했습니다. [기준 원본](../../db/tests/community-search/nori-local-cpu-baseline-results-v1.json) · [1차](../../db/tests/community-search/nori-local-cpu-optimized-attempt1-results-v1.json) · [2차](../../db/tests/community-search/nori-local-cpu-optimized-results-v1.json) · [서버 2 CPU 분리](../../db/tests/community-search/nori-local-cpu-split-results-v1.json)
+
+**최종 4 CPU 서버 결과 (12월 14일):** API·MySQL·Elasticsearch·색인 작업자/스캐너는 CPU `0,1,2,3`, 요청 생성기는 CPU `4`에 고정했습니다. 동일 검색 7,200/7,200 및 등록·수정·삭제 각각 360/360건이 모두 성공했습니다. 최고 구간의 검색 3,600건은 모두 색인 없음에 따른 MySQL 대체(HTTP 404)였고, 예정 시각 기준 등록·수정·삭제 p95는 48.01/73.07/33.51ms, 검색 p95는 28.12ms였습니다. 전체 단계·작업의 발송 지연 p95는 1.56ms 이하, 미발송 및 요청 오류는 0건이었습니다. 색인 없음 재확인 간격이 적용된 응답은 제어 검색 포함 3,389건입니다.
+
+- 동일 시험 색인의 부분 스캔 10배치 2,560건에서 실제 프로세스를 종료했습니다. 중단 2,021.75ms(중단 중 검색 120건), ID 0부터 같은 색인 재스캔 4,859.55ms, 재구축 스캔 완료 8,916.32ms, 기존 색인 유실부터 별칭 연결 확인까지 63,373.68ms(60초 부하 종료 대기 포함)였습니다. 재스캔 중 버전 충돌 2,607건과 별도의 명시적 지연 쓰기 5건 거절을 확인했습니다.
+- 전후 MySQL의 ID·리비전·공개 여부·동네·분류·검색 필드를 전체 비교했습니다. 마지막 10,532건(공개 10,167·삭제/숨김 표식 365), 불일치 0·대기 0건, 고정 Nori 검색 페이지 31/31 복원입니다. 지역·카테고리·삭제·숨김·수정 이전 제목/본문·이동/재분류에 대한 점검에서 공개 범위 또는 오래된 데이터 노출 위반 0건입니다.
+- 기존 `LIKE`와 개선 경로의 전체 응답(순서·페이지·본문·추천어) 278/278개, 전체 파생 문자열 10,532건, 보조 후보 인덱스 217,860행 대조에서 불일치 0건입니다. 보수적 Unicode 우회 글 1건과 추가 트리거 롤백 검사를 확인했습니다. [4 CPU 실행기 원본](../../db/tests/community-search/nori-local-cpu-four-results-v1.json) · [전체 비교·진단·판정](../../db/tests/community-search/nori-local-cpu-study-assessment-v1.json)
+
+**판정:** 기존 PC의 서버 4 CPU + 외부 부하 생성 1 CPU 구성에서 로컬 합성 시험 성능·정합성·공개 범위 검증을 통과했습니다. 서버 2 CPU는 부하 생성기 분리 후에도 통과하지 못했고 당시 서버 3 CPU는 시험하지 않아 4 CPU가 절대 최소 사양이라고 단정하지 않았습니다. 최종 컨테이너 3개 healthy·재시작/OOM 0, 종료 직전 MySQL 10,532건·대기 0건 및 ES 10,532건·실패 샤드 0건을 다시 확인했습니다. 로컬 시험 프로젝트 5개는 모두 중지했고 합성 결과 전용 볼륨만 보존했습니다. 또한 이 실행은 전체 2 vCPU의 Cloud Shell 또는 현재 `zip-staging` 호스트 검증을 대신하지 않습니다. 시험 전용 SQL·어댑터만 개선했고 운영 코드·데이터·서비스·클라우드 리소스는 변경하지 않았으므로 **운영 도입 보류**를 유지합니다. 이후 CPU 3개와 운영형 합성 부하 결과는 [후속 검증](#2026-12-14-서버-3-cpu와-운영형-합성-부하-검증)에서 확인합니다.
+
+### 2026-12-14 서버 3 CPU와 운영형 합성 부하 검증
+
+사용자의 무료 로컬 시험 요청에 따라 Docker Desktop의 서버 CPU `0,1,2`와 독립 부하 생성 CPU `3`으로 시험했습니다. 서버 CPU에는 API·MySQL·Elasticsearch와 색인 작업자·스캐너를 모두 포함합니다. 기존 서버 2/4 CPU 분리 시험과 API·DB·ES 이미지, JAR, 고정 입력 및 실행기 해시가 같은 상태에서 다른 CPU 개수만 지정했습니다. 클라우드·기존 서비스에 접속하지 않았고 이미지 다운로드 없이 새 내부 네트워크·전용 볼륨·호스트 포트 0의 시험을 사용했습니다.
+
+**기존 고정 시험:** 합성 10,160건, 구간당 60초, 검색 p95 500ms·쓰기 p95 1,000ms·발송 지연 p95 50ms 이내와 오류/누락/공개 범위 위반 0건 기준입니다.
+
+| 서버 CPU 수 (부하 생성 별도 1 CPU) | 20 검색/s p95 | 40 검색/s p95 | 60 검색/s p95 | 최고 검색 성공 | 고정 부하 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 2개 | 246.99ms | 115.06ms | 5,662.91ms | 3,571/3,600 | 실패 |
+| **3개** | **145.11ms** | **35.87ms** | **53.00ms** | **3,600/3,600** | **통과** |
+| 4개 | 79.31ms | 26.93ms | 28.12ms | 3,600/3,600 | 통과 |
+
+3 CPU는 검색 7,200/7,200건, 등록·수정·삭제 각각 360/360건, 최고 구간 각 쓰기 p95 89.27·86.05·51.48ms, 발송 지연 p95 최대 1.65ms입니다. 첫 구간 2건은 Nori 시간 초과 뒤 MySQL 대체 성공, 최고 구간 3,600건은 모두 색인 없음 대체로 성공했습니다. 스캔 2,560건에서 실제 중단 2,045.61ms(중단 중 검색 122건), 같은 색인 ID 0부터 재시작 7,216.81ms, 스캔 완료 12,119.85ms, 별칭 확인까지 63,766ms(60초 구간 종료 대기 포함)였습니다. ES-DB 전체 10,532건(공개 10,167·비공개 표식 365)과 대기 작업 0건, 수정 전 내용·공개 범위 위반 0건, 고정 Nori 검색 31/31 복원, 기존/개선 MySQL API 278페이지·파생 검색 및 후보 색인 217,860행 불일치 0건을 확인했습니다. [3 CPU 기준 결과](../../db/tests/community-search/nori-local-cpu-three-results-v1.json)
+
+**운영형 별도 계획:** 실제 운영 피크 자료는 아직 없으므로 [커뮤니티 API 계약](../../frontend/API.md)을 기준으로 목록·상세·검색·쓰기와 지역·카테고리·정렬을 함께 사용하는 합성 대리 부하를 사전 고정했습니다. 데이터는 기존 10,160건에 합성 글 10,000건을 추가하고, 읽기와 쓰기를 동시에 독립 도착률로 생성합니다. [고정 계획](../../db/tests/community-search/nori-operational-workload-v1.json) · [운영형 실행기](../../db/tests/community-search/nori-operational-load.cjs) · [메모리 제한](../../deploy/nori-trial/compose.operational-study.yml)
+
+| 구간 | 시간 | 검색/s | 목록/s | 상세/s | 등록·수정·삭제 각각/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 평시 | 90초 | 15 | 15 | 8 | 1 |
+| 혼잡 | 120초 | 30 | 30 | 15 | 1 |
+| 색인 유실·중단·재시작 | 180초 | 60 | 60 | 30 | 3 |
+
+검색은 고정 사례 30%, 공통 50%, 추가 주제 10%, 드문/빈 결과 10%로 분산하고 더 보기 페이지, 선택한 타 동네, 여러 조회 정렬도 포함합니다. 목록·검색의 항목별 지역·카테고리·삭제 및 수정 내용과 정상·수정된 상세/이미 숨김·삭제된 상세의 404를 검증합니다. 고정 시험처럼 별칭 교체 전후 전체 색인과 MySQL 및 보조 후보를 대조합니다. DB 1.5GiB, Elasticsearch 2GiB, API 1.25GiB, 실행기(서버 색인 작업자 포함) 0.75GiB의 총 5.5GiB 컨테이너 메모리 상한을 두고 추가 스왑을 금지했습니다. 실제 서비스 전체와 다수 고객 세션·첨부·다른 앱 기능의 혼합 부하는 이 시험 범위에 포함되지 않습니다.
+
+3 CPU 운영형 실행은 평시·혼잡의 13,050/13,050건을 성공했지만 최고 구간의 동시 요청 상한 256에 도달해 아래와 같이 실패했습니다. 이 구간의 성공한 검색 9,200건은 모두 MySQL 대체였고 발송 지연 p95는 최대 4.22ms였으므로 클라이언트 예약 시각 지연보다 서버 처리·대기 병목이 확인됐습니다. 데이터 정합성은 별도로 통과했습니다(ES-DB 20,781건, 대기·불일치·공개 범위/오래된 내용 위반 0, Nori 31/31, 기존/개선 MySQL 278페이지, 전체 후보 444,249행). 스캐너는 2,560건에서 중단 후 같은 색인으로 재시작했으며 중단 7.61초, 재스캔 56.39초, 별칭 확인 187.66초였습니다. [3 CPU 운영형 결과](../../db/tests/community-search/nori-local-operational-three-results-v1.json)
+
+| 3 CPU 최고 구간 | 예정 | 성공 | 누락 | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 검색 | 10,800 | 9,200 | 1,600 | 3,656.14ms |
+| 목록 | 10,800 | 8,433 | 2,367 | 3,611.01ms |
+| 상세 | 5,400 | 4,666 | 734 | 3,453.21ms |
+| 등록 | 540 | 399 | 141 | 2,638.74ms |
+| 수정 | 540 | 382 | 158 | 2,586.95ms |
+| 삭제 | 540 | 386 | 154 | 2,452.30ms |
+
+첫 운영형 실행에서는 우연히 수정 직후의 글이 목록/검색에 포함된 수도 추가 판정했으나, 합성 수정 문자열이 요청 검색어에 없어 그 표본은 0건이었습니다. 수정된 상세 725건과 재구축의 명시적 수정 전 제목·본문 제외/새 내용 포함 검사는 통과했습니다. 후속 실행은 부하·데이터·요청·안전 검사·성능 판정 기준을 바꾸지 않고, 최종 판정에서 우연한 목록 노출 횟수 대신 이 명시적인 복구 중/후 공개 범위 검사를 필수로 확인하도록 바로잡았습니다. 따라서 3 CPU의 처리율·지연 실패 판정은 변경되지 않습니다.
+
+4 CPU 운영형 재시험은 평시·혼잡을 다시 통과했지만 최고 구간 검색 10,715/10,800(p95 1,953.53ms), 목록 10,675/10,800(p95 2,000.82ms), 상세 5,369/5,400(p95 1,883.95ms), 등록·수정·삭제 535·528·528/540건으로 실패했습니다. 최고 구간 예정 28,620건 중 28,350건 성공, 누락 267건 및 전송 오류 3건입니다. 전체 20,917건 일치, 대기·공개 범위/오래된 내용 위반 0건, 기존/개선 278페이지·후보 440,565행 일치를 확인했습니다. 호스트 표본 시각에 약 215초의 공백이 관찰되어 연속적인 벽시계 복구 시험으로 간주하지 않습니다. 실행기 기록의 발송 지연 p95는 최대 3.94ms이고 API·DB·ES가 서버 4 CPU 한도에 가까운 표본도 확인했지만, 호스트 공백의 세부 원인·개별 요청 영향은 확인되지 않았습니다. [4 CPU 운영형 결과](../../db/tests/community-search/nori-local-operational-four-results-v1.json)
+
+**5 CPU 운영형 시험 통과:** 20,160건으로 시작하여 390초의 세 구간에서 검색 15,750/15,750, 목록 15,750/15,750, 상세 7,920/7,920, 등록·수정·삭제 각 750/750건, 합계 41,670/41,670건을 성공했습니다. 전체 요청 누락·오류 0, 최대 발송 지연 p95 2.07ms, 최고 구간 검색 10,800건은 모두 색인 없음 MySQL 대체였습니다. [5 CPU 운영형 결과](../../db/tests/community-search/nori-local-operational-five-results-v1.json)
+
+| 5 CPU 운영형 구간 | 검색 p95 | 목록 p95 | 상세 p95 | 등록 p95 | 수정 p95 | 삭제 p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 평시 | 46.30ms | 126.59ms | 20.78ms | 82.40ms | 84.61ms | 40.95ms |
+| 혼잡 | 25.81ms | 115.30ms | 11.24ms | 68.38ms | 40.93ms | 32.72ms |
+| 색인 유실·재구축 최고 | 294.14ms | 374.79ms | 255.83ms | 215.50ms | 241.64ms | 239.61ms |
+
+같은 색인 재구축 스캐너를 2,560건에서 강제 중단(5,842.53ms, 중단 중 검색 350건), ID 0부터 재시작(17,692.54ms), 전체 스캔 완료(27,293.68ms), 별칭 확인(186,288.02ms, 180초 부하 종료 대기 포함)을 확인했습니다. 지연된 구 버전 5건의 쓰기는 모두 거절됐습니다. 전체 20,922건(공개 20,167, 비공개 표식 755), ES-DB 불일치 0, 미처리 대기 0, 고정 Nori 검색 31/31 복원, 기존/개선 MySQL 검색 278페이지와 후보 440,199행 동등성을 확인했습니다. 검색 결과 173,579개 항목, 일반 목록 315,000개 항목, 정상 상세 7,129건(수정 상세 791건 포함), 숨김/삭제 상세 404 791건 및 고정 수정 전/후 공개 범위 검사의 위반은 총 0건입니다. MySQL·ES·API 모두 healthy, OOM/재시작 0, ES 실패 샤드 0을 종료 전 재확인했습니다.
+
+**4 CPU 연속 재시험 통과:** 첫 4 CPU 실행의 호스트 표본 공백을 피하고 한 차례 더 같은 데이터·요청·메모리 상한·실행기 해시·API 이미지로 실행했습니다. 41,670/41,670건 성공, 오류·누락 0, 최고 검색/목록/상세 p95 25.19/77.96/11.57ms, 등록/수정/삭제 31.72/39.98/31.90ms, 발송 지연 p95 최고 1.65ms였습니다. 최고 검색 10,800건 모두 MySQL 대체로 성공하고, 최대 동시 진행 요청 57개였습니다. 스캐너 중단 2,013.16ms(중단 중 검색 120건), 재스캔 6,702.96ms, 스캔 완료 10,446.68ms, 별칭 확인 184,346.83ms입니다. 최종 전체 20,922건·대기 0건·공개/오래된 내용 위반 0건·고정 Nori 31페이지 복원·MySQL 278페이지 및 후보 440,199행 일치와 서비스 건강 상태를 확인했습니다. 4 CPU 재시험이 앞선 5 CPU보다 빠른 것은 CPU 개수를 늘렸을 때의 역전 효과로 해석하지 않습니다. 시점별 호스트 성능 차이의 원인은 통제되지 않았으며, 용량 판정은 각 실행의 절대 기준에 맞춰 구분합니다. [4 CPU 연속 재시험 결과](../../db/tests/community-search/nori-local-operational-four-repeat-results-v1.json)
+
+**3 CPU 연속 재시험 실패:** 호스트 변동으로 사양을 과다 산정하지 않도록 3 CPU도 한 번 더 실행했습니다. 평시·혼잡은 통과했으나 최고 구간 검색 10,746/10,800(p95 957.93ms), 목록 10,731/10,800(p95 948.91ms), 상세 5,370/5,400(p95 818.43ms)과 쓰기 각 538·536·538/540건으로 미달했습니다. 전체 41,509/41,670건 성공, 발송 누락 161건·API 오류 0, 동시 진행 요청 256개, 발송 지연 p95 최고 1.62ms입니다. 전체 20,920건(공개 20,167·비공개 표식 753), 대기·ES-DB 불일치·공개/오래된 내용 위반 0, Nori 31/31·MySQL 278페이지·후보 440,271행의 일치를 확인했습니다. 두 번의 3 CPU 운영형 시험은 모두 호스트 표본 간격 최대 약 7.7초로 관측 공백 없이 성능 기준에서 실패했습니다. [3 CPU 연속 재시험 결과](../../db/tests/community-search/nori-local-operational-three-repeat-results-v1.json)
+
+**최소 사양 판정(로컬 합성 검증 범위):** 고정 10,160건·검색 60/s·쓰기 9/s 시험의 최소 통과 구성은 서버 논리 CPU 3개입니다. 20,160건·최고 총 159요청/s의 180초 장애 복구까지 포함한 운영형 시험에서도 통과한 가장 작은 서버는 **논리 CPU 4개**입니다(기준 고정 시험과 운영형 연속 재시험 모두 통과, 3 CPU 운영형 2회 실패). 외부 부하 생성은 서버와 별도 1개 논리 CPU가 필요합니다. 4 CPU 첫 실행의 실패와 호스트 표본 공백, 다른 시점의 비단조 성능 때문에 가변적인 환경에서 여유를 보려면 5 CPU를 보수적인 시험 후보로 권장합니다. 5 CPU는 운영형을 통과했으나 그 구성의 고정 시험을 따로 실행하지 않았습니다. 컨테이너 총 메모리 제한 5.5GiB(추가 스왑 없음)에서 통과했고 4 CPU 연속 재시험과 5 CPU의 최대 동시 Docker working set 표본은 각각 2,138.07/2,200.72MiB였습니다. 호스트·파일 캐시를 위한 2.5GiB 여유를 더해 전용 호스트 RAM 8GiB를 권장합니다. 4 CPU 연속 재시험의 데이터 볼륨은 MySQL 312MiB·ES 3MiB, 캐시 이미지 표시 크기 합계 5.32GB(레이어 중복 가능)로, 이미지·DB/색인·복구 임시 파일·로그를 위해 스택용 여유 디스크 20GiB 이상을 권장합니다. 더 작은 호스트 RAM/디스크·실제 운영 트래픽·장기 데이터 증가에 대한 절대 최소값은 미검증입니다. [모든 실행 비교·리소스·판정](../../db/tests/community-search/nori-local-capacity-assessment-v1.json)
+
+이번 로컬 시험 6개 프로젝트는 모두 중지했고 합성 데이터 전용 볼륨만 보존했습니다. 기존 `zip-staging` 및 Google Cloud에는 접속하지 않았고 유료 리소스·이미지 다운로드·운영 코드/DB 변경은 없었습니다. 기존 서버 2 vCPU 사전 점검·Cloud Shell의 실패와 실제 운영 피크 미확보를 반영하여 **운영 도입 보류**를 유지하며, 실제 운영 자원과 최종 검색·쓰기 경로를 포함해 별도 검증을 통과하기 전에는 기존 서비스에 적용하지 않습니다.
+
 ### 최신순과 제목 일치 우선 정렬 비교
 
-2026-11-26 로컬 실행 · `8f2c998` 작업 트리 · 격리 MySQL 9.6.0과 Spring HTTP API. 두 방식 모두 기존 제목·본문 `LIKE`와 공개 상태·지역·카테고리 조건을 사용했습니다. 시제품은 검색어가 제목에 연속으로 포함된 글을 먼저 배치하고, 각 그룹에서 작성 시각과 ID 내림차순을 유지했습니다. [현행 검색 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L115) · [LIKE 검색어 이스케이프](../../backend/src/main/java/com/zip/backend/common/Sql.java#L25)
+2026-11-26 로컬 실행 · `8f2c998` 작업 트리 · 격리 MySQL 9.6.0과 Spring HTTP API. 두 방식 모두 기존 제목·본문 `LIKE`와 공개 상태·지역·카테고리 조건을 사용했습니다. 시제품은 검색어가 제목에 연속으로 포함된 글을 먼저 배치하고, 각 그룹에서 작성 시각과 ID 내림차순을 유지했습니다. [현행 검색 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L124) · [LIKE 검색어 이스케이프](../../backend/src/main/java/com/zip/backend/common/Sql.java#L29)
 
 | 검색 품질 | 현행 최신순 | 제목 일치 우선 |
 | --- | ---: | ---: |
@@ -454,7 +546,7 @@ Cloud Shell은 Google 관리 임시 VM으로서 서비스 자체는 무료이나
 
 `곰팡이 제거` 방법 글은 2위에서 1위, 최신 본문 언급 6건이 앞선 `보일러 누수` 대처 글은 7위에서 1위로 올랐습니다. `주차 등록` 절차가 본문에 있는 글은 제목에만 검색어가 있는 잡담 글에 밀려 1위에서 2위로 내려갔습니다. `분리 수거`로 `분리수거` 글을 찾는 경우는 두 방식 모두 0건이었습니다. 정답이 없는 `우주망원경`도 두 방식 모두 0건이었습니다. 품질 평가는 합성 사례를 사용했습니다.
 
-`here`·`near`·`all`에서 기대한 공개 글 ID를 모두 확인했습니다. 다른 카테고리의 글과 신고로 숨긴 글, 작성자가 삭제한 글은 두 방식의 목록에서 제외됐습니다. 고정 데이터 41건을 20·20·1건으로 조회했을 때 중복·누락 없이 `hasNext`가 `true`·`true`·`false`였습니다. `%`·`_`·`!`는 일반 문자로 검색됐고, 검색어가 없거나 공백만 있을 때는 기존 정렬과 일치했습니다. [페이지 규칙](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L60)
+`here`·`near`·`all`에서 기대한 공개 글 ID를 모두 확인했습니다. 다른 카테고리의 글과 신고로 숨긴 글, 작성자가 삭제한 글은 두 방식의 목록에서 제외됐습니다. 고정 데이터 41건을 20·20·1건으로 조회했을 때 중복·누락 없이 `hasNext`가 `true`·`true`·`false`였습니다. `%`·`_`·`!`는 일반 문자로 검색됐고, 검색어가 없거나 공백만 있을 때는 기존 정렬과 일치했습니다. [페이지 규칙](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78)
 
 게시글 10,067건에서 검색어 4개와 동시 요청 4개를 사용했습니다. 준비 요청 후 지역·페이지·정렬 조합별 240회씩 측정하고 번갈아 요청 순서를 바꿨습니다. 격리 환경을 새로 띄워 두 번 반복했으며 총 5,760개 측정 요청에서 오류가 없었습니다. 표는 두 실행에서 측정한 HTTP API p95의 범위이며 단위는 ms입니다.
 
@@ -467,15 +559,15 @@ Cloud Shell은 Google 관리 임시 VM으로서 서비스 자체는 무료이나
 | `all` 첫 페이지 | 7.69–8.20 | 60.51–62.88 |
 | `all` 더 보기 | 8.43–8.88 | 61.01–61.09 |
 
-`곰팡이 제거`의 `EXPLAIN ANALYZE`에서 최신순은 인덱스를 역순으로 읽고 결과 21건을 모으면 멈췄습니다. `all` 첫 페이지에서 읽은 게시글 행은 최신순 210건, 제목 우선 10,065건이었습니다. 제목 우선은 공개 행을 검사한 뒤 검색어에 따른 제목 일치 여부를 기준으로 정렬했습니다. 첫 페이지와 더 보기의 p95는 두 실행의 모든 조건에서 제목 우선이 높았습니다. 이 구현은 운영 반영을 보류하고 현행 최신순을 유지하는 편이 적합합니다. 실제 검색어 분포와 운영 부하는 미측정입니다. [게시글 인덱스](../../db/schema.sql#L533)
+`곰팡이 제거`의 `EXPLAIN ANALYZE`에서 최신순은 인덱스를 역순으로 읽고 결과 21건을 모으면 멈췄습니다. `all` 첫 페이지에서 읽은 게시글 행은 최신순 210건, 제목 우선 10,065건이었습니다. 제목 우선은 공개 행을 검사한 뒤 검색어에 따른 제목 일치 여부를 기준으로 정렬했습니다. 첫 페이지와 더 보기의 p95는 두 실행의 모든 조건에서 제목 우선이 높았습니다. 이 구현은 운영 반영을 보류하고 현행 최신순을 유지하는 편이 적합합니다. 실제 검색어 분포와 운영 부하는 미측정입니다. [게시글 인덱스](../../db/schema.sql#L550)
 
 ### 검색 정렬과 관련도
 
 2026-11-26 구현 · `8f2c998` 기반 작업 트리. 게시글 검색은 공개 상태·동네·카테고리를 적용하고 검색어를 공백 단위로 나눠 모든 단어가 제목이나 본문에 있는 글을 찾습니다. `분리 수거`로 `분리수거` 글도 찾을 수 있습니다. 관련도순은 연속 구문 일치를 우선하고, 같은 그룹 안에서 모든 단어가 제목과 본문 양쪽에 있는 글을 우선합니다. 검색어가 있으면 기본 관련도순, 없으면 최신순을 적용합니다. [게시글 검색 구현](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L116) · [검색 요청·정렬·교정 제안 계약](../../frontend/API.md#동네-게시글-검색)
 
-검색어를 공백으로 나눈 뒤 한글 음절만 3자 이상인 단어는 제목과 본문의 일반 공백을 각각 제거해 비교합니다. `층간소음`으로 `층간 소음`을, `무인택배함 비밀번호`로 `무인 택배함 비밀번호`를 찾을 수 있습니다. 두 글자 이하나 숫자·기호가 섞인 단어는 원문에서 비교합니다. 여러 단어의 관련도 점수는 원문 일치를 기준으로 계산합니다. 검색어 전체가 한글 음절만 3자 이상인 한 단어이면 기존처럼 공백을 제거해 제목과 본문 양쪽의 일치를 비교하고, 같은 그룹에서는 제목 일치가 앞섭니다. 제목과 본문 사이 또는 문장부호를 넘어 문자열을 합치지 않습니다. 서버와 모의 모드에 같은 규칙을 적용합니다. [SQL 검색과 순위](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L125) · [모의 검색](../../frontend/src/features/community/postSearch.ts)
+검색어를 공백으로 나눈 뒤 한글 음절만 3자 이상인 단어는 제목과 본문의 일반 공백을 각각 제거해 비교합니다. `층간소음`으로 `층간 소음`을, `무인택배함 비밀번호`로 `무인 택배함 비밀번호`를 찾을 수 있습니다. 두 글자 이하나 숫자·기호가 섞인 단어는 원문에서 비교합니다. 여러 단어의 관련도 점수는 원문 일치를 기준으로 계산합니다. 검색어 전체가 한글 음절만 3자 이상인 한 단어이면 기존처럼 공백을 제거해 제목과 본문 양쪽의 일치를 비교하고, 같은 그룹에서는 제목 일치가 앞섭니다. 제목과 본문 사이 또는 문장부호를 넘어 문자열을 합치지 않습니다. 서버와 모의 모드에 같은 규칙을 적용합니다. [SQL 검색과 순위](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L216) · [모의 검색](../../frontend/src/features/community/postSearch.ts)
 
-동네생활의 정렬 메뉴에서 최신순, 조회순, 인기순, 관련도순을 선택할 수 있습니다. 빈 검색창에 검색어를 입력하면 관련도순으로 시작합니다. 검색 중 정렬을 직접 바꿀 수 있고, 검색어를 지우면 이전 목록 정렬로 돌아갑니다. 조회순은 누적 조회수, 인기순은 ‘지금 뜨는 동네 이야기’와 같은 공감 수 + 2 × 댓글 수를 사용합니다. 서버에서 정렬한 뒤 페이지를 나누고 모의 모드도 같은 기준을 사용합니다. 별도 홈 인기 글 API는 내 동네 공개 글을 누적 조회수로 최대 3개 조회합니다. 집계 API는 호출마다 공개 글의 조회수를 1 증가시킵니다. [동네생활 화면](../../frontend/src/features/community/components/CommunityBoard.tsx) · [모의 검색과 인기 점수](../../frontend/src/features/community/postSearch.ts) · [홈 인기 글 범위](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L107)
+동네생활의 정렬 메뉴에서 최신순, 조회순, 인기순, 관련도순을 선택할 수 있습니다. 빈 검색창에 검색어를 입력하면 관련도순으로 시작합니다. 검색 중 정렬을 직접 바꿀 수 있고, 검색어를 지우면 이전 목록 정렬로 돌아갑니다. 조회순은 누적 조회수, 인기순은 ‘지금 뜨는 동네 이야기’와 같은 공감 수 + 2 × 댓글 수를 사용합니다. 서버에서 정렬한 뒤 페이지를 나누고 모의 모드도 같은 기준을 사용합니다. 별도 홈 인기 글 API는 내 동네 공개 글을 누적 조회수로 최대 3개 조회합니다. 집계 API는 호출마다 공개 글의 조회수를 1 증가시킵니다. [동네생활 화면](../../frontend/src/features/community/components/CommunityBoard.tsx) · [모의 검색과 인기 점수](../../frontend/src/features/community/postSearch.ts) · [홈 인기 글 범위](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L151)
 
 격리 MySQL 9.6.0에서 구현된 Spring API에 `sort`를 바꿔 요청했습니다. 정답이 정해진 합성 검색어 13개를 채점했고, 결과가 없어야 하는 대조 검색어는 모든 정렬에서 0건이었습니다. `곰팡이 제거`·`보일러 누수`에서는 관련도순이 정답을 각각 2위·7위에서 1위로 올렸습니다. `세탁기 배수`는 조회·인기 상위 글에 묻힌 정답을 관련도순이 1위에 배치했습니다. `입주 신고`는 제목과 본문에 단어가 나뉜 정답을 연속 구문이 있는 잡담 글이 앞서 관련도 2위였습니다.
 
@@ -486,13 +578,13 @@ Cloud Shell은 Google 관리 임시 VM으로서 서비스 자체는 무료이나
 | 인기순 | 12/13 | 13/13 | 32.38 ms | 59.00 ms | 62.11 ms |
 | 관련도순 | 12/13 | 13/13 | 31.98 ms | 58.29 ms | 64.76 ms |
 
-응답 시간은 합성 게시글 10,073건에서 검색어 4개와 동시 요청 4개를 사용해 측정했습니다. 지역·페이지·정렬 조합별 128회, 측정 요청 총 3,072건에서 오류는 0건이었습니다. 네 정렬의 `here`·`near`·`all`에서 범위 밖·다른 카테고리·숨김·삭제 글의 노출은 0건입니다. 고정된 41건을 `20·20·1`건으로 모두 반환했고 특수문자 검색과 기본 정렬을 확인했습니다. 조회수와 반응이 요청 사이에 바뀌면 페이지 경계도 이동할 수 있습니다. 화면은 반복 수신한 글 ID를 한 번만 표시합니다. 운영 검색어 분포와 운영 응답 시간은 미측정입니다. 백엔드 커뮤니티 통합 테스트 18개와 프론트 빌드·린트를 통과했습니다. 모바일 WebKit의 모의 화면에서 기본값, 네 정렬, 조회수 표기와 세 동네 탭을 확인했습니다. 행정동이 붙은 모의 주소는 이웃 목록의 시·군·구 키로 비교합니다. [검색 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java#L128) · [모의 동네 범위](../../frontend/src/features/community/components/CommunityBoard.tsx#L40)
+응답 시간은 합성 게시글 10,073건에서 검색어 4개와 동시 요청 4개를 사용해 측정했습니다. 지역·페이지·정렬 조합별 128회, 측정 요청 총 3,072건에서 오류는 0건이었습니다. 네 정렬의 `here`·`near`·`all`에서 범위 밖·다른 카테고리·숨김·삭제 글의 노출은 0건입니다. 고정된 41건을 `20·20·1`건으로 모두 반환했고 특수문자 검색과 기본 정렬을 확인했습니다. 조회수와 반응이 요청 사이에 바뀌면 페이지 경계도 이동할 수 있습니다. 화면은 반복 수신한 글 ID를 한 번만 표시합니다. 운영 검색어 분포와 운영 응답 시간은 미측정입니다. 백엔드 커뮤니티 통합 테스트 18개와 프론트 빌드·린트를 통과했습니다. 모바일 WebKit의 모의 화면에서 기본값, 네 정렬, 조회수 표기와 세 동네 탭을 확인했습니다. 행정동이 붙은 모의 주소는 이웃 목록의 시·군·구 키로 비교합니다. [검색 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java#L250) · [모의 동네 범위](../../frontend/src/features/community/components/CommunityBoard.tsx#L43)
 
 #### 관련도순 적용 후 검증 후보
 
 2026-11-26 제안 · 관련도순 기본값을 기준으로 대표 검색어 평가와 서버 모드 확인을 먼저 진행합니다. 평가용 검색어와 기대 게시글 ID를 결과 확인 전에 정합니다. 연속 구문이 잡담을 앞세우는 사례, 한국어 조사·복합어, 한 글자, 적합한 글이 없는 검색을 포함합니다. 동네 범위별 1위·상위 5개 적중률, 적합한 글이 있는데도 결과가 없는 비율, 첫 페이지와 더 보기의 API p95를 기록합니다. 검색 범위가 다른 요청은 명시적 `scope`로 재현하고, `scope` 생략과 인증 상태는 [계약 확인](#게시글-검색-비교-절차)에서 따로 다룹니다. 범위 밖·삭제·숨김 글의 노출은 0건을 확인합니다.
 
-평가에서 관련 글이 내려가는 실패가 반복되면 관련도 규칙을 조정하고, 범위 안에 적합한 글이 없는 사례가 많으면 검색어 수정이나 사용자가 선택하는 범위 변경 안내를 검토합니다. 넓은 범위의 p95가 목표를 넘으면 현재 MySQL 실행 계획과 읽은 행 수를 먼저 확인합니다. 한국어 검색 누락 또는 부하 문제가 반복될 때 동일 평가셋으로 `ngram`·Nori를 다시 비교합니다. 현재 근거는 격리 데이터와 모의 화면입니다. [검색 정렬과 관련도](#검색-정렬과-관련도) · [현재 결과 없음 화면](../../frontend/src/features/community/components/CommunityBoard.tsx#L259)
+평가에서 관련 글이 내려가는 실패가 반복되면 관련도 규칙을 조정하고, 범위 안에 적합한 글이 없는 사례가 많으면 검색어 수정이나 사용자가 선택하는 범위 변경 안내를 검토합니다. 넓은 범위의 p95가 목표를 넘으면 현재 MySQL 실행 계획과 읽은 행 수를 먼저 확인합니다. 한국어 검색 누락 또는 부하 문제가 반복될 때 동일 평가셋으로 `ngram`·Nori를 다시 비교합니다. 현재 근거는 격리 데이터와 모의 화면입니다. [검색 정렬과 관련도](#검색-정렬과-관련도) · [현재 결과 없음 화면](../../frontend/src/features/community/components/CommunityBoard.tsx#L291)
 
 #### 대표 검색어 30개 기준 평가
 
@@ -534,7 +626,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 #### 오타 교정 검색어 제안
 
-회원 검색 첫 페이지에서 결과가 0건이면 생활 검색어 목록과 한글 자모 하나가 다른 후보를 비교합니다. 동일한 동네 범위·카테고리에서 공개 글을 찾을 수 있는 후보가 정확히 하나일 때 `suggestedQuery`를 반환합니다. 후보는 검색어의 한 단어만 교정하고, 둘 이상의 공개 결과 후보가 있거나 후보 자체가 4개를 넘으면 생략합니다. 예를 들어 `방충망 교채`에서 ‘방충망 교체’로 검색을 선택하면 현재 동네·카테고리·정렬을 유지해 다시 검색합니다. 두 글자 이하의 검색어, 검색 결과가 있는 요청, 첫 페이지 이후, 관리자 목록은 제안하지 않습니다. [서버 후보 규칙](../../backend/src/main/java/com/zip/backend/community/CommunitySearchSuggestion.java) · [공개 결과 확인](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L60) · [교정 버튼](../../frontend/src/features/community/components/CommunityBoard.tsx)
+회원 검색 첫 페이지에서 결과가 0건이면 생활 검색어 목록과 한글 자모 하나가 다른 후보를 비교합니다. 동일한 동네 범위·카테고리에서 공개 글을 찾을 수 있는 후보가 정확히 하나일 때 `suggestedQuery`를 반환합니다. 후보는 검색어의 한 단어만 교정하고, 둘 이상의 공개 결과 후보가 있거나 후보 자체가 4개를 넘으면 생략합니다. 예를 들어 `방충망 교채`에서 ‘방충망 교체’로 검색을 선택하면 현재 동네·카테고리·정렬을 유지해 다시 검색합니다. 두 글자 이하의 검색어, 검색 결과가 있는 요청, 첫 페이지 이후, 관리자 목록은 제안하지 않습니다. [서버 후보 규칙](../../backend/src/main/java/com/zip/backend/community/CommunitySearchSuggestion.java) · [공개 결과 확인](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78) · [교정 버튼](../../frontend/src/features/community/components/CommunityBoard.tsx)
 
 2026-11-26 격리 MySQL 9.6.0의 Spring API에서 검색어와 기대 결과를 미리 적은 12개 사례를 평가했습니다. `방충망 교채`, `보일려 누수`, `폐건전찌 교환`, `24시간 약굳`의 네 사례에서 모두 제안을 받았고 다시 검색했을 때 기대 글이 1위였습니다. 변경 전 제안은 0/4였습니다. 정상 검색어, 짧은 검색어, 모호한 후보, 다른 카테고리, 숨김·삭제 글을 포함한 대조 사례 8개는 제안 0건을 유지했습니다. 세 동네 범위 전체에서는 예상 제안 9/9, 대조 27개에서 잘못된 제안 0건입니다. [고정 사례](../../db/tests/community-search/typo-holdout-v1.json) · [변경 전후 결과](../../db/tests/community-search/typo-results-v1.json)
 
@@ -546,7 +638,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 기존 30개는 회귀 비교에 사용하고, 개선 규칙과 별도로 새 검색어·검색 의도·기대 글을 실행 전에 고정합니다. 고정 30개의 주 평가 범위는 우리 동네 20개, 이웃과 전체가 각 5개이며, 교정용 별도 평가는 적합한 제안 4개와 대조 8개에 한정됐습니다. 새 평가는 지역명·장소명, 문장형 검색, 사전에 없는 오타, 적합한 글과 단순 언급 글이 섞인 경우를 포함합니다. 원문 검색의 순위와 교정 제안의 정확성·누락, 제안 선택 뒤 적합 글 도달을 각각 집계합니다. [고정 검색어](../../db/tests/community-search/fixture-v1.json) · [교정 평가 검색어](../../db/tests/community-search/typo-holdout-v1.json)
 
-교정 후보의 공개 결과를 확인하는 추가 조회는 별도 API 시간 측정이 남았습니다. 같은 데이터와 동시 요청 수에서 일반 검색과 0건 검색을 나누고, 0건은 후보가 없는 경우와 후보를 확인하는 경우를 나눠 변경 전후 p95와 오류율을 비교합니다. 직접 검색과 교정 후 재검색에서 지역·카테고리 범위 밖 또는 숨김·삭제 글이 한 건이라도 반환되면 도입을 보류합니다. [후보 확인 경로](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L60) · [기존 띄어쓰기 부하 결과](../../db/tests/community-search/spacing-results-v1.json)
+교정 후보의 공개 결과를 확인하는 추가 조회는 별도 API 시간 측정이 남았습니다. 같은 데이터와 동시 요청 수에서 일반 검색과 0건 검색을 나누고, 0건은 후보가 없는 경우와 후보를 확인하는 경우를 나눠 변경 전후 p95와 오류율을 비교합니다. 직접 검색과 교정 후 재검색에서 지역·카테고리 범위 밖 또는 숨김·삭제 글이 한 건이라도 반환되면 도입을 보류합니다. [후보 확인 경로](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78) · [기존 띄어쓰기 부하 결과](../../db/tests/community-search/spacing-results-v1.json)
 
 2026-11-28 검토 · [여러 단어 검색의 개선 결과](#여러-단어-검색의-띄어쓰기-개선-검증)를 기준으로, 다음 독립 평가는 일반 검색·다른 표현으로 쓴 검색·게시글의 적합성 차이가 큰 검색을 고르게 포함하는 편이 적합합니다. 검색어·의도·기대 글을 실행 전에 적고, 기대 글이 최신인 조건과 단순 언급 글이 최신인 조건을 각각 만듭니다. 상위 5개 적중으로 후보 누락을, 1위 적중과 nDCG@5로 후보의 순위를 확인하고 검색어별로 하락한 사례를 남깁니다. 표현 차이로 남은 누락 5개와 기존 고정 검색어는 후속 변경의 회귀 확인에 사용합니다. [독립 평가 검색어](../../db/tests/community-search/independent-v1.json) · [게시 시각을 부여하는 평가 코드](../../db/tests/community-search/run.cjs#L68)
 
@@ -566,7 +658,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 상위 결과에는 적합 2점, 부분 적합 1점, 부적합 0점을 부여했습니다. nDCG@5는 적합성을 반영해 순위가 높을수록 더 큰 점수를 주고 이상적인 순위와 비교한 값입니다. 주 범위별 상위 5개 적중은 우리 동네 2/6, 이웃 3/6, 전체 4/6입니다. `보증금 반환 신청`은 관련 없는 식사 글이 1위였고 실제 절차 글은 3위였습니다. `무인택배함 비밀번호`는 띄어 쓴 제목의 재발급 안내를, `반려묘 스케일링 비용`은 `고양이 치석 제거`라고 표현한 금액 후기를 놓쳤습니다. 게시 시각은 합성 글 순서로 부여했고, 일부 사례는 덜 적합한 글을 더 최신으로 배치했습니다. 이 점수의 적용 범위는 표현 차이와 오타를 의도적으로 포함한 합성 데이터입니다. [사례별 결과](../../db/tests/community-search/independent-results-v1.json#L135) · [채점 코드](../../db/tests/community-search/run.cjs)
 
-정해 둔 교정은 4/8에서 제안됐고, 제안을 선택한 네 사례 모두 기대 글이 1위였습니다. 사전에 없는 `물품보관함`·`환불`·`대여`와 두 단어를 고쳐야 하는 `토욜 저녁 반찬눔`은 제안되지 않았습니다. 제안이 없어야 할 22개에서 잘못된 제안은 0건이며, 이 중 원문 결과가 0건인 대조가 4개입니다. 전체 90개 검색어·범위 조합에서 관련도순과 최신순의 게시글 ID 순서가 같았고 정렬 생략은 관련도순과 일치했습니다. 교정 재검색을 포함한 API 279회에서 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건이었습니다. 운영 응답 시간과 실제 사용자 제안 수락률은 측정하지 않았습니다. [독립 평가 결과](../../db/tests/community-search/independent-results-v1.json) · [동네·카테고리 내 교정 후보 확인](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L60)
+정해 둔 교정은 4/8에서 제안됐고, 제안을 선택한 네 사례 모두 기대 글이 1위였습니다. 사전에 없는 `물품보관함`·`환불`·`대여`와 두 단어를 고쳐야 하는 `토욜 저녁 반찬눔`은 제안되지 않았습니다. 제안이 없어야 할 22개에서 잘못된 제안은 0건이며, 이 중 원문 결과가 0건인 대조가 4개입니다. 전체 90개 검색어·범위 조합에서 관련도순과 최신순의 게시글 ID 순서가 같았고 정렬 생략은 관련도순과 일치했습니다. 교정 재검색을 포함한 API 279회에서 범위 밖·다른 카테고리·숨김·삭제 글 반환은 0건이었습니다. 운영 응답 시간과 실제 사용자 제안 수락률은 측정하지 않았습니다. [독립 평가 결과](../../db/tests/community-search/independent-results-v1.json) · [동네·카테고리 내 교정 후보 확인](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78)
 
 이 평가의 재실행 명령은 `node db/tests/community-search/run.cjs db/tests/community-search/independent-v1.json`입니다. 당시 기존 고정 30개도 다시 평가해 90개 범위 조합의 순위와 점수가 유지됐는지 확인했습니다. 이 평가에서 파악한 띄어쓰기 누락은 [후속 개선 결과](#여러-단어-검색의-띄어쓰기-개선-검증)에서 확인할 수 있습니다. [고정 사례](../../db/tests/community-search/independent-v1.json) · [기존 30개 기준](#대표-검색어-30개-기준-평가)
 
@@ -582,7 +674,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 | 적합한 글 상위 5개 | 9/18 → 13/18 | 1/5 → 5/5 |
 | 응답 전체에 적합한 글 없음 | 9/18 → 5/18 | 4/5 → 0/5 |
 
-기존 독립 평가의 nDCG@5는 0.5047에서 0.6206으로 올랐고, 두 정렬 모두 기존에 반환된 결과의 상대 순서가 같았으며 첫 적합 글의 순위가 내려간 사례는 없었습니다. 새 고정 사례의 대조 검색 5개는 결과 0건이었습니다. 기존 대표 30개의 90개 동네 범위 조합에서 순위가 같았고, 단일 검색어 띄어쓰기 평가 점수와 별도 오타 교정 평가 결과도 유지됐습니다. 검색·교정 재검색을 포함한 변경 후 API 822회에서 범위 밖·다른 카테고리·숨김·삭제 글은 0건이었고, 정렬 생략은 267개 조합에서 관련도순과 일치했습니다. 백엔드 커뮤니티 통합 테스트 22개, 프론트 검색 테스트 4개, 프론트 빌드·린트와 OpenAPI 구문 검사를 통과했습니다. [API 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java#L218) · [모의 검색 회귀 테스트](../../frontend/tests/community-post-search.test.mjs) · [재실행 코드](../../db/tests/community-search/run.cjs)
+기존 독립 평가의 nDCG@5는 0.5047에서 0.6206으로 올랐고, 두 정렬 모두 기존에 반환된 결과의 상대 순서가 같았으며 첫 적합 글의 순위가 내려간 사례는 없었습니다. 새 고정 사례의 대조 검색 5개는 결과 0건이었습니다. 기존 대표 30개의 90개 동네 범위 조합에서 순위가 같았고, 단일 검색어 띄어쓰기 평가 점수와 별도 오타 교정 평가 결과도 유지됐습니다. 검색·교정 재검색을 포함한 변경 후 API 822회에서 범위 밖·다른 카테고리·숨김·삭제 글은 0건이었고, 정렬 생략은 267개 조합에서 관련도순과 일치했습니다. 백엔드 커뮤니티 통합 테스트 22개, 프론트 검색 테스트 4개, 프론트 빌드·린트와 OpenAPI 구문 검사를 통과했습니다. [API 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java#L366) · [모의 검색 회귀 테스트](../../frontend/tests/community-post-search.test.mjs) · [재실행 코드](../../db/tests/community-search/run.cjs)
 
 합성 게시글 1만 건과 동시 요청 4개로 변경 전후 API를 같은 격리 DB에서 번갈아 측정했습니다. 측정 요청 3,072회에서 오류는 0건이었습니다. 복합어가 포함된 여러 단어 검색의 첫 페이지 p95는 우리 동네 33.77 → 41.51ms, 이웃 57.05 → 70.60ms, 전체 59.50 → 76.98ms였습니다. 전체 범위 더 보기는 59.49 → 80.10ms였고, 두 글자 단어만 사용한 비교군의 전체 첫 페이지는 61.06 → 64.44ms였습니다. 이 수치는 로컬 합성 부하의 검색 API 응답 시간이며 운영 부하는 미측정입니다. [범위·페이지별 p50·p95 결과](../../db/tests/community-search/multiword-spacing-results-v1.json)
 
@@ -631,7 +723,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ### 관리자 게시글·댓글 신고 목록 응답 DTO
 
-2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L617) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3367) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
+2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L629) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3368) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
 
 DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. 게시글과 원글을 찾을 수 없는 댓글 신고의 전체 JSON을 비교했고, 관리자 권한, 상태 필터, 같은 시각의 ID 내림차순, 삭제 전후의 제목·삭제 사유를 확인했습니다. [관리자 커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
 
@@ -659,25 +751,25 @@ DTO 적용 전후에 H2의 문의·알림 통합 테스트 10개가 통과했습
 
 2026-11-29에 관리자 회원 목록은 `ModerationResponse.MemberPage`로 바꿨습니다. 50명씩 `items`·`hasNext`를 반환하고, 각 회원과 제재 등록·해제 결과는 같은 `Member`를 사용합니다. 문자열 ID·가입 방식과 아이디·가입일·정지 종료 시각이 없을 때의 명시적 `null`을 보존합니다. 검색·정렬·페이지 처리와 제재 저장 경로는 기존 서비스를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [관리자 화면 조회](../../frontend/src/features/moderation/adminModeration.ts)
 
-관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L1798) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
+관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L2030) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
 
 DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35개가 통과했습니다. 소셜 회원과 빈 페이지의 전체 JSON, 제재 이력의 `null`과 관리자·회원 본인별 응답 필드, 관리자 접근 제한을 확인했습니다. [회원 제재 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 관리자 회원 목록의 서버 페이지네이션
 
-관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1793)
+관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1979)
 
-첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 [관리자 요약 통계](#관리자-요약-통계-응답-dto)로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1774) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 [관리자 요약 통계](#관리자-요약-통계-응답-dto)로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L2006) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
 
 ### 관리자 요약 통계 응답 DTO
 
-2026-12-05 적용. `GET /api/admin/stats`는 관리자에게 `ModerationResponse.Stats`를 반환합니다. 집계 SQL의 열 별칭을 읽어 `members`, `suspended`, `totalBans`, `totalWarns`, `posts`, `comments` 여섯 정수에 연결합니다. 집계 SQL은 한 문장으로 실행하며 결과가 없는 항목의 수는 `0`입니다. [집계 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1746)
+2026-12-05 적용. `GET /api/admin/stats`는 관리자에게 `ModerationResponse.Stats`를 반환합니다. 집계 SQL의 열 별칭을 읽어 `members`, `suspended`, `totalBans`, `totalWarns`, `posts`, `comments` 여섯 정수에 연결합니다. 집계 SQL은 한 문장으로 실행하며 결과가 없는 항목의 수는 `0`입니다. [집계 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1978)
 
 회원 수에서 관리자 계정을 제외합니다. 현재 정지는 적용 중인 기간·영구 정지의 회원을 중복 없이 세고, 누적 정지는 만료·해제 기록도 셉니다. 누적 경고는 경고 기록 수입니다. 게시글과 댓글은 각 테이블에서 상태가 `VISIBLE`인 행을 셉니다. 화면은 처리 대기 신고를 신고 목록에서 따로 집계합니다. OpenAPI도 현재 응답의 여섯 필드로 맞췄습니다. [프론트 통계 타입](../../frontend/src/features/moderation/adminModeration.ts#L25) · [관리자 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 공지 응답 DTO
 
-2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 입력은 [공지 등록·수정 요청 DTO](#공지-등록수정-요청-dto)를 참고합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L2162)
+2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 입력은 [공지 등록·수정 요청 DTO](#공지-등록수정-요청-dto)를 참고합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L2163)
 
 DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과했습니다. 목록·상세·팝업의 JSON 전체를 비교했고 관리자 등록·수정의 본문, 권한과 알림도 확인했습니다. [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
 
@@ -697,7 +789,7 @@ H2 통합 테스트 7건과 프론트 팝업 테스트 3건이 통과했습니�
 
 ### 공지 등록·수정 요청 DTO
 
-2026-12-13 로컬 작업 트리에서 관리자 공지 등록(`POST /api/admin/notices`, `201`)과 수정(`PATCH /api/admin/notices/{id}`, `200`)의 요청을 각각 `NoticeRequest.Create`와 `NoticeRequest.Update`로 분리했습니다. 두 요청은 앞뒤 공백을 뺀 제목 1~100자와 본문 1~5,000자를 요구합니다. 제목이나 본문이 비거나 제한을 넘으면 `400`입니다. `pinned`·`popup`을 생략하거나 `null`로 보내면 수정에서도 `false`로 저장합니다. [서버 요청 타입](../../backend/src/main/java/com/zip/backend/notice/NoticeRequest.java) · [공통 검증](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [OpenAPI](../../backend/openapi.yaml#L2182)
+2026-12-13 로컬 작업 트리에서 관리자 공지 등록(`POST /api/admin/notices`, `201`)과 수정(`PATCH /api/admin/notices/{id}`, `200`)의 요청을 각각 `NoticeRequest.Create`와 `NoticeRequest.Update`로 분리했습니다. 두 요청은 앞뒤 공백을 뺀 제목 1~100자와 본문 1~5,000자를 요구합니다. 제목이나 본문이 비거나 제한을 넘으면 `400`입니다. `pinned`·`popup`을 생략하거나 `null`로 보내면 수정에서도 `false`로 저장합니다. [서버 요청 타입](../../backend/src/main/java/com/zip/backend/notice/NoticeRequest.java) · [공통 검증](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [OpenAPI](../../backend/openapi.yaml#L2183)
 
 등록의 `notify: true`는 전체 알림과 공지 알림을 켠 일반 회원에게 알림을 보냅니다. `false`·`null`·생략이면 알림을 생성하지 않습니다. 기존 수정 요청에 들어온 `notify`는 서버에서 무시하며, 현재 프론트는 수정 본문에 이 필드를 보내지 않습니다. [프론트 요청 타입](../../frontend/src/features/notice/api.ts) · [공지 API](../../frontend/API.md#14-공지사항-) · [알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)
 
