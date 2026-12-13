@@ -799,7 +799,7 @@ API의 `body`는 양끝 공백을 제거한 뒤 1~200자입니다. 회원·관�
 
 #### 수기 신고서 초안 (2026-11-29)
 
-`POST /api/documents/reports/preview`는 multipart `photo`(JPG·PNG, 최대 1,000,000바이트)를 OCR.space Engine 3에 보내 `{draftId, text}`를 반환합니다. `text`는 일반 텍스트와 Markdown 표가 포함될 수 있습니다. 화면은 1MB를 넘는 사진을 줄이고 사용자가 회전한 방향으로 전송합니다. 읽을 글이 없으면 `422`, 회원 한도는 `429 AI_LIMIT`, 공급자 한도는 `429 OCR_LIMIT`, 공급자 오류는 `502 OCR_FAILED`, 키 미설정은 `503 OCR_DISABLED`입니다. 인식 결과 확정 시간은 30분입니다.
+`POST /api/documents/reports/preview`는 multipart `photo`(JPG·PNG, 최대 1,000,000바이트)를 Azure Document Intelligence `prebuilt-read`에 보내 `{draftId, text}`를 반환합니다. `text`는 줄바꿈을 유지한 일반 텍스트이며 표의 행·열 구조는 담지 않습니다. 화면은 1MB를 넘는 사진을 줄이고 사용자가 회전한 방향으로 전송합니다. 읽을 글이 없으면 `422`, 회원 한도는 `429 AI_LIMIT`, 공급자 한도는 `429 OCR_LIMIT`, 공급자 오류는 `502 OCR_FAILED`, 엔드포인트·키 미설정은 `503 OCR_DISABLED`입니다. 인식 결과 확정 시간은 30분입니다.
 
 가계부 수기 신고서는 `/api/bills/monthly`의 등록된 고정 지출 항목을 사용합니다. `GET /api/documents/reports/bills/{billId}?month=YYYY-MM`은 선택한 고지서의 `{memoId?, title, body, checklist, revision}`을 반환합니다. 같은 주소의 `PUT`에 `{title, body, revision, draftId?}`를 보내면 고지서 메모를 등록하거나 같은 메모를 수정합니다. 처음 메모를 연결할 때 필요한 `draftId`는 인식 API에서 받습니다. 제목은 60자, 본문은 5,000자까지 저장할 수 있습니다. 저장 후 월별 고지서의 `memoId`와 `memoTitle`로 같은 메모를 열 수 있습니다. `memo`에는 본문의 처음 최대 200자가 들어갑니다. 재전송한 초안이 같은 고지서 메모에 이미 반영됐으면 기존 메모를 반환합니다. 다른 화면에서 메모를 수정한 경우 `409 REPORT_MEMO_CHANGED`이며 최신 메모를 다시 조회합니다. [OpenAPI](../backend/openapi.yaml)
 

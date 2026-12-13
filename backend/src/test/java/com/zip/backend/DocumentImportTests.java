@@ -3,7 +3,7 @@ package com.zip.backend;
 import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthService;
 import com.zip.backend.common.ApiException;
-import com.zip.backend.documents.OcrSpaceClient;
+import com.zip.backend.documents.AzureOcrClient;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
@@ -40,7 +40,7 @@ class DocumentImportTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @MockitoBean GeminiClient gemini;
-    @MockitoBean OcrSpaceClient ocr;
+    @MockitoBean AzureOcrClient ocr;
     String token;
     String other;
     String month = YearMonth.now(ZoneOffset.UTC).toString();

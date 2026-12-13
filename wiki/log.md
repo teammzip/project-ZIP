@@ -1546,7 +1546,7 @@
 ## [2026-12-06] record | 미사용 경로와 기술 도입 후보 점검
 
 - `c35f50d`의 로컬 작업 트리에서 탭 변형의 호출처, 생활 설정 API와 홈 꿀팁 필드의 화면 사용 여부를 확인했습니다. 사진 뷰어와 위치 조회 공통화, OpenAPI 타입 생성, 스테이징 실행 구성은 도입 후보로 기록했습니다. 프로젝트 외부의 API 호출 여부와 운영 환경은 확인하지 않았습니다. [사용처 재확인](topics/application.md#2026-12-06-사용처-재확인) · [도입 후보](topics/application.md#공통화와-기술-도입-후보)
-- 사용자 요청으로 OCR.space를 Azure로 바꿀 계획을 기록했습니다. 현재 수기 신고서의 OCR.space 호출과 고지서·수입 증빙의 Gemini 호출을 대조했습니다. [전환 범위와 검증 항목](topics/service-integrations.md#수기-신고서-azure-전환-계획)
+- 사용자 요청으로 OCR.space를 Azure로 바꿀 계획을 기록했습니다. 현재 수기 신고서의 OCR.space 호출과 고지서·수입 증빙의 Gemini 호출을 대조했습니다. [전환 범위와 검증 항목](topics/service-integrations.md#수기-신고서-azure-전환)
 
 ## [2026-12-06] record | 월급 문서 확정 시 기존 수령일이 된 월 보존
 
@@ -1667,7 +1667,7 @@
 
 ## [2026-12-08] record | 스테이징·Azure OCR 초안 적합성 검토
 
-- 사용자 제공 초안의 GitHub 브랜치, Vercel과 Render 플랜, TiDB 연결과 Flyway, 로컬 Compose를 현재 저장소 및 공식 문서와 대조했습니다. 실제 서비스 배포, TiDB 마이그레이션 및 Azure 판독은 미확인입니다. [배포 초안 검토](topics/staging-rehearsal.md#vercelrendertidb-배포-초안-검토) · [수기 신고서 Azure 전환 계획](topics/service-integrations.md#수기-신고서-azure-전환-계획)
+- 사용자 제공 초안의 GitHub 브랜치, Vercel과 Render 플랜, TiDB 연결과 Flyway, 로컬 Compose를 현재 저장소 및 공식 문서와 대조했습니다. 실제 서비스 배포, TiDB 마이그레이션 및 Azure 판독은 미확인입니다. [배포 초안 검토](topics/staging-rehearsal.md#vercelrendertidb-배포-초안-검토) · [수기 신고서 Azure 전환 계획](topics/service-integrations.md#수기-신고서-azure-전환)
 
 ## [2026-12-08] record | 서울 무료 스테이징 권장 구성
 
@@ -2404,3 +2404,27 @@
 ## [2026-12-13] record | 로컬 MySQL 계정 구성 확인
 
 - 로컬 MySQL에 별도 마이그레이션 계정이 없음을 기록했습니다. [project-status](topics/project-status.md)
+
+## [2026-12-13] record | 게시 커밋의 푸시 후 검증
+
+- `032a15b` 복사본의 백엔드 H2·프론트 테스트, 린트, 빌드가 통과했습니다. [project-status](topics/project-status.md)
+
+## [2026-12-13] record | 로컬 Azure OCR 설정 확인
+
+- Azure 키는 모델 목록 조회에 응답했지만 앱 코드는 아직 Azure 설정을 읽지 않습니다. [수기 신고서 Azure 전환 계획](topics/service-integrations.md#수기-신고서-azure-전환)
+
+## [2026-12-13] query | Gemini 판독 결과 DTO 후보 확인
+
+- 고지서 두 경로는 지시문과 응답 항목이 다르고(AI 대화 `billImage`, 가계부 `utilityBill`), 금액·날짜·문서 식별값 검증은 이미 `BillInput`·`BillDocumentIdentity`를 함께 씁니다. 수입 문서도 결과 타입(`IncomeReadResult`)이 있어, 내부 타입 추가는 JSON을 읽는 몇 줄을 옮기는 효과에 그쳐 보류를 권했습니다(코드·기존 테스트 확인, 테스트 실행 없음). 재검토 시점은 판독 항목이나 경로가 늘어날 때입니다. [AI 대화 고지서](../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [문서 가져오기](../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+
+## [2026-12-13] record | 로컬 DB Flyway 이력 확인
+
+- `zip_test`는 V23까지 적용됐고 V24 이후는 미적용입니다. [project-status](topics/project-status.md)
+
+## [2026-12-13] record | 로컬 DB V24~V27 적용
+
+- `zip_test`를 덤프한 뒤 V27까지 적용했습니다. 백엔드 기동과 공개 API 응답을 확인했고 덤프 복원은 확인하지 않았습니다. [project-status](topics/project-status.md)
+
+## [2026-12-13] record | 수기 신고서 OCR Azure 전환
+
+- OCR.space를 Azure Document Intelligence로 바꾸고 테스트·합성 이미지 판독 결과와 남은 확인을 기록했습니다. [service-integrations](topics/service-integrations.md#수기-신고서-azure-전환) · [database](topics/database.md) · [ledger-memos](topics/ledger-memos.md) · [application](topics/application.md)

@@ -141,7 +141,7 @@ function ReportFields({ billId, month, initial, onReload }: { billId: string; mo
         <Button type="button" variant="line" disabled={!!busy} onClick={() => void rotate(270)}>왼쪽으로 회전</Button>
         <Button type="button" variant="line" disabled={!!busy} onClick={() => void rotate(90)}>오른쪽으로 회전</Button>
       </div>}
-      <p className={common.note}>글자 읽기를 누르면 사진을 OCR.space(유럽)에 보내요. 1MB를 넘는 사진은 줄여서 보내요.</p>
+      <p className={common.note}>글자 읽기를 누르면 사진을 Microsoft Azure(한국 리전)에 보내요. 1MB를 넘는 사진은 줄여서 보내요.</p>
       <Button type="button" variant="line" disabled={!photo || !!busy || stale} onClick={() => void read()}>{busy === 'reading' ? '글자를 읽는 중' : '글자 읽기'}</Button>
     </>}
     {(base.memoId || draftId) && <label>신고서 제목<input required maxLength={60} value={title} disabled={!!busy} onChange={(event) => { setTitle(event.target.value); setSaved(false) }} /></label>}

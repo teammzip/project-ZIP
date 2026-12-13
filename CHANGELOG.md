@@ -32,6 +32,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-13
+- moon — 수기 신고서 OCR을 OCR.space에서 Azure Document Intelligence로 바꿨습니다. 설정은 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`·`_KEY`이고 처리방침은 `V28__azure_ocr_privacy.sql`로 갱신합니다(검증: H2 574건·1건 건너뜀, MySQL 통합 48건, 합성 이미지 실제 판독). → [Azure 전환](wiki/topics/service-integrations.md#수기-신고서-azure-전환)
 - moon — Windows에서 받아도 셸 스크립트가 LF로 유지되게 `.gitattributes`에 `*.sh`를 지정했습니다. [복원 리허설](wiki/topics/staging-rehearsal.md)
 - moon — 첫 주거 설문의 월급 답변을 초안·자동 등록·실수령액 기록 타입으로 나누고, 각 방식에서 계약 저장 실패 시 롤백을 검증했습니다. [설문 월급 DTO](wiki/topics/fixed-expenses.md#월급-설정-저장-요청-dto)
 - moon — 게시글 조회 수를 회원·글마다 한국 시간 하루 한 번만 세고 내 글은 제외합니다. `POST /api/posts/{id}/views`가 `{ counted }`를 돌려주고, 30일 지난 조회 기록은 정리합니다. [조회 수 규칙](wiki/topics/community-operations.md)

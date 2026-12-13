@@ -19,7 +19,7 @@ import com.zip.backend.calendar.CalendarService;
 import com.zip.backend.common.ApiExceptionHandler;
 import com.zip.backend.common.Sql;
 import com.zip.backend.community.CommunityService;
-import com.zip.backend.documents.OcrSpaceClient;
+import com.zip.backend.documents.AzureOcrClient;
 import com.zip.backend.files.ProfileFileService;
 import com.zip.backend.files.WithdrawalFileDeletion;
 import com.zip.backend.maintenance.ScheduledJobMetrics;
@@ -132,7 +132,7 @@ class MySqlIntegrationTests {
     @Autowired ProfileFileService fileStorage;
     @Value("${zip.files.directory}") String uploadDirectory;
     @MockitoBean GeminiClient gemini;
-    @MockitoBean OcrSpaceClient ocr;
+    @MockitoBean AzureOcrClient ocr;
     @MockitoSpyBean Clock clock;
 
     @Test
@@ -990,7 +990,7 @@ class MySqlIntegrationTests {
     void fixedIncomeDocumentConfirmationPersistsAndDeletesTheFileKeyOnMySql() throws Exception {
         assertThat(history(jdbc)).contains("13:SQL");
         assertThat(jdbc.queryForObject("SELECT content FROM terms_documents WHERE doc_type='PRIVACY' AND version='2026-10-18'", String.class))
-            .contains("수입 증빙 PDF·사진");
+            .contains("수입 증빙 PDF·사진", "Azure AI Document Intelligence").doesNotContain("OCR.space");
         String token = login("mysqldocs");
         long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id=?", Long.class, "mysqldocs");
         when(gemini.enabled()).thenReturn(true);

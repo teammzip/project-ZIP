@@ -51,7 +51,7 @@ public class DocumentImportService {
     public record ReportConfirmation(String title, String body) {}
 
     private final GeminiClient gemini;
-    private final OcrSpaceClient ocr;
+    private final AzureOcrClient ocr;
     private final AiService ai;
     private final BillService bills;
     private final BillRepository billRepository;
@@ -61,7 +61,7 @@ public class DocumentImportService {
     private final Clock clock;
     private final JsonMapper json;
 
-    public DocumentImportService(GeminiClient gemini, OcrSpaceClient ocr, AiService ai, BillService bills,
+    public DocumentImportService(GeminiClient gemini, AzureOcrClient ocr, AiService ai, BillService bills,
                                  BillRepository billRepository, MemoService memos, LedgerService ledger, DocumentImportDrafts drafts,
                                  Clock clock, JsonMapper json) {
         this.gemini = gemini;

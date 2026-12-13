@@ -37,7 +37,7 @@ flowchart TB
             Ledger["가계부 · 메모<br/>TanStack Query · JdbcTemplate · Spring Data JPA"]
             Calendar["일정 · 알림<br/>React · JdbcTemplate · Spring Scheduling"]
             Life["커뮤니티 · 지도 · 배출표<br/>TanStack Query · Leaflet · 카카오 로컬 · MySQL"]
-            AI["AI · 문서 인식<br/>Gemini · OCR.space · ZXing"]
+            AI["AI · 문서 인식<br/>Gemini · Azure OCR · ZXing"]
             Auth ~~~ Home ~~~ Ledger
             Calendar ~~~ Life ~~~ AI
         end
@@ -47,7 +47,7 @@ flowchart TB
 
     Backend --> DB[("MySQL 8 · 공유 DB<br/>JdbcTemplate · 일부 JPA · Flyway")]
     Backend --> Files[("업로드 디스크 · Java ImageIO<br/>프로필 · 글 · 리뷰 사진")]
-    Backend --> ServerAPIs["서버 외부 연동<br/>Gemini · OCR.space · 카카오 로컬<br/>SMTP · Google/Naver/Kakao OAuth"]
+    Backend --> ServerAPIs["서버 외부 연동<br/>Gemini · Azure OCR · 카카오 로컬<br/>SMTP · Google/Naver/Kakao OAuth"]
     Browser --> BrowserAPIs["브라우저 직접 연동<br/>OpenStreetMap · Nominatim · Open-Meteo"]
 ```
 
@@ -64,7 +64,7 @@ flowchart TB
 | 일정·알림 | React 일정 화면과 JdbcTemplate 기반 일정·알림 저장을 연결합니다. Spring `@Scheduled`로 월세 알림 생성 조건을 확인합니다. [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [일정 저장](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [월세 알림](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java) |
 | 커뮤니티·동네 인증 | TanStack Query로 게시글 목록을 조회하고 JdbcTemplate으로 저장합니다. 브라우저 Geolocation으로 위치를 읽고 백엔드의 동네 인증 API에 전달합니다. [게시글 조회](../../frontend/src/features/community/useCommunity.ts) · [게시글 저장](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [위치 조회](../../frontend/src/features/life/locateRegion.ts) |
 | 지도·날씨·배출표 | Leaflet이 OpenStreetMap 타일을 그리며 카카오 로컬 API는 서버에서 장소를 검색합니다. Nominatim·Open-Meteo는 브라우저의 위치·날씨 조회에 사용하고, 배출표는 적재한 공공데이터를 MySQL에서 조회합니다. [지도](../../frontend/src/features/map/components/LeafletMap.tsx) · [카카오 로컬](../../backend/src/main/java/com/zip/backend/map/KakaoLocalClient.java) · [날씨](../../frontend/src/features/weather/api.ts) · [배출표](trash-schedules.md) |
-| AI·문서 인식 | Gemini는 대화와 고지서·수입 증빙 인식, OCR.space는 수기 신고서 인식에 사용합니다. ZXing은 고지서 QR을 읽습니다. [AI 요청](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [문서 인식](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [QR 판독](../../backend/src/main/java/com/zip/backend/bills/BillQrReader.java) |
+| AI·문서 인식 | Gemini는 대화와 고지서·수입 증빙 인식, Azure Document Intelligence는 수기 신고서 인식에 사용합니다. ZXing은 고지서 QR을 읽습니다. [AI 요청](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [문서 인식](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [QR 판독](../../backend/src/main/java/com/zip/backend/bills/BillQrReader.java) |
 | 저장소·운영 감시·검증 | MySQL·Flyway로 데이터와 스키마를 관리하고 Java ImageIO로 사진을 처리해 업로드 디스크에 둡니다. Actuator·Micrometer가 상태와 지표를 제공하며, GitHub Actions에서 JUnit·H2, Testcontainers·MySQL, Playwright 등으로 검사합니다. [DB와 마이그레이션](database.md) · [사진 처리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java) · [운영 감시](../../backend/README.md#백엔드-운영-감시) · [CI](../../.github/workflows/test.yml) |
 
 2026-12-11 커뮤니티 글·댓글 저장 전에 회원별 쓰기 횟수 제한을 확인하고, 작성 시각을 서버 시계로 저장하도록 [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)와 [저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)를 바꿨습니다. 제한 숫자는 [서버 설정](../../backend/src/main/resources/application.properties)의 `zip.community.*`(기본값이 있어 따로 넣을 환경 변수는 없음)이고, 넘으면 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)대로 429를 반환합니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
