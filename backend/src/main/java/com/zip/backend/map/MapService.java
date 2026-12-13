@@ -257,8 +257,7 @@ public class MapService {
         if (name.isEmpty() || name.length() > 60 || CONTROL.matcher(name).find()) throw new ApiException(400, "장소 이름(name)을 확인해 주세요.");
         var category = kakaoPlace.category() == null ? "" : kakaoPlace.category().strip();
         if (repository.categories().stream().noneMatch(c -> c.name().equals(category))) throw new ApiException(400, "장소 종류(category)를 확인해 주세요.");
-        boolean saved = repository.kakaoFavorites(userId).stream().anyMatch(f -> f.kakaoPlaceId().equals(kakaoPlaceId));
-        if (!saved && repository.kakaoFavoriteCount(userId) >= KAKAO_FAVORITE_MAX) {
+        if (!repository.isKakaoFavorite(userId, kakaoPlaceId) && repository.kakaoFavoriteCount(userId) >= KAKAO_FAVORITE_MAX) {
             throw new ApiException(400, "카카오 장소는 " + KAKAO_FAVORITE_MAX + "곳까지 저장할 수 있어요.");
         }
         repository.addKakaoFavorite(userId, new MapRepository.KakaoFavorite(kakaoPlaceId, name, category));
@@ -269,6 +268,12 @@ public class MapService {
         var key = placeKey(placeId);
         repository.lockUser(userId);
         clearFavorite(userId, key);
+    }
+
+    private boolean isFavorite(long userId, String key) {
+        var kakaoPlaceId = KakaoPlaceId.fromKey(key);
+        return kakaoPlaceId != null ? repository.isKakaoFavorite(userId, kakaoPlaceId)
+            : repository.isFavorite(userId, Long.parseLong(key));
     }
 
     private void clearFavorite(long userId, String key) {
@@ -388,7 +393,7 @@ public class MapService {
         }
         boolean noMeta = input.name() == null && input.category() == null;
         // 이미 저장한 장소의 리스트만 바꿀 때는 이름 · 종류가 없어도 됨
-        if (!(noMeta && favorites(userId).contains(key))) {
+        if (!(noMeta && isFavorite(userId, key))) {
             saveFavorite(userId, key, noMeta ? null : new MapRequests.KakaoFavorite(input.name(), input.category()));
         }
         repository.setPlaceListMembership(userId, key, List.copyOf(listIds));

@@ -1,7 +1,7 @@
 import { m, useScroll, useTransform, type MotionValue } from 'motion/react'
 import { useRef } from 'react'
 import scene from '@/assets/images/cinema-room.jpg'
-import robot from '@/assets/images/robot-cut.png'
+import robot from '@/assets/images/robot-cut.webp'
 import { CINEMA } from '../content'
 import { Lines } from './SectionHead'
 import styles from './CinemaSection.module.css'

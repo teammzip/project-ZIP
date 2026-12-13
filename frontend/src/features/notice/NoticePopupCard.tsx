@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import room from '@/assets/images/cinema-room.jpg'
 import logo from '@/assets/images/logo-zip.png'
-import robot from '@/assets/images/robot-cut.png'
+import robot from '@/assets/images/robot-cut.webp'
 import { cx } from '@/lib/cx'
 import styles from './Notice.module.css'
 

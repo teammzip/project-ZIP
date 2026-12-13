@@ -616,3 +616,5 @@ H2 통합 테스트 7건과 프론트 팝업 테스트 3건이 통과했습니�
 `GET /api/admin/place-review-reports?status&page&size`는 `{ items, hasNext }`를 반환합니다. `size`는 리뷰 묶음 수이고 처리 대기, 신고 수, 최근 신고 순입니다. 탭 숫자는 `GET .../counts`가 줍니다. 응답 모양이 바뀌었으므로 백엔드와 프론트를 함께 배포합니다. 신고 처리 API와 DB 스키마는 그대로입니다. [저장소 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [관리자 화면](../../frontend/src/features/admin/components/AdminReviewReports.tsx) · [API](../../frontend/API.md) · [통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceReviewIntegrationTests.java)
 
 H2 통합 테스트, 모의 API [브라우저 테스트](../../frontend/e2e/admin-review-reports.spec.ts), 격리 MySQL 8.0.46의 [통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)로 확인했습니다. 실행 시간은 재지 않았습니다.
+
+2026-12-13부터 관리자 요약의 `처리 대기 신고`는 글·댓글의 대기 대상 수에 장소 리뷰의 대기 묶음 수를 더합니다. 리뷰 건수를 아직 받지 못하면 일부만 더한 값 대신 `—`를 보여 줍니다. `신고 관리`와 `리뷰 신고` 탭의 배지는 각 탭의 대상만 셉니다. [관리자 화면](../../frontend/src/features/admin/components/AdminConsole.tsx)

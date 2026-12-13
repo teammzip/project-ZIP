@@ -90,11 +90,21 @@ public class MapRepository {
     }
 
     /** 카카오 장소 즐겨찾기 한 곳 (카카오 장소 id · 표시용 이름 · 우리 종류 이름. 주소 · 좌표는 저장하지 않음) */
+    public boolean isFavorite(long userId, long placeId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM place_favorites WHERE user_id = ? AND place_id = ?",
+            Integer.class, userId, placeId) > 0;
+    }
+
     public record KakaoFavorite(String kakaoPlaceId, String name, String category) {}
 
     public List<KakaoFavorite> kakaoFavorites(long userId) {
         return jdbc.query("SELECT kakao_place_id, name, category FROM kakao_place_favorites WHERE user_id = ? ORDER BY created_at, kakao_place_id",
             (rs, row) -> new KakaoFavorite(rs.getString("kakao_place_id"), rs.getString("name"), rs.getString("category")), userId);
+    }
+
+    public boolean isKakaoFavorite(long userId, String kakaoPlaceId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM kakao_place_favorites WHERE user_id = ? AND kakao_place_id = ?",
+            Integer.class, userId, kakaoPlaceId) > 0;
     }
 
     public int kakaoFavoriteCount(long userId) {

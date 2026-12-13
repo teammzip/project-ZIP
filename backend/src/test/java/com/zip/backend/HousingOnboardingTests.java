@@ -5,6 +5,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.json.JsonMapper;
 import com.zip.backend.auth.AuthService;
+import java.time.Clock;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +35,7 @@ class HousingOnboardingTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired AuthService auth;
+    @Autowired Clock clock;
     @Autowired JsonMapper json;
     @MockitoBean GeminiClient gemini;
     private String token;
@@ -61,6 +65,11 @@ class HousingOnboardingTests {
 
     private ResultActions read(String path) throws Exception {
         return mvc.perform(get(path).header("Authorization", "Bearer " + token));
+    }
+
+    private ResultActions saveHome(String body) throws Exception {
+        return mvc.perform(put("/api/me/home-info").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content(body));
     }
 
     @Test void manualSurveyModeCreatesNoSalaryAndCanLaterSwitchToAutomatic() throws Exception {
@@ -237,11 +246,10 @@ class HousingOnboardingTests {
     }
 
     @Test void sameContractKeepsItsLoanWhenSurveyLeavesItOut() throws Exception {
-        mvc.perform(put("/api/me/home-info").header("Authorization", "Bearer " + token).contentType("application/json")
-                .content("""
-                    {"kind":"jeonse","deposit":0,"rent":0,"rentDay":18,"mgmtIncluded":false,"mgmtFee":0,
-                     "contractFee":120000000,"loan":{"principal":90000000,"annualRate":3.25,"paymentDay":20,"startDate":"2026-01-01"}}
-                    """))
+        saveHome("""
+            {"kind":"jeonse","deposit":0,"rent":0,"rentDay":18,"mgmtIncluded":false,"mgmtFee":0,
+             "contractFee":120000000,"loan":{"principal":90000000,"annualRate":3.25,"paymentDay":20,"startDate":"2026-01-01"}}
+            """)
             .andExpect(status().isOk()).andExpect(jsonPath("$.loan.active").value(true));
         submit("{\"action\":\"save\",\"home\":{\"kind\":\"jeonse\"}}")
             .andExpect(status().isOk()).andExpect(jsonPath("$.firstLogin").value(false));
@@ -250,5 +258,58 @@ class HousingOnboardingTests {
             .andExpect(jsonPath("$.loan.active").value(true)).andExpect(jsonPath("$.loan.principal").value(90000000))
             .andExpect(jsonPath("$.loan.annualRate").value(3.25)).andExpect(jsonPath("$.loan.paymentDay").value(20))
             .andExpect(jsonPath("$.loan.startDate").value("2026-01-01"));
+    }
+
+    @Test void sameMonthlyContractKeepsUnansweredFieldsAndExactRent() throws Exception {
+        var month = YearMonth.now(clock.withZone(ZoneId.of("Asia/Seoul")));
+        var before = saveHome("""
+            {"kind":"monthly","deposit":5000000,"rent":651234,"rentDay":18,"mgmtIncluded":false,"mgmtFee":73000,
+             "contractFee":0,"moveIn":"%s","contractEnd":"%s","homeAddress":"검증용 집 주소"}
+            """.formatted(month, month.plusMonths(12))).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        submit("""
+            {"action":"save","home":{"kind":"monthly"}}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.firstLogin").value(false));
+        var after = read("/api/me/home-info").andExpect(status().isOk())
+            .andExpect(jsonPath("$.settings.rent").value(65.1234))
+            .andReturn().getResponse().getContentAsString();
+        var saved = json.readTree(before);
+        var current = json.readTree(after);
+        assertEquals(saved.get("contract"), current.get("contract"));
+        assertEquals(saved.get("settings"), current.get("settings"));
+    }
+
+    @Test void partialLoanDraftKeepsAnActiveLoanAndRejectsInvalidAnswers() throws Exception {
+        var before = saveHome("""
+            {"kind":"jeonse","deposit":0,"rent":0,"rentDay":18,"mgmtIncluded":false,"mgmtFee":45000,
+             "contractFee":120000000,"loan":{"principal":90000000,"annualRate":3.25,"paymentDay":20,"startDate":"2026-01-01"}}
+            """).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        for (String loan : List.of("""
+            {"annualRate":"4.5"}
+            """, """
+            {"paymentDay":null}
+            """, """
+            {"startDate":"2026-02-30"}
+            """)) {
+            submit("""
+                {"action":"save","home":{"kind":"jeonse","loan":%s}}
+                """.formatted(loan)).andExpect(status().isBadRequest());
+        }
+        read("/api/auth/me").andExpect(jsonPath("$.firstLogin").value(true));
+
+        submit("""
+            {"action":"save","home":{"kind":"jeonse","loan":{"annualRate":4.5,"paymentDay":12}}}
+            """).andExpect(status().isOk()).andExpect(jsonPath("$.firstLogin").value(false));
+        var after = read("/api/me/home-info").andExpect(status().isOk())
+            .andExpect(jsonPath("$.loanDraft.annualRate").value(4.5))
+            .andExpect(jsonPath("$.loanDraft.paymentDay").value(12))
+            .andExpect(jsonPath("$.loanDraft.principal").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.loanDraft.startDate").doesNotHaveJsonPath())
+            .andReturn().getResponse().getContentAsString();
+        var saved = json.readTree(before);
+        var current = json.readTree(after);
+        assertEquals(saved.get("contract"), current.get("contract"));
+        assertEquals(saved.get("loan"), current.get("loan"));
     }
 }

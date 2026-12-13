@@ -1,7 +1,7 @@
 import { m, useScroll, useTransform } from 'motion/react'
 import { useRef } from 'react'
 import house from '@/assets/images/house-mobile.jpg'
-import robot from '@/assets/images/robot-cut.png'
+import robot from '@/assets/images/robot-cut.webp'
 import { QUESTION } from '../content'
 import { Bubble } from './Bubble'
 import { SectionHead } from './SectionHead'

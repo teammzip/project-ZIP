@@ -324,12 +324,12 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 
 #### 2026-12-13 작업 트리에서 재확인한 후보
 
-코드 읽기로 확인했고 실행 시간은 재지 않았습니다. 첫 항목만 적용했습니다.
+코드 읽기로 확인했고 실행 시간은 재지 않았습니다. `(같은 날 적용)`으로 표시한 항목만 적용했습니다.
 
 - (같은 날 적용) 장소 리뷰 신고 관리자 목록의 최신 500행 상한을 없애고 리뷰 묶음 페이지와 건수 조회로 바꿨습니다. [적용 내용](community-operations.md#장소-리뷰-신고-목록의-묶음-페이지). [저장소 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [관리자 화면](../../frontend/src/features/admin/components/AdminReviewReports.tsx)
-- 설문의 집 정보 저장은 `Map`을 만들어 [내 집 정보 요청](../../backend/src/main/java/com/zip/backend/settings/HomeInfoRequest.java)으로 다시 읽습니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java)
+- (같은 날 적용) 설문의 집 정보 저장은 `Map`을 다시 읽지 않고 [설문 답변과 기존 계약 합치기](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingHomeInput.java)에서 저장 입력을 바로 만듭니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java)
 - 화면이 [저장 정보 일괄 조회](map-place-ids.md)와 AI 메시지 페이지 조회로 옮겨 가면서 찜·목록의 개별 `GET` 세 개와 페이지 없는 AI 메시지 `GET`은 현재 프론트 호출이 없습니다. 외부 호출을 확인한 뒤 정리할 후보입니다.
-- 시작·로그인 화면의 [로봇 그림](../../frontend/src/assets/images/robot-cut.png)은 473×498 PNG 256KB입니다. WebP 변환 후보입니다.
+- (같은 날 적용) 시작·로그인 화면 등의 [로봇 그림](../../frontend/src/assets/images/robot-cut.webp)을 473×498 PNG 256KB에서 같은 크기의 WebP(품질 0.9) 29KB로 바꿨습니다. 투명도는 원본과 같고 색 차이는 PSNR 39.9dB였습니다.
 
 ### 공통화와 기술 도입 후보
 
@@ -410,7 +410,7 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 
 ### 화면 이미지와 시작 화면 번들
 
-2026-11-29 성능 점검으로 화면에 들어가는 그림을 보이는 크기에 맞췄습니다. 투명한 부분이 없는 집 그림은 JPEG(`house-mobile.jpg`, 490KB → 74KB)로 바꿨고, 로고(`logo-zip.png`)는 높이 120px, 앱 아이콘은 120px, 탭 아이콘(`public/favicon.png`)은 64px로 줄였습니다. 로봇(`robot-cut.png`)은 투명 배경이고 이미 보이는 크기에 가까워 그대로 둡니다. 새 그림을 넣을 때도 화면에 보이는 크기의 2~3배를 넘기지 않는 편이 좋습니다. [이미지 폴더](../../frontend/src/assets/images)
+2026-11-29 성능 점검으로 화면에 들어가는 그림을 보이는 크기에 맞췄습니다. 투명한 부분이 없는 집 그림은 JPEG(`house-mobile.jpg`, 490KB → 74KB)로 바꿨고, 로고(`logo-zip.png`)는 높이 120px, 앱 아이콘은 120px, 탭 아이콘(`public/favicon.png`)은 64px로 줄였습니다. 로봇(`robot-cut.png`)은 투명 배경이고 이미 보이는 크기에 가까워 당시에는 그대로 뒀고, 2026-12-13에 같은 크기의 WebP(`robot-cut.webp`)로 바꿨습니다. 새 그림을 넣을 때도 화면에 보이는 크기의 2~3배를 넘기지 않는 편이 좋습니다. [이미지 폴더](../../frontend/src/assets/images)
 
 시작 화면은 `LazyMotion`(`domAnimation`, `strict`)으로 감싸고 섹션들은 `motion.*` 대신 `m.*`를 씁니다. 나타나기·스크롤 연출·사라지기만 받아 시작 화면 JS가 182KB → 136KB로 줄었습니다. `strict`라서 이 화면 안에서 `motion.div`를 쓰면 바로 오류가 납니다. `layout`·`drag`가 필요해지면 `domMax`로 바꿉니다. [시작 화면](../../frontend/src/pages/start/StartPage.tsx) · [섹션](../../frontend/src/features/brand/components)
 
