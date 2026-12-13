@@ -1,0 +1,51 @@
+/* 동네 인증 전 안내: 가운데 모은 빈 화면 안내 (PC 는 560px 카드, 모바일은 버튼을 카드 폭으로) */
+.gate {
+  width: 100%;
+  max-width: 560px;
+  margin: 24px auto 0;
+}
+
+.body {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 12px 4px 4px;
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-primary) 12%, #fff);
+  font-size: 26px;
+}
+
+.body h2 {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.body p {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+.body button {
+  min-width: 200px;
+  min-height: 46px;
+}
+
+@media (max-width: 600px) {
+  .gate {
+    margin-top: 8px;
+  }
+
+  .body button {
+    width: 100%;
+  }
+}

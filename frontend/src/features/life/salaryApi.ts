@@ -19,6 +19,3 @@ export type SalaryMonth = {
 export async function getSalaryMonth(month: string, timeZone: string, signal?: AbortSignal) {
   return (await apiClient.get<SalaryMonth>(`/me/salary/months/${month}`, { params: { timeZone }, signal })).data
 }
-export async function restoreSalaryMonth(month: string, timeZone: string) {
-  return (await apiClient.post<SalaryMonth>(`/me/salary/months/${month}/restore`, undefined, { params: { timeZone } })).data
-}
