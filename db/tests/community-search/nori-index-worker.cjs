@@ -5,6 +5,20 @@ const { indexDocument } = require('./nori-index-document.cjs');
 
 const index = '/posts-comparison';
 const defaultBatchSize = 64;
+
+function trialMysqlHost(url) {
+    const staging = process.env.ZIP_NORI_TRIAL === '1';
+    const parsed = new URL(url);
+    if (staging) assert.equal(parsed.href, 'http://nori-es:9200/');
+    else assert.equal(parsed.hostname, '127.0.0.1');
+    return staging ? 'nori-db' : '127.0.0.1';
+}
+
+function mysqlClientOptions(host, port) {
+    return ['--no-defaults', ...(process.platform === 'win32' ? ['--no-login-paths'] : []), '--protocol=TCP',
+        `--host=${host}`, `--port=${port}`, '--user=zip_eval', '--database=zip', '--connect-timeout=2',
+        '--default-character-set=utf8mb4', '--batch', '--raw', '--skip-column-names'];
+}
 const postRevisionSelect = `SELECT JSON_OBJECT(
         'id', CAST(o.post_id AS CHAR), 'revision', CAST(o.revision AS CHAR),
         'status', p.status, 'regionId', CAST(p.region_id AS CHAR), 'category', p.category,
@@ -18,7 +32,11 @@ function positiveInteger(value) {
 }
 
 function snapshot(mysql, batchSize) {
-    const result = mysql(`${postRevisionSelect}
+    // The pending secondary index avoids walking already acknowledged primary-key rows.
+    const select = process.env.ZIP_NORI_CPU_TUNING === '1'
+        ? postRevisionSelect.replace('search_index_outbox o LEFT', 'search_index_outbox o FORCE INDEX (search_index_pending) LEFT')
+        : postRevisionSelect;
+    const result = mysql(`${select}
       WHERE o.pending = TRUE ORDER BY o.post_id LIMIT ${batchSize};`);
     return result ? result.split(/\r?\n/).map(line => JSON.parse(line)) : [];
 }
@@ -65,12 +83,12 @@ function acknowledge(mysql, changes) {
 
 async function main() {
     const [client, port, url, hook, target, rows] = process.argv.slice(2);
-    assert(process.send && client && /^\d+$/.test(port) && new URL(url).hostname === '127.0.0.1');
+    assert(process.send && client && /^\d+$/.test(port));
+    const dbHost = trialMysqlHost(url);
     const batchSize = rows === undefined ? defaultBatchSize : Number(rows);
     assert(Number.isInteger(batchSize) && batchSize >= 1 && batchSize <= 256);
-    const mysql = input => execFileSync(client, ['--no-defaults', '--no-login-paths', '--protocol=TCP', '--host=127.0.0.1',
-        `--port=${port}`, '--user=zip_eval', '--database=zip', '--connect-timeout=2', '--default-character-set=utf8mb4',
-        '--batch', '--raw', '--skip-column-names'], { input, encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim();
+    const mysql = input => execFileSync(client, mysqlClientOptions(dbHost, port),
+        { input, encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim();
     process.once('disconnect', () => process.exit());
     let pause = hook === 'pause-before-ack';
     while (true) {
@@ -99,4 +117,4 @@ async function main() {
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
-module.exports = { index, writeBatch, postRevisionSelect, searchDocument };
+module.exports = { index, writeBatch, postRevisionSelect, searchDocument, trialMysqlHost, mysqlClientOptions };

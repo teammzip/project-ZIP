@@ -7,9 +7,6 @@ import com.zip.backend.common.ApiException;
 import com.zip.backend.documents.DocumentImportService;
 import com.zip.backend.ledger.SalaryService;
 import java.time.Clock;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,7 +69,7 @@ public class HousingOnboardingService {
             salaries.selectOnboardingDocumentMode(user, session, answers.salaryTimeZone(), salaryDocument.autoRegister());
             documents.registerOnboardingSalary(user, session, salaryDocument.id(), salaryDocument.amount(), salaryDocument.receivedDate());
         } else if (answers.hasSalary()) {
-            salaries.saveOnboarding(user, session, answers.salaryTimeZone(), answers.salaryFields());
+            salaries.saveOnboarding(user, session, answers.salaryTimeZone(), answers.salaryInput());
         }
         var home = answers.home();
         if (home != null) {
@@ -85,47 +82,11 @@ public class HousingOnboardingService {
     }
 
     private void saveHome(long user, long session, String address, HousingOnboardingRequest.HomeAnswers answers) {
-        var previous = homes.get(user, session);
-        var contract = previous.contract();
-        var previousSettings = previous.settings();
-        var kind = answers.kind();
-        boolean sameKind = contract != null && contract.kind().equals(kind);
-        var home = new LinkedHashMap<String, Object>();
-        home.put("kind", kind);
-        home.put("deposit", Objects.requireNonNullElse(answers.deposit(), sameKind ? contract.deposit() : 0));
-        home.put("mgmtFee", Objects.requireNonNullElse(answers.mgmtFee(), sameKind ? contract.mgmtFee() : 0));
-        home.put("contractFee", Objects.requireNonNullElse(answers.contractFee(), sameKind ? contract.contractFee() : 0));
-        home.put("mgmtIncluded", Objects.requireNonNullElse(answers.mgmtIncluded(), sameKind && contract.mgmtIncluded()));
-        var defaultRent = "monthly".equals(kind) && (sameKind || contract == null) ? previousSettings.rent().movePointRight(4) : 0;
-        home.put("rent", Objects.requireNonNullElse(answers.rent(), defaultRent));
-        home.put("rentDay", previousSettings.rentDay());
-        home.put("moveIn", previousSettings.moveIn());
-        home.put("contractEnd", previousSettings.contractEnd());
-        if (address != null) home.put("homeAddress", address);
-        if (answers.loan() != null) home.put("loan", answers.loan());
-
-        HomeInfoResponse.LoanDraft draft = null;
-        if (answers.loan() instanceof Map<?, ?>) {
-            if (!"jeonse".equals(kind)) throw SettingsInput.bad("전세 계약에만 대출을 입력할 수 있어요.");
-            var loan = HousingOnboardingRequest.fields(answers.loan());
-            var complete = Map.<String, Object>of("principal", 1, "annualRate", 0, "paymentDay", 1, "startDate", "2000-01-01");
-            var validated = new LinkedHashMap<>(complete);
-            validated.putAll(loan);
-            var parsed = HomeInfoInput.parseLoan(validated);
-            if (loan.size() < complete.size()) {
-                draft = new HomeInfoResponse.LoanDraft(loan.containsKey("principal") ? parsed.principal() : null,
-                    loan.containsKey("annualRate") ? parsed.rate() : null, loan.containsKey("paymentDay") ? parsed.day() : null,
-                    loan.containsKey("startDate") ? parsed.start().toString() : null);
-                home.remove("loan");
-            }
+        var input = HousingOnboardingHomeInput.from(answers, address, homes.get(user, session));
+        homes.save(user, session, input.contract());
+        if (input.loanDraft() != null) {
+            jdbc.update("UPDATE users SET housing_loan_draft=? WHERE id=?", json.writeValueAsString(input.loanDraft()), user);
         }
-        var previousLoan = previous.loan();
-        if (!home.containsKey("loan") && sameKind && previousLoan != null && previousLoan.active()) {
-            home.put("loan", Map.of("principal", previousLoan.principal(), "annualRate", previousLoan.annualRate(),
-                "paymentDay", previousLoan.paymentDay(), "startDate", previousLoan.startDate()));
-        }
-        homes.save(user, session, new HomeInfoRequest(home).validated());
-        if (draft != null) jdbc.update("UPDATE users SET housing_loan_draft=? WHERE id=?", json.writeValueAsString(draft), user);
     }
 
     private void setStatus(long user, String status) {

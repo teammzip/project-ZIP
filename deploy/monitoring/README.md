@@ -53,3 +53,12 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 - DB를 끊자 약 1분 뒤 `ZipReadinessFailing`이 발생해 Alertmanager에 전달됐고, 예약 작업 실패(`ZipScheduledJobFailed`)와 DB 연결 대기 경보도 함께 발생했어요. 복구하면 준비 상태가 25초 안에 1로 돌아왔어요.
 - 웹훅은 존재하지 않는 주소로 시험해 **실제 채널 전달과 `[RESOLVED]` 알림은 확인하지 못했어요.** 스테이징에서 확인해요.
 - 확인하지 않은 것: 지표 수집 단절 경보의 실제 발생, 5xx 비율·힙 규칙(요청이 없어 데이터 없음), Watchdog 하트비트 연결.
+
+## 로컬에서 확인한 범위 (2026-12-13)
+
+커밋 `63440f9`, 합성 환경(MySQL 8.0, 실제 백엔드)에서 웹훅 주소를 PC의 임시 수신기로 두고 확인했어요. 외부 채널로는 보내지 않았어요.
+
+- DB를 끊고 약 87초 뒤 `ZipReadinessFailing` 알림이 도착했고 `ZipScheduledJobFailed`(`contract_expense`)도 왔어요. 이때 생존 상태는 200이었어요. DB를 켜고 약 1분 뒤 `[RESOLVED]`가 도착했어요.
+- 수집기 비밀번호를 틀리게 바꾸고 Prometheus를 다시 시작하면 약 2분 40초 뒤 `ZipMetricsScrapeFailing`이 도착했어요. Blackbox도 같은 비밀번호 파일을 써서 `ZipReadinessFailing`·`ZipLivenessFailing`이 함께 발생해요. 위 6단계 3번에서 세 경보를 앱 장애로 오해하지 않게 주의해요.
+- 비밀번호를 되돌리면 지표 수집은 바로 `up`이 되고, `ZipMetricsScrapeFailing`의 `[RESOLVED]`는 약 4분 뒤 도착했어요.
+- 확인하지 않은 것: 실제 Slack·Discord 채널 전달, 5xx 비율·힙·연결 풀 규칙, Watchdog 하트비트 연결, 스테이징 서버.

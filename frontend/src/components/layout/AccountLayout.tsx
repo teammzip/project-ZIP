@@ -1,7 +1,7 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import house from '@/assets/images/house-mobile.jpg'
 import logo from '@/assets/images/logo-zip.png'
-import robot from '@/assets/images/robot-cut.png'
+import robot from '@/assets/images/robot-cut.webp'
 import { useLogout } from '@/features/auth'
 import { LegalLinks } from '@/features/legal'
 import styles from './AccountLayout.module.css'

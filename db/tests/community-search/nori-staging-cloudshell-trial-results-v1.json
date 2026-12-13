@@ -1,0 +1,507 @@
+{
+    "fixture": "nori-refinement-holdout-v1",
+    "fixtureSha256": "5a1dceac12e0cf4bcffe1cc8da8e35970053e16aa0de6e7a8118c8b452839c38",
+    "gitBase": "199aa7e97e9b60ae4972ed8c74ed92b8b02e5a53",
+    "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+    "environment": {
+        "platform": "linux",
+        "logicalProcessors": 2,
+        "isolation": {
+            "cluster": "zip-nori-trial",
+            "mysql": "zip-nori-trial-db",
+            "noriTokens": [
+                "분리",
+                "수거",
+                "안내"
+            ]
+        },
+        "mysql": "8.0.46",
+        "tokenSize": 2,
+        "stopwordEnabled": true,
+        "mysqlBufferPoolMiB": 128,
+        "elasticsearch": "9.5.7",
+        "elasticHeapMiB": 512,
+        "noriPlugin": "9.5.7"
+    },
+    "runnerSha256": "e2d1ce9c10bb5a71bf1a943618cd18c41321e007dc57bb4cbe7a67d91a8d6d55",
+    "adapterSha256": "e473972903a8eafee8b5c1f81065019212faec0ca22f228f89b1ef8d81b20dba",
+    "engineSettings": {
+        "like": "현재 MySQL 관련도순",
+        "nori": "기본 Nori, combined_fields AND, 제목^3, 본문",
+        "nori-refined": "같은 Nori, 문맥별 표현 확장 0.85, 기호·식별자 keyword 일치, 한글 한 음절 원문 보강"
+    },
+    "posts": 10160,
+    "quality": {},
+    "scope": {},
+    "latency": {},
+    "rows": [],
+    "violations": [],
+    "searchRequests": {
+        "warmup": 3,
+        "quality-before": 31,
+        "mysql-baseline": 3,
+        "before-loss": 6,
+        "index-missing": 1,
+        "scanner-stopped": 1
+    },
+    "rulesSha256": "ddfa674fcbee5494c840be9aa2446cd9b21cf9ab2c9198e7a33da60da9d55028",
+    "comparisonScopeSha256": "9c850f20fc1eb11121d2db0e0616e8ec6b9a550b9fa065b0192fc3ee227501c5",
+    "refinementAdapterSha256": "7f58e9ba9556dbbed5452d88af0015d9d408ebb4d1a9d0aea9bc38d0d7882fd1",
+    "experiment": "nori-staging-rebuild-v1",
+    "workloadSha256": "a10ab81ef7eb009231ef1731598e5bb490d966dfda960d46c67df3c2e00f22c2",
+    "mixedRunnerSha256": "852f2089a7aa6a6ddba9d12f16484bb624c8c03c6fc1517f6709450fec63e771",
+    "durableInputs": {
+        "nori-index-document.cjs": "0b6b78fe7c55d080c320ca03159744aae29a61c005547f28ad489f9e3ceea49e",
+        "nori-index-outbox.sql": "91be4e840f7344fb8f60b74ebc90738c44fc4f713202c26a6db359c2fc330956",
+        "nori-index-worker.cjs": "dc3436aaa88b3ba299b5833191b621b71bd158ef1200455d2761473e0099d1c9",
+        "run-nori-rebuild.cjs": "fc92fe5f58aca087fe3ab490a8aba27ddff4ba1f6a2ab5d69e8ea8d0f8e5e323",
+        "nori-rebuild-scan.cjs": "09f24a51aa7897c7d0caafd467f5bba037e80e2f39a888a67c1f92812e52f535",
+        "nori-backend-classpath.cjs": "820a653613915dc608f38e6c8b9946788cc1f0e0b2b3150523e01c70da515157",
+        "nori-rebuild-load.cjs": "a485f1374cf85f8885f7346582c53201638c260c5ab543966696b96d19f5c77e",
+        "run-nori-outage-capacity.cjs": "c52336229ce52fa1ad63952b00483923b662c5bc66090794818b7c4f425564c8"
+    },
+    "capacityWorkloadSha256": "b0f7163d57dd3627c74df5235ce1fb0f8a2d8a05164e2a66e17d2774dcc24c88",
+    "rebuildWorkloadSha256": "cf0c1f7730ced50029dfc73b9405b7ca4d9fef78250c97cb1b26fe8f4790bec0",
+    "rebuildRestartWorkloadSha256": "56d684ff91a02e948aa8519986988a295b5db532c2269ae13fc0119c0949223b",
+    "fixedLoad": {
+        "stages": [
+            {
+                "name": "search-20",
+                "seconds": 60,
+                "searchPerSecond": 20,
+                "perWriteOperationPerSecond": 1,
+                "maxInFlight": 88,
+                "operations": {
+                    "search": {
+                        "scheduled": 1200,
+                        "successful": 1200,
+                        "dropped": 0,
+                        "errors": {},
+                        "fallback": {
+                            "timeout": 90
+                        },
+                        "responseMs": {
+                            "count": 1200,
+                            "p50": 69.47,
+                            "p95": 3897.62,
+                            "p99": 5636.66
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 1200,
+                            "p50": 71.12,
+                            "p95": 3899.18,
+                            "p99": 5639.32
+                        },
+                        "dispatchDelayMs": {
+                            "count": 1200,
+                            "p50": 0.88,
+                            "p95": 4.51,
+                            "p99": 7.83
+                        }
+                    },
+                    "create": {
+                        "scheduled": 60,
+                        "successful": 60,
+                        "dropped": 0,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 60,
+                            "p50": 78.2,
+                            "p95": 2727.47,
+                            "p99": 4033.27
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 60,
+                            "p50": 79.19,
+                            "p95": 2730.19,
+                            "p99": 4033.92
+                        },
+                        "dispatchDelayMs": {
+                            "count": 60,
+                            "p50": 1.1,
+                            "p95": 4.65,
+                            "p99": 14.84
+                        }
+                    },
+                    "edit": {
+                        "scheduled": 60,
+                        "successful": 60,
+                        "dropped": 0,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 60,
+                            "p50": 61.41,
+                            "p95": 2259.48,
+                            "p99": 4181.86
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 60,
+                            "p50": 62.4,
+                            "p95": 2260.22,
+                            "p99": 4181.99
+                        },
+                        "dispatchDelayMs": {
+                            "count": 60,
+                            "p50": 0.89,
+                            "p95": 3.93,
+                            "p99": 5.24
+                        }
+                    },
+                    "delete": {
+                        "scheduled": 60,
+                        "successful": 60,
+                        "dropped": 0,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 60,
+                            "p50": 40.26,
+                            "p95": 2405.77,
+                            "p99": 4222.36
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 60,
+                            "p50": 42.63,
+                            "p95": 2406.5,
+                            "p99": 4224.07
+                        },
+                        "dispatchDelayMs": {
+                            "count": 60,
+                            "p50": 1.05,
+                            "p95": 4.66,
+                            "p99": 8.61
+                        }
+                    }
+                },
+                "pool": null,
+                "samples": [],
+                "passesPilot": false
+            },
+            {
+                "name": "search-40",
+                "seconds": 60,
+                "searchPerSecond": 40,
+                "perWriteOperationPerSecond": 2,
+                "maxInFlight": 14,
+                "operations": {
+                    "search": {
+                        "scheduled": 2400,
+                        "successful": 2400,
+                        "dropped": 0,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 2400,
+                            "p50": 24.7,
+                            "p95": 112.08,
+                            "p99": 195.11
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 2400,
+                            "p50": 25.59,
+                            "p95": 113.87,
+                            "p99": 195.33
+                        },
+                        "dispatchDelayMs": {
+                            "count": 2400,
+                            "p50": 0.7,
+                            "p95": 3.49,
+                            "p99": 6.14
+                        }
+                    },
+                    "create": {
+                        "scheduled": 120,
+                        "successful": 120,
+                        "dropped": 0,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 120,
+                            "p50": 39.2,
+                            "p95": 110.24,
+                            "p99": 167.57
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 120,
+                            "p50": 39.5,
+                            "p95": 113.01,
+                            "p99": 169.4
+                        },
+                        "dispatchDelayMs": {
+                            "count": 120,
+                            "p50": 0.66,
+                            "p95": 3.69,
+                            "p99": 4.68
+                        }
+                    },
+                    "edit": {
+                        "scheduled": 120,
+                        "successful": 120,
+                        "dropped": 0,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 120,
+                            "p50": 26.57,
+                            "p95": 68.94,
+                            "p99": 130.62
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 120,
+                            "p50": 27.79,
+                            "p95": 71.61,
+                            "p99": 130.9
+                        },
+                        "dispatchDelayMs": {
+                            "count": 120,
+                            "p50": 0.72,
+                            "p95": 3.28,
+                            "p99": 6.76
+                        }
+                    },
+                    "delete": {
+                        "scheduled": 120,
+                        "successful": 120,
+                        "dropped": 0,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 120,
+                            "p50": 19.76,
+                            "p95": 71.45,
+                            "p99": 99.26
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 120,
+                            "p50": 20.75,
+                            "p95": 72.27,
+                            "p99": 103.51
+                        },
+                        "dispatchDelayMs": {
+                            "count": 120,
+                            "p50": 0.75,
+                            "p95": 3.57,
+                            "p99": 4.8
+                        }
+                    }
+                },
+                "pool": null,
+                "samples": [],
+                "passesPilot": true
+            },
+            {
+                "name": "search-60",
+                "seconds": 60,
+                "searchPerSecond": 60,
+                "perWriteOperationPerSecond": 3,
+                "maxInFlight": 256,
+                "operations": {
+                    "search": {
+                        "scheduled": 3600,
+                        "successful": 1436,
+                        "dropped": 2067,
+                        "errors": {
+                            "TimeoutError": 97
+                        },
+                        "fallback": {
+                            "http-404": 1436
+                        },
+                        "responseMs": {
+                            "count": 1436,
+                            "p50": 9127.27,
+                            "p95": 13872.36,
+                            "p99": 14716.4
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 1436,
+                            "p50": 9128.58,
+                            "p95": 13875.85,
+                            "p99": 14719.29
+                        },
+                        "dispatchDelayMs": {
+                            "count": 3600,
+                            "p50": 0.84,
+                            "p95": 3.82,
+                            "p99": 9.04
+                        }
+                    },
+                    "create": {
+                        "scheduled": 180,
+                        "successful": 81,
+                        "dropped": 99,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 81,
+                            "p50": 6308.25,
+                            "p95": 11742.22,
+                            "p99": 14336.19
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 81,
+                            "p50": 6308.63,
+                            "p95": 11742.81,
+                            "p99": 14336.57
+                        },
+                        "dispatchDelayMs": {
+                            "count": 180,
+                            "p50": 0.74,
+                            "p95": 3.46,
+                            "p99": 7.66
+                        }
+                    },
+                    "edit": {
+                        "scheduled": 180,
+                        "successful": 69,
+                        "dropped": 111,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 69,
+                            "p50": 5868.38,
+                            "p95": 10728.11,
+                            "p99": 12597.99
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 69,
+                            "p50": 5869.04,
+                            "p95": 10742.42,
+                            "p99": 12599.02
+                        },
+                        "dispatchDelayMs": {
+                            "count": 180,
+                            "p50": 0.91,
+                            "p95": 3.94,
+                            "p99": 14.31
+                        }
+                    },
+                    "delete": {
+                        "scheduled": 180,
+                        "successful": 72,
+                        "dropped": 108,
+                        "errors": {},
+                        "fallback": {},
+                        "responseMs": {
+                            "count": 72,
+                            "p50": 5883.04,
+                            "p95": 10442.3,
+                            "p99": 13760.7
+                        },
+                        "scheduledToResponseMs": {
+                            "count": 72,
+                            "p50": 5883.6,
+                            "p95": 10443.03,
+                            "p99": 13764.61
+                        },
+                        "dispatchDelayMs": {
+                            "count": 180,
+                            "p50": 0.86,
+                            "p95": 3.79,
+                            "p99": 6.89
+                        }
+                    }
+                },
+                "pool": null,
+                "samples": [],
+                "passesPilot": false
+            }
+        ],
+        "phases": {
+            "before-loss": {
+                "search": 3600,
+                "fallback": 90,
+                "delete": 180,
+                "edit": 180,
+                "create": 180
+            },
+            "partial-scan": {
+                "search": 269,
+                "fallback": 269,
+                "create": 16,
+                "edit": 14,
+                "delete": 14
+            },
+            "scanner-stopped": {
+                "delete": 58,
+                "edit": 55,
+                "search": 1167,
+                "fallback": 1167,
+                "create": 65
+            }
+        },
+        "writes": {
+            "create": 261,
+            "edit": 249,
+            "delete": 252
+        },
+        "passed": false
+    },
+    "rebuild": {
+        "passed": false,
+        "writes": {
+            "before-loss": {
+                "created": 7,
+                "hidden": 1,
+                "deleted": 1
+            },
+            "index-missing": {
+                "created": 1
+            },
+            "scanner-stopped": {
+                "created": 1,
+                "edited": 1,
+                "deleted": 1
+            }
+        },
+        "fallback": {
+            "indexMissingHttpStatus": 404,
+            "reasons": {
+                "http-404": 1
+            }
+        },
+        "scan": {
+            "batches": 0,
+            "rows": 0,
+            "conflicts": 0
+        },
+        "incompleteMysqlReadsRetried": 0,
+        "workers": [
+            {
+                "target": "/posts-comparison",
+                "acknowledged": 10707,
+                "conflicts": 0,
+                "failed": 0,
+                "retries": 0
+            },
+            {
+                "target": "/posts-comparison-rebuild",
+                "acknowledged": 226,
+                "conflicts": 0,
+                "failed": 0,
+                "retries": 0
+            }
+        ],
+        "initialIndex": {
+            "refreshShards": {
+                "total": 1,
+                "successful": 1,
+                "failed": 0
+            },
+            "countShards": {
+                "total": 1,
+                "successful": 1,
+                "skipped": 0,
+                "failed": 0
+            },
+            "documents": 10160,
+            "acknowledged": 10160
+        },
+        "beforeLoss": {
+            "indexUuid": "OhM4n0mHTxq8Nvykrij0Fw",
+            "documents": 10347,
+            "pending": 0
+        }
+    }
+}

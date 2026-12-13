@@ -22,6 +22,8 @@ const menuIcons = {
   drafts: 'M14 3H5v18h14V8zm0 0v5h5M8 12h8m-8 4h5',
   unfiled: 'M3 5h7l2 2h9v12H3z',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
+  pin: 'M9 3h6l-1 6 4 4H6l4-4zM12 13v8',
+  checklist: 'm3 6 2 2 3-3M3 16l2 2 3-3M12 6h9M12 17h9',
 }
 
 function MenuIcon({ icon }: { icon: keyof typeof menuIcons }) {
@@ -325,11 +327,11 @@ function MemoEditor({ memo, folders, foldersReady, onBack, onDelete, onSaved, on
             <path d="M13 16h9m-4-4 4 4-4 4" />
           </svg>
         </button>
-        <button type="button" className={styles.tool} aria-pressed={memo.pinned} disabled={saving} onClick={() => set({ pinned: !memo.pinned })} title="맨 위에 고정">
-          <span>고정</span>
+        <button type="button" className={styles.tool} aria-pressed={memo.pinned} disabled={saving} onClick={() => set({ pinned: !memo.pinned })} aria-label="고정" title="맨 위에 고정">
+          <MenuIcon icon="pin" /><span>고정</span>
         </button>
-        <button type="button" className={styles.tool} aria-pressed={memo.checklist} disabled={saving} onClick={toggleChecklist} title="체크리스트로 바꾸기">
-          <span>{memo.checklist ? '글로 바꾸기' : '체크리스트'}</span>
+        <button type="button" className={styles.tool} aria-pressed={memo.checklist} disabled={saving} onClick={toggleChecklist} aria-label={memo.checklist ? '글로 바꾸기' : '체크리스트'} title={memo.checklist ? '글로 바꾸기' : '체크리스트로 바꾸기'}>
+          <MenuIcon icon="checklist" /><span>{memo.checklist ? '글로 바꾸기' : '체크리스트'}</span>
         </button>
         {onDelete && <button type="button" className={cx(styles.tool, styles.danger)} disabled={saving} onClick={onDelete} aria-label="메모 삭제" title="메모 삭제">
           <MenuIcon icon="trash" /><span>삭제</span>

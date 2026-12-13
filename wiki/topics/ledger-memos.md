@@ -102,7 +102,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 2026-11-28 적용. 가계부 수입·기타 지출과 자동 월급의 신규 행은 `LedgerInsert`에서 JDBC `GeneratedKeyHolder`로 방금 삽입한 `AUTO_INCREMENT` ID를 받습니다. 가계부는 이 ID로 메모와 첫 수동 월급을 연결하며, 월급 자동 등록은 새 수입 행의 ID를 `salary_records.income_id`에 저장합니다. 새 행당 `SELECT MAX(id)` 조회가 한 번 줄어듭니다. [생성 키 처리](../../backend/src/main/java/com/zip/backend/ledger/LedgerInsert.java) · [가계부 신규 등록](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L159) · [월급 자동 등록](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java#L164)
 
-첫 주거 설문의 월급 값은 회원 ID로 월급 설정 또는 초안에 저장하고, 설문의 계약 값은 내 집 정보와 같은 회원별 저장 경로를 사용합니다. 설문의 계약 값과 가계부의 계약 관리비 편집은 [내 집 정보 저장 DTO의 검증](home-info.md#내-집-정보대출-저장-요청-dto)을 공유합니다. 마이페이지와 설문의 [월급 설정 저장](fixed-expenses.md#월급-설정-저장-요청-dto)은 같은 금액 검증 규칙을 따르며, 저장된 월급은 아래 월별 동기화 규칙에 따라 고정 수입으로 들어갑니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java#L63) · [설문 월급 초안과 확정](fixed-expenses.md#월급-설정-응답-dto) · [수입 행과 월급 연결 제약](../../db/schema.sql#L440)
+첫 주거 설문의 월급 값은 [검증된 설문 월급 입력](fixed-expenses.md#월급-설정-저장-요청-dto)을 거쳐 회원 ID로 월급 설정 또는 초안에 저장하고, 설문의 계약 값은 내 집 정보와 같은 회원별 저장 경로를 사용합니다. 설문의 계약 값과 가계부의 계약 관리비 편집은 [내 집 정보 저장 DTO의 검증](home-info.md#내-집-정보대출-저장-요청-dto)을 공유합니다. 마이페이지와 설문은 같은 월급 금액 검증 규칙을 따르며, 자동 등록을 선택한 월급은 월별 동기화 규칙에 따라 고정 수입으로 들어갑니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java#L63) · [수입 행과 월급 연결 제약](../../db/schema.sql#L440)
 
 회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L85) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L97)
 
@@ -139,6 +139,10 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 같은 가계부 거래에 새 메모를 연결하면 기존 휴지통 메모의 본문을 보존하고 거래 연결을 해제합니다. 이 경우 복원한 메모는 일반 메모가 됩니다. 가계부 화면에서 아직 유효한 같은 키의 초안을 직접 다시 열면 해당 초안을 복원합니다. 거래에서 연결 메모를 함께 정리하거나 작성 중인 가계부 기록 전체를 폐기하는 경로는 기존 계약을 따릅니다. [가계부 메모 저장](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [가계부 초안 열기](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java)
 
 격리 WebKit과 모의 응답으로 360px·1024px·1280px 화면의 메뉴, 폴더 생성, 임시 메모 필터, 새로고침 후 휴지통 표시, 복원과 영구 삭제를 확인했습니다. H2와 격리 MySQL 8.0에서 휴지통 이동·복원과 만료 처리를 확인했고, 격리 MySQL 9.6에서 V17을 포함한 새 스키마·업그레이드 정합성 검사를 통과했습니다. [화면 테스트](../../frontend/e2e/memo-create-folder.spec.ts) · [메모 API 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [자동 정리 테스트](../../backend/src/test/java/com/zip/backend/maintenance/DataCleanupTests.java) · [MySQL API 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
+
+### 메모 편집기 도구 단추
+
+2026-12-13 작업 트리: 1100px 이하에서는 도구 단추의 글자를 숨기므로 "폴더로 이동"·"고정"·"체크리스트"·"삭제" 단추 모두 아이콘과 `aria-label`을 둡니다. 390·1000·1280px에서 모양을 캡처해 확인했습니다(가짜 응답 Playwright). [MemoBoard.tsx](../../frontend/src/features/memo/components/MemoBoard.tsx) · [Memo.module.css](../../frontend/src/features/memo/components/Memo.module.css)
 
 ### 메모 목록에서 새 폴더 만들기
 

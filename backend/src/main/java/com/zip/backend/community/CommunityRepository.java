@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -305,6 +306,17 @@ public class CommunityRepository {
             WHERE p.region_id = ? AND p.status = 'VISIBLE'
             ORDER BY p.view_count DESC, p.created_at DESC, p.id DESC LIMIT ?
             """, CommunityRepository::post, viewerId, viewerId, regionId, limit);
+    }
+
+    /** 보이는 글의 작성자. 같은 글의 동시 조회가 서로 교착하지 않게 글 행을 먼저 잠가요 */
+    public Optional<Long> lockVisiblePostAuthor(long postId) {
+        return jdbc.query("SELECT user_id FROM posts WHERE id = ? AND status = 'VISIBLE' FOR UPDATE",
+            (rs, row) -> rs.getLong(1), postId).stream().findFirst();
+    }
+
+    /** 오늘 처음 본 것이면 기록하고 true */
+    public boolean insertView(long postId, long userId, LocalDate date) {
+        return jdbc.update("INSERT IGNORE INTO post_views (post_id, user_id, view_date) VALUES (?, ?, ?)", postId, userId, date) > 0;
     }
 
     public boolean incrementViews(long postId) {

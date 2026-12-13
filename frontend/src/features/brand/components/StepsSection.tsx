@@ -1,5 +1,5 @@
 import { m } from 'motion/react'
-import robot from '@/assets/images/robot-cut.png'
+import robot from '@/assets/images/robot-cut.webp'
 import { STEPS, STEPS_HEAD } from '../content'
 import { Bubble } from './Bubble'
 import { SectionHead } from './SectionHead'

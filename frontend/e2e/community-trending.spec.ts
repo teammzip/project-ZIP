@@ -33,7 +33,7 @@ test('동네 이야기 순위는 피드와 별도로 조회하고 한국 시간 
     if (url.pathname === '/api/posts') return route.fulfill({ json: { items: [feedPost], hasNext: false } })
     if (url.pathname === '/api/posts/search-terms') return route.fulfill({ json: { terms: [] } })
     if (url.pathname === '/api/posts/12') return route.fulfill({ json: january })
-    if (url.pathname === '/api/posts/12/views') return route.fulfill({ status: 204 })
+    if (url.pathname === '/api/posts/12/views') return route.fulfill({ json: { counted: true } })
     return route.fulfill({ status: 404, json: {} })
   })
 

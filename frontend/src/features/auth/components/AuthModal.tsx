@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import robot from '@/assets/images/robot-cut.png'
+import robot from '@/assets/images/robot-cut.webp'
 import { Modal } from '@/components/ui'
 import { demoAccount, demoAdmin } from '../api'
 import { LoginForm } from './LoginForm'

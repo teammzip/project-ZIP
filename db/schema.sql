@@ -572,6 +572,17 @@ CREATE TABLE IF NOT EXISTS `post_likes` (
   CONSTRAINT `fk_post_likes_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='글 좋아요: 누가 어느 글에 좋아요를 눌렀는지.';
 
+-- 글 조회 기록: 같은 회원이 같은 글을 하루에 여러 번 열어도 조회 수는 한 번만 올라요.
+CREATE TABLE IF NOT EXISTS `post_views` (
+  `post_id` BIGINT UNSIGNED NOT NULL COMMENT '조회한 글 아이디',
+  `user_id` BIGINT UNSIGNED NOT NULL COMMENT '조회한 사용자 아이디',
+  `view_date` DATE NOT NULL COMMENT '조회한 날짜(한국 시간)',
+  PRIMARY KEY (`post_id`, `user_id`, `view_date`),
+  KEY `idx_post_views_date` (`view_date`),
+  CONSTRAINT `fk_post_views_post_id` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_post_views_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='글 조회 기록: 회원·글·날짜마다 한 번만 조회 수에 더해요. 30일 뒤 정리.';
+
 -- 댓글: 글에 달린 댓글. 지금 화면은 한 줄 댓글이지만 parent_id 로 대댓글도 만들 수 있게 열어 뒀습니다.
 CREATE TABLE IF NOT EXISTS `comments` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '댓글 아이디 — 자동 증가',
@@ -1105,15 +1116,22 @@ INSERT IGNORE INTO `terms_documents` (`doc_type`, `version`, `title`, `content`,
 약관을 변경하는 경우 시행 7일 전(이용자에게 불리한 변경은 30일 전)에 서비스 내 공지로 알립니다.', 'AGREE', 1, '2026-10-18 00:00:00'),
   ('PRIVACY', '2026-10-18', 'ZIP 개인정보 처리방침', '1. 처리하는 개인정보 항목
 · 회원가입(필수): 아이디, 비밀번호, 닉네임, 이메일
-· 주거 설문·내 정보(선택): 집 주소
+· 주거 설문·내 정보(선택): 생년월일(양력·음력, 윤달 여부), 집 주소와 위치 좌표, 우리 동네와 인증 시각, 계약 정보(계약 형태·보증금·월세·관리비·계약금), 대출 정보(원금·금리·납부일·시작일), 월급(수입) 금액과 지급 주기
+· 프로필(선택): 프로필 사진, 소개 글
+· 현재 위치(선택): 위치 권한을 허용하면 동네 인증과 지도에 현재 위치 좌표를 사용합니다.
 · 소셜 로그인(필수): 카카오·구글·네이버가 전달하는 식별값, 이메일, 이름(닉네임)
-· 서비스 이용 중 이용자가 입력하는 정보: 할 일, 일정, 가계부(수입·지출·월세·공과금) 기록, 커뮤니티 글·댓글, AI 대화 내용, AI에 첨부한 사진
-· 자동 수집: 접속 기록, 기기·브라우저 정보, 로그인 유지를 위한 정보(브라우저 저장소)
+· 서비스 이용 중 이용자가 입력하는 정보: 할 일, 일정, 메모(폴더·휴지통 포함), 가계부(수입·지출·월세·공과금) 기록, 커뮤니티 글·댓글·첨부 사진·신고 내용, 지도 즐겨찾기·장소 목록, 장소 리뷰(별점·한 줄 후기)와 리뷰 사진, 고객센터 문의, AI 대화 내용, AI에 첨부한 사진
+· 사진·문서 읽기(선택): 고지서·수기 신고서·수입 증빙 사진과 PDF, 그 안에서 읽은 내용
+· 자동 수집: 접속 기록(IP 주소 포함), 기기·브라우저 정보, 로그인 유지를 위한 정보(브라우저 저장소)
 
 2. 처리 목적
 · 회원 식별, 가입·로그인, 본인 확인(이메일 인증), 아이디·비밀번호 찾기, 부정 이용 방지
-· 주소: 우리 동네 커뮤니티·지도·쓰레기 배출 정보 제공
-· 이용 기록: 일정·가계부·알림 등 서비스 기능 제공
+· 생년월일: 생일·기념일 일정 표시
+· 주소·위치: 우리 동네 커뮤니티·지도·날씨·쓰레기 배출 정보 제공, 동네 인증
+· 계약·대출·월급 정보: 월세·관리비·이자 납부일과 수입 일정, 가계부 관리
+· 프로필·게시글·리뷰 사진: 서비스 화면에 표시
+· 고지서·수입 문서: 내용을 읽어 가계부·고지서·메모 등록
+· 이용 기록: 일정·가계부·메모·알림 등 서비스 기능 제공
 · AI 대화·사진: 질문에 대한 답변 생성
 · 문의 응대, 공지 전달, 서비스 개선을 위한 통계(개인을 알아볼 수 없는 형태)
 
@@ -1128,7 +1146,9 @@ INSERT IGNORE INTO `terms_documents` (`doc_type`, `version`, `title`, `content`,
 
 5. 처리 위탁 및 국외 이전
 서비스 운영을 위해 아래 업무를 외부 업체에 맡기거나 국외로 이전합니다. 업체가 새로 정해지거나 바뀌면 이 방침을 고치고 서비스 안 공지로 알립니다.
-· 서버·데이터 보관: 서비스 출시 전에 클라우드 업체와 보관 국가를 확정해 이 방침에 적고 알립니다. 현재는 팀 개발 서버(대한민국)에서만 운영합니다.
+· 서버·데이터 보관: Google LLC · Google Cloud 서울 리전(asia-northeast3, 대한민국)
+- 맡기는 업무: 서비스 서버 운영과 데이터 저장
+- 보관 국가: 대한민국
 · AI 답변 생성과 고지서·수입 문서 인식(국외 이전): Google LLC (미국) · Gemini API
 - 이전 항목: 질문 및 답변에 필요한 최근 대화 내용, AI 대화에 첨부한 사진, 선택한 고지서 사진과 수입 증빙 PDF·사진
 - 이전 시점·방법: AI 기능을 쓸 때마다 암호화된 통신(HTTPS)으로 전송

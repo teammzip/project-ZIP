@@ -537,7 +537,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/posts/popular` | — | `[postSummary]` (내 동네 공개 글, 조회 수순 최대 3개) |
 | GET | `/api/posts/trending` | `?scope=&category=&q=&regionId=` | `[postSummary]` 이번 달 지금 뜨는 동네 이야기. 한국 시간으로 이번 달에 작성한 공개 글을 공감 수 + 2 × 댓글 수 내림차순으로 최대 5개 반환. 동점이면 작성 시각·ID 내림차순. 동네·주제·검색 조건은 `GET /api/posts`와 같고 결과가 없으면 `[]` |
 | GET | `/api/posts/neighbors` | — | `{ region: { id, name, sido } \| null, neighbors: [{ id, name, sido }] }` — "주변 동네" 탭 안내. `scope=near` 글 목록과 같은 지역 관계를 사용하고 같은 시 · 도를 먼저 표시합니다. 상위 시 · 도가 없으면 `sido: null`, 회원에게 연결된 동네가 없으면 `region: null, neighbors: []` |
-| POST | `/api/posts/{id}/views` | — | 204 (공개 글 상세를 열 때 조회 수 1 증가) |
+| POST | `/api/posts/{id}/views` | — | `{ counted }` 공개 글 상세를 열 때 요청. 회원·글마다 한국 시간 하루 한 번만 조회 수를 1 올리고 내 글은 세지 않아요. `counted`가 `true`일 때만 화면이 조회순 목록을 다시 받아요 |
 | GET | `/api/posts/{id}` | — | `post` (댓글 포함) |
 | POST | `/api/posts` | `{ category, title, body, attachmentIds }` | `201`과 `post`. 쓰기 횟수를 넘으면 429 `POST_TOO_FAST` · `POST_DAILY_LIMIT` (아래 "글 · 댓글 쓰기 횟수 제한") |
 | PATCH | `/api/posts/{id}` | `{ category, title, body, attachmentIds }` | `post` (내 글만) |

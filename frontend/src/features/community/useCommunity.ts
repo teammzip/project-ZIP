@@ -137,7 +137,8 @@ export function useCommunityActions() {
       return
     }
     void communityApi.recordView(id)
-      .then(() => client.invalidateQueries({ queryKey: [...KEY, 'posts', 'views'] }))
+      // 오늘 이미 본 글 · 내 글은 서버가 세지 않아 목록을 다시 받지 않아요
+      .then((result) => (result.counted ? client.invalidateQueries({ queryKey: [...KEY, 'posts', 'views'] }) : undefined))
       .catch(() => undefined)
   }, [client, recordLocalView])
   const addLocalReport = useReportStore((s) => s.add)

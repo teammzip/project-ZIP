@@ -189,8 +189,13 @@ class MySqlIntegrationTests {
         assertThat(history(previous)).endsWith("21:SQL");
         assertThat(previous.queryForList(metadata)).isEqualTo(beforeMetadata);
         assertThat(previous.queryForList(agreements)).isEqualTo(beforeAgreements);
-        assertThat(previous.queryForList(content, String.class)).isNotEqualTo(beforeContent)
-            .isEqualTo(jdbc.queryForList(content, String.class));
+        assertThat(previous.queryForList(content, String.class)).isNotEqualTo(beforeContent);
+        // 이후 약관 마이그레이션까지 적용하면 새로 설치한 DB와 본문이 같고 동의 기록은 그대로
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).load().migrate();
+        assertThat(previous.queryForList(metadata)).isEqualTo(beforeMetadata);
+        assertThat(previous.queryForList(agreements)).isEqualTo(beforeAgreements);
+        assertThat(previous.queryForList(content, String.class)).isEqualTo(jdbc.queryForList(content, String.class));
 
         var response = mvc.perform(get("/api/terms")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
@@ -821,6 +826,37 @@ class MySqlIntegrationTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].amount").value(2700000));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id IS NOT NULL",Integer.class,user)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?",Integer.class,user)).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentPostViewsCountEachMemberOncePerDay() throws Exception {
+        String writer = login("viewwriter"), one = login("viewone"), two = login("viewtwo");
+        long author = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'viewwriter'", Long.class);
+        jdbc.update("INSERT INTO posts (user_id, region_id, category, title, body) SELECT ?, id, 'FREE', '조회수 검증', '내용' FROM regions ORDER BY id LIMIT 1", author);
+        long post = jdbc.queryForObject("SELECT id FROM posts WHERE user_id = ?", Long.class, author);
+
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(4);
+        try {
+            var requests = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (String token : new String[] {one, one, two, two}) {
+                Callable<Boolean> view = () -> {
+                    if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Views did not start");
+                    var response = call(token, post("/api/posts/{id}/views", post), null).andExpect(status().isOk());
+                    return JsonPath.read(response.andReturn().getResponse().getContentAsString(), "$.counted");
+                };
+                requests.add(pool.submit(view));
+            }
+            start.countDown();
+            int counted = 0;
+            for (var request : requests) if (request.get(20, TimeUnit.SECONDS)) counted++;
+            assertThat(counted).isEqualTo(2);
+        } finally {
+            pool.shutdownNow();
+        }
+        call(writer, post("/api/posts/{id}/views", post), null).andExpect(jsonPath("$.counted").value(false));
+        assertThat(jdbc.queryForObject("SELECT view_count FROM posts WHERE id = ?", Integer.class, post)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM post_views WHERE post_id = ?", Integer.class, post)).isEqualTo(2);
     }
 
     @Test

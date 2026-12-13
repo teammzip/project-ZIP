@@ -82,9 +82,9 @@ class ScheduledMonitoringTests {
             mock(com.zip.backend.files.WithdrawalFileDeletion.class));
         var later = NOW.plusSeconds(21600);
         when(clock.instant()).thenReturn(NOW);
-        when(service.cleanup(NOW)).thenReturn(new DataCleanupService.Result(0, 0, 0, 0));
+        when(service.cleanup(NOW)).thenReturn(new DataCleanupService.Result(0, 0, 0, 0, 0));
         when(service.cleanup(later)).thenThrow(new IllegalStateException("Test cleanup failure"))
-            .thenReturn(new DataCleanupService.Result(1, 0, 0, 0));
+            .thenReturn(new DataCleanupService.Result(1, 0, 0, 0, 0));
 
         scheduler.cleanup();
         when(clock.instant()).thenReturn(later);

@@ -131,6 +131,10 @@ flowchart TB
 
 #### 후속 DTO 후보
 
+2026-12-13 첫 주거 설문의 [계약·대출 저장 입력](home-info.md#내-집-정보와-첫-주거-설문의-dto)과 [월급 저장 입력](fixed-expenses.md#월급-설정-저장-요청-dto)을 적용했습니다.
+- **Gemini 고지서 판독 결과.** AI 대화와 가계부 가져오기는 공급자 JSON을 각각 직접 읽습니다. 두 경로에 맞는 내부 결과 타입을 두고 금액과 문서 식별값 추출 규칙을 공유할 수 있습니다. AI 대화의 판독 실패, 가계부에서 인식하지 못한 항목을 비워 두는 미리보기, 중복 확인용 식별값을 각각 보존합니다. [AI 대화 고지서](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L67) · [가계부 가져오기](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L89)
+- **Gemini 수입 문서 판독 결과.** 수입 문서도 공급자 JSON에서 종류·금액·수령일을 직접 읽습니다. 판독 결과를 내부 타입으로 만들면 지원하지 않는 문서와 일부 값만 읽힌 미리보기를 명시할 수 있습니다. 미인식 값과 미래 수령일 처리, 공급자 오류 코드, 기등록 문서 안내를 보존합니다. [수입 문서 판독](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L129)
+
 2026-12-13 메모 응답의 체크리스트 항목에 DTO를 적용했습니다. 표준 항목을 `text` 문자열과 `done` 불리언으로 표현하고, 기존 데이터의 항목 순서·추가 속성·누락된 값을 API 응답에서 보존합니다. [메모 응답 계약](ledger-memos.md#메모-응답-dto)
 
 AI 사진 고지서 결정의 `LockedDraft`는 내부 DB 조회 모델입니다. 2026-12-13부터 `SELECT *`와 `Map` 형변환 대신 필요한 열을 명시해 타입 있는 record로 읽습니다. HTTP 요청·응답 DTO와는 별개이며 API 계약과 DB 구조는 그대로입니다. 청구서 관련 백엔드 테스트(H2)로 만료·취소·동일 결정 재시도·소유권을 확인했고, 실제 MySQL에서는 다시 확인하지 않았습니다. [고지서 결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
@@ -324,12 +328,17 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 
 #### 2026-12-13 작업 트리에서 재확인한 후보
 
-코드 읽기로 확인했고 실행 시간은 재지 않았습니다. 첫 항목만 적용했습니다.
+코드 읽기로 확인했고 실행 시간은 재지 않았습니다. `(같은 날 적용)`으로 표시한 항목만 적용했습니다.
+
+- (같은 날 적용, 커밋 전) [내 집 정보 저장 전 계약 조회 통합](home-info.md#내-집-정보대출-저장-요청-dto)과 지도 찜 저장·리스트 배정의 장소별 존재 확인을 작업 트리에서 확인했습니다. [찜 존재 확인](../../backend/src/main/java/com/zip/backend/map/MapService.java#L250)
+- **AI 고지서 인식 전 대화 조회.** 대화 소유권·주제 확인과 메시지 수 제한 검사에서 같은 대화를 두 번 읽습니다. 사전 확인의 대화 조회 1회를 줄일 수 있습니다. 외부 인식이 끝나고 저장하기 직전의 세션·대화 확인과 메시지 수 제한은 보존합니다. [인식 진입점](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L49) · [AI 대화 검증](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L207)
+- **첫 주거 설문의 내 집 정보 응답 조립.** 설문은 조회 응답에서 계약·생활 설정·대출값만 참조하고, 저장에서 반환한 내 집 정보 응답은 사용하지 않습니다. 설문에 필요한 조회와 응답 조립을 분리하면 대출 초안·이자 이력·관리비 응답용 조회를 줄일 수 있습니다. 회원 잠금, 변경 전 이자 정산, 관리비 갱신, 설문 롤백을 확인한 뒤 적용합니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java#L84) · [응답 조립](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L189)
+- **지도 설정의 분류·검색어 조회 통합.** 두 설정이 저장돼 있으면 같은 회원 행에서 열마다 `NULL` 확인과 배열 조회를 따로 실행해 SQL이 총 4회입니다. 두 열을 한 번에 읽는 방안을 검토합니다. 저장값 없음과 의도적으로 비운 배열, 값의 순서, 미설정 회원의 기본 분류를 보존합니다. [지도 설정 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java#L421) · [현재 조회](../../backend/src/main/java/com/zip/backend/map/MapRepository.java#L181)
 
 - (같은 날 적용) 장소 리뷰 신고 관리자 목록의 최신 500행 상한을 없애고 리뷰 묶음 페이지와 건수 조회로 바꿨습니다. [적용 내용](community-operations.md#장소-리뷰-신고-목록의-묶음-페이지). [저장소 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [관리자 화면](../../frontend/src/features/admin/components/AdminReviewReports.tsx)
-- 설문의 집 정보 저장은 `Map`을 만들어 [내 집 정보 요청](../../backend/src/main/java/com/zip/backend/settings/HomeInfoRequest.java)으로 다시 읽습니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java)
+- (같은 날 적용) 설문의 집 정보 저장은 `Map`을 다시 읽지 않고 [설문 답변과 기존 계약 합치기](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingHomeInput.java)에서 저장 입력을 바로 만듭니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java)
 - 화면이 [저장 정보 일괄 조회](map-place-ids.md)와 AI 메시지 페이지 조회로 옮겨 가면서 찜·목록의 개별 `GET` 세 개와 페이지 없는 AI 메시지 `GET`은 현재 프론트 호출이 없습니다. 외부 호출을 확인한 뒤 정리할 후보입니다.
-- 시작·로그인 화면의 [로봇 그림](../../frontend/src/assets/images/robot-cut.png)은 473×498 PNG 256KB입니다. WebP 변환 후보입니다.
+- (같은 날 적용) 시작·로그인 화면 등의 [로봇 그림](../../frontend/src/assets/images/robot-cut.webp)을 473×498 PNG 256KB에서 같은 크기의 WebP(품질 0.9) 29KB로 바꿨습니다. 투명도는 원본과 같고 색 차이는 PSNR 39.9dB였습니다.
 
 ### 공통화와 기술 도입 후보
 
@@ -410,7 +419,7 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 
 ### 화면 이미지와 시작 화면 번들
 
-2026-11-29 성능 점검으로 화면에 들어가는 그림을 보이는 크기에 맞췄습니다. 투명한 부분이 없는 집 그림은 JPEG(`house-mobile.jpg`, 490KB → 74KB)로 바꿨고, 로고(`logo-zip.png`)는 높이 120px, 앱 아이콘은 120px, 탭 아이콘(`public/favicon.png`)은 64px로 줄였습니다. 로봇(`robot-cut.png`)은 투명 배경이고 이미 보이는 크기에 가까워 그대로 둡니다. 새 그림을 넣을 때도 화면에 보이는 크기의 2~3배를 넘기지 않는 편이 좋습니다. [이미지 폴더](../../frontend/src/assets/images)
+2026-11-29 성능 점검으로 화면에 들어가는 그림을 보이는 크기에 맞췄습니다. 투명한 부분이 없는 집 그림은 JPEG(`house-mobile.jpg`, 490KB → 74KB)로 바꿨고, 로고(`logo-zip.png`)는 높이 120px, 앱 아이콘은 120px, 탭 아이콘(`public/favicon.png`)은 64px로 줄였습니다. 로봇(`robot-cut.png`)은 투명 배경이고 이미 보이는 크기에 가까워 당시에는 그대로 뒀고, 2026-12-13에 같은 크기의 WebP(`robot-cut.webp`)로 바꿨습니다. 새 그림을 넣을 때도 화면에 보이는 크기의 2~3배를 넘기지 않는 편이 좋습니다. [이미지 폴더](../../frontend/src/assets/images)
 
 시작 화면은 `LazyMotion`(`domAnimation`, `strict`)으로 감싸고 섹션들은 `motion.*` 대신 `m.*`를 씁니다. 나타나기·스크롤 연출·사라지기만 받아 시작 화면 JS가 182KB → 136KB로 줄었습니다. `strict`라서 이 화면 안에서 `motion.div`를 쓰면 바로 오류가 납니다. `layout`·`drag`가 필요해지면 `domMax`로 바꿉니다. [시작 화면](../../frontend/src/pages/start/StartPage.tsx) · [섹션](../../frontend/src/features/brand/components)
 

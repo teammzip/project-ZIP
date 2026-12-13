@@ -99,6 +99,26 @@ class PlaceListIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM place_list_items", Integer.class));
     }
 
+    @Test void onlyTheMembersOwnSavedPlaceCanChangeListsWithoutNameAndCategory() throws Exception {
+        call(get("/api/me/place-lists"), null).andExpect(status().isOk());
+        String mine = jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM place_lists WHERE user_id = 1", String.class);
+        String lists = "{\"listIds\":[\"" + mine + "\"]}";
+        jdbc.update("INSERT INTO kakao_place_favorites (user_id, kakao_place_id, name, category) VALUES (2, '555', '다이소', '편의점')");
+        jdbc.update("INSERT INTO place_favorites (user_id, place_id) VALUES (2, 10)");
+        // 다른 회원이 저장한 카카오 장소는 내 저장이 아니라서 이름 · 종류가 필요함
+        call(put("/api/me/place-favorites/{id}/lists", "kakao:555"), lists).andExpect(status().isBadRequest());
+        // 다른 회원이 저장한 DB 장소는 내 것으로 새로 저장함
+        call(put("/api/me/place-favorites/{id}/lists", "10"), lists).andExpect(status().isNoContent());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM place_favorites WHERE user_id = 1", Integer.class));
+
+        jdbc.update("INSERT INTO kakao_place_favorites (user_id, kakao_place_id, name, category) VALUES (1, '555', '내 다이소', '편의점')");
+        for (String place : new String[] {"kakao:555", "10"}) {
+            call(put("/api/me/place-favorites/{id}/lists", place), lists).andExpect(status().isNoContent());
+        }
+        assertEquals("내 다이소", jdbc.queryForObject("SELECT name FROM kakao_place_favorites WHERE user_id = 1", String.class));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM place_list_items", Integer.class));
+    }
+
     @Test void listReadRepairsUnassignedFavoritesInTheFirstExistingList() throws Exception {
         String first = createList("산책", "#ff5a7e");
         String second = createList("카페", "#2f80ed");

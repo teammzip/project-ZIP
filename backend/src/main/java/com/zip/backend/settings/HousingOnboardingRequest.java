@@ -1,6 +1,7 @@
 package com.zip.backend.settings;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.zip.backend.ledger.SalaryOnboardingInput;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -61,7 +62,7 @@ public final class HousingOnboardingRequest {
             return rawTimeZone == OMITTED ? "Asia/Seoul" : SettingsInput.text(rawTimeZone, "시간대", 100, false);
         }
 
-        Map<String, Object> salaryFields() { return fields(rawSalary); }
+        SalaryOnboardingInput salaryInput() { return SalaryOnboardingInput.from(fields(rawSalary)); }
 
         SalaryDocument salaryDocument() {
             if (rawSalaryDocument == OMITTED) return null;

@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Button, Modal } from '@/components/ui'
 import { plainBody, reasonLabel, type AdminPostFilters, type AdminPostRow, type Report, type ReportFilter, useAdminCommunity, useAdminPostDetail, useAdminPostReports, useAdminPosts } from '@/features/community'
+import { reviewApi, reviewKeys } from '@/features/map'
 import { AdminNotices } from '@/features/notice'
 import { AdminInquiries } from '@/features/support'
 import { banLabel, fmtAt, isActive, useAdminModeration, type AdminMemberFilters, type BanRecord } from '@/features/moderation'
@@ -90,8 +92,10 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
     : tab === 'reports' ? reports.map((report) => report.targetAuthor) : []
   const moderation = useAdminModeration({ ...filters, q: search }, page, tab === 'members' && !searchPending, authorNames)
   const { records, ban, warn, unban, server } = moderation
-  // 처리 대기 신고 = 신고가 들어온 대상(글 · 댓글) 중 아직 처리 안 한 것
+  // 처리 대기 신고 = 신고가 들어온 대상(글 · 댓글 · 장소 리뷰) 중 아직 처리 안 한 것. 탭 배지는 그 탭의 대상만 셈
   const pendingTargets = admin.pendingTargets
+  const reviewCounts = useQuery({ queryKey: reviewKeys.adminCounts, queryFn: reviewApi.adminReportCounts, staleTime: 10_000 })
+  const pendingReviews = reviewCounts.data?.pending
   /** 글 · 댓글을 지우면 거기 들어온 신고도 '삭제함'으로 처리 */
   const deletePost = (id: string, reason?: string) => admin.removePost(id, reason).then(moderation.refresh)
   const deleteComment = (id: string, index: number, commentId?: string, reason?: string) => admin.removeComment(id, index, commentId, reason).then(moderation.refresh)
@@ -142,7 +146,8 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
     [server ? s?.suspended ?? '—' : members.filter((m) => m.active).length, '지금 정지 중'],
     [server ? s?.totalBans ?? '—' : members.reduce((t, m) => t + m.count, 0), '누적 정지 횟수'],
     [server ? s?.totalWarns ?? '—' : members.reduce((t, m) => t + m.warns, 0), '누적 경고'],
-    [pendingTargets, '처리 대기 신고'],
+    // 리뷰 신고 건수를 아직 모르면 일부만 더한 값을 보여 주지 않음
+    [pendingReviews === undefined ? '—' : pendingTargets + pendingReviews, '처리 대기 신고'],
     [server ? s?.posts ?? '—' : posts.length, '게시글'],
     [server ? s?.comments ?? '—' : comments, '댓글'],
   ]
@@ -156,6 +161,7 @@ export function AdminConsole({ me, onLogout, logoutPending }: { me: string; onLo
             <button key={t} type="button" className={cx(tab === t && styles.on)} aria-pressed={tab === t} onClick={() => { setTab(t); if (t !== 'posts') setOpenPost(null) }}>
               {t === 'members' ? '회원 관리' : t === 'reports' ? '신고 관리' : t === 'reviews' ? '리뷰 신고' : t === 'posts' ? '게시글 관리' : t === 'inquiries' ? '문의 관리' : '공지 관리'}
               {t === 'reports' && pendingTargets > 0 && <span className={styles.tabBadge}>{pendingTargets}</span>}
+              {t === 'reviews' && !!pendingReviews && <span className={styles.tabBadge}>{pendingReviews}</span>}
             </button>
           ))}
         </nav>

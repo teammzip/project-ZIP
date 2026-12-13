@@ -339,6 +339,9 @@
 }
 
 .tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 7px 14px;
   border: 1px solid var(--b-line, var(--color-line));
   border-radius: 999px;

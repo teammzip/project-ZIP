@@ -8,6 +8,7 @@ const { execFile, spawn, spawnSync } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { promisify } = require('node:util');
 const { plainBody, indexDocument: projectIndexDocument } = require('./nori-index-document.cjs');
+const { backendClasspath: prepareBackendClasspath } = require('./nori-backend-classpath.cjs');
 
 const root = path.resolve(__dirname, '../../..');
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -15,11 +16,14 @@ const mixed = process.argv[2] === '--nori-mixed';
 const durable = process.argv[2] === '--nori-durable';
 const durableMixed = process.argv[2] === '--nori-durable-mixed';
 const capacity = process.argv[2] === '--nori-outage-capacity';
-const rebuild = process.argv[2] === '--nori-rebuild';
+const stagingTrial = process.argv[2] === '--nori-staging-trial';
+const cpuTuning = stagingTrial && process.env.ZIP_NORI_CPU_TUNING === '1';
+const rebuildRestart = process.argv[2] === '--nori-rebuild-restart' || stagingTrial;
+const rebuild = process.argv[2] === '--nori-rebuild' || rebuildRestart;
 const versioned = durable || durableMixed || capacity || rebuild;
 const refinement = mixed || versioned || process.argv[2] === '--nori-refinement';
 assert(process.argv.length === 2 || (process.argv.length === 3 && refinement),
-    'Expected --nori-refinement, --nori-mixed, --nori-durable, --nori-durable-mixed, --nori-outage-capacity, --nori-rebuild, or no arguments');
+    'Expected --nori-refinement, --nori-mixed, --nori-durable, --nori-durable-mixed, --nori-outage-capacity, --nori-rebuild, --nori-rebuild-restart, --nori-staging-trial, or no arguments');
 const readFixture = (file, hash) => {
     const contents = fs.readFileSync(path.join(__dirname, file), 'utf8').replaceAll('\r\n', '\n');
     assert.equal(sha256(contents), hash, `Use a new version to change fixed inputs: ${file}`);
@@ -37,9 +41,11 @@ const durableMixedFile = 'nori-durable-mixed-workload-v1.json';
 const durableMixedSha256 = 'd51fb414cb95f9e91d16e722d188a3bceab1dca3d13d82fc6b0df7a07829beb2';
 const durableMixedPlan = durableMixed ? readFixture(durableMixedFile, durableMixedSha256) : null;
 const capacitySha256 = 'b0f7163d57dd3627c74df5235ce1fb0f8a2d8a05164e2a66e17d2774dcc24c88';
-const capacityPlan = capacity ? readFixture('nori-outage-capacity-workload-v1.json', capacitySha256) : null;
+const capacityPlan = capacity || stagingTrial ? readFixture('nori-outage-capacity-workload-v1.json', capacitySha256) : null;
 const rebuildSha256 = 'cf0c1f7730ced50029dfc73b9405b7ca4d9fef78250c97cb1b26fe8f4790bec0';
 const rebuildPlan = rebuild ? readFixture('nori-rebuild-workload-v1.json', rebuildSha256) : null;
+const restartSha256 = '56d684ff91a02e948aa8519986988a295b5db532c2269ae13fc0119c0949223b';
+const restartPlan = rebuildRestart ? readFixture('nori-rebuild-restart-workload-v1.json', restartSha256) : null;
 const mixedModule = mixedPlan ? require('./run-nori-mixed.cjs') : null;
 
 const modes = refinement ? ['like', 'nori', 'nori-refined'] : ['like', 'ngram', 'nori'];
@@ -56,10 +62,10 @@ const ids = page => page.items.map(item => Number(item.id));
 const sorted = values => [...values].sort((a, b) => a - b);
 const processes = [];
 const cleanup = [];
-const rootPassword = randomBytes(24).toString('hex');
-const appPassword = randomBytes(24).toString('hex');
+const rootPassword = stagingTrial ? process.env.ZIP_NORI_ROOT_PASSWORD : randomBytes(24).toString('hex');
+const appPassword = stagingTrial ? process.env.ZIP_NORI_APP_PASSWORD : randomBytes(24).toString('hex');
 const loginPassword = `Aa1!${randomBytes(6).toString('hex')}`;
-const redact = text => [rootPassword, appPassword, loginPassword].reduce((result, value) => result.replaceAll(value, '[redacted]'), text);
+const redact = text => [rootPassword, appPassword, loginPassword].filter(Boolean).reduce((result, value) => result.replaceAll(value, '[redacted]'), text);
 const mysqlHome = process.env.ZIP_SEARCH_MYSQL_HOME ?? 'C:/Program Files/MySQL/MySQL Server 9.6';
 const javaHome = process.env.JAVA_HOME ?? '';
 const jar = path.resolve(process.env.ZIP_SEARCH_JAR ?? path.join(root, 'backend/build/libs/backend-0.0.1-SNAPSHOT.jar'));
@@ -97,34 +103,6 @@ async function ready(label, child, check, attempts = 160) {
         await delay(500);
     }
     throw new Error(`${label} failed to start: ${error?.message ?? child.exitCode}`);
-}
-
-function backendClasspath(work) {
-    execute(path.join(javaHome, 'bin/jar.exe'), ['xf', jar, 'BOOT-INF'], { cwd: work });
-    const classpath = `${path.join(work, 'BOOT-INF/classes')};${path.join(work, 'BOOT-INF/lib/*')}`;
-    const repositoryPath = path.join(root, 'backend/src/main/java/com/zip/backend/community/CommunityRepository.java');
-    const repository = fs.readFileSync(repositoryPath, 'utf8');
-    const entry = '    List<PostRow> searchPosts(long viewerId, List<Long> regions, String category, String keyword, PostSort sort, int limit, int offset) {';
-    assert(repository.includes(entry), 'Repository search entry changed');
-    const adapter = ['engine-comparison-repository.java.txt', 'nori-refinement-repository.java.txt']
-        .map(file => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
-    const source = path.join(work, 'CommunityRepository.java');
-    fs.writeFileSync(source, repository.replace(entry, `${adapter}\n${entry}
-        if (sort == PostSort.RELEVANCE && keyword != null) {
-            String mode = comparisonMode();
-            if ("ngram".equals(mode) || "nori".equals(mode) || "nori-refined".equals(mode)) {
-                try {
-                    return comparisonPosts(mode, viewerId, regions, category, keyword, limit, offset);
-                } catch (ComparisonUnavailable failure) {
-                    if (COMPARISON_BUDGET_MS <= 0 || !"nori-refined".equals(mode)) throw failure;
-                    markComparisonFallback(failure);
-                }
-            }
-        }`));
-    const override = path.join(work, 'classes');
-    fs.mkdirSync(override);
-    execute(path.join(javaHome, 'bin/javac.exe'), ['-encoding', 'UTF-8', '-cp', classpath, '-d', override, source]);
-    return `${override};${classpath}`;
 }
 
 function seedScope() {
@@ -191,20 +169,26 @@ function summarize(rows, mode) {
 }
 
 async function main() {
-    assert.equal(process.platform, 'win32', 'Windows isolated engine runner');
+    if (stagingTrial) {
+        assert(process.platform === 'linux' && process.env.ZIP_NORI_TRIAL === '1' && rootPassword && appPassword && rootPassword !== appPassword,
+            'Run the staging trial in its dedicated Compose project');
+    } else {
+        assert.equal(process.platform, 'win32', 'Windows isolated engine runner');
+        assert(fs.existsSync(path.join(esHome, 'plugins/analysis-nori')), 'Set ZIP_SEARCH_ES_HOME to Elasticsearch with analysis-nori installed');
+    }
     assert(javaHome && fs.existsSync(jar), 'Set JAVA_HOME and build the current backend bootJar');
-    assert(fs.existsSync(path.join(esHome, 'plugins/analysis-nori')), 'Set ZIP_SEARCH_ES_HOME to Elasticsearch with analysis-nori installed');
     validateCases();
     seedScope();
     if (mixed || durableMixed || capacity || rebuild || fixture.load) seedLoad(comparison.load);
     const privateDir = path.join(root, 'db/private');
     fs.mkdirSync(privateDir, { recursive: true });
-    const prefix = rebuild ? 'nori-rebuild-' : capacity ? 'nori-outage-capacity-' : durableMixed ? 'nori-durable-mixed-' : durable ? 'nori-durable-'
+    const prefix = stagingTrial ? 'nori-staging-trial-' : rebuildRestart ? 'nori-rebuild-restart-' : rebuild ? 'nori-rebuild-' : capacity ? 'nori-outage-capacity-'
+        : durableMixed ? 'nori-durable-mixed-' : durable ? 'nori-durable-'
         : mixed ? 'nori-mixed-' : refinement ? 'nori-refinement-' : 'engine-comparison-';
     const work = fs.mkdtempSync(path.join(privateDir, prefix));
     console.log('Isolated run:', work);
     const report = {
-        fixture: fixture.version, fixtureSha256, gitBase: execute('git', ['rev-parse', 'HEAD'], { cwd: root }),
+        fixture: fixture.version, fixtureSha256, gitBase: stagingTrial ? process.env.ZIP_NORI_TRIAL_REVISION : execute('git', ['rev-parse', 'HEAD'], { cwd: root }),
         jarSha256: sha256(fs.readFileSync(jar)), environment: { platform: process.platform, logicalProcessors: os.cpus().length },
         runnerSha256: sha256(fs.readFileSync(__filename, 'utf8').replaceAll('\r\n', '\n')),
         adapterSha256: sha256(fs.readFileSync(path.join(__dirname, 'engine-comparison-repository.java.txt'), 'utf8').replaceAll('\r\n', '\n')),
@@ -220,62 +204,93 @@ async function main() {
         mixedRunnerSha256: sha256(fs.readFileSync(path.join(__dirname, 'run-nori-mixed.cjs'), 'utf8').replaceAll('\r\n', '\n')),
     });
     if (versioned) {
-        report.experiment = rebuildPlan?.version ?? capacityPlan?.version ?? durableMixedPlan?.version ?? 'nori-durable-v1';
+        report.experiment = stagingTrial ? 'nori-staging-rebuild-v1'
+            : restartPlan?.version ?? rebuildPlan?.version ?? capacityPlan?.version ?? durableMixedPlan?.version ?? 'nori-durable-v1';
         const testRunner = rebuild ? 'run-nori-rebuild.cjs' : capacity ? 'run-nori-outage-capacity.cjs'
             : durableMixed ? 'run-nori-durable-mixed.cjs' : 'run-nori-durable.cjs';
         report.durableInputs = Object.fromEntries(['nori-index-document.cjs', 'nori-index-outbox.sql',
-            'nori-index-worker.cjs', testRunner].map(file => [file,
+            'nori-index-worker.cjs', testRunner, ...(rebuild ? ['nori-rebuild-scan.cjs', 'nori-backend-classpath.cjs'] : []),
+            ...(stagingTrial ? ['nori-rebuild-load.cjs', 'run-nori-outage-capacity.cjs'] : [])].map(file => [file,
             sha256(fs.readFileSync(path.join(__dirname, file), 'utf8').replaceAll('\r\n', '\n'))]));
     }
     if (durableMixed) report.durableWorkloadSha256 = durableMixedSha256;
-    if (capacity) report.capacityWorkloadSha256 = capacitySha256;
+    if (capacityPlan) report.capacityWorkloadSha256 = capacitySha256;
     if (rebuild) report.rebuildWorkloadSha256 = rebuildSha256;
+    if (rebuildRestart) report.rebuildRestartWorkloadSha256 = restartSha256;
     const save = () => fs.writeFileSync(path.join(work, 'results.json'), `${JSON.stringify(report, null, 2)}\n`);
-    const classpath = backendClasspath(work);
-    const [dbPort, esPort, apiPort, managementPort] = await ports(capacity ? 4 : 3);
-    const esUrl = `http://127.0.0.1:${esPort}`;
-    const apiUrl = `http://127.0.0.1:${apiPort}`;
-    const proxy = mixedPlan ? await mixedModule.startProxy(esUrl, mixedPlan.faultHoldMs) : null;
+    const classpath = stagingTrial ? fs.readFileSync('/opt/zip-trial/runtime/classpath', 'utf8').trim()
+        : prepareBackendClasspath(root, work, jar, javaHome);
+    const [dbPort, esPort, apiPort, managementPort] = stagingTrial ? [3306, 9200, 8080] : await ports(capacity ? 4 : 3);
+    const dbHost = stagingTrial ? 'nori-db' : '127.0.0.1';
+    const esUrl = `http://${stagingTrial ? 'nori-es' : '127.0.0.1'}:${esPort}`;
+    const apiUrl = `http://${stagingTrial ? 'nori-api' : '127.0.0.1'}:${apiPort}`;
+    const proxy = mixedPlan && !stagingTrial ? await mixedModule.startProxy(esUrl, mixedPlan.faultHoldMs) : null;
     if (proxy) cleanup.push(proxy.close);
     const dataDir = path.join(work, 'mysql-data');
     const initFile = path.join(work, 'mysql-init.sql');
     const server = path.join(mysqlHome, 'bin/mysqld.exe');
-    const mysqlClient = path.join(mysqlHome, 'bin/mysql.exe');
+    const mysqlClient = stagingTrial ? 'mysql' : path.join(mysqlHome, 'bin/mysql.exe');
     const mysqlArgs = [
-        '--no-defaults', '--no-login-paths', '--protocol=TCP', '--host=127.0.0.1', `--port=${dbPort}`,
+        '--no-defaults', ...(!stagingTrial ? ['--no-login-paths'] : []), '--protocol=TCP', `--host=${dbHost}`, `--port=${dbPort}`,
         '--user=root', '--connect-timeout=2', '--default-character-set=utf8mb4', '--batch', '--raw', '--skip-column-names',
     ];
     const mysqlEnv = { ...process.env, MYSQL_PWD: rootPassword };
     const mysql = input => execute(mysqlClient, mysqlArgs, { input, env: mysqlEnv });
-    fs.mkdirSync(dataDir);
-    execute(server, ['--no-defaults', '--initialize-insecure', `--basedir=${mysqlHome}`, `--datadir=${dataDir}`]);
-    fs.writeFileSync(initFile, `ALTER USER 'root'@'localhost' IDENTIFIED BY '${rootPassword}';\n`);
-    try {
-        const db = launch(work, 'mysql', server, ['--no-defaults', `--basedir=${mysqlHome}`, `--datadir=${dataDir}`,
-            `--init-file=${initFile}`, '--bind-address=127.0.0.1', `--port=${dbPort}`, '--mysqlx=OFF', '--skip-log-bin',
-            '--innodb-buffer-pool-size=128M', '--ngram-token-size=2', '--secure-file-priv=NULL']);
-        const [version, , tokenSize, stopwordEnabled] = await ready('MySQL', db, () => {
-            const settings = mysql('SELECT VERSION(), @@datadir, @@ngram_token_size, @@innodb_ft_enable_stopword;').split('\t');
-            assert.equal(path.resolve(settings[1]).toLowerCase(), path.resolve(dataDir).toLowerCase());
-            return settings;
-        });
-        Object.assign(report.environment, { mysql: version, tokenSize: Number(tokenSize), stopwordEnabled: stopwordEnabled === '1', mysqlBufferPoolMiB: 128 });
-    } finally {
-        fs.unlinkSync(initFile);
+    let es = { exitCode: null };
+    let settings;
+    if (stagingTrial) {
+        const cluster = await request(esUrl, '/');
+        assert.equal(cluster.cluster_name, 'zip-nori-trial', 'Expected the isolated Elasticsearch cluster');
+        const nodes = await request(esUrl, '/_nodes/plugins');
+        assert(Object.values(nodes.nodes).every(node => node.plugins.some(plugin => plugin.name === 'analysis-nori')));
+        const analysis = await request(esUrl, '/_analyze', { method: 'POST', body: { analyzer: 'nori', text: '분리수거 안내' } });
+        assert(analysis.tokens.length > 1, 'Nori analysis produced no usable tokens');
+        for (const target of ['/posts-comparison', '/posts-comparison-rebuild']) {
+            const missing = await request(esUrl, target, { status: 404 });
+            assert.equal(missing.error.type, 'index_not_found_exception', 'Expected unused trial index names');
+        }
+        settings = mysql('SELECT VERSION(), @@hostname, @@ngram_token_size, @@innodb_ft_enable_stopword;').split('\t');
+        assert.equal(settings[1], 'zip-nori-trial-db', 'Expected the isolated MySQL instance');
+        assert.equal(mysql('SELECT (SELECT COUNT(*) FROM zip.posts) + (SELECT COUNT(*) FROM zip.users);'), '0',
+            'Use an empty trial database');
+        assert.equal(mysql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'zip' AND table_name = 'search_index_outbox';"), '0');
+        report.environment.isolation = { cluster: cluster.cluster_name, mysql: settings[1], noriTokens: analysis.tokens.map(token => token.token) };
+        if (cpuTuning) {
+            assert.equal(mysql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'zip' AND table_name = 'posts' AND column_name IN ('trial_body_plain','trial_body_compact','trial_title_compact');"), '3');
+            report.cpuTuning = { enabled: true, missingIndexBackoffMs: 250, cachedMissingIndexFallbackResponses: 0,
+                probeSha256: sha256(fs.readFileSync(path.join(__dirname, 'nori-fallback-equivalence.cjs'), 'utf8').replaceAll('\r\n', '\n')) };
+        }
+    } else {
+        fs.mkdirSync(dataDir);
+        execute(server, ['--no-defaults', '--initialize-insecure', `--basedir=${mysqlHome}`, `--datadir=${dataDir}`]);
+        fs.writeFileSync(initFile, `ALTER USER 'root'@'localhost' IDENTIFIED BY '${rootPassword}';\n`);
+        try {
+            const db = launch(work, 'mysql', server, ['--no-defaults', `--basedir=${mysqlHome}`, `--datadir=${dataDir}`,
+                `--init-file=${initFile}`, '--bind-address=127.0.0.1', `--port=${dbPort}`, '--mysqlx=OFF', '--skip-log-bin',
+                '--innodb-buffer-pool-size=128M', '--ngram-token-size=2', '--secure-file-priv=NULL']);
+            settings = await ready('MySQL', db, () => {
+                const result = mysql('SELECT VERSION(), @@datadir, @@ngram_token_size, @@innodb_ft_enable_stopword;').split('\t');
+                assert.equal(path.resolve(result[1]).toLowerCase(), path.resolve(dataDir).toLowerCase());
+                return result;
+            });
+        } finally {
+            fs.unlinkSync(initFile);
+        }
+        es = launch(work, 'elastic', path.join(esHome, 'bin/elasticsearch.bat'), [
+            '-Ediscovery.type=single-node', '-Enetwork.host=127.0.0.1', `-Ehttp.port=${esPort}`, '-Etransport.port=0',
+            '-Expack.security.enabled=false', '-Expack.security.autoconfiguration.enabled=false', '-Expack.ml.enabled=false',
+            ...(rebuild ? ['-Eaction.auto_create_index=false'] : []),
+            `-Epath.data=${path.join(work, 'es-data')}`, `-Epath.logs=${path.join(work, 'es-logs')}`,
+        ], { shell: true, env: { ...process.env, ES_JAVA_OPTS: '-Xms512m -Xmx512m -XX:ActiveProcessorCount=4' } });
+        mysql(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf8'));
+        mysql(`CREATE USER 'zip_eval'@'127.0.0.1' IDENTIFIED BY '${appPassword}';
+            GRANT SELECT, INSERT, UPDATE, DELETE ON zip.* TO 'zip_eval'@'127.0.0.1';`);
     }
-    const es = launch(work, 'elastic', path.join(esHome, 'bin/elasticsearch.bat'), [
-        '-Ediscovery.type=single-node', '-Enetwork.host=127.0.0.1', `-Ehttp.port=${esPort}`, '-Etransport.port=0',
-        '-Expack.security.enabled=false', '-Expack.security.autoconfiguration.enabled=false', '-Expack.ml.enabled=false',
-        ...(rebuild ? ['-Eaction.auto_create_index=false'] : []),
-        `-Epath.data=${path.join(work, 'es-data')}`, `-Epath.logs=${path.join(work, 'es-logs')}`,
-    ], { shell: true, env: { ...process.env, ES_JAVA_OPTS: '-Xms512m -Xmx512m -XX:ActiveProcessorCount=4' } });
-
-    mysql(fs.readFileSync(path.join(root, 'db/schema.sql'), 'utf8'));
-    const java = path.join(javaHome, 'bin/java.exe');
+    const [version, , tokenSize, stopwordEnabled] = settings;
+    Object.assign(report.environment, { mysql: version, tokenSize: Number(tokenSize), stopwordEnabled: stopwordEnabled === '1', mysqlBufferPoolMiB: 128 });
+    const java = path.join(javaHome, 'bin', stagingTrial ? 'java' : 'java.exe');
     const hash = execute(java, ['-cp', classpath, 'com.zip.backend.tools.PasswordHash'], { input: `${loginPassword}\n` });
     mysql(`USE zip;
-        CREATE USER 'zip_eval'@'127.0.0.1' IDENTIFIED BY '${appPassword}';
-        GRANT SELECT, INSERT, UPDATE, DELETE ON zip.* TO 'zip_eval'@'127.0.0.1';
         INSERT INTO regions (id,parent_id,name,level) VALUES (100001,NULL,'평가시',1),(100002,100001,'첫동네',2),(100003,100001,'이웃동네',2),(100004,100001,'다른동네',2);
         INSERT INTO region_neighbors VALUES (100002,100003),(100003,100002);
         INSERT INTO users (id,login_id,password_hash,nickname,region_id,role,region_verified_at) VALUES
@@ -287,7 +302,7 @@ async function main() {
         CREATE TABLE search_benchmark_text (post_id BIGINT UNSIGNED PRIMARY KEY, title VARCHAR(100) NOT NULL, body TEXT NOT NULL,
             FULLTEXT INDEX search_benchmark_terms (title, body) WITH PARSER ngram,
             FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
-    const api = launch(work, 'backend', java, ['-Dfile.encoding=UTF-8', '-XX:ActiveProcessorCount=4', `-Dzip.search.comparison.url=${proxy?.url ?? esUrl}`,
+    const api = stagingTrial ? { exitCode: null } : launch(work, 'backend', java, ['-Dfile.encoding=UTF-8', '-XX:ActiveProcessorCount=4', `-Dzip.search.comparison.url=${proxy?.url ?? esUrl}`,
         ...(mixedPlan ? [`-Dzip.search.comparison.budget-ms=${mixedPlan.upstreamBudgetMs}`] : []),
         ...(versioned ? ['-Dzip.search.comparison.durable=true'] : []),
         ...(refinement ? [`-Dzip.search.comparison.rules=${path.join(__dirname, fixture.rules)}`] : []),
@@ -297,6 +312,9 @@ async function main() {
         '--spring.datasource.username=zip_eval', `--spring.datasource.password=${appPassword}`,
         `--zip.auth.jwt-secret=${randomBytes(32).toString('base64')}`, `--zip.files.directory=${path.join(work, 'uploads')}`,
         '--zip.trash.reminder.enabled=false', '--zip.rent.reminder.enabled=false', '--zip.bills.auto-register.enabled=false',
+        // Synthetic mixed-write tests reuse a small set of accounts on an isolated server.
+        ...(mixed || versioned ? ['--zip.community.post-gap-seconds=0', '--zip.community.post-per-window=100000',
+            '--zip.community.post-per-day=100000', '--zip.community.new-account-post-per-day=100000'] : []),
         '--zip.cleanup.enabled=false', '--zip.mail.log-only=true', '--spring.config.import=', '--spring.main.banner-mode=off']);
 
     async function request(base, route, { method = 'GET', body, token, mode, status = 200, ndjson = false, metadata = false } = {}) {
@@ -308,11 +326,13 @@ async function main() {
             body: body === undefined || ndjson ? body : JSON.stringify(body) });
         const text = await response.text();
         assert.equal(response.status, status, `${route}: HTTP ${response.status}, ${text.slice(0, 300)}`);
+        if (cpuTuning && response.headers.get('x-zip-search-fallback-cached') === 'true') report.cpuTuning.cachedMissingIndexFallbackResponses++;
         const data = text ? JSON.parse(text) : null;
         return metadata ? { data, fallback: response.headers.get('x-zip-search-fallback') } : data;
     }
     const elastic = (route, options) => request(esUrl, route, options);
-    const app = (route, options) => request(apiUrl, route, options);
+    const app = (route, options) => request(apiUrl, route,
+        stagingTrial && options?.mode === 'nori-refined' ? { ...options, mode: undefined } : options);
     report.environment.elasticsearch = (await ready('Elasticsearch', es, () => elastic('/'), 480)).version.number;
     report.environment.elasticHeapMiB = 512;
     const nodeInfo = await elastic('/_nodes/plugins');
@@ -360,8 +380,20 @@ async function main() {
             { encoding: 'utf8', windowsHide: true, timeout: 5000, env: mysqlEnv })).stdout.trim();
         if (rebuild) {
             mysql(outboxSql);
-            await require('./run-nori-rebuild.cjs').run({ plan: rebuildPlan, report, save, esUrl, elastic, createSearchIndex,
-                app, mysql, readSql, cases, scopeCheck: comparison.scopeCheck, regions, member, neighbor, admin, mysqlClient, dbPort, workerEnv });
+            const load = stagingTrial ? require('./nori-rebuild-load.cjs').rebuildLoad({
+                plan: capacityPlan, report, app, posts, cases, scopeRegions, regions, member, common: comparison.load.common,
+            }) : undefined;
+            try {
+                await require('./run-nori-rebuild.cjs').run({ plan: { ...rebuildPlan, restart: restartPlan }, report, save, esUrl, elastic, createSearchIndex,
+                    app, mysql, readSql, cases, scopeCheck: comparison.scopeCheck, regions, member, neighbor, admin, mysqlClient, dbPort, workerEnv, load });
+                if (cpuTuning) {
+                    await require('./nori-fallback-equivalence.cjs').verifyFallback({ app, mysql, member, cases, common: comparison.load.common,
+                        rebuildPlan, restartPlan, comparisonLoad: comparison.load, report });
+                    save();
+                }
+            } finally {
+                if (stagingTrial) console.log(`ZIP_NORI_TRIAL_RESULT ${JSON.stringify(report)}`);
+            }
         } else if (capacity) {
             const scrape = async () => {
                 const response = await fetch(`http://127.0.0.1:${managementPort}/actuator/prometheus`, {

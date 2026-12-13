@@ -53,6 +53,7 @@
 같은 SQL과 파라미터가 동일한 실행 계획으로 처리되면 MySQL 내부 작업량은 비슷할 것으로 예상합니다. 요청 전체에서는 SQL 실행 횟수, 읽어 오는 행과 컬럼, 애플리케이션의 결과 매핑과 JPA 엔티티 관리 비용을 비교합니다. JPA 전환에서는 연관 행별 추가 조회와 페이지 전체 건수를 세는 쿼리를 확인합니다. MyBatis에서 중첩 조회를 사용해도 행별 SQL이 생길 수 있습니다. [Hibernate 연관관계 조회](https://docs.hibernate.org/stable/orm/introduction/html_single/#association-fetching) · [Spring Data 페이지 조회](https://docs.spring.io/spring-data/jpa/reference/repositories/query-methods-details.html) · [MyBatis 결과 매핑](https://mybatis.org/mybatis-3/sqlmap-xml.html)
 
 - 가계부 수입은 월별 목록 SQL과 [월급 동기화](ledger-memos.md#고정-수입-목록합계의-월급-동기화)의 비용을 함께 측정합니다. 월급 설정은 회원 기본 키로, 월별 등록 기록은 `(user_id, period_ym)` 기본 키 범위로 읽습니다. 읽기에서 누락 월을 발견하면 MySQL `REPEATABLE READ`의 새 쓰기 트랜잭션에서 회원 행을 먼저 잠근 뒤 다시 확인합니다. 월급 설정 저장은 [요청 본문 검증](fixed-expenses.md#월급-설정-저장-요청-dto) 후 저장 트랜잭션에서 변경 전후에 동기화합니다. [수입·월급 스키마](../../db/schema.sql#L440) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
+- [설문 월급 입력 DTO](fixed-expenses.md#월급-설정-저장-요청-dto)는 기존 `users.housing_salary_draft`와 `salary_settings` 저장 형식을 사용합니다.
 - [월급 미반영 상태 조회](fixed-expenses.md#미반영-안내의-추가-조회-줄이기)는 월급 거래와 `(user_id, period_ym)`의 삭제 이력을 한 SQL 문에서 확인합니다. H2 2.4.240에서 바깥 `FROM` 없이 두 `EXISTS`를 쓰면 복구 트랜잭션 안의 두 번째 조회가 앞선 값을 재사용하는 경우를 확인했습니다. 현재 쿼리는 두 테이블에서 읽은 결과를 `UNION ALL`로 합칩니다. [상태 판정](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [복구 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 - [공지 목록의 본문 컬럼 제외](community-operations.md#공지-응답-dto)는 JDBC 조회 결과의 컬럼 수와 전송량을 줄이는 사례입니다. 다수 회원에게 공지 알림을 보내는 경로는 한 번의 `INSERT … SELECT`를 실행합니다. 커뮤니티는 페이지 크기보다 한 행을 더 조회해 다음 페이지 유무를 확인하므로 전체 건수 조회가 추가되는지 비교합니다. 2026-12-12 [일반 게시글 응답 DTO 분리](community-operations.md#게시글-응답-dto)는 같은 조회 결과를 목록·상세 타입에 각각 매핑하며, 목록 썸네일은 한 페이지를 일괄 조회합니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [커뮤니티 목록](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
 - 같은 MySQL 버전·데이터·동시 요청 조건에서 API 응답 중앙값과 p95, 요청당 SQL 횟수, 주요 조회의 `EXPLAIN ANALYZE` 결과를 비교합니다. `c3ed411`의 경로를 정적으로 확인했으며 전환 전후 응답 시간과 실행 계획은 측정하지 않았습니다. [MySQL 실행 계획 안내](https://dev.mysql.com/doc/refman/8.4/en/explain.html)
@@ -115,6 +116,10 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 2026-12-13의 `V25__calendar_list_versions.sql`은 회원별 일정 목록 변경 값을 회원 ID 기본 키로 저장합니다. 일정·분류·생일 설정·닉네임이 바뀌는 쓰기 뒤에 같은 트랜잭션에서 새 UUID를 기록합니다. 행이 없으면 `none`입니다. 목록의 버전·프로필·일정을 한 SQL에서 읽어 최초·변경 후·304 요청을 활성 회원 인증 포함 2회로 처리합니다. [V25 마이그레이션](../../db/flyway/V25__calendar_list_versions.sql) · [변경 값 처리](../../backend/src/main/java/com/zip/backend/calendar/CalendarListVersion.java) · [적용 절차](../../db/migrations/README.md#일정-목록-버전-v25)
 
 2026-12-13 dev `c81cd58`과 병합한 검증본에서 MySQL 8.0.46 컨테이너로 V23→V24→V25를 각 1건씩 적용했습니다. V24의 기존 분류 색 NULL과 색 제약, 실제 API의 색 저장·수정·자동 색 초기화·회원 간 수정 차단, V25의 기존 회원·프로필·일정·분류 보존, Flyway validate와 재실행 0건, 버전 행의 회원 외래 키·삭제 연쇄와 쓰기 롤백을 확인했습니다. [순차 이관·API 회귀 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [SQL 2회 기준](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java)
+
+## 글 조회 기록 V27
+
+2026-12-13의 [V27__post_views.sql](../../db/flyway/V27__post_views.sql)은 `post_views(post_id, user_id, view_date)`를 기본 키로 만들고 글·회원이 지워지면 함께 지웁니다. `view_date`는 한국 시간 날짜이며 30일 지난 행은 정리합니다. 격리 MySQL의 통합 테스트에서 확인했고 팀 DB와 배포 DB에는 적용하지 않았습니다. 적용은 백업 뒤에 진행합니다. 동작은 [조회 수 규칙](community-operations.md#조회-수는-회원글마다-하루-한-번)에 있습니다.
 
 ## 메모 휴지통 V17
 

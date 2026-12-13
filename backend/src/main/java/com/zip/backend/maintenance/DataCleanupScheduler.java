@@ -44,8 +44,9 @@ public class DataCleanupScheduler {
         try {
             var result = service.cleanup(clock.instant());
             if (result.total() > 0) {
-                log.info("오래된 데이터 정리: 세션 {}건 · 이메일 인증 {}건 · 알림 {}건 · 메모 {}건",
-                    result.sessions(), result.emailVerifications(), result.notifications(), result.trashedMemos());
+                log.info("오래된 데이터 정리: 세션 {}건 · 이메일 인증 {}건 · 알림 {}건 · 메모 {}건 · 글 조회 기록 {}건",
+                    result.sessions(), result.emailVerifications(), result.notifications(), result.trashedMemos(),
+                    result.postViews());
             }
             return true;
         } catch (RuntimeException error) {

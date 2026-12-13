@@ -207,16 +207,17 @@ public class SalaryService {
         if (automatic) {
             jdbc.update("UPDATE salary_settings SET auto_register=TRUE WHERE user_id=?", user);
         } else {
-            saveOnboarding(user, session, zone, Map.of("autoRegister", false));
+            saveOnboarding(user, session, zone, new SalaryOnboardingInput.Manual());
         }
     }
 
-    public void saveOnboarding(long user, long session, String zone, Map<String,Object> input) {
-        if (input.keySet().equals(Set.of("amount", "incomePeriod"))) {
-            var draft = SalarySaveRequest.validatedDraft(input.get("amount"), input.get("incomePeriod"));
-            jdbc.update("UPDATE users SET housing_salary_draft=? WHERE id=?", json.writeValueAsString(draft), user);
+    public void saveOnboarding(long user, long session, String zone, SalaryOnboardingInput input) {
+        if (input instanceof SalaryOnboardingInput.Draft draft) {
+            jdbc.update("UPDATE users SET housing_salary_draft=? WHERE id=?", json.writeValueAsString(draft.value()), user);
+        } else if (input instanceof SalaryOnboardingInput.Automatic automatic) {
+            save(user, session, zone, automatic.terms());
         } else {
-            save(user, session, zone, new SalarySaveRequest(input).validated());
+            save(user, session, zone, SalarySaveRequest.Terms.manual());
         }
     }
 

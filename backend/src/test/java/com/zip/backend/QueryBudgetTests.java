@@ -2,6 +2,7 @@ package com.zip.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -100,6 +101,15 @@ class QueryBudgetTests {
         assertThat(statements(token, get("/api/ledger/income").param("month", month).param("timeZone", "Asia/Seoul").param("incomeType", "fixed"))).isLessThanOrEqualTo(5);
         assertThat(statements(token, get("/api/me/salary/months/" + month).param("timeZone", "Asia/Seoul"))).isLessThanOrEqualTo(3);
         assertThat(statements(token, get("/api/me/home-info"))).isLessThanOrEqualTo(10);
+    }
+
+    @Test
+    void savingAnExistingHomeContractStaysWithinStatementBudget() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "home-budget", "home-budget@example.test", "집예산").accessToken();
+        var save = put("/api/me/home-info").contentType("application/json").content("""
+            {"kind":"monthly","deposit":1000000,"rent":500000,"rentDay":5,"mgmtIncluded":false,"mgmtFee":30000,"contractFee":0}
+            """);
+        assertThat(statements(token, save)).isLessThanOrEqualTo(33);
     }
 
     @Test

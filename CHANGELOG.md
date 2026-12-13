@@ -32,6 +32,11 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-13
+- moon — Windows에서 받아도 셸 스크립트가 LF로 유지되게 `.gitattributes`에 `*.sh`를 지정했습니다. [복원 리허설](wiki/topics/staging-rehearsal.md)
+- moon — 첫 주거 설문의 월급 답변을 초안·자동 등록·실수령액 기록 타입으로 나누고, 각 방식에서 계약 저장 실패 시 롤백을 검증했습니다. [설문 월급 DTO](wiki/topics/fixed-expenses.md#월급-설정-저장-요청-dto)
+- moon — 게시글 조회 수를 회원·글마다 한국 시간 하루 한 번만 세고 내 글은 제외합니다. `POST /api/posts/{id}/views`가 `{ counted }`를 돌려주고, 30일 지난 조회 기록은 정리합니다. [조회 수 규칙](wiki/topics/community-operations.md)
+- Claude — `deploy/backup.sh`가 DB 덤프에 실패해도 성공으로 끝나던 문제 수정: 덤프 완료를 확인한 뒤 압축하고, 실패·중단 때는 덜 만들어진 백업 파일을 지움
+- moon — 내 집 정보 저장이 저장 전 계약 행을 한 번에 읽고(SQL 3회→1회), 저장 장소 여부는 목록 대신 회원·장소 ID 한 건으로 확인합니다. API 계약 변화 없음(검증: H2 567건·외부 2건 건너뜀, MySQL 통합 47건) → [집 정보](wiki/topics/home-info.md)
 - moon — 장소 리뷰 신고 관리자 목록의 500건 상한을 없애고 리뷰 묶음 20개씩 받습니다(응답이 `{ items, hasNext }`로 바뀜, 건수는 `/counts`, 백엔드·프론트 함께 배포). [커뮤니티 운영](wiki/topics/community-operations.md#장소-리뷰-신고-목록의-묶음-페이지)
 - moon — 지도 저장 정보를 `GET /api/me/saved-places` 한 번으로 받습니다(요청 3회 → 1회, 백엔드 먼저 배포). [지도 저장 리스트](wiki/topics/map-place-ids.md#장소-검색과-저장-리스트)
 - moon — AI 고지서 최초 결정은 저장한 답변을 그대로 반환하고, AI 메시지 시각을 DB와 같은 초 단위로 저장합니다. [적용 내용](wiki/topics/application.md#dto와-별도로-검토할-최적화)
@@ -297,6 +302,8 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-13
+- moon — `V27__post_views.sql`로 글 조회 기록 표를 추가하고 `schema.sql`에 반영했습니다. (팀 DB·배포 DB 미적용)
+- moon — `V26__privacy_collection_items.sql`과 `schema.sql` 기본 약관을 화면 처리방침과 맞췄습니다(동의 기록 유지). 이후 약관 마이그레이션까지 비교하도록 약관 MySQL 테스트를 고쳤습니다. (검증: 백엔드 567건 · MySQL 통합 47건 통과, 배포 DB 미적용)
 - moon — `V25__calendar_list_versions.sql`로 회원별 일정 목록 변경 값 표를 추가하고 `schema.sql`·스키마 검사 기대값을 맞췄습니다. Flyway 적용 뒤 새 백엔드를 배포합니다. [V25 적용](db/migrations/README.md#일정-목록-버전-v25) (검증본: 격리 MySQL 8.0.46에서 V23→V24→V25 이관·기존 데이터 보존 통과)
 - 곽성미 — `V24__event_category_color.sql`로 `event_categories.color`(NULL = 자동, `#rrggbb` CHECK)를 추가하고 `schema.sql`·감사 자료를 갱신했습니다. 정적 검사 8건 통과, 격리 MySQL 9.6 검사는 이 PC에서 미실행. [V24](wiki/topics/database.md#일정-카테고리-색-v24)
 
@@ -430,6 +437,8 @@
 `frontend/` — React 앱
 
 ### 2026-12-13
+- moon — 조회 수가 실제로 올랐을 때만 조회순 목록을 다시 받습니다. [조회 수 규칙](wiki/topics/community-operations.md)
+- moon — 개인정보 처리방침 1·2번에 실제 수집 항목과 처리 목적을 보완하고 5번에 서버·데이터 보관 업체(Google Cloud 서울 리전)를 적었습니다. 약관 버전은 그대로입니다. [약관 현황](wiki/topics/service-integrations.md)
 - 곽성미 — 일정 필터와 일정 기록하기 카테고리를 색 원 한 줄(시안 A)로 바꿨습니다. 짧은 이름 표시, 넘치면 가로 스크롤(넘칠 때만 끝 흐림), 기록 창은 고른 원 체크·편집 원 고정. 카테고리가 비어 있을 때 필터 구분선 계산으로 일정 화면이 멈추던 버그 수정. Node 373건·브라우저 9건 통과. [색 원 필터](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)
 - 곽성미 — 프론트 미사용 코드 점검: 안 쓰는 CSS 클래스·불러오지 않는 파일은 0건(URL·동적 클래스·지도 라이브러리 클래스 오탐 제외), 어디서도 부르지 않는 `restoreSalaryMonth`(월급 달 복원 요청)를 지웠습니다. 서버 `POST /api/me/salary/months/{month}/restore`는 그대로입니다. 첫 화면 JS 410kB 유지. Node 373건 통과.
 - 곽성미 — 달력 필터 칩과 일정 기록하기 카테고리 칩을 같은 부품 모양으로 통일했습니다(여백·글꼴·줄 높이·테두리 두께·점 크기). 고른 칩은 색 테두리, 끈 필터는 회색 테두리·취소선. 빌드·브라우저 확인.
@@ -437,6 +446,8 @@
 - 곽성미 — 새 일정 창과 달력 필터의 카테고리 칩 구성을 맞췄습니다: 새 일정 창에도 미분류를 늘 보이고, 달력 필터는 카테고리 칩 뒤 구분선(모바일은 줄바꿈) 다음에 기념일·쓰레기 배출을 따로 둡니다. Node 373건·브라우저 7건 통과. [필터와 창](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)
 - 곽성미 — 일정 칩 정렬·색 일치: 휴대폰에서 달력 필터·기록 창 카테고리 칩을 여러 줄 가운데 정렬로, 기록 창 "빠른 추가 | 직접 입력" 탭 왼쪽 쏠림 수정, 기본 카테고리는 앞 카테고리를 지워도 이름에 정해진 색을 유지하고 미분류 필터도 막대와 같은 파랑. Node 370건·브라우저 7건 통과. [색 규칙](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)
 - 곽성미 — 전체 화면 정렬 점검(모바일 390px·PC 1366px, 26개 화면과 주요 창): 관리자 모바일 탭을 한 줄 가로 스크롤로, 커뮤니티 동네 인증 안내를 가운데 정렬·큰 버튼으로, 내가 쓴 글·리뷰를 공지사항·고객센터와 같은 폭·머리(`MySubPage`)로, 모바일 전체 메뉴의 마지막 줄을 가운데로 맞췄습니다. Node 369건·브라우저 6건 통과. [화면 정렬 점검](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+- moon — 로봇 그림을 PNG 256KB에서 WebP 29KB로 바꾸고, 관리자 `처리 대기 신고` 수에 장소 리뷰 신고를 더했습니다. `리뷰 신고` 탭에도 대기 배지를 표시합니다(검증: 프론트 Node 372건·린트·빌드·관리자 브라우저 테스트 5건) → [관리자 신고](wiki/topics/community-operations.md)
+- moon — 메모 도구의 "고정"·"체크리스트" 단추가 좁은 화면(1100px 이하)에서 빈 모양으로 보이던 문제 수정: 아이콘과 접근성 이름을 넣고, 넓은 화면에서는 아이콘과 글자 사이를 띄움
 - moon — 메모 편집기 위 안내 줄(가계부 연결 · 임시 메모)이 테두리에 붙지 않도록 편집 칸과 같은 좌우 여백을 줬습니다(검증: lint·빌드, 가계부 연결 메모를 브라우저 넓은·좁은 화면에서 확인).
 - moon — 관리자 신고 탭이 처리 상태별로 서버에서 20개 대상씩 받아 **더 보기**로 이어 읽고, 배지·탭 개수는 `/admin/reports/counts`로 표시합니다. 게시글 관리에서 펼친 글의 신고는 `postId`로 따로 받습니다. [관리자 신고 목록](wiki/topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
 - moon — 공지(`NoticeCreateRequest`·`NoticeUpdateRequest`)와 장소 리뷰(`PlaceReviewCreateRequest`·`PlaceReviewUpdateRequest`) 등록·수정 요청 타입을 나눴습니다. 수정 요청은 `notify`·`name`을 보내지 않습니다. [공지 요청](wiki/topics/community-operations.md#공지-등록수정-요청-dto) · [리뷰 요청](wiki/topics/map-place-ids.md#장소-리뷰-등록수정-요청-dto)

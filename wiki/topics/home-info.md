@@ -69,8 +69,8 @@
 2026-12-09 설문은 [월급 기록 방식](fixed-expenses.md#매달-실제-수령액-기록)을 선택합니다. 자동 등록은 `salary`의 금액·월/연 기준·매월 수령일과 `autoRegister: true`, 실제 수령액 기록은 `{ autoRegister: false }`만 보냅니다. 문서 확인 시 `salaryDocument.autoRegister`로 같은 방식을 전달하며 두 수입 본문을 동시에 보내지 않습니다. 잘못된 불리언·혼합 본문은 거부하고 완료된 설문 재요청은 현재 설정을 덮어쓰지 않습니다. 방식 변경은 이후 수입 정보에서 처리합니다. [요청 계약](../../frontend/API.md) · [설문 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
 
 - 2026-11-25 적용. 조회와 두 저장 API가 `HomeInfoResponse`를 반환합니다. `settings`는 생활 설정 API와 `SettingsResponse`를 공유합니다. 계약·대출·초안·관리비가 없을 때 명시적 `null`, 이자 기록이 없을 때 빈 배열, 대출 초안에서 생략한 필드를 보존합니다. 첫 주거 설문 서비스는 기존 계약·대출을 DTO에서 읽어 생략된 답변에 적용합니다. [내 집 정보 응답 DTO](../../backend/src/main/java/com/zip/backend/settings/HomeInfoResponse.java) · [공통 생활 설정 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsResponse.java) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
-- 설문 컨트롤러는 `HousingOnboardingRequest`로 본문을 받고 건너뛰기 `skip`과 부분 답변 `save`를 구분합니다. 생략과 명시적 `null`을 구별하고, 회원과 설문 상태 확인 뒤 답변을 검증합니다. 설문에서 기존 값과 답변을 합친 계약은 [계약·대출 저장 요청과 같은 검증](#내-집-정보대출-저장-요청-dto)을 거쳐 저장합니다. 완료된 설문 재요청은 기존 값을 보존하며, 설문 처리 중 오류가 발생하면 같은 트랜잭션의 주소·생년월일·월급·계약 저장을 롤백합니다. [설문 요청 DTO](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingRequest.java) · [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
-- 수입 문서를 확인한 설문은 `salaryDocument`를 보냅니다. 문서 확정과 수령 월 기록도 설문 트랜잭션에 포함합니다. 설문을 건너뛰면 문서를 확정하지 않습니다. [수입 문서 화면과 기록 규칙](fixed-expenses.md#고정-수입-문서-가져오기)
+- 설문 컨트롤러는 `HousingOnboardingRequest`로 본문을 받고 건너뛰기 `skip`과 부분 답변 `save`를 구분합니다. 생략과 명시적 `null`을 구별하고, 회원과 설문 상태 확인 뒤 답변을 검증합니다. 설문에서 기존 값과 답변을 합친 계약은 [계약·대출 저장 요청과 같은 검증](#내-집-정보대출-저장-요청-dto)을 거쳐 저장합니다. 완료된 설문 재요청은 기존 값을 보존하며, 설문 처리 중 오류가 발생하면 같은 트랜잭션의 주소·생년월일·월급·계약 저장을 롤백합니다. [설문 요청 DTO](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingRequest.java) · [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java) · [설문 답변과 기존 계약 합치기](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingHomeInput.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
+- 직접 입력한 월급은 [설문 월급 저장 입력 DTO](fixed-expenses.md#월급-설정-저장-요청-dto)로 검증합니다. 수입 문서를 확인한 설문은 `salaryDocument`를 보냅니다. 문서 확정과 수령 월 기록도 설문 트랜잭션에 포함합니다. 설문을 건너뛰면 문서를 확정하지 않습니다. [수입 문서 화면과 기록 규칙](fixed-expenses.md#고정-수입-문서-가져오기)
 - 설문 저장·건너뛰기·완료 후 재요청은 인증 API와 같은 [공통 회원 응답 DTO](application.md#공통-회원-응답-dto)를 반환합니다. 2026-12-05부터 주소 단계에서는 주소와 동네만 저장하고, 설문 처리 끝에 [회원 응답을 한 번](application.md#회원-응답-조회-최적화) 만듭니다. [설문 응답](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingController.java)
 
 - 가짜 API 모드의 [첫 주거 설문](../../frontend/src/features/onboarding/SurveyPage.tsx)도 2026-11-28부터 서버 모드와 같게, 설문을 저장하거나 건너뛸 때만 처음 로그인 표시를 끕니다. 그전에는 로그인하는 순간 껐기 때문에, 설문을 끝내지 않고 다시 로그인하면 설문이 나오지 않았습니다.
@@ -78,6 +78,8 @@
 ### 내 집 정보·대출 저장 요청 DTO
 
 2026-12-03부터 계약 전체 저장은 `HomeInfoRequest`, 대출 전용 저장은 `HomeInfoRequest.LoanUpdate`로 받습니다. 요청 DTO는 받은 JSON 자료형과 필드 생략 여부를 유지해 검증합니다. 예를 들어 납부일은 문자열 `"25"`를 거절하고 숫자 `25`를 받습니다. 두 경로는 대출 원금·이율·납부일·시작일 검증을 공유하고, 서비스에는 검증을 마친 `HomeInfoInput` 또는 `HomeInfoInput.Loan`을 넘깁니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/HomeInfoRequest.java) · [저장 입력](../../backend/src/main/java/com/zip/backend/settings/HomeInfoInput.java) · [월 형식 검증](../../backend/src/main/java/com/zip/backend/settings/SettingsInput.java)
+
+2026-12-13 계약 전체 저장은 회원 행을 잠근 뒤 저장 전 계약(납부 시간대·계약 유형·관리비 연결 ID)을 한 번만 읽습니다. 계약이 없는 경우와 관리비 연결만 없는 경우를 구분합니다. 이 읽기가 3회에서 1회로 줄어 기존 월세 계약을 다시 저장하는 요청의 SQL은 35개에서 33개가 됐고, [조회 수 예산 테스트](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java)가 이 상한을 확인합니다. 응답 시간은 측정하지 않았습니다. [저장 코드](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java)
 
 | 저장 경로 | 필드 생략 | 명시적 값 |
 | --- | --- | --- |

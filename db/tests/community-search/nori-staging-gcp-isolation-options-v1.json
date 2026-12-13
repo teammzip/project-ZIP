@@ -1,0 +1,126 @@
+{
+  "checkedOn": "2026-12-13",
+  "scope": "read-only sizing, pricing and zero-cost execution feasibility; no deployment",
+  "priorPreflightFile": "nori-staging-gcp-preflight-results-v1.json",
+  "localBenchmarkFile": "nori-staging-trial-results-v1.json",
+  "userConstraints": {
+    "unchangedExistingStaging": true,
+    "outOfPocketCostUsdMaximum": 0,
+    "executionPermissionConditionalOnGeminiIsolatedEnvironment": true,
+    "publishHostPorts": 0,
+    "syntheticDataOnly": true
+  },
+  "gemini": {
+    "used": true,
+    "surface": "Gemini-powered Compute Advisor in the Google Cloud console",
+    "artifacts": [
+      "Disposable VM Architecture & Pricing for Nori Benchmark",
+      "Zero-Cost Benchmark Feasibility & Constraints Analysis"
+    ],
+    "actualExecutionScope": "The advisor reported read-only Compute Engine and Monitoring API queries; no guest OS commands, new VM, or benchmark run in any separate environment.",
+    "providesDockerComposeExecutionSandbox": false,
+    "previousMachineTypeCorrection": "The sizing response incorrectly called zip-staging e2-micro; a subsequent response acknowledged actual console and SSH evidence for e2-medium (2 vCPU, 4 GiB).",
+    "estimatedStandaloneWorkingSetGiB": [4.2, 5.5],
+    "recommendations": [
+      { "machineType": "e2-standard-2", "vcpus": 2, "memoryGiB": 8, "assessment": "minimum candidate only; CPU contention at 60 RPS plus rebuild can distort the benchmark; not measured" },
+      { "machineType": "e2-custom-4-8192", "vcpus": 4, "memoryGiB": 8, "assessment": "cost-optimized CPU-parallel candidate, less RAM/cache headroom; not measured" },
+      { "machineType": "e2-standard-4", "vcpus": 4, "memoryGiB": 16, "assessment": "recommended for the full workload and recovery headroom; not measured" }
+    ],
+    "diskRecommendationGiB": [30, 40],
+    "resourceLimitsSuggestedMiB": { "elasticsearch": 2048, "api": 1024, "mysql": 1024, "runner": 512 },
+    "resourceLimitsNote": "Suggested estimates, not validated under the fixed workload; retain the original heap, buffer-pool and workload settings. Record any container limits as benchmark conditions; enforce the original pilot criteria for comparison."
+  },
+  "consolePricingVerification": {
+    "region": "asia-northeast3",
+    "zone": "asia-northeast3-a",
+    "os": "Ubuntu 24.04 LTS x86/64",
+    "provisioning": "standard on-demand",
+    "formOnly": true,
+    "diskGiB": 40,
+    "diskType": "pd-balanced",
+    "monthlyUsd": {
+      "e2-standard-2": { "compute": 62.75, "disk": 5.2, "subtotal": 67.95 },
+      "e2-custom-4-8192": { "compute": 108.86, "disk": 5.2, "subtotal": 114.06 },
+      "e2-standard-4": { "compute": 125.51, "disk": 5.2, "subtotal": 130.71 }
+    },
+    "allThreeAvailableInForm": true,
+    "availabilityCaveat": "Console availability signal, not an actual resource allocation guarantee.",
+    "vmCreateSubmitted": false,
+    "observedNetworkOptions": ["default"],
+    "defaultNetworkIsNotFullNetworkIsolation": true,
+    "formRemovedWithoutSubmission": true
+  },
+  "pricing": {
+    "currency": "USD",
+    "basis": "Advisor's reported Seoul on-demand catalog prices corroborated against actual console monthly estimate; 730 hours/month; plus one in-use ephemeral external IPv4; no tax, promotional credits, paid logging, or extra egress / NAT processing included.",
+    "computeHourlyUsd": { "e2-standard-2": 0.08596572, "e2-custom-4-8192": 0.149119488, "e2-standard-4": 0.17193144 },
+    "pdBalancedGiBMonthlyUsd": 0.13,
+    "ephemeralExternalIpv4HourlyUsd": 0.005,
+    "publicNatOneVmHourlyGatewayUsd": 0.0014,
+    "publicNatExternalIpHourlyUsd": 0.005,
+    "publicNatDataProcessingPerGiBUsd": 0.045,
+    "durationsHours": [1, 2, 4, 24],
+    "totalCostUsdRounded3DecimalsWithEphemeralIpv4": {
+      "e2-standard-2": { "disk30GiB": [0.096, 0.193, 0.385, 2.311], "disk40GiB": [0.098, 0.196, 0.392, 2.354] },
+      "e2-custom-4-8192": { "disk30GiB": [0.159, 0.319, 0.638, 3.827], "disk40GiB": [0.161, 0.322, 0.645, 3.87] },
+      "e2-standard-4": { "disk30GiB": [0.182, 0.365, 0.729, 4.375], "disk40GiB": [0.184, 0.368, 0.736, 4.417] }
+    },
+    "notes": [
+      "These are gross resource estimates, not estimates of the current project's invoice or promised zero actual charge.",
+      "Persistent disks continue to accrue charges while retained even if the VM is stopped. Standard VM external IPv4 has a possible one hour per account per month free allowance; not assumed here.",
+      "Cloud NAT avoids a direct VM external IP but adds the gateway, NAT IP and per-GiB processing costs; internet data transfer and any logging costs are separate."
+    ]
+  },
+  "zeroCostEligibility": {
+    "seoulAlwaysFreeComputeEngine": false,
+    "alwaysFreeMachineType": "e2-micro",
+    "alwaysFreeRegions": ["us-west1", "us-central1", "us-east1"],
+    "alwaysFreeMicroAdequateForBenchmark": false,
+    "promotionalTrialCreditCanCoverEligibleComputeResources": true,
+    "linkedBillingAccountObserved": true,
+    "billingConsoleAccess": "limited project billing data access; account-level permissions not available",
+    "trialAccountTypeVerified": false,
+    "remainingTrialCreditVerified": false,
+    "trialExpiryVerified": false,
+    "actualZeroChargeForSeoulVmVerified": false
+  },
+  "isolationOptions": {
+    "geminiCloudAssist": { "canAdvise": true, "canExecuteFullDockerWorkloadWithinItsOwnSandbox": false },
+    "geminiApiCodeExecution": { "runtime": "Python only", "maxRuntimeSeconds": 30, "canRunDockerComposeWorkload": false },
+    "cloudShell": {
+      "serviceCost": "free",
+      "host": "Google-managed ephemeral VM outside the user's project; default environment runs in a container",
+      "geminiOwnedSandbox": false,
+      "weeklyHoursQuota": 50,
+      "maxSessionHours": 12,
+      "inactivityMinutes": 40,
+      "persistentHomeGB": 5,
+      "cpuMemoryAndDockerCapacityMeasured": false,
+      "sameWorkloadCapacityProven": false,
+      "notUsedForBenchmark": true,
+      "caveat": "Cloud Shell itself is free, but billable project resources invoked from it are not. Advisor warned CPU/storage and session limits; official Cloud Shell documentation states 40 minutes inactivity rather than the advisor's 20 minutes."
+    },
+    "localDocker": { "additionalGcpResourceCostUsd": 0, "sameSyntheticWorkloadAlreadyPassed": true, "geminiCloudAssistSandbox": false },
+    "separateGceVm": { "canProvideIndependentTestHost": true, "requiresBillableResourcesUnlessConfirmedCreditCoverage": true, "notCreated": true, "strictNetworkIsolationPlan": "Use a dedicated new VPC/subnet with no peering, no public app ports, and only authorized administrative access; avoid existing default VPC if full network separation is required. No IAM/firewall changes approved or made." }
+  },
+  "officialReferences": {
+    "computePricing": "https://cloud.google.com/products/compute/pricing",
+    "diskPricing": "https://cloud.google.com/compute/disks-image-pricing",
+    "networkPricing": "https://cloud.google.com/vpc/network-pricing",
+    "freeProgram": "https://docs.cloud.google.com/free/docs/free-cloud-features",
+    "computeAdvisorGemini": "https://docs.cloud.google.com/ai-hypercomputer/docs/design-with-gemini",
+    "cloudShellPricing": "https://cloud.google.com/shell/pricing",
+    "cloudShellArchitecture": "https://docs.cloud.google.com/shell/docs/how-cloud-shell-works",
+    "cloudShellLimits": "https://docs.cloud.google.com/shell/docs/quotas-limits",
+    "geminiCodeExecution": "https://aistudio.google.com/docs/code-execution",
+    "geminiCliSandbox": "https://geminicli.com/docs/cli/sandbox/",
+    "iapTcpForwarding": "https://docs.cloud.google.com/iap/docs/using-tcp-forwarding"
+  },
+  "decision": {
+    "status": "remote_benchmark_held_free_gemini_execution_constraint",
+    "newCloudResourcesCreated": false,
+    "benchmarkExecuted": false,
+    "reason": "No suitable free Gemini Cloud Assist Docker execution sandbox exists and actual zero-charge eligibility for a Seoul VM was not verified. Cloud Shell is a different service, not a Gemini sandbox, and no substitute execution was authorized.",
+    "nextStep": "Keep the validated local Docker benchmark; only consider a separate Cloud Shell development trial after explicit acceptance of that different environment, or a properly isolated GCE VM after separate confirmation of sufficient non-billable trial credit and permission to consume it."
+  }
+}

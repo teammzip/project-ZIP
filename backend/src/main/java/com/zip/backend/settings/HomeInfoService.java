@@ -48,8 +48,11 @@ public class HomeInfoService {
     @Transactional
     public HomeInfoResponse save(long user,long session,HomeInfoInput input) {
         lock(user,session);
-        var savedZones=jdbc.query("SELECT billing_time_zone FROM home_contracts WHERE user_id=?",(rs,n)->rs.getString(1),user);
-        var zone=savedZones.isEmpty() || savedZones.get(0)==null?KOREA:ZoneId.of(savedZones.get(0));
+        // 회원을 잠근 상태라 저장 전 계약은 한 번만 읽는다. 계약이 없는 것과 관리비 연결만 없는 것은 구분한다.
+        var saved=jdbc.query("SELECT billing_time_zone,contract_kind,management_bill_id FROM home_contracts WHERE user_id=?",
+            (rs,n)->new SavedContract(rs.getString("billing_time_zone"),rs.getString("contract_kind"),
+                rs.getObject("management_bill_id",Long.class)),user).stream().findFirst();
+        var zone=saved.map(SavedContract::zone).map(ZoneId::of).orElse(KOREA);
         var today=LocalDate.now(clock.withZone(zone));
         var current=YearMonth.from(today);
         if (!input.moveIn().isEmpty() && current.isBefore(YearMonth.parse(input.moveIn())))
@@ -59,14 +62,12 @@ public class HomeInfoService {
         var previous=settings.read(user);
         var oldLoan=loan(user);
         settle(user,oldLoan);
-        var oldKinds=jdbc.query("SELECT contract_kind FROM home_contracts WHERE user_id=?",(rs,n)->rs.getString(1),user);
-        int oldManagementDay=!oldKinds.isEmpty() && "jeonse".equals(oldKinds.get(0))?(oldLoan==null || !oldLoan.active()?15:oldLoan.paymentDay()):previous.day();
-        var contracts=jdbc.query("SELECT management_bill_id FROM home_contracts WHERE user_id=?", (rs,row)->rs.getString(1),user);
-        Long linkedManagement=contracts.isEmpty() || contracts.get(0)==null ? null : Long.valueOf(contracts.get(0));
-        Long managed=bills.findActiveHomeManagement(user,linkedManagement);
-        boolean kindChanged=!oldKinds.isEmpty() && !input.kind().equals(oldKinds.get(0));
-        if(managed!=null && !oldKinds.isEmpty()) {
-            bills.prepareHomeManagementChange(user,session,managed,oldKinds.get(0),kindChanged,today);
+        var oldKind=saved.map(SavedContract::kind).orElse(null);
+        int oldManagementDay="jeonse".equals(oldKind)?(oldLoan==null || !oldLoan.active()?15:oldLoan.paymentDay()):previous.day();
+        Long managed=bills.findActiveHomeManagement(user,saved.map(SavedContract::managementBill).orElse(null));
+        boolean kindChanged=oldKind!=null && !input.kind().equals(oldKind);
+        if(managed!=null && oldKind!=null) {
+            bills.prepareHomeManagementChange(user,session,managed,oldKind,kindChanged,today);
             if(kindChanged) {
                 managed=null;
                 oldManagementDay="monthly".equals(input.kind())?input.rentDay():input.loan()==null?15:input.loan().day();
@@ -82,7 +83,7 @@ public class HomeInfoService {
 
         settings.save(user,new SettingsRepository.Settings(BigDecimal.valueOf(input.rent(),4),input.rentDay(),input.moveIn(),input.end(),previous.on(),
             input.address()==null?previous.home():input.address(),previous.regionId(),previous.location()),false);
-        if (contracts.isEmpty()) jdbc.update("INSERT INTO home_contracts(user_id,contract_kind) VALUES (?,?)",user,input.kind());
+        if (saved.isEmpty()) jdbc.update("INSERT INTO home_contracts(user_id,contract_kind) VALUES (?,?)",user,input.kind());
         jdbc.update("UPDATE home_contracts SET contract_kind=?,deposit=?,management_included=?,management_fee=?,contract_fee=?,management_bill_id=?,payment_effective_from=? WHERE user_id=?",
             input.kind(),input.deposit(),input.included(),input.fee(),input.contractFee(),managed,java.sql.Date.valueOf(today),user);
         // 계약 기간에 포함되는 이번 달 지출을 등록하고 이미 저장된 기록은 보존한다.
@@ -123,6 +124,8 @@ public class HomeInfoService {
         jdbc.update("UPDATE users SET housing_loan_draft=NULL WHERE id=?", user);
         return response(user,savedLoan);
     }
+
+    private record SavedContract(String zone,String kind,Long managementBill) {}
 
     private record LoanHome(Long managementBill,long fee,String zone) {}
 

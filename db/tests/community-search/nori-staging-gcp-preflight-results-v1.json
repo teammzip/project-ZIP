@@ -1,0 +1,205 @@
+{
+  "experiment": "nori-staging-rebuild-gcp-preflight-v1",
+  "checkedOn": "2026-12-13",
+  "status": "not_run_resource_gate",
+  "decision": "hold_adoption_pending_remote_validation",
+  "target": {
+    "instance": "zip-staging",
+    "zone": "asia-northeast3-a",
+    "machineType": "e2-medium",
+    "logicalProcessors": 2,
+    "configuredMemoryGiB": 4,
+    "configuredBootDiskGB": 30,
+    "bootDiskType": "pd-balanced",
+    "os": "Ubuntu 24.04.5 LTS",
+    "consoleAccess": "success_after_user_sign_in",
+    "sshAccess": "success",
+    "composeVersion": "v5.8.1"
+  },
+  "inputs": {
+    "bundleName": "zip-nori-staging-2026-12-13.tar.gz",
+    "bundleSha256Expected": "b020bdbd7586323f8edc7043ff0b2c033408a3fec38e30bd8adb8f45227e7efe",
+    "bundleSha256Observed": "b020bdbd7586323f8edc7043ff0b2c033408a3fec38e30bd8adb8f45227e7efe",
+    "bundleBytes": 62916425,
+    "bundleTransferred": false,
+    "bundleGitBase": "199aa7e97e9b60ae4972ed8c74ed92b8b02e5a53",
+    "localResultsFile": "nori-staging-trial-results-v1.json",
+    "localResultsSha256": "97d60317a5412edd811c8c664b87e1ce9466ebfc7c5c39c8b3b6cfd571fb7205",
+    "initialSyntheticPosts": 10160,
+    "stageSeconds": 60,
+    "searchPerSecond": [20, 40, 60],
+    "perWriteOperationPerSecond": [1, 2, 3],
+    "interruptScannerAtHighestLoad": true,
+    "restartOnSameTrialIndex": true
+  },
+  "cloudAssist": {
+    "actualUse": true,
+    "surface": "Google Cloud Compute Advisor (preview), VM-scoped chat",
+    "artifactTitle": "Read-Only Evaluation for Docker Test Workload",
+    "assessment": "not_recommended_on_shared_existing_vm",
+    "estimates": {
+      "additionalMemoryGiB": [2.5, 3.5],
+      "minAvailableMemoryGiBForDownscaledCoexistence": 2.4,
+      "minAvailableDiskGiB": 12,
+      "maxHostAverageCpuPercentOver15Minutes": 15,
+      "recommendedSwapGiB": 2,
+      "telemetryWindowReportedHours": 12,
+      "reportedCpuPercentAverage": 13.73,
+      "reportedCpuPercentPeak": 167.62,
+      "reportedDiskReadIopsAverage": 1.35,
+      "reportedDiskReadIopsPeak": 108.73,
+      "reportedDiskWriteIopsAverage": 3.34,
+      "reportedDiskWriteIopsPeak": 203.52,
+      "reportedDiskWriteMiBpsAverage": 0.28,
+      "reportedDiskWriteMiBpsPeak": 23.38,
+      "guestMemoryAndFilesystemMetricsUnavailable": true
+    },
+    "telemetryCaveat": "Values above are the advisor's reported historical estimates, not independently verified time-series data; the SSH CPU sample has a different time window and normalization.",
+    "recommendedSeparateVm": {
+      "machineType": "e2-standard-4",
+      "vcpus": 4,
+      "memoryGiB": 16
+    },
+    "adviceComparedWithBundle": {
+      "elasticsearchActualVersion": "9.5.7",
+      "elasticsearchActualHeapMiB": 512,
+      "apiActualMaxHeapMiB": 512,
+      "mysqlActualVersion": "8.0.46",
+      "mysqlActualBufferPoolMiB": 128,
+      "bundleNetworkInternal": true,
+      "bundleDedicatedVolumes": true,
+      "bundlePublishedHostPorts": 0,
+      "bundleContainerCpuAndMemoryLimitsDefined": false,
+      "differences": [
+        "The advisor's generic Elasticsearch heap estimate is larger than the already-validated bundle's heap; heaps and the buffer pool are not total container memory limits.",
+        "The advisor's example uses an older Elasticsearch image and publishes an API loopback port; neither change was accepted because the existing Nori bundle and zero host ports are required.",
+        "The advisor's example removes volumes on abort; preserve trial artifacts and use the bundle's project-scoped stop instead."
+      ]
+    }
+  },
+  "vmReadOnly": {
+    "firstSampleAt": "2026-12-13T17:47:59+09:00",
+    "lastSampleAt": "2026-12-13T17:48:56+09:00",
+    "cpu": {
+      "logicalProcessors": 2,
+      "loadAverage1m5m15m": [0.07, 0.08, 0.03],
+      "vmstatIntervalSeconds": 1,
+      "vmstatCpuIdlePercentFirstRowSinceBoot": 95,
+      "vmstatCpuIdlePercentIntervalSamples": [98, 96, 84],
+      "vmstatSwapInOutIntervalSamples": [[0, 0], [0, 0], [0, 0]],
+      "sustained15MinuteCpuUsageIndependentlyConfirmed": false
+    },
+    "memoryMiB": {
+      "total": 3908,
+      "initialUsed": 1633,
+      "initialFree": 1496,
+      "initialAvailable": 2274,
+      "finalUsed": 1655,
+      "finalFree": 1465,
+      "finalAvailable": 2253,
+      "swapTotal": 2047,
+      "swapUsed": 2
+    },
+    "filesystem": {
+      "mount": "/",
+      "dockerOnSameFilesystem": true,
+      "sizeGiBReportedRounded": 29,
+      "usedGiBReportedRounded": 11,
+      "availableGiBReportedRounded": 18,
+      "usedPercent": 38,
+      "inodeUsedPercent": 5
+    },
+    "dockerStorage": {
+      "images": 9,
+      "activeImages": 6,
+      "imagesGBReported": 2.427,
+      "containers": 6,
+      "activeContainers": 6,
+      "activeVolumes": 4,
+      "volumesMBReported": 237.1,
+      "buildCacheGBReported": 3.479
+    },
+    "vmMaxMapCount": 1048576,
+    "opsAgentServiceState": "inactive",
+    "kernelJournalOomMatchesLast24h": "no_entries",
+    "existingComposeProject": "zip",
+    "existingContainers": [
+      { "name": "zip-alertmanager-1", "initialStatus": "up", "cpuPercentSample": 0.17, "memoryMiBSample": 14.83, "finalStatus": "running", "finalRestartCount": 0 },
+      { "name": "zip-prometheus-1", "initialStatus": "up", "cpuPercentSample": 0, "memoryMiBSample": 46.87, "finalStatus": "running", "finalRestartCount": 0 },
+      { "name": "zip-backend-1", "initialStatus": "up", "cpuPercentSample": 0.32, "memoryMiBSample": 454.5, "finalStatus": "running", "finalRestartCount": 0 },
+      { "name": "zip-blackbox-1", "initialStatus": "up", "cpuPercentSample": 0, "memoryMiBSample": 10.7, "finalStatus": "running", "finalRestartCount": 0 },
+      { "name": "zip-web-1", "initialStatus": "up", "cpuPercentSample": 0, "memoryMiBSample": 3.879, "finalStatus": "running", "finalRestartCount": 0 },
+      { "name": "zip-db-1", "initialStatus": "up_healthy", "cpuPercentSample": 1.03, "memoryMiBSample": 418.6, "finalStatus": "running_healthy", "finalRestartCount": 0 }
+    ],
+    "existingContainersWithExplicitMemoryOrNanoCpuLimits": 0,
+    "existingHttpsChecks": {
+      "before": { "/": 200, "/terms": 200, "/api/posts": 401 },
+      "afterPreflightWithoutDeployment": { "/": 200, "/terms": 200, "/api/posts": 401 }
+    },
+    "commands": [
+      "nproc; uptime; free -m; df -h / /var/lib/docker; df -i /; vmstat 1 4",
+      "docker compose version; sysctl vm.max_map_count",
+      "sudo -n docker ps -a; sudo -n docker stats --no-stream; sudo -n docker system df; sudo -n docker compose ls",
+      "systemctl is-active google-cloud-ops-agent; sudo -n docker inspect (status, restart count, memory and NanoCpus only)",
+      "sudo -n journalctl -k --since '24 hours ago' --grep='oom-killer|Out of memory|Killed process'",
+      "curl -sS --max-time 10 (HTTPS homepage, terms page, unauthenticated posts API; status code only)"
+    ]
+  },
+  "resourceGate": {
+    "passed": false,
+    "minAvailableMemoryMiB": 2457.6,
+    "availableMemoryMiBObservedRange": [2253, 2274],
+    "memoryShortfallMiBRange": [183.6, 204.6],
+    "diskHeadroomPassedAdvisorMinimum": true,
+    "risk": "Available memory is below the adviser minimum even for a downscaled test; two shared vCPUs and existing containers without explicit memory or NanoCpus caps make coexistence unsafe for the unchanged full workload.",
+    "action": "No trial bundle upload, image build or trial Compose start; existing service, database, public address, IAM and firewall untouched."
+  },
+  "localBaseline": {
+    "platform": "local Docker Desktop Linux containers",
+    "logicalProcessors": 16,
+    "fixedLoadPassed": true,
+    "rebuildPassed": true,
+    "stageSuccessfulSearch": [1200, 2400, 3600],
+    "stageSuccessfulEachWrite": [60, 120, 180],
+    "scheduledToResponseP95Ms": {
+      "search": [65.78, 38.14, 89.02],
+      "create": [50.91, 44.64, 43.48],
+      "edit": [46, 33.51, 29.67],
+      "delete": [34.44, 25.96, 24.15]
+    },
+    "fallbackFixedLoadSearches": [0, 0, 3600],
+    "stopAfterRows": 2560,
+    "scannerStoppedMs": 2018.6,
+    "fullReplayScanMs": 5720.18,
+    "untilAliasConfirmationMs": 63327.96,
+    "finalDocuments": 10532,
+    "finalVisible": 10167,
+    "finalTombstones": 365,
+    "finalMysqlIndexMismatches": 0,
+    "finalPending": 0,
+    "privacyOrStaleViolations": 0,
+    "exactPagesRestored": 31
+  },
+  "remoteTrial": {
+    "started": false,
+    "successRate": null,
+    "p95Ms": null,
+    "mysqlFallbackCount": null,
+    "scannerStoppedMs": null,
+    "restartScanMs": null,
+    "aliasConfirmationMs": null,
+    "mysqlIndexMismatches": null,
+    "pendingJobs": null,
+    "regionScopeViolations": null,
+    "deletedPostExposure": null,
+    "hiddenPostExposure": null,
+    "stalePreEditContentExposure": null,
+    "comparison": "Remote values and differences are not measured; null is not a zero count or a pass."
+  },
+  "nextSteps": [
+    "Obtain team approval for an isolated test host with sufficient CPU and RAM, preferably the advisor's e2-standard-4 recommendation; do not resize or restart the existing VM without separate approval.",
+    "Recheck resource headroom and Compose capability; use project-exclusive volumes and an internal network with zero published host ports, and enforce test-only resource limits and a conservative abort threshold.",
+    "Verify bundle SHA-256 on the test host, run the existing unchanged workload and compare all reported measurements with the local baseline. Any exposure violation blocks adoption.",
+    "Stop only the trial Compose project, preserve evidence, and verify the existing staging service again."
+  ]
+}

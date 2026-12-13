@@ -420,9 +420,19 @@ class CommunityIntegrationTests {
         mvc.perform(post("/api/posts/{id}/views", first)).andExpect(status().isUnauthorized());
         call(mapo, post("/api/posts/{id}/views", hidden), null).andExpect(status().isNotFound());
         call(mapo, get("/api/posts/{id}", first), null).andExpect(jsonPath("$.views").value(0));
-        for (String id : new String[] {first, first, newer, older}) {
-            call(mapo, post("/api/posts/{id}/views", id), null).andExpect(status().isNoContent());
+        // 내 글은 세지 않음
+        call(mapo, post("/api/posts/{id}/views", first), null).andExpect(status().isOk()).andExpect(jsonPath("$.counted").value(false));
+        for (String id : new String[] {first, newer, older}) {
+            call(yongsan, post("/api/posts/{id}/views", id), null).andExpect(jsonPath("$.counted").value(true));
         }
+        // 같은 날 다시 열면 그대로, 다른 회원이 열면 올라감
+        call(yongsan, post("/api/posts/{id}/views", first), null).andExpect(jsonPath("$.counted").value(false));
+        call(nowhere, post("/api/posts/{id}/views", first), null).andExpect(jsonPath("$.counted").value(true));
+        call(mapo, get("/api/posts/{id}", newer), null).andExpect(jsonPath("$.views").value(1));
+        // 어제 기록만 있으면 오늘 다시 셈
+        jdbc.update("UPDATE post_views SET view_date = DATEADD('DAY', -1, view_date) WHERE post_id = ?", Long.parseLong(older));
+        call(yongsan, post("/api/posts/{id}/views", older), null).andExpect(jsonPath("$.counted").value(true));
+        jdbc.update("UPDATE posts SET view_count = 1 WHERE id = ?", Long.parseLong(older));
         call(mapo, get("/api/posts/popular"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(3))
             .andExpect(jsonPath("$[0].id").value(first)).andExpect(jsonPath("$[0].views").value(2))
