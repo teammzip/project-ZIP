@@ -419,9 +419,10 @@ public class MapService {
     }
 
     public PlaceResponse.MapSettings mapSettings(long userId) {
-        var categories = repository.mapList(userId, "map_categories").orElseGet(() -> repository.categories().stream()
-            .limit(DEFAULT_CATEGORY_COUNT).map(MapRepository.Category::name).toList());
-        return new PlaceResponse.MapSettings(categories, repository.mapList(userId, "map_keywords").orElse(List.of()));
+        var stored = repository.storedMapSettings(userId);
+        var categories = stored.categories() != null ? stored.categories()
+            : repository.categories().stream().limit(DEFAULT_CATEGORY_COUNT).map(MapRepository.Category::name).toList();
+        return new PlaceResponse.MapSettings(categories, stored.keywords() != null ? stored.keywords() : List.of());
     }
 
     @Transactional

@@ -3,6 +3,7 @@ FROM eclipse-temurin:17-jdk AS jdk
 FROM mysql:8.0.46
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/bin/taskset /usr/local/bin/taskset
 COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk LANG=C.UTF-8 TZ=UTC
 

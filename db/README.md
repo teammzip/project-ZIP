@@ -354,8 +354,15 @@ erDiagram
 | `bill_document_keys` · `bill_photo_imports` | 고지서 중복 등록 방지 해시 (문서 · 사진) |
 | `bill_photo_drafts` | 고지서 사진 인식 결과 (사용자 확인 전 임시, 30분) |
 | `notices` | 관리자 공지사항 (고정 · 쓴 관리자) |
+| `post_search_terms` | 커뮤니티 인기 검색어 집계 |
+| `document_import_drafts` | 문서 인식 결과의 확인 전 초안 |
+| `income_document_imports` | 수입 문서 중복 등록 방지 기록 |
+| `memo_list_versions` | 메모 목록 조건부 조회의 회원별 변경 값 |
+| `withdrawal_file_deletions` | 탈퇴 회원의 업로드 파일 삭제 대기열 |
+| `calendar_list_versions` | 일정 목록 조건부 조회의 회원별 변경 값 |
+| `post_views` | 글 조회 기록(회원·글·날짜당 한 번, 30일 뒤 정리) |
 
-> 2026-11-15 이후 추가된 위 8줄(표 11개)과 일부 칸(`users.housing_survey_status` 등, 고정 지출의 `due_date` · `memo` · `deleted_at` 등)은 아래 5장 컬럼 설명에 아직 없어요. 정확한 칸은 [`schema.sql`](schema.sql)을 보세요.
+> 2026-11-15 이후 추가된 위 15줄(표 18개)과 일부 칸(`users.housing_survey_status` 등, 고정 지출의 `due_date` · `memo` · `deleted_at` 등)은 아래 5장 컬럼 설명에 아직 없어요. 정확한 칸은 [`schema.sql`](schema.sql)을 보세요.
 
 ## 5. 전체 컬럼과 제약조건
 
@@ -696,6 +703,7 @@ erDiagram
 | `user_id` | BIGINT UNSIGNED | 필수 | — | 소유 사용자 번호 |
 | `name` | VARCHAR(20) | 필수 | — | 일정 카테고리 이름 |
 | `ico` | VARCHAR(20) | 필수 | '📌' | 카테고리 그림 |
+| `color` | CHAR(7) | 허용 | — | 사용자가 고른 색(`#rrggbb`) — NULL이면 화면이 카테고리 순서대로 정함 |
 | `system_key` | ENUM('UNCATEGORIZED') | 허용 | — | 미분류 식별값 — 이름 변경 및 삭제 불가 |
 | `sort_order` | INT | 필수 | 0 | 표시 순서 |
 | `created_at` | DATETIME | 필수 | CURRENT_TIMESTAMP | 등록 일시 |
@@ -705,6 +713,7 @@ erDiagram
 - UNIQUE `uk_event_categories_user_name`: `user_id`, `name`
 - UNIQUE `uk_event_categories_user_system`: `user_id`, `system_key`
 - 외래키 `fk_event_categories_user_id`: `user_id` → `users` (`id`), ON DELETE CASCADE
+- CHECK `chk_event_categories_color`: `color`가 NULL이거나 `^#[0-9a-f]{6}$`
 
 ### `event_presets` — 빠른 일정 항목
 
@@ -1030,6 +1039,7 @@ erDiagram
 - 외래키 `fk_posts_user_id`: `user_id` → `users` (`id`), ON DELETE CASCADE
 - 외래키 `fk_posts_region_id`: `region_id` → `regions` (`id`), ON DELETE RESTRICT
 - 외래키 `fk_posts_deleted_by`: `deleted_by` → `users` (`id`), ON DELETE SET NULL
+- 조회순 · 인기순 인덱스: `idx_posts_status_views` (`status`, `view_count`, `created_at`, `id`), `idx_posts_status_popular` (`status`, 계산식 `like_count + 2 * comment_count`, `created_at`, `id`) — [V29](flyway/V29__post_sort_indexes.sql)
 
 ### `post_likes` — 좋아요
 

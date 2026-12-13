@@ -48,6 +48,8 @@ public class DocumentImportService {
     public record RegisteredIncomeDocument(String id, String registeredMonth) implements IncomeReadResult {}
     public record BillConfirmation(String month, String kind, String name, JsonNode amount, String dueDate) {}
     public record IncomeConfirmation(String cat, JsonNode amount, String receivedDate) {}
+    /** 가계부와 설문이 함께 쓰는 확정 저장 값. 중복 확인이 먼저라 여기서는 검증하지 않아요 */
+    private record IncomeSave(String cat, Object amount, String receivedDate) {}
     public record ReportConfirmation(String title, String body) {}
 
     private final GeminiClient gemini;
@@ -247,16 +249,17 @@ public class DocumentImportService {
     @Transactional
     public DocumentImportDrafts.Saved registerIncome(long user, long session, UUID id, IncomeConfirmation input) {
         var amount = input.amount();
-        return registerIncome(user, session, id, input.cat(),
-            amount != null && amount.isIntegralNumber() ? amount.numberValue() : null, input.receivedDate(), true);
+        var income = new IncomeSave(input.cat(),
+            amount != null && amount.isIntegralNumber() ? amount.numberValue() : null, input.receivedDate());
+        return registerIncome(user, session, id, income, true);
     }
 
     @Transactional
     public void registerOnboardingSalary(long user, long session, UUID id, Object amount, String receivedDate) {
-        registerIncome(user, session, id, "월급", amount, receivedDate, false);
+        registerIncome(user, session, id, new IncomeSave("월급", amount, receivedDate), false);
     }
 
-    private DocumentImportDrafts.Saved registerIncome(long user, long session, UUID id, String cat, Object amount, String receivedDate, boolean replay) {
+    private DocumentImportDrafts.Saved registerIncome(long user, long session, UUID id, IncomeSave income, boolean replay) {
         var draft = drafts.lock(user, session, id, DocumentImportDrafts.Kind.INCOME);
         String existingId = drafts.registeredIncomeId(user, draft.photoHash());
         if (draft.saved() != null) {
@@ -265,9 +268,9 @@ public class DocumentImportService {
             throw new ApiException(410, "이 인식 결과로 등록한 수입이 삭제됐어요. 파일을 다시 읽어 주세요.");
         }
         if (existingId != null) throw duplicateIncomeFile();
-        long incomeId = ledger.importFixedIncome(user, session, draft.timeZone(), amount, receivedDate, cat);
+        long incomeId = ledger.importFixedIncome(user, session, draft.timeZone(), income.amount(), income.receivedDate(), income.cat());
         drafts.recordIncomeFile(user, draft.photoHash(), incomeId);
-        var saved = new DocumentImportDrafts.Saved(Long.toString(incomeId), YearMonth.from(LocalDate.parse(receivedDate)).toString());
+        var saved = new DocumentImportDrafts.Saved(Long.toString(incomeId), YearMonth.from(LocalDate.parse(income.receivedDate())).toString());
         drafts.complete(id, saved);
         return saved;
     }

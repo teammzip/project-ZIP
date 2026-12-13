@@ -217,3 +217,19 @@ V19 이하 대상은 DB 백업과 접속 대상 확인 후 Flyway로 V20을 적�
 ## 일정 카테고리 색 V24
 
 [V24](../flyway/V24__event_category_color.sql)는 일정 카테고리에 사용자가 고른 색(`color`, 비어 있으면 자동)을 추가합니다. 기존 데이터는 바뀌지 않습니다. 대상 확인 · 백업 후 `flywayMigrate`와 `flywayInfo`로 적용하고, 새 백엔드에서 카테고리 편집의 색 저장을 확인합니다. [색 저장 기준](../../wiki/topics/database.md#일정-카테고리-색-v24)
+
+## 처리방침 수집 항목 V26
+
+[V26](../flyway/V26__privacy_collection_items.sql)은 약관 3종(`2026-10-18`)의 본문을 화면 문구와 `db/schema.sql`에 맞춥니다. 개인정보 처리방침 1·2번의 수집 항목과 처리 목적을 보완하고 5번에 클라우드 업체와 보관 지역을 적습니다. 약관 버전과 회원 동의 기록은 그대로이며 본문이 이미 같으면 바뀌지 않습니다. 적용 뒤 `GET /api/terms`의 `PRIVACY` 본문을 확인합니다. 기존 회원 공지·재동의 여부는 팀 결정이 남아 있습니다. [약관 현황](../../wiki/topics/service-integrations.md)
+
+## 글 조회 기록 V27
+
+[V27](../flyway/V27__post_views.sql)은 회원·글·한국 시간 날짜를 기본 키로 하는 `post_views`를 추가합니다. 조회 수 기록과 30일 지난 기록 정리가 이 표를 쓰므로 `flywayInfo`에서 V27 성공을 확인한 뒤 새 백엔드를 배포합니다. 기존 글의 조회 수는 바뀌지 않습니다. [저장 구조](../../wiki/topics/database.md#글-조회-기록-v27)
+
+## 수기 신고서 OCR 업체 V28
+
+[V28](../flyway/V28__azure_ocr_privacy.sql)은 개인정보 처리방침의 수기 신고서 문자 인식 업체를 OCR.space에서 Azure AI Document Intelligence(한국 중부 리전)로 바꿉니다. 약관 버전과 동의 기록은 그대로이며 OCR.space 문구가 없으면 바뀌지 않습니다. Azure 판독을 쓰는 백엔드와 함께 적용하고 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`·`AZURE_DOCUMENT_INTELLIGENCE_KEY`를 설정합니다. [Azure 전환](../../wiki/topics/service-integrations.md#수기-신고서-azure-전환)
+
+## 게시글 정렬 인덱스 V29
+
+[V29](../flyway/V29__post_sort_indexes.sql)는 `posts`에 조회순 · 인기순 인덱스 2개를 추가합니다. 데이터는 바뀌지 않으며 계산식 인덱스라 MySQL 8.0.13 이상이 필요합니다. 대상 확인 · 백업 후 `flywayMigrate`와 `flywayInfo`로 적용합니다. 새 백엔드는 인덱스가 없어도 같은 결과를 돌려주지만 조회 시간은 줄지 않으므로 V29를 먼저 적용합니다. 인기 점수 계산식을 바꾸면 인덱스도 새 버전에서 함께 바꿉니다. [측정과 적용 기준](../../wiki/topics/database.md#게시글-조회순인기순-인덱스-v29)

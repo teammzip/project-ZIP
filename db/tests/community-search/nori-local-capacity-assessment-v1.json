@@ -1,0 +1,3904 @@
+{
+  "version": "nori-local-capacity-assessment-v1",
+  "date": "2026-12-14",
+  "scope": "Local Docker Desktop; no cloud access, resources, image pulls, or production data/services. Operational-profile proxy is synthetic; no production telemetry, other app traffic, or deploy approval.",
+  "host": {
+    "logicalCpus": 16,
+    "dockerMemoryBytes": 16439439360
+  },
+  "fixedInputIdentity": {
+    "fixtureSha256": true,
+    "jarSha256": true,
+    "runnerSha256": true,
+    "adapterSha256": true,
+    "rulesSha256": true,
+    "comparisonScopeSha256": true,
+    "refinementAdapterSha256": true,
+    "workloadSha256": true,
+    "mixedRunnerSha256": true,
+    "capacityWorkloadSha256": true,
+    "rebuildWorkloadSha256": true,
+    "rebuildRestartWorkloadSha256": true,
+    "durableInputs": true
+  },
+  "fixed": {
+    "two": {
+      "file": "nori-local-cpu-split-results-v1.json",
+      "sha256": "82ee15b1e87e0cb0aaeb2a83a3353b15d1cb9712c6f6baa58b8667a9bb630f7a",
+      "fixturePosts": 10160,
+      "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+      "runnerSha256": "71f127d692f4f8ec81b76534f1f31c6896ecb659360a75071aa01195d07d46b8",
+      "adapterSha256": "84b6765904ad02ee196ff997bf14f2deca06d6870af792b54c1d88aad8d29bec",
+      "cpuAffinity": {
+        "clientCpu": "2",
+        "serverCpus": [
+          "0",
+          "1"
+        ],
+        "runnerAvailableParallelism": 1
+      },
+      "passed": false,
+      "loadPassed": false,
+      "integrityPassed": true,
+      "violations": 0,
+      "stages": [
+        {
+          "name": "search-20",
+          "seconds": 60,
+          "rates": {
+            "search": 20,
+            "perWriteOperation": 1
+          },
+          "passed": true,
+          "maxInFlight": 14,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "timeout": 11
+              },
+              "p95Ms": 246.99,
+              "p99Ms": 448.88,
+              "dispatchP95Ms": 1.34
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 251.56,
+              "p99Ms": 617.36,
+              "dispatchP95Ms": 1.38
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 196.75,
+              "p99Ms": 456.91,
+              "dispatchP95Ms": 1.37
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 105.81,
+              "p99Ms": 326.3,
+              "dispatchP95Ms": 1.35
+            }
+          }
+        },
+        {
+          "name": "search-40",
+          "seconds": 60,
+          "rates": {
+            "search": 40,
+            "perWriteOperation": 2
+          },
+          "passed": true,
+          "maxInFlight": 13,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 115.06,
+              "p99Ms": 192.69,
+              "dispatchP95Ms": 1.33
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 126.46,
+              "p99Ms": 234.01,
+              "dispatchP95Ms": 1.31
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 127.31,
+              "p99Ms": 221.52,
+              "dispatchP95Ms": 1.23
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 97.63,
+              "p99Ms": 111.01,
+              "dispatchP95Ms": 1.37
+            }
+          }
+        },
+        {
+          "name": "search-60",
+          "seconds": 60,
+          "rates": {
+            "search": 60,
+            "perWriteOperation": 3
+          },
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3571,
+              "dropped": 29,
+              "errors": {},
+              "fallback": {
+                "http-404": 3565,
+                "timeout": 6
+              },
+              "p95Ms": 5662.91,
+              "p99Ms": 7834.95,
+              "dispatchP95Ms": 1.46
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 179,
+              "dropped": 1,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 4348.43,
+              "p99Ms": 7837.16,
+              "dispatchP95Ms": 1.48
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 178,
+              "dropped": 2,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 4098.81,
+              "p99Ms": 5263.63,
+              "dispatchP95Ms": 1.44
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 179,
+              "dropped": 1,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 4255.31,
+              "p99Ms": 6323.94,
+              "dispatchP95Ms": 1.44
+            }
+          }
+        }
+      ],
+      "totals": {
+        "search": {
+          "scheduled": 7200,
+          "successful": 7171,
+          "dropped": 29,
+          "fallback": 3582
+        },
+        "create": {
+          "scheduled": 360,
+          "successful": 359,
+          "dropped": 1,
+          "fallback": 0
+        },
+        "edit": {
+          "scheduled": 360,
+          "successful": 358,
+          "dropped": 2,
+          "fallback": 0
+        },
+        "delete": {
+          "scheduled": 360,
+          "successful": 359,
+          "dropped": 1,
+          "fallback": 0
+        }
+      },
+      "restart": {
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 13599.83,
+        "searchesWhileStopped": 814,
+        "replayStartId": "0",
+        "replayScanMs": 40896.35
+      },
+      "scan": {
+        "batches": 41,
+        "rows": 10348,
+        "conflicts": 2759,
+        "delayedOlderWritesRejected": 5,
+        "lastId": "20187",
+        "retries": 0,
+        "completedMs": 60896.8
+      },
+      "untilAliasConfirmationMs": 64605.09,
+      "quality": {
+        "fixedCases": 31,
+        "exactPagesRestored": 31
+      },
+      "inventory": {
+        "indexUuid": "itBAMelvSHetbb0wMbSvTg",
+        "total": 10531,
+        "visible": 10167,
+        "tombstones": 364,
+        "mismatches": 0,
+        "pending": 0
+      },
+      "visibility": {
+        "fallbackCases": 19,
+        "restoredCases": 18,
+        "privacyOrStaleViolations": 0
+      },
+      "equivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 10531,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 10531,
+          "safeRows": 10530,
+          "bypassRows": 1,
+          "indexedGrams": 217893,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "sqlDigests": {
+        "gram-prefilter-like": {
+          "statements": 2860,
+          "cumulativeSeconds": 270.78,
+          "examinedRows": 231192
+        },
+        "nori-hydration": {
+          "statements": 3249,
+          "cumulativeSeconds": 8.67,
+          "examinedRows": 504802
+        },
+        "other": {
+          "statements": 34553,
+          "cumulativeSeconds": 145,
+          "examinedRows": 45898264
+        },
+        "pending-worker": {
+          "statements": 656,
+          "cumulativeSeconds": 1.11,
+          "examinedRows": 22512
+        },
+        "projected-like": {
+          "statements": 748,
+          "cumulativeSeconds": 93.18,
+          "examinedRows": 7566
+        },
+        "rebuild-scan": {
+          "statements": 52,
+          "cumulativeSeconds": 1.43,
+          "examinedRows": 25816
+        }
+      },
+      "phases": {
+        "before-loss": {
+          "search": 3600,
+          "fallback": 11,
+          "create": 180,
+          "edit": 180,
+          "delete": 180
+        },
+        "partial-scan": {
+          "search": 356,
+          "fallback": 356,
+          "create": 18,
+          "edit": 18,
+          "delete": 17
+        },
+        "scanner-stopped": {
+          "search": 816,
+          "fallback": 816,
+          "delete": 41,
+          "create": 41,
+          "edit": 40
+        },
+        "scanner-restarted": {
+          "search": 2399,
+          "fallback": 2399,
+          "edit": 120,
+          "delete": 121,
+          "create": 120
+        }
+      }
+    },
+    "three": {
+      "file": "nori-local-cpu-three-results-v1.json",
+      "sha256": "d4bfe4fff528e1bc77c6b22bef6a80627d39d6640313e6402999752c878c78c7",
+      "fixturePosts": 10160,
+      "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+      "runnerSha256": "71f127d692f4f8ec81b76534f1f31c6896ecb659360a75071aa01195d07d46b8",
+      "adapterSha256": "84b6765904ad02ee196ff997bf14f2deca06d6870af792b54c1d88aad8d29bec",
+      "cpuAffinity": {
+        "clientCpu": "3",
+        "serverCpus": [
+          "0",
+          "1",
+          "2"
+        ],
+        "runnerAvailableParallelism": 1
+      },
+      "passed": true,
+      "loadPassed": true,
+      "integrityPassed": true,
+      "violations": 0,
+      "stages": [
+        {
+          "name": "search-20",
+          "seconds": 60,
+          "rates": {
+            "search": 20,
+            "perWriteOperation": 1
+          },
+          "passed": true,
+          "maxInFlight": 10,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "timeout": 2
+              },
+              "p95Ms": 145.11,
+              "p99Ms": 301.29,
+              "dispatchP95Ms": 1.38
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 137.58,
+              "p99Ms": 485.38,
+              "dispatchP95Ms": 1.24
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 137.34,
+              "p99Ms": 277.27,
+              "dispatchP95Ms": 1.49
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 76.92,
+              "p99Ms": 141.32,
+              "dispatchP95Ms": 1.39
+            }
+          }
+        },
+        {
+          "name": "search-40",
+          "seconds": 60,
+          "rates": {
+            "search": 40,
+            "perWriteOperation": 2
+          },
+          "passed": true,
+          "maxInFlight": 5,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 35.87,
+              "p99Ms": 55.57,
+              "dispatchP95Ms": 1.34
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 50.3,
+              "p99Ms": 61.31,
+              "dispatchP95Ms": 1.6
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 51.6,
+              "p99Ms": 72.97,
+              "dispatchP95Ms": 1.65
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 36.6,
+              "p99Ms": 41.83,
+              "dispatchP95Ms": 1.41
+            }
+          }
+        },
+        {
+          "name": "search-60",
+          "seconds": 60,
+          "rates": {
+            "search": 60,
+            "perWriteOperation": 3
+          },
+          "passed": true,
+          "maxInFlight": 11,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "http-404": 3600
+              },
+              "p95Ms": 53,
+              "p99Ms": 101.42,
+              "dispatchP95Ms": 1.29
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 180,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 89.27,
+              "p99Ms": 160.67,
+              "dispatchP95Ms": 1.23
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 180,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 86.05,
+              "p99Ms": 108.61,
+              "dispatchP95Ms": 1.26
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 180,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 51.48,
+              "p99Ms": 74.02,
+              "dispatchP95Ms": 1.16
+            }
+          }
+        }
+      ],
+      "totals": {
+        "search": {
+          "scheduled": 7200,
+          "successful": 7200,
+          "dropped": 0,
+          "fallback": 3602
+        },
+        "create": {
+          "scheduled": 360,
+          "successful": 360,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "edit": {
+          "scheduled": 360,
+          "successful": 360,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "delete": {
+          "scheduled": 360,
+          "successful": 360,
+          "dropped": 0,
+          "fallback": 0
+        }
+      },
+      "restart": {
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 2045.61,
+        "searchesWhileStopped": 122,
+        "replayStartId": "0",
+        "replayScanMs": 7216.81
+      },
+      "scan": {
+        "batches": 41,
+        "rows": 10348,
+        "conflicts": 2622,
+        "delayedOlderWritesRejected": 5,
+        "lastId": "20187",
+        "retries": 0,
+        "completedMs": 12119.85
+      },
+      "untilAliasConfirmationMs": 63766,
+      "quality": {
+        "fixedCases": 31,
+        "exactPagesRestored": 31
+      },
+      "inventory": {
+        "indexUuid": "ra-LCpnOQJSW874hxFV39w",
+        "total": 10532,
+        "visible": 10167,
+        "tombstones": 365,
+        "mismatches": 0,
+        "pending": 0
+      },
+      "visibility": {
+        "fallbackCases": 19,
+        "restoredCases": 18,
+        "privacyOrStaleViolations": 0
+      },
+      "equivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 10532,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 10532,
+          "safeRows": 10531,
+          "bypassRows": 1,
+          "indexedGrams": 217860,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "sqlDigests": {
+        "gram-prefilter-like": {
+          "statements": 2874,
+          "cumulativeSeconds": 31.09,
+          "examinedRows": 232224
+        },
+        "nori-hydration": {
+          "statements": 3258,
+          "cumulativeSeconds": 7.2,
+          "examinedRows": 506490
+        },
+        "other": {
+          "statements": 35320,
+          "cumulativeSeconds": 81.86,
+          "examinedRows": 45911924
+        },
+        "pending-worker": {
+          "statements": 834,
+          "cumulativeSeconds": 0.92,
+          "examinedRows": 22520
+        },
+        "projected-like": {
+          "statements": 754,
+          "cumulativeSeconds": 12.4,
+          "examinedRows": 7656
+        },
+        "rebuild-scan": {
+          "statements": 52,
+          "cumulativeSeconds": 0.21,
+          "examinedRows": 25816
+        }
+      },
+      "phases": {
+        "before-loss": {
+          "search": 3600,
+          "edit": 180,
+          "create": 180,
+          "delete": 180,
+          "fallback": 2
+        },
+        "partial-scan": {
+          "search": 148,
+          "fallback": 148,
+          "create": 8,
+          "edit": 7,
+          "delete": 7
+        },
+        "scanner-stopped": {
+          "search": 123,
+          "fallback": 123,
+          "edit": 6,
+          "delete": 6,
+          "create": 6
+        },
+        "scanner-restarted": {
+          "search": 433,
+          "fallback": 433,
+          "edit": 22,
+          "delete": 22,
+          "create": 21
+        },
+        "scan-complete": {
+          "search": 2896,
+          "fallback": 2896,
+          "create": 145,
+          "edit": 145,
+          "delete": 145
+        }
+      }
+    },
+    "four": {
+      "file": "nori-local-cpu-four-results-v1.json",
+      "sha256": "def890812947689f8c7acad667b85c87186de879d71f88116b5763effea56884",
+      "fixturePosts": 10160,
+      "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+      "runnerSha256": "71f127d692f4f8ec81b76534f1f31c6896ecb659360a75071aa01195d07d46b8",
+      "adapterSha256": "84b6765904ad02ee196ff997bf14f2deca06d6870af792b54c1d88aad8d29bec",
+      "cpuAffinity": {
+        "clientCpu": "4",
+        "serverCpus": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "runnerAvailableParallelism": 1
+      },
+      "passed": true,
+      "loadPassed": true,
+      "integrityPassed": true,
+      "violations": 0,
+      "stages": [
+        {
+          "name": "search-20",
+          "seconds": 60,
+          "rates": {
+            "search": 20,
+            "perWriteOperation": 1
+          },
+          "passed": true,
+          "maxInFlight": 6,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 79.31,
+              "p99Ms": 161.33,
+              "dispatchP95Ms": 1.34
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 71.43,
+              "p99Ms": 213.93,
+              "dispatchP95Ms": 1.22
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 73.41,
+              "p99Ms": 126.49,
+              "dispatchP95Ms": 1.2
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 61.92,
+              "p99Ms": 148.8,
+              "dispatchP95Ms": 1.22
+            }
+          }
+        },
+        {
+          "name": "search-40",
+          "seconds": 60,
+          "rates": {
+            "search": 40,
+            "perWriteOperation": 2
+          },
+          "passed": true,
+          "maxInFlight": 4,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 26.93,
+              "p99Ms": 37.53,
+              "dispatchP95Ms": 1.27
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 40.22,
+              "p99Ms": 48.96,
+              "dispatchP95Ms": 1.56
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 40.33,
+              "p99Ms": 51.21,
+              "dispatchP95Ms": 1.43
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 31.59,
+              "p99Ms": 43.24,
+              "dispatchP95Ms": 1.54
+            }
+          }
+        },
+        {
+          "name": "search-60",
+          "seconds": 60,
+          "rates": {
+            "search": 60,
+            "perWriteOperation": 3
+          },
+          "passed": true,
+          "maxInFlight": 8,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "http-404": 3600
+              },
+              "p95Ms": 28.12,
+              "p99Ms": 45.92,
+              "dispatchP95Ms": 1.32
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 180,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 48.01,
+              "p99Ms": 380,
+              "dispatchP95Ms": 1.37
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 180,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 73.07,
+              "p99Ms": 327.09,
+              "dispatchP95Ms": 1.44
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 180,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 33.51,
+              "p99Ms": 384.73,
+              "dispatchP95Ms": 1.4
+            }
+          }
+        }
+      ],
+      "totals": {
+        "search": {
+          "scheduled": 7200,
+          "successful": 7200,
+          "dropped": 0,
+          "fallback": 3600
+        },
+        "create": {
+          "scheduled": 360,
+          "successful": 360,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "edit": {
+          "scheduled": 360,
+          "successful": 360,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "delete": {
+          "scheduled": 360,
+          "successful": 360,
+          "dropped": 0,
+          "fallback": 0
+        }
+      },
+      "restart": {
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 2021.75,
+        "searchesWhileStopped": 120,
+        "replayStartId": "0",
+        "replayScanMs": 4859.55
+      },
+      "scan": {
+        "batches": 41,
+        "rows": 10348,
+        "conflicts": 2607,
+        "delayedOlderWritesRejected": 5,
+        "lastId": "20187",
+        "retries": 0,
+        "completedMs": 8916.32
+      },
+      "untilAliasConfirmationMs": 63373.68,
+      "quality": {
+        "fixedCases": 31,
+        "exactPagesRestored": 31
+      },
+      "inventory": {
+        "indexUuid": "SzfZu-K0QiOKlcz3Z3IZVA",
+        "total": 10532,
+        "visible": 10167,
+        "tombstones": 365,
+        "mismatches": 0,
+        "pending": 0
+      },
+      "visibility": {
+        "fallbackCases": 19,
+        "restoredCases": 18,
+        "privacyOrStaleViolations": 0
+      },
+      "equivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 10532,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 10532,
+          "safeRows": 10531,
+          "bypassRows": 1,
+          "indexedGrams": 217860,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "sqlDigests": {
+        "gram-prefilter-like": {
+          "statements": 2872,
+          "cumulativeSeconds": 21.44,
+          "examinedRows": 231972
+        },
+        "nori-hydration": {
+          "statements": 3260,
+          "cumulativeSeconds": 6.19,
+          "examinedRows": 506986
+        },
+        "other": {
+          "statements": 35528,
+          "cumulativeSeconds": 79.16,
+          "examinedRows": 45912079
+        },
+        "pending-worker": {
+          "statements": 877,
+          "cumulativeSeconds": 0.77,
+          "examinedRows": 22520
+        },
+        "projected-like": {
+          "statements": 754,
+          "cumulativeSeconds": 8.49,
+          "examinedRows": 7656
+        },
+        "rebuild-scan": {
+          "statements": 52,
+          "cumulativeSeconds": 0.14,
+          "examinedRows": 25816
+        }
+      },
+      "phases": {
+        "before-loss": {
+          "search": 3600,
+          "create": 180,
+          "edit": 180,
+          "delete": 180
+        },
+        "partial-scan": {
+          "search": 98,
+          "fallback": 98,
+          "create": 5,
+          "edit": 5,
+          "delete": 5
+        },
+        "scanner-stopped": {
+          "search": 121,
+          "fallback": 121,
+          "create": 6,
+          "edit": 6,
+          "delete": 6
+        },
+        "scanner-restarted": {
+          "search": 291,
+          "fallback": 291,
+          "edit": 14,
+          "create": 15,
+          "delete": 14
+        },
+        "scan-complete": {
+          "search": 3090,
+          "fallback": 3090,
+          "edit": 155,
+          "delete": 155,
+          "create": 154
+        }
+      }
+    }
+  },
+  "cpuThreeFixedPostcheck": {
+    "internalNetwork": true,
+    "services": [
+      {
+        "name": "/zip-nori-cpu-three-1214-nori-api-1",
+        "image": "sha256:bd69a0989bdab800a94e082bbed24e4eec359a36e50c9eb9d72186da7f6f6df4",
+        "cpuset": "0,1,2",
+        "memoryLimitBytes": 0,
+        "memorySwapLimitBytes": 0,
+        "noPublishedPorts": true,
+        "health": "healthy",
+        "oomKilled": false,
+        "restarts": 0
+      },
+      {
+        "name": "/zip-nori-cpu-three-1214-nori-db-1",
+        "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+        "cpuset": "0,1,2",
+        "memoryLimitBytes": 0,
+        "memorySwapLimitBytes": 0,
+        "noPublishedPorts": true,
+        "health": "healthy",
+        "oomKilled": false,
+        "restarts": 0
+      },
+      {
+        "name": "/zip-nori-cpu-three-1214-nori-es-1",
+        "image": "sha256:1a2dff354c8203abaa1d4bed44de2bb5ed4ae3e685066660f9542119e2010de4",
+        "cpuset": "0,1,2",
+        "memoryLimitBytes": 0,
+        "memorySwapLimitBytes": 0,
+        "noPublishedPorts": true,
+        "health": "healthy",
+        "oomKilled": false,
+        "restarts": 0
+      }
+    ],
+    "mysqlPosts": 10532,
+    "pending": 0,
+    "gramRows": 217860,
+    "mysqlSchemaMiB": 43.05,
+    "mysqlVolumeMiB": 271,
+    "elasticsearchCount": 10532,
+    "failedShards": 0,
+    "elasticsearchVolumeMiB": 2
+  },
+  "cpuThreeFixedResources": {
+    "sampling": "Docker stats point samples; CPU 100%=one logical CPU; runner includes client and server-affined workers; memory Docker working set, not total host RSS.",
+    "sampleGroups": 36,
+    "completeGroups": 35,
+    "maxWallClockSamplingGapSeconds": 6.61,
+    "perService": {
+      "runner": {
+        "samples": 35,
+        "maxCpuPercent": 107.86,
+        "maxMemoryMiB": 191.6
+      },
+      "api": {
+        "samples": 35,
+        "maxCpuPercent": 125.83,
+        "maxMemoryMiB": 444.6
+      },
+      "db": {
+        "samples": 35,
+        "maxCpuPercent": 86.33,
+        "maxMemoryMiB": 558.8
+      },
+      "es": {
+        "samples": 35,
+        "maxCpuPercent": 117.77,
+        "maxMemoryMiB": 1061.89
+      }
+    },
+    "maxCombinedWorkingSetMiB": 2237.04,
+    "maxCombinedCpuPercent": 299.89,
+    "maxApiDbEsWorkingSetMiB": 2061.39,
+    "maxApiDbEsCpuPercent": 260.57
+  },
+  "additionalFixedPostchecks": {},
+  "operational": {
+    "three": {
+      "file": "nori-local-operational-three-results-v1.json",
+      "sha256": "fca89beacb7e94c26b3a12bf65f58ca826b87d4ba9f9aafba0521e08b3f85a70",
+      "fixturePosts": 20160,
+      "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+      "runnerSha256": "7ccda452db68df2491dfc0435a81aad618b82f5549b5fd40cea5c662ea685ec3",
+      "adapterSha256": "84b6765904ad02ee196ff997bf14f2deca06d6870af792b54c1d88aad8d29bec",
+      "cpuAffinity": {
+        "clientCpu": "3",
+        "serverCpus": [
+          "0",
+          "1",
+          "2"
+        ],
+        "runnerAvailableParallelism": 1
+      },
+      "passed": false,
+      "loadPassed": false,
+      "integrityPassed": true,
+      "violations": 0,
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "seconds": 90,
+          "rates": {
+            "search": 15,
+            "list": 15,
+            "detail": 8,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 10,
+          "operations": {
+            "search": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 112.23,
+              "p99Ms": 208.26,
+              "dispatchP95Ms": 1.36
+            },
+            "list": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 159.67,
+              "p99Ms": 247.79,
+              "dispatchP95Ms": 1.37
+            },
+            "detail": {
+              "scheduled": 720,
+              "successful": 720,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 53.86,
+              "p99Ms": 119.32,
+              "dispatchP95Ms": 1.5
+            },
+            "create": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 144.78,
+              "p99Ms": 262.6,
+              "dispatchP95Ms": 1.43
+            },
+            "edit": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 135.81,
+              "p99Ms": 163.09,
+              "dispatchP95Ms": 1.39
+            },
+            "delete": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 71.81,
+              "p99Ms": 159.63,
+              "dispatchP95Ms": 1.36
+            }
+          }
+        },
+        {
+          "name": "busy-mixed",
+          "seconds": 120,
+          "rates": {
+            "search": 30,
+            "list": 30,
+            "detail": 15,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 24,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 70.57,
+              "p99Ms": 145.24,
+              "dispatchP95Ms": 1.27
+            },
+            "list": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 161.88,
+              "p99Ms": 294.81,
+              "dispatchP95Ms": 1.23
+            },
+            "detail": {
+              "scheduled": 1800,
+              "successful": 1800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 36.62,
+              "p99Ms": 95.39,
+              "dispatchP95Ms": 1.24
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 93.44,
+              "p99Ms": 206.14,
+              "dispatchP95Ms": 1.88
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 89.77,
+              "p99Ms": 223,
+              "dispatchP95Ms": 1.33
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 94.7,
+              "p99Ms": 227,
+              "dispatchP95Ms": 1.58
+            }
+          }
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "seconds": 180,
+          "rates": {
+            "search": 60,
+            "list": 60,
+            "detail": 30,
+            "create": 3,
+            "edit": 3,
+            "delete": 3
+          },
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 10800,
+              "successful": 9200,
+              "dropped": 1600,
+              "errors": {},
+              "fallback": {
+                "http-404": 9200
+              },
+              "p95Ms": 3656.14,
+              "p99Ms": 4621.05,
+              "dispatchP95Ms": 2.03
+            },
+            "list": {
+              "scheduled": 10800,
+              "successful": 8433,
+              "dropped": 2367,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 3611.01,
+              "p99Ms": 4513.75,
+              "dispatchP95Ms": 2.65
+            },
+            "detail": {
+              "scheduled": 5400,
+              "successful": 4666,
+              "dropped": 734,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 3453.21,
+              "p99Ms": 4448.48,
+              "dispatchP95Ms": 2.03
+            },
+            "create": {
+              "scheduled": 540,
+              "successful": 399,
+              "dropped": 141,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 2638.74,
+              "p99Ms": 3572.08,
+              "dispatchP95Ms": 1.64
+            },
+            "edit": {
+              "scheduled": 540,
+              "successful": 382,
+              "dropped": 158,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 2586.95,
+              "p99Ms": 3127,
+              "dispatchP95Ms": 4.22
+            },
+            "delete": {
+              "scheduled": 540,
+              "successful": 386,
+              "dropped": 154,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 2452.3,
+              "p99Ms": 3649.38,
+              "dispatchP95Ms": 3.52
+            }
+          }
+        }
+      ],
+      "totals": {
+        "search": {
+          "scheduled": 15750,
+          "successful": 14150,
+          "dropped": 1600,
+          "fallback": 9200
+        },
+        "list": {
+          "scheduled": 15750,
+          "successful": 13383,
+          "dropped": 2367,
+          "fallback": 0
+        },
+        "detail": {
+          "scheduled": 7920,
+          "successful": 7186,
+          "dropped": 734,
+          "fallback": 0
+        },
+        "create": {
+          "scheduled": 750,
+          "successful": 609,
+          "dropped": 141,
+          "fallback": 0
+        },
+        "edit": {
+          "scheduled": 750,
+          "successful": 592,
+          "dropped": 158,
+          "fallback": 0
+        },
+        "delete": {
+          "scheduled": 750,
+          "successful": 596,
+          "dropped": 154,
+          "fallback": 0
+        }
+      },
+      "restart": {
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 7614.45,
+        "searchesWhileStopped": 260,
+        "replayStartId": "0",
+        "replayScanMs": 56387.77
+      },
+      "scan": {
+        "batches": 80,
+        "rows": 20378,
+        "conflicts": 2625,
+        "delayedOlderWritesRejected": 5,
+        "lastId": "40217",
+        "retries": 0,
+        "completedMs": 68175.13
+      },
+      "untilAliasConfirmationMs": 187658.89,
+      "quality": {
+        "fixedCases": 31,
+        "exactPagesRestored": 31
+      },
+      "inventory": {
+        "indexUuid": "I40RzdpJRUymY_ueBaHBHg",
+        "total": 20781,
+        "visible": 20180,
+        "tombstones": 601,
+        "mismatches": 0,
+        "pending": 0
+      },
+      "visibility": {
+        "fallbackCases": 19,
+        "restoredCases": 18,
+        "privacyOrStaleViolations": 0
+      },
+      "equivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 20781,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 20781,
+          "safeRows": 20780,
+          "bypassRows": 1,
+          "indexedGrams": 444249,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "sqlDigests": {
+        "gram-prefilter-like": {
+          "statements": 8054,
+          "cumulativeSeconds": 255.35,
+          "examinedRows": 622014
+        },
+        "nori-hydration": {
+          "statements": 4103,
+          "cumulativeSeconds": 12.2,
+          "examinedRows": 726405
+        },
+        "other": {
+          "statements": 143887,
+          "cumulativeSeconds": 1564.35,
+          "examinedRows": 176287534
+        },
+        "pending-worker": {
+          "statements": 1704,
+          "cumulativeSeconds": 3.4,
+          "examinedRows": 43954
+        },
+        "projected-like": {
+          "statements": 1172,
+          "cumulativeSeconds": 122.19,
+          "examinedRows": 11754
+        },
+        "rebuild-scan": {
+          "statements": 91,
+          "cumulativeSeconds": 1.34,
+          "examinedRows": 45876
+        }
+      },
+      "extraChecks": {
+        "listItems": 267660,
+        "searchItems": 155329,
+        "positiveDetails": 6470,
+        "negativeDetails": 716,
+        "editedDetails": 725,
+        "editedListOrSearchItems": 0,
+        "selectedRegionSearches": 985,
+        "searchMix": {
+          "fixed": 4289,
+          "common": 7026,
+          "extra": 1448,
+          "rareOrEmpty": 1387
+        },
+        "listSorts": {
+          "latest": 8009,
+          "views": 2690,
+          "popular": 2684
+        }
+      },
+      "phases": {
+        "before-loss": {
+          "list": 4950,
+          "search": 4950,
+          "detail": 2520,
+          "create": 210,
+          "edit": 210,
+          "delete": 210
+        },
+        "partial-scan": {
+          "list": 193,
+          "search": 201,
+          "fallback": 201,
+          "detail": 103,
+          "create": 10,
+          "edit": 11,
+          "delete": 8
+        },
+        "scanner-stopped": {
+          "search": 360,
+          "fallback": 360,
+          "detail": 179,
+          "list": 320,
+          "edit": 12,
+          "create": 13,
+          "delete": 15
+        },
+        "scanner-restarted": {
+          "detail": 1378,
+          "search": 2688,
+          "fallback": 2688,
+          "list": 2398,
+          "create": 113,
+          "edit": 108,
+          "delete": 102
+        },
+        "scan-complete": {
+          "detail": 3006,
+          "list": 5522,
+          "edit": 251,
+          "search": 5951,
+          "fallback": 5951,
+          "create": 263,
+          "delete": 261
+        }
+      },
+      "workloadSha256": "dbe066d5c53bcfe347ccf925e973c8033404a910c3e3e6074add7c298086fa26",
+      "workloadRunnerSha256": "6870c203f137c1251a00310414c8eae6e474909c46a5ddcdfec683c1fe81014f",
+      "resources": {
+        "sampling": "Docker stats point samples; CPU 100%=one logical CPU; runner includes client and server-affined workers; memory Docker working set, not total host RSS.",
+        "sampleGroups": 76,
+        "completeGroups": 72,
+        "maxWallClockSamplingGapSeconds": 7.76,
+        "perService": {
+          "db": {
+            "samples": 75,
+            "maxCpuPercent": 218.38,
+            "maxMemoryMiB": 553.7
+          },
+          "es": {
+            "samples": 75,
+            "maxCpuPercent": 221.22,
+            "maxMemoryMiB": 964.4
+          },
+          "api": {
+            "samples": 74,
+            "maxCpuPercent": 195.17,
+            "maxMemoryMiB": 441.4
+          },
+          "runner": {
+            "samples": 72,
+            "maxCpuPercent": 95.98,
+            "maxMemoryMiB": 159.9
+          }
+        },
+        "maxCombinedWorkingSetMiB": 2098,
+        "maxCombinedCpuPercent": 353.76,
+        "maxApiDbEsWorkingSetMiB": 1956.3,
+        "maxApiDbEsCpuPercent": 296.39
+      },
+      "postcheck": {
+        "internalNetwork": true,
+        "services": [
+          {
+            "name": "/zip-nori-operational-three-1214-nori-api-1",
+            "image": "sha256:bd69a0989bdab800a94e082bbed24e4eec359a36e50c9eb9d72186da7f6f6df4",
+            "cpuset": "0,1,2",
+            "memoryLimitBytes": 1342177280,
+            "memorySwapLimitBytes": 1342177280,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-three-1214-nori-db-1",
+            "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+            "cpuset": "0,1,2",
+            "memoryLimitBytes": 1610612736,
+            "memorySwapLimitBytes": 1610612736,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-three-1214-nori-es-1",
+            "image": "sha256:1a2dff354c8203abaa1d4bed44de2bb5ed4ae3e685066660f9542119e2010de4",
+            "cpuset": "0,1,2",
+            "memoryLimitBytes": 2147483648,
+            "memorySwapLimitBytes": 2147483648,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          }
+        ],
+        "mysqlPosts": 20781,
+        "pending": 0,
+        "gramRows": 444249,
+        "mysqlSchemaMiB": 77.31,
+        "mysqlVolumeMiB": 312,
+        "elasticsearchCount": 20781,
+        "failedShards": 0,
+        "elasticsearchVolumeMiB": 4
+      },
+      "runnerInspection": {
+        "name": "/zip-nori-operational-three-1214-trial-run-8228dd690f3e",
+        "cpuset": "0,1,2,3",
+        "memoryLimitBytes": 805306368,
+        "memorySwapLimitBytes": 805306368,
+        "noPublishedPorts": true
+      }
+    },
+    "three-repeat": {
+      "file": "nori-local-operational-three-repeat-results-v1.json",
+      "sha256": "0e6b95dd5fb5a61e40255a966b69628334a48c4f2f575f072b23af0c3799368e",
+      "fixturePosts": 20160,
+      "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+      "runnerSha256": "7ccda452db68df2491dfc0435a81aad618b82f5549b5fd40cea5c662ea685ec3",
+      "adapterSha256": "84b6765904ad02ee196ff997bf14f2deca06d6870af792b54c1d88aad8d29bec",
+      "cpuAffinity": {
+        "clientCpu": "3",
+        "serverCpus": [
+          "0",
+          "1",
+          "2"
+        ],
+        "runnerAvailableParallelism": 1
+      },
+      "passed": false,
+      "loadPassed": false,
+      "integrityPassed": true,
+      "violations": 0,
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "seconds": 90,
+          "rates": {
+            "search": 15,
+            "list": 15,
+            "detail": 8,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 6,
+          "operations": {
+            "search": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 53.84,
+              "p99Ms": 111.75,
+              "dispatchP95Ms": 1.26
+            },
+            "list": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 83.5,
+              "p99Ms": 128.67,
+              "dispatchP95Ms": 1.29
+            },
+            "detail": {
+              "scheduled": 720,
+              "successful": 720,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 25.3,
+              "p99Ms": 53.58,
+              "dispatchP95Ms": 1.35
+            },
+            "create": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 46.54,
+              "p99Ms": 91.35,
+              "dispatchP95Ms": 1.11
+            },
+            "edit": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 58.48,
+              "p99Ms": 100.42,
+              "dispatchP95Ms": 1.3
+            },
+            "delete": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 60.07,
+              "p99Ms": 73.3,
+              "dispatchP95Ms": 1.25
+            }
+          }
+        },
+        {
+          "name": "busy-mixed",
+          "seconds": 120,
+          "rates": {
+            "search": 30,
+            "list": 30,
+            "detail": 15,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 6,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 23.67,
+              "p99Ms": 32.11,
+              "dispatchP95Ms": 1.15
+            },
+            "list": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 73.71,
+              "p99Ms": 89.28,
+              "dispatchP95Ms": 1.15
+            },
+            "detail": {
+              "scheduled": 1800,
+              "successful": 1800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 9.45,
+              "p99Ms": 13.76,
+              "dispatchP95Ms": 1.15
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 38.65,
+              "p99Ms": 43.89,
+              "dispatchP95Ms": 1.45
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 27.95,
+              "p99Ms": 36.13,
+              "dispatchP95Ms": 1.38
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 50.6,
+              "p99Ms": 67.85,
+              "dispatchP95Ms": 1.14
+            }
+          }
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "seconds": 180,
+          "rates": {
+            "search": 60,
+            "list": 60,
+            "detail": 30,
+            "create": 3,
+            "edit": 3,
+            "delete": 3
+          },
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 10800,
+              "successful": 10746,
+              "dropped": 54,
+              "errors": {},
+              "fallback": {
+                "http-404": 10746
+              },
+              "p95Ms": 957.93,
+              "p99Ms": 2478.56,
+              "dispatchP95Ms": 1.34
+            },
+            "list": {
+              "scheduled": 10800,
+              "successful": 10731,
+              "dropped": 69,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 948.91,
+              "p99Ms": 2412.27,
+              "dispatchP95Ms": 1.27
+            },
+            "detail": {
+              "scheduled": 5400,
+              "successful": 5370,
+              "dropped": 30,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 818.43,
+              "p99Ms": 2119.4,
+              "dispatchP95Ms": 1.3
+            },
+            "create": {
+              "scheduled": 540,
+              "successful": 538,
+              "dropped": 2,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 617.56,
+              "p99Ms": 1605.91,
+              "dispatchP95Ms": 1.29
+            },
+            "edit": {
+              "scheduled": 540,
+              "successful": 536,
+              "dropped": 4,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 604.13,
+              "p99Ms": 1978.8,
+              "dispatchP95Ms": 1.56
+            },
+            "delete": {
+              "scheduled": 540,
+              "successful": 538,
+              "dropped": 2,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 723.91,
+              "p99Ms": 1629.11,
+              "dispatchP95Ms": 1.62
+            }
+          }
+        }
+      ],
+      "totals": {
+        "search": {
+          "scheduled": 15750,
+          "successful": 15696,
+          "dropped": 54,
+          "fallback": 10746
+        },
+        "list": {
+          "scheduled": 15750,
+          "successful": 15681,
+          "dropped": 69,
+          "fallback": 0
+        },
+        "detail": {
+          "scheduled": 7920,
+          "successful": 7890,
+          "dropped": 30,
+          "fallback": 0
+        },
+        "create": {
+          "scheduled": 750,
+          "successful": 748,
+          "dropped": 2,
+          "fallback": 0
+        },
+        "edit": {
+          "scheduled": 750,
+          "successful": 746,
+          "dropped": 4,
+          "fallback": 0
+        },
+        "delete": {
+          "scheduled": 750,
+          "successful": 748,
+          "dropped": 2,
+          "fallback": 0
+        }
+      },
+      "restart": {
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 2025.63,
+        "searchesWhileStopped": 121,
+        "replayStartId": "0",
+        "replayScanMs": 20813.05
+      },
+      "scan": {
+        "batches": 80,
+        "rows": 20378,
+        "conflicts": 2607,
+        "delayedOlderWritesRejected": 5,
+        "lastId": "40217",
+        "retries": 0,
+        "completedMs": 25124.46
+      },
+      "untilAliasConfirmationMs": 184202.57,
+      "quality": {
+        "fixedCases": 31,
+        "exactPagesRestored": 31
+      },
+      "inventory": {
+        "indexUuid": "VGcTBtz1SNO5SLRqwVeIdg",
+        "total": 20920,
+        "visible": 20167,
+        "tombstones": 753,
+        "mismatches": 0,
+        "pending": 0
+      },
+      "visibility": {
+        "fallbackCases": 19,
+        "restoredCases": 18,
+        "privacyOrStaleViolations": 0
+      },
+      "equivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 20920,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 20920,
+          "safeRows": 20919,
+          "bypassRows": 1,
+          "indexedGrams": 440271,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "sqlDigests": {
+        "gram-prefilter-like": {
+          "statements": 9426,
+          "cumulativeSeconds": 95.16,
+          "examinedRows": 731382
+        },
+        "nori-hydration": {
+          "statements": 4103,
+          "cumulativeSeconds": 6.31,
+          "examinedRows": 726413
+        },
+        "other": {
+          "statements": 165912,
+          "cumulativeSeconds": 642.81,
+          "examinedRows": 192025506
+        },
+        "pending-worker": {
+          "statements": 2217,
+          "cumulativeSeconds": 1.82,
+          "examinedRows": 44842
+        },
+        "projected-like": {
+          "statements": 1346,
+          "cumulativeSeconds": 45.37,
+          "examinedRows": 13650
+        },
+        "rebuild-scan": {
+          "statements": 91,
+          "cumulativeSeconds": 0.8,
+          "examinedRows": 45876
+        }
+      },
+      "extraChecks": {
+        "listItems": 313620,
+        "searchItems": 173014,
+        "positiveDetails": 7102,
+        "negativeDetails": 788,
+        "editedDetails": 787,
+        "editedListOrSearchItems": 0,
+        "selectedRegionSearches": 1097,
+        "searchMix": {
+          "fixed": 4708,
+          "common": 7849,
+          "extra": 1571,
+          "rareOrEmpty": 1568
+        },
+        "listSorts": {
+          "latest": 9413,
+          "views": 3132,
+          "popular": 3136
+        },
+        "targetedRebuildVisibilityProbes": {
+          "fallback": 19,
+          "restored": 18,
+          "violations": 0
+        }
+      },
+      "phases": {
+        "before-loss": {
+          "search": 4950,
+          "list": 4950,
+          "detail": 2520,
+          "create": 210,
+          "edit": 210,
+          "delete": 210
+        },
+        "partial-scan": {
+          "list": 113,
+          "search": 113,
+          "fallback": 113,
+          "detail": 57,
+          "create": 6,
+          "edit": 5,
+          "delete": 5
+        },
+        "scanner-stopped": {
+          "detail": 61,
+          "list": 122,
+          "search": 122,
+          "fallback": 122,
+          "edit": 7,
+          "delete": 6,
+          "create": 6
+        },
+        "scanner-restarted": {
+          "list": 1180,
+          "search": 1195,
+          "fallback": 1195,
+          "detail": 594,
+          "delete": 61,
+          "create": 60,
+          "edit": 58
+        },
+        "scan-complete": {
+          "search": 9316,
+          "fallback": 9316,
+          "detail": 4658,
+          "list": 9316,
+          "create": 466,
+          "edit": 466,
+          "delete": 466
+        }
+      },
+      "workloadSha256": "dbe066d5c53bcfe347ccf925e973c8033404a910c3e3e6074add7c298086fa26",
+      "workloadRunnerSha256": "3e077c724b23a958a72784987b33fbf68aaba72d20aaa6cd2246aa0011db90d1",
+      "resources": {
+        "sampling": "Docker stats point samples; CPU 100%=one logical CPU; runner includes client and server-affined workers; memory Docker working set, not total host RSS.",
+        "sampleGroups": 76,
+        "completeGroups": 70,
+        "maxWallClockSamplingGapSeconds": 7.69,
+        "perService": {
+          "db": {
+            "samples": 76,
+            "maxCpuPercent": 204.87,
+            "maxMemoryMiB": 549.1
+          },
+          "es": {
+            "samples": 76,
+            "maxCpuPercent": 200.53,
+            "maxMemoryMiB": 963.9
+          },
+          "api": {
+            "samples": 72,
+            "maxCpuPercent": 210.64,
+            "maxMemoryMiB": 427.4
+          },
+          "runner": {
+            "samples": 70,
+            "maxCpuPercent": 86.58,
+            "maxMemoryMiB": 146.6
+          }
+        },
+        "maxCombinedWorkingSetMiB": 2074.6,
+        "maxCombinedCpuPercent": 321.79,
+        "maxApiDbEsWorkingSetMiB": 1929.4,
+        "maxApiDbEsCpuPercent": 265.68
+      },
+      "postcheck": {
+        "internalNetwork": true,
+        "services": [
+          {
+            "name": "/zip-nori-operational-three-repeat-1214-nori-api-1",
+            "image": "sha256:bd69a0989bdab800a94e082bbed24e4eec359a36e50c9eb9d72186da7f6f6df4",
+            "cpuset": "0,1,2",
+            "memoryLimitBytes": 1342177280,
+            "memorySwapLimitBytes": 1342177280,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-three-repeat-1214-nori-db-1",
+            "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+            "cpuset": "0,1,2",
+            "memoryLimitBytes": 1610612736,
+            "memorySwapLimitBytes": 1610612736,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-three-repeat-1214-nori-es-1",
+            "image": "sha256:1a2dff354c8203abaa1d4bed44de2bb5ed4ae3e685066660f9542119e2010de4",
+            "cpuset": "0,1,2",
+            "memoryLimitBytes": 2147483648,
+            "memorySwapLimitBytes": 2147483648,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          }
+        ],
+        "mysqlPosts": 20920,
+        "pending": 0,
+        "gramRows": 440271,
+        "mysqlSchemaMiB": 77.27,
+        "mysqlVolumeMiB": 312,
+        "elasticsearchCount": 20920,
+        "failedShards": 0,
+        "elasticsearchVolumeMiB": 3
+      },
+      "runnerInspection": {
+        "name": "/zip-nori-operational-three-repeat-1214-trial-run-d20b1ebc5486",
+        "cpuset": "0,1,2,3",
+        "memoryLimitBytes": 805306368,
+        "memorySwapLimitBytes": 805306368,
+        "noPublishedPorts": true
+      }
+    },
+    "four": {
+      "file": "nori-local-operational-four-results-v1.json",
+      "sha256": "e9a59b6492ad25d0059f5646697a36895b36a49782a17b09ef1074210924b9c2",
+      "fixturePosts": 20160,
+      "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+      "runnerSha256": "7ccda452db68df2491dfc0435a81aad618b82f5549b5fd40cea5c662ea685ec3",
+      "adapterSha256": "84b6765904ad02ee196ff997bf14f2deca06d6870af792b54c1d88aad8d29bec",
+      "cpuAffinity": {
+        "clientCpu": "4",
+        "serverCpus": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "runnerAvailableParallelism": 1
+      },
+      "passed": false,
+      "loadPassed": false,
+      "integrityPassed": true,
+      "violations": 0,
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "seconds": 90,
+          "rates": {
+            "search": 15,
+            "list": 15,
+            "detail": 8,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 12,
+          "operations": {
+            "search": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "timeout": 1
+              },
+              "p95Ms": 68.23,
+              "p99Ms": 179.72,
+              "dispatchP95Ms": 1.35
+            },
+            "list": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 127.82,
+              "p99Ms": 183.7,
+              "dispatchP95Ms": 1.39
+            },
+            "detail": {
+              "scheduled": 720,
+              "successful": 720,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 35.37,
+              "p99Ms": 72.2,
+              "dispatchP95Ms": 1.39
+            },
+            "create": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 108.89,
+              "p99Ms": 234.95,
+              "dispatchP95Ms": 1.41
+            },
+            "edit": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 93.04,
+              "p99Ms": 187.3,
+              "dispatchP95Ms": 1.25
+            },
+            "delete": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 71.85,
+              "p99Ms": 311.83,
+              "dispatchP95Ms": 1.23
+            }
+          }
+        },
+        {
+          "name": "busy-mixed",
+          "seconds": 120,
+          "rates": {
+            "search": 30,
+            "list": 30,
+            "detail": 15,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 9,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 29.28,
+              "p99Ms": 44.3,
+              "dispatchP95Ms": 1.21
+            },
+            "list": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 113.02,
+              "p99Ms": 141.16,
+              "dispatchP95Ms": 1.18
+            },
+            "detail": {
+              "scheduled": 1800,
+              "successful": 1800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 12.85,
+              "p99Ms": 23.54,
+              "dispatchP95Ms": 1.21
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 50.66,
+              "p99Ms": 60.98,
+              "dispatchP95Ms": 1.47
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 40.42,
+              "p99Ms": 51.8,
+              "dispatchP95Ms": 1.3
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 33.28,
+              "p99Ms": 39.82,
+              "dispatchP95Ms": 1.33
+            }
+          }
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "seconds": 180,
+          "rates": {
+            "search": 60,
+            "list": 60,
+            "detail": 30,
+            "create": 3,
+            "edit": 3,
+            "delete": 3
+          },
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 10800,
+              "successful": 10715,
+              "dropped": 84,
+              "errors": {
+                "TypeError": 1
+              },
+              "fallback": {
+                "http-404": 10713,
+                "timeout": 2
+              },
+              "p95Ms": 1953.53,
+              "p99Ms": 2833.31,
+              "dispatchP95Ms": 2.14
+            },
+            "list": {
+              "scheduled": 10800,
+              "successful": 10675,
+              "dropped": 123,
+              "errors": {
+                "TypeError": 2
+              },
+              "fallback": {},
+              "p95Ms": 2000.82,
+              "p99Ms": 2833.49,
+              "dispatchP95Ms": 2.74
+            },
+            "detail": {
+              "scheduled": 5400,
+              "successful": 5369,
+              "dropped": 31,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 1883.95,
+              "p99Ms": 2614.36,
+              "dispatchP95Ms": 2.18
+            },
+            "create": {
+              "scheduled": 540,
+              "successful": 535,
+              "dropped": 5,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 1539.34,
+              "p99Ms": 2199.98,
+              "dispatchP95Ms": 3.13
+            },
+            "edit": {
+              "scheduled": 540,
+              "successful": 528,
+              "dropped": 12,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 1396.37,
+              "p99Ms": 2179.29,
+              "dispatchP95Ms": 3.41
+            },
+            "delete": {
+              "scheduled": 540,
+              "successful": 528,
+              "dropped": 12,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 1460.48,
+              "p99Ms": 2139.26,
+              "dispatchP95Ms": 3.94
+            }
+          }
+        }
+      ],
+      "totals": {
+        "search": {
+          "scheduled": 15750,
+          "successful": 15665,
+          "dropped": 84,
+          "fallback": 10716
+        },
+        "list": {
+          "scheduled": 15750,
+          "successful": 15625,
+          "dropped": 123,
+          "fallback": 0
+        },
+        "detail": {
+          "scheduled": 7920,
+          "successful": 7889,
+          "dropped": 31,
+          "fallback": 0
+        },
+        "create": {
+          "scheduled": 750,
+          "successful": 745,
+          "dropped": 5,
+          "fallback": 0
+        },
+        "edit": {
+          "scheduled": 750,
+          "successful": 738,
+          "dropped": 12,
+          "fallback": 0
+        },
+        "delete": {
+          "scheduled": 750,
+          "successful": 738,
+          "dropped": 12,
+          "fallback": 0
+        }
+      },
+      "restart": {
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 6452.27,
+        "searchesWhileStopped": 345,
+        "replayStartId": "0",
+        "replayScanMs": 31780.08
+      },
+      "scan": {
+        "batches": 80,
+        "rows": 20378,
+        "conflicts": 2648,
+        "delayedOlderWritesRejected": 5,
+        "lastId": "40217",
+        "retries": 0,
+        "completedMs": 41757.15
+      },
+      "untilAliasConfirmationMs": 185887.88,
+      "quality": {
+        "fixedCases": 31,
+        "exactPagesRestored": 31
+      },
+      "inventory": {
+        "indexUuid": "bzH35cA9TK2i0ak6bhCXjg",
+        "total": 20917,
+        "visible": 20174,
+        "tombstones": 743,
+        "mismatches": 0,
+        "pending": 0
+      },
+      "visibility": {
+        "fallbackCases": 19,
+        "restoredCases": 18,
+        "privacyOrStaleViolations": 0
+      },
+      "equivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 20917,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 20917,
+          "safeRows": 20916,
+          "bypassRows": 1,
+          "indexedGrams": 440565,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "sqlDigests": {
+        "gram-prefilter-like": {
+          "statements": 9390,
+          "cumulativeSeconds": 565.45,
+          "examinedRows": 727968
+        },
+        "nori-hydration": {
+          "statements": 4102,
+          "cumulativeSeconds": 8.31,
+          "examinedRows": 726237
+        },
+        "other": {
+          "statements": 164424,
+          "cumulativeSeconds": 2478.64,
+          "examinedRows": 191674595
+        },
+        "pending-worker": {
+          "statements": 1809,
+          "cumulativeSeconds": 2.26,
+          "examinedRows": 44800
+        },
+        "projected-like": {
+          "statements": 1352,
+          "cumulativeSeconds": 82.42,
+          "examinedRows": 13728
+        },
+        "rebuild-scan": {
+          "statements": 91,
+          "cumulativeSeconds": 0.84,
+          "examinedRows": 45876
+        }
+      },
+      "extraChecks": {
+        "listItems": 312500,
+        "searchItems": 172465,
+        "positiveDetails": 7101,
+        "negativeDetails": 788,
+        "editedDetails": 789,
+        "editedListOrSearchItems": 0,
+        "selectedRegionSearches": 1096,
+        "searchMix": {
+          "fixed": 4712,
+          "common": 7823,
+          "extra": 1567,
+          "rareOrEmpty": 1564
+        },
+        "listSorts": {
+          "latest": 9376,
+          "views": 3124,
+          "popular": 3125
+        },
+        "targetedRebuildVisibilityProbes": {
+          "fallback": 19,
+          "restored": 18,
+          "violations": 0
+        }
+      },
+      "phases": {
+        "before-loss": {
+          "list": 4950,
+          "search": 4950,
+          "detail": 2520,
+          "fallback": 1,
+          "create": 210,
+          "edit": 210,
+          "delete": 210
+        },
+        "partial-scan": {
+          "list": 184,
+          "search": 184,
+          "fallback": 184,
+          "detail": 92,
+          "create": 9,
+          "delete": 9,
+          "edit": 9
+        },
+        "scanner-stopped": {
+          "detail": 193,
+          "delete": 19,
+          "list": 387,
+          "edit": 19,
+          "search": 387,
+          "fallback": 387,
+          "create": 19
+        },
+        "scanner-restarted": {
+          "list": 1824,
+          "search": 1852,
+          "fallback": 1852,
+          "detail": 931,
+          "delete": 86,
+          "create": 95,
+          "edit": 88
+        },
+        "scan-complete": {
+          "list": 8280,
+          "detail": 4153,
+          "search": 8292,
+          "fallback": 8292,
+          "create": 412,
+          "edit": 412,
+          "delete": 414
+        }
+      },
+      "workloadSha256": "dbe066d5c53bcfe347ccf925e973c8033404a910c3e3e6074add7c298086fa26",
+      "workloadRunnerSha256": "3e077c724b23a958a72784987b33fbf68aaba72d20aaa6cd2246aa0011db90d1",
+      "resources": {
+        "sampling": "Docker stats point samples; CPU 100%=one logical CPU; runner includes client and server-affined workers; memory Docker working set, not total host RSS.",
+        "sampleGroups": 80,
+        "completeGroups": 73,
+        "maxWallClockSamplingGapSeconds": 214.83,
+        "perService": {
+          "db": {
+            "samples": 79,
+            "maxCpuPercent": 297.84,
+            "maxMemoryMiB": 547.7
+          },
+          "es": {
+            "samples": 79,
+            "maxCpuPercent": 278.47,
+            "maxMemoryMiB": 1131.52
+          },
+          "api": {
+            "samples": 75,
+            "maxCpuPercent": 204.56,
+            "maxMemoryMiB": 480
+          },
+          "runner": {
+            "samples": 73,
+            "maxCpuPercent": 105.05,
+            "maxMemoryMiB": 153.4
+          }
+        },
+        "maxCombinedWorkingSetMiB": 2287.55,
+        "maxCombinedCpuPercent": 477.77,
+        "maxApiDbEsWorkingSetMiB": 2157.2,
+        "maxApiDbEsCpuPercent": 375.62
+      },
+      "postcheck": {
+        "internalNetwork": true,
+        "services": [
+          {
+            "name": "/zip-nori-operational-four-1214-nori-api-1",
+            "image": "sha256:bd69a0989bdab800a94e082bbed24e4eec359a36e50c9eb9d72186da7f6f6df4",
+            "cpuset": "0,1,2,3",
+            "memoryLimitBytes": 1342177280,
+            "memorySwapLimitBytes": 1342177280,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-four-1214-nori-db-1",
+            "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+            "cpuset": "0,1,2,3",
+            "memoryLimitBytes": 1610612736,
+            "memorySwapLimitBytes": 1610612736,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-four-1214-nori-es-1",
+            "image": "sha256:1a2dff354c8203abaa1d4bed44de2bb5ed4ae3e685066660f9542119e2010de4",
+            "cpuset": "0,1,2,3",
+            "memoryLimitBytes": 2147483648,
+            "memorySwapLimitBytes": 2147483648,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          }
+        ],
+        "mysqlPosts": 20917,
+        "pending": 0,
+        "gramRows": 440565,
+        "mysqlSchemaMiB": 78.3,
+        "mysqlVolumeMiB": 312,
+        "elasticsearchCount": 20917,
+        "failedShards": 0,
+        "elasticsearchVolumeMiB": 4
+      },
+      "runnerInspection": {
+        "name": "/zip-nori-operational-four-1214-trial-run-cb2ce0c5ded2",
+        "cpuset": "0,1,2,3,4",
+        "memoryLimitBytes": 805306368,
+        "memorySwapLimitBytes": 805306368,
+        "noPublishedPorts": true
+      }
+    },
+    "four-repeat": {
+      "file": "nori-local-operational-four-repeat-results-v1.json",
+      "sha256": "e4ba09ab37d2c4cc7b6ef39406f5b5e959d9a644f1a24da3d4236bd17fc05ecb",
+      "fixturePosts": 20160,
+      "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+      "runnerSha256": "7ccda452db68df2491dfc0435a81aad618b82f5549b5fd40cea5c662ea685ec3",
+      "adapterSha256": "84b6765904ad02ee196ff997bf14f2deca06d6870af792b54c1d88aad8d29bec",
+      "cpuAffinity": {
+        "clientCpu": "4",
+        "serverCpus": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "runnerAvailableParallelism": 1
+      },
+      "passed": true,
+      "loadPassed": true,
+      "integrityPassed": true,
+      "violations": 0,
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "seconds": 90,
+          "rates": {
+            "search": 15,
+            "list": 15,
+            "detail": 8,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 8,
+          "operations": {
+            "search": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 56.28,
+              "p99Ms": 115.2,
+              "dispatchP95Ms": 1.29
+            },
+            "list": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 119.63,
+              "p99Ms": 153.68,
+              "dispatchP95Ms": 1.36
+            },
+            "detail": {
+              "scheduled": 720,
+              "successful": 720,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 23.64,
+              "p99Ms": 50.75,
+              "dispatchP95Ms": 1.37
+            },
+            "create": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 80.3,
+              "p99Ms": 208.16,
+              "dispatchP95Ms": 1.34
+            },
+            "edit": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 61.01,
+              "p99Ms": 130.97,
+              "dispatchP95Ms": 1.3
+            },
+            "delete": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 35.56,
+              "p99Ms": 62.38,
+              "dispatchP95Ms": 1.16
+            }
+          }
+        },
+        {
+          "name": "busy-mixed",
+          "seconds": 120,
+          "rates": {
+            "search": 30,
+            "list": 30,
+            "detail": 15,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 5,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 21.43,
+              "p99Ms": 28.36,
+              "dispatchP95Ms": 1.15
+            },
+            "list": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 70.84,
+              "p99Ms": 86.95,
+              "dispatchP95Ms": 1.15
+            },
+            "detail": {
+              "scheduled": 1800,
+              "successful": 1800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 9.51,
+              "p99Ms": 13.13,
+              "dispatchP95Ms": 1.16
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 31.27,
+              "p99Ms": 36.6,
+              "dispatchP95Ms": 1.5
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 26,
+              "p99Ms": 33.72,
+              "dispatchP95Ms": 1.27
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 20.18,
+              "p99Ms": 25.35,
+              "dispatchP95Ms": 1.09
+            }
+          }
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "seconds": 180,
+          "rates": {
+            "search": 60,
+            "list": 60,
+            "detail": 30,
+            "create": 3,
+            "edit": 3,
+            "delete": 3
+          },
+          "passed": true,
+          "maxInFlight": 57,
+          "operations": {
+            "search": {
+              "scheduled": 10800,
+              "successful": 10800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "http-404": 10800
+              },
+              "p95Ms": 25.19,
+              "p99Ms": 82.04,
+              "dispatchP95Ms": 1.34
+            },
+            "list": {
+              "scheduled": 10800,
+              "successful": 10800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 77.96,
+              "p99Ms": 128.99,
+              "dispatchP95Ms": 1.17
+            },
+            "detail": {
+              "scheduled": 5400,
+              "successful": 5400,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 11.57,
+              "p99Ms": 64.18,
+              "dispatchP95Ms": 1.23
+            },
+            "create": {
+              "scheduled": 540,
+              "successful": 540,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 31.72,
+              "p99Ms": 78.43,
+              "dispatchP95Ms": 1.38
+            },
+            "edit": {
+              "scheduled": 540,
+              "successful": 540,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 39.98,
+              "p99Ms": 82.79,
+              "dispatchP95Ms": 1.45
+            },
+            "delete": {
+              "scheduled": 540,
+              "successful": 540,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 31.9,
+              "p99Ms": 80.11,
+              "dispatchP95Ms": 1.65
+            }
+          }
+        }
+      ],
+      "totals": {
+        "search": {
+          "scheduled": 15750,
+          "successful": 15750,
+          "dropped": 0,
+          "fallback": 10800
+        },
+        "list": {
+          "scheduled": 15750,
+          "successful": 15750,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "detail": {
+          "scheduled": 7920,
+          "successful": 7920,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "create": {
+          "scheduled": 750,
+          "successful": 750,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "edit": {
+          "scheduled": 750,
+          "successful": 750,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "delete": {
+          "scheduled": 750,
+          "successful": 750,
+          "dropped": 0,
+          "fallback": 0
+        }
+      },
+      "restart": {
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 2013.16,
+        "searchesWhileStopped": 120,
+        "replayStartId": "0",
+        "replayScanMs": 6702.96
+      },
+      "scan": {
+        "batches": 80,
+        "rows": 20378,
+        "conflicts": 2597,
+        "delayedOlderWritesRejected": 5,
+        "lastId": "40217",
+        "retries": 0,
+        "completedMs": 10446.68
+      },
+      "untilAliasConfirmationMs": 184346.83,
+      "quality": {
+        "fixedCases": 31,
+        "exactPagesRestored": 31
+      },
+      "inventory": {
+        "indexUuid": "dyuZXY9rSDGQOLnHG95Z2w",
+        "total": 20922,
+        "visible": 20167,
+        "tombstones": 755,
+        "mismatches": 0,
+        "pending": 0
+      },
+      "visibility": {
+        "fallbackCases": 19,
+        "restoredCases": 18,
+        "privacyOrStaleViolations": 0
+      },
+      "equivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 20922,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 20922,
+          "safeRows": 20921,
+          "bypassRows": 1,
+          "indexedGrams": 440199,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "sqlDigests": {
+        "gram-prefilter-like": {
+          "statements": 9471,
+          "cumulativeSeconds": 47.79,
+          "examinedRows": 734832
+        },
+        "nori-hydration": {
+          "statements": 4103,
+          "cumulativeSeconds": 6.3,
+          "examinedRows": 726405
+        },
+        "other": {
+          "statements": 166589,
+          "cumulativeSeconds": 443.15,
+          "examinedRows": 192504758
+        },
+        "pending-worker": {
+          "statements": 2334,
+          "cumulativeSeconds": 1.62,
+          "examinedRows": 44858
+        },
+        "projected-like": {
+          "statements": 1355,
+          "cumulativeSeconds": 21.25,
+          "examinedRows": 13752
+        },
+        "rebuild-scan": {
+          "statements": 91,
+          "cumulativeSeconds": 0.21,
+          "examinedRows": 45876
+        }
+      },
+      "extraChecks": {
+        "listItems": 315000,
+        "searchItems": 173579,
+        "positiveDetails": 7129,
+        "negativeDetails": 791,
+        "editedDetails": 791,
+        "editedListOrSearchItems": 0,
+        "selectedRegionSearches": 1103,
+        "searchMix": {
+          "fixed": 4725,
+          "common": 7875,
+          "extra": 1575,
+          "rareOrEmpty": 1575
+        },
+        "listSorts": {
+          "latest": 9450,
+          "views": 3150,
+          "popular": 3150
+        },
+        "targetedRebuildVisibilityProbes": {
+          "fallback": 19,
+          "restored": 18,
+          "violations": 0
+        }
+      },
+      "phases": {
+        "before-loss": {
+          "list": 4950,
+          "search": 4950,
+          "detail": 2520,
+          "create": 210,
+          "edit": 210,
+          "delete": 210
+        },
+        "partial-scan": {
+          "list": 79,
+          "search": 79,
+          "fallback": 79,
+          "detail": 39,
+          "create": 4,
+          "delete": 4,
+          "edit": 4
+        },
+        "scanner-stopped": {
+          "detail": 61,
+          "search": 120,
+          "fallback": 120,
+          "list": 120,
+          "create": 6,
+          "edit": 6,
+          "delete": 6
+        },
+        "scanner-restarted": {
+          "search": 403,
+          "fallback": 403,
+          "list": 402,
+          "detail": 201,
+          "create": 20,
+          "edit": 20,
+          "delete": 20
+        },
+        "scan-complete": {
+          "list": 10199,
+          "search": 10198,
+          "fallback": 10198,
+          "detail": 5099,
+          "create": 510,
+          "edit": 510,
+          "delete": 510
+        }
+      },
+      "workloadSha256": "dbe066d5c53bcfe347ccf925e973c8033404a910c3e3e6074add7c298086fa26",
+      "workloadRunnerSha256": "3e077c724b23a958a72784987b33fbf68aaba72d20aaa6cd2246aa0011db90d1",
+      "resources": {
+        "sampling": "Docker stats point samples; CPU 100%=one logical CPU; runner includes client and server-affined workers; memory Docker working set, not total host RSS.",
+        "sampleGroups": 77,
+        "completeGroups": 73,
+        "maxWallClockSamplingGapSeconds": 7.66,
+        "perService": {
+          "db": {
+            "samples": 77,
+            "maxCpuPercent": 274.31,
+            "maxMemoryMiB": 548.6
+          },
+          "es": {
+            "samples": 77,
+            "maxCpuPercent": 190.43,
+            "maxMemoryMiB": 1084.42
+          },
+          "api": {
+            "samples": 76,
+            "maxCpuPercent": 253.74,
+            "maxMemoryMiB": 383.9
+          },
+          "runner": {
+            "samples": 73,
+            "maxCpuPercent": 88.84,
+            "maxMemoryMiB": 140.7
+          }
+        },
+        "maxCombinedWorkingSetMiB": 2138.07,
+        "maxCombinedCpuPercent": 410.35,
+        "maxApiDbEsWorkingSetMiB": 2015.52,
+        "maxApiDbEsCpuPercent": 346.23
+      },
+      "postcheck": {
+        "internalNetwork": true,
+        "services": [
+          {
+            "name": "/zip-nori-operational-four-repeat-1214-nori-api-1",
+            "image": "sha256:bd69a0989bdab800a94e082bbed24e4eec359a36e50c9eb9d72186da7f6f6df4",
+            "cpuset": "0,1,2,3",
+            "memoryLimitBytes": 1342177280,
+            "memorySwapLimitBytes": 1342177280,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-four-repeat-1214-nori-db-1",
+            "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+            "cpuset": "0,1,2,3",
+            "memoryLimitBytes": 1610612736,
+            "memorySwapLimitBytes": 1610612736,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-four-repeat-1214-nori-es-1",
+            "image": "sha256:1a2dff354c8203abaa1d4bed44de2bb5ed4ae3e685066660f9542119e2010de4",
+            "cpuset": "0,1,2,3",
+            "memoryLimitBytes": 2147483648,
+            "memorySwapLimitBytes": 2147483648,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          }
+        ],
+        "mysqlPosts": 20922,
+        "pending": 0,
+        "gramRows": 440199,
+        "mysqlSchemaMiB": 78.34,
+        "mysqlVolumeMiB": 312,
+        "elasticsearchCount": 20922,
+        "failedShards": 0,
+        "elasticsearchVolumeMiB": 3
+      },
+      "runnerInspection": {
+        "name": "/zip-nori-operational-four-repeat-1214-trial-run-a2dc8fa7aa8d",
+        "cpuset": "0,1,2,3,4",
+        "memoryLimitBytes": 805306368,
+        "memorySwapLimitBytes": 805306368,
+        "noPublishedPorts": true
+      }
+    },
+    "five": {
+      "file": "nori-local-operational-five-results-v1.json",
+      "sha256": "4bfc7d7b72270de7bdbc4c98f5ce1a7496f3b358f5859d2c7a5befd2345ee0b6",
+      "fixturePosts": 20160,
+      "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+      "runnerSha256": "7ccda452db68df2491dfc0435a81aad618b82f5549b5fd40cea5c662ea685ec3",
+      "adapterSha256": "84b6765904ad02ee196ff997bf14f2deca06d6870af792b54c1d88aad8d29bec",
+      "cpuAffinity": {
+        "clientCpu": "5",
+        "serverCpus": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "runnerAvailableParallelism": 1
+      },
+      "passed": true,
+      "loadPassed": true,
+      "integrityPassed": true,
+      "violations": 0,
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "seconds": 90,
+          "rates": {
+            "search": 15,
+            "list": 15,
+            "detail": 8,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 8,
+          "operations": {
+            "search": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 46.3,
+              "p99Ms": 88.36,
+              "dispatchP95Ms": 1.36
+            },
+            "list": {
+              "scheduled": 1350,
+              "successful": 1350,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 126.59,
+              "p99Ms": 147.82,
+              "dispatchP95Ms": 1.38
+            },
+            "detail": {
+              "scheduled": 720,
+              "successful": 720,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 20.78,
+              "p99Ms": 44.67,
+              "dispatchP95Ms": 1.41
+            },
+            "create": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 82.4,
+              "p99Ms": 158.07,
+              "dispatchP95Ms": 1.67
+            },
+            "edit": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 84.61,
+              "p99Ms": 156.34,
+              "dispatchP95Ms": 1.72
+            },
+            "delete": {
+              "scheduled": 90,
+              "successful": 90,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 40.95,
+              "p99Ms": 57.23,
+              "dispatchP95Ms": 1.37
+            }
+          }
+        },
+        {
+          "name": "busy-mixed",
+          "seconds": 120,
+          "rates": {
+            "search": 30,
+            "list": 30,
+            "detail": 15,
+            "create": 1,
+            "edit": 1,
+            "delete": 1
+          },
+          "passed": true,
+          "maxInFlight": 7,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 25.81,
+              "p99Ms": 36.47,
+              "dispatchP95Ms": 1.21
+            },
+            "list": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 115.3,
+              "p99Ms": 135.2,
+              "dispatchP95Ms": 1.18
+            },
+            "detail": {
+              "scheduled": 1800,
+              "successful": 1800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 11.24,
+              "p99Ms": 18.36,
+              "dispatchP95Ms": 1.18
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 68.38,
+              "p99Ms": 79.78,
+              "dispatchP95Ms": 1.57
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 40.93,
+              "p99Ms": 50.97,
+              "dispatchP95Ms": 1.33
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 32.72,
+              "p99Ms": 50.48,
+              "dispatchP95Ms": 1.74
+            }
+          }
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "seconds": 180,
+          "rates": {
+            "search": 60,
+            "list": 60,
+            "detail": 30,
+            "create": 3,
+            "edit": 3,
+            "delete": 3
+          },
+          "passed": true,
+          "maxInFlight": 158,
+          "operations": {
+            "search": {
+              "scheduled": 10800,
+              "successful": 10800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "http-404": 10800
+              },
+              "p95Ms": 294.14,
+              "p99Ms": 777.71,
+              "dispatchP95Ms": 1.73
+            },
+            "list": {
+              "scheduled": 10800,
+              "successful": 10800,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 374.79,
+              "p99Ms": 902.47,
+              "dispatchP95Ms": 1.83
+            },
+            "detail": {
+              "scheduled": 5400,
+              "successful": 5400,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 255.83,
+              "p99Ms": 780.71,
+              "dispatchP95Ms": 1.7
+            },
+            "create": {
+              "scheduled": 540,
+              "successful": 540,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 215.5,
+              "p99Ms": 676.54,
+              "dispatchP95Ms": 1.87
+            },
+            "edit": {
+              "scheduled": 540,
+              "successful": 540,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 241.64,
+              "p99Ms": 660.77,
+              "dispatchP95Ms": 2.07
+            },
+            "delete": {
+              "scheduled": 540,
+              "successful": 540,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {},
+              "p95Ms": 239.61,
+              "p99Ms": 634.72,
+              "dispatchP95Ms": 1.95
+            }
+          }
+        }
+      ],
+      "totals": {
+        "search": {
+          "scheduled": 15750,
+          "successful": 15750,
+          "dropped": 0,
+          "fallback": 10800
+        },
+        "list": {
+          "scheduled": 15750,
+          "successful": 15750,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "detail": {
+          "scheduled": 7920,
+          "successful": 7920,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "create": {
+          "scheduled": 750,
+          "successful": 750,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "edit": {
+          "scheduled": 750,
+          "successful": 750,
+          "dropped": 0,
+          "fallback": 0
+        },
+        "delete": {
+          "scheduled": 750,
+          "successful": 750,
+          "dropped": 0,
+          "fallback": 0
+        }
+      },
+      "restart": {
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 5842.53,
+        "searchesWhileStopped": 350,
+        "replayStartId": "0",
+        "replayScanMs": 17692.54
+      },
+      "scan": {
+        "batches": 80,
+        "rows": 20378,
+        "conflicts": 2650,
+        "delayedOlderWritesRejected": 5,
+        "lastId": "40217",
+        "retries": 0,
+        "completedMs": 27293.68
+      },
+      "untilAliasConfirmationMs": 186288.02,
+      "quality": {
+        "fixedCases": 31,
+        "exactPagesRestored": 31
+      },
+      "inventory": {
+        "indexUuid": "I4D6oGbmR1WCL-MzzO74Xg",
+        "total": 20922,
+        "visible": 20167,
+        "tombstones": 755,
+        "mismatches": 0,
+        "pending": 0
+      },
+      "visibility": {
+        "fallbackCases": 19,
+        "restoredCases": 18,
+        "privacyOrStaleViolations": 0
+      },
+      "equivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 20922,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 20922,
+          "safeRows": 20921,
+          "bypassRows": 1,
+          "indexedGrams": 440199,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "sqlDigests": {
+        "gram-prefilter-like": {
+          "statements": 9471,
+          "cumulativeSeconds": 113.19,
+          "examinedRows": 734832
+        },
+        "nori-hydration": {
+          "statements": 4103,
+          "cumulativeSeconds": 7.79,
+          "examinedRows": 726423
+        },
+        "other": {
+          "statements": 165716,
+          "cumulativeSeconds": 825.5,
+          "examinedRows": 192504532
+        },
+        "pending-worker": {
+          "statements": 1882,
+          "cumulativeSeconds": 2.12,
+          "examinedRows": 44860
+        },
+        "projected-like": {
+          "statements": 1355,
+          "cumulativeSeconds": 53.64,
+          "examinedRows": 13752
+        },
+        "rebuild-scan": {
+          "statements": 91,
+          "cumulativeSeconds": 0.81,
+          "examinedRows": 45876
+        }
+      },
+      "extraChecks": {
+        "listItems": 315000,
+        "searchItems": 173579,
+        "positiveDetails": 7129,
+        "negativeDetails": 791,
+        "editedDetails": 791,
+        "editedListOrSearchItems": 0,
+        "selectedRegionSearches": 1103,
+        "searchMix": {
+          "fixed": 4725,
+          "common": 7875,
+          "extra": 1575,
+          "rareOrEmpty": 1575
+        },
+        "listSorts": {
+          "latest": 9450,
+          "views": 3150,
+          "popular": 3150
+        },
+        "targetedRebuildVisibilityProbes": {
+          "fallback": 19,
+          "restored": 18,
+          "violations": 0
+        }
+      },
+      "phases": {
+        "before-loss": {
+          "list": 4950,
+          "search": 4950,
+          "detail": 2520,
+          "create": 210,
+          "edit": 210,
+          "delete": 210
+        },
+        "partial-scan": {
+          "list": 198,
+          "detail": 99,
+          "search": 198,
+          "fallback": 198,
+          "create": 10,
+          "edit": 10,
+          "delete": 10
+        },
+        "scanner-stopped": {
+          "search": 350,
+          "fallback": 350,
+          "list": 350,
+          "detail": 175,
+          "edit": 17,
+          "create": 17,
+          "delete": 17
+        },
+        "scanner-restarted": {
+          "search": 1062,
+          "fallback": 1062,
+          "detail": 531,
+          "list": 1062,
+          "create": 53,
+          "edit": 53,
+          "delete": 53
+        },
+        "scan-complete": {
+          "list": 9190,
+          "detail": 4595,
+          "search": 9190,
+          "fallback": 9190,
+          "create": 460,
+          "edit": 460,
+          "delete": 460
+        }
+      },
+      "workloadSha256": "dbe066d5c53bcfe347ccf925e973c8033404a910c3e3e6074add7c298086fa26",
+      "workloadRunnerSha256": "3e077c724b23a958a72784987b33fbf68aaba72d20aaa6cd2246aa0011db90d1",
+      "resources": {
+        "sampling": "Docker stats point samples; CPU 100%=one logical CPU; runner includes client and server-affined workers; memory Docker working set, not total host RSS.",
+        "sampleGroups": 79,
+        "completeGroups": 74,
+        "maxWallClockSamplingGapSeconds": 7.7,
+        "perService": {
+          "db": {
+            "samples": 79,
+            "maxCpuPercent": 323.87,
+            "maxMemoryMiB": 549
+          },
+          "es": {
+            "samples": 79,
+            "maxCpuPercent": 308.61,
+            "maxMemoryMiB": 1104.9
+          },
+          "api": {
+            "samples": 76,
+            "maxCpuPercent": 329.3,
+            "maxMemoryMiB": 429.3
+          },
+          "runner": {
+            "samples": 74,
+            "maxCpuPercent": 92.02,
+            "maxMemoryMiB": 152.8
+          }
+        },
+        "maxCombinedWorkingSetMiB": 2200.72,
+        "maxCombinedCpuPercent": 566.55,
+        "maxApiDbEsWorkingSetMiB": 2074.3,
+        "maxApiDbEsCpuPercent": 488.45
+      },
+      "postcheck": {
+        "internalNetwork": true,
+        "services": [
+          {
+            "name": "/zip-nori-operational-five-1214-nori-api-1",
+            "image": "sha256:bd69a0989bdab800a94e082bbed24e4eec359a36e50c9eb9d72186da7f6f6df4",
+            "cpuset": "0,1,2,3,4",
+            "memoryLimitBytes": 1342177280,
+            "memorySwapLimitBytes": 1342177280,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-five-1214-nori-db-1",
+            "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+            "cpuset": "0,1,2,3,4",
+            "memoryLimitBytes": 1610612736,
+            "memorySwapLimitBytes": 1610612736,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          },
+          {
+            "name": "/zip-nori-operational-five-1214-nori-es-1",
+            "image": "sha256:1a2dff354c8203abaa1d4bed44de2bb5ed4ae3e685066660f9542119e2010de4",
+            "cpuset": "0,1,2,3,4",
+            "memoryLimitBytes": 2147483648,
+            "memorySwapLimitBytes": 2147483648,
+            "noPublishedPorts": true,
+            "health": "healthy",
+            "oomKilled": false,
+            "restarts": 0
+          }
+        ],
+        "mysqlPosts": 20922,
+        "pending": 0,
+        "gramRows": 440199,
+        "mysqlSchemaMiB": 76.23,
+        "mysqlVolumeMiB": 312,
+        "elasticsearchCount": 20922,
+        "failedShards": 0,
+        "elasticsearchVolumeMiB": 4
+      },
+      "runnerInspection": {
+        "name": "/zip-nori-operational-five-1214-trial-run-c1598ab4bed1",
+        "cpuset": "0,1,2,3,4,5",
+        "memoryLimitBytes": 805306368,
+        "memorySwapLimitBytes": 805306368,
+        "noPublishedPorts": true
+      }
+    }
+  },
+  "operationalRunnerIdentity": {
+    "seedSchedulingRequestsAndSafetySourceByteIdentical": true,
+    "firstRunnerSha256": "6870c203f137c1251a00310414c8eae6e474909c46a5ddcdfec683c1fe81014f",
+    "finalRunnerSha256": "3e077c724b23a958a72784987b33fbf68aaba72d20aaa6cd2246aa0011db90d1"
+  },
+  "operationalComparisonNote": "The three-CPU runner also required at least one opportunistic edited item in search/list. No such result was sampled because the synthetic edit text was not in the query mix; however explicit rebuild stale/new-content fallback and restored probes passed and edited detail checks were performed. In follow-up runs only the final coverage evaluation was corrected to require those explicit visibility probes instead of an incidental hit. Scheduling, synthetic data, operations, safety checks, all latency/error/drop thresholds and the workload SHA stayed unchanged. The three-CPU operational failure is independent: peak capacity missed all operations and p95 thresholds.",
+  "testedContainerMemoryLimitsMiB": {
+    "mysql": 1536,
+    "elasticsearch": 2048,
+    "api": 1280,
+    "runnerIncludingWorkerAndClient": 768,
+    "total": 5632,
+    "additionalSwap": 0
+  },
+  "cachedImageSizes": {
+    "images": [
+      {
+        "image": "sha256:bd69a0989bdab800a94e082bbed24e4eec359a36e50c9eb9d72186da7f6f6df4",
+        "bytes": 1954108067
+      },
+      {
+        "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+        "bytes": 1085702889
+      },
+      {
+        "image": "sha256:1a2dff354c8203abaa1d4bed44de2bb5ed4ae3e685066660f9542119e2010de4",
+        "bytes": 2276163791
+      }
+    ],
+    "sumReportedBytes": 5315974747,
+    "note": "Image sizes can share layers; this sum is a conservative gross size, not the exact unique disk size."
+  },
+  "decision": {
+    "minimumPassingFixedServerCpus": 3,
+    "minimumPassingOperationalServerCpus": 4,
+    "minimumDirectlyPassingBothServerCpus": 4,
+    "conservativeTrialServerCpus": 5,
+    "cpuNote": "3 CPU fixed workload passed; both uninterrupted operational 3 CPU attempts failed. The first 4 CPU attempt failed and had a wall-clock sampling gap; an uninterrupted 4 CPU repeat passed both performance and correctness, and 5 CPU also passed its operational trial. 4 is the lowest verified server CPU count for both tested profiles, not a guarantee on an arbitrary host; 5 provides an additional core for variable host capacity, but its one pass does not establish an availability guarantee.",
+    "externalLoadClientLogicalCpus": 1,
+    "suggestedDedicatedHostRamGiB": 8,
+    "ramNote": "8 GiB is conservative host recommendation based on a fixed aggregate container limit of 5.5 GiB, leaving 2.5 GiB for host processes and disk cache. Lower host RAM was not tested.",
+    "suggestedFreeDiskGiB": 20,
+    "diskNote": "Operational data volumes and cached images measured locally. 20 GiB free for the stack gives space for images, data, reindex, logs and temporary files; lower disk capacity, long-term growth and OS disk were not tested.",
+    "productionAdoption": "hold",
+    "productionReason": "Actual peak telemetry, final production deployment code/schema and all-service coexistence were not tested. Existing staging has only 2 vCPU and insufficient free memory."
+  },
+  "cleanup": [
+    {
+      "project": "zip-nori-cpu-three-1214",
+      "runningContainers": 0
+    },
+    {
+      "project": "zip-nori-operational-three-1214",
+      "runningContainers": 0
+    },
+    {
+      "project": "zip-nori-operational-four-1214",
+      "runningContainers": 0
+    },
+    {
+      "project": "zip-nori-operational-five-1214",
+      "runningContainers": 0
+    },
+    {
+      "project": "zip-nori-operational-four-repeat-1214",
+      "runningContainers": 0
+    },
+    {
+      "project": "zip-nori-operational-three-repeat-1214",
+      "runningContainers": 0
+    }
+  ]
+}

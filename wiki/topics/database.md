@@ -30,7 +30,7 @@
 
 도입 여부를 정할 때는 같은 입력과 데이터로 API 결과, SQL 실행 횟수·실행 계획·응답 시간을 비교합니다. 쓰기 경로까지 전환한다면 대상 MySQL에서 회원별 접근 범위, 동시 요청, 롤백 및 중복 처리를 확인합니다. 정적 검토에서 실제 MySQL의 전환 전후 성능이나 회귀 테스트는 실행하지 않았습니다. [프로젝트 검증 현황](project-status.md#검증해야-될-부분) · [백엔드 검증 방법](../../backend/README.md)
 
-게시글 공감·취소는 공개 게시글 행을 잠근 뒤 같은 트랜잭션에서 공감 기록과 합계를 갱신하고 `posts.like_count`를 읽습니다. `post_likes`의 `(post_id, user_id)` 기본 키로 회원당 한 건을 보장합니다. 2026-12-08 응답 DTO는 이 합계를 정수로 전달합니다. [공감 저장 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L364) · [공감 응답 계약](community-operations.md#게시글-공감-응답-dto)
+게시글 공감·취소는 공개 게시글 행을 잠근 뒤 같은 트랜잭션에서 공감 기록과 합계를 갱신하고 `posts.like_count`를 읽습니다. `post_likes`의 `(post_id, user_id)` 기본 키로 회원당 한 건을 보장합니다. 2026-12-08 응답 DTO는 이 합계를 정수로 전달합니다. [공감 저장 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L478) · [공감 응답 계약](community-operations.md#게시글-공감-응답-dto)
 
 ### 데이터 접근 방식 병행
 
@@ -44,7 +44,7 @@
 
 가계부 초안 준비에서 기본 폴더를 새로 만들 때는 JPA `saveAndFlush`로 폴더를 먼저 삽입하고, 같은 트랜잭션의 JDBC 초안 INSERT에 폴더 ID를 전달합니다. [가계부 메모 초안의 생성 키](ledger-memos.md#가계부-메모-초안의-생성-키)
 
-관리자 신고 목록 저장소는 2026-12-13부터 한 쪽에 들어갈 대상(글·댓글)을 먼저 고르고(`reportTargets`), 그 대상들의 신고와 신고 당시 제목·내용, 현재 대상의 삭제 상태를 한 번의 쿼리로 읽습니다(`reportsOf`). 서비스는 `AdminReportRow`를 공개 응답 DTO로 변환하며 대상이 없는 댓글의 `postId`에 `null`을 보냅니다. [신고 행 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L617) · [신고 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
+관리자 신고 목록 저장소는 2026-12-13부터 한 쪽에 들어갈 대상(글·댓글)을 먼저 고르고(`reportTargets`), 그 대상들의 신고와 신고 당시 제목·내용, 현재 대상의 삭제 상태를 한 번의 쿼리로 읽습니다(`reportsOf`). 서비스는 `AdminReportRow`를 공개 응답 DTO로 변환하며 대상이 없는 댓글의 `postId`에 `null`을 보냅니다. [신고 행 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L629) · [신고 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
 
 ### 성능 비교 기준
 
@@ -52,7 +52,7 @@
 
 같은 SQL과 파라미터가 동일한 실행 계획으로 처리되면 MySQL 내부 작업량은 비슷할 것으로 예상합니다. 요청 전체에서는 SQL 실행 횟수, 읽어 오는 행과 컬럼, 애플리케이션의 결과 매핑과 JPA 엔티티 관리 비용을 비교합니다. JPA 전환에서는 연관 행별 추가 조회와 페이지 전체 건수를 세는 쿼리를 확인합니다. MyBatis에서 중첩 조회를 사용해도 행별 SQL이 생길 수 있습니다. [Hibernate 연관관계 조회](https://docs.hibernate.org/stable/orm/introduction/html_single/#association-fetching) · [Spring Data 페이지 조회](https://docs.spring.io/spring-data/jpa/reference/repositories/query-methods-details.html) · [MyBatis 결과 매핑](https://mybatis.org/mybatis-3/sqlmap-xml.html)
 
-- 가계부 수입은 월별 목록 SQL과 [월급 동기화](ledger-memos.md#고정-수입-목록합계의-월급-동기화)의 비용을 함께 측정합니다. 월급 설정은 회원 기본 키로, 월별 등록 기록은 `(user_id, period_ym)` 기본 키 범위로 읽습니다. 읽기에서 누락 월을 발견하면 MySQL `REPEATABLE READ`의 새 쓰기 트랜잭션에서 회원 행을 먼저 잠근 뒤 다시 확인합니다. 월급 설정 저장은 [요청 본문 검증](fixed-expenses.md#월급-설정-저장-요청-dto) 후 저장 트랜잭션에서 변경 전후에 동기화합니다. [수입·월급 스키마](../../db/schema.sql#L440) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
+- 가계부 수입은 월별 목록 SQL과 [월급 동기화](ledger-memos.md#고정-수입-목록합계의-월급-동기화)의 비용을 함께 측정합니다. 월급 설정은 회원 기본 키로, 월별 등록 기록은 `(user_id, period_ym)` 기본 키 범위로 읽습니다. 읽기에서 누락 월을 발견하면 MySQL `REPEATABLE READ`의 새 쓰기 트랜잭션에서 회원 행을 먼저 잠근 뒤 다시 확인합니다. 월급 설정 저장은 [요청 본문 검증](fixed-expenses.md#월급-설정-저장-요청-dto) 후 저장 트랜잭션에서 변경 전후에 동기화합니다. [수입·월급 스키마](../../db/schema.sql#L466) · [월급 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
 - [설문 월급 입력 DTO](fixed-expenses.md#월급-설정-저장-요청-dto)는 기존 `users.housing_salary_draft`와 `salary_settings` 저장 형식을 사용합니다.
 - [월급 미반영 상태 조회](fixed-expenses.md#미반영-안내의-추가-조회-줄이기)는 월급 거래와 `(user_id, period_ym)`의 삭제 이력을 한 SQL 문에서 확인합니다. H2 2.4.240에서 바깥 `FROM` 없이 두 `EXISTS`를 쓰면 복구 트랜잭션 안의 두 번째 조회가 앞선 값을 재사용하는 경우를 확인했습니다. 현재 쿼리는 두 테이블에서 읽은 결과를 `UNION ALL`로 합칩니다. [상태 판정](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [복구 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 - [공지 목록의 본문 컬럼 제외](community-operations.md#공지-응답-dto)는 JDBC 조회 결과의 컬럼 수와 전송량을 줄이는 사례입니다. 다수 회원에게 공지 알림을 보내는 경로는 한 번의 `INSERT … SELECT`를 실행합니다. 커뮤니티는 페이지 크기보다 한 행을 더 조회해 다음 페이지 유무를 확인하므로 전체 건수 조회가 추가되는지 비교합니다. 2026-12-12 [일반 게시글 응답 DTO 분리](community-operations.md#게시글-응답-dto)는 같은 조회 결과를 목록·상세 타입에 각각 매핑하며, 목록 썸네일은 한 페이지를 일괄 조회합니다. [공지 저장소](../../backend/src/main/java/com/zip/backend/notice/NoticeRepository.java) · [커뮤니티 목록](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
@@ -196,9 +196,37 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 검증: DB 정적 검사 8개, `mysqlTest`(`mysql:8.0.46`)에서 신규 설치의 인덱스 열 순서와 `V4` 기준 DB의 `V10` 데이터 변경을 확인했습니다. 격리 MySQL 9.6 검사(`run-isolated-mysql.cjs`)는 이 PC에 9.6이 없어 실행하지 않았습니다. [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
+## 게시글 조회순·인기순 인덱스 (V29)
+
+2026-12-14 Flyway [V29](../../db/flyway/V29__post_sort_indexes.sql)와 [스키마](../../db/schema.sql)에 `posts` 인덱스 두 개를 추가하고 [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)를 바꿨습니다. 조회순·인기순(이달의 인기글 포함)은 글 ID를 먼저 정렬해 고른 뒤 그 글들만 상세를 읽습니다. 최신순·관련도순과 API 계약·화면은 그대로입니다. 2026-12-14 로컬 `zip_test`(MySQL 9.6)에 `flywayMigrate`로 적용해 `flywayInfo`에서 V29 `Success`를 확인했습니다. 팀 DB와 배포 DB에는 적용하지 않았습니다.
+
+| 인덱스 | 쓰는 정렬 |
+| --- | --- |
+| `idx_posts_status_views (status, view_count, created_at, id)` | 전체·분류 조회순 |
+| `idx_posts_status_popular (status, (like_count + 2 * comment_count), created_at, id)` | 전체·분류 인기순. 계산식이 `ORDER BY`와 같아야 사용합니다(MySQL 8.0.13 이상) |
+
+둘 중 하나만 적용하면 부족합니다. 비교에서 ID 먼저 정렬만 적용하면 주변 동네 인기순이 느려졌고, 인덱스만 추가하면 주변 동네는 그대로였습니다.
+
+격리 MySQL 8.0.46(버퍼 풀 128MB), 가상 게시글 10만 건(본문 500자)에서 변경 전후의 MockMvc 중앙값입니다. 같은 PC에서 다른 작업의 컨테이너가 함께 돌았고 네트워크 시간은 없습니다. 19개 조건의 응답 본문은 전후가 모두 같았습니다.
+
+| 조회 | 변경 전 | 변경 후 |
+| --- | ---: | ---: |
+| 전체 인기순 | 1,001ms | 11ms |
+| 전체 조회순 | 1,091ms | 8ms |
+| 분류별 인기순 | 689ms | 9ms |
+| 주변 동네 인기순 | 145ms | 11ms |
+| 주변 동네 조회순 | 198ms | 13ms |
+| 우리 동네 인기순 | 91ms | 11ms |
+| 이달의 인기글(전체) | 29ms | 7ms |
+| 검색어가 있는 인기순 | 1,882ms | 1,874ms |
+
+검색어가 있는 정렬은 줄지 않았습니다. 이달 글이 0건·10건일 때의 이달의 인기글은 전후 모두 10ms 안팎이었습니다. 인덱스는 10만 건에서 하나에 약 5.8MB이고, 10만 건 일괄 복사는 12.6초에서 22.7초가 됐습니다(변경 전 비교 실험에서 1회 측정). 글 한 건씩 쓰는 부담은 따로 재지 않았습니다. 실제 서비스의 글 수는 확인하지 않았습니다.
+
+검증: H2 테스트 578건(2건 건너뜀), MySQL 통합 테스트 50건, DB 정적 검사 8건 통과. 정렬·동점·페이지·숨긴 글을 확인하는 MySQL 테스트는 변경 전 코드에서도 통과했습니다. MySQL 9.6 격리 전체 검사(`run-isolated-mysql.cjs`)는 실행하지 않았습니다.
+
 ## 가계부 수입 합계의 쿼리
 
-2026-12-04부터 수입 합계의 `WHERE`는 `user_id`와 원본 `income_date`의 날짜 범위로 회원·기간을 좁힙니다. 기존 `idx_incomes_user_id_income_date`를 사용할 수 있고, 연·월 추출은 집계에서 실행합니다. 기존 `v_monthly_income`은 달 전체를 합산합니다. [가계부 수입 합계](ledger-memos.md#최근-12개월-수입-합계)는 요청 시간대의 오늘까지 계산하므로 원본 날짜를 먼저 거릅니다. [수입 테이블과 인덱스](../../db/schema.sql#L449) · [기존 월별 뷰](../../db/schema.sql#L934) · [서비스 쿼리](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200)
+2026-12-04부터 수입 합계의 `WHERE`는 `user_id`와 원본 `income_date`의 날짜 범위로 회원·기간을 좁힙니다. 기존 `idx_incomes_user_id_income_date`를 사용할 수 있고, 연·월 추출은 집계에서 실행합니다. 기존 `v_monthly_income`은 달 전체를 합산합니다. [가계부 수입 합계](ledger-memos.md#최근-12개월-수입-합계)는 요청 시간대의 오늘까지 계산하므로 원본 날짜를 먼저 거릅니다. [수입 테이블과 인덱스](../../db/schema.sql#L475) · [기존 월별 뷰](../../db/schema.sql#L982) · [서비스 쿼리](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L268)
 
 격리 H2 MySQL 호환 모드에서 같은 회원·기간의 합성 거래 12,000행을 월별 합계 12행으로 줄이고 총액 12,000,000원이 일치함을 확인했습니다. 같은 달의 다른 회원과 기간 밖 거래도 넣었으며, `EXPLAIN`에서 회원·수입일 인덱스를 사용했습니다. 이 결과는 로컬 쿼리와 전송 행 수를 보여 줍니다. [성능 검증 범위](project-status.md#개선-우선순위-검토)
 

@@ -18,6 +18,8 @@ const durableMixed = process.argv[2] === '--nori-durable-mixed';
 const capacity = process.argv[2] === '--nori-outage-capacity';
 const stagingTrial = process.argv[2] === '--nori-staging-trial';
 const cpuTuning = stagingTrial && process.env.ZIP_NORI_CPU_TUNING === '1';
+const operationalTrial = stagingTrial && process.env.ZIP_NORI_OPERATIONAL_TRIAL === '1';
+assert(!operationalTrial || cpuTuning, 'The operational trial requires the isolated CPU study configuration');
 const rebuildRestart = process.argv[2] === '--nori-rebuild-restart' || stagingTrial;
 const rebuild = process.argv[2] === '--nori-rebuild' || rebuildRestart;
 const versioned = durable || durableMixed || capacity || rebuild;
@@ -42,6 +44,8 @@ const durableMixedSha256 = 'd51fb414cb95f9e91d16e722d188a3bceab1dca3d13d82fc6b0d
 const durableMixedPlan = durableMixed ? readFixture(durableMixedFile, durableMixedSha256) : null;
 const capacitySha256 = 'b0f7163d57dd3627c74df5235ce1fb0f8a2d8a05164e2a66e17d2774dcc24c88';
 const capacityPlan = capacity || stagingTrial ? readFixture('nori-outage-capacity-workload-v1.json', capacitySha256) : null;
+const operationalSha256 = 'dbe066d5c53bcfe347ccf925e973c8033404a910c3e3e6074add7c298086fa26';
+const operationalPlan = operationalTrial ? readFixture('nori-operational-workload-v1.json', operationalSha256) : null;
 const rebuildSha256 = 'cf0c1f7730ced50029dfc73b9405b7ca4d9fef78250c97cb1b26fe8f4790bec0';
 const rebuildPlan = rebuild ? readFixture('nori-rebuild-workload-v1.json', rebuildSha256) : null;
 const restartSha256 = '56d684ff91a02e948aa8519986988a295b5db532c2269ae13fc0119c0949223b';
@@ -180,6 +184,7 @@ async function main() {
     validateCases();
     seedScope();
     if (mixed || durableMixed || capacity || rebuild || fixture.load) seedLoad(comparison.load);
+    if (operationalTrial) require('./nori-operational-load.cjs').seedOperationalPosts(operationalPlan, posts, regions);
     const privateDir = path.join(root, 'db/private');
     fs.mkdirSync(privateDir, { recursive: true });
     const prefix = stagingTrial ? 'nori-staging-trial-' : rebuildRestart ? 'nori-rebuild-restart-' : rebuild ? 'nori-rebuild-' : capacity ? 'nori-outage-capacity-'
@@ -215,6 +220,11 @@ async function main() {
     }
     if (durableMixed) report.durableWorkloadSha256 = durableMixedSha256;
     if (capacityPlan) report.capacityWorkloadSha256 = capacitySha256;
+    if (operationalTrial) {
+        report.experiment = operationalPlan.version;
+        report.operationalWorkloadSha256 = operationalSha256;
+        report.operationalRunnerSha256 = sha256(fs.readFileSync(path.join(__dirname, 'nori-operational-load.cjs'), 'utf8').replaceAll('\r\n', '\n'));
+    }
     if (rebuild) report.rebuildWorkloadSha256 = rebuildSha256;
     if (rebuildRestart) report.rebuildRestartWorkloadSha256 = restartSha256;
     const save = () => fs.writeFileSync(path.join(work, 'results.json'), `${JSON.stringify(report, null, 2)}\n`);
@@ -256,9 +266,17 @@ async function main() {
         assert.equal(mysql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'zip' AND table_name = 'search_index_outbox';"), '0');
         report.environment.isolation = { cluster: cluster.cluster_name, mysql: settings[1], noriTokens: analysis.tokens.map(token => token.token) };
         if (cpuTuning) {
-            assert.equal(mysql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'zip' AND table_name = 'posts' AND column_name IN ('trial_body_plain','trial_body_compact','trial_title_compact');"), '3');
-            report.cpuTuning = { enabled: true, missingIndexBackoffMs: 250, cachedMissingIndexFallbackResponses: 0,
+            assert.equal(mysql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'zip' AND table_name = 'posts' AND column_name IN ('trial_body_plain','trial_body_compact','trial_title_compact','trial_gram_safe');"), '4');
+            assert.equal(mysql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='zip' AND ((table_name='posts' AND column_name IN ('title','body','trial_title_compact','trial_body_plain','trial_body_compact')) OR (table_name='trial_search_gram' AND column_name='gram')) AND collation_name='utf8mb4_0900_ai_ci';"), '6');
+            report.cpuTuning = { enabled: true, gramPrefilter: true, missingIndexBackoffMs: 250, cachedMissingIndexFallbackResponses: 0,
                 probeSha256: sha256(fs.readFileSync(path.join(__dirname, 'nori-fallback-equivalence.cjs'), 'utf8').replaceAll('\r\n', '\n')) };
+            if (process.env.ZIP_NORI_WORKER_CPUSET) {
+                const clientCpu = process.env.ZIP_NORI_CLIENT_CPU;
+                const serverCpus = process.env.ZIP_NORI_WORKER_CPUSET.split(',');
+                assert(/^\d+$/.test(clientCpu) && !serverCpus.includes(clientCpu));
+                assert.equal(os.availableParallelism(), 1, 'The load client must use its own CPU');
+                report.cpuTuning.cpuAffinity = { clientCpu, serverCpus, runnerAvailableParallelism: os.availableParallelism() };
+            }
         }
     } else {
         fs.mkdirSync(dataDir);
@@ -380,18 +398,28 @@ async function main() {
             { encoding: 'utf8', windowsHide: true, timeout: 5000, env: mysqlEnv })).stdout.trim();
         if (rebuild) {
             mysql(outboxSql);
-            const load = stagingTrial ? require('./nori-rebuild-load.cjs').rebuildLoad({
+            const load = operationalTrial ? require('./nori-operational-load.cjs').operationalLoad({
+                plan: operationalPlan, report, app, posts, cases, scopeRegions, regions, member, neighbor,
+                common: comparison.load.common, rare: comparison.load.rare, empty: comparison.load.empty,
+            }) : stagingTrial ? require('./nori-rebuild-load.cjs').rebuildLoad({
                 plan: capacityPlan, report, app, posts, cases, scopeRegions, regions, member, common: comparison.load.common,
             }) : undefined;
             try {
-                await require('./run-nori-rebuild.cjs').run({ plan: { ...rebuildPlan, restart: restartPlan }, report, save, esUrl, elastic, createSearchIndex,
-                    app, mysql, readSql, cases, scopeCheck: comparison.scopeCheck, regions, member, neighbor, admin, mysqlClient, dbPort, workerEnv, load });
-                if (cpuTuning) {
-                    await require('./nori-fallback-equivalence.cjs').verifyFallback({ app, mysql, member, cases, common: comparison.load.common,
+                let workloadFailure;
+                try {
+                    await require('./run-nori-rebuild.cjs').run({ plan: { ...rebuildPlan, restart: restartPlan,
+                        ...(operationalTrial ? { initialPosts: rebuildPlan.initialPosts + operationalPlan.additionalPosts } : {}) }, report, save, esUrl, elastic, createSearchIndex,
+                        app, mysql, readSql, cases, scopeCheck: comparison.scopeCheck, regions, member, neighbor, admin, mysqlClient, dbPort, workerEnv, load });
+                } catch (error) { workloadFailure = error; }
+                if (cpuTuning && report.rebuild?.integrityPassed) {
+                    const verification = require('./nori-fallback-equivalence.cjs');
+                    report.cpuTuning.timedWorkloadSqlDigests = verification.summarizeMysqlDigests(mysql);
+                    await verification.verifyFallback({ app, mysql, member, cases, common: comparison.load.common,
                         rebuildPlan, restartPlan, comparisonLoad: comparison.load, report });
-                    save();
                 }
+                if (workloadFailure) throw workloadFailure;
             } finally {
+                if (cpuTuning) save();
                 if (stagingTrial) console.log(`ZIP_NORI_TRIAL_RESULT ${JSON.stringify(report)}`);
             }
         } else if (capacity) {

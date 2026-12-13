@@ -250,8 +250,11 @@ public class CommunityRepository {
     /** regions 가 null 이면 전체 동네. limit+1 개를 읽어 다음 쪽이 있는지 판단은 부르는 쪽에서. */
     private List<PostRow> posts(long viewerId, List<Long> regions, String category, List<SearchTerm> terms, String phrase, boolean compactSingleQuery,
         PostSort sort, int limit, int offset, YearMonth month) {
-        var sql = new StringBuilder(POST_SQL);
-        var args = new ArrayList<Object>(List.of(viewerId, viewerId));
+        // 조회순 · 인기순은 정렬 색인으로 글 ID 를 먼저 고른 뒤 그 글들만 상세를 읽는다. 아니면 모든 글의 본문까지 읽고 정렬한다.
+        String countOrder = sort == PostSort.VIEWS ? "p.view_count DESC, "
+            : sort == PostSort.POPULAR ? "(p.like_count + 2 * p.comment_count) DESC, " : null;
+        var sql = new StringBuilder(countOrder == null ? POST_SQL : "SELECT p.id FROM posts p");
+        var args = new ArrayList<Object>(countOrder == null ? List.of(viewerId, viewerId) : List.of());
         appendPostFilters(sql, args, regions, category, terms);
         if (month != null) {
             sql.append(" AND p.created_at >= ? AND p.created_at < ?");
@@ -260,8 +263,7 @@ public class CommunityRepository {
         }
         sql.append(" ORDER BY ");
         switch (sort) {
-            case VIEWS -> sql.append("p.view_count DESC, ");
-            case POPULAR -> sql.append("(p.like_count + 2 * p.comment_count) DESC, ");
+            case VIEWS, POPULAR -> sql.append(countOrder);
             case RELEVANCE -> {
                 if (!terms.isEmpty()) {
                     // 여러 단어 검색의 기존 결과끼리는 공백을 포함한 원문 일치로 계속 순위를 매긴다.
@@ -278,6 +280,11 @@ public class CommunityRepository {
         sql.append("p.created_at DESC, p.id DESC LIMIT ? OFFSET ?");
         args.add(limit);
         args.add(offset);
+        if (countOrder != null) {
+            sql = new StringBuilder(POST_SQL).append(" JOIN (").append(sql).append(") picked ON picked.id = p.id ORDER BY ")
+                .append(countOrder).append("p.created_at DESC, p.id DESC");
+            args.addAll(0, List.of(viewerId, viewerId));
+        }
         return jdbc.query(sql.toString(), CommunityRepository::post, args.toArray());
     }
 

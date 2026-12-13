@@ -3,7 +3,7 @@ const { execFile, fork } = require('node:child_process');
 const { on, once } = require('node:events');
 const { setTimeout: delay } = require('node:timers/promises');
 const { promisify } = require('node:util');
-const { postRevisionSelect, writeBatch, trialMysqlHost, mysqlClientOptions } = require('./nori-index-worker.cjs');
+const { postRevisionSelect, writeBatch, trialMysqlHost, mysqlClientOptions, pinTrialWorker } = require('./nori-index-worker.cjs');
 
 async function readComplete(readSql, sql, onRetry) {
     const marker = 'zip_rebuild_read_complete';
@@ -71,6 +71,7 @@ async function scanInProcess({ client, port, url, target, highWater, batchRows, 
 }
 
 async function main() {
+    pinTrialWorker('Rebuild scanner');
     const [client, port, url, target, highWater, pageSize, stopAfter, hookId] = process.argv.slice(2);
     assert(process.send && /^\d+$/.test(port));
     const dbHost = trialMysqlHost(url);
