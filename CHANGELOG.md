@@ -30,7 +30,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-13
-- 곽성미 — 일정 카테고리 조회·추가에 `color`를 넣고 PATCH가 이름·색 중 보낸 것만 바꾸게 했습니다(빈 문자열은 자동 색, 미분류는 색만 변경). H2 552건 통과. [색 저장 기준](wiki/topics/database.md#일정-카테고리-색-v24)
+- 곽성미 — 일정 카테고리 조회·추가에 `color`를 넣고 PATCH가 이름·색 중 보낸 것만 바꾸게 했습니다(빈 문자열은 자동 색, 미분류는 색만 변경). H2 552건, Testcontainers MySQL 8.0.46 43건 통과(응답 비교 테스트에 `color` 반영). [색 저장 기준](wiki/topics/database.md#일정-카테고리-색-v24)
 
 ### 2026-12-12
 - Claude — 지표 수집기·경보 규칙 초안(Prometheus·Blackbox·Alertmanager, 규칙 11개)을 `deploy/monitoring/`에 추가했습니다. [모니터링 초안](deploy/monitoring/README.md) · [스테이징 6단계](wiki/topics/staging-rehearsal.md#6-db-장애와-복구-경보-확인) (검증: promtool·amtool, 실제 백엔드·MySQL에서 DB 중지 시 준비 상태 경보 발생·복구. 웹훅 전달은 미검증)
