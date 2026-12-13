@@ -69,7 +69,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 ### 카테고리 색과 목록에서 달력 보기
 
-2026-12-13부터 일정 카테고리는 사용자가 고른 색(`color`, [V24](database.md#일정-카테고리-색-v24))을 가질 수 있습니다. 일정 기록하기 > 편집에서 자동 · 10색을 고르면 `PATCH /api/event-categories/{id}`에 `{ color }`만 보내고, 빈 문자열은 자동 색으로 되돌립니다. 고른 색이 없으면 카테고리 순서대로 색을 돌려 쓰고 미분류도 색을 고를 수 있습니다. 필터 칩 · 기록 창 탭 · 달력 막대가 같은 색을 씁니다. 목록 줄을 누르거나 Enter를 누르면 목록 보기는 그대로 두고 달력을 그 날짜의 달(주간이면 그 주)로 옮겨 막대를 2.4초 강조하며, 필터 · 달력 검색에 가려 있으면 풀어 줍니다. [화면 기록](application.md#브랜드-표면-마이페이지-일정--메모--가계부) · [색 규칙](../../frontend/src/features/life/data/presets.ts) · [동기화](../../frontend/src/features/life/calendarSync.ts) · [API 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
+2026-12-13부터 일정 카테고리는 사용자가 고른 색(`color`, [V24](database.md#일정-카테고리-색-v24))을 가질 수 있습니다. 일정 기록하기 > 편집에서 자동 · 10색을 고르면 `PATCH /api/event-categories/{id}`에 `{ color }`만 보내고, 빈 문자열은 자동 색으로 되돌립니다. 고른 색이 없으면 기본 5개 카테고리는 이름에 정해진 색(앞 카테고리를 지워도 밀리지 않음), 직접 만든 카테고리는 순서대로 돌려 쓴 색, 미분류는 파랑이며 미분류도 색을 고를 수 있습니다. 필터 칩 · 기록 창 탭 · 달력 막대가 같은 색을 씁니다. 목록 줄을 누르거나 Enter를 누르면 목록 보기는 그대로 두고 달력을 그 날짜의 달(주간이면 그 주)로 옮겨 막대를 2.4초 강조하며, 필터 · 달력 검색에 가려 있으면 풀어 줍니다. [화면 기록](application.md#브랜드-표면-마이페이지-일정--메모--가계부) · [색 규칙](../../frontend/src/features/life/data/presets.ts) · [동기화](../../frontend/src/features/life/calendarSync.ts) · [API 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
 
 ### 일정 목록의 조건부 조회
 

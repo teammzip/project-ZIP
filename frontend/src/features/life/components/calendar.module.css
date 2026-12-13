@@ -359,14 +359,25 @@ small.trashTime {
     min-height: 44px;
   }
 
+  /* 모바일 칩: 옆으로 밀어서 보며 잘려 보이지 않게, 여러 줄로 감싸 가운데 정렬 (달력 필터 · 일정 기록하기 카테고리 같음) */
+  .filters,
+  .cats {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 6px;
+    padding: 2px 0;
+    overflow: visible;
+    mask-image: none;
+  }
+
   .filters {
     flex-basis: 100%;
     order: 3;
   }
 
   .filter span {
-    padding: 9px 14px;
-    font-size: 14px;
+    padding: 8px 13px;
+    font-size: 13px;
   }
 }
 
@@ -679,11 +690,18 @@ small.trashTime {
 }
 
 /* 카테고리 탭: 달력 필터 칩과 같은 모양 · 색(카테고리 색을 옅게). 고른 탭은 같은 색 테두리로. 한 줄 가로 스크롤은 .filters 와 같이 씀 */
+/* 일정 기록하기 창의 카테고리 칩 + 편집: 창이 좁아 PC 에서도 여러 줄로 감싸 가운데 (잘린 칩 없이) */
 .catsRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 8px 6px;
   margin-bottom: 14px;
+}
+
+.catsRow > .cats {
+  display: contents;
 }
 
 .catTab {
@@ -855,6 +873,13 @@ small.trashTime {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 20px;
+}
+
+/* 좁은 화면: 두 칸이면 "에어컨 필터 청소"가 줄바꿈되고 좌우 높이가 어긋나서 한 칸 목록으로 */
+@media (max-width: 480px) {
+  .items {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .item {
@@ -1282,6 +1307,15 @@ small.trashTime {
   .recHead {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  /* 모바일은 탭 줄이 제목 아래 한 줄을 다 써서, 닫기(✕) 자리 여백은 제목 줄에만 (탭이 왼쪽으로 쏠리지 않게) */
+  .recordModal .recHead {
+    padding-right: 0;
+  }
+
+  .recordModal .recHead > :first-child {
+    padding-right: 32px;
   }
 
   .recTabs {

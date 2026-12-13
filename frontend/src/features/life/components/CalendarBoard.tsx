@@ -131,7 +131,7 @@ export function CalendarBoard() {
 
   const names = categories.map((c) => c.name)
   const filters = [
-    ...categories.map((c) => ({ key: c.name, color: c.name === UNCATEGORIZED && !c.color ? undefined : catColor(c.name, categories) })),
+    ...categories.map((c) => ({ key: c.name, color: catColor(c.name, categories) })),
     { key: ANNIV_KEY, color: ANNIV_COLOR },
     { key: TRASH_KEY, color: EV_COLOR_TRASH },
   ]
