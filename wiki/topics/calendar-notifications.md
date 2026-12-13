@@ -67,6 +67,10 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 `zip_calendar_event_create_rent_requests_total`은 요청 라벨이 없는 누적 횟수입니다. 집계 과정에서 요청 본문이나 회원·앱 식별값을 로그, 지표, DB에 기록하지 않습니다. 호출 앱을 구분하지 않으므로 증가한 값으로 알 수 있는 것은 해당 요청의 발생 여부입니다. [내부 관리 포트에서 확인](../../backend/README.md#일정-rent-등록-요청-수-확인) · [관리 포트 HTTP 통합 테스트](../../backend/src/test/java/com/zip/backend/maintenance/OperationsMonitoringIntegrationTests.java)
 
+### 카테고리 색과 목록에서 달력 보기
+
+2026-12-13부터 일정 카테고리는 사용자가 고른 색(`color`, [V24](database.md#일정-카테고리-색-v24))을 가질 수 있습니다. 일정 기록하기 > 편집에서 자동 · 10색을 고르면 `PATCH /api/event-categories/{id}`에 `{ color }`만 보내고, 빈 문자열은 자동 색으로 되돌립니다. 고른 색이 없으면 카테고리 순서대로 색을 돌려 쓰고 미분류도 색을 고를 수 있습니다. 필터 칩 · 기록 창 탭 · 달력 막대가 같은 색을 씁니다. 목록 줄을 누르거나 Enter를 누르면 목록 보기는 그대로 두고 달력을 그 날짜의 달(주간이면 그 주)로 옮겨 막대를 2.4초 강조하며, 필터 · 달력 검색에 가려 있으면 풀어 줍니다. [화면 기록](application.md#브랜드-표면-마이페이지-일정--메모--가계부) · [색 규칙](../../frontend/src/features/life/data/presets.ts) · [동기화](../../frontend/src/features/life/calendarSync.ts) · [API 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
+
 ### 일정 목록의 조건부 조회
 
 2026-12-09 적용. `GET /api/events`는 검증된 조회 범위, 회원 ID, 현재 JSON을 바탕으로 `ETag`를 계산합니다. 같은 값이 `If-None-Match`에 있으면 `304`와 `ETag`를 보내고 본문은 비웁니다. 일정 생성·수정·완료·삭제와 연결된 카테고리의 이름 변경·삭제가 조회 내용에 반영되면 새 `ETag`와 최신 목록을 반환합니다. 날짜 필터를 지정해도 반복 기념일 원본이 포함됩니다. 서버는 현재 목록을 매번 DB에서 읽어 JSON으로 변환하며, 기존 스키마를 사용합니다. [서버 목록 응답](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [기간 조회 SQL](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [서버 검증](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java)
