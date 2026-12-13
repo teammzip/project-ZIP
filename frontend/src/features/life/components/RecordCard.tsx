@@ -71,8 +71,8 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
   }
 
   const names = categories.map((c) => c.name)
-  // 미분류 탭은 직접 만든 항목이 있을 때만 보여 줌
-  const groups = categories.filter((c) => c.name !== UNCATEGORIZED || c.items.length > 0 || customPresets.some((p) => p.category === UNCATEGORIZED))
+  // 달력 필터 칩과 같은 구성 · 순서로 미분류도 늘 보여 줌 (항목이 없으면 "직접 입력으로 만들어 보세요" 안내)
+  const groups = categories
   const current = groups.find((c) => c.name === catName) ?? groups[0]
   const categoryOk = (name: string) => names.includes(name)
   const isOn = (title: string, category: string) => picked?.title === title && picked.category === category

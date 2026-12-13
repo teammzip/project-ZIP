@@ -197,6 +197,16 @@ small.trashTime {
   display: none;
 }
 
+/* 카테고리 칩과 표시용 필터(기념일 · 쓰레기 배출) 사이 구분선. 모바일은 줄을 바꿔 따로 한 줄 */
+.filterDivider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--b-line, var(--color-line));
+}
+
 .filter {
   position: relative;
   display: inline-flex;
@@ -373,6 +383,13 @@ small.trashTime {
   .filters {
     flex-basis: 100%;
     order: 3;
+  }
+
+  .filterDivider {
+    flex-basis: 100%;
+    width: auto;
+    height: 0;
+    margin: 0;
   }
 
   .filter span {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, Card, Modal, Segmented } from '@/components/ui'
@@ -132,8 +132,9 @@ export function CalendarBoard() {
   const names = categories.map((c) => c.name)
   const filters = [
     ...categories.map((c) => ({ key: c.name, color: catColor(c.name, categories) })),
-    { key: ANNIV_KEY, color: ANNIV_COLOR },
-    { key: TRASH_KEY, color: EV_COLOR_TRASH },
+    // 카테고리가 아닌 표시용 필터 (구분선 뒤에 따로)
+    { key: ANNIV_KEY, color: ANNIV_COLOR, extra: true },
+    { key: TRASH_KEY, color: EV_COLOR_TRASH, extra: true },
   ]
   const toggleFilter = (key: string) =>
     setHidden((prev) => {
@@ -174,11 +175,15 @@ export function CalendarBoard() {
                 aria-label="달력에서 일정 검색"
               />
               <div className={cal.filters} role="group" aria-label="달력에 보일 종류">
-                {filters.map((x) => (
-                  <label key={x.key} className={cal.filter} style={{ '--c': x.color ?? '#8a93a6' } as CSSProperties}>
-                    <input type="checkbox" checked={!hidden.has(x.key)} onChange={() => toggleFilter(x.key)} />
-                    <span>{x.key}</span>
-                  </label>
+                {/* 앞쪽은 새 일정 창과 같은 카테고리 칩(같은 순서 · 색), 구분선 뒤는 기념일 · 쓰레기 배출 */}
+                {filters.map((x, i) => (
+                  <Fragment key={x.key}>
+                    {'extra' in x && !('extra' in filters[i - 1]) && <span className={cal.filterDivider} aria-hidden="true" />}
+                    <label className={cal.filter} style={{ '--c': x.color ?? '#8a93a6' } as CSSProperties}>
+                      <input type="checkbox" checked={!hidden.has(x.key)} onChange={() => toggleFilter(x.key)} />
+                      <span>{x.key}</span>
+                    </label>
+                  </Fragment>
                 ))}
               </div>
               <Button className={cal.newBtn} onClick={() => setRecordOpen(true)}>
