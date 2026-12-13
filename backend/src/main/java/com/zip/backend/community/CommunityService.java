@@ -4,6 +4,7 @@ import com.zip.backend.common.ApiException;
 import com.zip.backend.files.ProfileFileService;
 import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -158,8 +159,15 @@ public class CommunityService {
         return summaries(repository.popularPosts(viewerId, region.get(), HOME_POST_LIMIT), viewerId);
     }
 
-    public void recordView(String postId) {
-        if (!repository.incrementViews(Ids.parse(postId, "글"))) throw Ids.notFound("글");
+    /** 조회 수는 회원·글마다 한국 시간 하루 한 번, 내 글은 빼고 셉니다 */
+    @Transactional
+    public PostViewResponse recordView(long viewerId, String postId) {
+        long id = Ids.parse(postId, "글");
+        long author = repository.lockVisiblePostAuthor(id).orElseThrow(() -> Ids.notFound("글"));
+        boolean counted = author != viewerId
+            && repository.insertView(id, viewerId, LocalDate.now(clock.withZone(KOREA)))
+            && repository.incrementViews(id);
+        return new PostViewResponse(counted);
     }
 
     public PostResponse post(long viewerId, String postId) {

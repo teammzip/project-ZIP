@@ -21,6 +21,10 @@
 - 커뮤니티 화면은 동네 인증 뒤에만 열립니다. 서버 모드에서는 서버(DB)의 회원 동네와 인증 시각(`regionVerifiedAt`, 30일 유효)으로 판정합니다. 이 브라우저에 인증한 동네 이름이 없으면(다른 기기에서 인증했거나 브라우저 데이터를 지움) 로그인 응답의 회원 동네 이름(`region.fullName`을 `서울 중구`처럼 줄인 이름, 없으면 `region.name`)을 씁니다. 날씨·지도도 같은 동네를 씁니다([홈 날씨 위치](service-integrations.md#홈-날씨-위치)). 2026-11-26 전에는 브라우저의 동네 이름이 비면 서버에 인증이 있어도 다시 인증하라는 안내가 떴습니다. [입구](../../frontend/src/features/life/components/RegionAccessGate.tsx) · [인증 판정](../../frontend/src/features/life/derive.ts) · [판정 규칙](../../frontend/src/features/life/regionVerification.ts) · [판정 테스트](../../frontend/tests/region-verify-server.test.mjs)
 - 댓글·답글 알림(`COMMUNITY`)은 홈 알림 칸에서 안 읽은 것만 보입니다(2026-11-28). 같은 날 [알림 API 문서](../../frontend/API.md)의 알림 종류 설명에서 쓰레기 배출일을 뺐지만, 커뮤니티 표와 API는 바뀌지 않았습니다. [홈 알림 칸](../../frontend/src/features/life/components/HomePhotoCard.tsx) 2026-12-05 확인: 홈 알림 칸은 제목 옆 알림 동그라미를 누르면 열리는 창으로 옮겼고(디자인만 변경), 안 읽은 댓글 · 답글 알림만 보이는 규칙과 알림 API는 그대로입니다. 같은 날 `derive.ts`의 주석만 홈 "이번 주 일정" 카드에 맞게 고쳤고 커뮤니티 계산에는 영향이 없습니다.
 
+### 조회 수는 회원·글마다 하루 한 번
+
+2026-12-13부터 `POST /api/posts/{id}/views`는 같은 회원이 같은 글을 한국 시간 하루에 한 번만 세고 내 글은 세지 않습니다(KAN-524). 응답 `{ counted }`가 `true`일 때만 화면이 조회순 목록을 다시 받습니다. 서버는 글 행을 잠근 뒤 [post_views](database.md#글-조회-기록-v27)에 기록해 동시 요청의 중복과 교착을 막습니다. 30일 지난 기록은 정리 작업이 지우며 누적 조회 수는 그대로입니다. 적용 전에 쌓인 조회 수는 바꾸지 않습니다. 모의 API 모드는 기존처럼 화면에서 셉니다. [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [정리 작업](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupService.java)
+
 ### 이번 달 지금 뜨는 동네 이야기
 
 2026-12-10부터 한국 시간 기준으로 이번 달 1일 0시부터 다음 달 1일 0시 전까지 작성한 공개 글을 집계합니다. `GET /api/posts/trending`은 피드와 같은 동네·주제·검색어를 적용해 이 범위의 전체 글에서 공감 수 + 2 × 댓글 수 상위 5개를 반환합니다. 동점은 작성 시각·ID 내림차순입니다. 피드 페이지나 정렬을 바꿔도 순위 기준은 같습니다. 기존 게시글 작성 시각과 점수를 사용합니다. [서버 월·범위 계산](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [게시글 기간·순위 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [API 계약](../../backend/openapi.yaml)

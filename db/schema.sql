@@ -572,6 +572,17 @@ CREATE TABLE IF NOT EXISTS `post_likes` (
   CONSTRAINT `fk_post_likes_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='글 좋아요: 누가 어느 글에 좋아요를 눌렀는지.';
 
+-- 글 조회 기록: 같은 회원이 같은 글을 하루에 여러 번 열어도 조회 수는 한 번만 올라요.
+CREATE TABLE IF NOT EXISTS `post_views` (
+  `post_id` BIGINT UNSIGNED NOT NULL COMMENT '조회한 글 아이디',
+  `user_id` BIGINT UNSIGNED NOT NULL COMMENT '조회한 사용자 아이디',
+  `view_date` DATE NOT NULL COMMENT '조회한 날짜(한국 시간)',
+  PRIMARY KEY (`post_id`, `user_id`, `view_date`),
+  KEY `idx_post_views_date` (`view_date`),
+  CONSTRAINT `fk_post_views_post_id` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_post_views_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='글 조회 기록: 회원·글·날짜마다 한 번만 조회 수에 더해요. 30일 뒤 정리.';
+
 -- 댓글: 글에 달린 댓글. 지금 화면은 한 줄 댓글이지만 parent_id 로 대댓글도 만들 수 있게 열어 뒀습니다.
 CREATE TABLE IF NOT EXISTS `comments` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '댓글 아이디 — 자동 증가',

@@ -99,7 +99,7 @@ class OperationsMonitoringIntegrationTests {
         assertThat(get(appPort, METRICS, member).statusCode()).isEqualTo(403);
 
         var cleanup = mock(DataCleanupService.class);
-        when(cleanup.cleanup(any())).thenReturn(new DataCleanupService.Result(0, 0, 0, 0));
+        when(cleanup.cleanup(any())).thenReturn(new DataCleanupService.Result(0, 0, 0, 0, 0));
         var withdrawalFiles = mock(WithdrawalFileDeletion.class);
         when(withdrawalFiles.retryDue()).thenReturn(true);
         var scheduler = new DataCleanupScheduler(cleanup, clock, jobMetrics, withdrawalFiles);

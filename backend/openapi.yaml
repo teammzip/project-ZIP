@@ -1249,9 +1249,10 @@ paths:
     post:
       tags: [커뮤니티 · 첨부 · 신고]
       summary: 공개 게시글 조회 수 증가
+      description: 회원·글마다 한국 시간 하루 한 번만 세고 내 글은 세지 않습니다.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       responses:
-        '204': { description: 집계 완료 }
+        '200': { description: 이번 요청으로 조회 수가 올랐는지, content: { application/json: { schema: { type: object, required: [counted], properties: { counted: { type: boolean } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/posts/{id}:
     get:

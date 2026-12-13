@@ -116,6 +116,10 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 2026-12-13 dev `c81cd58`과 병합한 검증본에서 MySQL 8.0.46 컨테이너로 V23→V24→V25를 각 1건씩 적용했습니다. V24의 기존 분류 색 NULL과 색 제약, 실제 API의 색 저장·수정·자동 색 초기화·회원 간 수정 차단, V25의 기존 회원·프로필·일정·분류 보존, Flyway validate와 재실행 0건, 버전 행의 회원 외래 키·삭제 연쇄와 쓰기 롤백을 확인했습니다. [순차 이관·API 회귀 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [SQL 2회 기준](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java)
 
+## 글 조회 기록 V27
+
+2026-12-13의 [V27__post_views.sql](../../db/flyway/V27__post_views.sql)은 `post_views(post_id, user_id, view_date)`를 기본 키로 만들고 글·회원이 지워지면 함께 지웁니다. `view_date`는 한국 시간 날짜이며 30일 지난 행은 정리합니다. 격리 MySQL의 통합 테스트에서 확인했고 팀 DB와 배포 DB에는 적용하지 않았습니다. 적용은 백업 뒤에 진행합니다. 동작은 [조회 수 규칙](community-operations.md#조회-수는-회원글마다-하루-한-번)에 있습니다.
+
 ## 메모 휴지통 V17
 
 2026-12-09의 `V17__memo_trash.sql`은 `memos.trashed_at`과 만료된 행을 찾는 `idx_memos_trashed_user`를 추가합니다. 기존 데이터는 활성 상태를 유지합니다. 영구 삭제는 회원 잠금과 이동 시각 조건으로 복원과 경합하더라도 만료된 휴지통 메모에만 적용합니다. [V17 마이그레이션](../../db/flyway/V17__memo_trash.sql) · [적용 절차](../../db/migrations/README.md#메모-휴지통-v17) · [휴지통 동작](ledger-memos.md#메모-메뉴와-휴지통)

@@ -55,6 +55,15 @@ class DataCleanupTests {
         assertEquals(0, service.cleanup(NOW).total());
     }
 
+    @Test void deletesPostViewRecordsOlderThanThirtyDays() {
+        jdbc.update("INSERT INTO posts (id, user_id, region_id, category, title, body) VALUES (1, 1, 1, 'FREE', '글', '내용')");
+        // NOW 는 한국 시간 2026-11-24. 30일 전(10-25)까지 남기고 그 앞은 지움
+        jdbc.update("INSERT INTO post_views (post_id, user_id, view_date) VALUES (1, 1, '2026-10-24'), (1, 1, '2026-10-25'), (1, 1, '2026-11-24')");
+        assertEquals(1, service.cleanup(NOW).postViews());
+        assertEquals(List.of("2026-10-25", "2026-11-24"),
+            jdbc.queryForList("SELECT view_date FROM post_views ORDER BY view_date", String.class));
+    }
+
     @Test void permanentlyDeletesOnlyTrashAtOrPastThirtyDays() {
         jdbc.update("INSERT INTO memos (user_id,title,body,items,trashed_at) VALUES (1,'보관','본문','[]',NULL), (1,'만료','본문','[]',?), (1,'복원 가능','본문','[]',?)",
             ago(Duration.ofDays(30)), ago(Duration.ofDays(30).minusSeconds(1)));

@@ -69,7 +69,7 @@ export const communityApi = {
     return apiClient.post<void>('/posts/search-terms', body)
   },
   post: async (id: number) => toPostDetail((await apiClient.get<ServerPostDetail>(`/posts/${id}`)).data),
-  recordView: (id: number) => apiClient.post(`/posts/${id}/views`),
+  recordView: async (id: number) => (await apiClient.post<{ counted: boolean }>(`/posts/${id}/views`)).data,
   popularPosts: async () => (await apiClient.get<ServerPostSummary[]>('/posts/popular')).data.map(toPostSummary),
   trendingPosts: async (scope: Scope, cat: string, q: string, signal: AbortSignal, regionId?: string) =>
     (await apiClient.get<ServerPostSummary[]>('/posts/trending', { params: postFilters(scope, cat, q, regionId), signal })).data.map(toPostSummary),

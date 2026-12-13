@@ -32,6 +32,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-13
+- moon — 게시글 조회 수를 회원·글마다 한국 시간 하루 한 번만 세고 내 글은 제외합니다. `POST /api/posts/{id}/views`가 `{ counted }`를 돌려주고, 30일 지난 조회 기록은 정리합니다. [조회 수 규칙](wiki/topics/community-operations.md)
 - moon — 내 집 정보 저장이 저장 전 계약 행을 한 번에 읽고(SQL 3회→1회), 저장 장소 여부는 목록 대신 회원·장소 ID 한 건으로 확인합니다. API 계약 변화 없음(검증: H2 567건·외부 2건 건너뜀, MySQL 통합 47건) → [집 정보](wiki/topics/home-info.md)
 - Claude — 메모 도구의 "고정"·"체크리스트" 단추가 좁은 화면(1100px 이하)에서 빈 모양으로 보이던 문제 수정: 아이콘과 접근성 이름을 넣고, 넓은 화면에서는 아이콘과 글자 사이를 띄움
 - Claude — `deploy/backup.sh`가 DB 덤프에 실패해도 성공으로 끝나던 문제 수정: 덤프 완료를 확인한 뒤 압축하고, 실패·중단 때는 덜 만들어진 백업 파일을 지움
@@ -300,6 +301,7 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-13
+- moon — `V27__post_views.sql`로 글 조회 기록 표를 추가하고 `schema.sql`에 반영했습니다. (팀 DB·배포 DB 미적용)
 - moon — `V26__privacy_collection_items.sql`과 `schema.sql` 기본 약관을 화면 처리방침과 맞췄습니다(동의 기록 유지). 이후 약관 마이그레이션까지 비교하도록 약관 MySQL 테스트를 고쳤습니다. (검증: 백엔드 567건 · MySQL 통합 47건 통과, 배포 DB 미적용)
 - moon — `V25__calendar_list_versions.sql`로 회원별 일정 목록 변경 값 표를 추가하고 `schema.sql`·스키마 검사 기대값을 맞췄습니다. Flyway 적용 뒤 새 백엔드를 배포합니다. [V25 적용](db/migrations/README.md#일정-목록-버전-v25) (검증본: 격리 MySQL 8.0.46에서 V23→V24→V25 이관·기존 데이터 보존 통과)
 - 곽성미 — `V24__event_category_color.sql`로 `event_categories.color`(NULL = 자동, `#rrggbb` CHECK)를 추가하고 `schema.sql`·감사 자료를 갱신했습니다. 정적 검사 8건 통과, 격리 MySQL 9.6 검사는 이 PC에서 미실행. [V24](wiki/topics/database.md#일정-카테고리-색-v24)
@@ -434,6 +436,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-13
+- moon — 조회 수가 실제로 올랐을 때만 조회순 목록을 다시 받습니다. [조회 수 규칙](wiki/topics/community-operations.md)
 - moon — 로봇 그림을 PNG 256KB에서 WebP 29KB로 바꾸고, 관리자 `처리 대기 신고` 수에 장소 리뷰 신고를 더했습니다. `리뷰 신고` 탭에도 대기 배지를 표시합니다(검증: 프론트 Node 372건·린트·빌드·관리자 브라우저 테스트 5건) → [관리자 신고](wiki/topics/community-operations.md)
 - moon — 개인정보 처리방침 1·2번에 실제 수집 항목과 처리 목적을 보완하고 5번에 서버·데이터 보관 업체(Google Cloud 서울 리전)를 적었습니다. 약관 버전은 그대로입니다. [약관 현황](wiki/topics/service-integrations.md)
 - 곽성미 — 일정 필터와 일정 기록하기 카테고리를 색 원 한 줄(시안 A)로 바꿨습니다. 짧은 이름 표시, 넘치면 가로 스크롤(넘칠 때만 끝 흐림), 기록 창은 고른 원 체크·편집 원 고정. 카테고리가 비어 있을 때 필터 구분선 계산으로 일정 화면이 멈추던 버그 수정. Node 373건·브라우저 9건 통과. [색 원 필터](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)

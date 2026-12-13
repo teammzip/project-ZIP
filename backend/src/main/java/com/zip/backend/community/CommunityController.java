@@ -68,8 +68,7 @@ public class CommunityController {
     public PostResponse post(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { return community.post(userId(jwt), id); }
 
     @PostMapping("/api/posts/{id}/views")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void recordView(@PathVariable String id) { community.recordView(id); }
+    public PostViewResponse recordView(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) { return community.recordView(userId(jwt), id); }
 
     @PostMapping("/api/posts")
     @ResponseStatus(HttpStatus.CREATED)

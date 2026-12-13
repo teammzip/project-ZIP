@@ -829,6 +829,37 @@ class MySqlIntegrationTests {
     }
 
     @Test
+    void concurrentPostViewsCountEachMemberOncePerDay() throws Exception {
+        String writer = login("viewwriter"), one = login("viewone"), two = login("viewtwo");
+        long author = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'viewwriter'", Long.class);
+        jdbc.update("INSERT INTO posts (user_id, region_id, category, title, body) SELECT ?, id, 'FREE', '조회수 검증', '내용' FROM regions ORDER BY id LIMIT 1", author);
+        long post = jdbc.queryForObject("SELECT id FROM posts WHERE user_id = ?", Long.class, author);
+
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(4);
+        try {
+            var requests = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (String token : new String[] {one, one, two, two}) {
+                Callable<Boolean> view = () -> {
+                    if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Views did not start");
+                    var response = call(token, post("/api/posts/{id}/views", post), null).andExpect(status().isOk());
+                    return JsonPath.read(response.andReturn().getResponse().getContentAsString(), "$.counted");
+                };
+                requests.add(pool.submit(view));
+            }
+            start.countDown();
+            int counted = 0;
+            for (var request : requests) if (request.get(20, TimeUnit.SECONDS)) counted++;
+            assertThat(counted).isEqualTo(2);
+        } finally {
+            pool.shutdownNow();
+        }
+        call(writer, post("/api/posts/{id}/views", post), null).andExpect(jsonPath("$.counted").value(false));
+        assertThat(jdbc.queryForObject("SELECT view_count FROM posts WHERE id = ?", Integer.class, post)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM post_views WHERE post_id = ?", Integer.class, post)).isEqualTo(2);
+    }
+
+    @Test
     void concurrentNotificationPollsReconcileTheSameEventOnce() throws Exception {
         String token = login("mysqlevt");
         long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = ?", Long.class, "mysqlevt");
