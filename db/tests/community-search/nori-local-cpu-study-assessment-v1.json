@@ -1,0 +1,2747 @@
+{
+  "checkedOn": "2026-12-14",
+  "scope": "Local isolated Docker Nori CPU study, 2026-12-13 through 2026-12-14. No Google Cloud/Gemini/paid VM or staging service used in this follow-up.",
+  "environment": {
+    "dockerDesktopLogicalProcessors": 16,
+    "dockerDesktopMemoryBytes": 16439439360,
+    "sharedCpuset": [
+      0,
+      1
+    ],
+    "servicesSharingCpuset": [
+      "nori-api",
+      "nori-db",
+      "nori-es",
+      "trial"
+    ],
+    "availableParallelismConfirmed": 2,
+    "splitAffinity": {
+      "serverCpus": [
+        0,
+        1
+      ],
+      "clientCpu": 2,
+      "workersAndScannersOnServerCpus": true,
+      "runnerCgroupCpus": [
+        0,
+        1,
+        2
+      ]
+    },
+    "fourCpuAffinity": {
+      "serverCpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "clientCpu": 4,
+      "workersAndScannersOnServerCpus": true,
+      "runnerCgroupCpus": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "jvmActiveProcessorCount": 4,
+      "serverContainerHealth": [
+        "/zip-nori-cpu-four-1214-nori-api-1 health=healthy restart=0 oom=false cpuset=0,1,2,3 ports={}",
+        "/zip-nori-cpu-four-1214-nori-db-1 health=healthy restart=0 oom=false cpuset=0,1,2,3 ports={}",
+        "/zip-nori-cpu-four-1214-nori-es-1 health=healthy restart=0 oom=false cpuset=0,1,2,3 ports={}"
+      ],
+      "internalNetwork": true,
+      "distinctVolumes": [
+        "zip-nori-cpu-four-1214_nori-db-data",
+        "zip-nori-cpu-four-1214_nori-es-data"
+      ],
+      "workerAndScannerLogPins": [
+        "Index worker CPU affinity: 0,1,2,3",
+        "Index worker CPU affinity: 0,1,2,3",
+        "Rebuild scanner CPU affinity: 0,1,2,3",
+        "Rebuild scanner CPU affinity: 0,1,2,3",
+        "Index worker CPU affinity: 0,1,2,3"
+      ]
+    },
+    "baselineJvmActiveProcessorCount": 4,
+    "optimizedJvmActiveProcessorCount": 2,
+    "apiHeapMiB": 512,
+    "esHeapMiB": 512,
+    "mysqlBufferPoolMiB": 128,
+    "internalNetwork": true,
+    "publishedHostPorts": 0,
+    "distinctVolumesPerProject": true,
+    "syntheticDataOnly": true,
+    "cloudChargesCreated": 0,
+    "notes": "Local CPU affinity is not a reproduction of Cloud Shell CPU model, memory limits, storage, or scheduling. Docker host has additional CPUs and memory."
+  },
+  "inputVerification": {
+    "rawResults": {
+      "cloud": {
+        "file": "nori-staging-cloudshell-trial-results-v1.json",
+        "sha256": "3df6edf2c425491ec7c264d7c1c07f02664da1b1267cf391029a0c19eb4c548f",
+        "gitBase": "199aa7e97e9b60ae4972ed8c74ed92b8b02e5a53"
+      },
+      "local": {
+        "file": "nori-staging-trial-results-v1.json",
+        "sha256": "97d60317a5412edd811c8c664b87e1ce9466ebfc7c5c39c8b3b6cfd571fb7205",
+        "gitBase": "199aa7e97e9b60ae4972ed8c74ed92b8b02e5a53"
+      },
+      "baseline": {
+        "file": "nori-local-cpu-baseline-results-v1.json",
+        "sha256": "5b62074db7c65daba5bde192ecb6fcb2ed56650036983cc2b56788ab02d109f2",
+        "gitBase": "53f37b2c97f7b5df574cc62de2d698352b4b47f5"
+      },
+      "attempt1": {
+        "file": "nori-local-cpu-optimized-attempt1-results-v1.json",
+        "sha256": "bb4105ca0710e95bba8e1ba460c14e1fdb52e63b77b4043722994fda032f014c",
+        "gitBase": "53f37b2c97f7b5df574cc62de2d698352b4b47f5"
+      },
+      "final": {
+        "file": "nori-local-cpu-optimized-results-v1.json",
+        "sha256": "502628bfe43310b7fa7dff8a181d32543704b2a616c3625d41a9be6f33952bc6",
+        "gitBase": "9967152c2be09d2544d6c1361d73d02712b633d5"
+      },
+      "split": {
+        "file": "nori-local-cpu-split-results-v1.json",
+        "sha256": "82ee15b1e87e0cb0aaeb2a83a3353b15d1cb9712c6f6baa58b8667a9bb630f7a",
+        "gitBase": "9967152c2be09d2544d6c1361d73d02712b633d5"
+      },
+      "four": {
+        "file": "nori-local-cpu-four-results-v1.json",
+        "sha256": "def890812947689f8c7acad667b85c87186de879d71f88116b5763effea56884",
+        "gitBase": "f3965012f3e5e74818b4a1cd20e523e508d3be4d"
+      }
+    },
+    "immutableFieldsMatch": {
+      "fixtureSha256": true,
+      "jarSha256": true,
+      "posts": true,
+      "rulesSha256": true,
+      "comparisonScopeSha256": true,
+      "refinementAdapterSha256": true,
+      "experiment": true,
+      "workloadSha256": true,
+      "mixedRunnerSha256": true,
+      "capacityWorkloadSha256": true,
+      "rebuildWorkloadSha256": true,
+      "rebuildRestartWorkloadSha256": true
+    },
+    "immutableDurableFilesMatch": {
+      "nori-index-document.cjs": true,
+      "nori-index-outbox.sql": true,
+      "run-nori-rebuild.cjs": true,
+      "nori-rebuild-load.cjs": true,
+      "run-nori-outage-capacity.cjs": true
+    },
+    "changedFiles": [
+      "engine-comparison-repository.java.txt",
+      "nori-backend-classpath.cjs",
+      "nori-index-worker.cjs",
+      "compare-engines.cjs",
+      "nori-fallback-equivalence.cjs",
+      "mysql-fallback-projection.sql",
+      "compose.cpu-study.yml",
+      "compose.cpu-study-split.yml",
+      "nori-rebuild-scan.cjs",
+      "Dockerfile"
+    ],
+    "notes": "Baseline source image was the earlier local trial; gitBase is the revision supplied to the runner, not a claim that all trial sources are from that commit. JAR and fixed inputs unchanged.",
+    "repositorySourceComparison": {
+      "baselineImageSha256": "1a1d749bea52a5e61a7427a1dac8e382e13a545ec42c6f6ddf04b3a0d82c18ba",
+      "finalImageSha256": "cb3aa24bc20b846555f1965b18aab6821e929a8985a2df73cb801de7d4140246",
+      "differences": [
+        "LocalDate import",
+        "lockVisiblePostAuthor method",
+        "insertView method"
+      ],
+      "notes": "Compared actual files from local images ignoring line ending whitespace; the differences are the concurrent daily view-recording feature, not search/list/write/rebuild paths exercised by the benchmark. JAR and all listed fixed inputs still match. Split 2 CPU and 4 CPU use the identical image and all runner/adapter/durable hashes match."
+    },
+    "finalTwoVsFourSameCode": true
+  },
+  "bottlenecks": {
+    "baselineDigests": {
+      "legacy-like": {
+        "statements": 2864,
+        "cumulativeSeconds": 528.91,
+        "examinedRows": 15540850
+      },
+      "other": {
+        "statements": 32018,
+        "cumulativeSeconds": 63.89,
+        "examinedRows": 1271817
+      },
+      "nori-hydration": {
+        "statements": 3259,
+        "cumulativeSeconds": 20.53,
+        "examinedRows": 12642039
+      },
+      "pending-worker": {
+        "statements": 853,
+        "cumulativeSeconds": 2.1,
+        "examinedRows": 419006
+      },
+      "rebuild-scan": {
+        "statements": 52,
+        "cumulativeSeconds": 0.42,
+        "examinedRows": 25816
+      }
+    },
+    "attempt1Digests": {
+      "projected-like": {
+        "statements": 3570,
+        "cumulativeSeconds": 454.27,
+        "examinedRows": 236634
+      },
+      "other": {
+        "statements": 37676,
+        "cumulativeSeconds": 83.07,
+        "examinedRows": 1393613
+      },
+      "nori-hydration": {
+        "statements": 3260,
+        "cumulativeSeconds": 6.41,
+        "examinedRows": 506988
+      },
+      "pending-worker": {
+        "statements": 811,
+        "cumulativeSeconds": 1.03,
+        "examinedRows": 22496
+      },
+      "rebuild-scan": {
+        "statements": 52,
+        "cumulativeSeconds": 0.6,
+        "examinedRows": 25816
+      }
+    },
+    "finalDigests": {
+      "gram-prefilter-like": {
+        "statements": 2758,
+        "cumulativeSeconds": 254.18,
+        "examinedRows": 223056
+      },
+      "nori-hydration": {
+        "statements": 3238,
+        "cumulativeSeconds": 8.31,
+        "examinedRows": 502287
+      },
+      "other": {
+        "statements": 33883,
+        "cumulativeSeconds": 190.66,
+        "examinedRows": 47088100
+      },
+      "pending-worker": {
+        "statements": 646,
+        "cumulativeSeconds": 1.15,
+        "examinedRows": 22472
+      },
+      "projected-like": {
+        "statements": 704,
+        "cumulativeSeconds": 87.06,
+        "examinedRows": 7098
+      },
+      "rebuild-scan": {
+        "statements": 52,
+        "cumulativeSeconds": 0.69,
+        "examinedRows": 25816
+      }
+    },
+    "splitDigests": {
+      "gram-prefilter-like": {
+        "statements": 2860,
+        "cumulativeSeconds": 270.78,
+        "examinedRows": 231192
+      },
+      "nori-hydration": {
+        "statements": 3249,
+        "cumulativeSeconds": 8.67,
+        "examinedRows": 504802
+      },
+      "other": {
+        "statements": 34553,
+        "cumulativeSeconds": 145,
+        "examinedRows": 45898264
+      },
+      "pending-worker": {
+        "statements": 656,
+        "cumulativeSeconds": 1.11,
+        "examinedRows": 22512
+      },
+      "projected-like": {
+        "statements": 748,
+        "cumulativeSeconds": 93.18,
+        "examinedRows": 7566
+      },
+      "rebuild-scan": {
+        "statements": 52,
+        "cumulativeSeconds": 1.43,
+        "examinedRows": 25816
+      }
+    },
+    "fourDigests": {
+      "gram-prefilter-like": {
+        "statements": 2872,
+        "cumulativeSeconds": 21.44,
+        "examinedRows": 231972
+      },
+      "nori-hydration": {
+        "statements": 3260,
+        "cumulativeSeconds": 6.19,
+        "examinedRows": 506986
+      },
+      "other": {
+        "statements": 35528,
+        "cumulativeSeconds": 79.16,
+        "examinedRows": 45912079
+      },
+      "pending-worker": {
+        "statements": 877,
+        "cumulativeSeconds": 0.77,
+        "examinedRows": 22520
+      },
+      "projected-like": {
+        "statements": 754,
+        "cumulativeSeconds": 8.49,
+        "examinedRows": 7656
+      },
+      "rebuild-scan": {
+        "statements": 52,
+        "cumulativeSeconds": 0.14,
+        "examinedRows": 25816
+      }
+    },
+    "digestMetric": "MySQL performance_schema cumulative statement elapsed time, not CPU-seconds; concurrent waits overlap and derived-query examined rows can be incomplete.",
+    "cpuSamples": {
+      "baseline": {
+        "samples": 15,
+        "unit": "Docker CPU percent, 100% = one logical CPU; sequential per-container readings may not sum to an exact cgroup sample.",
+        "maxByService": {
+          "nori-db-1": 124.14,
+          "nori-api-1": 84.97,
+          "nori-es-1": 66.43,
+          "trial": 49.84
+        },
+        "maxSum": 221.54,
+        "samplesDuringRunner": [
+          {
+            "date": "2026-12-13T18:41:33.5152361+09:00",
+            "trial": 34.34,
+            "nori-api-1": 49.78,
+            "nori-es-1": 37,
+            "nori-db-1": 13.2
+          },
+          {
+            "date": "2026-12-13T18:41:45.9992771+09:00",
+            "trial": 39.22,
+            "nori-api-1": 34.84,
+            "nori-es-1": 32.7,
+            "nori-db-1": 14.78
+          },
+          {
+            "date": "2026-12-13T18:41:58.4175580+09:00",
+            "trial": 35.1,
+            "nori-api-1": 32.41,
+            "nori-es-1": 29.73,
+            "nori-db-1": 16.51
+          },
+          {
+            "date": "2026-12-13T18:42:10.8007560+09:00",
+            "trial": 40.18,
+            "nori-api-1": 47,
+            "nori-es-1": 29.82,
+            "nori-db-1": 21.58
+          },
+          {
+            "date": "2026-12-13T18:42:23.2462263+09:00",
+            "trial": 41.72,
+            "nori-api-1": 84.97,
+            "nori-es-1": 28.33,
+            "nori-db-1": 25.5
+          },
+          {
+            "date": "2026-12-13T18:42:35.6623544+09:00",
+            "trial": 46.11,
+            "nori-api-1": 48.36,
+            "nori-es-1": 42.44,
+            "nori-db-1": 38.56
+          },
+          {
+            "date": "2026-12-13T18:42:48.0822396+09:00",
+            "trial": 49.84,
+            "nori-api-1": 47.23,
+            "nori-es-1": 33.87,
+            "nori-db-1": 30.94
+          },
+          {
+            "date": "2026-12-13T18:43:00.5286478+09:00",
+            "trial": 48.17,
+            "nori-api-1": 44.54,
+            "nori-es-1": 34.75,
+            "nori-db-1": 35.2
+          },
+          {
+            "date": "2026-12-13T18:43:13.0979396+09:00",
+            "trial": 48.72,
+            "nori-api-1": 33.69,
+            "nori-es-1": 30.91,
+            "nori-db-1": 30.13
+          },
+          {
+            "date": "2026-12-13T18:43:25.5885932+09:00",
+            "trial": 33.67,
+            "nori-api-1": 44.53,
+            "nori-es-1": 66.43,
+            "nori-db-1": 76.91
+          },
+          {
+            "date": "2026-12-13T18:43:38.3768252+09:00",
+            "trial": 32.67,
+            "nori-api-1": 46.76,
+            "nori-es-1": 13.68,
+            "nori-db-1": 118.61
+          },
+          {
+            "date": "2026-12-13T18:43:51.1061503+09:00",
+            "trial": 37.61,
+            "nori-api-1": 44.13,
+            "nori-es-1": 44.08,
+            "nori-db-1": 88.28
+          },
+          {
+            "date": "2026-12-13T18:44:04.0928488+09:00",
+            "trial": 29.42,
+            "nori-api-1": 47.63,
+            "nori-es-1": 13.18,
+            "nori-db-1": 124.14
+          },
+          {
+            "date": "2026-12-13T18:44:16.9830342+09:00",
+            "trial": 31.21,
+            "nori-api-1": 42.67,
+            "nori-es-1": 9.9,
+            "nori-db-1": 105.99
+          },
+          {
+            "date": "2026-12-13T18:44:29.5084633+09:00",
+            "trial": 0,
+            "nori-api-1": 0.41,
+            "nori-es-1": 2.89,
+            "nori-db-1": 7.65
+          }
+        ]
+      },
+      "attempt1": {
+        "samples": 15,
+        "unit": "Docker CPU percent, 100% = one logical CPU; sequential per-container readings may not sum to an exact cgroup sample.",
+        "maxByService": {
+          "nori-db-1": 116.09,
+          "nori-api-1": 86.88,
+          "nori-es-1": 76.29,
+          "trial": 54.7
+        },
+        "maxSum": 212.88,
+        "samplesDuringRunner": [
+          {
+            "date": "2026-12-13T18:47:47.6770165+09:00",
+            "trial": 27.27,
+            "nori-api-1": 86.88,
+            "nori-db-1": 12.34,
+            "nori-es-1": 76.29
+          },
+          {
+            "date": "2026-12-13T18:48:00.1539748+09:00",
+            "trial": 31.13,
+            "nori-api-1": 57.26,
+            "nori-db-1": 13.62,
+            "nori-es-1": 45.17
+          },
+          {
+            "date": "2026-12-13T18:48:12.5716257+09:00",
+            "trial": 37.62,
+            "nori-api-1": 56.02,
+            "nori-db-1": 18.16,
+            "nori-es-1": 63.13
+          },
+          {
+            "date": "2026-12-13T18:48:25.2382381+09:00",
+            "trial": 35.72,
+            "nori-api-1": 23.49,
+            "nori-db-1": 19.3,
+            "nori-es-1": 29.83
+          },
+          {
+            "date": "2026-12-13T18:48:37.6778389+09:00",
+            "trial": 46.48,
+            "nori-api-1": 31.07,
+            "nori-db-1": 14.32,
+            "nori-es-1": 40.5
+          },
+          {
+            "date": "2026-12-13T18:48:50.1298040+09:00",
+            "trial": 42.75,
+            "nori-api-1": 43.56,
+            "nori-db-1": 23.12,
+            "nori-es-1": 44.38
+          },
+          {
+            "date": "2026-12-13T18:49:02.5654110+09:00",
+            "trial": 46.65,
+            "nori-api-1": 50.25,
+            "nori-db-1": 20.37,
+            "nori-es-1": 26.29
+          },
+          {
+            "date": "2026-12-13T18:49:14.9548672+09:00",
+            "trial": 34.44,
+            "nori-api-1": 58.09,
+            "nori-db-1": 24.07,
+            "nori-es-1": 43.08
+          },
+          {
+            "date": "2026-12-13T18:49:27.3731843+09:00",
+            "trial": 47.63,
+            "nori-api-1": 51.1,
+            "nori-db-1": 21.51,
+            "nori-es-1": 37.13
+          },
+          {
+            "date": "2026-12-13T18:49:39.8922463+09:00",
+            "trial": 54.7,
+            "nori-api-1": 55.87,
+            "nori-db-1": 22.68,
+            "nori-es-1": 26.61
+          },
+          {
+            "date": "2026-12-13T18:49:52.4748854+09:00",
+            "trial": 37.52,
+            "nori-api-1": 49.39,
+            "nori-db-1": 77.8,
+            "nori-es-1": 6.11
+          },
+          {
+            "date": "2026-12-13T18:50:05.3742212+09:00",
+            "trial": 46.39,
+            "nori-api-1": 41.23,
+            "nori-db-1": 81.09,
+            "nori-es-1": 44.17
+          },
+          {
+            "date": "2026-12-13T18:50:18.3698293+09:00",
+            "trial": 44.14,
+            "nori-api-1": 55.19,
+            "nori-db-1": 95.98,
+            "nori-es-1": 15.28
+          },
+          {
+            "date": "2026-12-13T18:50:31.1541367+09:00",
+            "trial": 43.34,
+            "nori-api-1": 34.11,
+            "nori-db-1": 116.09,
+            "nori-es-1": 9.29
+          },
+          {
+            "date": "2026-12-13T18:50:43.9696217+09:00",
+            "trial": 38.75,
+            "nori-api-1": 27.65,
+            "nori-db-1": 97.6,
+            "nori-es-1": 7.34
+          }
+        ]
+      },
+      "final": {
+        "samples": 20,
+        "unit": "Docker CPU percent, 100% = one logical CPU; sequential per-container readings may not sum to an exact cgroup sample.",
+        "maxByService": {
+          "nori-db-1": 104.91,
+          "nori-api-1": 85.79,
+          "nori-es-1": 103.29,
+          "trial": 99.76
+        },
+        "maxSum": 215.53,
+        "samplesDuringRunner": [
+          {
+            "date": "2026-12-14T00:15:17.9729935+09:00",
+            "trial": 0,
+            "nori-api-1": 17.1,
+            "nori-db-1": 104.91,
+            "nori-es-1": 1.01
+          },
+          {
+            "date": "2026-12-14T00:15:30.6147029+09:00",
+            "trial": 51.55,
+            "nori-api-1": 14.76,
+            "nori-db-1": 7.71,
+            "nori-es-1": 91.21
+          },
+          {
+            "date": "2026-12-14T00:15:43.1780934+09:00",
+            "trial": 45.04,
+            "nori-api-1": 0.25,
+            "nori-db-1": 9.4,
+            "nori-es-1": 103.29
+          },
+          {
+            "date": "2026-12-14T00:15:55.7901601+09:00",
+            "trial": 34.31,
+            "nori-api-1": 79.52,
+            "nori-db-1": 27.21,
+            "nori-es-1": 61.68
+          },
+          {
+            "date": "2026-12-14T00:16:08.4079208+09:00",
+            "trial": 38.93,
+            "nori-api-1": 82.63,
+            "nori-db-1": 21.65,
+            "nori-es-1": 60.3
+          },
+          {
+            "date": "2026-12-14T00:16:21.0722418+09:00",
+            "trial": 35.59,
+            "nori-api-1": 85.79,
+            "nori-db-1": 22.05,
+            "nori-es-1": 56.42
+          },
+          {
+            "date": "2026-12-14T00:16:33.6575031+09:00",
+            "trial": 33.65,
+            "nori-api-1": 75.04,
+            "nori-db-1": 21.2,
+            "nori-es-1": 36.96
+          },
+          {
+            "date": "2026-12-14T00:16:46.2573990+09:00",
+            "trial": 43.08,
+            "nori-api-1": 43.01,
+            "nori-db-1": 22.08,
+            "nori-es-1": 22.43
+          },
+          {
+            "date": "2026-12-14T00:16:58.8523012+09:00",
+            "trial": 47.81,
+            "nori-api-1": 60.18,
+            "nori-db-1": 33.23,
+            "nori-es-1": 50.49
+          },
+          {
+            "date": "2026-12-14T00:17:11.5770904+09:00",
+            "trial": 54.2,
+            "nori-api-1": 78.21,
+            "nori-db-1": 34.21,
+            "nori-es-1": 48.91
+          },
+          {
+            "date": "2026-12-14T00:17:24.1748779+09:00",
+            "trial": 55.82,
+            "nori-api-1": 68.92,
+            "nori-db-1": 31.56,
+            "nori-es-1": 52.66
+          },
+          {
+            "date": "2026-12-14T00:17:36.7535576+09:00",
+            "trial": 48.1,
+            "nori-api-1": 57.45,
+            "nori-db-1": 30.48,
+            "nori-es-1": 34.67
+          },
+          {
+            "date": "2026-12-14T00:17:49.3088765+09:00",
+            "trial": 59,
+            "nori-api-1": 38.27,
+            "nori-db-1": 31.14,
+            "nori-es-1": 50.98
+          },
+          {
+            "date": "2026-12-14T00:18:01.9036253+09:00",
+            "trial": 34.58,
+            "nori-api-1": 59.3,
+            "nori-db-1": 70.16,
+            "nori-es-1": 16.16
+          },
+          {
+            "date": "2026-12-14T00:18:14.8673074+09:00",
+            "trial": 44.02,
+            "nori-api-1": 66.84,
+            "nori-db-1": 66.86,
+            "nori-es-1": 17.45
+          },
+          {
+            "date": "2026-12-14T00:18:28.3635663+09:00",
+            "trial": 54.4,
+            "nori-api-1": 57.12,
+            "nori-db-1": 71.77,
+            "nori-es-1": 7.57
+          },
+          {
+            "date": "2026-12-14T00:18:41.6676824+09:00",
+            "trial": 49.25,
+            "nori-api-1": 56.86,
+            "nori-db-1": 84.71,
+            "nori-es-1": 6.54
+          },
+          {
+            "date": "2026-12-14T00:18:54.8819576+09:00",
+            "trial": 39.23,
+            "nori-api-1": 36.22,
+            "nori-db-1": 64.19,
+            "nori-es-1": 46.98
+          },
+          {
+            "date": "2026-12-14T00:19:07.7577791+09:00",
+            "trial": 99.76,
+            "nori-api-1": 13.27,
+            "nori-db-1": 13.74,
+            "nori-es-1": 26.76
+          },
+          {
+            "date": "2026-12-14T00:19:20.4347511+09:00",
+            "trial": 5.27,
+            "nori-api-1": 27.35,
+            "nori-db-1": 81.61,
+            "nori-es-1": 0.84
+          }
+        ]
+      },
+      "split": {
+        "samples": 21,
+        "unit": "Docker CPU percent, 100% = one logical CPU; sequential per-container readings may not sum to an exact cgroup sample.",
+        "maxByService": {
+          "nori-db-1": 101.89,
+          "nori-api-1": 86.19,
+          "nori-es-1": 144.2,
+          "trial": 109.13
+        },
+        "maxSum": 228.68,
+        "samplesDuringRunner": [
+          {
+            "date": "2026-12-14T00:24:32.5440118+09:00",
+            "trial": 5.48,
+            "nori-api-1": 13.23,
+            "nori-db-1": 95.07,
+            "nori-es-1": 1.3
+          },
+          {
+            "date": "2026-12-14T00:24:45.1394407+09:00",
+            "trial": 5.36,
+            "nori-api-1": 17.36,
+            "nori-db-1": 98.75,
+            "nori-es-1": 8.8
+          },
+          {
+            "date": "2026-12-14T00:24:57.6953899+09:00",
+            "trial": 57.82,
+            "nori-api-1": 15.79,
+            "nori-db-1": 10.87,
+            "nori-es-1": 144.2
+          },
+          {
+            "date": "2026-12-14T00:25:10.2427648+09:00",
+            "trial": 53.23,
+            "nori-api-1": 16.94,
+            "nori-db-1": 11.67,
+            "nori-es-1": 55.56
+          },
+          {
+            "date": "2026-12-14T00:25:22.8309638+09:00",
+            "trial": 36.44,
+            "nori-api-1": 77.26,
+            "nori-db-1": 16.36,
+            "nori-es-1": 77.65
+          },
+          {
+            "date": "2026-12-14T00:25:35.5501573+09:00",
+            "trial": 40.35,
+            "nori-api-1": 86.19,
+            "nori-db-1": 17.02,
+            "nori-es-1": 81.7
+          },
+          {
+            "date": "2026-12-14T00:25:48.3008233+09:00",
+            "trial": 39.09,
+            "nori-api-1": 60.95,
+            "nori-db-1": 15.78,
+            "nori-es-1": 41.16
+          },
+          {
+            "date": "2026-12-14T00:26:00.9561250+09:00",
+            "trial": 50.92,
+            "nori-api-1": 46.37,
+            "nori-db-1": 17.16,
+            "nori-es-1": 36.79
+          },
+          {
+            "date": "2026-12-14T00:26:13.6158687+09:00",
+            "trial": 40.47,
+            "nori-api-1": 41.8,
+            "nori-db-1": 21.31,
+            "nori-es-1": 36.45
+          },
+          {
+            "date": "2026-12-14T00:26:26.1939597+09:00",
+            "trial": 52.95,
+            "nori-api-1": 47.23,
+            "nori-db-1": 28.46,
+            "nori-es-1": 32.49
+          },
+          {
+            "date": "2026-12-14T00:26:38.8660965+09:00",
+            "trial": 51.09,
+            "nori-api-1": 59.08,
+            "nori-db-1": 37.42,
+            "nori-es-1": 74.38
+          },
+          {
+            "date": "2026-12-14T00:26:51.4483969+09:00",
+            "trial": 53.89,
+            "nori-api-1": 70.16,
+            "nori-db-1": 26.96,
+            "nori-es-1": 34.95
+          },
+          {
+            "date": "2026-12-14T00:27:04.1530271+09:00",
+            "trial": 44.09,
+            "nori-api-1": 65.91,
+            "nori-db-1": 27.27,
+            "nori-es-1": 71.44
+          },
+          {
+            "date": "2026-12-14T00:27:16.7241367+09:00",
+            "trial": 38.24,
+            "nori-api-1": 13.96,
+            "nori-db-1": 14.31,
+            "nori-es-1": 21.21
+          },
+          {
+            "date": "2026-12-14T00:27:29.5667129+09:00",
+            "trial": 46.13,
+            "nori-api-1": 76.13,
+            "nori-db-1": 92.46,
+            "nori-es-1": 9.92
+          },
+          {
+            "date": "2026-12-14T00:27:42.6433762+09:00",
+            "trial": 46.25,
+            "nori-api-1": 41.3,
+            "nori-db-1": 77.45,
+            "nori-es-1": 41.71
+          },
+          {
+            "date": "2026-12-14T00:27:56.3472482+09:00",
+            "trial": 42.25,
+            "nori-api-1": 63.04,
+            "nori-db-1": 78.98,
+            "nori-es-1": 12.03
+          },
+          {
+            "date": "2026-12-14T00:28:09.8792853+09:00",
+            "trial": 49.28,
+            "nori-api-1": 51.15,
+            "nori-db-1": 101.89,
+            "nori-es-1": 14.79
+          },
+          {
+            "date": "2026-12-14T00:28:23.1394580+09:00",
+            "trial": 109.13,
+            "nori-api-1": 2.61,
+            "nori-db-1": 17.29,
+            "nori-es-1": 93.39
+          },
+          {
+            "date": "2026-12-14T00:28:35.6907983+09:00",
+            "trial": 5.16,
+            "nori-api-1": 25.19,
+            "nori-db-1": 84.15,
+            "nori-es-1": 0.88
+          },
+          {
+            "date": "2026-12-14T00:28:48.2611547+09:00",
+            "trial": 6.05,
+            "nori-api-1": 24.98,
+            "nori-db-1": 83.36,
+            "nori-es-1": 2.32
+          }
+        ]
+      },
+      "four": {
+        "samples": 22,
+        "unit": "Docker CPU percent, 100% = one logical CPU; sequential per-container readings may not sum to an exact cgroup sample.",
+        "maxByService": {
+          "nori-db-1": 104.96,
+          "nori-api-1": 156.19,
+          "nori-es-1": 128.92,
+          "trial": 92.68
+        },
+        "maxSum": 353.9,
+        "samplesDuringRunner": [
+          {
+            "date": "2026-12-14T00:31:13.6307227+09:00",
+            "trial": 90.16,
+            "nori-api-1": 0.48,
+            "nori-db-1": 12.67,
+            "nori-es-1": 17.94
+          },
+          {
+            "date": "2026-12-14T00:31:26.4960969+09:00",
+            "trial": 5.81,
+            "nori-api-1": 0.27,
+            "nori-db-1": 102.48,
+            "nori-es-1": 2.21
+          },
+          {
+            "date": "2026-12-14T00:31:39.0402255+09:00",
+            "trial": 5.81,
+            "nori-api-1": 0.33,
+            "nori-db-1": 104.96,
+            "nori-es-1": 6.3
+          },
+          {
+            "date": "2026-12-14T00:31:51.6078499+09:00",
+            "trial": 5.38,
+            "nori-api-1": 16.39,
+            "nori-db-1": 98.18,
+            "nori-es-1": 6.69
+          },
+          {
+            "date": "2026-12-14T00:32:04.2426520+09:00",
+            "trial": 57.84,
+            "nori-api-1": 0.38,
+            "nori-db-1": 13.33,
+            "nori-es-1": 62.74
+          },
+          {
+            "date": "2026-12-14T00:32:16.9038488+09:00",
+            "trial": 43.51,
+            "nori-api-1": 156.19,
+            "nori-db-1": 25.28,
+            "nori-es-1": 128.92
+          },
+          {
+            "date": "2026-12-14T00:32:29.6748584+09:00",
+            "trial": 48.08,
+            "nori-api-1": 64.47,
+            "nori-db-1": 17.57,
+            "nori-es-1": 46.62
+          },
+          {
+            "date": "2026-12-14T00:32:42.2145933+09:00",
+            "trial": 51.01,
+            "nori-api-1": 53.79,
+            "nori-db-1": 19.61,
+            "nori-es-1": 48.43
+          },
+          {
+            "date": "2026-12-14T00:32:54.7928924+09:00",
+            "trial": 52.42,
+            "nori-api-1": 87.41,
+            "nori-db-1": 17.13,
+            "nori-es-1": 36.71
+          },
+          {
+            "date": "2026-12-14T00:33:07.3567235+09:00",
+            "trial": 44.59,
+            "nori-api-1": 29.36,
+            "nori-db-1": 16.75,
+            "nori-es-1": 30.55
+          },
+          {
+            "date": "2026-12-14T00:33:20.0465309+09:00",
+            "trial": 58.47,
+            "nori-api-1": 104.19,
+            "nori-db-1": 40.65,
+            "nori-es-1": 35.06
+          },
+          {
+            "date": "2026-12-14T00:33:32.6560547+09:00",
+            "trial": 55.12,
+            "nori-api-1": 55.09,
+            "nori-db-1": 35.68,
+            "nori-es-1": 32.39
+          },
+          {
+            "date": "2026-12-14T00:33:45.2100476+09:00",
+            "trial": 57.15,
+            "nori-api-1": 55.44,
+            "nori-db-1": 33.94,
+            "nori-es-1": 55.94
+          },
+          {
+            "date": "2026-12-14T00:33:57.7623535+09:00",
+            "trial": 64.19,
+            "nori-api-1": 101.81,
+            "nori-db-1": 35.57,
+            "nori-es-1": 38.31
+          },
+          {
+            "date": "2026-12-14T00:34:10.3736700+09:00",
+            "trial": 55.38,
+            "nori-api-1": 32.52,
+            "nori-db-1": 31.89,
+            "nori-es-1": 35.55
+          },
+          {
+            "date": "2026-12-14T00:34:23.0670245+09:00",
+            "trial": 92.68,
+            "nori-api-1": 48.76,
+            "nori-db-1": 85.83,
+            "nori-es-1": 94.91
+          },
+          {
+            "date": "2026-12-14T00:34:35.7682839+09:00",
+            "trial": 54.17,
+            "nori-api-1": 41.98,
+            "nori-db-1": 66.59,
+            "nori-es-1": 5.71
+          },
+          {
+            "date": "2026-12-14T00:34:48.3791818+09:00",
+            "trial": 55.84,
+            "nori-api-1": 59.09,
+            "nori-db-1": 68.89,
+            "nori-es-1": 8.66
+          },
+          {
+            "date": "2026-12-14T00:35:01.0006761+09:00",
+            "trial": 49.73,
+            "nori-api-1": 39.4,
+            "nori-db-1": 66.86,
+            "nori-es-1": 5.27
+          },
+          {
+            "date": "2026-12-14T00:35:13.5742138+09:00",
+            "trial": 53.9,
+            "nori-api-1": 37.92,
+            "nori-db-1": 68.97,
+            "nori-es-1": 57.58
+          },
+          {
+            "date": "2026-12-14T00:35:26.1604674+09:00",
+            "trial": 82.99,
+            "nori-api-1": 0.25,
+            "nori-db-1": 14.96,
+            "nori-es-1": 5.11
+          },
+          {
+            "date": "2026-12-14T00:35:38.7208029+09:00",
+            "trial": 4.39,
+            "nori-api-1": 24.15,
+            "nori-db-1": 90.94,
+            "nori-es-1": 5.96
+          }
+        ]
+      }
+    },
+    "representativeNearScopeQueryExplainAnalyzeMs": {
+      "legacyRegex": [
+        192,
+        288,
+        135
+      ],
+      "projectedLike": [
+        73.3,
+        76.3,
+        75.1
+      ],
+      "projectedLikeForcedPrimary": [
+        127,
+        49,
+        42.2
+      ],
+      "binaryLocate": [
+        95.6,
+        96.9,
+        85.8
+      ],
+      "binaryLocateForcedPrimary": [
+        55.9,
+        33.4,
+        36
+      ],
+      "notes": "Representative query against retained attempt1 synthetic DB, 21 IDs and the same ranking; three sequential EXPLAIN ANALYZE runs each, not API latency. Binary matching was tested but not adopted because collation equivalence matters."
+    },
+    "additionalWriteIndex": {
+      "explain": [
+        "1",
+        "SIMPLE",
+        "posts",
+        "NULL",
+        "range",
+        "idx_posts_user_status,trial_writer_created",
+        "trial_writer_created",
+        "13",
+        "NULL",
+        "372",
+        "100.00",
+        "Using where; Using index"
+      ],
+      "notes": "Using covering trial_writer_created, exact author and timestamp range; rate-limit logic unchanged."
+    },
+    "gramMaintenance": {
+      "baselineSeedInsertCumulativeSeconds": 1.1,
+      "attempt1SeedInsertCumulativeSeconds": 1.97,
+      "secondSeedInsertCumulativeSeconds": 35.77,
+      "splitSeedInsertCumulativeSeconds": 36.92,
+      "fourSeedInsertCumulativeSeconds": 37.77,
+      "finalGramTableDataBytes": 10928128,
+      "finalGramTableIndexBytes": 11026432,
+      "notes": "Candidate prefilter adds write and initial-build cost; MySQL examined-row counter remains large for gram maintenance. Final 4 CPU gains include CPU headroom and cannot be attributed to code changes alone."
+    }
+  },
+  "improvements": [
+    "Transactional projection of plain/space-compacted text; exact SQL LIKE and original ranking preserved.",
+    "ID-page selection before joins, explicit Elasticsearch hydration ID predicate with existing DB revision/state/region/category checks.",
+    "Pending outbox index forced and 250ms backoff only on confirmed ES index_not_found_exception; no search-result cache.",
+    "API/ES ActiveProcessorCount=2 under two-CPU affinity.",
+    "Transactionally maintained visible-post 2-Hangul-character candidate index, conservative Unicode/size bypass, exact original LIKE/ranking and DB scope still enforced. Full scan on no usable gram.",
+    "Final split profile adds author/time covering index for write-rate query, limits gram-position scan, and pins index workers/scanners to server CPUs while moving only load client to CPU 2."
+  ],
+  "results": {
+    "cloud": {
+      "fixedLoadPassed": false,
+      "searchTotal": 5036,
+      "stages": [
+        {
+          "stage": "search-20",
+          "passed": false,
+          "maxInFlight": 88,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "successPercent": 100,
+              "p95Ms": 3899.18,
+              "dispatchP95Ms": 4.51,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "timeout": 90
+              }
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 2730.19,
+              "dispatchP95Ms": 4.65,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 2260.22,
+              "dispatchP95Ms": 3.93,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 2406.5,
+              "dispatchP95Ms": 4.66,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-40",
+          "passed": true,
+          "maxInFlight": 14,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "successPercent": 100,
+              "p95Ms": 113.87,
+              "dispatchP95Ms": 3.49,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 113.01,
+              "dispatchP95Ms": 3.69,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 71.61,
+              "dispatchP95Ms": 3.28,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 72.27,
+              "dispatchP95Ms": 3.57,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-60",
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 1436,
+              "successPercent": 39.89,
+              "p95Ms": 13875.85,
+              "dispatchP95Ms": 3.82,
+              "dropped": 2067,
+              "errors": {
+                "TimeoutError": 97
+              },
+              "fallback": {
+                "http-404": 1436
+              }
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 81,
+              "successPercent": 45,
+              "p95Ms": 11742.81,
+              "dispatchP95Ms": 3.46,
+              "dropped": 99,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 69,
+              "successPercent": 38.33,
+              "p95Ms": 10742.42,
+              "dispatchP95Ms": 3.94,
+              "dropped": 111,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 72,
+              "successPercent": 40,
+              "p95Ms": 10443.03,
+              "dispatchP95Ms": 3.79,
+              "dropped": 108,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        }
+      ],
+      "writes": {
+        "create": 261,
+        "edit": 249,
+        "delete": 252
+      },
+      "rebuild": {
+        "passed": false,
+        "integrityPassed": false,
+        "partial": null,
+        "stoppedMs": null,
+        "replayMs": null,
+        "aliasMs": null,
+        "scan": {
+          "batches": 0,
+          "rows": 0,
+          "conflicts": 0
+        },
+        "beforePublish": null,
+        "afterPublish": null,
+        "quality": null,
+        "visibility": null,
+        "loadVisibilityViolations": 0
+      },
+      "cpuTuning": null,
+      "fallbackEquivalence": null
+    },
+    "local": {
+      "fixedLoadPassed": true,
+      "searchTotal": 7200,
+      "stages": [
+        {
+          "stage": "search-20",
+          "passed": true,
+          "maxInFlight": 3,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "successPercent": 100,
+              "p95Ms": 65.78,
+              "dispatchP95Ms": 1.36,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 50.91,
+              "dispatchP95Ms": 1.45,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 46,
+              "dispatchP95Ms": 1.39,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 34.44,
+              "dispatchP95Ms": 1.34,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-40",
+          "passed": true,
+          "maxInFlight": 3,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "successPercent": 100,
+              "p95Ms": 38.14,
+              "dispatchP95Ms": 1.26,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 44.64,
+              "dispatchP95Ms": 1.3,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 33.51,
+              "dispatchP95Ms": 1.35,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 25.96,
+              "dispatchP95Ms": 1.36,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-60",
+          "passed": true,
+          "maxInFlight": 8,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "successPercent": 100,
+              "p95Ms": 89.02,
+              "dispatchP95Ms": 1.23,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "http-404": 3600
+              }
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 180,
+              "successPercent": 100,
+              "p95Ms": 43.48,
+              "dispatchP95Ms": 1.18,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 180,
+              "successPercent": 100,
+              "p95Ms": 29.67,
+              "dispatchP95Ms": 1.23,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 180,
+              "successPercent": 100,
+              "p95Ms": 24.15,
+              "dispatchP95Ms": 1.18,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        }
+      ],
+      "writes": {
+        "create": 360,
+        "edit": 360,
+        "delete": 360
+      },
+      "rebuild": {
+        "passed": true,
+        "integrityPassed": true,
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 2018.6,
+        "replayMs": 5720.18,
+        "aliasMs": 63327.96,
+        "scan": {
+          "batches": 41,
+          "rows": 10348,
+          "conflicts": 2606,
+          "delayedOlderWritesRejected": 5,
+          "lastId": "20187",
+          "retries": 0,
+          "completedMs": 9493.05
+        },
+        "beforePublish": {
+          "total": 10530,
+          "visible": 10165,
+          "tombstones": 365,
+          "mismatches": 0
+        },
+        "afterPublish": {
+          "indexUuid": "CvO7BlVGSPKp6h35IM8TjA",
+          "total": 10532,
+          "visible": 10167,
+          "tombstones": 365,
+          "mismatches": 0,
+          "pending": 0
+        },
+        "quality": {
+          "fixedCases": 31,
+          "exactPagesRestored": 31
+        },
+        "visibility": {
+          "fallbackCases": 19,
+          "restoredCases": 18,
+          "privacyOrStaleViolations": 0
+        },
+        "loadVisibilityViolations": 0
+      },
+      "cpuTuning": null,
+      "fallbackEquivalence": null
+    },
+    "baseline": {
+      "fixedLoadPassed": false,
+      "searchTotal": 6436,
+      "stages": [
+        {
+          "stage": "search-20",
+          "passed": true,
+          "maxInFlight": 11,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "successPercent": 100,
+              "p95Ms": 267.34,
+              "dispatchP95Ms": 4.23,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "timeout": 1
+              }
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 290.97,
+              "dispatchP95Ms": 5.55,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 191.2,
+              "dispatchP95Ms": 6.42,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 117.5,
+              "dispatchP95Ms": 2.29,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-40",
+          "passed": true,
+          "maxInFlight": 7,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "successPercent": 100,
+              "p95Ms": 61.06,
+              "dispatchP95Ms": 3.56,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 72.01,
+              "dispatchP95Ms": 2.87,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 50.7,
+              "dispatchP95Ms": 4.67,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 53.26,
+              "dispatchP95Ms": 5.05,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-60",
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 2836,
+              "successPercent": 78.78,
+              "p95Ms": 8778.53,
+              "dispatchP95Ms": 8.88,
+              "dropped": 763,
+              "errors": {
+                "TimeoutError": 1
+              },
+              "fallback": {
+                "http-404": 2836
+              }
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 146,
+              "successPercent": 81.11,
+              "p95Ms": 5523.54,
+              "dispatchP95Ms": 6.95,
+              "dropped": 34,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 145,
+              "successPercent": 80.56,
+              "p95Ms": 5760.17,
+              "dispatchP95Ms": 7.49,
+              "dropped": 35,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 141,
+              "successPercent": 78.33,
+              "p95Ms": 5879.98,
+              "dispatchP95Ms": 7.05,
+              "dropped": 39,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        }
+      ],
+      "writes": {
+        "create": 326,
+        "edit": 325,
+        "delete": 321
+      },
+      "rebuild": {
+        "passed": false,
+        "integrityPassed": true,
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 22425.69,
+        "replayMs": 35324.25,
+        "aliasMs": 67024,
+        "scan": {
+          "batches": 41,
+          "rows": 10348,
+          "conflicts": 2714,
+          "delayedOlderWritesRejected": 5,
+          "lastId": "20187",
+          "retries": 0,
+          "completedMs": 64557.87
+        },
+        "beforePublish": {
+          "total": 10496,
+          "visible": 10170,
+          "tombstones": 326,
+          "mismatches": 0
+        },
+        "afterPublish": {
+          "indexUuid": "sD_uxBBjTVG37KVsYexzsg",
+          "total": 10498,
+          "visible": 10172,
+          "tombstones": 326,
+          "mismatches": 0,
+          "pending": 0
+        },
+        "quality": {
+          "fixedCases": 31,
+          "exactPagesRestored": 31
+        },
+        "visibility": {
+          "fallbackCases": 19,
+          "restoredCases": 18,
+          "privacyOrStaleViolations": 0
+        },
+        "loadVisibilityViolations": 0
+      },
+      "cpuTuning": null,
+      "fallbackEquivalence": null
+    },
+    "attempt1": {
+      "fixedLoadPassed": false,
+      "searchTotal": 7145,
+      "stages": [
+        {
+          "stage": "search-20",
+          "passed": true,
+          "maxInFlight": 8,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "successPercent": 100,
+              "p95Ms": 154.97,
+              "dispatchP95Ms": 4.66,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 211.08,
+              "dispatchP95Ms": 3.77,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 151.37,
+              "dispatchP95Ms": 4.96,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 150.68,
+              "dispatchP95Ms": 4.58,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-40",
+          "passed": true,
+          "maxInFlight": 6,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "successPercent": 100,
+              "p95Ms": 52.52,
+              "dispatchP95Ms": 3.48,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 73.58,
+              "dispatchP95Ms": 2.79,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 51.09,
+              "dispatchP95Ms": 3.23,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 42.86,
+              "dispatchP95Ms": 3.31,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-60",
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3545,
+              "successPercent": 98.47,
+              "p95Ms": 5652.72,
+              "dispatchP95Ms": 8.57,
+              "dropped": 55,
+              "errors": {},
+              "fallback": {
+                "http-404": 3545
+              }
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 177,
+              "successPercent": 98.33,
+              "p95Ms": 4396.23,
+              "dispatchP95Ms": 6.74,
+              "dropped": 3,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 176,
+              "successPercent": 97.78,
+              "p95Ms": 3852.98,
+              "dispatchP95Ms": 7.35,
+              "dropped": 4,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 175,
+              "successPercent": 97.22,
+              "p95Ms": 3753.92,
+              "dispatchP95Ms": 8.37,
+              "dropped": 5,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        }
+      ],
+      "writes": {
+        "create": 357,
+        "edit": 356,
+        "delete": 355
+      },
+      "rebuild": {
+        "passed": false,
+        "integrityPassed": true,
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 8132.27,
+        "replayMs": 44142.28,
+        "aliasMs": 63629.21,
+        "scan": {
+          "batches": 41,
+          "rows": 10348,
+          "conflicts": 2670,
+          "delayedOlderWritesRejected": 5,
+          "lastId": "20187",
+          "retries": 0,
+          "completedMs": 56822.22
+        },
+        "beforePublish": {
+          "total": 10527,
+          "visible": 10167,
+          "tombstones": 360,
+          "mismatches": 0
+        },
+        "afterPublish": {
+          "indexUuid": "SIBR-ixYT8CvSBuyncz1HA",
+          "total": 10529,
+          "visible": 10169,
+          "tombstones": 360,
+          "mismatches": 0,
+          "pending": 0
+        },
+        "quality": {
+          "fixedCases": 31,
+          "exactPagesRestored": 31
+        },
+        "visibility": {
+          "fallbackCases": 19,
+          "restoredCases": 18,
+          "privacyOrStaleViolations": 0
+        },
+        "loadVisibilityViolations": 0
+      },
+      "cpuTuning": {
+        "enabled": true,
+        "missingIndexBackoffMs": 250,
+        "cachedMissingIndexFallbackResponses": 3177,
+        "probeSha256": "2ccf05f9b4f2e3bc181cb88347e3417b427a0fe4a9e5c52465e7f697d028f4ce"
+      },
+      "fallbackEquivalence": null
+    },
+    "final": {
+      "fixedLoadPassed": false,
+      "searchTotal": 7013,
+      "stages": [
+        {
+          "stage": "search-20",
+          "passed": true,
+          "maxInFlight": 15,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "successPercent": 100,
+              "p95Ms": 442.22,
+              "dispatchP95Ms": 6.51,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "timeout": 22
+              }
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 339.76,
+              "dispatchP95Ms": 5.6,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 348.47,
+              "dispatchP95Ms": 5.71,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 256.95,
+              "dispatchP95Ms": 6.08,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-40",
+          "passed": true,
+          "maxInFlight": 9,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "successPercent": 100,
+              "p95Ms": 102.67,
+              "dispatchP95Ms": 6.32,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 143.1,
+              "dispatchP95Ms": 4.87,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 114.49,
+              "dispatchP95Ms": 5.16,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 83.23,
+              "dispatchP95Ms": 7.23,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-60",
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3413,
+              "successPercent": 94.81,
+              "p95Ms": 7541.68,
+              "dispatchP95Ms": 18.26,
+              "dropped": 187,
+              "errors": {},
+              "fallback": {
+                "http-404": 3375,
+                "timeout": 38
+              }
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 172,
+              "successPercent": 95.56,
+              "p95Ms": 5669,
+              "dispatchP95Ms": 15.97,
+              "dropped": 8,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 168,
+              "successPercent": 93.33,
+              "p95Ms": 5493.03,
+              "dispatchP95Ms": 13,
+              "dropped": 12,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 175,
+              "successPercent": 97.22,
+              "p95Ms": 5761.31,
+              "dispatchP95Ms": 15.28,
+              "dropped": 5,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        }
+      ],
+      "writes": {
+        "create": 352,
+        "edit": 348,
+        "delete": 355
+      },
+      "rebuild": {
+        "passed": false,
+        "integrityPassed": true,
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 48691.75,
+        "replayMs": 11949.01,
+        "aliasMs": 72654.87,
+        "scan": {
+          "batches": 41,
+          "rows": 10348,
+          "conflicts": 2909,
+          "delayedOlderWritesRejected": 5,
+          "lastId": "20187",
+          "retries": 0,
+          "completedMs": 68745.1
+        },
+        "beforePublish": {
+          "total": 10522,
+          "visible": 10162,
+          "tombstones": 360,
+          "mismatches": 0
+        },
+        "afterPublish": {
+          "indexUuid": "xQ5Z9XilQR6RIA354OmEcA",
+          "total": 10524,
+          "visible": 10164,
+          "tombstones": 360,
+          "mismatches": 0,
+          "pending": 0
+        },
+        "quality": {
+          "fixedCases": 31,
+          "exactPagesRestored": 31
+        },
+        "visibility": {
+          "fallbackCases": 19,
+          "restoredCases": 18,
+          "privacyOrStaleViolations": 0
+        },
+        "loadVisibilityViolations": 0
+      },
+      "cpuTuning": {
+        "enabled": true,
+        "gramPrefilter": true,
+        "missingIndexBackoffMs": 250,
+        "cachedMissingIndexFallbackResponses": 2851,
+        "probeSha256": "335d02e2c7b5d122a79476cbe67b2e608a2b6a4ae7704337c1999d3efe59b724",
+        "timedWorkloadSqlDigests": {
+          "gram-prefilter-like": {
+            "statements": 2758,
+            "cumulativeSeconds": 254.18,
+            "examinedRows": 223056
+          },
+          "nori-hydration": {
+            "statements": 3238,
+            "cumulativeSeconds": 8.31,
+            "examinedRows": 502287
+          },
+          "other": {
+            "statements": 33883,
+            "cumulativeSeconds": 190.66,
+            "examinedRows": 47088100
+          },
+          "pending-worker": {
+            "statements": 646,
+            "cumulativeSeconds": 1.15,
+            "examinedRows": 22472
+          },
+          "projected-like": {
+            "statements": 704,
+            "cumulativeSeconds": 87.06,
+            "examinedRows": 7098
+          },
+          "rebuild-scan": {
+            "statements": 52,
+            "cumulativeSeconds": 0.69,
+            "examinedRows": 25816
+          }
+        }
+      },
+      "fallbackEquivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 10524,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 10524,
+          "safeRows": 10523,
+          "bypassRows": 1,
+          "indexedGrams": 218005,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      }
+    },
+    "split": {
+      "fixedLoadPassed": false,
+      "searchTotal": 7171,
+      "stages": [
+        {
+          "stage": "search-20",
+          "passed": true,
+          "maxInFlight": 14,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "successPercent": 100,
+              "p95Ms": 246.99,
+              "dispatchP95Ms": 1.34,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "timeout": 11
+              }
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 251.56,
+              "dispatchP95Ms": 1.38,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 196.75,
+              "dispatchP95Ms": 1.37,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 105.81,
+              "dispatchP95Ms": 1.35,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-40",
+          "passed": true,
+          "maxInFlight": 13,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "successPercent": 100,
+              "p95Ms": 115.06,
+              "dispatchP95Ms": 1.33,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 126.46,
+              "dispatchP95Ms": 1.31,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 127.31,
+              "dispatchP95Ms": 1.23,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 97.63,
+              "dispatchP95Ms": 1.37,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-60",
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3571,
+              "successPercent": 99.19,
+              "p95Ms": 5662.91,
+              "dispatchP95Ms": 1.46,
+              "dropped": 29,
+              "errors": {},
+              "fallback": {
+                "http-404": 3565,
+                "timeout": 6
+              }
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 179,
+              "successPercent": 99.44,
+              "p95Ms": 4348.43,
+              "dispatchP95Ms": 1.48,
+              "dropped": 1,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 178,
+              "successPercent": 98.89,
+              "p95Ms": 4098.81,
+              "dispatchP95Ms": 1.44,
+              "dropped": 2,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 179,
+              "successPercent": 99.44,
+              "p95Ms": 4255.31,
+              "dispatchP95Ms": 1.44,
+              "dropped": 1,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        }
+      ],
+      "writes": {
+        "create": 359,
+        "edit": 358,
+        "delete": 359
+      },
+      "rebuild": {
+        "passed": false,
+        "integrityPassed": true,
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 13599.83,
+        "replayMs": 40896.35,
+        "aliasMs": 64605.09,
+        "scan": {
+          "batches": 41,
+          "rows": 10348,
+          "conflicts": 2759,
+          "delayedOlderWritesRejected": 5,
+          "lastId": "20187",
+          "retries": 0,
+          "completedMs": 60896.8
+        },
+        "beforePublish": {
+          "total": 10529,
+          "visible": 10165,
+          "tombstones": 364,
+          "mismatches": 0
+        },
+        "afterPublish": {
+          "indexUuid": "itBAMelvSHetbb0wMbSvTg",
+          "total": 10531,
+          "visible": 10167,
+          "tombstones": 364,
+          "mismatches": 0,
+          "pending": 0
+        },
+        "quality": {
+          "fixedCases": 31,
+          "exactPagesRestored": 31
+        },
+        "visibility": {
+          "fallbackCases": 19,
+          "restoredCases": 18,
+          "privacyOrStaleViolations": 0
+        },
+        "loadVisibilityViolations": 0
+      },
+      "cpuTuning": {
+        "enabled": true,
+        "gramPrefilter": true,
+        "missingIndexBackoffMs": 250,
+        "cachedMissingIndexFallbackResponses": 3047,
+        "probeSha256": "335d02e2c7b5d122a79476cbe67b2e608a2b6a4ae7704337c1999d3efe59b724",
+        "cpuAffinity": {
+          "clientCpu": "2",
+          "serverCpus": [
+            "0",
+            "1"
+          ],
+          "runnerAvailableParallelism": 1
+        },
+        "timedWorkloadSqlDigests": {
+          "gram-prefilter-like": {
+            "statements": 2860,
+            "cumulativeSeconds": 270.78,
+            "examinedRows": 231192
+          },
+          "nori-hydration": {
+            "statements": 3249,
+            "cumulativeSeconds": 8.67,
+            "examinedRows": 504802
+          },
+          "other": {
+            "statements": 34553,
+            "cumulativeSeconds": 145,
+            "examinedRows": 45898264
+          },
+          "pending-worker": {
+            "statements": 656,
+            "cumulativeSeconds": 1.11,
+            "examinedRows": 22512
+          },
+          "projected-like": {
+            "statements": 748,
+            "cumulativeSeconds": 93.18,
+            "examinedRows": 7566
+          },
+          "rebuild-scan": {
+            "statements": 52,
+            "cumulativeSeconds": 1.43,
+            "examinedRows": 25816
+          }
+        }
+      },
+      "fallbackEquivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 10531,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 10531,
+          "safeRows": 10530,
+          "bypassRows": 1,
+          "indexedGrams": 217893,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      }
+    },
+    "four": {
+      "fixedLoadPassed": true,
+      "searchTotal": 7200,
+      "stages": [
+        {
+          "stage": "search-20",
+          "passed": true,
+          "maxInFlight": 6,
+          "operations": {
+            "search": {
+              "scheduled": 1200,
+              "successful": 1200,
+              "successPercent": 100,
+              "p95Ms": 79.31,
+              "dispatchP95Ms": 1.34,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 71.43,
+              "dispatchP95Ms": 1.22,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 73.41,
+              "dispatchP95Ms": 1.2,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 60,
+              "successful": 60,
+              "successPercent": 100,
+              "p95Ms": 61.92,
+              "dispatchP95Ms": 1.22,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-40",
+          "passed": true,
+          "maxInFlight": 4,
+          "operations": {
+            "search": {
+              "scheduled": 2400,
+              "successful": 2400,
+              "successPercent": 100,
+              "p95Ms": 26.93,
+              "dispatchP95Ms": 1.27,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "create": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 40.22,
+              "dispatchP95Ms": 1.56,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 40.33,
+              "dispatchP95Ms": 1.43,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 120,
+              "successful": 120,
+              "successPercent": 100,
+              "p95Ms": 31.59,
+              "dispatchP95Ms": 1.54,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        },
+        {
+          "stage": "search-60",
+          "passed": true,
+          "maxInFlight": 8,
+          "operations": {
+            "search": {
+              "scheduled": 3600,
+              "successful": 3600,
+              "successPercent": 100,
+              "p95Ms": 28.12,
+              "dispatchP95Ms": 1.32,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {
+                "http-404": 3600
+              }
+            },
+            "create": {
+              "scheduled": 180,
+              "successful": 180,
+              "successPercent": 100,
+              "p95Ms": 48.01,
+              "dispatchP95Ms": 1.37,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "edit": {
+              "scheduled": 180,
+              "successful": 180,
+              "successPercent": 100,
+              "p95Ms": 73.07,
+              "dispatchP95Ms": 1.44,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            },
+            "delete": {
+              "scheduled": 180,
+              "successful": 180,
+              "successPercent": 100,
+              "p95Ms": 33.51,
+              "dispatchP95Ms": 1.4,
+              "dropped": 0,
+              "errors": {},
+              "fallback": {}
+            }
+          }
+        }
+      ],
+      "writes": {
+        "create": 360,
+        "edit": 360,
+        "delete": 360
+      },
+      "rebuild": {
+        "passed": true,
+        "integrityPassed": true,
+        "partial": {
+          "batches": 10,
+          "rows": 2560,
+          "conflicts": 0,
+          "lastId": "12399",
+          "retries": 0
+        },
+        "stoppedMs": 2021.75,
+        "replayMs": 4859.55,
+        "aliasMs": 63373.68,
+        "scan": {
+          "batches": 41,
+          "rows": 10348,
+          "conflicts": 2607,
+          "delayedOlderWritesRejected": 5,
+          "lastId": "20187",
+          "retries": 0,
+          "completedMs": 8916.32
+        },
+        "beforePublish": {
+          "total": 10530,
+          "visible": 10165,
+          "tombstones": 365,
+          "mismatches": 0
+        },
+        "afterPublish": {
+          "indexUuid": "SzfZu-K0QiOKlcz3Z3IZVA",
+          "total": 10532,
+          "visible": 10167,
+          "tombstones": 365,
+          "mismatches": 0,
+          "pending": 0
+        },
+        "quality": {
+          "fixedCases": 31,
+          "exactPagesRestored": 31
+        },
+        "visibility": {
+          "fallbackCases": 19,
+          "restoredCases": 18,
+          "privacyOrStaleViolations": 0
+        },
+        "loadVisibilityViolations": 0
+      },
+      "cpuTuning": {
+        "enabled": true,
+        "gramPrefilter": true,
+        "missingIndexBackoffMs": 250,
+        "cachedMissingIndexFallbackResponses": 3389,
+        "probeSha256": "335d02e2c7b5d122a79476cbe67b2e608a2b6a4ae7704337c1999d3efe59b724",
+        "cpuAffinity": {
+          "clientCpu": "4",
+          "serverCpus": [
+            "0",
+            "1",
+            "2",
+            "3"
+          ],
+          "runnerAvailableParallelism": 1
+        },
+        "timedWorkloadSqlDigests": {
+          "gram-prefilter-like": {
+            "statements": 2872,
+            "cumulativeSeconds": 21.44,
+            "examinedRows": 231972
+          },
+          "nori-hydration": {
+            "statements": 3260,
+            "cumulativeSeconds": 6.19,
+            "examinedRows": 506986
+          },
+          "other": {
+            "statements": 35528,
+            "cumulativeSeconds": 79.16,
+            "examinedRows": 45912079
+          },
+          "pending-worker": {
+            "statements": 877,
+            "cumulativeSeconds": 0.77,
+            "examinedRows": 22520
+          },
+          "projected-like": {
+            "statements": 754,
+            "cumulativeSeconds": 8.49,
+            "examinedRows": 7656
+          },
+          "rebuild-scan": {
+            "statements": 52,
+            "cumulativeSeconds": 0.14,
+            "examinedRows": 25816
+          }
+        }
+      },
+      "fallbackEquivalence": {
+        "passed": true,
+        "comparedPages": 278,
+        "mismatchedPages": 0,
+        "projectionRows": 10532,
+        "projectionMismatches": 0,
+        "gramInventory": {
+          "rows": 10532,
+          "safeRows": 10531,
+          "bypassRows": 1,
+          "indexedGrams": 217860,
+          "mismatches": 0
+        },
+        "gramEdgeCases": {
+          "markerAndSpacing": true,
+          "editRemovesOldGram": true,
+          "hiddenRemovesGrams": true,
+          "unusualUnicodeBypasses": true,
+          "rolledBack": true
+        }
+      },
+      "postcheck": {
+        "mysqlPosts": 10532,
+        "pending": 0,
+        "gramRows": 217860,
+        "elasticCount": 10532,
+        "elasticFailedShards": 0
+      }
+    }
+  },
+  "decision": {
+    "twoCpuFixedLoadPassed": false,
+    "splitFixedLoadPassed": false,
+    "fourCpuFixedLoadPassed": true,
+    "integrityPassed": true,
+    "fullFallbackEquivalencePassed": true,
+    "privacyOrStaleViolations": 0,
+    "loadVisibilityViolations": 0,
+    "productionAdoptionApproved": false,
+    "notes": "Passed locally in one run with server 4 CPUs and a separate load-client CPU; shared 2 CPUs and server 2 CPUs with separate client both failed. Not an absolute minimum, not a Cloud Shell/staging pass, and not approval to deploy. Existing zip-staging is untouched; further representative and authorized no-cost validation required.",
+    "lowestPassingServerCpuCountAmongTested": 4,
+    "serverCpu3Tested": false
+  },
+  "cleanup": {
+    "projectNames": [
+      "zip-nori-cpu-base-1213",
+      "zip-nori-cpu-opt-1213",
+      "zip-nori-cpu-opt2-1214",
+      "zip-nori-cpu-split-1214",
+      "zip-nori-cpu-four-1214"
+    ],
+    "stoppedAfterTest": true,
+    "existingServiceChanged": false,
+    "cloudResourceCreated": false,
+    "runningContainersByProject": {
+      "zip-nori-cpu-base-1213": 0,
+      "zip-nori-cpu-opt-1213": 0,
+      "zip-nori-cpu-opt2-1214": 0,
+      "zip-nori-cpu-split-1214": 0,
+      "zip-nori-cpu-four-1214": 0
+    },
+    "finalServiceHealthBeforeStop": [
+      "/zip-nori-cpu-four-1214-nori-api-1 health=healthy restart=0 oom=false cpuset=0,1,2,3 ports={}",
+      "/zip-nori-cpu-four-1214-nori-db-1 health=healthy restart=0 oom=false cpuset=0,1,2,3 ports={}",
+      "/zip-nori-cpu-four-1214-nori-es-1 health=healthy restart=0 oom=false cpuset=0,1,2,3 ports={}"
+    ],
+    "syntheticVolumesRetainedStopped": true,
+    "boundedSamplersTerminated": true
+  }
+}

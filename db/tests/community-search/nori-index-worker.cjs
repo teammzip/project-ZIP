@@ -6,6 +6,16 @@ const { indexDocument } = require('./nori-index-document.cjs');
 const index = '/posts-comparison';
 const defaultBatchSize = 64;
 
+function pinTrialWorker(label) {
+    const cpuset = process.env.ZIP_NORI_WORKER_CPUSET;
+    if (cpuset === undefined) return;
+    assert(process.platform === 'linux' && process.env.ZIP_NORI_TRIAL === '1' && /^\d+(,\d+)*$/.test(cpuset));
+    // fork() inherits the external client CPU. Re-pin each worker thread to the server CPUs.
+    execFileSync('taskset', ['-apc', cpuset, String(process.pid)], { encoding: 'utf8', timeout: 5000 });
+    assert.equal(require('node:os').availableParallelism(), new Set(cpuset.split(',')).size);
+    console.error(`${label} CPU affinity: ${cpuset}`);
+}
+
 function trialMysqlHost(url) {
     const staging = process.env.ZIP_NORI_TRIAL === '1';
     const parsed = new URL(url);
@@ -82,6 +92,7 @@ function acknowledge(mysql, changes) {
 }
 
 async function main() {
+    pinTrialWorker('Index worker');
     const [client, port, url, hook, target, rows] = process.argv.slice(2);
     assert(process.send && client && /^\d+$/.test(port));
     const dbHost = trialMysqlHost(url);
@@ -117,4 +128,4 @@ async function main() {
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
-module.exports = { index, writeBatch, postRevisionSelect, searchDocument, trialMysqlHost, mysqlClientOptions };
+module.exports = { index, writeBatch, postRevisionSelect, searchDocument, trialMysqlHost, mysqlClientOptions, pinTrialWorker };

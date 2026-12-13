@@ -5,6 +5,8 @@
     private static final long COMPARISON_BUDGET_MS = Long.getLong("zip.search.comparison.budget-ms", 0);
     private static final boolean COMPARISON_DURABLE = Boolean.getBoolean("zip.search.comparison.durable");
     private static final boolean COMPARISON_CPU_TUNING = Boolean.getBoolean("zip.search.comparison.cpu-tuning");
+    private static final boolean COMPARISON_GRAM_TUNING = Boolean.getBoolean("zip.search.comparison.gram-tuning");
+    private static final Pattern COMPARISON_HANGUL_RUN = Pattern.compile("[가-힣]{2,}");
     private static final long COMPARISON_MISSING_BACKOFF_MS = Long.getLong("zip.search.comparison.missing-backoff-ms", 0);
     private static volatile long comparisonMissingUntil = Long.MIN_VALUE;
 
@@ -19,10 +21,32 @@
         return COMPARISON_CPU_TUNING && !"like-legacy".equals(comparisonMode());
     }
 
+    private static String comparisonCandidateGram(List<SearchTerm> terms) {
+        if (!COMPARISON_GRAM_TUNING || !comparisonProjection()) return null;
+        String longest = "";
+        for (var term : terms) {
+            var match = COMPARISON_HANGUL_RUN.matcher(term.pattern());
+            while (match.find()) if (match.group().length() > longest.length()) longest = match.group();
+        }
+        return longest.isEmpty() ? null : longest.substring(0, 2);
+    }
+
+    private static String comparisonGramJoin(String gram, List<Object> args) {
+        if (gram == null) return "";
+        args.add(gram);
+        // The gram is a mandatory substring of one required LIKE term, in plain or compact text.
+        // Unusual Unicode/large bodies bypass the index, and the original filters/order are still applied.
+        return " JOIN (SELECT post_id AS id FROM trial_search_gram WHERE gram = ?"
+            + " UNION ALL SELECT id FROM posts WHERE trial_gram_safe = FALSE) trial_gram ON trial_gram.id = p.id";
+    }
+
     private List<PostRow> comparisonLikePage(long viewerId, List<Long> regions, String category, List<SearchTerm> terms,
         String phrase, boolean compactSingleQuery, int limit, int offset) {
-        var candidates = new StringBuilder("SELECT p.id FROM posts p");
         var candidateArgs = new ArrayList<Object>();
+        String gram = comparisonCandidateGram(terms);
+        var candidates = new StringBuilder("SELECT p.id FROM posts p");
+        if (COMPARISON_GRAM_TUNING && gram == null) candidates.append(" FORCE INDEX (PRIMARY)");
+        candidates.append(comparisonGramJoin(gram, candidateArgs));
         appendPostFilters(candidates, candidateArgs, regions, category, terms);
         comparisonLikeOrder(candidates, candidateArgs, terms, phrase, compactSingleQuery);
         candidates.append(" LIMIT ? OFFSET ?");
@@ -160,9 +184,13 @@
             var response = deadline == 0 ? COMPARISON_HTTP.send(request, handler) : comparisonResponse(request, handler, deadline);
             if (response.statusCode() != 200) {
                 if (COMPARISON_MISSING_BACKOFF_MS > 0 && response.statusCode() == 404) {
-                    var error = COMPARISON_JSON.readTree(response.body());
-                    if (error != null && "index_not_found_exception".equals(error.path("error").path("type").asString())) {
-                        comparisonMissingUntil = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(COMPARISON_MISSING_BACKOFF_MS);
+                    try {
+                        var error = COMPARISON_JSON.readTree(response.body());
+                        if (error != null && "index_not_found_exception".equals(error.path("error").path("type").asString())) {
+                            comparisonMissingUntil = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(COMPARISON_MISSING_BACKOFF_MS);
+                        }
+                    } catch (RuntimeException malformedResponse) {
+                        // An unrecognized 404 still falls back; do not negatively cache it.
                     }
                 }
                 throw new ComparisonUnavailable("http-" + response.statusCode(), null);

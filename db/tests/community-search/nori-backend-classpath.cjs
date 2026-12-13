@@ -20,7 +20,11 @@ function backendClasspath(root, work, jar, javaHome) {
     const postsEntry = '        PostSort sort, int limit, int offset, YearMonth month) {\n        var sql = new StringBuilder(POST_SQL);';
     const normalizedRepository = repository.replaceAll('\r\n', '\n');
     assert(normalizedRepository.includes(postsEntry), 'Repository page query entry changed');
-    const withProjection = normalizedRepository.replace(postsEntry, `        PostSort sort, int limit, int offset, YearMonth month) {
+    const existsEntry = '        appendPostFilters(sql, args, regions, category, searchTerms(keyword));';
+    assert(normalizedRepository.includes(existsEntry), 'Repository suggestion query entry changed');
+    const withProjection = normalizedRepository.replace(existsEntry, `        var terms = searchTerms(keyword);
+        sql.append(comparisonGramJoin(comparisonCandidateGram(terms), args));
+        appendPostFilters(sql, args, regions, category, terms);`).replace(postsEntry, `        PostSort sort, int limit, int offset, YearMonth month) {
         if (month == null && sort == PostSort.RELEVANCE && !terms.isEmpty() && comparisonProjection()) {
             return comparisonLikePage(viewerId, regions, category, terms, phrase, compactSingleQuery, limit, offset);
         }

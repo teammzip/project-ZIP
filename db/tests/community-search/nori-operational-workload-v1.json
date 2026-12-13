@@ -1,0 +1,17 @@
+{
+  "version": "nori-operational-workload-v1",
+  "frozenOn": "2026-12-14",
+  "rateSource": "Synthetic operating proxy, not production telemetry. Community browsing, search, detail and posting routes from frontend/API.md. Peak recovery is twice the nominal busy search/list/detail rates and keeps the previous stress-test write rate.",
+  "additionalPosts": 10000,
+  "additionalTopics": ["정류장 배차 안내", "자전거 거치대 수리", "가로등 점검 일정", "체육 시설 운영 시간", "시장 주차 요금", "횡단보도 신호 개선"],
+  "categories": ["FREE", "TIP", "QUESTION", "TOWN"],
+  "stages": [
+    { "name": "normal-mixed", "seconds": 90, "search": 15, "list": 15, "detail": 8, "create": 1, "edit": 1, "delete": 1 },
+    { "name": "busy-mixed", "seconds": 120, "search": 30, "list": 30, "detail": 15, "create": 1, "edit": 1, "delete": 1 },
+    { "name": "rebuild-2x-busy", "seconds": 180, "search": 60, "list": 60, "detail": 30, "create": 3, "edit": 3, "delete": 3 }
+  ],
+  "clientMaxInFlight": 256,
+  "thresholds": { "searchP95Ms": 500, "writeP95Ms": 1000, "dispatchP95Ms": 50 },
+  "searchMix": { "fixedCasesPercent": 30, "commonPercent": 50, "extraTopicsPercent": 10, "rareOrEmptyPercent": 10, "subsequentPagePercent": 20, "selectedOtherRegionPercentOfNonFixed": 10 },
+  "memoryLimitsMiB": { "mysql": 1536, "elasticsearch": 2048, "api": 1280, "runnerIncludingWorkers": 768 }
+}
