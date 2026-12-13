@@ -33,7 +33,8 @@ export type CalEvent = CalendarDate & {
 }
 
 /** 일정 카테고리: 이름 · 그림 · 기본 항목 버튼 (이름 변경 · 추가 · 삭제는 "카테고리 관리") */
-export type EventCategory = { name: string; ico: string; items: string[] }
+/** color: 사용자가 고른 색(#rrggbb). 없으면 카테고리 순서대로 정해짐 */
+export type EventCategory = { name: string; ico: string; items: string[]; color?: string }
 
 /** 사용자가 직접 만든 항목 버튼 (직접 입력한 일정이 카테고리 아래 버튼으로도 저장됨) */
 export type CustomPreset = { id: string; title: string; category: string }

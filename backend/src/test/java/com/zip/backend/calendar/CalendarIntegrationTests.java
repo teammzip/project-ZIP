@@ -1,6 +1,7 @@
 package com.zip.backend.calendar;
 
 import static org.hamcrest.Matchers.aMapWithSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -129,7 +130,7 @@ class CalendarIntegrationTests {
     @Test void defaultsAreCreatedOnceWithUncategorizedLast() throws Exception {
         call(me, get("/api/event-categories"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(6))
-            .andExpect(jsonPath("$[0]", aMapWithSize(5))).andExpect(jsonPath("$[0].id").isString())
+            .andExpect(jsonPath("$[0]", aMapWithSize(6))).andExpect(jsonPath("$[0].id").isString()).andExpect(jsonPath("$[0].color").value(nullValue()))
             .andExpect(jsonPath("$[0].name").value("집 관리")).andExpect(jsonPath("$[0].ico").value("🏠"))
             .andExpect(jsonPath("$[0].system").value(false))
             .andExpect(jsonPath("$[0].items.length()").value(6)).andExpect(jsonPath("$[0].items[0]").value("에어컨 필터 청소"))
@@ -318,9 +319,33 @@ class CalendarIntegrationTests {
             """.formatted(id), JsonCompareMode.STRICT));
     }
 
+    @Test void categoryColorIsStoredClearedAndValidated() throws Exception {
+        String catId = JsonPath.read(call(me, post("/api/event-categories"), "{\"name\":\"반려동물\",\"color\":\"#2EC4B6\"}").andExpect(status().isCreated())
+            .andExpect(jsonPath("$.color").value("#2ec4b6")).andReturn().getResponse().getContentAsString(), "$.id");
+        call(me, get("/api/event-categories"), null).andExpect(jsonPath("$[5].color").value("#2ec4b6")).andExpect(jsonPath("$[0].color").value(nullValue()));
+
+        // 색만 바꾸면 이름은 그대로, 미분류도 색은 바꿀 수 있음
+        call(me, patch("/api/event-categories/{id}", catId), "{\"color\":\"#ff8a4c\"}").andExpect(status().isNoContent());
+        long uncategorized = jdbc.queryForObject("SELECT id FROM event_categories WHERE user_id=1 AND system_key='UNCATEGORIZED'", Long.class);
+        call(me, patch("/api/event-categories/{id}", uncategorized), "{\"color\":\"#7c6cf5\"}").andExpect(status().isNoContent());
+        call(me, patch("/api/event-categories/{id}", uncategorized), "{\"name\":\"기타\",\"color\":\"#7c6cf5\"}").andExpect(status().isBadRequest());
+        call(me, get("/api/event-categories"), null).andExpect(jsonPath("$[5].name").value("반려동물")).andExpect(jsonPath("$[5].color").value("#ff8a4c"))
+            .andExpect(jsonPath("$[6].color").value("#7c6cf5"));
+
+        // 이름과 색을 같이 바꾸고, 빈 문자열이면 자동 색(null)으로 되돌림
+        call(me, patch("/api/event-categories/{id}", catId), "{\"name\":\"고양이\",\"color\":\"\"}").andExpect(status().isNoContent());
+        call(me, get("/api/event-categories"), null).andExpect(jsonPath("$[5].name").value("고양이")).andExpect(jsonPath("$[5].color").value(nullValue()));
+
+        // 형식이 틀리면 400, 다른 회원 카테고리는 404
+        call(me, patch("/api/event-categories/{id}", catId), "{\"color\":\"red\"}").andExpect(status().isBadRequest());
+        call(me, post("/api/event-categories"), "{\"name\":\"색 틀림\",\"color\":\"#12345\"}").andExpect(status().isBadRequest());
+        call(me, patch("/api/event-categories/{id}", catId), "{}").andExpect(status().isBadRequest());
+        call(other, patch("/api/event-categories/{id}", catId), "{\"color\":\"#ff8a4c\"}").andExpect(status().isNotFound());
+    }
+
     @Test void renamingAndDeletingCategoriesMovesEventsAndPresets() throws Exception {
         String catId = JsonPath.read(call(me, post("/api/event-categories"), "{\"name\":\"반려동물\"}").andExpect(status().isCreated())
-            .andExpect(jsonPath("$", aMapWithSize(5))).andExpect(jsonPath("$.id").isString())
+            .andExpect(jsonPath("$", aMapWithSize(6))).andExpect(jsonPath("$.id").isString()).andExpect(jsonPath("$.color").value(nullValue()))
             .andExpect(jsonPath("$.name").value("반려동물")).andExpect(jsonPath("$.ico").value("🏷️"))
             .andExpect(jsonPath("$.system").value(false)).andExpect(jsonPath("$.items").isArray())
             .andExpect(jsonPath("$.items").isEmpty()).andReturn().getResponse().getContentAsString(), "$.id");

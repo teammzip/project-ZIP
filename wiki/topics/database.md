@@ -128,6 +128,10 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 [V23](../../db/flyway/V23__profile_birthday_display.sql)은 `user_personal_info`에 `birthday_display`와 `birthday_event_id`를 추가합니다. 기존 행의 표시 설정은 `off`, 기념일 연결은 `NULL`입니다. 설정을 켜려면 생년월일이 필요하고, 사용자가 연결한 기념일을 삭제하면 외래 키가 연결만 해제합니다. 저장 API는 본인의 매년 반복 기념일만 연결할 수 있게 검증합니다. [DB 적용 절차](../../db/migrations/README.md#내-생일-표시-v23) · [달력 표시와 조회](calendar-notifications.md#내-생일-표시-v23) · [격리 MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
+## 일정 카테고리 색 V24
+
+2026-12-13 사용자 요청으로 [V24](../../db/flyway/V24__event_category_color.sql)가 `event_categories.color CHAR(7) NULL`(`ico` 다음)과 `chk_event_categories_color`(`NULL` 또는 소문자 `#rrggbb`)를 추가했습니다. 기존 행은 `NULL`이라 화면이 지금처럼 카테고리 순서대로 색을 정합니다. API는 대문자를 소문자로 바꿔 저장하고, PATCH의 빈 문자열은 `NULL`로 되돌립니다. 미분류도 색은 바꿀 수 있습니다. `schema.sql` · `schema_expected.json` · 15/20번 감사 SQL을 갱신했고 H2 픽스처(`auth-fixture.sql`)에도 컬럼을 넣었습니다. 확인: 백엔드 기본 테스트 552건(건너뜀 2) · 정적 스키마 검사 8건 통과. 이 PC에는 MySQL 9.6 실행 파일이 없어 `run-isolated-mysql.cjs`는 실행되지 않았습니다. [API 계약](../../frontend/API.md) · [화면 색 규칙](application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+
 2026-12-12 MySQL 8.0.46의 일회용 컨테이너에서 V22까지 적용한 뒤 합성 프로필·기념일을 넣고 V23만 올렸습니다. 이전 Flyway 이력과 기존 행 전체가 보존됐고, 적용 검증과 재실행 시 추가 적용 0건을 확인했습니다. 생년월일 없는 표시와 존재하지 않는 기념일 연결은 제약으로 거절됐습니다. V23 신규 설치에서도 설정 저장과 연결된 일정 삭제 시 연결 해제를 확인했습니다. [검증 기록](../log.md#2026-12-12-record--v23-일정-조회와-마이그레이션-검증)
 
 ## 마이그레이션 정합성 점검

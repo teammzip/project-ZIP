@@ -282,8 +282,8 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 | DELETE | `/api/events/{id}` | — | — |
 | GET | `/api/trash-schedules/me` | — | `200`과 `{ regionName, items }`. 내 집 주소로 시·군·구를 먼저 찾고, 주소가 비었거나 지역을 찾지 못하면 회원 주소로 다시 찾아요. 지역을 찾지 못하면 `regionName: null`과 `items: []`, 지역에 배출표가 없으면 지역 이름과 `items: []`를 보내요. 로그인하지 않으면 `401`이에요. |
 | GET | `/api/event-categories` | — | `200`과 `[EventCategory, …]` |
-| POST | `/api/event-categories` | `{ name }` | `201`과 생성한 `EventCategory` |
-| PATCH | `/api/event-categories/{id}` | `{ name }` | `204` (연결된 일정·항목에서도 바뀐 분류명을 사용) |
+| POST | `/api/event-categories` | `{ name, color? }` | `201`과 생성한 `EventCategory` |
+| PATCH | `/api/event-categories/{id}` | `{ name?, color? }` (하나 이상) | `204` (이름을 바꾸면 연결된 일정·항목에서도 바뀐 분류명을 사용) |
 | DELETE | `/api/event-categories/{id}` | — | `204` (일정·직접 만든 항목을 미분류로 이동) |
 | GET | `/api/event-presets` | — | `200`과 직접 만든 `[EventPreset, …]` |
 | POST | `/api/event-presets` | `{ title, category }` | `201`과 생성했거나 이미 있는 `EventPreset` |
@@ -293,7 +293,7 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 - 내 생일 표시를 켜면 `GET /api/events`에 `id: "0"`, `source: "PROFILE_BIRTHDAY"`인 읽기 전용 연간 기념일이 추가됩니다. 연결했거나 자동 확인한 기존 생일은 목록에서 잠시 제외합니다. 표시를 끄면 기존 일정은 다시 조회됩니다. [일치 조건](../wiki/topics/calendar-notifications.md#내-생일-표시-v23)
 - 일정 등록·수정의 공통 선택 필드는 `time`, `category`, `anniv`, `birthday`, `yearly`, `done`, `calendarType`, `originalDate`, `leapMonth`, `calendarFallback`입니다. 등록에서는 생략이나 `null`에 기본값을 사용해요. `source` 기본값은 `USER`이고 `RENT`도 지정할 수 있어요.
 - 수정에서는 생략하거나 `null`인 필드의 기존 값을 사용해요. `time: ""`는 종일, `category: ""`는 분류 없음으로 바꿔요. `{ "done": false }`만 보내면 완료를 해제할 수 있어요. 예전 요청이 `source`를 보내도 기존 출처를 유지해요. 두 요청 모두 JSON 객체가 필요해요. [등록·수정 요청 DTO](../wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
-- `EventCategory`는 `{ id, name, ico, system, items }`입니다. `system`은 변경·삭제가 제한되는 미분류에서 `true`이고, `items`는 기본 항목 제목 배열입니다. 기본 항목이 없으면 `[]`를 보냅니다.
+- `EventCategory`는 `{ id, name, ico, color, system, items }`입니다. `color`는 사용자가 고른 `#rrggbb`(소문자)이고, 고르지 않았으면 `null`이라 화면이 카테고리 순서대로 색을 정합니다. 요청의 `color`는 `#RRGGBB`(대소문자 무관)이고, PATCH에서 빈 문자열은 자동 색(`null`)으로 되돌립니다. 형식이 틀리면 `400`, 미분류는 이름은 못 바꾸고 색만 바꿀 수 있습니다. `system`은 변경·삭제가 제한되는 미분류에서 `true`이고, `items`는 기본 항목 제목 배열입니다. 기본 항목이 없으면 `[]`를 보냅니다.
 - `EventPreset`은 `{ id, title, category }`입니다. `category`는 분류 이름이고 두 응답 모두 `id`는 문자열입니다.
 
 ```json

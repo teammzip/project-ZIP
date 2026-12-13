@@ -124,6 +124,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 2026-12-04 확인. 일반 메모의 네트워크 오류와 `5xx`는 페이지가 열려 있는 동안 재시도합니다. 동기화 이력이 있는 브라우저에서 서버 반영 전 새로고침하거나 탭을 닫으면 대기 중이던 저장 요청을 다시 읽지 못합니다. 서버 목록을 다시 받으면 기존 메모는 마지막 저장본을 표시하고, 서버가 생성하지 못한 새 메모는 목록에서 빠질 수 있습니다. [재시도와 서버 목록 병합](../../frontend/src/lib/listSync.ts#L140)
 
+2026-12-13부터 메모 화면 주소(`?ledgerDraft=키`)와 가계부 돌아가기 주소(`?memoReturn=키`)는 [ledgerMemoNavigation.ts](../../frontend/src/features/life/ledgerMemoNavigation.ts)의 `LEDGER_DRAFT_PARAM` · `MEMO_RETURN_PARAM` · `ledgerMemoEditorPath` · `isLedgerMemoEditorRoute`로만 만들고 읽습니다. 메모 화면 · 이어 쓰기 창 · 가계부 틀 · 메모 목록이 같은 함수를 써서 주소 규칙이 한 곳에 있습니다. [이동 주소 테스트](../../frontend/tests/ledger-memo-navigation.test.mjs)
+
 가계부에서 연 초안은 편집 내용을 같은 탭의 `sessionStorage`에 보관합니다. 같은 계정과 초안으로 다시 열면 그 내용을 복원하며, 탭을 완전히 닫거나 다른 기기에서 열 때는 서버에 반영된 내용까지 확인할 수 있습니다. **임시 입력 지우기**를 선택하면 그 키의 `draft:` 또는 `saved:` 메모를 삭제합니다. 이미 가계부 거래 ID로 연결한 메모는 이 삭제 대상에서 빠집니다. [편집 입력과 폐기](../../frontend/src/features/life/ledgerMemoNavigation.ts#L72) · [편집 복구](../../frontend/src/pages/my/MemoPage.tsx#L71) · [초안 삭제 범위](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L27)
 
 일반 메모의 본문·체크리스트·고정 여부를 서버에 저장할 수 있습니다. PC의 홈 카드에는 [홈 메모 설정](#홈-메모-설정-응답-dto)이 적용되고, 모바일에서는 [홈 메모 목록](#모바일-홈-메모-목록)을 엽니다. [메모 컨트롤러](../../backend/src/main/java/com/zip/backend/memo/MemoController.java) · [메모 처리](../../backend/src/main/java/com/zip/backend/memo/MemoService.java)

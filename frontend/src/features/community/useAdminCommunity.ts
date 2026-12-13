@@ -2,7 +2,7 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isMockApi, useAuthStore } from '@/features/auth'
 import { apiClient } from '@/lib/apiClient'
 import { useReportStore, type Report, type ReportReason } from './reports'
-import { CATEGORY_CODE, categoryName, toAttachment, toComment, type ServerAttachment, type ServerComment } from './server'
+import { CATEGORY_CODE, categoryName, toAttachment, toComment, type PostList, type ServerAttachment, type ServerComment } from './serverResponses'
 import { useCommunityStore } from './store'
 import type { Post } from './types'
 import { useRegionList } from './useCommunity'
@@ -41,7 +41,8 @@ const toReport = (r: ServerReport): Report => ({
 
 const KEY = ['admin', 'community'] as const
 
-type ServerPostSummary = {
+/** GET /admin/posts 한 줄 (일반 목록과 달리 신고 수가 있고 본문 · 공감 여부는 없음) */
+type AdminPostSummaryResponse = {
   id: string
   region: { id: string; name: string }
   category: string
@@ -53,7 +54,8 @@ type ServerPostSummary = {
   reportCount: number
 }
 
-type ServerPostDetail = Pick<ServerPostSummary, 'id' | 'title' | 'author'> & {
+/** GET /admin/posts/{id} */
+type AdminPostDetailResponse = Pick<AdminPostSummaryResponse, 'id' | 'title' | 'author'> & {
   body: string
   comments: ServerComment[]
   attachments: ServerAttachment[]
@@ -70,7 +72,7 @@ export type AdminPostFilters = { category: string; regionId: string; q: string; 
 const detailOptions = (session: string | null, id: string | null) => queryOptions({
   queryKey: [...KEY, session, 'post', id],
   queryFn: async ({ signal }): Promise<AdminPostDetail> => {
-    const data = (await apiClient.get<ServerPostDetail>(`/admin/posts/${id}`, { signal })).data
+    const data = (await apiClient.get<AdminPostDetailResponse>(`/admin/posts/${id}`, { signal })).data
     return { title: data.title, author: data.author.nickname, ownerId: data.author.id, body: data.body,
       comments: data.comments.map(toComment), attachments: data.attachments.map(toAttachment) }
   },
@@ -97,7 +99,7 @@ export function useAdminPosts(filters: AdminPostFilters, active: boolean) {
   const enabled = !isMockApi && !!session && active
   const query = useQuery({
     queryKey: [...KEY, session, 'posts', params],
-    queryFn: async ({ signal }) => (await apiClient.get<{ items: ServerPostSummary[]; hasNext: boolean }>('/admin/posts', { params, signal })).data,
+    queryFn: async ({ signal }) => (await apiClient.get<PostList<AdminPostSummaryResponse>>('/admin/posts', { params, signal })).data,
     enabled,
   })
   const regions = useRegionList(enabled)

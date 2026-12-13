@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, Card, Modal, Segmented } from '@/components/ui'
@@ -11,7 +11,7 @@ import { useToday } from '@/lib/useToday'
 import common from '@/styles/common.module.css'
 import { eventRecovery, retryEventDraft } from '../calendarSync'
 import { trashIco } from '../data/catalog'
-import { EV_COLOR_TRASH, UNCATEGORIZED, catColor, evColor } from '../data/presets'
+import { EV_COLOR_TRASH, UNCATEGORIZED, catColor, evColor, type CategoryColorSource } from '../data/presets'
 import { expandAnniversaries, isTrash, pendingEvents, sortEvents, trashEventsBetween, weekRange } from '../derive'
 import { useLifeStore } from '../store'
 import { useVisibleCalendarEvents } from '../visibleCalendarEvents'
@@ -64,6 +64,15 @@ export function CalendarBoard() {
   const [recordOpen, setRecordOpen] = useState(() => ['custom', 'anniv'].includes(params.get('tab') ?? ''))
   const [calQuery, setCalQuery] = useState('')
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
+  // 목록에서 누른 일정: 달력에서 그 날로 옮겨 막대를 잠깐 강조
+  const [focus, setFocus] = useState<{ id: string; date: string; at: number } | null>(null)
+  useEffect(() => {
+    if (!focus) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    document.querySelector(`[data-cal-date="${focus.date}"]`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' })
+    const timer = window.setTimeout(() => setFocus(null), 2400)
+    return () => window.clearTimeout(timer)
+  }, [focus])
 
   /** 날짜를 고르면 그 달로 이동하고 '선택한 날' 목록을 보여줌 */
   const pick = (date: string, nextMode: CalMode = 'day') => {
@@ -122,7 +131,7 @@ export function CalendarBoard() {
 
   const names = categories.map((c) => c.name)
   const filters = [
-    ...categories.map((c) => ({ key: c.name, color: c.name === UNCATEGORIZED ? undefined : catColor(c.name, names) })),
+    ...categories.map((c) => ({ key: c.name, color: c.name === UNCATEGORIZED && !c.color ? undefined : catColor(c.name, categories) })),
     { key: ANNIV_KEY, color: ANNIV_COLOR },
     { key: TRASH_KEY, color: EV_COLOR_TRASH },
   ]
@@ -133,6 +142,15 @@ export function CalendarBoard() {
       else next.add(key)
       return next
     })
+  /** 목록의 일정을 달력에서 보여 줌: 그 달(주간이면 그 주)로 옮기고, 필터 · 검색에 가려 있으면 풀어 줌. 목록 보기는 그대로 */
+  const showOnCalendar = (ev: CalEvent) => {
+    setSelected(ev.date)
+    setView({ y: Number(ev.date.slice(0, 4)), m: Number(ev.date.slice(5, 7)) - 1 })
+    const key = filterKeyOf(ev, names)
+    if (hidden.has(key)) toggleFilter(key)
+    if (calQuery && !ev.title.toLowerCase().includes(calQuery.trim().toLowerCase())) setCalQuery('')
+    setFocus((prev) => ({ id: String(ev.id), date: ev.date, at: (prev?.at ?? 0) + 1 })) // 같은 일정을 다시 눌러도 강조가 다시 시작되게 번호를 올림
+  }
   const q = calQuery.trim().toLowerCase()
   // 달력에 보일 일정: 숨긴 필터 · 검색어 적용 (목록 · 저장된 일정은 그대로)
   const visible = shown.filter((ev) => !hidden.has(filterKeyOf(ev, names)) && (!q || ev.title.toLowerCase().includes(q)))
@@ -170,7 +188,7 @@ export function CalendarBoard() {
           }
           picker={
             picked && (
-              <div className={cal.pickBar} role="status" style={{ '--c': catColor(picked.category, names) } as CSSProperties}>
+              <div className={cal.pickBar} role="status" style={{ '--c': catColor(picked.category, categories) } as CSSProperties}>
                 <b>{picked.title}</b>
                 <span>{pickNote || '달력에서 날짜를 누르면 그날에 추가돼요.'}</span>
                 <label className={cal.pickBarTime}>
@@ -190,8 +208,9 @@ export function CalendarBoard() {
           calView={calView}
           onCalView={changeCalView}
           selected={selected}
+          focusId={focus?.id ?? null}
           picking={!!picked}
-          categoryNames={categories.map((c) => c.name)}
+          categories={categories}
           onDay={(d) => {
             if (picked) return addPicked(d)
             pick(d)
@@ -202,7 +221,7 @@ export function CalendarBoard() {
         />
       {/* 달력 아래: 할 일 목록 · 배출표 */}
       <div className={cal.below}>
-        <EventList events={listed} selected={selected} mode={mode} setMode={changeMode} query={query} setQuery={setQuery} onMoved={(d) => pick(d)} viewMonth={view} />
+        <EventList events={listed} selected={selected} mode={mode} setMode={changeMode} query={query} setQuery={setQuery} onMoved={(d) => pick(d)} onShow={showOnCalendar} focusId={focus?.id ?? null} viewMonth={view} />
         <TrashScheduleDisclosure />
       </div>
       {/* '+ 새 일정': 예전 오른쪽 '일정 기록하기'를 창으로. 빠른 추가는 항목을 고르면 창이 닫히고 달력에서 날짜를 누름 */}
@@ -245,8 +264,11 @@ type GridProps = {
   calView: 'month' | 'week'
   onCalView: (v: 'month' | 'week') => void
   selected: string
+  /** 목록에서 눌러 잠깐 강조할 일정 */
+  focusId: string | null
   picking: boolean
-  categoryNames: string[]
+  /** 막대 색을 정하는 카테고리 (순서 + 고른 색) */
+  categories: CategoryColorSource
   onDay: (date: string) => void
   onShift: (dir: number) => void
   onToday: () => void
@@ -254,7 +276,7 @@ type GridProps = {
 
 /** 큰 달력: 월간은 그 달 전체(앞뒤 달 날짜는 흐리게), 주간은 선택한 날이 든 한 주.
  * 칸마다 날짜 + 일정 막대(월간 최대 3개, 넘으면 "+N개 더", 주간은 전부). 좁은 화면도 막대(얇게, "+N"만) */
-function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCalView, selected, picking, categoryNames, onDay, onShift, onToday }: GridProps) {
+function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCalView, selected, focusId, picking, categories, onDay, onShift, onToday }: GridProps) {
   const { y, m } = view
   const today = todayStr()
   const weekdays = calView === 'week' ? [...DOW.slice(1), DOW[0]] : DOW
@@ -316,6 +338,7 @@ function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCa
           return (
             <div
               key={ds}
+              data-cal-date={ds}
               role="button"
               tabIndex={0}
               className={cx(cal.day, calView === 'month' && d.getMonth() !== m && cal.out, d.getDay() === 0 && cal.sun, ds === today && cal.today, ds === selected && cal.sel)}
@@ -333,8 +356,8 @@ function BigCalendar({ events, showTrash, filterBar, picker, view, calView, onCa
                   return (
                     <div
                       key={ev.id}
-                      className={cx(cal.cev, !trashEv && ev.done && cal.cevDone, joinPrev && cal.joinPrev, joinNext && cal.joinNext)}
-                      style={{ '--c': evColor(ev.title, trashEv, trashEv ? undefined : ev.category, categoryNames) } as CSSProperties}
+                      className={cx(cal.cev, !trashEv && ev.done && cal.cevDone, joinPrev && cal.joinPrev, joinNext && cal.joinNext, focusId !== null && String(ev.id) === focusId && cal.cevFocus)}
+                      style={{ '--c': evColor(ev.title, trashEv, trashEv ? undefined : ev.category, categories) } as CSSProperties}
                       title={`${ev.time ? `${ev.time} ` : ''}${ev.title}`}
                     >
                       {/* 이어지는 막대에는 제목을 다시 쓰지 않음 */}
@@ -405,12 +428,15 @@ type ListProps = {
   query: string
   setQuery: (q: string) => void
   onMoved: (date: string) => void
+  /** 줄을 누르면 달력에서 그 일정을 보여 줌 */
+  onShow: (ev: CalEvent) => void
+  focusId: string | null
   viewMonth: { y: number; m: number }
 }
 
 const LIST_TITLE: Record<CalMode, string> = { today: '오늘 할 일', week: '이번 주 할 일', day: '', pending: '남은 일정', all: '전체 일정' }
 
-function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, viewMonth }: ListProps) {
+function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, onShow, focusId, viewMonth }: ListProps) {
   const { removeEvent, toggleEvent } = useLifeStore(useShallow((s) => ({ removeEvent: s.removeEvent, toggleEvent: s.toggleEvent })))
   const now = useToday()
   const today = todayStr()
@@ -481,8 +507,11 @@ function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, 
           return (
             <li
               key={ev.id}
-              className={cx(styles.ev, ev.done && styles.evDone, cal.evRow)}
+              className={cx(styles.ev, ev.done && styles.evDone, cal.evRow, focusId !== null && String(ev.id) === focusId && cal.evRowFocus)}
               tabIndex={0}
+              title="눌러서 달력에서 보기"
+              onClick={(e) => !(e.target as HTMLElement).closest('button, input, a') && onShow(ev)}
+              onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onShow(ev)}
               onPointerUp={(e) => e.pointerType === 'touch' && !(e.target as HTMLElement).closest('button, input') && e.currentTarget.classList.toggle(cal.showActions)}
             >
               {!ev.anniv && <input type="checkbox" className={common.checkbox} checked={!!ev.done} onChange={(e) => toggleEvent(ev.id, e.target.checked)} aria-label={`${ev.title} 완료`} />}
@@ -599,7 +628,6 @@ export function DayDetail({ date, onClose, onAdd, onMoved }: { date: string | nu
     onClose()
   }
   const d = new Date(`${date}T00:00:00`)
-  const names = categories.map((c) => c.name)
   const items = sortEvents<CalEvent | TrashEvent>([...expandAnniversaries(events, Number(date.slice(0, 4)), Number(date.slice(0, 4))).filter((ev) => ev.date === date), ...trashEventsBetween(date, date)])
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -633,7 +661,7 @@ export function DayDetail({ date, onClose, onAdd, onMoved }: { date: string | nu
                 />
               )
             return (
-              <li key={ev.id} className={cx(cal.dayItem, !trashEv && ev.done && cal.dayItemDone)} style={{ '--c': evColor(ev.title, trashEv, trashEv ? undefined : ev.category, names) } as CSSProperties}>
+              <li key={ev.id} className={cx(cal.dayItem, !trashEv && ev.done && cal.dayItemDone)} style={{ '--c': evColor(ev.title, trashEv, trashEv ? undefined : ev.category, categories) } as CSSProperties}>
                 {trashEv ? (
                   <span className={cal.dayIco}>{trashIco(ev.title)}</span>
                 ) : ev.anniv ? (

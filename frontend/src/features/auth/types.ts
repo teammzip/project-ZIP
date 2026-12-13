@@ -100,6 +100,10 @@ export type UpdateMeRequest = ProfileUpdateRequest | MemberAddressUpdateRequest 
 
 /** 이메일 인증 목적 (DB email_verifications.purpose 와 같음) */
 export type EmailPurpose = 'SIGNUP' | 'FIND_ID' | 'RESET_PASSWORD'
+/** POST /auth/email/send — 인증번호 메일 보내기 */
+export type EmailSendRequest = { email: string; purpose: EmailPurpose }
+/** POST /auth/email/verify — 메일로 받은 인증번호 확인 */
+export type EmailVerifyRequest = EmailSendRequest & { code: string }
 
 /** POST /auth/find-id — 닉네임 + 이메일 인증 */
 export type FindIdRequest = { nickname: string; email: string; emailVerificationToken: string }

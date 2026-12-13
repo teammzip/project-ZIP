@@ -204,7 +204,7 @@
 /* 합계 줄은 변수로 모양을 바꿀 수 있어요 (기본값 = 회색 칸 3개). 브랜드 화면은 큰 숫자 + 세로 선 (styles/surface.module.css) */
 .sumRow > div {
   padding: var(--sum-pad, 10px 4px);
-  border-radius: var(--radius-md);
+  border-radius: var(--sum-radius, var(--radius-md));
   border-left: var(--sum-divider, 0);
   background: var(--sum-bg, #f7f8fc);
 }
@@ -229,6 +229,38 @@
   letter-spacing: var(--sum-num-spacing, normal);
   font-variant-numeric: tabular-nums;
   color: var(--sum-num-color, inherit);
+  overflow-wrap: anywhere;
+}
+
+/* 좁은 화면: 세 칸에 큰 금액이 들어가지 않아 겹치므로 "이름 ··· 값" 줄 3개로 쌓아요 */
+@media (max-width: 600px) {
+  .sumRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sum-m-gap, 6px);
+  }
+
+  .sumRow > div,
+  .sumRow > div:first-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: var(--sum-m-pad, 10px 12px);
+    border-left: 0;
+  }
+
+  .sumRow > div + div {
+    border-top: var(--sum-divider, 0);
+  }
+
+  .sumRow small {
+    margin-bottom: 0;
+  }
+
+  .sumRow b {
+    font-size: var(--sum-m-num-size, 16px);
+    text-align: right;
+  }
 }
 
 /* 알림 한 줄 (알림 화면, 캘린더 아래 알림) */

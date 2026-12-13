@@ -2018,3 +2018,19 @@
 - AI 사진 고지서 결정은 초안을 잠금 조회할 때 `expires_at`을 `Timestamp`로 함께 읽어 같은 초안을 두 번 읽지 않습니다. MySQL `DATETIME` 변환 주의는 유지합니다. [결정 처리](../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
 - 인기 검색어 캐시는 만료 시점에 잠금으로 한 요청만 갱신합니다. 같은 인스턴스 안에서만 유효합니다. [캐시 갱신](../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java)
 - 관리자 신고 건수 분리와 일정 목록 304 판정 축소는 보류했습니다. 근거는 [조회 최적화 후보](topics/application.md#후속-dto-후보)에 있습니다.
+
+## [2026-12-13] record | 모바일 대출 이자 합계 줄 겹침 수정
+
+- 390px 폭에서 브랜드 표면의 24px 숫자가 세 칸에 들어가지 않아 대출 금액이 옆 칸과 겹쳤습니다. 600px 이하에서 줄 3개로 쌓고 구분선 모서리를 0으로 맞췄습니다. [브랜드 표면](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+
+## [2026-12-13] record | 일정 필터 칩 · 모바일 달력 칸 · 목록에서 달력 보기
+
+- 필터 칩과 기록 창 카테고리 탭을 달력 막대 색으로 통일하고 한 줄 가로 스크롤로 바꿨습니다. 모바일 달력 칸에 제목 막대를 보이고, 목록 줄을 누르면 달력에서 그 일정을 보여 줍니다. 카테고리 색은 순서 기반이라 사용자 지정은 DB·API 변경이 필요한 미해결 항목입니다. [브랜드 표면](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+
+## [2026-12-13] record | 일정 카테고리 색 고르기 (V24)
+
+- `event_categories.color`를 추가하고 카테고리 API가 색을 주고받게 했습니다. 편집 창에서 자동 · 10색을 고르면 바로 저장됩니다. 격리 MySQL 9.6 검사는 실행 파일이 없어 이 PC에서 실행하지 못했습니다. [V24](topics/database.md#일정-카테고리-색-v24) · [화면](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+
+## [2026-12-13] record | 프론트 응답 타입 · 업로드 · 커뮤니티 응답 분리 · 가계부 메모 이동 정리
+
+- 공통 `uploadFile`, 커뮤니티 `serverResponses.ts` 분리, 인라인 응답 타입 이름 붙이기, 가계부 메모 주소 함수를 정리했습니다. CHANGELOG의 `Codex —` 항목은 moon 커밋 47개에서 새로 추가된 것이며 기존 이름을 바꾼 이력은 없습니다. [응답 정리](topics/application.md#후속-dto-후보) · [커뮤니티](topics/community-operations.md#게시글-응답-dto) · [가계부 메모](topics/ledger-memos.md)

@@ -44,6 +44,10 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 - 실제 배포에서 쓰는 Gemini 계정과 계약의 데이터 보유 기간, 처리 위치 및 이용 조건을 확인해 안내 범위를 정합니다. 대화 삭제의 안내 범위는 ZIP에 저장된 기록입니다. 공급자가 보유하는 데이터와 ZIP 백업에 남은 데이터의 삭제·보존 기준은 각각 확인합니다.
 - 사진을 보내기 전에 전송 목적을 별도로 표시할 위치와 시점을 정합니다. 출시 검증에서는 사진을 보낸 뒤 답변을 받는 흐름, 새 대화 뒤 이전 기록 다시 열기, 한 건 삭제 뒤 재접속 시 조회 불가, 데이터 초기화 뒤 전체 목록 비우기를 확인합니다.
 
+### AI 답변 응답 타입
+
+2026-12-13 프론트의 메시지 전송 응답을 `AiReplyResponse`(`reply.text`)로, 실패 본문을 공통 `ApiErrorBody`로 이름 붙였습니다. 동작과 시간 제한은 그대로입니다. [AI API](../../frontend/src/features/ai/api.ts)
+
 ## AI 대화 응답 DTO
 
 현재 홈에서 보이는 공용 **AI 도우미 열기** 버튼은 `/ai`로 이동합니다. 그곳에서 생성한 대화의 시작 위치는 `AI_PAGE`입니다. `HOME_MODAL`은 별도의 `HomeAiCard`가 여는 `ChatModal`에서 사용하는 값입니다. 현재 화면 코드에서 `HomeAiCard`는 정의와 내보내기가 남아 있습니다. AI 화면의 목록은 시작 위치로 거르지 않으므로 예전에 `HOME_MODAL`로 저장된 대화도 함께 읽습니다. [공용 AI 버튼](../../frontend/src/components/layout/AppLayout.tsx#L57) · [AI 화면의 생성 호출](../../frontend/src/features/ai/components/AiChat.tsx#L288) · [홈 카드](../../frontend/src/features/ai/components/HomeAiCard.tsx#L58) · [AI 화면 목록](../../frontend/src/features/ai/components/AiAssistant.tsx#L60)

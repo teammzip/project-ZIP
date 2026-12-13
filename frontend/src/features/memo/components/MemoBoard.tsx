@@ -6,6 +6,7 @@ import { cx } from '@/lib/cx'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useToday } from '@/lib/useToday'
 import { getErrorMessage } from '@/lib/apiClient'
+import { LEDGER_DRAFT_PARAM } from '@/features/life/ledgerMemoNavigation'
 import { MEMO_COLORS } from '../constants'
 import { colorOf, previewLines, searchText, sortMemos, titleOf, whenText } from '../lib'
 import { useMemoStore } from '../store'
@@ -124,7 +125,7 @@ export function MemoBoard({ editableLedgerMemoId, onLedgerMemoSaved, onLedgerMem
     if (action === 'trash' && asked && ids.includes(asked) && !remaining.includes(asked)) {
       if (String(asked) === editableLedgerMemoId) {
         const next = new URLSearchParams(params)
-        next.delete('ledgerDraft')
+        next.delete(LEDGER_DRAFT_PARAM)
         next.delete('id')
         setParams(next, { replace: true })
       } else open(null)

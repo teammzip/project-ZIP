@@ -29,6 +29,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-13
+- 곽성미 — 일정 카테고리 조회·추가에 `color`를 넣고 PATCH가 이름·색 중 보낸 것만 바꾸게 했습니다(빈 문자열은 자동 색, 미분류는 색만 변경). H2 552건, Testcontainers MySQL 8.0.46 43건 통과(응답 비교 테스트에 `color` 반영). [색 저장 기준](wiki/topics/database.md#일정-카테고리-색-v24)
+
 ### 2026-12-12
 - Claude — 지표 수집기·경보 규칙 초안(Prometheus·Blackbox·Alertmanager, 규칙 11개)을 `deploy/monitoring/`에 추가했습니다. [모니터링 초안](deploy/monitoring/README.md) · [스테이징 6단계](wiki/topics/staging-rehearsal.md#6-db-장애와-복구-경보-확인) (검증: promtool·amtool, 실제 백엔드·MySQL에서 DB 중지 시 준비 상태 경보 발생·복구. 웹훅 전달은 미검증)
 - Claude — 컨테이너 배포 초안 `deploy/`(백엔드·웹 Dockerfile, Nginx 템플릿, Compose, 백업 스크립트)를 추가했습니다. [배포 초안](deploy/README.md) · [스테이징 계획](wiki/topics/staging-rehearsal.md) (검증: 이미지 빌드, V1~V23 적용, 앱 시작, 자체 서명 HTTPS 응답. 실제 배포는 미검증)
@@ -275,6 +278,9 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-13
+- 곽성미 — `V24__event_category_color.sql`로 `event_categories.color`(NULL = 자동, `#rrggbb` CHECK)를 추가하고 `schema.sql`·감사 자료를 갱신했습니다. 정적 검사 8건 통과, 격리 MySQL 9.6 검사는 이 PC에서 미실행. [V24](wiki/topics/database.md#일정-카테고리-색-v24)
+
 ### 2026-12-12
 - Codex — `V23__profile_birthday_display.sql`로 프로필 생일 표시 기준과 기존 기념일 연결을 추가했습니다. 격리 MySQL에서 V22→V23 이관과 데이터 보존을 검증했습니다. [V23 적용 순서](db/migrations/README.md#내-생일-표시-v23)
 - Codex — `V22__withdrawal_file_deletions.sql`로 탈퇴 파일 키와 재시도 시각을 저장하는 대기열을 추가했습니다. [V22 적용 순서](db/migrations/README.md#탈퇴-파일-삭제-대기열-v22)
@@ -403,6 +409,12 @@
 ## 프론트엔드
 
 `frontend/` — React 앱
+
+### 2026-12-13
+- 곽성미 — 사진 업로드를 공통 `uploadFile`로 모으고, 커뮤니티 응답 타입·변환을 `serverResponses.ts`로 분리하고, 알림·AI·이메일 인증의 인라인 타입에 이름을 붙이고, 가계부 메모 이동 주소를 한 곳의 함수로 정리했습니다. Node 369건·브라우저 22건 통과. [응답 정리](wiki/topics/application.md#후속-dto-후보)
+- 곽성미 — 일정 기록하기 > 편집에서 카테고리 색(자동·10색)을 골라 서버에 저장하고, 필터 칩·탭·달력 막대가 고른 색을 씁니다. Node 테스트 16건 통과. [색 고르기](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+- 곽성미 — 일정 화면: 달력 필터 칩과 기록 창 카테고리 탭을 달력 막대 색으로 맞추고 한 줄 가로 스크롤로 바꿨습니다. 모바일 달력 칸에 일정 제목을 보이고, 목록에서 일정을 누르면 달력의 그 날짜로 이동해 강조합니다. 390px·1366px 캡처, 타입 검사·린트·빌드 확인. [필터와 목록 연결](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+- 곽성미 — 모바일 전세 대출 이자 카드에서 대출 금액·연 이율·월 예상 이자 숫자가 겹치던 문제를 고쳤습니다. 600px 이하에서는 줄 3개로 쌓고 구분선을 곧게 맞췄습니다. 390px·1100px 캡처, 운영 빌드 확인. [합계 줄 모바일 배치](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 
 ### 2026-12-12
 - Codex — 내 정보·첫 주거 설문에서 내 생일 자동 표시를 설정하고 달력에서 읽기 전용으로 표시합니다. [표시 방식](wiki/topics/calendar-notifications.md#내-생일-표시-v23)

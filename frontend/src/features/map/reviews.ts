@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isMockApi } from '@/features/auth'
-import { apiClient } from '@/lib/apiClient'
+import { apiClient, uploadFile } from '@/lib/apiClient'
 import { isKakaoPlace } from './kakaoPlaceId'
 
 /* 장소 리뷰 (frontend/API.md 9장). 우리 ZIP 회원이 쓴 리뷰는 우리 서버에만 저장해요 (카카오로 보내지 않음).
@@ -126,9 +126,7 @@ const uploadPhotos = async (photos: PhotoDraft[]) => {
     photos.map(async (p) => {
       if (p.id) return p.id
       if (!p.file) throw new Error('사진을 다시 골라 주세요.')
-      const form = new FormData()
-      form.append('file', p.file)
-      const id = (await apiClient.post<{ id: string }>('/files', form)).data.id
+      const { id } = await uploadFile(p.file)
       p.id = id
       return id
     }),
