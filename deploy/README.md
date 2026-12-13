@@ -12,6 +12,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 | [.env.example](.env.example) | 필요한 비밀값 목록 |
 | [backup.sh](backup.sh) | MySQL 덤프와 업로드를 같은 시점의 한 쌍으로 백업 |
 | [docker-compose.monitoring.yml](docker-compose.monitoring.yml) · [monitoring/](monitoring/README.md) | Prometheus·Blackbox·Alertmanager 지표 수집과 경보 규칙(선택) |
+| [Nori 시험용 Compose](nori-trial/compose.yml) | 합성 데이터 전용 Spring API·MySQL·Elasticsearch와 재구축 시험 |
 
 ## Google Cloud 서울 VM 준비
 
@@ -56,6 +57,50 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 - 컨테이너에는 상태 확인(healthcheck)이 없어요. 지표 수집기·경보는 [모니터링 초안](monitoring/README.md)으로 켤 수 있어요(관리 포트는 내부 네트워크에서만 열려요).
 - CSP 헤더는 카카오·OpenStreetMap·Open-Meteo 호출을 확인한 뒤 추가해요.
 - 서버 재시작·재배포 뒤 업로드 사진이 남는지(SHA-256 대조), 같은 도메인에서의 로그인 유지, 실제 SMTP·OAuth는 배포 후 확인해야 해요.
+
+## Nori 재구축 시험 환경
+
+[시험용 Compose](nori-trial/compose.yml)는 별도 내부 네트워크에 Spring API, MySQL 8.0.46, Elasticsearch·Nori 9.5.7을 띄웁니다. 어느 서비스도 호스트 포트를 게시하지 않습니다. MySQL과 Elasticsearch는 시험 프로젝트에 속한 각 볼륨을 사용합니다. 시험 API에서 검색어가 있는 관련도순 요청은 기본적으로 보완 Nori로 처리하며, 색인이 사라지면 시험 MySQL로 대체합니다. 기존 배포와 호스트를 공유할 경우에는 먼저 현재 서비스의 CPU·메모리·디스크 사용량과 여유를 확인합니다. [검증 절차와 결과](../wiki/topics/community-operations.md#배포-환경-재시험)
+
+`additional_contexts`를 지원하는 Docker Compose v2와 JDK 17을 사용할 수 있는 시험 호스트의 저장소 루트에서 실행합니다. 아래 예시는 Bash 기준입니다. 시험마다 새 Compose 프로젝트 이름을 사용합니다.
+
+```bash
+(cd backend && bash gradlew bootJar)
+umask 077
+mkdir -p db/private
+trial_env=$(mktemp db/private/nori-trial.XXXXXX)
+{
+  printf 'ZIP_NORI_ROOT_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+  printf 'ZIP_NORI_APP_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+  printf 'ZIP_NORI_JWT_SECRET=%s\n' "$(openssl rand -base64 32)"
+  printf 'ZIP_NORI_TRIAL_REVISION=%s\n' "$(git rev-parse HEAD)"
+} > "$trial_env"
+trial=(docker compose --env-file "$trial_env" -p zip-nori-trial-01 -f deploy/nori-trial/compose.yml)
+"${trial[@]}" config --quiet
+"${trial[@]}" up -d --build --wait --wait-timeout 160 nori-api
+"${trial[@]}" run --rm -T trial > db/private/nori-trial-01.log 2>&1
+```
+
+실행기는 전용 DB와 클러스터의 이름, Nori 분석기, 빈 DB와 미사용 색인 이름을 먼저 확인한 뒤 합성 데이터를 넣습니다. 합성 계정으로 부하를 만들 수 있도록 시험 API에만 글쓰기 제한 완화 설정을 사용합니다. 세 부하 구간의 응답 시간과 복구 검증 결과는 로그의 `ZIP_NORI_TRIAL_RESULT` 뒤 JSON에 기록됩니다. 첫 두 구간의 운영 상태를 측정한 뒤, 최고 요청률의 60초 구간에 재구축을 중단하고 재시작합니다. 고정 쓰기 발송이 끝난 뒤 전체 문서를 대조하고 별칭을 연결하므로, 별칭 복구 시간에는 부하 구간의 남은 시간도 포함됩니다.
+
+시험을 마치고 자원 사용을 멈추려면 같은 프로젝트에 `"${trial[@]}" stop`을 실행합니다. DB와 색인 볼륨에는 합성 데이터가 보존되고 다음 시험에는 새 프로젝트를 사용합니다.
+
+### CPU 2개 제한 최적화 비교 (로컬 시험 전용)
+
+[CPU 시험용 Compose 오버라이드](nori-trial/compose.cpu-study.yml)는 API·MySQL·Elasticsearch·부하 실행기를 동일한 CPU 2개(`ZIP_NORI_STUDY_CPUSET`, 기본 `0,1`)에 둡니다. 새 시험 DB에만 [검색용 파생 칼럼·트리거](nori-trial/mysql-fallback-projection.sql)를 설치하고 API/Elasticsearch JVM의 가시 CPU를 2개로 맞춥니다. 기존 운영 스키마·API 배포에는 이 옵션을 적용하지 않습니다.
+
+위와 동일한 새 시험 환경 파일을 준비한 후 이전과 다른 프로젝트 이름을 사용합니다. 기존 볼륨을 재사용하면 초기화 SQL이 실행되지 않으므로 반드시 빈 전용 볼륨이어야 합니다. 로컬에 필요한 이미지가 이미 있다면 Elasticsearch 이미지는 `--pull never`로 재사용하고 API만 새 소스로 로컬 빌드할 수 있습니다.
+
+```bash
+trial=(docker compose --env-file "$trial_env" -p zip-nori-cpu-study-01 \
+  -f deploy/nori-trial/compose.yml -f deploy/nori-trial/compose.cpu-study.yml)
+"${trial[@]}" config --quiet
+"${trial[@]}" up -d --build --wait --wait-timeout 180 nori-api
+"${trial[@]}" run --rm -T trial > db/private/nori-cpu-study-01.log 2>&1
+"${trial[@]}" stop
+```
+
+고정 부하와 기존 재구축·공개 범위 검증은 그대로 유지합니다. 개선 실행기는 이후 기존 MySQL `LIKE`와 개선 경로의 검색 페이지·순서·본문·추천어를 비교하고, 전체 게시글의 파생 문자열을 원본 SQL 식과 바이트 단위로 대조합니다. `X-Zip-Search-Fallback-Cached`는 확인된 색인 없음 응답의 짧은 재확인 대기만 뜻하며 검색 결과 캐시는 아닙니다. [로컬 CPU 분석·검증](../wiki/topics/community-operations.md#2026-12-13-로컬-격리-2-cpu-병목-개선-및-재시험)
 
 ## 로컬에서 확인한 범위 (2026-12-12)
 

@@ -1,0 +1,96 @@
+name: zip-nori-trial
+
+services:
+  nori-db:
+    image: mysql:8.0.46
+    hostname: zip-nori-trial-db
+    environment:
+      MYSQL_DATABASE: zip
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_ROOT_PASSWORD: ${ZIP_NORI_ROOT_PASSWORD:?Set a new trial root password}
+      MYSQL_USER: zip_eval
+      MYSQL_PASSWORD: ${ZIP_NORI_APP_PASSWORD:?Set a new trial app password}
+      TZ: UTC
+    command: ["--innodb-buffer-pool-size=128M", "--skip-log-bin", "--mysqlx=OFF", "--secure-file-priv=NULL"]
+    volumes:
+      - nori-db-data:/var/lib/mysql
+      - ../../db/schema.sql:/docker-entrypoint-initdb.d/01-zip-schema.sql:ro
+      - ./mysql-grants.sql:/docker-entrypoint-initdb.d/02-trial-grants.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -uzip_eval zip -Nse 'SELECT COUNT(*) FROM posts'"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  nori-es:
+    build:
+      context: .
+      dockerfile: elasticsearch.Dockerfile
+    environment:
+      cluster.name: zip-nori-trial
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.autoconfiguration.enabled: "false"
+      xpack.ml.enabled: "false"
+      action.auto_create_index: "false"
+      action.destructive_requires_name: "true"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m -XX:ActiveProcessorCount=4"
+    volumes:
+      - nori-es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=2s' >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  nori-api:
+    image: ${COMPOSE_PROJECT_NAME}-api:local
+    build:
+      context: ../..
+      dockerfile: deploy/nori-trial/Dockerfile
+      additional_contexts:
+        bootjar: ../../backend/build/libs
+    depends_on:
+      nori-db: { condition: service_healthy }
+      nori-es: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:mysql://nori-db:3306/zip?characterEncoding=UTF-8&connectionTimeZone=UTC
+      DB_USERNAME: zip_eval
+      DB_PASSWORD: ${ZIP_NORI_APP_PASSWORD:?Set a new trial app password}
+      JWT_SECRET: ${ZIP_NORI_JWT_SECRET:?Set a new trial JWT secret}
+      SPRING_APPLICATION_JSON: >-
+        {"spring.config.import":"", "zip.files.directory":"/tmp/zip-trial-uploads",
+         "zip.trash.reminder.enabled":false, "zip.rent.reminder.enabled":false, "zip.bills.auto-register.enabled":false,
+         "zip.cleanup.enabled":false, "zip.mail.log-only":true, "zip.community.post-gap-seconds":0,
+         "zip.community.post-per-window":100000, "zip.community.post-per-day":100000, "zip.community.new-account-post-per-day":100000}
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx512m -XX:ActiveProcessorCount=4 -Dfile.encoding=UTF-8
+        -Dzip.search.comparison.url=http://nori-es:9200 -Dzip.search.comparison.budget-ms=300
+        -Dzip.search.comparison.durable=true -Dzip.search.comparison.default-mode=nori-refined
+        -Dzip.search.comparison.rules=/opt/zip-trial/db/tests/community-search/nori-refinement-rules-v1.json
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/posts').then(r => process.exit(r.status === 401 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  trial:
+    image: ${COMPOSE_PROJECT_NAME}-api:local
+    profiles: ["trial"]
+    depends_on:
+      nori-api: { condition: service_healthy }
+    entrypoint: ["node", "db/tests/community-search/compare-engines.cjs", "--nori-staging-trial"]
+    environment:
+      ZIP_NORI_TRIAL: "1"
+      ZIP_NORI_ROOT_PASSWORD: ${ZIP_NORI_ROOT_PASSWORD:?Set a new trial root password}
+      ZIP_NORI_APP_PASSWORD: ${ZIP_NORI_APP_PASSWORD:?Set a new trial app password}
+      ZIP_NORI_TRIAL_REVISION: ${ZIP_NORI_TRIAL_REVISION:-unrecorded}
+      ZIP_SEARCH_JAR: /opt/zip-trial/backend.jar
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  nori-db-data:
+  nori-es-data:

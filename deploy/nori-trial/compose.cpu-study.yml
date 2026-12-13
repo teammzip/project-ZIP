@@ -1,0 +1,23 @@
+# Opt-in local trial override. All four services share the same two CPUs.
+services:
+  nori-db:
+    cpuset: "${ZIP_NORI_STUDY_CPUSET:-0,1}"
+    volumes:
+      - ./mysql-fallback-projection.sql:/docker-entrypoint-initdb.d/03-trial-search-projection.sql:ro
+  nori-es:
+    cpuset: "${ZIP_NORI_STUDY_CPUSET:-0,1}"
+    environment:
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m -XX:ActiveProcessorCount=2"
+  nori-api:
+    cpuset: "${ZIP_NORI_STUDY_CPUSET:-0,1}"
+    environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx512m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8
+        -Dzip.search.comparison.url=http://nori-es:9200 -Dzip.search.comparison.budget-ms=300
+        -Dzip.search.comparison.durable=true -Dzip.search.comparison.default-mode=nori-refined
+        -Dzip.search.comparison.rules=/opt/zip-trial/db/tests/community-search/nori-refinement-rules-v1.json
+        -Dzip.search.comparison.cpu-tuning=true -Dzip.search.comparison.missing-backoff-ms=250
+  trial:
+    cpuset: "${ZIP_NORI_STUDY_CPUSET:-0,1}"
+    environment:
+      ZIP_NORI_CPU_TUNING: "1"
