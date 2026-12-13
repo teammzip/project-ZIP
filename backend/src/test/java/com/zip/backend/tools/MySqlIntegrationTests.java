@@ -189,8 +189,13 @@ class MySqlIntegrationTests {
         assertThat(history(previous)).endsWith("21:SQL");
         assertThat(previous.queryForList(metadata)).isEqualTo(beforeMetadata);
         assertThat(previous.queryForList(agreements)).isEqualTo(beforeAgreements);
-        assertThat(previous.queryForList(content, String.class)).isNotEqualTo(beforeContent)
-            .isEqualTo(jdbc.queryForList(content, String.class));
+        assertThat(previous.queryForList(content, String.class)).isNotEqualTo(beforeContent);
+        // 이후 약관 마이그레이션까지 적용하면 새로 설치한 DB와 본문이 같고 동의 기록은 그대로
+        Flyway.configure().dataSource(dataSource(schema)).locations("classpath:db/migration")
+            .placeholderReplacement(false).load().migrate();
+        assertThat(previous.queryForList(metadata)).isEqualTo(beforeMetadata);
+        assertThat(previous.queryForList(agreements)).isEqualTo(beforeAgreements);
+        assertThat(previous.queryForList(content, String.class)).isEqualTo(jdbc.queryForList(content, String.class));
 
         var response = mvc.perform(get("/api/terms")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);

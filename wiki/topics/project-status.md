@@ -49,7 +49,7 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 ## 구현해야 될 부분
 
 - 출시 전 남은 일의 담당자·기한은 Jira 에픽 KAN-508(스테이징 리허설·출시 준비, 하위 작업 KAN-509~534)에서 관리합니다(2026-12-12 생성, 기한은 제안값이며 팀 확정 전).
-- 출시용 처리방침의 클라우드 업체와 데이터 보관 국가를 확정해야 합니다. [약관 현황](service-integrations.md)
+- 처리방침 5번의 서버·데이터 보관 업체와 국가는 2026-12-13에 적었습니다(Google Cloud 서울 리전). 법률 검토와 [V26 본문 보완의 공지·재동의 결정](service-integrations.md)이 남았습니다.
 - 2026-11-25 코드 점검에서 출시 전에 보완할 항목을 확인했습니다(구현 변경 없음).
   - **화면 오류 처리**: 같은 날 해결했습니다. 최상위 경로의 `errorElement`가 화면 오류를 안내 화면(새로고침 · 홈으로)으로 바꾸고, 배포 뒤 옛 화면 파일을 받지 못한 오류는 10초에 한 번까지 자동으로 새로고침합니다. [라우터](../../frontend/src/app/router.tsx) · [오류 화면](../../frontend/src/pages/RouteErrorPage.tsx) · [옛 파일 판별](../../frontend/src/lib/staleChunk.ts)
   - **사진 업로드**: 같은 날 회원당 24시간 50장 · 아직 연결하지 않은 사진 20장 제한을 추가했습니다(2026-11-29에 40장으로 늘림). 연결되지 않은 사진은 기존 정리 작업이 7일 뒤 지웁니다(처음 기록에서 이 정리가 없다고 적은 것을 정정). [업로드와 미사용 사진 정리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java) · [검증](../../backend/src/test/java/com/zip/backend/RateLimitTests.java)
@@ -59,7 +59,7 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 - 2026-11-26 배포 전 전체 점검에서 코드 밖에 남은 항목을 확인했습니다(구현 변경 없음).
   - **운영 빌드의 API 모드**: [API 모드 판정](../../frontend/src/lib/apiMode.ts)은 `VITE_USE_MOCK`이 `false`가 아니면 가짜 API를 씁니다. 2026-11-27 dev(`871f95e`)에서 [Vite 설정](../../frontend/vite.config.ts)이 `npm run build` 때 이 값을 `false`로 고정해 해결됐습니다([프론트 운영 빌드](../../frontend/README.md#운영-빌드)).
   - **배포 구성**: 화면은 API를 상대 경로 `/api`로 부르고, 재발급 쿠키는 `SameSite=Lax`·`/api/auth` 경로입니다. 그래서 화면과 API는 같은 도메인에 둬야 하며, 이 전제와 환경변수는 2026-11-27 dev의 [운영 배포 설정](../../backend/README.md#운영-배포-설정)에 정리됐습니다. 남은 것은 배포 방식(미정)에 따라 달라지는 Dockerfile·웹 서버 설정·자동 재시작 설정입니다.
-  - **처리방침 수집 항목**(2026-11-27 다시 확인): 5번 외부 전송은 채워졌습니다. 다만 [약관 문구](../../frontend/src/features/legal/content.ts)의 "서비스 이용 중 입력하는 정보"에는 할 일·일정·가계부·커뮤니티 글과 댓글·AI까지만 있고, 프로필 사진·장소 리뷰와 리뷰 사진·커뮤니티 첨부 사진·메모와 폴더·지도 즐겨찾기가 빠져 있습니다. 문구를 바꾸면 DB 약관도 마이그레이션으로 맞춥니다. [약관·소개 화면](service-integrations.md)
+  - **처리방침 수집 항목**(2026-11-27 다시 확인): 5번 외부 전송은 채워졌습니다. 다만 [약관 문구](../../frontend/src/features/legal/content.ts)의 "서비스 이용 중 입력하는 정보"에는 할 일·일정·가계부·커뮤니티 글과 댓글·AI까지만 있고, 프로필 사진·장소 리뷰와 리뷰 사진·커뮤니티 첨부 사진·메모와 폴더·지도 즐겨찾기가 빠져 있습니다. 문구를 바꾸면 DB 약관도 마이그레이션으로 맞춥니다. [약관·소개 화면](service-integrations.md) 2026-12-13에 문구와 DB 약관(V26)을 보완했습니다. 프론트 372건, 백엔드 567건, MySQL 통합 47건이 통과했고 배포 서버에는 적용하지 않았습니다.
   - **커뮤니티 쓰기 횟수**: 글·댓글에는 글자 수 제한만 있고 회원당 쓰기 횟수 제한은 없습니다. [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) **2026-12-11 해결**: 회원별 작성 간격·짧은 창·하루 상한을 DB 개수로 셉니다(지운 글 포함, 관리자 제외). [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
   - **메모리 기반 제한**: 인증 메일 IP 제한과 카카오 호출 제한은 서버 메모리에서 셉니다(2026-12-11 추가한 커뮤니티 쓰기 횟수 제한은 DB에서 셉니다, [설정값](../../backend/src/main/resources/application.properties) `zip.community.*`). 2026-11-28에 확인해 보니 동네 인증 시도 제한(`RegionVerifyService.attempts`)도 같은 방식입니다. 그래서 재시작하면 초기화되고, 서버가 여러 대면 대마다 따로 셉니다. 사진·AI 하루 제한은 DB에서 셉니다. [IP 제한](../../backend/src/main/java/com/zip/backend/common/IpWindowLimit.java)
 - 2026-11-28 코드베이스 전체 분석에서 코드 근거로 확인한 항목입니다(구현 변경 없음).

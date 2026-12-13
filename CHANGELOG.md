@@ -299,6 +299,7 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-13
+- moon — `V26__privacy_collection_items.sql`과 `schema.sql` 기본 약관을 화면 처리방침과 맞췄습니다(동의 기록 유지). 이후 약관 마이그레이션까지 비교하도록 약관 MySQL 테스트를 고쳤습니다. (검증: 백엔드 567건 · MySQL 통합 47건 통과, 배포 DB 미적용)
 - moon — `V25__calendar_list_versions.sql`로 회원별 일정 목록 변경 값 표를 추가하고 `schema.sql`·스키마 검사 기대값을 맞췄습니다. Flyway 적용 뒤 새 백엔드를 배포합니다. [V25 적용](db/migrations/README.md#일정-목록-버전-v25) (검증본: 격리 MySQL 8.0.46에서 V23→V24→V25 이관·기존 데이터 보존 통과)
 - 곽성미 — `V24__event_category_color.sql`로 `event_categories.color`(NULL = 자동, `#rrggbb` CHECK)를 추가하고 `schema.sql`·감사 자료를 갱신했습니다. 정적 검사 8건 통과, 격리 MySQL 9.6 검사는 이 PC에서 미실행. [V24](wiki/topics/database.md#일정-카테고리-색-v24)
 
@@ -432,6 +433,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-13
+- moon — 개인정보 처리방침 1·2번에 실제 수집 항목과 처리 목적을 보완하고 5번에 서버·데이터 보관 업체(Google Cloud 서울 리전)를 적었습니다. 약관 버전은 그대로입니다. [약관 현황](wiki/topics/service-integrations.md)
 - 곽성미 — 일정 필터와 일정 기록하기 카테고리를 색 원 한 줄(시안 A)로 바꿨습니다. 짧은 이름 표시, 넘치면 가로 스크롤(넘칠 때만 끝 흐림), 기록 창은 고른 원 체크·편집 원 고정. 카테고리가 비어 있을 때 필터 구분선 계산으로 일정 화면이 멈추던 버그 수정. Node 373건·브라우저 9건 통과. [색 원 필터](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)
 - 곽성미 — 프론트 미사용 코드 점검: 안 쓰는 CSS 클래스·불러오지 않는 파일은 0건(URL·동적 클래스·지도 라이브러리 클래스 오탐 제외), 어디서도 부르지 않는 `restoreSalaryMonth`(월급 달 복원 요청)를 지웠습니다. 서버 `POST /api/me/salary/months/{month}/restore`는 그대로입니다. 첫 화면 JS 410kB 유지. Node 373건 통과.
 - 곽성미 — 달력 필터 칩과 일정 기록하기 카테고리 칩을 같은 부품 모양으로 통일했습니다(여백·글꼴·줄 높이·테두리 두께·점 크기). 고른 칩은 색 테두리, 끈 필터는 회색 테두리·취소선. 빌드·브라우저 확인.
