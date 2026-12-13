@@ -86,6 +86,10 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 
 ### 개선 우선순위 검토
 
+2026-12-13 로컬 `backend`의 `63440f9`와 작업 트리를 다시 확인했습니다. 설문의 월급 저장 입력 DTO는 작업 트리에 있으며 H2 통합 테스트 66건의 기록이 있습니다. 후속 검토에 Gemini 수입 문서 판독 결과와 지도 설정 조회 통합을 추가했습니다. 이번에는 소스와 기존 결과만 확인했습니다. [DTO 후보](application.md#후속-dto-후보) · [조회 후보](application.md#2026-12-13-작업-트리에서-재확인한-후보)
+
+2026-12-13 로컬 `backend`의 `bdae23c`, 로컬 `origin/dev`의 `6097207`과 작업 트리를 대조했습니다. 설문 계약·대출 입력, 내 집 정보 저장 전 계약 조회 통합, 지도 찜의 장소별 존재 확인을 확인했습니다. 이후 [설문 월급 저장 입력 DTO](fixed-expenses.md#월급-설정-저장-요청-dto)를 적용했습니다. 다음 [DTO 후보](application.md#후속-dto-후보)는 Gemini 고지서 판독 결과이며, [조회 후보](application.md#2026-12-13-작업-트리에서-재확인한-후보)는 AI 고지서 인식 전 대화 조회와 설문의 내 집 정보 응답 조립입니다.
+
 2026-12-13 로컬 작업 트리에서 [관리자 공지 등록·수정 요청](community-operations.md#공지-등록수정-요청-dto)을 분리했습니다. 등록에만 있는 알림 옵션을 OpenAPI·프론트 타입에 맞췄습니다.
 
 같은 날 [장소 리뷰 등록·수정 요청](map-place-ids.md#장소-리뷰-등록수정-요청-dto)을 분리했습니다. 카카오 장소 등록의 이름 필드와 수정의 첨부 목록 교체 규칙을 OpenAPI·프론트 타입에 반영했습니다.
@@ -320,7 +324,7 @@ PR #186은 관리비 행의 설정을 열어야 편집 버튼이 보이는지, �
 
 - **팀 스테이징 배포 전 점검**에서 GitHub `dev`, 로컬 변경, Jira와 환경별 결과를 대조했습니다. 브라우저에서 실패한 항목과 팀 환경에서 남은 검증은 [2026-12-09 배포 전 점검](staging-rehearsal.md#2026-12-09-배포-전-점검)에 기록했습니다.
 
-- **보완 Nori 운영 전환**의 버전 확인·작업자 재시작·고정 요청률 장애 대체·유실 후 전체 재구축을 격리 API에서 확인했습니다. 팀 스테이징에서는 재구축 중단 뒤 재개와 예상 데이터 규모에서의 복구 시간을 검증합니다. 운영 시작 뒤 실제 피크 요청률에 맞춰 배포 환경에서 장애 대체 용량을 재확인합니다. [고정 요청률 장애 대체](community-operations.md#고정-요청률에서-지속-장애와-mysql-대체-용량) · [인덱스 유실과 재구축](community-operations.md#인덱스-유실-뒤-mysql-전체-재구축)
+- **보완 Nori 운영 전환**의 버전 확인·작업자 재시작·고정 요청률 장애 대체·유실 후 전체 재구축과 중단 뒤 재실행을 격리 API에서 확인했습니다. 별도 시험 API·MySQL·Elasticsearch Compose를 로컬 Docker에서 실행해 3단계 고정 혼합 부하와 재구축 중단·재시작 시험을 통과했습니다. 2026-12-13 `zip-staging` 콘솔·Gemini Cloud Assist·SSH의 읽기 전용 사전 점검에서 가용 RAM 부족으로 시험 배포를 보류했습니다. 이후 사용자가 무료 Cloud Shell을 추가 승인해 별도 관리 VM(2 vCPU, 약 7.8GiB RAM)의 내부 전용 Compose로 동일 합성 부하를 원격 실행했습니다. 20·60 RPS 단계는 실패하고 40 RPS만 통과했으며, 재구축 스캐너 중단 뒤 API 시간 초과로 재시작·최종 전체 대조가 미완료되어 **도입 보류**입니다. 시험 컨테이너는 모두 중지했고 기존 `zip-staging` 서비스는 정상, 청구 대상 시험 리소스는 사용하지 않았습니다. 유료 VM 생성 없이 CPU 경합·대체 경로와 초기 지연을 분석하고 충분한 자원의 승인된 무료 격리 환경에서 동일 검증을 다시 수행합니다. 운영 시작 뒤에는 실제 피크 요청률에 맞춰 장애 대체 용량을 재확인합니다. [고정 요청률 장애 대체](community-operations.md#고정-요청률에서-지속-장애와-mysql-대체-용량) · [무료 Cloud Shell 결과](community-operations.md#2026-12-13-무료-cloud-shell-격리-부하-시험--도입-보류)
 
 - **고지서와 수기 신고서 실물 검증**은 여러 공급사의 양식과 실제 촬영본, 다양한 필체로 검증 범위를 넓히는 작업과 배포 환경의 OCR.space 키 확인이 남았습니다. 확인한 공개 고지서와 합성 수기 견본은 각각의 검증 결과에 기록했습니다. [고지서 양식 검증](service-integrations.md#공개-고지서-양식-검증) · [수기 OCR 검증](service-integrations.md#수기-신고서-ocrspace-검증)
 
@@ -404,8 +408,19 @@ DB 적용은 [Flyway 등록·확인 절차](../../db/migrations/README.md)와 [�
 - 2026-12-13 배포 주소의 가입·로그인 확인: 가입은 사용자가 마쳤다고 알렸습니다(사용자 확인). 이어 사용자가 도구 브라우저에서 로그인해 `POST /api/auth/login` 200을 확인했고, 홈·커뮤니티·지도·내 정보·AI 화면을 새로 불러올 때마다 `GET /api/auth/me`가 200이어서 로그인이 유지됐습니다. 확인한 조회 요청은 모두 200, 콘솔 오류는 없었고 지도는 카카오 장소 결과를 받았습니다. 로그아웃, 저장·업로드, 소셜 로그인, AI 질문, 동네 인증은 확인하지 않았습니다.
 - 2026-12-13 배포 주소의 로그아웃·재로그인 확인: `POST /api/auth/logout` 204 뒤 시작 화면으로 이동했고 `/my` 접근도 시작 화면으로 돌아갔습니다. 사용자가 다시 로그인한 요청은 400 한 번 뒤 200이었고(400은 사용자가 잘못 입력한 것이라고 확인), 이후 `/api/auth/me` 200으로 내 정보가 열렸습니다. 위 확인 목록의 로그아웃은 이 항목으로 해소됩니다.
 - 2026-12-13 배포 주소의 메모·일정 저장 확인(테스트 계정, `f7918f8` 수준 빌드): 메모 생성 201·수정 200 뒤 새로 불러와도 남았고 휴지통으로 옮겼습니다. 일정 생성 201 뒤 목록에 남았고 삭제 204였습니다. 직접 입력으로 만든 일정은 빠른 추가 항목도 함께 생겨(201) 삭제했습니다(204). 빠른 추가 항목의 수정·삭제 단추는 마우스를 올리거나 터치한 뒤에 보입니다. 테스트 메모 1건은 휴지통에 남아 있습니다. 사진 업로드, 고지서 인식, AI 질문, 커뮤니티 작성, 동네 인증, 소셜 로그인은 확인하지 않았습니다.
+- 2026-12-13 배포 주소를 읽기 전용으로 다시 점검했습니다. HTTP는 HTTPS로 `301` 전환됐고, HTTPS 홈·`/api/terms`·`/api/regions`는 `200`, 로그인 없이 요청한 `/api/posts`는 `401`이었습니다. 보완 Nori와 시험용 색인 연결 여부는 공개 응답으로 확인할 수 없습니다. [배포 주소](https://project-zip-onstage.duckdns.org/) · [재구축 중단 시험 조건](community-operations.md#재구축-중단-뒤-같은-색인에-재실행)
 - V22는 삭제 실패를 대기열에서 재시도합니다. 파일별 최대 대기 시한, 가장 오래 남은 항목의 경보, 복원 후 이미 탈퇴한 사용자의 파일 처리 기준은 운영 요건으로 확정할 작업입니다. KAN-171의 완료 기록에는 로컬·CI 근거가 있고, 실제 GCP의 공개 HTTPS·외부 연동과 별도 복원·알림 결과는 이번에 조회한 자료에서 확인되지 않았습니다. [KAN-525](https://teamzip1234.atlassian.net/browse/KAN-525) · [KAN-171 검증 기록](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10025)
 
 권장 순서는 배포 범위와 GCP 권한·결제·도메인 확정, 배포 후보의 마이그레이션과 백업 점검, 공개 HTTPS 배포, 인증·두 계정 데이터 격리·V22·실기기 테스트, 별도 복원과 경보, 출시 승인입니다. 처리방침·삭제 시한과 성능 목표 확정은 서버 준비와 병행합니다. RPO 24시간·RTO 4시간은 복원 이슈의 검증 목표이며, 피크 부하와 응답 시간·오류율은 팀 합의와 실측이 필요합니다. [출시 작업 순서와 제안 일정](https://teamzip1234.atlassian.net/browse/KAN-508)
 
+##### PR #218 병합 이후 확인
+
+- 2026-12-13 `backend`의 게시 커밋 `199aa7e`와 `origin/dev` `480c779`의 커밋된 파일은 같습니다. `dev`의 해당 커밋에서 백엔드·프론트·MySQL·DB 정적·실제 서버 브라우저 CI 5개가 통과했습니다. 별도로 현재 작업 트리에서 프론트 Node 372건, 린트, DB 정적 검사 8건이 통과했습니다. [PR #218](https://github.com/teammzip/project-ZIP/pull/218) · [CI 실행](https://github.com/teammzip/project-ZIP/actions/runs/49059579870)
+- [공개 스테이징](https://project-zip-onstage.duckdns.org/)을 읽기 전용으로 확인했습니다. 시작 화면과 `/api/terms`는 `200`, 미인증 `/api/auth/me`는 `401`이었습니다. 앞서 테스트 계정으로 확인한 기본 로그인·메모·일정과 이번 응답을 팀 리허설의 출발점으로 사용합니다. 현재 서버의 배포 SHA, 대상 DB Flyway 이력과 GCP 프로젝트·운영 권한은 미확인입니다. 리허설 안내의 환경 준비 설명은 [출시 에픽의 배포 방식](https://teamzip1234.atlassian.net/browse/KAN-508)과 실제 배포 기록을 대조한 뒤 갱신할 대상입니다. [리허설 절차](staging-rehearsal.md)
+- `dev`에는 일정 분류 색 `V24`와 일정 목록 버전 `V25`, `react-router-dom` `7.18.7`이 들어갔습니다. `npm audit`는 전체 0건입니다. [KAN-524](https://teamzip1234.atlassian.net/browse/KAN-524)의 게시글 조회 중복 방지와 처리방침 동기화는 실제 다음 Flyway 번호와 적용 범위를 합의해야 합니다. [KAN-531](https://teamzip1234.atlassian.net/browse/KAN-531)은 병합·감사·CI 근거가 생겼고 변경 기록과 Jira 검수 갱신이 남았습니다. [V24·V25](database.md#일정-카테고리-색-v24) · [프론트 의존성](../../frontend/package.json)
+- 다음 작업은 운영 담당자가 현재 스테이징의 SHA와 DB 버전을 기록하고, 백업 실패가 감지되도록 수정한 뒤 CI 통과 커밋으로 배포·재검증하는 것입니다. 이후 실제 메일·소셜 로그인·세션, 두 계정 데이터 격리, 사진 보존과 V22 재시도를 확인하고, 별도 환경 복원과 경보 발생·해제 결과를 남깁니다. 출시 전에는 삭제 시한·장기 실패 경보·백업 보존과 수집 항목·외부 전송을 처리방침과 맞춥니다. [KAN-518](https://teamzip1234.atlassian.net/browse/KAN-518) · [KAN-520](https://teamzip1234.atlassian.net/browse/KAN-520) · [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521) · [KAN-522](https://teamzip1234.atlassian.net/browse/KAN-522) · [KAN-525](https://teamzip1234.atlassian.net/browse/KAN-525)
+
+- 스테이징 기준 정보 확인은 GCP 콘솔에 접근하지 못해 보류했습니다. Jira의 계정·VM·배포 작업에서 대상 프로젝트, 팀원 권한, 배포 SHA, 적용 이력의 결과를 확인할 수 없었습니다. `dev`의 `480c779`와 V25는 저장소 기준입니다. 운영 담당자의 콘솔에서 프로젝트와 IAM 역할을 확인하고, 배포 당시 기록이나 실행 이미지의 리비전으로 SHA를 확인합니다. 서버의 Git 체크아웃 SHA는 배포 기록과 대조합니다. 배포 DB의 적용 버전은 `flyway_schema_history` 조회 결과로 확인합니다. [KAN-510](https://teamzip1234.atlassian.net/browse/KAN-510) · [KAN-517](https://teamzip1234.atlassian.net/browse/KAN-517) · [KAN-518](https://teamzip1234.atlassian.net/browse/KAN-518) · [Flyway 기록](../../db/migrations/README.md)
+
+- 2026-12-13 후속 확인에서 팀원은 GCP 콘솔에서 프로젝트 ID, 본인의 뷰어 역할, 팀 스테이징 VM을 확인했다고 보고했습니다. Jira 배포·파일 검증·리허설 이슈에는 현재 실행 서비스의 SHA와 스테이징 DB의 적용 결과가 기록되어 있지 않았습니다. 배포 담당자에게 웹·백엔드 배포 SHA와 근거, `flyway_schema_history`의 최신 성공 버전·적용 시각과 V22 성공 여부를 요청할 단계입니다. 이 결과를 받은 뒤 확인된 버전을 기준으로 재검증합니다. [KAN-518](https://teamzip1234.atlassian.net/browse/KAN-518) · [KAN-520](https://teamzip1234.atlassian.net/browse/KAN-520) · [KAN-523](https://teamzip1234.atlassian.net/browse/KAN-523)
 - 2026-12-13 사용자 터미널의 계정 조회에서 로컬 MySQL 9.6에는 시스템 계정 외에 `root@localhost`만 있었습니다. 별도 마이그레이션·앱 계정은 없습니다. 이 DB의 Flyway 적용 상태는 아직 확인하지 못했습니다(첫 `flywayInfo`는 `ZIP_MIGRATION_DB_USER` 미설정으로 중단). [환경변수 설정](../../db/migrations/README.md)

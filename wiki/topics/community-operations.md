@@ -353,6 +353,94 @@ MySQL 클라이언트의 출력 끝을 확인하고 불완전한 읽기 5건을 
 
 기존 Windows 시험 환경에서 `node db/tests/community-search/compare-engines.cjs --nori-rebuild`로 재실행합니다. 실행기는 별도 데이터 디렉터리와 루프백 포트에 MySQL·Elasticsearch·Spring을 띄우며 시험 설정에서 자동 인덱스 생성을 끕니다. [재실행 코드](../../db/tests/community-search/compare-engines.cjs)
 
+### 재구축 중단 뒤 같은 색인에 재실행
+
+2026-12-13 재구축 중단은 Windows 격리 환경에서 재현했습니다. 공개 스테이징의 실행 구성은 [배포 환경 재시험](#배포-환경-재시험)에 기록했습니다.
+
+`node db/tests/community-search/compare-engines.cjs --nori-rebuild-restart`는 기존 유실 시험의 합성 게시글 10,160건과 공개 범위·검색 품질 대조를 재사용합니다. 새 색인에 10개 배치가 들어간 시점에 전체 스캔 프로세스를 강제 종료합니다. 검색 API와 변경 대기열 작업자를 유지하며 중단 중 등록·수정·삭제를 보냅니다. 두 번째 프로세스는 같은 색인에서 첫 ID부터 다시 읽습니다. 이전 배치의 재전송은 버전 검사로 처리하며, 전체 대조를 마친 뒤 검색 별칭을 연결합니다. [고정 시험 조건](../../db/tests/community-search/nori-rebuild-restart-workload-v1.json) · [스캔 실행기](../../db/tests/community-search/nori-rebuild-scan.cjs)
+
+현재 백엔드의 월별 조회는 기존 MySQL 필터를 사용합니다. 쓰기 요청을 빠르게 보내는 격리 시험에서는 합성 계정의 연속 작성 간격을 0초로 두고 계정별 한도를 높입니다. 스테이징에서는 기본 쓰기 제한에 맞춰 합성 계정을 나누고, 시험 전용 데이터와 색인 별칭을 준비한 뒤 중단 전후의 검색·쓰기 성공률, 복구 시간, 공개 범위 위반을 기록합니다. [격리 실행 설정](../../db/tests/community-search/compare-engines.cjs)
+
+`199aa7e` 기준 작업 트리에서 새로 빌드한 백엔드로 통과했습니다. 2,560건을 읽고 스캔을 종료한 뒤 서비스는 약 2.03초 동안 주기 검색 11건과 등록·수정·삭제 각 1건을 처리했습니다. 같은 색인에 전체 스캔을 다시 수행하는 데 9.02초, 인덱스 삭제에서 전체 문서 검증과 검색 재연결까지 21.83초가 걸렸습니다. 대체 검색 133건이 성공했고, 전체 재스캔 중 정상 버전 충돌 2,566건과 지연 전송한 이전 버전 5건을 확인했습니다. [재실행과 대체 검색 결과](../../db/tests/community-search/nori-rebuild-restart-results-v1.json)
+
+마지막으로 10,172개 문서의 ID·버전·검색용 필드를 비교해 공개 문서 10,167건과 숨김·삭제 표식 5건을 확인했습니다. 색인 대기와 검색 공개 범위 위반은 0건이고 고정 검색어 31개의 반환 ID·순서·다음 페이지 표시는 동일했습니다. 위 응답 시간은 합성 데이터와 단일 Windows 호스트의 측정값입니다. [문서 대조와 검색 검증 결과](../../db/tests/community-search/nori-rebuild-restart-results-v1.json)
+
+#### 배포 환경 재시험
+
+2026-12-13 공개 스테이징에서 HTTPS 홈·약관·지역 조회는 `200`, 미인증 게시글 조회는 `401`이었습니다. GitHub `dev`에서 조회한 배포 구성과 게시글 검색 코드는 `480c779`의 파일과 일치합니다. 배포 구성에는 Elasticsearch 서비스나 백엔드 연결이 없고, 게시글 검색은 MySQL을 조회합니다. Jira VM·앱 배포 작업은 `해야 할 일`이며 확인을 마친 기록은 없습니다. [공개 스테이징](https://project-zip-onstage.duckdns.org/) · [배포 구성](https://github.com/teammzip/project-ZIP/blob/480c77975c131834f8e1d3b8e6928028eb3c87a5/deploy/docker-compose.yml) · [게시글 검색 코드](https://github.com/teammzip/project-ZIP/blob/480c77975c131834f8e1d3b8e6928028eb3c87a5/backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L200) · [VM 준비](https://teamzip1234.atlassian.net/browse/KAN-517) · [앱 배포](https://teamzip1234.atlassian.net/browse/KAN-518)
+
+이후 별도 Compose에 시험 API·MySQL·Elasticsearch를 구성했습니다. 시험 API는 `analysis-nori`가 설치된 내부 클러스터와 시험 MySQL에 연결하고, 관련도순 검색에 보완 Nori를 기본 사용합니다. 시험 작업자는 빈 DB와 미사용 색인 이름을 확인한 뒤 합성 데이터를 준비합니다. 서비스 포트는 호스트에 게시하지 않고, 색인과 MySQL은 전용 볼륨에 둡니다. 기존 서비스와 호스트를 공유할 경우 시험을 시작하기 전에 실행 리비전과 자원 여유를 확인합니다. 2026-12-13 이전 채팅에서는 브라우저에 저장된 권한 또는 관리 정책이 콘솔 접속을 차단했으나, 새 채팅에서 사용자가 로그인한 뒤 접속과 읽기 전용 VM 점검을 완료했습니다. 결과는 아래 자원 점검에 기록합니다. [시험 환경 실행 절차](../../deploy/README.md#nori-재구축-시험-환경) · [시험용 Compose](../../deploy/nori-trial/compose.yml)
+
+확정된 배포 예상 규모와 요청률을 확보하기 전까지 기존 합성 부하인 게시글 10,160건과 검색 초당 20·40·60건, 등록·수정·삭제 각각 초당 1·2·3건을 사용합니다. 각 구간은 60초이며, 최고 요청률을 유지한 채 스캔을 강제 종료하고 같은 색인에서 재시작합니다. 고정 부하 뒤 쓰기가 안정되면 전체 문서를 비교하고 별칭을 연결합니다. API 성공률·p95, 재연결 시간, 최종 색인과 MySQL 일치 여부, 대기 작업과 공개 범위 위반을 확인합니다. [고정 부하와 응답 시간 기준](../../db/tests/community-search/nori-outage-capacity-workload-v1.json) · [고정 부하 재구축 코드](../../db/tests/community-search/nori-rebuild-load.cjs)
+
+2026-12-13 `199aa7e` 기준 작업 트리의 로컬 Docker Desktop에서 시험을 통과했습니다. 내부 전용 네트워크, 호스트 포트 게시 0개, 전용 MySQL·Elasticsearch 볼륨과 `analysis-nori` 분석을 확인했습니다. 검색 7,200건과 등록·수정·삭제 각각 360건이 모두 성공했습니다. 최고 부하에서 검색은 3,600건 모두 MySQL로 대체됐고 예정 시각부터 응답까지 검색 p95는 89.02ms, 등록·수정·삭제 p95는 각각 43.48·29.67·24.15ms였습니다. [요청률과 API 결과](../../db/tests/community-search/nori-staging-trial-results-v1.json)
+
+2,560건 적재 뒤 스캔을 약 2.02초 중단했습니다. 중단 시간에 보낸 검색 121건과 등록·수정·삭제 각 6건은 모두 성공했습니다. 같은 색인의 전체 재스캔은 5.72초, 유실에서 별칭 확인까지는 63.33초였습니다. 별칭 확인 시간에는 최고 부하 60초의 남은 구간과 전체 문서 대조가 포함됩니다. 최종 10,532개 문서의 ID·버전·검색 필드가 MySQL과 일치했고, 대기 작업과 공개 범위 위반은 0건이었습니다. 고정 검색어 31개의 ID·순서·다음 페이지 표시도 보존했습니다. [중단·재시작 결과](../../db/tests/community-search/nori-staging-trial-results-v1.json)
+
+##### 2026-12-13 GCP 자원 사전 점검 — 시험 배포 보류
+
+사용자 로그인 뒤 `zip-staging`의 인스턴스 콘솔과 브라우저 SSH에 접속했습니다. VM의 Compute Advisor(Cloud Assist, 프리뷰)에 위 합성 부하와 격리 조건을 전달해 읽기 전용 평가를 받았습니다. Gemini는 기존 서비스가 있는 `e2-medium`에서 동시 시험 실행을 권장하지 않았습니다. 자문과 SSH 실측을 구분해 [GCP 사전 점검 결과](../../db/tests/community-search/nori-staging-gcp-preflight-results-v1.json)에 기록했습니다.
+
+| 확인 항목 | VM 읽기 전용 실측 | 판단 |
+| --- | --- | --- |
+| CPU | vCPU 2개, load average 0.07/0.08/0.03, `vmstat`의 1초 간격 유휴율 98·96·84% | 현재 부하는 낮으나 지속 피크·시험 중 경합은 미검증 |
+| RAM | 총 3,908MiB, 가용 2,253~2,274MiB(약 2.2GiB), 스왑 2,047MiB 중 2MiB 사용 | Gemini의 축소 시험 최소 가용 2.4GiB(약 2,458MiB)보다 부족 |
+| 디스크 | 30GB 부팅 디스크, `/`와 Docker가 있는 파일시스템은 29GiB 중 18GiB 가용(사용률 38%) | Gemini의 최소 여유 12GiB 충족 |
+| Docker | Compose v5.8.1, `vm.max_map_count=1048576` | Compose 설치 확인, 원격 시험 이미지 빌드·실행은 미실시 |
+| 기존 서비스 | `zip` 프로젝트의 API·MySQL·웹·Prometheus·Alertmanager·Blackbox 6개 모두 실행 중, DB healthy | 최종 확인에서 6개 재시작 횟수 0, 명시적 메모리·NanoCpus 상한 미설정 |
+
+Gemini는 최근 12시간으로 표시한 CPU 평균 13.73%, 피크 167.62%(1코어=100%라고 설명) 및 디스크 I/O 추정과, 별도 시험 서비스의 추가 RAM 2.5~3.5GiB가 필요할 수 있다는 평가를 제시했습니다. 과거 시계열의 수치와 정규화 방식은 독립적으로 검증하지 않았습니다. Ops Agent 서비스는 SSH에서 inactive였고, 자문은 게스트 RAM·파일시스템 지표를 제공할 수 없었으므로 위 자원 판단에는 SSH 실측을 사용했습니다. 커널 로그에서 최근 24시간의 OOM 관련 검색 결과는 없었습니다.
+
+자문 예시에 나온 이전 Elasticsearch 버전·루프백 포트 게시·볼륨 삭제는 채택하지 않습니다. 검증한 묶음은 Elasticsearch·Nori 9.5.7, ES 힙 512MiB, API 최대 힙 512MiB, MySQL 8.0.46의 InnoDB 버퍼 풀 128MiB를 사용합니다. Gemini의 일반적인 메모리 추정보다 작은 설정이지만 JVM 힙 밖과 DB 프로세스 메모리는 별도이며, 현재 Compose에는 컨테이너 전체 CPU·메모리 상한이 없습니다. 기존 서비스와 경합하지 않는다는 근거가 없어 **이 VM에는 시험 묶음을 전송하거나 시험 프로젝트를 시작하지 않았습니다.** 로컬 묶음의 사용자 제공 SHA-256과 실제값은 일치했습니다.
+
+읽기 전용 점검 전후 기존 컨테이너 6개와 공개 HTTPS 홈·`/terms` 200, 미인증 `/api/posts` 401을 확인했습니다. 시험 미실행으로 원격 API 성공률·p95·MySQL 대체 건수·재구축 시간·전체 색인/DB 대조·대기 작업·지역/삭제/숨김/수정 전 노출 위반 건수는 모두 미측정이며, 0건 또는 통과로 간주하지 않습니다. [로컬 비교값과 원격 미측정 결과](../../db/tests/community-search/nori-staging-gcp-preflight-results-v1.json)
+
+별도 시험 호스트를 사용할 수 있게 되면 기존 VM의 크기·IAM·방화벽·공개 주소를 변경하지 않고, 새 호스트의 실제 여유와 시험 전용 CPU·메모리 상한·중단 기준을 확인합니다. 동일 검증 묶음의 해시를 대조하고 내부 네트워크·전용 볼륨·호스트 포트 0개 조건으로 동일 부하와 재구축 시험을 실행합니다. 공개 범위 또는 수정 전 내용 노출 위반이 한 건이라도 있으면 도입 보류이며, 원격 시험 완료 전까지도 도입을 보류합니다. 시험 결과를 보존한 뒤 시험 프로젝트만 중지하고 기존 스테이징 상태를 다시 확인합니다. 별도 VM의 비용과 허가 조건은 아래 후속 평가에 기록합니다. [실행 절차](../../deploy/README.md#nori-재구축-시험-환경)
+
+##### 2026-12-13 별도 시험 VM 비용과 무료 Gemini 격리 조건
+
+Gemini 기반 Compute Advisor에서 별도 VM의 사양·비용에 대한 후속 자문을 받고, 서울 `asia-northeast3-a`의 인스턴스 생성 **미제출** 폼에서 Ubuntu 24.04 LTS와 표준 온디맨드 머신 3가지·40GB 균형 영구 디스크의 비용 및 선택 가능 상태를 대조했습니다. 실제 VM 생성은 하지 않았으며, Gemini 또한 이전과 이번 자문 모두 제어 영역의 읽기 전용 분석일 뿐 게스트 OS나 별도 격리 VM에서 Docker 실행·부하 시험을 하지 않았다고 설명했습니다. [상세 비용·실행 가능성 결과](../../db/tests/community-search/nori-staging-gcp-isolation-options-v1.json) · [Gemini 기반 Compute Advisor](https://docs.cloud.google.com/ai-hypercomputer/docs/design-with-gemini)
+
+| 별도 VM | vCPU / RAM | Gemini 판단(미실측) | 40GB 디스크 포함 월별 콘솔 견적 | 외부 IPv4 포함 4시간 / 24시간 예상(USD) |
+| --- | --- | --- | ---: | ---: |
+| `e2-standard-2` | 2 / 8GiB | 최소 후보, 최고 부하와 재구축 경합 가능 | $67.95 | $0.392 / $2.354 |
+| `e2-custom-4-8192` | 4 / 8GiB | 비용 절충 후보, 메모리·캐시 여유가 작음 | $114.06 | $0.645 / $3.870 |
+| `e2-standard-4` | 4 / 16GiB | 동일 부하 원격 검증 권장 | $130.71 | $0.736 / $4.417 |
+
+자문에서 제시한 서울 VM 시간당 단가는 각각 $0.08596572·$0.149119488·$0.17193144이고, 콘솔 견적의 월별 계산과 반올림 범위에서 일치했습니다. 디스크는 $0.13/GiB·월(730시간 환산), 임시 외부 IPv4는 $0.005/시간을 더했습니다. 정확히 같은 사용 시간 동안 보유한다는 가정의 정가 추정으로, 세금·프로모션 크레딧·로그·별도 송신 비용은 반영하지 않았습니다. Cloud NAT를 쓰면 게이트웨이 $0.0014/VM·시간, 외부 IP $0.005/시간 및 처리량 $0.045/GiB가 추가됩니다. [Compute Engine 가격](https://cloud.google.com/products/compute/pricing) · [디스크 가격](https://cloud.google.com/compute/disks-image-pricing) · [네트워크 가격](https://cloud.google.com/vpc/network-pricing)
+
+새 VM의 Docker 내부망과 전용 볼륨은 기존 서비스와 데이터·호스트를 분리합니다. 다만 작성 폼에서 선택할 수 있었던 VPC는 `default`뿐이어서, Gemini가 제안한 네트워크 태그 미설정만으로 기존 VM과의 완전한 네트워크 분리를 보장하지 않습니다. 완전 격리가 필요한 별도 VM에는 전용 VPC/서브넷과 최소 관리자 접속 경로를 설계하고 기존 리소스는 수정하지 않는 방식이 적합합니다. 이번에는 VM·VPC·방화벽·IAM 모두 생성·변경하지 않았습니다. [IAP 접속 요구 조건](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding)
+
+**사용자가 실제 비용이 0인 무료 사용만 허용하며, 시험 실행은 Gemini 격리 환경인 경우에만 허용한다고 결정했습니다.** 서울은 Compute Engine 상시 무료 리전이 아니며 `e2-standard-4`뿐 아니라 다른 비교 후보도 상시 무료 대상이 아닙니다. 무료 체험 크레딧을 사용할 수는 있지만, 연결된 결제 계정에는 프로젝트 결제 데이터를 보는 제한된 접근만 있었고 체험 계정 여부·잔액·만료·유료 전환은 확인하지 못했습니다. 따라서 무료 체험 크레딧도 소비하지 않았습니다. [Google Cloud 무료 프로그램](https://docs.cloud.google.com/free/docs/free-cloud-features)
+
+Gemini의 최종 자문은 Cloud Assist 자체에 Docker Compose·백그라운드 서버·60 RPS 부하를 실행하는 독립 격리 환경이 없다고 명시했습니다. Gemini API 코드 실행도 공식 문서상 Python과 최대 30초 실행에 한정됩니다. Gemini CLI 샌드박스는 로컬 또는 별도 호스트의 Docker/Podman 등을 사용하는 기능이지 Cloud Assist가 제공하는 무료 원격 시험 VM이 아닙니다. [Gemini API 코드 실행](https://aistudio.google.com/docs/code-execution) · [Gemini CLI 샌드박스](https://geminicli.com/docs/cli/sandbox/)
+
+Cloud Shell은 Google 관리 임시 VM으로서 서비스 자체는 무료이나 Gemini 전용 샌드박스가 아닙니다. 공식 한도는 주 50시간, 세션 12시간, 비활성 40분, 홈 저장 공간 5GB입니다. 동일 부하에 충분한 CPU·RAM·Docker·임시 디스크 용량은 측정하지 않았으며 사용자가 허용한 Gemini 격리 실행 조건을 충족하지 않아 Cloud Shell에서도 시험을 시작하지 않았습니다. 별도로 청구되는 프로젝트 리소스의 사용 역시 금지합니다. [Cloud Shell 가격](https://cloud.google.com/shell/pricing) · [개발 환경 구조](https://docs.cloud.google.com/shell/docs/how-cloud-shell-works) · [세션과 저장 공간 한도](https://docs.cloud.google.com/shell/docs/quotas-limits)
+
+이 자문 시점에는 이미 통과한 로컬 격리 Docker 결과를 유지하고 원격 도입 검증을 보류했습니다. 이후 사용자는 아래 Cloud Shell 시험을 별도로 승인했으며, 서울 별도 VM은 여전히 허용하지 않습니다. [상세 후속 평가](../../db/tests/community-search/nori-staging-gcp-isolation-options-v1.json)
+
+##### 2026-12-13 무료 Cloud Shell 격리 부하 시험 — 도입 보류
+
+사용자가 비용 발생이 없고 `zip-staging`과 분리된 Cloud Shell의 사용을 추가로 승인했습니다. Cloud Shell은 Google이 프로젝트 밖에서 관리하는 일회성 VM이며 서비스 자체는 무료입니다. Gemini Cloud Assist의 실행 샌드박스는 아닙니다. 이번 시험은 Cloud Shell 안의 로컬 Docker만 사용했으며 프로젝트의 청구 대상 VM·디스크·IP·네트워크·클라우드 저장소를 생성하거나 사용하지 않았습니다(시험 추가 예상 비용 $0, 청구서 자체는 미확인). [공식 가격](https://cloud.google.com/shell/pricing) · [Cloud Shell 구조](https://docs.cloud.google.com/shell/docs/how-cloud-shell-works) · [자원과 격리 실측](../../db/tests/community-search/nori-staging-cloudshell-assessment-v1.json)
+
+실제 환경은 vCPU 2개, RAM 총 7,943MiB·가용 5,925~5,931MiB, 스왑 없음, 임시 디스크 가용 52GiB, Docker Compose 5.8.1이었습니다. Docker 컨테이너·이미지·볼륨은 시작 전에 모두 0개였습니다. Elasticsearch 요구 커널 설정 `vm.max_map_count`는 시험용 Cloud Shell에서만 65,530→1,048,576으로 적용했습니다. 원본 묶음 SHA-256은 로컬·원격에서 일치했습니다. 환경 구성 중 `umask 077`로 묶음을 풀어 MySQL용 SQL 파일이 `0600`이 되는 오류가 발생했으나, 첫 시험 프로젝트만 중지하고 새 전용 볼륨에 같은 묶음을 `022`로 다시 풀어 해결했습니다(비밀값은 `077`로 생성). 두 번째 구성의 API·MySQL·Elasticsearch는 모두 healthy였고, 실제 내부 브리지 네트워크·별도 볼륨 2개·호스트 포트 게시 0개를 확인했습니다. [Elastic 매핑 설정](https://www.elastic.co/docs/deploy-manage/deploy/self-managed/vm-max-map-count)
+
+로컬과 동일한 실험·초기 게시글 10,160건·JAR·실행기·설정·부하 입력 해시 등 16개 식별 항목이 일치했습니다. 아래 p95는 예정 발송 시각부터 성공 응답까지의 밀리초입니다. 고정 부하의 통과 한도는 검색 500ms, 쓰기 1,000ms 및 누락·오류·위반 없음입니다. [원격 실행기 원본 JSON](../../db/tests/community-search/nori-staging-cloudshell-trial-results-v1.json) · [로컬 원본 JSON](../../db/tests/community-search/nori-staging-trial-results-v1.json)
+
+| 검색 요청률(검색 성공/예정) | Cloud Shell 검색 p95 / 로컬 p95 | Cloud Shell 등록·수정·삭제 p95 | MySQL 대체(성공 검색) | 단계 판정 |
+| --- | ---: | ---: | ---: | --- |
+| 20/s (1,200/1,200) | 3,899.18 / 65.78 | 2,730.19 / 2,260.22 / 2,406.50 | 90(시간 초과) | 실패 |
+| 40/s (2,400/2,400) | 113.87 / 38.14 | 113.01 / 71.61 / 72.27 | 0 | 통과 |
+| 60/s (1,436/3,600) | 13,875.85 / 89.02 | 11,742.81 / 10,742.42 / 10,443.03 | 1,436(색인 HTTP 404) | 실패 |
+
+전체 검색은 5,036/7,200건(69.94%) 성공, 2,067건 미발송, 97건 시간 초과였습니다. 등록·수정·삭제는 각각 261/360(72.50%), 249/360(69.17%), 252/360(70.00%) 성공했습니다. 최고 부하의 동시 요청은 실행기 상한 256에 도달했습니다. 30개 자원 표본에 가용 RAM 최저 약 3.55GiB와 1분 load average 최고 11.50이 기록됐으며, 시험 서비스 3개에 재시작·OOM 종료는 없었습니다. 2 vCPU의 경합이 유력하지만 초기 적재·워밍업 영향과 원인별 기여율은 별도로 검증하지 않았습니다.
+
+최고 부하에서 기존 시험 색인의 404와 부분 스캔 10배치(2,560건)의 중단 조건을 통과했습니다. 중단 단계에서 검색 1,167건(모두 MySQL 대체)과 등록 65·수정 55·삭제 58건이 성공했습니다. 그러나 중단 중 신규 글을 확인하는 API 요청에서 15초 시간 초과(`run-nori-rebuild.cjs:294`)가 발생해 실행기 종료 코드는 1이었습니다. 같은 색인 재시작, 중단·재스캔·별칭 연결 시간, 전체 ID·버전·검색 필드 대조 및 고정 검색어 31개 복원은 **미확인**입니다. 실패 이후 시험 DB 게시글·대기열 행은 각각 10,430개, 대기 표시 0개였지만 새 부분 색인은 2,784개 문서에 그쳤고 기존 별칭은 404였습니다. 따라서 대기 0건은 전체 색인 일치의 근거가 아닙니다. 성공한 고정 부하의 공개 범위 위반 배열은 0건이지만, 삭제·숨김·이동·수정 전 내용의 전체 재구축 전후 대조는 중단되어 안전성 통과로 판정하지 않습니다. [시험 상세와 로컬 비교](../../db/tests/community-search/nori-staging-cloudshell-assessment-v1.json)
+
+원격 결과 18,803바이트를 로컬에 보존해 SHA-256을 대조했습니다. 두 시험 Compose 프로젝트만 중지했고 Cloud Shell 실행 컨테이너 0개 및 커널 설정 원복을 확인했습니다. 업로드한 묶음과 원격 결과 파일은 영구 홈에서 임시 디스크로 이동했고, 시험 볼륨은 임시 VM 안에만 남겼습니다. 기존 `zip-staging` 공개 홈·약관·미인증 게시글 경로는 시험 전후 각각 200·200·401이었으며, 후속 읽기 전용 SSH에서도 기존 컨테이너 6개가 실행 중이고 DB healthy, 재시작·OOM 종료 0건이었습니다. 기존 서비스·데이터·공개 주소·IAM·방화벽 및 운영 설정에는 변경이 없습니다.
+
+**도입 보류:** 무료 Cloud Shell에서 실행은 가능했으나 고정 요청률과 재구축 시험을 통과하지 못했습니다. 기존 스테이징은 변경하지 않습니다. 유료 별도 VM을 만들지 않는 조건에서 로컬에서 첫 구간의 지연과 MySQL 대체 경로의 CPU 경합을 분석하고, 충분한 자원을 갖춘 승인된 무료 격리 환경이 확보되면 동일 부하와 공개 범위 전체 대조를 재검증합니다. [구현·검증 현황](project-status.md) · [상세 비교 및 판정](../../db/tests/community-search/nori-staging-cloudshell-assessment-v1.json)
+
 ### 최신순과 제목 일치 우선 정렬 비교
 
 2026-11-26 로컬 실행 · `8f2c998` 작업 트리 · 격리 MySQL 9.6.0과 Spring HTTP API. 두 방식 모두 기존 제목·본문 `LIKE`와 공개 상태·지역·카테고리 조건을 사용했습니다. 시제품은 검색어가 제목에 연속으로 포함된 글을 먼저 배치하고, 각 그룹에서 작성 시각과 ID 내림차순을 유지했습니다. [현행 검색 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L115) · [LIKE 검색어 이스케이프](../../backend/src/main/java/com/zip/backend/common/Sql.java#L25)
@@ -619,6 +707,6 @@ H2 통합 테스트 7건과 프론트 팝업 테스트 3건이 통과했습니�
 
 `GET /api/admin/place-review-reports?status&page&size`는 `{ items, hasNext }`를 반환합니다. `size`는 리뷰 묶음 수이고 처리 대기, 신고 수, 최근 신고 순입니다. 탭 숫자는 `GET .../counts`가 줍니다. 응답 모양이 바뀌었으므로 백엔드와 프론트를 함께 배포합니다. 신고 처리 API와 DB 스키마는 그대로입니다. [저장소 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [관리자 화면](../../frontend/src/features/admin/components/AdminReviewReports.tsx) · [API](../../frontend/API.md) · [통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceReviewIntegrationTests.java)
 
-H2 통합 테스트, 모의 API [브라우저 테스트](../../frontend/e2e/admin-review-reports.spec.ts), 격리 MySQL 8.0.46의 [통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)로 확인했습니다. 실행 시간은 재지 않았습니다.
-
 2026-12-13부터 관리자 요약의 `처리 대기 신고`는 글·댓글의 대기 대상 수에 장소 리뷰의 대기 묶음 수를 더합니다. 리뷰 건수를 아직 받지 못하면 일부만 더한 값 대신 `—`를 보여 줍니다. `신고 관리`와 `리뷰 신고` 탭의 배지는 각 탭의 대상만 셉니다. [관리자 화면](../../frontend/src/features/admin/components/AdminConsole.tsx)
+
+H2 통합 테스트, 모의 API [브라우저 테스트](../../frontend/e2e/admin-review-reports.spec.ts), 격리 MySQL 8.0.46의 [통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)로 확인했습니다. 실행 시간은 재지 않았습니다.
