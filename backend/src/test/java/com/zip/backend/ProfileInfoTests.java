@@ -117,6 +117,29 @@ class ProfileInfoTests {
                 """, JsonCompareMode.STRICT));
     }
 
+    /** 닉네임 · 생일 설정이 바뀌면 일정 목록 태그도 바뀌어 옛 태그는 200, 바뀌지 않으면 304 */
+    @Test void profileChangesRevalidateTheEventListTag() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "list-tag", "list-tag@example.com", "목록회원").accessToken();
+        String before = eventTag(token, null);
+        mvc.perform(patch("/api/auth/me").header("Authorization", "Bearer " + token).contentType("application/json").content("{\"nickname\":\"목록새닉\"}"))
+            .andExpect(status().isOk());
+        String afterNickname = eventTag(token, before);
+        org.junit.jupiter.api.Assertions.assertNotEquals(before, afterNickname);
+        save(token, "{\"nickname\":\"목록새닉\",\"birth\":\"1990-05-01\",\"birthCalendar\":\"solar\",\"birthdayDisplay\":\"solar\"}")
+            .andExpect(status().isOk());
+        String afterBirthday = eventTag(token, afterNickname);
+        org.junit.jupiter.api.Assertions.assertNotEquals(afterNickname, afterBirthday);
+        mvc.perform(get("/api/events").header("Authorization", "Bearer " + token).header("If-None-Match", afterBirthday))
+            .andExpect(status().isNotModified());
+    }
+
+    /** 옛 태그를 보내 200 을 받고 새 태그를 돌려받는다 */
+    private String eventTag(String token, String previous) throws Exception {
+        var request = get("/api/events").header("Authorization", "Bearer " + token);
+        if (previous != null) request.header("If-None-Match", previous);
+        return mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getHeader("ETag");
+    }
+
     private org.springframework.test.web.servlet.ResultActions save(String token, String body) throws Exception {
         return mvc.perform(patch("/api/me/profile-info").header("Authorization", "Bearer " + token)
             .contentType("application/json").content(body));

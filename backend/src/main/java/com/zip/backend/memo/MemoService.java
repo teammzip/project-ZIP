@@ -9,10 +9,8 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -23,6 +21,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import static com.zip.backend.common.Text.CONTROL_EXCEPT_LINES;
 import static com.zip.backend.common.Ids.ID;
 
@@ -217,15 +216,12 @@ public class MemoService {
         var items = m.items();
         if (in.items() != null) {
             if (in.items().size() > ITEMS_MAX) throw new ApiException(400, "체크 항목은 " + ITEMS_MAX + "개까지예요.");
-            var clean = new ArrayList<Map<String, Object>>();
+            var clean = new ArrayList<MemoResponse.ChecklistItem>();
             for (var item : in.items()) {
                 if (item == null || item.text() == null || item.text().length() > ITEM_MAX || LINE_CONTROL.matcher(item.text()).find()) {
                     throw new ApiException(400, "체크 항목은 한 줄 " + ITEM_MAX + "자 이내로 입력해 주세요.");
                 }
-                var row = new LinkedHashMap<String, Object>();
-                row.put("text", item.text());
-                row.put("done", Boolean.TRUE.equals(item.done()));
-                clean.add(row);
+                clean.add(new MemoResponse.ChecklistItem(item.text(), Boolean.TRUE.equals(item.done())));
             }
             items = json.writeValueAsString(clean);
         }
@@ -263,8 +259,8 @@ public class MemoService {
     }
 
     private MemoResponse memo(MemoRepository.MemoRow m) {
-        // 기존 체크리스트 JSON에 저장된 항목 속성을 그대로 반환합니다.
-        var items = json.readValue(m.items() == null ? "[]" : m.items(), new TypeReference<List<Map<String, Object>>>() {});
+        List<ObjectNode> storedItems = json.readValue(m.items() == null ? "[]" : m.items(), new TypeReference<>() {});
+        var items = storedItems.stream().map(MemoResponse.ChecklistEntry::fromStored).toList();
         return new MemoResponse(
             Long.toString(m.id()),
             m.title(),

@@ -13,6 +13,8 @@
 
 2026-12-05부터 서버·모의 모드에서 **전세 대출 이자** 카드는 전세 계약일 때 고정 지출 칩 아래, 카테고리 분석(왼쪽 60%) · **고정 지출 기록**(오른쪽 40%) 칸 바로 위에 전체 폭으로 표시됩니다. 좁은 화면(900px 이하)에서는 대출 카드, 카테고리 분석, **＋ 고정 지출 기록** 버튼(누르면 아래에서 올라오는 기록 창), 고정 지출 내역 순서로 한 열에 배치합니다. 조회 월은 가계부 머리의 월 선택(주소 `?month=`)을 따릅니다. 2026-12-02~12-04에는 넓은 화면에서 대출 카드와 월별 요약을 왼쪽에 쌓고 기록 폼을 오른쪽에 두었습니다. [가계부 화면 리디자인](application.md#가계부-화면-2026-12-05-리디자인) · [서버 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [모의 화면](../../frontend/src/features/life/components/FixedExpense.tsx) · [대출 저장 경로](home-info.md)
 
+카드 안쪽 폭이 `40rem` 이하이면 대출 금액·연 이율·월 예상 이자를 각각 한 행에 표시합니다. 행 안의 이름과 값은 공간이 부족하면 줄을 나눕니다. 넓은 카드에서는 세 항목을 가로로 표시하며, 긴 값은 각 칸 안에서 줄바꿈합니다. [대출 카드 스타일](../../frontend/src/features/loan/Loan.module.css) · [브라우저 회귀 테스트](../../frontend/e2e/loan-interest-layout.spec.ts)
+
 ### 주거비 중복 등록
 
 서버 모드에서는 같은 회원의 등록 월을 기준으로 확인합니다. 월세·전세 계약 비용은 내 집 정보에서 설정합니다. 고정 지출 직접 등록과 고지서 확정은 이름·분류의 주거비 표기를 같은 기준으로 확인합니다. 등록 월에 관리비가 이미 있거나, 계약이 별도 관리비를 자동 등록하는 달이거나, 월세에 관리비가 포함된 달에는 새 관리비 등록을 `409`로 거부합니다. 해당 월에 먼저 수동 등록한 같은 종류의 월세·관리비·전세 대출 이자가 있으면 자동 등록과 예정액 조회는 그 기록을 사용하고 계약 비용을 추가하지 않습니다. 기존 기록과 납부 이력은 보존합니다. [주거비 판정](../../backend/src/main/java/com/zip/backend/bills/BillInput.java) · [월별 등록과 조회](../../backend/src/main/java/com/zip/backend/bills/BillService.java) · [자동 등록](../../backend/src/main/java/com/zip/backend/bills/BillRepository.java) · [전세 대출 이자 정산](home-info.md#대출-설정-조회와-정산)
@@ -56,7 +58,7 @@
 
 계약에서 생긴 관리비의 등록·해지와 미납 기록 갱신은 고정 지출 모듈에서 처리합니다. 활성 계약 관리비 행의 수정 진입점, 적용 순서와 납부 이력 보존 기준은 [계약 관리비 저장 경계](home-info.md#계약-관리비-저장-경계)를 참고하세요.
 
-월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L850) · [Bill 스키마](../../backend/openapi.yaml#L3035) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
+월별 목록(`GET /api/bills/monthly`)의 `items`에는 일반 항목이, `housingItems`에는 월세 등 주거 항목이 들어갑니다. 일반 항목이 내 집 계약에서 생겼거나 내 집 정보가 관리하는 관리비라면 `homeManaged`는 `true`입니다. 다른 응답에서는 이 칸을 생략합니다. 2026-11-27에 OpenAPI의 `Bill` 스키마에 이 칸을 추가했습니다. [월별 조회 OpenAPI](../../backend/openapi.yaml#L851) · [Bill 스키마](../../backend/openapi.yaml#L3063) · [월별 목록 응답](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L31) · [프론트 조회 계약](../../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)
 
 2026-12-11 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)에 커뮤니티 글·댓글 쓰기 횟수 제한(429)을 추가하며 이 문서가 다루는 API 절을 대조했습니다. 이 문서의 API 계약은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
 

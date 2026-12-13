@@ -28,10 +28,10 @@ test('글쓰기에서 사진을 준비하는 동안 게시를 막고 저장 후 
   let posted = false
   const requests: { body: string; attachmentIds: string[] }[] = []
   const post = {
-    id: '42', title, body: `${body}\n[사진 1]`, region: user.region, category: 'FREE', author: user, mine: true,
+    id: '42', title, preview: body, region: user.region, category: 'FREE', author: user, mine: true,
     createdAt: new Date().toISOString(), views: 0, likes: 0, commentCount: 0, thumbnail: url,
   }
-  const detail = { ...post, attachments: [{ id: '7', name: photo.name, type: photo.mimeType, size: photo.buffer.length, url }] }
+  const detail = { ...post, body: `${body}\n[사진 1]`, attachments: [{ id: '7', name: photo.name, type: photo.mimeType, size: photo.buffer.length, url }] }
   await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname

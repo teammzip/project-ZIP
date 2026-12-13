@@ -61,6 +61,9 @@
       "table": "memo_list_versions"
     },
     {
+      "table": "calendar_list_versions"
+    },
+    {
       "table": "bill_items"
     },
     {
@@ -2093,6 +2096,26 @@
     },
     {
       "table": "memo_list_versions",
+      "column": "version",
+      "type": "char(36)",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "calendar_list_versions",
+      "column": "user_id",
+      "type": "bigint unsigned",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "calendar_list_versions",
       "column": "version",
       "type": "char(36)",
       "nullable": "NO",
@@ -5379,6 +5402,11 @@
       "columns": "user_id"
     },
     {
+      "table": "calendar_list_versions",
+      "name": "PRIMARY",
+      "columns": "user_id"
+    },
+    {
       "table": "bill_items",
       "name": "PRIMARY",
       "columns": "id"
@@ -5854,6 +5882,14 @@
     {
       "table": "memo_list_versions",
       "name": "fk_memo_list_versions_user",
+      "column": "user_id",
+      "target": "users",
+      "target_column": "id",
+      "delete_rule": "CASCADE"
+    },
+    {
+      "table": "calendar_list_versions",
+      "name": "fk_calendar_list_versions_user",
       "column": "user_id",
       "target": "users",
       "target_column": "id",

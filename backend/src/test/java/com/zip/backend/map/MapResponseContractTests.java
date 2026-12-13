@@ -90,15 +90,15 @@ class MapResponseContractTests {
         String reviewId = jdbc.queryForObject("SELECT id FROM place_reviews WHERE user_id = 1", Long.class).toString();
         call(post("/api/places/10/reviews/" + reviewId + "/reports"), two, "{\"reason\":\"ABUSE\"}", 204);
         String reports = call(get("/api/admin/place-review-reports"), admin, null, 200);
-        assertEquals("[{createdAt:s,detail:s,id:s,placeId:s,placeName:s,reason:s,reporter:{id:s,nickname:s},review:{author:s,deleted:b,rating:i,text:s},reviewId:s,reviewKind:s,status:s}]",
+        assertEquals("{hasNext:b,items:[{createdAt:s,detail:s,id:s,placeId:s,placeName:s,reason:s,reporter:{id:s,nickname:s},review:{author:s,deleted:b,rating:i,text:s},reviewId:s,reviewKind:s,status:s}]}",
             shape(reports));
         // 리뷰를 지운 뒤에도 신고 당시 내용(별점 포함)은 남고 deleted 만 true
-        String reportId = json.readTree(reports).get(0).get("id").asString();
+        String reportId = json.readTree(reports).get("items").get(0).get("id").asString();
         call(patch("/api/admin/place-review-reports/" + reportId), admin, "{\"status\":\"HIDDEN\"}", 204);
         String afterHide = call(get("/api/admin/place-review-reports"), admin, null, 200);
         assertEquals(shape(reports), shape(afterHide));
-        assertEquals(true, json.readTree(afterHide).get(0).get("review").get("deleted").asBoolean());
-        assertEquals("HIDDEN", json.readTree(afterHide).get(0).get("status").asString());
+        assertEquals(true, json.readTree(afterHide).get("items").get(0).get("review").get("deleted").asBoolean());
+        assertEquals("HIDDEN", json.readTree(afterHide).get("items").get(0).get("status").asString());
     }
 
     // ---------- 도우미 ----------

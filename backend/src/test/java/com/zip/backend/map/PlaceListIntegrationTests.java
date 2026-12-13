@@ -61,6 +61,25 @@ class PlaceListIntegrationTests {
         call(get("/api/me/place-lists"), null).andExpect(jsonPath("$.length()").value(1));
     }
 
+    @Test void savedPlacesReturnsTheThreeViewsAtOnceAndPreparesTheDefaultList() throws Exception {
+        jdbc.update("INSERT INTO place_favorites (user_id, place_id) VALUES (1, 10), (2, 11)");
+        jdbc.update("INSERT INTO kakao_place_favorites (user_id, kakao_place_id, name, category) VALUES (1, '555', '다이소', '생활용품')");
+        // 첫 조회에서 기본 리스트를 만들고 기존 저장 장소를 담음. 다른 회원의 값은 섞이지 않음
+        for (int read = 0; read < 2; read++) {
+            call(get("/api/me/saved-places"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorites").value(org.hamcrest.Matchers.contains("10", "kakao:555")))
+                .andExpect(jsonPath("$.kakaoFavorites.length()").value(1))
+                .andExpect(jsonPath("$.kakaoFavorites[0].id").value("kakao:555"))
+                .andExpect(jsonPath("$.kakaoFavorites[0].name").value("다이소"))
+                .andExpect(jsonPath("$.kakaoFavorites[0].category").value("생활용품"))
+                .andExpect(jsonPath("$.lists.length()").value(1)).andExpect(jsonPath("$.lists[0].name").value("내 장소"))
+                .andExpect(jsonPath("$.lists[0].placeIds").value(org.hamcrest.Matchers.containsInAnyOrder("10", "kakao:555")));
+        }
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM place_lists WHERE user_id = 1", Integer.class));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM place_list_items", Integer.class));
+        mvc.perform(get("/api/me/saved-places")).andExpect(status().isUnauthorized());
+    }
+
     @Test void placeCanBeInSeveralListsAndUncheckingAllUnsavesIt() throws Exception {
         call(get("/api/me/place-lists"), null).andExpect(status().isOk());
         String mine = jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM place_lists WHERE user_id = 1", String.class);

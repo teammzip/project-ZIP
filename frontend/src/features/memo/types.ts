@@ -1,5 +1,7 @@
 /* 메모 모양 (서버 모드는 DB memos 표 — frontend/API.md 12번, features/memo/sync.ts) */
 export type MemoItem = { text: string; done: boolean }
+/** 기존 저장 항목은 추가 속성이나 빠진 필드가 포함된 JSON 그대로 받을 수 있다. */
+export type MemoItemResponse = MemoItem | Record<string, unknown> | null
 export type MemoFolder = { id: string; name: string }
 
 export type Memo = {

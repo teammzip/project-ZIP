@@ -109,6 +109,9 @@ flowchart TB
 | 적용 완료 | 메모 목록·등록·수정 응답 (2026-11-28) | [공통 메모 응답 DTO와 기존 응답 계약](ledger-memos.md#메모-응답-dto) |
 | 적용 완료 | 가계부 메모 초안 준비 요청 (2026-12-03) | 기존 메모를 여는 입력과 초안 키로 준비하는 입력을 구분합니다. [가계부 메모 초안 준비 요청 DTO](ledger-memos.md#가계부-메모-초안-준비-요청-dto) |
 | 적용 완료 | 공지 목록·상세·팝업·관리자 등록 및 수정 응답 (2026-11-29) | [공지 응답 DTO](community-operations.md#공지-응답-dto) |
+| 적용 완료 | 관리자 공지 등록·수정 요청 분리 (2026-12-13) | [공지 요청 DTO](community-operations.md#공지-등록수정-요청-dto) |
+| 적용 완료 | 장소 리뷰 등록·수정 요청 분리 (2026-12-13) | [장소 리뷰 요청 DTO](map-place-ids.md#장소-리뷰-등록수정-요청-dto) |
+| 적용 완료 | 댓글 등록·수정 요청 분리 (2026-12-13) | [댓글 요청 DTO](community-operations.md#댓글-등록수정-요청-dto) |
 | 적용 완료 | AI 대화 생성·목록·메시지와 질문·답변 저장 응답 | [AI 대화 응답 DTO](service-integrations.md#ai-대화-응답-dto) · [텍스트·사진 요청 계약](service-integrations.md#ai-사진-대화) |
 | 적용 완료 | AI 대화의 고지서 인식·등록 결정 응답 (2026-11-30) | [고지서 인식·결정 응답 DTO](service-integrations.md#ai-대화-고지서-응답-dto) |
 | 적용 완료 | AI 대화 카드 저장 요청 (2026-12-05) | [AI 대화 카드 저장 요청 DTO](service-integrations.md#ai-대화-카드-저장-요청-dto) |
@@ -128,6 +131,13 @@ flowchart TB
 
 #### 후속 DTO 후보
 
+2026-12-13 메모 응답의 체크리스트 항목에 DTO를 적용했습니다. 표준 항목을 `text` 문자열과 `done` 불리언으로 표현하고, 기존 데이터의 항목 순서·추가 속성·누락된 값을 API 응답에서 보존합니다. [메모 응답 계약](ledger-memos.md#메모-응답-dto)
+
+AI 사진 고지서 결정의 `LockedDraft`는 내부 DB 조회 모델입니다. 2026-12-13부터 `SELECT *`와 `Map` 형변환 대신 필요한 열을 명시해 타입 있는 record로 읽습니다. HTTP 요청·응답 DTO와는 별개이며 API 계약과 DB 구조는 그대로입니다. 청구서 관련 백엔드 테스트(H2)로 만료·취소·동일 결정 재시도·소유권을 확인했고, 실제 MySQL에서는 다시 확인하지 않았습니다. [고지서 결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
+
+**적용 (2026-12-13)** AI 고지서 초안의 내부 `input_json`은 `BillPhotoDraftInput`(이름·분류·금액·기한·선택 답변 ID)으로 쓰고 읽습니다. 속성 이름은 그대로라 이전에 저장한 초안도 읽습니다. 확인 대기에는 4개, 결정 뒤에는 `decisionReplyId`까지 5개를 저장합니다. H2에서 이전 형식 초안의 취소·등록, 처리된 초안의 동일 결정 재시도와 반대 결정 `409`, 등록·취소 저장 실패 때 초안·청구서·메시지 롤백을 확인했습니다. 실제 MySQL에서는 다시 실행하지 않았습니다. [저장 형식](../../backend/src/main/java/com/zip/backend/bills/BillPhotoDraftInput.java) · [초안 결정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
+
+[AI 고지서 사진 인식 요청 DTO](service-integrations.md#ai-고지서-사진-인식-요청-dto)는 2026-12-13에 적용했습니다. 쿼리·multipart 입력과 기존 기본 질문을 보존하고 양쪽 입력 위치를 API 계약에 표시했습니다.
 2026-12-13 프론트 응답 타입과 요청 함수를 정리했습니다. 프로필 사진 · 커뮤니티 첨부 · 장소 리뷰 사진은 공통 `uploadFile`과 `UploadedFile`(`POST /api/files` 응답)을 쓰고, 알림 목록(`NotificationListResponse`) · AI 답변(`AiReplyResponse`) · 이메일 인증 요청(`EmailSendRequest` · `EmailVerifyRequest`)에 이름 붙은 타입을 붙였습니다. 커뮤니티 응답 처리는 [응답 변환 분리](community-operations.md#게시글-응답-dto), 가계부 메모 이동 주소는 [이동 주소 정리](ledger-memos.md)를 따릅니다. 확인: Node 369건, 타입 검사 · 린트 · 빌드, 브라우저 22건. [공통 업로드](../../frontend/src/lib/apiClient.ts) · [업로드 테스트](../../frontend/tests/api-client-upload.test.mjs)
 
 프로필 편집·회원 주소 변경·소셜 첫 동의는 [회원 정보 수정 요청 DTO](#회원-정보-수정-요청-dto)에 적용했습니다.
@@ -162,11 +172,11 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 
 | 남은 DTO 후보 | 현재 구현과 도입 이점 | 적용 시 확인할 사항 |
 | --- | --- | --- |
-| 일반 커뮤니티 게시글 목록·상세 응답 분리 — 적용 완료 | 2026-12-12 목록·인기 글·월간 순위에 `PostSummaryResponse`, 상세·등록·수정에 `PostResponse`를 사용하도록 분리했습니다. 프론트와 OpenAPI에도 필수 필드를 표현합니다. [게시글 DTO 계약](community-operations.md#게시글-응답-dto) | 목록은 본문 전체와 썸네일을 제공합니다. 본문 크기를 줄이는 후속 작업에는 미리보기·검색·기존 호출자 검증이 필요합니다. |
+| 일반 커뮤니티 게시글 목록·상세 응답 분리 — 적용 완료 | 2026-12-12 목록·인기 글·월간 순위에 `PostSummaryResponse`, 상세·등록·수정에 `PostResponse`를 사용하도록 분리했습니다. 프론트와 OpenAPI에도 필수 필드를 표현합니다. [게시글 DTO 계약](community-operations.md#게시글-응답-dto) | 목록은 썸네일과 사진·서식 줄을 뺀 앞 120자 `preview`만 제공하고 전체 `body`는 상세에서만 보냅니다(2026-12-12). [미리보기 규칙](community-operations.md#게시글-응답-dto) |
 | 적용 완료 (2026-12-12) 공통 오류 응답 | 예외 처리기가 `Map`으로 `message`와 선택 `code`를 조립하고, 인증 필터는 JSON 문자열을 직접 씁니다. 공통 응답 DTO와 프론트 타입을 맞추면 상태별 오류 계약을 함께 확인하기 쉽습니다. [예외 응답](../../backend/src/main/java/com/zip/backend/common/ApiExceptionHandler.java) · [인증 응답](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java#L117) · [프론트 오류 처리](../../frontend/src/lib/apiClient.ts) | 선택 `code`의 생략, 상태 코드, `WWW-Authenticate` 헤더, 정지 화면 전환을 보존합니다. DTO 도입 자체의 속도 개선은 기대 근거가 없습니다. |
-| 적용 완료 (2026-12-12) 이메일 인증·계정 복구·토큰 갱신 응답 | `verificationToken`, `username`, `resetToken`, `accessToken`을 각 `Map`으로 반환합니다. 의미별 응답 DTO로 필드명과 문자열 타입을 고정할 수 있습니다. 각 응답이 한 필드라 앞의 후보보다 우선순위가 낮습니다. [이메일 인증](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java#L119) · [계정 복구](../../backend/src/main/java/com/zip/backend/auth/recovery/RecoveryService.java#L36) · [토큰 갱신](../../backend/src/main/java/com/zip/backend/auth/AuthController.java#L40) | 인증 목적, 일회성 토큰 소비·만료와 쿠키 처리를 보존합니다. |
+| 적용 완료 (2026-12-12) 이메일 인증·계정 복구·토큰 갱신 응답 | `verificationToken`, `username`, `resetToken`, `accessToken`을 각 `Map`으로 반환합니다. 의미별 응답 DTO로 필드명과 문자열 타입을 고정할 수 있습니다. 각 응답이 한 필드라 앞의 후보보다 우선순위가 낮습니다. [이메일 인증](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java#L118) · [계정 복구](../../backend/src/main/java/com/zip/backend/auth/recovery/RecoveryService.java#L35) · [토큰 갱신](../../backend/src/main/java/com/zip/backend/auth/AuthController.java#L39) | 인증 목적, 일회성 토큰 소비·만료와 쿠키 처리를 보존합니다. |
 
-메모 폴더와 일정 분류 이름·프리셋 요청은 이미 `record`가 있습니다. 월을 동적 키로 쓰는 수입 합계 `Map<String, Long>`과 게시글 수(`PostCountResponse`)와 메모 초안 ID(`LedgerMemoDraftResponse`) 응답은 2026-12-12에 record로 바꿨습니다. 클래스 위치나 이름 변경만으로는 추가 검증이나 조회 감소가 생기지 않습니다. [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L24) · [일정 요청](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L60) · [수입 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java#L49) · [초안 준비](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L39)
+메모 폴더와 일정 분류 이름·프리셋 요청은 이미 `record`가 있습니다. 게시글 수(`PostCountResponse`)와 메모 초안 ID(`LedgerMemoDraftResponse`) 응답은 2026-12-12에 record로 바꿨습니다. 월을 동적 키로 쓰는 수입 합계 `Map<String, Long>`은 칸 이름이 고정되지 않아 그대로 둡니다. 클래스 위치나 이름 변경만으로는 추가 검증이나 조회 감소가 생기지 않습니다. [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java#L24) · [일정 요청](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L60) · [수입 합계](../../backend/src/main/java/com/zip/backend/ledger/LedgerController.java#L49) · [초안 준비](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java#L39)
 
 #### 회원 정보 수정 요청 DTO
 
@@ -208,6 +218,16 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 
 ### DTO와 별도로 검토할 최적화
 
+2026-12-13 로컬 `backend`의 `a79aaa4`와 작업 트리에서 다음 경로를 확인했습니다. 조회 횟수는 코드 기준이며 운영 시간은 측정하지 않았습니다.
+
+- **적용 (2026-12-13)** 관리자 신고 목록은 신고 탭을 열 때만 조회합니다. 배지는 건수 조회를 쓰고, 건수 조회 실패도 관리자 화면의 오류 안내에 표시합니다. [프론트 조회 훅](../../frontend/src/features/community/useAdminCommunity.ts) · [관리자 e2e](../../frontend/e2e/admin-members.spec.ts)
+- **적용 (2026-12-13)** 신고 배지 건수는 대상별 대기 여부를 한 번 그룹화해 대기·전체 대상 수를 한 SQL로 셉니다. 대기 신고가 하나라도 남은 대상은 대기로 셉니다. [건수 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)
+- **적용 (2026-12-13)** AI 사진 고지서의 최초 등록·취소는 저장 직후의 답변을 그대로 반환해 조회 1회를 줄였습니다. 같은 결정의 재시도는 저장된 답변을 읽습니다. 두 응답이 같도록 AI 메시지 시각을 DB의 `DATETIME`과 같은 초 단위로 저장합니다. [등록·취소 응답](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [AI 저장](../../backend/src/main/java/com/zip/backend/ai/AiService.java)
+- 지도 진입과 저장 목록 새로고침은 즐겨찾기 ID, 카카오 저장 장소 정보, 리스트를 따로 요청합니다. 리스트 처리도 즐겨찾기 ID를 다시 읽습니다. 세 항목을 한 응답으로 읽는 방안을 적용하면 저장 목록 갱신은 HTTP 요청 3회를 1회로 줄일 수 있습니다. 첫 리스트 생성, 미분류 즐겨찾기 보정과 회원별 일관된 읽기를 보존해야 합니다. [프론트 지도 동기화](../../frontend/src/features/map/useMapData.ts#L66) · [저장 리스트 조회](../../backend/src/main/java/com/zip/backend/map/MapService.java#L285)
+- 인기 검색어는 동일 인스턴스에서 한 요청만 캐시를 갱신하지만, 갱신 중 상위 후보의 공개 글 존재 조회가 최대 30회입니다. 후보를 나눠 확인하는 방안은 공개 글 판정과 기존 순위를 유지하고 8개가 채워지면 멈추는 방식과 함께 비교합니다. MySQL에서 캐시 만료 요청의 SQL 횟수와 실행 시간을 확인합니다. [인기 검색어 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java)
+- 공개 게시글 목록은 응답에 미리보기만 보내지만, 공유 SQL에서 본문 전체를 읽어 Java에서 사진·서식 줄을 제외한 120자 미리보기를 만듭니다. DB에서 앱으로 전송하는 데이터가 병목인 경우에 목록 전용 조회를 검토합니다. 기존 본문 검색·정렬과 미리보기 결과를 비교합니다. [게시글 조회 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L60) · [미리보기 생성](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L534)
+- 일정의 `304` 선판정은 작업 트리의 `CalendarListVersion`과 V25 변경을 확인했습니다. 분류명·생일 설정·닉네임 변경, 조회 기간, 변경 롤백 이후에 이전 태그가 올바르게 무효화되는지와 일치하는 태그의 조회 비용을 검증할 대상입니다. 같은 날 H2의 일정 통합 18건과 프로필 9건(생일 설정·닉네임 변경 뒤 이전 태그가 `200`을 받는 검사 포함)은 통과했고, 실제 MySQL과 롤백 경로는 아직 확인하지 않았습니다. [목록 버전](../../backend/src/main/java/com/zip/backend/calendar/CalendarListVersion.java) · [V25](../../db/flyway/V25__calendar_list_versions.sql)
+
 2026-12-04 수입 캐시와 월별 집계, 고정 지출 재조회, 일정 분류·프리셋 최적화 커밋 `2b576e5`가 GitHub `dev`에 반영된 것을 확인했습니다. 아래 후속 후보에는 확인한 실행 경로와 검증 조건을 기록합니다. [커밋 비교](https://github.com/teammzip/project-ZIP/compare/2b576e5...c300308)
 
 - 가계부·월급 신규 등록에는 [생성 키](ledger-memos.md#가계부월급-등록의-생성-키)를 적용했습니다. 가계부 수정의 존재 확인과 기존 메모는 [한 번의 조회](ledger-memos.md#가계부-저장-트랜잭션)로 합쳤습니다. 목록은 연결 메모와 자동 월급 여부를 함께 읽습니다. [가계부와 메모](ledger-memos.md#가계부-기록과-회원별-분류)
@@ -238,7 +258,7 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 2. **일정 목록의 전체 재전송 줄이기.** 2026-12-09 [일정 목록의 조건부 조회](calendar-notifications.md#일정-목록의-조건부-조회)를 적용했습니다. 기간별 로딩으로 확장할 때는 반복 기념일과 전체 일정 검색·집계를 다루고, 응답에서 빠진 일정과 삭제된 일정을 구분해야 합니다. [목록 병합](../../frontend/src/lib/listSync.ts#L303)
 3. **지도 저장 리스트 일반 조회에서 회원 잠금 줄이기.** 2026-12-10 일반 조회와 기본 리스트 생성·미분류 즐겨찾기 보정을 분리했습니다. [저장 리스트 조회의 회원 잠금](map-place-ids.md#저장-리스트-조회의-회원-잠금)
 
-인기 검색어는 캐시를 새로 채울 때 후보별 `EXISTS`가 최대 30번 실행될 수 있습니다. 5분 캐시와 8개를 찾으면 끝나는 조건을 포함해 현재 쿼리 횟수와 실행 시간을 기록한 뒤, 같은 공개 글 판정과 순위를 보존하는 일괄 처리와 비교합니다. [인기 검색어 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L81)
+인기 검색어는 캐시를 새로 채울 때 후보별 `EXISTS`가 최대 30번 실행될 수 있습니다. 5분 캐시와 8개를 찾으면 끝나는 조건을 포함해 현재 쿼리 횟수와 실행 시간을 기록한 뒤, 같은 공개 글 판정과 순위를 보존하는 일괄 처리와 비교합니다. [인기 검색어 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L83)
 
 
 #### 메모 요청 분리 후 재확인한 최적화 후보
@@ -248,10 +268,10 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 | 후보 | 현재 비용과 개선 방향 | 검증 조건 |
 | --- | --- | --- |
 | 적용 완료 (2026-12-12) 일정 수정 시 기존 분류 ID 재사용 | 제목·완료만 바꿔도 기존 분류 이름으로 ID를 다시 조회합니다. 처음 읽는 `EventRow`에 분류 ID를 포함하면 기존 분류 재조회 1회를 줄일 수 있습니다. 새 분류 검증은 필요합니다. [수정 값 조립](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L136) · [행과 조회 컬럼](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java#L181) | 분류 생략·해제·변경, 분류 삭제와의 동시 처리, 기념일 전환을 확인합니다. |
-| 적용 완료 (2026-12-12) AI 사진 고지서 결정의 초안 조회 통합 | 초안을 `SELECT * … FOR UPDATE`로 읽고 대기 상태일 때 `expires_at`을 다시 조회합니다. 첫 조회를 필요한 열의 타입 있는 행으로 매핑하면서 `ResultSet.getTimestamp`를 사용하면 해당 초안 읽기를 2회에서 1회로 줄일 수 있습니다. [결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L94) | MySQL `DATETIME` 변환, 소유권·행 잠금, 만료, 동일 결정 재시도와 반대 결정 거부를 보존합니다. |
-| 보류 (2026-12-12 검토) 관리자 신고 건수·목록 조회 분리 | 탭 배지도 `AdminConsole`이 같은 전체 목록에서 대기 대상 수를 세므로, 건수 전용 API만 추가하면 목록 조회가 그대로 남습니다. 목록 페이지화와 함께 정해야 해서 보류합니다. 관리자 공통 훅은 활성 탭과 관계없이 최대 500건의 신고를 받고 브라우저에서 대기 대상 수를 셉니다. 대기 건수는 가벼운 집계로 읽고 상세 목록은 신고 탭에서 페이지별로 읽는 방안을 검토합니다. [조회 훅](../../frontend/src/features/community/useAdminCommunity.ts#L117) · [대기 대상 집계](../../frontend/src/features/admin/components/AdminConsole.tsx#L92) · [500건 제한](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L579) | 동일 대상의 중복 신고를 한 건으로 세는 현재 기준을 보존합니다. 최근 500건 범위를 전체 범위로 확장할지는 제품 동작으로 결정하고 검색·처리 후 갱신도 확인합니다. |
-| 보류 (2026-12-12 검토) 일정 목록의 304 판정 비용 축소 | 입력 목록이 많아 판정 버전을 빠뜨리면 304 오판이 나므로 보류합니다. 현재는 전체 조회·응답 생성·JSON 직렬화 후 ETag를 계산합니다. 회원별 변경 버전으로 먼저 판정하는 방안을 검토할 수 있습니다. [조건부 응답](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java#L37) · [메모의 버전 기반 판정](ledger-memos.md#메모-목록의-조건부-조회) | 일정·분류 변경 외에 V23 생일 설정과 기존 생일 중복 제외에 쓰는 닉네임, 조회 기간을 판정에 반영합니다. 누락하면 새 값이 생겨도 304가 나올 수 있습니다. |
-| 적용 완료 (2026-12-12) 인기 검색어 캐시 만료 시 중복 갱신 억제 | 5분 캐시가 만료된 순간 여러 요청이 들어와도 잠금으로 한 요청만 정리·후보 조회·최대 30회의 공개 글 존재 확인을 실행하고, 나머지는 그 결과를 씁니다. 같은 인스턴스 안에서만 유효하며, 후보 일괄 판정은 아직 하지 않았습니다. [캐시 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L81) | 실패 후 재시도, 대기 시간, 공개 글 판정과 최대 8개 순위를 보존합니다. 인스턴스별 메모리 캐시의 범위와 실제 동시 부하를 측정합니다. |
+| 적용 완료 (2026-12-12) AI 사진 고지서 결정의 초안 조회 통합 | 초안을 `SELECT * … FOR UPDATE`로 읽고 대기 상태일 때 `expires_at`을 다시 조회합니다. 첫 조회를 필요한 열의 타입 있는 행으로 매핑하면서 `ResultSet.getTimestamp`를 사용하면 해당 초안 읽기를 2회에서 1회로 줄일 수 있습니다. [결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L107) | MySQL `DATETIME` 변환, 소유권·행 잠금, 만료, 동일 결정 재시도와 반대 결정 거부를 보존합니다. |
+| 적용 완료 (2026-12-13) 관리자 신고 대상 단위 페이지와 대기 건수 | 500건 제한을 없애고 대상(글·댓글) 묶음 단위로 `size`개씩 받습니다. 배지와 탭 개수는 `GET /api/admin/reports/counts`가 전체 기준으로 셉니다. 처리 후 건수와 현재 쪽을 함께 다시 읽습니다. | [관리자 API](../../backend/src/main/java/com/zip/backend/community/AdminCommunityController.java) · [관리자 훅](../../frontend/src/features/community/useAdminCommunity.ts) · [통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) |
+| 적용 완료 (2026-12-13) 일정 목록 304를 회원별 변경 값으로 판정 | 전체 조회와 JSON 직렬화 후 해시를 만들던 방식을 바꿨습니다. 일정·분류·생일 설정·닉네임 쓰기마다 `calendar_list_versions`를 갱신하고, 같은 값이면 조회 없이 `304`를 보냅니다. | [조건부 응답](../../backend/src/main/java/com/zip/backend/calendar/CalendarController.java) · [변경 값](../../backend/src/main/java/com/zip/backend/calendar/CalendarListVersion.java) · [V25](../../db/flyway/V25__calendar_list_versions.sql) · [프로필 변경 테스트](../../backend/src/test/java/com/zip/backend/ProfileInfoTests.java) |
+| 적용 완료 (2026-12-12) 인기 검색어 캐시 만료 시 중복 갱신 억제 | 5분 캐시가 만료된 순간 여러 요청이 들어와도 잠금으로 한 요청만 정리·후보 조회·최대 30회의 공개 글 존재 확인을 실행하고, 나머지는 그 결과를 씁니다. 같은 인스턴스 안에서만 유효하며, 후보 일괄 판정은 아직 하지 않았습니다. [캐시 갱신](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L83) | 실패 후 재시도, 대기 시간, 공개 글 판정과 최대 8개 순위를 보존합니다. 인스턴스별 메모리 캐시의 범위와 실제 동시 부하를 측정합니다. |
 
 ## 화면에서 호출하지 않는 API
 
@@ -302,12 +322,21 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 - 생활 설정의 전체 GET·PUT은 현재 프론트 호출이 없으며 OpenAPI·Postman·백엔드 테스트에서 확인됩니다. 외부 호출이 없는지 확인한 뒤 정리할 후보입니다. 내 집 정보의 내부 조회와 현재 화면이 호출하는 `PATCH /api/me/settings/notifications`는 사용 중입니다. [생활 설정 API](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [내 집 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [알림 화면 요청](../../frontend/src/features/life/settingsApi.ts)
 - 커뮤니티의 `homeTip`은 응답과 프론트 변환에 남아 있지만 화면에서는 읽지 않습니다. `posts.is_home_tip`과 인덱스에 연결되므로 API 호환과 기존 데이터 확인이 필요한 후속 정리입니다. 공개 지역 목록과 이웃 목록은 다른 동네 탐색에서 사용합니다. [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [커뮤니티 요청](../../frontend/src/features/community/server.ts)
 
+#### 2026-12-13 작업 트리에서 재확인한 후보
+
+코드 읽기로 확인했고 실행 시간은 재지 않았습니다. 첫 항목만 적용했습니다.
+
+- (같은 날 적용) 장소 리뷰 신고 관리자 목록의 최신 500행 상한을 없애고 리뷰 묶음 페이지와 건수 조회로 바꿨습니다. [적용 내용](community-operations.md#장소-리뷰-신고-목록의-묶음-페이지). [저장소 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [관리자 화면](../../frontend/src/features/admin/components/AdminReviewReports.tsx)
+- 설문의 집 정보 저장은 `Map`을 만들어 [내 집 정보 요청](../../backend/src/main/java/com/zip/backend/settings/HomeInfoRequest.java)으로 다시 읽습니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java)
+- 화면이 [저장 정보 일괄 조회](map-place-ids.md)와 AI 메시지 페이지 조회로 옮겨 가면서 찜·목록의 개별 `GET` 세 개와 페이지 없는 AI 메시지 `GET`은 현재 프론트 호출이 없습니다. 외부 호출을 확인한 뒤 정리할 후보입니다.
+- 시작·로그인 화면의 [로봇 그림](../../frontend/src/assets/images/robot-cut.png)은 473×498 PNG 256KB입니다. WebP 변환 후보입니다.
+
 ### 공통화와 기술 도입 후보
 
 - 커뮤니티 글과 지도 리뷰는 사진 확대를 별도로 구현합니다. 공통 사진 뷰어에서 이전·다음 이동, 키보드·터치 조작과 닫기 동작을 공유하는 후보입니다. [커뮤니티 뷰어](../../frontend/src/features/community/components/PhotoLightbox.tsx) · [지도 리뷰 뷰어](../../frontend/src/features/map/components/PlaceReviews.tsx)
 - 주소 검색·날씨 위치·납부 시간대에서 Nominatim을 각각 호출합니다. 주소 정규화와 좌표 조회·캐시를 공통화하는 후보입니다. 현재 위치 권한은 기능별 진입점에서 처리하고, 카카오 좌표 확인을 사용하는 동네 인증의 판단 규칙은 유지합니다. [주소 검색](../../frontend/src/features/onboarding/AddressSearch.tsx) · [날씨 위치](../../frontend/src/features/weather/api.ts) · [납부 시간대](../../frontend/src/features/life/billingTimeZoneApi.ts) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java)
 - 백엔드 DTO, OpenAPI, 프론트 요청 타입을 따로 수정하는 비용을 줄이기 위해 `openapi-typescript`를 회원 정보 수정이나 알림 설정부터 검토합니다. 기존 Axios의 인증·재시도는 유지하고 실제 HTTP 응답이 OpenAPI와 맞는지 CI에서 별도로 검사하는 방식입니다. [OpenAPI](../../backend/openapi.yaml) · [회원 요청 타입](../../frontend/src/features/auth/types.ts) · [타입 생성 문서](https://openapi-ts.dev/introduction)
-- 팀의 단일 VM 스테이징을 선택하면 Docker Compose로 실행 구성을 재현하고 기존 Actuator·Micrometer 지표와 복원 절차를 먼저 검증하는 후보입니다. 팀이 HTTPS를 직접 운영할 때 Caddy를 프록시 후보로 비교합니다. [스테이징 배포와 복원 기준](staging-rehearsal.md) · [Compose](https://docs.docker.com/compose/intro/compose-application-model/) · [Caddy HTTPS](https://caddyserver.com/docs/automatic-https)
+- 팀의 단일 VM 스테이징을 선택하면 Docker Compose로 실행 구성을 재현하고 기존 Actuator·Micrometer 지표와 복원 절차를 먼저 검증하는 후보입니다. 2026-12-12에 [컨테이너 배포 초안](../../deploy/README.md)(Nginx + certbot, Compose)과 [지표 수집기·경보 초안](../../deploy/monitoring/README.md)을 추가했고 실제 스테이징 배포는 미검증입니다. 팀이 HTTPS를 직접 운영할 때 Caddy를 프록시 후보로 비교합니다. [스테이징 배포와 복원 기준](staging-rehearsal.md) · [Compose](https://docs.docker.com/compose/intro/compose-application-model/) · [Caddy HTTPS](https://caddyserver.com/docs/automatic-https)
 
 ## 인증과 토큰 재발급
 

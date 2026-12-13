@@ -2019,6 +2019,204 @@
 - 인기 검색어 캐시는 만료 시점에 잠금으로 한 요청만 갱신합니다. 같은 인스턴스 안에서만 유효합니다. [캐시 갱신](../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java)
 - 관리자 신고 건수 분리와 일정 목록 304 판정 축소는 보류했습니다. 근거는 [조회 최적화 후보](topics/application.md#후속-dto-후보)에 있습니다.
 
+## [2026-12-12] lint | 최근 4개 커밋의 문서 반영 점검
+
+- `a79d7ba`·`307fb40`·`66dc8e4`·`87f73b1`의 변경을 [배포 초안](../deploy/README.md)·[모니터링 초안](../deploy/monitoring/README.md)의 파일, 경보 규칙 11개, Compose 서비스, 환경변수 이름과 대조했습니다. 상태 확인(healthcheck)이 없다는 설명을 `db`에만 있다는 내용으로 고치고, 수집 단절 경보 확인 순서를 실제로 `up`이 0이 되는 방법으로 바꿨습니다.
+- [공통 오류 응답](topics/application.md#api-데이터-계약과-dto)·인증 응답 record·일반 게시글 DTO를 코드(`ApiErrorResponse`·`PostSummaryResponse`·`AuthSessions`)와 프론트 타입에 대조했습니다. 수입 합계는 코드가 여전히 `Map<String, Long>`이라 record로 바꿨다는 표현을 바로잡았고, [개선 우선순위](topics/project-status.md#개선-우선순위-검토)의 낡은 "남은 후보"를 현재 보류 항목으로 고쳤습니다.
+- 코드 줄 번호 링크(인기 검색어 캐시, AI 고지서 결정, 인증 응답)와 `API.md#12-메모-` 링크를 현재 위치로 고쳤습니다. 프론트 변경(`ServerPostSummary`·`ServerPostDetail`, `ApiErrorBody`, 인증·메모 응답 타입)의 [변경 기록](../CHANGELOG.md)을 추가하고, [색인](index.md)과 [앱 구조](topics/application.md)에 배포 초안 링크를 보완했습니다. 코드에 근거가 없는 문서 내용은 더 찾지 못했습니다. 이 점검은 문서와 소스 대조이며 테스트·Docker 실행은 다시 하지 않았습니다.
+
+## [2026-12-12] record | 배포 방식 결정과 GCP VM 준비 항목
+
+- 사용자 보고(2026-12-12): 팀이 Google Cloud 서울 VM 한 대에 Docker Compose로 올리기로 결정했습니다. 결정 주체와 세부(계정·예산·도메인)는 확인되지 않았습니다. [staging-rehearsal](topics/staging-rehearsal.md)
+- [deploy/README.md](../deploy/README.md)에 GCP 준비 항목(고정 IP·방화벽·SMTP 587·백업·무료 체험 만료)을 추가하고, certbot 갱신을 webroot로 바꾸는 절차와 Compose 로그 크기 제한을 보완했습니다. Compose 문법만 검사했고 실제 GCP·certbot 갱신은 확인하지 않았습니다.
+
+## [2026-12-12] record | 팀 역할 배정 제안
+
+- 사용자 요청으로 출시 전 남은 일의 담당자·기한 제안을 Jira 에픽 KAN-508 아래 작업 26개(KAN-509~534)로 등록했습니다. 담당자는 사용자가 제공한 GitHub ID(팀장 `jgkim7848-lab`, 팀원 `sungmi01310-sung`·`chaemoonwon`)를 사용자 확인을 받아 Jira 계정(두두리안·곽성미·채월야)에 연결했고, 역할 구분은 프로젝트 문서의 이력을 바탕으로 한 추정입니다. 결정 안건 7개는 KAN-509에 묶었습니다. 기한은 발표일을 몰라 상대 일정으로 잡은 제안값이며 팀 확정 전입니다.
+- 같은 내용을 담았던 위키 문서 `topics/team-assignments.md`는 Jira 등록 뒤 사용자 요청으로 삭제했고, 색인·현황·CHANGELOG의 링크도 Jira 에픽 안내로 바꿨습니다. 현황은 [구현·검증 현황](topics/project-status.md)을 봅니다.
+
+## [2026-12-12] record | 종류별 알림 받기 응답 record 전환
+
+- 설정 응답과 알림 설정 저장 응답의 `notiTypes`를 `Map` 대신 [NotificationTypes](../backend/src/main/java/com/zip/backend/settings/NotificationTypes.java) record로 바꿨습니다. 키 여섯 개가 고정이고 JSON 모양은 같습니다. OpenAPI `NotificationTypes`와 프론트 타입은 그대로 맞습니다.
+- 검증: 설정 통합 테스트와 홈 정보 테스트 통과. [알림 종류별 받기](topics/calendar-notifications.md#알림-종류별-받기)에 반영했습니다.
+
+## [2026-12-12] record | 게시글 목록 본문을 미리보기로 축소
+
+- 목록·내 글·인기 글·월간 순위 응답은 본문 전체 대신 `preview`(사진·서식 줄을 뺀 앞 120자)를 보냅니다. 상세 응답의 `body`와 편집 경로는 그대로입니다. [게시글 응답 DTO](topics/community-operations.md#게시글-응답-dto)
+- 프론트 목록 칸·검색 e2e 픽스처와 응답 테스트, OpenAPI `PostSummary`·`Post`, [frontend/API.md](../frontend/API.md)를 맞췄습니다. 검증: 커뮤니티 백엔드 테스트, 프론트 빌드·린트·Node 테스트 359건, 커뮤니티 e2e 2건.
+
+## [2026-12-13] record | 남은 DTO와 조회 최적화 후보 확인
+
+- 로컬 `backend`의 `a79aaa4`와 미커밋 변경에서 메모 체크리스트의 중첩 응답, AI 고지서 초안과 결정 답변 조회, 관리자 신고 페이지와 건수, 인기 검색어, V24 일정 목록 버전을 대조했습니다. 기존 JSON과 처리 순서의 호환 조건은 [DTO 후보](topics/application.md#후속-dto-후보)와 [조회 최적화](topics/application.md#dto와-별도로-검토할-최적화)에 기록했습니다. 소스·계약을 정적으로 확인했습니다. [개선 우선순위](topics/project-status.md#개선-우선순위-검토)
+
+## [2026-12-13] record | Jira 요구사항과 ZIP 출시 준비 재점검
+
+- Jira KAN 371건과 설계·통합 테스트·출시 에픽을 로컬 `backend` `a79aaa4`의 작업 트리 및 로컬 `origin/dev` `f7918f8`과 대조했습니다. V24 범위 차이, 일정 조회 태그 회귀, 덤프 실패 처리와 실제 스테이징의 미확인 검증을 정리했습니다. 출시 작업 순서를 [Jira와 출시 준비 재점검](topics/project-status.md#2026-12-13-jira와-출시-준비-재점검)에 기록했습니다.
+
+
+## [2026-12-13] record | 메모 체크리스트 항목 응답 DTO 적용
+
+- 목록·등록·수정 응답의 표준 체크리스트 항목을 `MemoResponse.ChecklistItem`으로 표현하고, 기존 항목의 추가 속성·누락·`null`과 순서를 보존했습니다. OpenAPI와 프론트 타입을 맞췄고, 화면의 기본값 적용이 제목 수정의 저장 요청에 체크리스트를 추가하지 않는 것을 확인했습니다. [메모 응답 계약](topics/ledger-memos.md#메모-응답-dto)
+- 메모·가계부 H2와 메모 304 조회 상한 40건, 프론트 메모 테스트 36건, 타입 검사와 린트가 통과했습니다. OpenAPI 스키마와 내부 참조 532개, 로컬 HEAD·origin/dev 기준의 메모 변경 범위 Second Brain 검사도 통과했습니다. 별도로 실행한 넓은 조회 상한 검사에서는 일정의 기존 작업 트리 변경으로 두 검사가 2회 기준에 대해 3회를 기록했습니다. [메모 통합 테스트](../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [프론트 동기화 테스트](../frontend/tests/memo-sync.test.mjs) · [일정 현황](topics/project-status.md#2026-12-13-jira와-출시-준비-재점검)
+
+## [2026-12-13] record | 관리자 신고 대상 단위 페이지와 대기 건수
+
+- `GET /api/admin/reports`는 대상(글·댓글) 묶음 단위 `{ hasNext, items }` 쪽으로 바뀌었고, 배지·탭 개수는 `GET /api/admin/reports/counts`가 전체 기준으로 셉니다. OpenAPI·[frontend/API.md](../frontend/API.md)·관리자 훅·화면·e2e 목업을 맞췄습니다. [관리자 신고 응답](topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto) · [적용 목록](topics/application.md)
+- 검증: 커뮤니티·모더레이션·알림 백엔드 테스트, 프론트 빌드·린트, 관리자·커뮤니티 e2e.
+
+## [2026-12-13] record | 일정 목록 304를 회원별 변경 값으로 판정
+
+- `GET /api/events`는 `calendar_list_versions`(V24)의 현재 값으로 태그를 만들고, 값이 같으면 일정 목록을 조회하지 않고 `304`를 보냅니다. 일정·분류·생일 설정·닉네임 쓰기가 값을 갱신합니다. [일정 목록의 조건부 조회](topics/calendar-notifications.md#일정-목록의-조건부-조회) · [V24 적용](../db/migrations/README.md#일정-목록-버전-v24)
+- 검증: 프로필 변경 후 옛 태그가 200을 받는 테스트, 일정·분류 통합 테스트, 격리 DB 없이 H2 기준 통합 테스트. 실제 MySQL 적용 검사는 아직 하지 않았습니다.
+
+## [2026-12-13] record | 메모 체크리스트 적용 후 DTO와 조회 개선 후보 확인
+
+- 로컬 `backend`의 `a79aaa4`와 작업 트리에서 [메모 체크리스트 응답](topics/ledger-memos.md#메모-응답-dto)과 [게시글 목록 미리보기](topics/community-operations.md#게시글-응답-dto)를 확인했습니다. 등록·수정 요청을 분리할 실익이 있는 후보는 등록에서만 쓰는 `notify`가 있는 [공지 저장](../backend/src/main/java/com/zip/backend/notice/NoticeService.java#L45)과 카카오 장소 등록에서만 필요한 `name`이 있는 [리뷰 저장](../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java#L99)입니다. 리뷰 수정에서 사진 목록의 생략과 `null`은 빈 목록으로 처리됩니다.
+- [조회 개선 후보](topics/application.md#dto와-별도로-검토할-최적화)를 다시 확인했습니다. 신고 페이지와 건수는 [서버·OpenAPI](../backend/openapi.yaml#L2132)에 반영됐으며, 조회 훅은 여전히 회원 탭에서 목록을 요청합니다. 대조한 [프론트 API 문서](../frontend/API.md#L768)는 목록을 이전 배열 형식으로 설명합니다. AI 고지서 최초 결정의 답변 재조회와 인기 검색어 갱신의 후보별 조회도 남아 있습니다. 일정 `304`는 현재 로컬 버전의 검증 항목으로 봅니다. 실행 테스트와 운영 응답 시간은 이번에 측정하지 않았습니다.
+
+## [2026-12-13] record | 관리자 공지 등록·수정 요청 DTO 분리
+
+- 로컬 `backend`의 `a79aaa4`와 작업 트리에서 등록 전용 `notify`를 [공지 등록·수정 요청 DTO](topics/community-operations.md#공지-등록수정-요청-dto)로 분리했습니다. 기존 수정 호출의 `notify`는 무시하고 제목·본문 검증과 고정·팝업 기본값을 공유합니다. OpenAPI와 프론트 요청 타입·API 설명을 맞췄습니다.
+- 공지·알림 백엔드 테스트 34건과 프론트 공지·알림 테스트 5건이 통과했습니다. 수정에서 `notify: true`를 보내도 새 알림이 생기지 않는 것을 확인했습니다. 프론트 등록·수정 요청 본문, 타입 검사·린트, OpenAPI의 공지 스키마와 내부 참조 538개, `HEAD`와 로컬 `origin/dev`를 기준으로 한 공지 변경 범위의 Second Brain 검사도 통과했습니다. [공지 통합 테스트](../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java) · [프론트 요청](../frontend/src/features/notice/api.ts)
+
+## [2026-12-13] record | 사진 고지서 초안 읽기를 타입 있는 record로 변경
+
+- `BillPhotoController`의 `LockedDraft`가 필요한 열만 읽는 record가 되었습니다. API 계약·DB 구조는 그대로입니다. [적용 내용](topics/application.md)
+- 검증: 청구서 관련 백엔드 테스트(H2) 통과. 실제 MySQL 확인은 하지 않았습니다.
+
+## [2026-12-13] record | 장소 리뷰 등록·수정 요청 DTO 분리
+
+- 로컬 `backend`의 `a79aaa4`와 작업 트리에서 [장소 리뷰 등록·수정 요청](topics/map-place-ids.md#장소-리뷰-등록수정-요청-dto)을 분리했습니다. 카카오 장소 등록만 이름을 받으며 기존 수정 호출의 `name`은 무시합니다. 수정 시 `photoIds`의 생략·`null`·`[]`가 모두 기존 사진을 제거하는 계약을 OpenAPI와 프론트 문서에 명시했습니다.
+- 백엔드 지도·운영 조치 테스트 42건과 프론트 지도 테스트 8건이 통과했습니다. 카카오 장소 이름 검증과 수정 호환, 기존 첨부의 삭제 표시, DB·카카오 등록 및 수정의 프론트 요청 본문을 확인했습니다. 프론트 타입 검사·린트, OpenAPI 스키마와 내부 참조 541개, `HEAD`와 로컬 `origin/dev` 기준의 장소 리뷰 변경 범위 Second Brain 검사도 통과했습니다. [서버 통합 테스트](../backend/src/test/java/com/zip/backend/map/PlaceReviewIntegrationTests.java) · [프론트 요청](../frontend/src/features/map/reviews.ts)
+
+## [2026-12-13] lint | 작업 트리 변경과 문서 반영 재점검
+
+- 작업 트리의 코드 변경(일정 304 V24, 관리자 신고 쪽·건수, 공지·장소 리뷰 요청 DTO, 메모 항목 응답, 게시글 목록 미리보기, 알림 종류 record, 사진 고지서 초안 record, 배포 Compose 로그 제한)을 [백엔드 구현 문서](../backend/IMPLEMENTATION.md)·[OpenAPI](../backend/openapi.yaml)·[프론트 API](../frontend/API.md)·주제 문서·[변경 기록](../CHANGELOG.md)과 대조했습니다.
+- 빠진 내용: 관리자 신고 목록의 `postId`(게시글 관리에서 펼친 글의 신고 조회)를 OpenAPI·API 문서·[관리자 신고 목록](topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)에 추가했고, 변경 기록의 DB(V24)·프론트 12-13 항목을 넣었습니다.
+- 코드와 다른 설명: 일정 목록이 매번 DB를 읽는다는 문장([조건부 조회](topics/calendar-notifications.md#일정-목록의-조건부-조회)), 목록이 본문 전체를 준다는 문장(게시글 DTO·[앱 구조](topics/application.md#후속-dto-후보)·구현 문서), 신고 최근 500건·한 번의 쿼리 설명(구현 문서·[DB](topics/database.md)·게시글 관리), 페이지 응답이 문서화되지 않았다는 메모를 고쳤습니다. 중복된 미리보기 로그 항목 하나를 지웠습니다.
+- 작업 범위 밖: 저장소 변경이 아닌 Jira 등록 줄을 변경 기록에서 뺐습니다(현황·로그 기록은 유지). `CalendarRepository`에서 `ensureDefaults` 설명 주석이 `listVersion` 위로 밀린 것을 제자리로 옮겼습니다.
+
+## [2026-12-13] record | 장소 리뷰 적용 후 DTO와 조회 개선 후보 확인
+
+- 로컬 `backend`의 `a79aaa4`와 작업 트리에서 [공지 요청](topics/community-operations.md#공지-등록수정-요청-dto)과 [장소 리뷰 요청](topics/map-place-ids.md#장소-리뷰-등록수정-요청-dto)의 분리를 확인했습니다. 일반·관리자 댓글 등록에서만 쓰는 `parentId`와 일반 댓글 등록의 OpenAPI 성공 상태 차이를 [DTO 후보](topics/application.md#후속-dto-후보)에 기록했습니다.
+- [조회 개선 후보](topics/application.md#dto와-별도로-검토할-최적화)의 관리자 신고 목록 선조회, AI 고지서 결정의 답변 재조회, 인기 검색어의 후보별 존재 확인을 대조했습니다. 신고 건수의 이중 집계와 공개 게시글 목록의 DB 본문 읽기도 기록했습니다. 이번에는 코드와 문서만 대조했습니다. [개선 우선순위](topics/project-status.md#개선-우선순위-검토)
+
+## [2026-12-13] record | 게시글 관리 탭의 신고 누락 수정 검증
+
+- 신고 목록을 쪽으로 나눈 뒤 게시글 관리 탭이 신고 탭의 첫 쪽에 있는 신고만 보여 주던 문제를 `postId` 조회로 고쳤습니다. 설명은 [관리자 신고 목록](topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)에 있습니다.
+- 검증: 커뮤니티·모더레이션 백엔드 테스트 58건, 프론트 빌드·린트·Node 테스트 360건, 관리자 e2e 4건.
+- 같은 폴더에서 다른 Gradle 빌드가 돌면 `build/test-results`가 지워져 `EOFException`·`NoSuchFileException`으로 중단됩니다. 그때는 별도 빌드 폴더(`--init-script`)에서 실행합니다.
+- 검증: 별도 빌드 디렉터리에서 관련 H2 테스트 105건(일정 18 · 프로필 9 · 조회 상한 4 · 커뮤니티 43 · 공지 7 · 장소 리뷰 10 · 메모 14)이 통과했습니다. 공유 `backend/build`의 `EOFException`은 HTML 보고서 생성 오류로 확인해 [구현·검증 현황](topics/project-status.md#2026-12-13-jira와-출시-준비-재점검)에 적었습니다.
+
+## [2026-12-13] record | 댓글 등록·수정 요청 DTO 분리
+
+- 로컬 `backend`의 `a79aaa4`와 작업 트리에서 일반·관리자 댓글 등록에 `CommentCreate`, 본문 수정에 `CommentUpdate`를 적용했습니다. 수정에서 이전 호출의 `parentId`를 무시하고 기존 답글 연결을 보존합니다. OpenAPI에 일반 등록의 실제 성공 상태 `201`과 본문 최대 200자를 반영했고, 화면 한도 100자는 프론트 API 문서에 따로 적었습니다. [댓글 요청 계약](topics/community-operations.md#댓글-등록수정-요청-dto)
+- 백엔드 관련 테스트 78건과 프론트 커뮤니티 테스트 31건이 통과했습니다. 일반·운영자 답글 등록, 수정 후 부모 댓글 보존, 프론트의 요청 본문을 확인했습니다. 프론트 타입 검사·린트, OpenAPI 내부 참조 553개, `HEAD`와 로컬 `origin/dev` 기준 댓글 변경 범위의 Second Brain 검사도 통과했습니다. [일반 댓글 통합 테스트](../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [관리자 댓글 통합 테스트](../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [프론트 요청 테스트](../frontend/tests/community-post-responses.test.mjs)
+
+## [2026-12-13] record | 관리자 신고 목록 지연 조회와 건수 집계 통합
+
+- 신고 목록은 신고 탭에서만 요청하고, 배지 건수는 한 번의 그룹화 SQL로 셉니다. [조회 최적화](topics/application.md#dto와-별도로-검토할-최적화) · [관리자 신고 목록](topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
+- 검증: 커뮤니티·모더레이션 백엔드 테스트(H2), 프론트 빌드·린트·Node 테스트 361건, 관리자 e2e 4건. MySQL에서 실행 시간은 측정하지 않았습니다.
+
+## [2026-12-13] record | Git 게시 범위와 현재 작업 트리 재점검
+
+- GitHub 비교에서 원격 `dev`는 `f7918f8`(PR #215), 원격 `backend`는 `f94c61a`이며 파일 내용은 같습니다. 로컬 `backend`에는 보안 의존성 수정 커밋 `a79aaa4` 1개와 DTO·관리자 신고 조회·V24 등의 미커밋 변경이 있습니다. 이번 요청은 게시 가이드이며 실제 staging·커밋·푸시는 사용자가 진행합니다.
+- 현재 작업 트리에서 프론트 Node 361건, 린트·타입 검사·운영 빌드를 다시 확인했습니다. DB 정적 검사에서는 생성된 감사 SQL의 ENUM 작은따옴표 이스케이프 누락 1건을 발견해 기존 생성 도구로 비교 자료를 재생성했고 8건 모두 통과했습니다. 기존 H2·화면 검증은 위 작업별 기록을 참고하며, 이번 점검에서 백엔드·브라우저·실제 MySQL 테스트는 재실행하지 않았습니다.
+- V24는 최초 일정 목록의 SQL 수를 인증·버전·목록의 3회로 바꾸고 조회 상한 테스트도 2회에서 3회로 바꿉니다. 앞서 요청한 최초 조회 2회 기준과 격리 MySQL 이관 검증이 남아 있으므로, 완료된 변경만 게시할 때는 V24 SQL·일정/프로필 쓰기·테스트·스키마 비교 자료와 관련 문서 절을 함께 보류합니다. [일정 조회](topics/calendar-notifications.md#일정-목록의-조건부-조회) · [출시 준비 점검](topics/project-status.md#2026-12-13-jira와-출시-준비-재점검)
+
+## [2026-12-13] record | 댓글 DTO와 관리자 신고 개선 적용 후 남은 작업 확인
+
+- 로컬 `backend`의 `a79aaa4`와 작업 트리에서 [댓글 요청 분리](topics/community-operations.md#댓글-등록수정-요청-dto), [신고 목록의 탭별 조회와 건수 집계](topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)를 확인했습니다. AI 사진 고지서 인식의 쿼리·폼 계약과 초안 `input_json`을 대조해 [후속 타입 후보](topics/application.md#후속-dto-후보)에 기록했습니다.
+- [후속 조회 후보](topics/application.md#dto와-별도로-검토할-최적화)에서 AI 고지서 최초 결정의 답변 재조회, 지도 저장 정보의 중복 요청, 인기 검색어 후보별 조회와 공개 게시글 본문 조회를 대조했습니다. 이번에는 소스와 계약을 확인했으며 조회 비용은 코드 기준입니다. [개선 우선순위](topics/project-status.md#개선-우선순위-검토)
+
+## [2026-12-13] record | 전세 대출 이자 카드의 금액 겹침 수정
+
+- 요약이 좁은 카드에도 가로 세 칸을 유지하고 긴 금액을 칸 안에서 줄바꿈하지 않아 옆 항목과 겹칠 수 있었습니다. 카드 폭에 맞춰 항목을 한 행씩 배치하고 긴 값이 칸 안에서 줄바꿈되도록 했습니다. [전세 대출 카드 배치](topics/fixed-expenses.md#전세-대출-카드-배치)
+- 모의 API 응답으로 실제 가계부 화면을 열어 320px·487px·1280px의 Chromium에서 첨부 예시 금액과 입력 상한 금액이 각 칸에 들어가는지 확인했습니다. 브라우저 회귀 테스트 3건과 대출 계산·기록 테스트 9건 통과. [브라우저 회귀 테스트](../frontend/e2e/loan-interest-layout.spec.ts)
+
+## [2026-12-13] record | AI 고지서 사진 인식 요청 DTO 적용
+
+- 월·시간대·질문·사진을 `BillPhotoRequest`로 묶었습니다. Spring의 쿼리·multipart 바인딩과 질문 기본값을 유지하고 프론트는 타입 있는 요청을 기존 쿼리·파일 조합으로 보냅니다. [구현과 API 계약](topics/service-integrations.md#ai-고지서-사진-인식-요청-dto)
+- H2 71건과 프론트 AI 41건, 타입 검사·린트, OpenAPI 내부 참조 563개가 통과했습니다. `HEAD`와 로컬 `origin/dev`를 기준으로 이 변경의 소스와 작업 트리의 위키를 대조했을 때 Second Brain 누락 후보는 0개였습니다. [검증 범위](topics/project-status.md#검증된-부분)
+
+## [2026-12-13] record | AI 고지서 초안 저장 형식에 타입 적용
+
+- `input_json`을 `BillPhotoDraftInput`으로 읽고 씁니다. API 계약·DB 구조·저장 속성 이름은 그대로입니다. [적용 내용](topics/application.md)
+- 검증: 청구서·문서 백엔드 테스트 74건(H2, 실제 OCR 1건 건너뜀). 이전 형식 초안의 취소·등록·재시도와 저장 실패 롤백 검사를 추가했습니다. 실제 MySQL에서는 확인하지 않았습니다.
+
+## [2026-12-13] record | 지도 저장 정보 일괄 조회와 고지서 답변 재사용
+
+- `GET /api/me/saved-places`를 추가해 지도 화면·저장 창이 한 번에 읽습니다. 고지서 최초 결정은 저장 직후의 답변을 반환하고, 첫 응답과 재시도 응답이 같도록 AI 메시지 시각을 초 단위로 저장합니다. [지도 저장 리스트](topics/map-place-ids.md) · [최적화 후보](topics/application.md#dto와-별도로-검토할-최적화)
+- 검증: 지도·AI·청구서·쿼리 예산 백엔드 테스트 113건(1건 건너뜀, H2), 프론트 빌드·린트. 프론트 Node 테스트는 362건 중 1건이 실패했습니다. `photo-shrink.test.mjs`가 요청 DTO 적용 전 코드의 문자열(`body.append('photo', sending)`)을 찾기 때문입니다.
+
+## [2026-12-13] record | 메모 편집기 안내 줄 여백 수정
+
+- 격리 환경 브라우저 검증에서 가계부 연결 메모의 안내 줄이 편집기 모서리에 붙어 있는 것을 확인하고 [Memo.module.css](../frontend/src/features/memo/components/Memo.module.css)에 여백을 추가했습니다. 동작·API·데이터 변경은 없습니다.
+- 검증: 프론트 lint·빌드 통과, 1280px·좁은 화면에서 가계부 연결 안내 줄 확인. 임시 메모 안내 줄은 같은 규칙이 적용되지만 화면으로 따로 확인하지 않았습니다.
+- 같은 화면의 좁은 폭에서 도구 버튼 2개(고정·체크리스트)가 빈 모양으로 보이는 것을 발견했고 수정하지 않았습니다.
+
+## [2026-12-13] record | 사진 전송 검사를 새 코드 위치에 맞춤
+
+- [photo-shrink.test.mjs](../frontend/tests/photo-shrink.test.mjs)가 FormData를 만드는 곳이 [AI API](../frontend/src/features/ai/api.ts)로 옮겨진 것에 맞춰, 화면이 줄인 사진을 넘기는지와 API가 받은 사진을 전송하는지를 나눠 확인하도록 고쳤습니다. 앞선 기록의 Node 테스트 실패 1건이 해결됐습니다.
+- 검증: 프론트 Node 테스트 362건 통과. 화면 동작 코드는 바꾸지 않았습니다.
+
+## [2026-12-13] record | GCP 스테이징 프로젝트·권한·예산 조회
+
+- 콘솔에서 프로젝트 `ZIP-cloud`, 결제 연결, 월 예산 알림을 확인했습니다. 조회에 사용한 계정은 뷰어라 VM을 만들 수 없고, 무료 체험 만료일과 알림 수신자는 확인하지 못했습니다. 설정은 바꾸지 않았습니다. [GCP 준비 상태](topics/staging-rehearsal.md#1-스테이징과-복원-환경-준비)
+
+## [2026-12-13] query | KAN-508 진행 상태와 저장소 대조
+
+- KAN-508과 하위 26건은 모두 해야 할 일입니다. KAN-531의 로컬 커밋 미푸시와 KAN-532의 기존 화면 표시를 [구현·검증 현황](topics/project-status.md)에 추가했습니다. Jira는 수정하지 않았습니다.
+
+## [2026-12-13] record | KAN-531·532에 확인 내용 댓글
+
+- 사용자 요청으로 [KAN-531](https://teamzip1234.atlassian.net/browse/KAN-531)과 [KAN-532](https://teamzip1234.atlassian.net/browse/KAN-532)에 저장소 확인 내용을 댓글로 남겼습니다. 티켓 상태·담당·기한은 바꾸지 않았습니다. 근거는 [구현·검증 현황](topics/project-status.md)에 있습니다.
+
+## [2026-12-13] record | 샘플 티켓 삭제 예정 표시
+
+- 내용이 없는 샘플 KAN-1·2·3의 제목 앞에 `[삭제 예정]`을 붙였습니다. 사용자 계정에는 삭제 메뉴가 없어 프로젝트 관리자의 삭제 또는 권한 부여가 필요합니다. 상태·담당자는 바꾸지 않았습니다.
+
+## [2026-12-13] query | KAN-403·411 문구 수정 진행 확인
+
+- Jira 상태와 Git 이력을 대조했습니다. 대상 문구가 적혀 있지 않아 완료 여부는 미확인입니다. Jira는 바꾸지 않았습니다. [구현·검증 현황](topics/project-status.md)
+
+## [2026-12-13] record | KAN-403·411에 확인 내용 댓글
+
+- 사용자 승인으로 두 이슈에 저장소 대조 결과와 필요한 정보(대상·수정 전후 문구)를 댓글로 남겼습니다. 상태·담당·기한은 바꾸지 않았습니다. [KAN-403](https://teamzip1234.atlassian.net/browse/KAN-403) · [KAN-411](https://teamzip1234.atlassian.net/browse/KAN-411)
+
+## [2026-12-13] query | Jira 미완료 36건 저장소 대조
+
+- 티켓별 구현 근거를 확인해 [구현·검증 현황](topics/project-status.md)에 요약했습니다. 로컬 DB·배포 환경·GitHub 저장소 설정은 확인하지 않았고 Jira는 바꾸지 않았습니다.
+
+## [2026-12-13] query | 남은 DTO·최적화 후보 재확인
+
+- 현재 작업 트리를 읽어 [남은 후보](topics/application.md#2026-12-13-작업-트리에서-재확인한-후보)를 기록했습니다. 장소 리뷰 신고 목록의 500행 상한이 오래된 미처리 신고를 가릴 수 있는 점이 가장 먼저 볼 항목입니다. 코드는 바꾸지 않았고 실행 시간은 재지 않았습니다.
+
+## [2026-12-13] record | Jira 티켓 9건에 대조 결과 댓글
+
+- 사용자 승인으로 KAN-210·211·501·503·524·525·528·529·531에 확인 내용을 댓글로 남겼습니다. 상태·담당·기한은 바꾸지 않았습니다. [구현·검증 현황](topics/project-status.md)
+
+## [2026-12-13] record | 장소 리뷰 신고 목록의 500건 상한 제거
+
+- 관리자 리뷰 신고 목록을 [리뷰 묶음 페이지와 건수 조회](topics/community-operations.md#장소-리뷰-신고-목록의-묶음-페이지)로 바꿨습니다. OpenAPI·프론트 타입·화면·API 문서를 함께 맞췄습니다.
+- 검증: 지도·모더레이션·쿼리 예산 백엔드 테스트(H2), 프론트 빌드·린트·Node 테스트 362건, [관리자 리뷰 신고 브라우저 테스트](../frontend/e2e/admin-review-reports.spec.ts)(모의 API)와 기존 관리자 4건. 실제 MySQL은 확인하지 않았습니다.
+
+## [2026-12-13] record | 작업 트리의 격리 MySQL 확인
+
+- 일회용 컨테이너(MySQL 8.0.46)에서 [MySQL 통합 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) 46건이 통과했습니다. 장소 리뷰·커뮤니티 신고의 묶음·건수 조회와 저장 장소 일괄 조회를 확인하는 테스트를 추가했습니다.
+- 일정 목록 재검증 테스트 1건은 생일이 아닌 음력 기념일을 새로 만들려다 실패했습니다. 서버 규칙상 기존 행만 보존하므로 테스트가 기존 행을 직접 넣도록 고쳤습니다. 서버 코드는 바꾸지 않았습니다.
+- [별도 MySQL 9.6 스키마 검사](../db/tests/run-isolated-mysql.cjs)와 DB 정적 검사 8건도 통과했습니다. 실제 배포 DB의 마이그레이션, 데이터가 많을 때의 실행 시간은 확인하지 않았습니다.
+- **배포·병합 전 해결 필요:** `git fetch` 뒤 확인한 `origin/dev`에는 `V24__event_category_color.sql`이 있습니다. 작업 트리의 `V24__calendar_list_versions.sql`과 번호가 겹쳐, 이대로 합치면 Flyway가 시작에 실패합니다. 위 통합 테스트는 `dev`를 합치지 않은 작업 트리 기준입니다. 번호 변경은 아직 하지 않았습니다.
+
+## [2026-12-13] record | 캘린더 마이그레이션 번호를 V25로 변경
+
+- `origin/dev`의 [일정 분류 색 마이그레이션](https://github.com/teammzip/project-ZIP/pull/216)이 V24를 쓰고 있어, 작업 트리의 일정 목록 버전 마이그레이션을 [V25](../db/flyway/V25__calendar_list_versions.sql)로 바꾸고 참조를 맞췄습니다. 앞선 기록의 일정 V24는 이 V25를 가리킵니다.
+- 검증: H2 백엔드 562건(2건 건너뜀), MySQL 통합 46건, MySQL 9.6 스키마 검사, DB 정적 8건 통과.
+- `dev` 병합은 아직 하지 않았습니다. 로컬 DB에 이전 번호(V24)를 적용한 적이 있다면 dev를 합치기 전에 그 DB의 Flyway 이력을 확인해야 합니다.
+
+## [2026-12-13] record | 배포 주소 확인: 화면 정상, API 502
+
+- 공개 배포의 화면·헤더·빌드 문구를 저장소와 대조했습니다. 가입·입력은 하지 않았습니다. [구현·검증 현황](topics/project-status.md)
 ## [2026-12-13] record | 모바일 대출 이자 합계 줄 겹침 수정
 
 - 390px 폭에서 브랜드 표면의 24px 숫자가 세 칸에 들어가지 않아 대출 금액이 옆 칸과 겹쳤습니다. 600px 이하에서 줄 3개로 쌓고 구분선 모서리를 0으로 맞췄습니다. [브랜드 표면](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
@@ -2031,6 +2229,12 @@
 
 - `event_categories.color`를 추가하고 카테고리 API가 색을 주고받게 했습니다. 편집 창에서 자동 · 10색을 고르면 바로 저장됩니다. 격리 MySQL 9.6 검사는 실행 파일이 없어 이 PC에서 실행하지 못했습니다. [V24](topics/database.md#일정-카테고리-색-v24) · [화면](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 
+## [2026-12-13] record | 최신 dev와 V24·V25 병합 검증 및 Git 게시 준비
+
+- 사용자 요청에 따라 CHANGELOG의 Codex·Claude 작성자 표기를 과거 항목까지 moon으로 통일했습니다. 다른 팀원의 이름과 작업 내용·날짜를 보존했습니다.
+- dev `c81cd58`의 V24 일정 분류 색상과 로컬 V25 일정 목록 버전을 별도 검증본에서 통합했습니다. CHANGELOG·OpenAPI·위키 로그는 양쪽 내용을 보존하고 감사 SQL은 최종 스키마에서 재생성했습니다. 최신 DTO, 관리자 글·리뷰 신고 페이지, 지도 저장 장소 일괄 조회, AI 답변 재사용, 대출·메모 화면 변경도 검증본에 포함했습니다.
+- H2 561건 통과·실제 Gemini/OCR 2건 건너뜀, 격리 MySQL 통합 46건과 추가 색상 API 1건, 프론트 Node 367건, 합성 API Chromium 22건, 린트·빌드·DB 정적 8건·OpenAPI 참조 567개가 통과했습니다. V23→V24→V25 각 1건 적용, Flyway validate, 재실행 0건, 기존 데이터 보존·회원 삭제 시 버전 정리·쓰는 중 롤백을 확인했습니다. [DB 근거](topics/database.md#일정-목록-버전-v25) · [구현·검증 현황](topics/project-status.md)
+- 사용자가 커밋·푸시를 직접 진행하기로 했습니다. 현재 브랜치의 인덱스·커밋을 유지하고 최신 dev 위에 적용할 검증 패치를 준비했습니다. 실제 배포 DB와 개인정보가 있는 브라우저는 사용하지 않았습니다.
 ## [2026-12-13] record | 프론트 응답 타입 · 업로드 · 커뮤니티 응답 분리 · 가계부 메모 이동 정리
 
 - 공통 `uploadFile`, 커뮤니티 `serverResponses.ts` 분리, 인라인 응답 타입 이름 붙이기, 가계부 메모 주소 함수를 정리했습니다. CHANGELOG의 `Codex —` 항목은 moon 커밋 47개에서 새로 추가된 것이며 기존 이름을 바꾼 이력은 없습니다. [응답 정리](topics/application.md#후속-dto-후보) · [커뮤니티](topics/community-operations.md#게시글-응답-dto) · [가계부 메모](topics/ledger-memos.md)
@@ -2042,3 +2246,9 @@
 ## [2026-12-13] record | 일정 칩 가운데 정렬과 카테고리 색 고정
 
 - 기본 카테고리 색을 순서 대신 이름 기준으로 바꿔 필터와 새 일정 창 색이 어긋나지 않게 했습니다. [색 규칙](topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)
+
+## [2026-12-13] record | PR #217 추가 병합과 최종 게시 패치 검증
+
+- 최종 기준은 dev `35acff1`(PR #217)과 로컬 `a79aaa4`입니다. PR #216의 일정 분류 색 V24, 로컬 일정 목록 버전 V25와 최근 작업을 함께 보존했습니다. PR #217에는 백엔드·DB 변경이 없어 앞서 통과한 H2 561건·외부 2건 건너뜀과 MySQL 통합 46건 결과를 유지하고, V24 색상 API 저장·수정·초기화·계정 분리 추가 1건도 격리 MySQL에서 통과했습니다.
+- 커뮤니티 응답 변환 분리를 유지하면서 목록 `preview`·상세 `body`, 댓글 등록 전용 `parentId`, 관리자 신고 페이지·건수 조회를 최종 서버 계약에 맞췄습니다. 프론트 Node 372건, 린트·타입 검사·운영 빌드와 합성 API Chromium 22건이 통과했습니다. [응답 계약](topics/community-operations.md#게시글-응답-dto) · [조회 기준](topics/calendar-notifications.md#일정-목록의-조건부-조회)
+- 기존 작업을 임시 보관하고 dev를 병합한 상태에 적용하는 패치를 준비했습니다. 실제 브랜치의 커밋·푸시는 사용자가 진행합니다. 별도 인덱스에 패치를 적용한 트리를 검증본과 대조하고, 민감정보·Second Brain 누락 검사로 최종 범위를 확인합니다. 배포 구성은 문법을 확인한 초안이며 실제 GCP·배포 DB 검증은 남아 있습니다.

@@ -1,6 +1,5 @@
 package com.zip.backend.notice;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.zip.backend.common.ApiException;
 import com.zip.backend.notification.NotificationService;
 import java.time.Clock;
@@ -26,9 +25,6 @@ public class NoticeService {
         this.clock = clock;
     }
 
-    /** popup: 앱을 열면 팝업으로, notify: true 면 회원들에게 알림도 보냄 */
-    public record NoticeInput(String title, String body, Boolean pinned, Boolean popup, @JsonProperty("notify") Boolean sendAlert) {}
-
     public List<NoticeResponse> list() {
         return repository.list(LIST_MAX).stream().map(NoticeService::notice).toList();
     }
@@ -43,8 +39,9 @@ public class NoticeService {
     }
 
     @Transactional
-    public NoticeResponse create(long adminId, NoticeInput input) {
-        var valid = valid(input);
+    public NoticeResponse create(long adminId, NoticeRequest.Create input) {
+        if (input == null) throw missingInput();
+        var valid = valid(input.title(), input.body(), input.pinned(), input.popup());
         var now = clock.instant().truncatedTo(ChronoUnit.SECONDS); // MySQL DATETIME 반올림 대비
         long id = repository.insert(adminId, valid.title(), valid.body(), valid.pinned(), valid.popup(), now);
         if (Boolean.TRUE.equals(input.sendAlert())) {
@@ -54,9 +51,10 @@ public class NoticeService {
     }
 
     @Transactional
-    public NoticeResponse update(String id, NoticeInput input) {
+    public NoticeResponse update(String id, NoticeRequest.Update input) {
         long noticeId = id(id);
-        var valid = valid(input);
+        if (input == null) throw missingInput();
+        var valid = valid(input.title(), input.body(), input.pinned(), input.popup());
         if (repository.update(noticeId, valid.title(), valid.body(), valid.pinned(), valid.popup(), clock.instant().truncatedTo(ChronoUnit.SECONDS)) == 0) throw notFound();
         return get(id);
     }
@@ -68,15 +66,14 @@ public class NoticeService {
 
     private record Valid(String title, String body, boolean pinned, boolean popup) {}
 
-    private static Valid valid(NoticeInput input) {
-        if (input == null) throw new ApiException(400, "공지 내용을 보내 주세요.");
-        var title = input.title() == null ? "" : input.title().strip();
-        var body = input.body() == null ? "" : input.body().strip();
+    private static Valid valid(String rawTitle, String rawBody, Boolean pinned, Boolean popup) {
+        var title = rawTitle == null ? "" : rawTitle.strip();
+        var body = rawBody == null ? "" : rawBody.strip();
         if (title.isEmpty()) throw new ApiException(400, "제목을 입력해 주세요.");
         if (title.length() > TITLE_MAX) throw new ApiException(400, "제목은 " + TITLE_MAX + "자까지 쓸 수 있어요.");
         if (body.isEmpty()) throw new ApiException(400, "내용을 입력해 주세요.");
         if (body.length() > BODY_MAX) throw new ApiException(400, "내용은 " + String.format("%,d", BODY_MAX) + "자까지 쓸 수 있어요.");
-        return new Valid(title, body, Boolean.TRUE.equals(input.pinned()), Boolean.TRUE.equals(input.popup()));
+        return new Valid(title, body, Boolean.TRUE.equals(pinned), Boolean.TRUE.equals(popup));
     }
 
     private static NoticeResponse notice(NoticeRepository.NoticeRow n) {
@@ -98,4 +95,6 @@ public class NoticeService {
     }
 
     private static ApiException notFound() { return new ApiException(404, "공지를 찾을 수 없어요."); }
+
+    private static ApiException missingInput() { return new ApiException(400, "공지 내용을 보내 주세요."); }
 }

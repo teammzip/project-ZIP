@@ -5,12 +5,18 @@ import { isMockApi } from '@/lib/apiMode'
 import { RETRY_DELAYS, SAVE_DELAY, startListSync, type SyncId } from '@/lib/listSync'
 import { createSaveRecovery } from '@/lib/saveRecovery'
 import { useMemoStore } from './store'
-import type { Memo, MemoChanges, MemoCreateRequest, MemoItem, MemoUpdateRequest } from './types'
+import type { Memo, MemoChanges, MemoCreateRequest, MemoItemResponse, MemoUpdateRequest } from './types'
 
 /* 서버 모드 메모 동기화 (frontend/API.md 12장). 화면은 지금처럼 useMemoStore 를 쓰고, 메모 목록은 공통 엔진(lib/listSync)이 서버와 맞춰요.
  * 여기서는 메모만의 것: 서버 모양 ↔ 화면 모양, 홈 메모 순서(새 메모가 서버 번호를 받은 뒤 서버 번호로 저장). */
 
-type ServerMemo = Omit<Memo, 'id' | 'createdAt' | 'updatedAt' | 'trashedAt'> & { id: string; items: MemoItem[]; createdAt: string; updatedAt: string; trashedAt?: string }
+type ServerMemo = Omit<Memo, 'id' | 'items' | 'createdAt' | 'updatedAt' | 'trashedAt'> & {
+  id: string
+  items: MemoItemResponse[]
+  createdAt: string
+  updatedAt: string
+  trashedAt?: string
+}
 
 type HomeMemosResponse = { ids: string[] | null }
 type MemoSyncExtra = { home: HomeMemosResponse; homeWriteVersion: number }
@@ -26,7 +32,10 @@ const toMemo = (m: ServerMemo): Memo => ({
   color: m.color,
   pinned: m.pinned,
   checklist: m.checklist,
-  items: m.items,
+  items: m.items.map((item) => ({
+    text: typeof item?.text === 'string' ? item.text : '',
+    done: item?.done === true,
+  })),
   createdAt: Date.parse(m.createdAt),
   updatedAt: Date.parse(m.updatedAt),
 })

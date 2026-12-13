@@ -65,3 +65,18 @@ test('서버 모드는 PATCH /me/place-lists/{id} 로 이름과 색을 보낸다
   assert.equal(calls[0][0], '/me/place-lists/12')
   assert.equal(JSON.stringify(calls[0][1]), JSON.stringify({ name: '단골집', color: '#2f80ed' }))
 })
+
+test('서버 모드는 저장 정보를 한 번에 받아 화면 모양으로 바꾼다', async () => {
+  const calls = []
+  const lists = [{ id: '1', name: '내 장소', color: '#03c75a', placeIds: ['10', 'kakao:5'] }]
+  const data = { favorites: ['10', 'kakao:5'], kakaoFavorites: [{ id: 'kakao:5', name: '가게', category: '기타' }], lists }
+  const exports = {}
+  const modules = {
+    zustand: require('zustand'),
+    '@/lib/apiClient': { apiClient: { get: async (path) => { calls.push(path); return { data } } } },
+  }
+  vm.runInNewContext(transpile('../src/features/map/api.ts'), { exports, require: (name) => modules[name] ?? {} })
+  const saved = await exports.mapApi.savedPlaces()
+  assert.deepEqual(calls, ['/me/saved-places'])
+  assert.equal(JSON.stringify(saved), JSON.stringify({ favs: data.favorites, favNames: { 'kakao:5': { n: '가게', cat: '기타' } }, lists }))
+})

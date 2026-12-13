@@ -256,6 +256,18 @@ class CommunityIntegrationTests {
         call(mapo, get("/api/posts/{id}", "1"), null).andExpect(jsonPath("$.body").value(org.hamcrest.Matchers.startsWith("[사진 1]\n")));
     }
 
+    @Test void listShowsPreviewWithoutDisplayLinesAndDetailKeepsFullBody() throws Exception {
+        String mapo = login("mapo01");
+        String long200 = "가".repeat(200);
+        jdbc.update("INSERT INTO posts (id,user_id,region_id,category,title,body) VALUES (4,1,2,'TIP','긴 글',?)",
+            "[사진 1]\n[가운데]\n" + long200 + "\n[/가운데]");
+        call(mapo, get("/api/posts").param("scope", "all"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[?(@.id == '4')].preview").value(org.hamcrest.Matchers.hasItem("가".repeat(120))))
+            .andExpect(jsonPath("$.items[?(@.id == '4')].body").doesNotHaveJsonPath());
+        call(mapo, get("/api/posts/{id}", "4"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.body").value(org.hamcrest.Matchers.startsWith("[사진 1]\n[가운데]\n")));
+    }
+
     @Test void invalidInputIsRejected() throws Exception {
         String mapo = login("mapo01");
         for (String body : new String[] {"{}", "{\"category\":\"NEWS\",\"title\":\"t\",\"body\":\"b\"}",
@@ -375,6 +387,9 @@ class CommunityIntegrationTests {
         Map<String, Object> expectedSummary = new LinkedHashMap<>(JsonPath.<Map<String, Object>>read(detail, "$"));
         expectedSummary.remove("attachments");
         expectedSummary.remove("comments");
+        // 목록은 사진 줄만 있는 본문의 미리보기(빈 문자열)를 보내고 전체 body 는 빼요
+        expectedSummary.remove("body");
+        expectedSummary.put("preview", "");
         for (String path : new String[] {"/api/posts", "/api/posts/mine", "/api/posts/popular", "/api/posts/trending"}) {
             String response = call(mapo, get(path), null).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             List<Map<String, Object>> rows = JsonPath.read(response, path.equals("/api/posts") || path.equals("/api/posts/mine") ? "$.items" : "$");
@@ -423,6 +438,14 @@ class CommunityIntegrationTests {
             .andReturn().getResponse().getContentAsString(), "$.id");
         String reply = JsonPath.read(call(mapo, post("/api/posts/{id}/comments", id), "{\"body\":\"감사해요!\",\"parentId\":\"" + top + "\"}")
             .andExpect(status().isCreated()).andExpect(jsonPath("$.parentId").value(top)).andReturn().getResponse().getContentAsString(), "$.id");
+        call(mapo, patch("/api/comments/{id}", reply), "{\"body\":\" 수정한 답글 \"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.body").value("수정한 답글"))
+            .andExpect(jsonPath("$.parentId").value(top));
+        call(mapo, patch("/api/comments/{id}", reply), "{\"body\":\"기존 요청으로 수정\",\"parentId\":\"99999\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.body").value("기존 요청으로 수정"))
+            .andExpect(jsonPath("$.parentId").value(top));
+        call(mapo, patch("/api/comments/{id}", reply), "{\"body\":\"" + "가".repeat(201) + "\"}")
+            .andExpect(status().isBadRequest());
         // 답글에 단 답글은 같은 묶음(맨 위 댓글)으로
         call(yongsan, post("/api/posts/{id}/comments", id), "{\"body\":\"천만에요\",\"parentId\":\"" + reply + "\"}")
             .andExpect(status().isCreated()).andExpect(jsonPath("$.parentId").value(top));

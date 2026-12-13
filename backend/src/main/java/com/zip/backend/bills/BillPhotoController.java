@@ -7,21 +7,23 @@ import com.zip.backend.auth.AuthRepository;
 import com.zip.backend.common.ApiException;
 import com.zip.backend.documents.DocumentPhoto;
 import java.io.IOException;
-import java.time.*;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.zip.backend.common.Jwts;
 
 @RestController
 @RequestMapping("/api/ai/conversations/{conversationId}/bill-photo")
 public class BillPhotoController {
-    /** 잠근 초안 한 줄: 칸들(Map)과 만료 시각(Timestamp) */
-    private record LockedDraft(java.util.Map<String, Object> columns, java.sql.Timestamp expiresAt) {}
+    /** 잠근 초안 한 줄에서 결정에 쓰는 칸들 */
+    private record LockedDraft(String state, String periodYm, String timeZone, String photoHash, String documentHash,
+        String inputJson, java.sql.Timestamp expiresAt) {}
 
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.zip.backend.ai.AiRepository conversations;
@@ -39,18 +41,18 @@ public class BillPhotoController {
     }
 
     @PostMapping(consumes="multipart/form-data")
-    public BillPhotoResponse register(@AuthenticationPrincipal Jwt jwt, @PathVariable long conversationId, @RequestParam String month,
-        @RequestParam String timeZone, @RequestParam(defaultValue="고지서의 금액과 납부 기한을 읽어 주세요.") String question, @RequestParam MultipartFile photo) throws IOException {
+    public BillPhotoResponse register(@AuthenticationPrincipal Jwt jwt, @PathVariable long conversationId,
+        @RequestParam("month") String month, @RequestParam("timeZone") String timeZone,
+        @RequestParam(name="question", defaultValue=BillPhotoRequest.DEFAULT_QUESTION) String question,
+        @RequestParam("photo") MultipartFile photo) throws IOException {
+        // RequestParam keeps accepting text fields from both the query and the multipart form.
+        var request = new BillPhotoRequest(month, timeZone, question, photo);
         long user=Jwts.userId(jwt), session=Jwts.sessionId(jwt);
         if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");
         requireBillConversation(user,conversationId);
         ai.requireConversation(user,conversationId);
-        if (question.isBlank() || question.length()>2000) throw BillInput.bad("질문은 1~2000자로 입력해 주세요.");
-        var ym=BillInput.month(month);
-        ZoneId zone;
-        try { zone=ZoneId.of(timeZone); } catch (RuntimeException error) { throw BillInput.bad("올바른 지역 시간대를 보내 주세요."); }
-        if (ym.isAfter(YearMonth.from(clock.instant().atZone(zone)))) throw BillInput.bad("미래 월에는 등록할 수 없어요.");
-        var image=DocumentPhoto.read(photo);
+        request.validate(clock);
+        var image=DocumentPhoto.read(request.photo());
         byte[] bytes=image.bytes();
         String mime=image.mime();
         String hash=image.sha256();
@@ -64,7 +66,9 @@ public class BillPhotoController {
             String documentHash;
             try {
                 var qr=BillQrReader.read(bytes);
-                var root=json.readTree(qr.isBlank()?gemini.billImage(bytes,mime,month,timeZone):gemini.billImage(bytes,mime,month,timeZone,qr));
+                var root=json.readTree(qr.isBlank()
+                    ? gemini.billImage(bytes,mime,request.month(),request.timeZone())
+                    : gemini.billImage(bytes,mime,request.month(),request.timeZone(),qr));
                 documentHash=BillDocumentIdentity.from(root);
                 if (!root.path("readable").asBoolean(false)) throw new ApiException(422,"금액·납부 기한을 명확히 읽지 못했어요. 선명한 고지서를 올리거나 직접 등록해 주세요.");
                 var amount=root.path("amount");
@@ -81,10 +85,10 @@ public class BillPhotoController {
                 requireBillConversation(user,conversationId);
                 String draftId=UUID.randomUUID().toString();
                 jdbc.update("INSERT INTO bill_photo_drafts(id,user_id,conversation_id,period_ym,time_zone,photo_hash,document_hash,input_json,expires_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                    draftId,user,conversationId,month,timeZone,hash,documentHash,json.writeValueAsString(input),java.sql.Timestamp.from(clock.instant().plusSeconds(1800)));
-                String answer="고지서에서 읽은 "+preview.name()+" "+preview.amount()+"원, 납부 기한 "+preview.dueDate()+"을 "+month+" 가계부에 등록할까요? 아직 등록하지 않았어요.";
+                    draftId,user,conversationId,request.month(),request.timeZone(),hash,documentHash,json.writeValueAsString(BillPhotoDraftInput.pending(preview.name(),preview.tag(),preview.amount(),preview.dueDate())),java.sql.Timestamp.from(clock.instant().plusSeconds(1800)));
+                String answer="고지서에서 읽은 "+preview.name()+" "+preview.amount()+"원, 납부 기한 "+preview.dueDate()+"을 "+request.month()+" 가계부에 등록할까요? 아직 등록하지 않았어요.";
                 if (documentHash==null) answer+=" 고지서 식별 정보가 불명확해 다른 사진과의 중복 여부는 확인하지 못했어요.";
-                var exchange=ai.record(user,conversationId,question,answer,null);
+                var exchange=ai.record(user,conversationId,request.question(),answer,null);
                 return new BillPhotoResponse(draftId,preview,exchange.reply());
             });
         } catch (RuntimeException error) { ai.giveBack(user,date); throw error; }
@@ -104,36 +108,33 @@ public class BillPhotoController {
             auth.lockUser(user);
             if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"로그인이 만료됐어요.");
             requireBillConversation(user,conversationId);
-            // 한 번의 잠금 조회로 모든 칸과 만료 시각(Timestamp)을 함께 읽음. 만료 시각은 getTimestamp 로 읽어야 MySQL DATETIME 에서도 맞음
-            var drafts=jdbc.query("SELECT * FROM bill_photo_drafts WHERE id=? AND user_id=? AND conversation_id=? FOR UPDATE",
-                (rs,row)->new LockedDraft(new org.springframework.jdbc.core.ColumnMapRowMapper().mapRow(rs,row), rs.getTimestamp("expires_at")),
+            // 한 번의 잠금 조회로 칸과 만료 시각을 함께 읽음. 만료 시각은 getTimestamp 로 읽어야 MySQL DATETIME 에서도 맞음
+            var drafts=jdbc.query("SELECT state,period_ym,time_zone,photo_hash,document_hash,input_json,expires_at FROM bill_photo_drafts WHERE id=? AND user_id=? AND conversation_id=? FOR UPDATE",
+                (rs,row)->new LockedDraft(rs.getString("state"), rs.getString("period_ym"), rs.getString("time_zone"),
+                    rs.getString("photo_hash"), rs.getString("document_hash"), rs.getString("input_json"), rs.getTimestamp("expires_at")),
                 draftId,user,conversationId);
             if(drafts.isEmpty()) throw new ApiException(404,"인식 결과를 찾을 수 없어요.");
-            var draft=drafts.get(0).columns();
-            var expiresAt=drafts.get(0).expiresAt();
+            var draft=drafts.get(0);
             String decidedState = register ? "REGISTERED" : "CANCELLED";
-            var inputJson = (ObjectNode) json.readTree((String) draft.get("input_json"));
-            if (!"PENDING".equals(draft.get("state"))) {
-                long replyId = inputJson.path("decisionReplyId").asLong(0);
-                if (decidedState.equals(draft.get("state")) && replyId > 0) {
+            var stored = json.readValue(draft.inputJson(), BillPhotoDraftInput.class);
+            if (!"PENDING".equals(draft.state())) {
+                long replyId = stored.decisionReplyId() == null ? 0 : stored.decisionReplyId();
+                if (decidedState.equals(draft.state()) && replyId > 0) {
                     return new BillPhotoResponse.Decision(register, ai.reply(user, conversationId, replyId));
                 }
                 throw new ApiException(409, "이미 처리한 인식 결과예요.");
             }
-            if(expiresAt==null || !expiresAt.toInstant().isAfter(clock.instant())) throw new ApiException(410,"인식 결과가 만료됐어요. 사진을 다시 올려 주세요.");
+            if(draft.expiresAt()==null || !draft.expiresAt().toInstant().isAfter(clock.instant())) throw new ApiException(410,"인식 결과가 만료됐어요. 사진을 다시 올려 주세요.");
             BillResponse bill = null;
             if(register) {
-                var input = new BillInput.PhotoRegistration(inputJson.path("name").asString(),
-                    inputJson.path("tag").asString(), inputJson.path("amount").longValue(), inputJson.path("dueDate").asString());
-                bill=bills.registerPhoto(user,session,(String)draft.get("period_ym"),(String)draft.get("time_zone"),(String)draft.get("photo_hash"),(String)draft.get("document_hash"),input);
+                bill=bills.registerPhoto(user,session,draft.periodYm(),draft.timeZone(),draft.photoHash(),draft.documentHash(),stored.registration());
             }
             String answer=bill!=null?bill.month()+" 고지서를 가계부에 등록했어요.":"가계부에 등록하지 않았어요.";
             var exchange=ai.record(user,conversationId,register?"가계부에 등록해 주세요.":"등록하지 않을게요.",answer,
                 bill==null?null:new AiCardData.RegisteredBillLink(bill));
             long replyId = Long.parseLong(exchange.reply().id());
-            inputJson.put("decisionReplyId", replyId);
-            jdbc.update("UPDATE bill_photo_drafts SET state=?, input_json=? WHERE id=?", decidedState, json.writeValueAsString(inputJson), draftId);
-            return new BillPhotoResponse.Decision(register, ai.reply(user, conversationId, replyId));
+            jdbc.update("UPDATE bill_photo_drafts SET state=?, input_json=? WHERE id=?", decidedState, json.writeValueAsString(stored.decided(replyId)), draftId);
+            return new BillPhotoResponse.Decision(register, exchange.reply());
         });
     }
 

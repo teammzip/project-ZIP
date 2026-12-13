@@ -32,7 +32,7 @@ public class SettingsService {
         return new NotificationPreference(repository.read(userId).on(), repository.notificationTypes(userId));
     }
 
-    public record NotificationPreference(boolean notiOn, Map<String, Boolean> notiTypes) {}
+    public record NotificationPreference(boolean notiOn, NotificationTypes notiTypes) {}
 
     @Transactional
     public SettingsResponse put(long userId, long sessionId, SettingsInput input) {

@@ -3,8 +3,14 @@
 # 순서와 절차는 deploy/README.md 를 따라요.
 name: zip
 
+# 컨테이너 로그가 디스크를 채우지 않게 서비스마다 크기를 제한해요.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   db:
+    logging: *logging
     image: mysql:8.0
     restart: unless-stopped
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
@@ -24,6 +30,7 @@ services:
 
   # 릴리스마다 앱을 켜기 전에 한 번: docker compose ... --profile migrate run --rm migrate
   migrate:
+    logging: *logging
     profiles: ["migrate"]
     build:
       context: ..
@@ -39,6 +46,7 @@ services:
     command: ["info"]
 
   backend:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/backend.Dockerfile
@@ -72,6 +80,7 @@ services:
     expose: ["8080"]
 
   web:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile

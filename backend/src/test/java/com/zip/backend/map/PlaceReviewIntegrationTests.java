@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -190,12 +191,33 @@ class PlaceReviewIntegrationTests {
 
     @Test void editAndDeleteKakaoReview() throws Exception {
         String one = login("tester01");
+        call(post("/api/places/{id}/reviews", "kakao:777"), one, "{\"rating\":5}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("장소 이름(name)을 확인해 주세요."));
         call(post("/api/places/{id}/reviews", "kakao:777"), one, "{\"rating\":5,\"body\":\"존맛\",\"name\":\"동네 국밥\"}").andExpect(status().isNoContent());
-        call(put("/api/places/{id}/reviews/mine", "kakao:777"), one, "{\"rating\":4,\"body\":\"맛있어요\"}").andExpect(status().isNoContent());
+        call(put("/api/places/{id}/reviews/mine", "kakao:777"), one, "{\"rating\":4,\"body\":\"맛있어요\",\"name\":\"다른 이름\"}")
+            .andExpect(status().isNoContent());
+        assertEquals("동네 국밥", jdbc.queryForObject("SELECT name FROM kakao_place_reviews", String.class));
         call(get("/api/places/{id}/reviews", "kakao:777"), one, null).andExpect(jsonPath("$[0].rating").value(4)).andExpect(jsonPath("$[0].body").value("맛있어요"));
         call(put("/api/places/{id}/reviews/mine", "kakao:777"), one, "{\"rating\":0}").andExpect(status().isBadRequest());
         call(delete("/api/places/{id}/reviews/mine", "kakao:777"), one, null).andExpect(status().isNoContent());
         assertEquals(0, count("SELECT COUNT(*) FROM kakao_place_reviews"));
+    }
+
+    @Test void updateWithNoPhotoIdsClearsExistingAttachments() throws Exception {
+        String one = login("tester01");
+        String review = "/api/places/10/reviews";
+        call(post(review), one, "{\"rating\":5}").andExpect(status().isNoContent());
+
+        var emptyPhotoUpdates = List.of("{\"rating\":4}", "{\"rating\":4,\"photoIds\":null}", "{\"rating\":4,\"photoIds\":[]}");
+        for (int index = 0; index < emptyPhotoUpdates.size(); index++) {
+            long id = file(1, "aaaaaaaa-0000-0000-0000-00000000000" + index);
+            call(put(review + "/mine"), one, "{\"rating\":5,\"body\":\"기존 본문\",\"photoIds\":[\"" + id + "\"]}")
+                .andExpect(status().isNoContent());
+            call(put(review + "/mine"), one, emptyPhotoUpdates.get(index)).andExpect(status().isNoContent());
+            call(get(review + "/mine"), one, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos.length()").value(0)).andExpect(jsonPath("$.body").value(""));
+            assertEquals(1, count("SELECT COUNT(*) FROM uploaded_files WHERE id = " + id + " AND deleted_at IS NOT NULL"));
+        }
     }
 
     @Test void summaryOfDbAndKakaoPlaces() throws Exception {
@@ -227,21 +249,48 @@ class PlaceReviewIntegrationTests {
         // 일반 회원은 관리자 신고 목록을 못 봄
         call(get("/api/admin/place-review-reports"), two, null).andExpect(status().isForbidden());
         String list = call(get("/api/admin/place-review-reports").param("status", "RECEIVED"), admin, null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].placeName").value("동네 국밥"))
-            .andExpect(jsonPath("$[0].review.text").value("나쁜 말"))
-            .andExpect(jsonPath("$[0].review.author").value("회원하나"))
-            .andExpect(jsonPath("$[0].review.deleted").value(false))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].placeName").value("동네 국밥"))
+            .andExpect(jsonPath("$.items[0].review.text").value("나쁜 말"))
+            .andExpect(jsonPath("$.items[0].review.author").value("회원하나"))
+            .andExpect(jsonPath("$.items[0].review.deleted").value(false))
+            .andExpect(jsonPath("$.hasNext").value(false))
             .andReturn().getResponse().getContentAsString();
-        String reportId = com.jayway.jsonpath.JsonPath.read(list, "$[0].id");
+        String reportId = com.jayway.jsonpath.JsonPath.read(list, "$.items[0].id");
         call(patch("/api/admin/place-review-reports/{id}", reportId), admin, "{\"status\":\"WRONG\"}").andExpect(status().isBadRequest());
         call(patch("/api/admin/place-review-reports/{id}", reportId), admin, "{\"status\":\"HIDDEN\"}").andExpect(status().isNoContent());
         assertEquals(0, count("SELECT COUNT(*) FROM kakao_place_reviews"));
         assertEquals(1, count("SELECT COUNT(*) FROM notifications WHERE user_id = 1 AND noti_type = 'SYSTEM'"));
         // 리뷰가 없어졌으니 누르면 받은 경고 · 정지 내역 창으로
         assertEquals(1, count("SELECT COUNT(*) FROM notifications WHERE user_id = 1 AND link_view = 'sanctions' AND ref_id IS NULL"));
-        call(get("/api/admin/place-review-reports"), admin, null).andExpect(jsonPath("$[0].status").value("HIDDEN"))
-            .andExpect(jsonPath("$[0].review.deleted").value(true)).andExpect(jsonPath("$[0].review.text").value("나쁜 말"));
+        call(get("/api/admin/place-review-reports"), admin, null).andExpect(jsonPath("$.items[0].status").value("HIDDEN"))
+            .andExpect(jsonPath("$.items[0].review.deleted").value(true)).andExpect(jsonPath("$.items[0].review.text").value("나쁜 말"));
+    }
+
+    @Test void adminReportsKeepOldPendingReportsReachableByPage() throws Exception {
+        String member = login("tester01"), admin = login("admin001");
+        // 처리 완료 리뷰 520개가 최근에, 처리 대기 리뷰 2개가 오래전에 신고됨 (예전 500건 상한이면 대기가 빠짐)
+        for (int i = 1; i <= 522; i++) {
+            boolean pending = i > 520;
+            jdbc.update("INSERT INTO place_review_reports (reporter_id, review_kind, review_id, target_user_id, place_key, place_name_snapshot, reason, status, created_at)"
+                + " VALUES (2, 'KAKAO', ?, 1, 'kakao:777', '동네 국밥', 'ABUSE', ?, ?)", i, pending ? "RECEIVED" : "DISMISSED",
+                java.sql.Timestamp.from(java.time.Instant.parse(pending ? "2025-01-01T00:00:00Z" : "2026-01-01T00:00:00Z").plusSeconds(i)));
+        }
+        call(get("/api/admin/place-review-reports/counts"), member, null).andExpect(status().isForbidden());
+        call(get("/api/admin/place-review-reports/counts"), admin, null)
+            .andExpect(jsonPath("$.pending").value(2)).andExpect(jsonPath("$.done").value(520));
+        call(get("/api/admin/place-review-reports").param("status", "RECEIVED").param("size", "1"), admin, null)
+            .andExpect(jsonPath("$.items[0].reviewId").value("522")).andExpect(jsonPath("$.hasNext").value(true));
+        call(get("/api/admin/place-review-reports").param("status", "RECEIVED").param("size", "1").param("page", "1"), admin, null)
+            .andExpect(jsonPath("$.items[0].reviewId").value("521")).andExpect(jsonPath("$.hasNext").value(false));
+        // 전체 보기에서도 대기가 먼저
+        call(get("/api/admin/place-review-reports"), admin, null)
+            .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.items[0].status").value("RECEIVED"))
+            .andExpect(jsonPath("$.items[2].status").value("DISMISSED")).andExpect(jsonPath("$.hasNext").value(true));
+        call(get("/api/admin/place-review-reports").param("status", "DONE").param("size", "50").param("page", "10"), admin, null)
+            .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.hasNext").value(false));
+        call(get("/api/admin/place-review-reports").param("size", "51"), admin, null).andExpect(status().isBadRequest());
+        call(get("/api/admin/place-review-reports").param("page", "-1"), admin, null).andExpect(status().isBadRequest());
     }
 
     @Test void adminDismissKeepsReviewAndRecountsDbPlace() throws Exception {

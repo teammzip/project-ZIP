@@ -134,7 +134,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 2026-12-09 마이페이지 메모 목록 제목 옆의 세 줄 버튼으로 왼쪽 메뉴를 엽니다. 메뉴에는 새 메모·새 폴더, 전체·고정·임시 메모·미분류·휴지통, 폴더 목록과 관리, 여러 메모 선택 삭제를 표시합니다. 임시 메모는 현재 작성 중인 가계부 초안을 보여 줍니다. [메모 화면](../../frontend/src/features/memo/components/MemoBoard.tsx) · [메뉴 배치](../../frontend/src/features/memo/components/Memo.module.css) · [AI 사용 방법](../../frontend/src/features/ai/usageGuide.ts)
 
-메모 페이지에서 삭제를 확인하면 서버에 휴지통으로 이동한 시각을 저장합니다. 휴지통의 메모는 일반 목록·홈 메모·가계부의 메모 링크에서 빠지며, 휴지통에서 복원하거나 영구 삭제할 수 있습니다. 보관 기간은 이동 시각부터 30일입니다. 기간이 끝나면 서버의 목록과 복원 대상에서 제외되고, 기존 데이터 정리 작업(서버 시작 2분 뒤부터 6시간마다)이 행을 삭제합니다. 일반 메모와 휴지통을 합해 회원당 최대 1,000개를 보관합니다. [API](../../frontend/API.md#12-메모) · [이동과 복원](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [예약 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java) · [V17](database.md#메모-휴지통-v17)
+메모 페이지에서 삭제를 확인하면 서버에 휴지통으로 이동한 시각을 저장합니다. 휴지통의 메모는 일반 목록·홈 메모·가계부의 메모 링크에서 빠지며, 휴지통에서 복원하거나 영구 삭제할 수 있습니다. 보관 기간은 이동 시각부터 30일입니다. 기간이 끝나면 서버의 목록과 복원 대상에서 제외되고, 기존 데이터 정리 작업(서버 시작 2분 뒤부터 6시간마다)이 행을 삭제합니다. 일반 메모와 휴지통을 합해 회원당 최대 1,000개를 보관합니다. [API](../../frontend/API.md#12-메모-) · [이동과 복원](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [예약 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java) · [V17](database.md#메모-휴지통-v17)
 
 같은 가계부 거래에 새 메모를 연결하면 기존 휴지통 메모의 본문을 보존하고 거래 연결을 해제합니다. 이 경우 복원한 메모는 일반 메모가 됩니다. 가계부 화면에서 아직 유효한 같은 키의 초안을 직접 다시 열면 해당 초안을 복원합니다. 거래에서 연결 메모를 함께 정리하거나 작성 중인 가계부 기록 전체를 폐기하는 경로는 기존 계약을 따릅니다. [가계부 메모 저장](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [가계부 초안 열기](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java)
 
@@ -185,15 +185,17 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 ### 메모 응답 DTO
 
-2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`의 `200`은 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 본문은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2234) · [프론트 메모 API](../../frontend/API.md#12-메모-)
+2026-11-28에 `656c0b4`를 기준으로 메모 목록·등록·수정에 공통 `MemoResponse`를 적용했습니다. `GET /api/memos`의 `200`은 메모 배열, `POST /api/memos`는 `201`과 등록한 메모, `PATCH /api/memos/{id}`는 `200`과 수정한 메모를 반환합니다. 세 본문은 OpenAPI의 `Memo` 스키마를 공유합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [OpenAPI 메모 조회·등록](../../backend/openapi.yaml#L2250) · [프론트 메모 API](../../frontend/API.md#12-메모-)
 
 `id`와 값이 있는 `folderId`는 문자열입니다. `folderId`와 `ledgerContext`는 각각 값이 없으면 `null`을 보냅니다. `createdAt`과 `updatedAt`은 ISO 8601 문자열이고, `draft`는 가계부 초안 확정 후 `false`가 됩니다. `items`는 저장된 체크리스트 JSON을 읽어 돌려주므로 항목 순서와 기존 객체의 속성을 보존합니다. [프론트 메모 동기화](../../frontend/src/features/memo/sync.ts) · [메모 통합 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java)
+
+2026-12-13 목록·등록·수정 응답의 `items`에 항목 DTO를 적용했습니다. 표준 항목은 `MemoResponse.ChecklistItem`의 `text` 문자열과 `done` 불리언을 반환하고, 기존에 저장한 추가 속성, 생략된 필드와 `null`은 해당 항목의 JSON 그대로 보존합니다. OpenAPI의 `MemoItem`과 프론트의 `MemoItemResponse`가 두 형태를 표현합니다. 화면에서만 유효한 문자열이 없으면 빈 칸을 사용하고 `done: true`만 완료로 표시합니다. 체크리스트를 실제로 수정하면 기존 등록·수정 규칙에 따라 전체 배열을 교체합니다. [서버 응답](../../backend/src/main/java/com/zip/backend/memo/MemoResponse.java) · [응답 스키마](../../backend/openapi.yaml#L3824) · [프론트 타입](../../frontend/src/features/memo/types.ts)
 
 ### 메모 등록·수정 요청 DTO
 
 2026-12-12 적용. `POST /api/memos`는 `MemoRequest.Create`와 OpenAPI `MemoInput`을 사용합니다. `{ body }`만 보낼 수 있고 본문을 생략하거나 `null`로 보내면 빈 메모에 기본값을 채워 `201`을 반환합니다. 이전 요청에 포함된 `complete`와 `trashed`는 등록에서 무시합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/memo/MemoRequest.java) · [등록·수정 API](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L46)
 
-`PATCH /api/memos/{id}`는 `MemoRequest.Update`와 OpenAPI `MemoUpdateInput`을 사용합니다. 생략·`null` 필드는 기존 값을 유지합니다. 빈 본문·빈 항목·고정 해제와 빈 문자열을 사용한 미분류 이동은 저장합니다. `complete: true`는 가계부 초안을 확정하고 `trashed`는 이동 또는 복원을 처리합니다. 본문이 없거나 JSON `null`이면 본인 메모 수정은 `400`입니다. 기존 서비스가 입력 검증과 저장을 처리합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java#L124) · [프론트 요청 타입](../../frontend/src/features/memo/types.ts) · [프론트 동기화](../../frontend/src/features/memo/sync.ts) · [API 문서](../../frontend/API.md#12-메모)
+`PATCH /api/memos/{id}`는 `MemoRequest.Update`와 OpenAPI `MemoUpdateInput`을 사용합니다. 생략·`null` 필드는 기존 값을 유지합니다. 빈 본문·빈 항목·고정 해제와 빈 문자열을 사용한 미분류 이동은 저장합니다. `complete: true`는 가계부 초안을 확정하고 `trashed`는 이동 또는 복원을 처리합니다. 본문이 없거나 JSON `null`이면 본인 메모 수정은 `400`입니다. 기존 서비스가 입력 검증과 저장을 처리합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/memo/MemoService.java#L124) · [프론트 요청 타입](../../frontend/src/features/memo/types.ts) · [프론트 동기화](../../frontend/src/features/memo/sync.ts) · [API 문서](../../frontend/API.md#12-메모-)
 
 ### 메모 목록의 조건부 조회
 

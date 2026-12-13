@@ -10,7 +10,7 @@ import { shrinkPhoto } from '@/lib/shrinkPhoto'
 import { selectedMonth } from '@/features/life/monthlyPeriod'
 import { useBillingTimeZone } from '@/features/life/useBillingTimeZone'
 import { useLocalMonth } from '@/features/life/useLocalMonth'
-import { AI_REPLY_TIMEOUT, createConversation, type BillPhotoDecisionRequest, type BillPhotoDecisionResponse, type BillPhotoResponse, type EntryPoint } from '../api'
+import { createConversation, readBillPhoto, type BillPhotoDecisionRequest, type BillPhotoDecisionResponse, type EntryPoint } from '../api'
 import common from '@/styles/common.module.css'
 import styles from './AiChat.module.css'
 
@@ -59,10 +59,7 @@ export function BillPhotoQuestion({ entryPoint, getConversationId, onExchange }:
       const id = getConversationId?.() ?? await createConversation(entryPoint, 'bill')
       if (!current()) return
       if (!id) throw new Error('로그인과 서버 연결을 확인해 주세요. 대화방을 만들지 못했어요.')
-      const body = new FormData()
-      body.append('photo', sending)
-      body.append('question', text)
-      const { data } = await apiClient.post<BillPhotoResponse>(`/ai/conversations/${id}/bill-photo`, body, { params: { month, timeZone }, timeout: AI_REPLY_TIMEOUT })
+      const data = await readBillPhoto(id, { month, timeZone, question: text, photo: sending })
       if (!current()) return
       onExchange(text, data.reply.text, { conversationId: id, registered: false })
       setDraft({ id: data.draftId, conversation: id, answer: data.reply.text, month })

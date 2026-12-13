@@ -66,7 +66,7 @@ $testPassword = Read-Host "Test password" -AsSecureString
 
 가계부와 AI 대화에서 사진 고지서를 확정할 때는 공통 저장 입력을 사용합니다. [사진 고지서의 공통 저장 입력](../wiki/topics/fixed-expenses.md#사진-고지서의-공통-저장-입력)
 
-AI 대화에서 등록·취소를 결정하는 요청은 `BillPhotoDecisionRequest`에서 JSON 불리언을 확인합니다. [등록·취소 요청 DTO](../wiki/topics/service-integrations.md#ai-고지서-등록취소-요청-dto)
+AI 대화에서 고지서 사진을 인식할 때는 쿼리·multipart 입력을 `BillPhotoRequest`로 묶어 월·시간대·질문을 검증합니다. 사진 파일 검사에는 공통 `DocumentPhoto`를 사용합니다. 등록·취소 요청은 `BillPhotoDecisionRequest`에서 JSON 불리언을 확인합니다. [사진 인식 요청 DTO](../wiki/topics/service-integrations.md#ai-고지서-사진-인식-요청-dto) · [등록·취소 요청 DTO](../wiki/topics/service-integrations.md#ai-고지서-등록취소-요청-dto)
 
 ## 고정 수입과 수입 문서
 
@@ -165,7 +165,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 ## 커뮤니티
 
-일반 목록·내 글·인기 글·월간 순위에는 `PostSummaryResponse`, 상세·등록·수정에는 `PostResponse`를 반환합니다. 본문 전체와 썸네일을 보존하고 상세의 댓글·첨부를 필수 배열로 정의합니다. OpenAPI와 프론트도 이 구분을 사용합니다. [응답 계약](../wiki/topics/community-operations.md#게시글-응답-dto)
+일반 목록·내 글·인기 글·월간 순위에는 `PostSummaryResponse`, 상세·등록·수정에는 `PostResponse`를 반환합니다. 목록 요약은 전체 본문 대신 사진·서식 줄을 뺀 앞 120자 `preview`와 썸네일을 보내고, 전체 `body`와 댓글·첨부(필수 배열)는 상세 쪽에만 있습니다. OpenAPI와 프론트도 이 구분을 사용합니다. [응답 계약](../wiki/topics/community-operations.md#게시글-응답-dto)
 
 `com.zip.backend.community` (CommunityController · CommunityService · CommunityRepository). 모두 로그인 후 요청이며 응답 모양은 `frontend/API.md` 7장과 같아요.
 
@@ -176,7 +176,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | GET `/api/posts/{id}` | 댓글(VISIBLE) · 첨부 포함, `mine` · `liked` · `reported` 는 토큰 기준 |
 | POST · PATCH · DELETE `/api/posts/{id}` | 쓰기는 동네(`region_id`)가 있어야 함(없으면 403 `REGION_REQUIRED`). 제목 100자 한 줄 · 본문 2000자. 수정 · 삭제는 내 글만(403), 삭제는 `status=DELETED` |
 | PUT · DELETE `/api/posts/{id}/like` | 회원별 공감을 한 번만 반영하며 서버가 계산한 상태와 합계를 같은 DTO `{ liked, likes }`로 반환합니다. [공감 응답 DTO](../wiki/topics/community-operations.md#게시글-공감-응답-dto) |
-| POST `/api/posts/{id}/comments` · PATCH · DELETE `/api/comments/{id}` | 200자, 내 댓글만 수정 · 삭제, `comment_count` 를 서버가 맞춤 |
+| POST `/api/posts/{id}/comments` · PATCH · DELETE `/api/comments/{id}` | 등록은 `CommentCreate` (`body`, 선택 `parentId`)로 `201`, 수정은 `CommentUpdate` (`body`)로 `200`. 본문 검증은 공통 200자, 수정·삭제는 내 댓글만 가능. `comment_count`는 서버에서 맞춤. [댓글 요청 DTO](../wiki/topics/community-operations.md#댓글-등록수정-요청-dto) |
 | POST `/api/reports` | 대상 작성자 · 제목/댓글을 서버가 복사(스냅샷). 같은 대상 두 번 409, 내 글 · 댓글 400, 기타(OTHER)는 detail 필수 |
 
 - **첨부**는 공용 업로드에서 받은 파일 ID를 `attachmentIds`로 연결합니다. 서버는 본인 소유 여부와 기존 연결, 장수와 합계 용량을 검사합니다. 수정에서 뺀 파일은 연결을 끊고 커밋 뒤 디스크에서 삭제합니다. [게시글 첨부 계약](../frontend/API.md#7-커뮤니티--첨부--신고-) · [공용 사진 API](../frontend/API.md#공용-사진-api)
@@ -185,8 +185,9 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
   - GET `/api/admin/posts?category=&regionId=&q=&reportedOnly=&page=` 공개 글 요약 50개씩 (`AdminPostResponse.Page`). 검색은 제목·표시 줄을 제외한 본문·작성자 닉네임을 확인하며, 신고 필터를 켜면 글·댓글의 전체 신고 수 기준으로 먼저 정렬합니다.
   - GET `/api/admin/posts/{id}` 해당 공개 글의 제목·작성자·본문·댓글·첨부 (`AdminPostResponse.Detail`). 조회수를 기록하지 않으며, 삭제·숨김으로 공개 목록에서 빠진 글은 `404`입니다.
   - DELETE `/api/admin/posts/{id}` · `/api/admin/comments/{id}` (`?reason=` 200자 → `delete_reason`, 지운 운영자 → `deleted_by`) → 상태 DELETED, 그 글 · 댓글에 들어온 접수 중 신고는 HIDDEN(처리자 · 시각 기록)
-  - POST `/api/admin/posts/{id}/comments` 운영자 댓글 (응답 · 회원 화면에 `staff: true`, 관리자는 동네 없이 가능)
-  - GET `/api/admin/reports?status=` 신고 한 건씩 `{ id, targetType, targetId, postId, target: { title | text, author, deleted }, reason, detail, reporter, status, createdAt }` (최근 500건)
+  - POST `/api/admin/posts/{id}/comments` 운영자 댓글·답글 (`CommentCreate`, `201`, 응답 · 회원 화면에 `staff: true`, 관리자는 동네 없이 가능)
+  - GET `/api/admin/reports?status=&postId=&page=&size=` 대상(글 · 댓글) 묶음 단위 한 쪽 `{ hasNext, items }` (`AdminReportResponse.Page`, `size` 기본 20 · 최대 50). `items`는 신고 한 건씩 `{ id, targetType, targetId, postId, target: { title | text, author, deleted }, reason, detail, reporter, status, createdAt }`. `status`: RECEIVED(대기 신고가 있는 대상) · DONE(대기 신고가 없는 대상) · HIDDEN · DISMISSED, 없으면 전부. `postId`를 주면 그 글과 그 글 댓글의 신고만
+  - GET `/api/admin/reports/counts` `{ pending, done }` 처리 대기 대상 수 · 처리 완료 대상 수 (탭 배지 · 탭 개수)
   - PATCH `/api/admin/reports?targetType=&targetId=` `{ status: HIDDEN | DISMISSED }` → 그 대상의 접수 중 신고 전부. HIDDEN 이면 글 · 댓글도 HIDDEN
 - **답글**: 댓글 `{ body, parentId }` → `comments.parent_id`. 한 단계만(답글에 단 답글은 맨 위 댓글로), 다른 글의 댓글 400, 없는 · 지운 댓글 404. 맨 위 댓글을 지워도 답글은 남고 화면이 "삭제된 댓글" 아래로 묶어요.
 - **삭제 기록**: `posts` · `comments`의 `deleted_by` · `delete_reason` (`db/migrations/20261115_04_community_admin.sql`). 본인 삭제는 본인 · 사유 없음, 운영자 삭제는 운영자 · 사유, 신고로 숨기면 "신고 처리로 숨김". 신고 목록 `target.deleteReason`.
@@ -220,7 +221,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 | API | 현재 동작 |
 |---|---|
-| GET `/api/events?from=&to=` | 내 일정 (기간 400일 이내, 없으면 전부 최대 10,000개). 매년 반복 기념일은 늘 포함. 이전 `If-None-Match`와 현재 `ETag`가 일치하면 본문 없이 `304`를 반환해요. [조건부 조회](../wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회) |
+| GET `/api/events?from=&to=` | 내 일정 (기간 400일 이내, 없으면 전부 최대 10,000개). 매년 반복 기념일은 늘 포함. `ETag`는 회원 · 기간 · `calendar_list_versions`(V25) 값으로 만들고, 버전·일정을 같은 SQL로 읽고 `If-None-Match`와 일치하면 일정 행 읽기를 생략해 본문 없는 `304`를 반환해요. 최초·변경 후·304 모두 활성 회원 인증 포함 SQL 2회예요. 일정 · 분류 · 생일 설정 · 닉네임을 쓰면 값을 바꿔요. [조건부 조회](../wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회) |
 | POST `/api/events` | `CalendarEventRequest.Create`는 `date`와 `title`을 필요로 해요. 선택 `source`는 `USER`가 기본값이고 `RENT`를 지정할 수 있어요. 등록한 일정을 `201`로 돌려줘요. |
 | PATCH `/api/events/{id}` | `CalendarEventRequest.Update`는 값을 생략하거나 `null`로 보내면 기존 값을 사용해요. 시간·분류는 `""`로 지울 수 있어요. `source`가 들어와도 출처를 보존하고 수정한 일정을 `200`으로 돌려줘요. |
 | DELETE `/api/events/{id}` | 내 일정을 삭제하고 `204`를 반환해요. |
@@ -305,8 +306,9 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 
 - 회원은 목록(고정 먼저 · 새 것부터) · 내용만, 관리자(`/api/admin/**`)만 쓰기 · 고치기 · 지우기.
 - `popup: true` 공지는 `GET /api/notices/popups` 로 내용까지 내려가요(새 것부터 5개). 안 보기 · 닫기는 화면이 브라우저에 기억해요.
-- `notify: true` 로 쓰면 알림을 켠 일반 회원 모두에게 `SYSTEM` 알림(`link: notice`, `refId` = 공지 번호)을 한 번에(INSERT … SELECT) 만들어요.
-- **검증**: `NoticeIntegrationTests` 4개 + 격리 MySQL 8.0 에서 이모지 제목 · 5,000자 내용 · 고정 순서 · 알림 대상(알림 끈 회원 · 관리자 제외) · 고치기 · 지우기 확인.
+- 등록은 `NoticeRequest.Create`, 수정은 `NoticeRequest.Update`를 사용해요. 두 요청은 같은 제목·본문 검증을 거치고, 생략하거나 `null`로 보낸 고정·팝업은 `false`로 저장해요.
+- 등록의 `notify: true`는 전체 알림과 공지 알림을 켠 일반 회원에게 `SYSTEM` 알림(`link: notice`, `refId` = 공지 번호)을 한 번에(INSERT … SELECT) 만들어요. 수정의 `notify`는 기존 호출과 호환되도록 무시해요. [관리자 공지 요청 계약](../wiki/topics/community-operations.md#공지-등록수정-요청-dto)
+- **검증**: `NoticeIntegrationTests`는 관리자 권한, 등록·수정 검증, 목록·상세·팝업 응답과 공지 알림을 다뤄요. 기존 격리 MySQL 8.0 검증에는 이모지 제목·5,000자 본문·고정 순서·알림 수신 조건·수정·삭제가 포함돼요.
 
 ## 메모
 
@@ -322,6 +324,8 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | GET · PUT `/api/me/home-memos` | `HomeMemosResponse`에 `ids`를 항상 포함해요. 자동 표시 `null`, 선택 없음 `[]`, 직접 선택한 문자열 ID 배열을 구분해요. [홈 메모 설정 계약](../wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto) |
 
 일반 메모의 등록·수정은 `MemoRequest.Create`와 `MemoRequest.Update`를 각각 받습니다. 서비스의 본문·항목·폴더 검증은 공유합니다. [메모 등록·수정 요청 계약](../wiki/topics/ledger-memos.md#메모-등록수정-요청-dto)
+
+메모 응답의 `items`는 표준 항목을 `MemoResponse.ChecklistItem`으로 표현하고 이전 형식의 항목은 저장된 JSON으로 반환합니다. [체크리스트 항목 응답 계약](../wiki/topics/ledger-memos.md#메모-응답-dto)
 
 - 길이: 제목 60자 한 줄, 글 5,000자, 체크 항목 한 줄 100자 · 200개. 색: 노랑 · 분홍 · 하늘 · 초록 · 보라 · 흰색.
 - `items` · `home_memo_ids` 는 JSON 글자로 저장하고 읽어요 (따옴표 · 역슬래시 포함 확인).
@@ -356,11 +360,11 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | GET · POST · PATCH · DELETE `/api/me/place-lists` | 저장 리스트 `place_lists` · `place_list_items` (`db/migrations/20261115_03_place_lists.sql`). GET에서 리스트가 없으면 "내 장소"를 만들고 미분류 즐겨찾기는 첫 리스트에 넣음. 이름 20자 · 회원 안 중복 409 · 20개까지 · 색 `#RRGGBB`. 삭제 시 이 리스트에만 있던 장소는 저장 해제. [조회 트랜잭션](../wiki/topics/map-place-ids.md#저장-리스트-조회의-회원-잠금) |
 | PUT `/api/me/place-favorites/{placeId}/lists` | `{ listIds, name?, category? }` 로 리스트 소속을 통째로 바꿈. 비우면 저장 해제, 다른 회원 리스트는 404 |
 | GET · PUT `/api/me/map-settings` | `user_settings.map_categories · map_keywords`. NULL이면 정렬 순서 앞 4종류 · 빈 검색어. 없는 종류, 종류와 같은 검색어(12자 이내)는 400 |
-| GET · POST `/api/places/{id}/reviews` | `PlaceReviewService`. DB 장소는 `place_reviews`(저장 · 고치기 · 지우기 후 `places.rating_avg · review_count` 갱신), 카카오 장소(`kakao:…`)는 `kakao_place_reviews`(id · 이름 + 리뷰, `name` 필수). 한 사람당 한 장소 하나(두 번이면 409). 우리 서버에만 저장 |
+| GET · POST `/api/places/{id}/reviews` | 등록은 `PlaceReviewRequest.Create`를 사용해요. DB 장소는 `place_reviews`(저장 · 고치기 · 지우기 후 `places.rating_avg · review_count` 갱신), 카카오 장소(`kakao:…`)는 `kakao_place_reviews`(id · 이름 + 리뷰, `name` 필수)에 저장해요. 한 사람당 한 장소 하나(두 번이면 409). 우리 서버에만 저장해요. |
 | GET `/api/places/reviews/mine` | 회원의 DB·카카오 장소 리뷰를 합쳐 `PlaceReviewResponse.Mine` 목록으로 반환. 최신순·문자열 ID·빈 본문을 보존 |
 | GET `/api/places/reviews/mine/count` | 두 리뷰 테이블에서 내 리뷰의 개수 합계를 조회해 `{ count }` 반환 |
 | GET `/api/places/{id}/reviews/mine` | 장소와 로그인 회원으로 리뷰 한 건을 찾고 첨부 사진을 읽어 `PlaceReviewResponse.MineDetail`로 반환 (내 리뷰 없음 404) |
-| PUT · DELETE `/api/places/{id}/reviews/mine` | 내 리뷰 고치기 · 지우기 (없으면 404) |
+| PUT · DELETE `/api/places/{id}/reviews/mine` | 내 리뷰 고치기 · 지우기 (없으면 404). 수정은 `PlaceReviewRequest.Update`를 사용하고 기존 호출의 `name`은 무시해요. `photoIds`를 생략하거나 `null`·빈 배열로 보내면 기존 사진을 모두 삭제해요. [리뷰 요청 계약](../wiki/topics/map-place-ids.md#장소-리뷰-등록수정-요청-dto) |
 | 리뷰 사진 | `place_review_photos` (리뷰당 5장). `POST /api/files` 로 올린 내 사진만, 다른 리뷰 · 글 · 프로필에 쓰인 파일은 400. 고치기에서 빠지거나 리뷰를 지우면(운영자 삭제 포함) 파일도 지움. 리뷰 사진은 누구나 볼 수 있음(`/api/files/content` 허용 목록에 추가), 커뮤니티 첨부 중복 검사에도 리뷰 사진 포함 |
 | POST `/api/places/{id}/reviews/{reviewId}/reports` | 리뷰 신고 `place_review_reports` (사유는 커뮤니티 신고와 같음, 내 리뷰 400 · 중복 409, 당시 작성자 · 내용 · 별점 · 장소 이름 스냅샷) |
 | GET `/api/places/review-summary` | 지도 목록 별점(100곳까지) |

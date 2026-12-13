@@ -236,7 +236,10 @@ class CalendarIntegrationTests {
             .andExpect(jsonPath("$[0].title").value("택배 찾기")).andExpect(jsonPath("$[0].done").value(true))
             .andExpect(jsonPath("$[0].category").value("미분류"));
         call(me, delete("/api/events/{id}", id), null).andExpect(status().isNoContent());
-        assertEquals(empty, eventListTag(uncategorized));
+        // 본문은 빈 목록으로 같아도 변경 값이 새로 바뀌므로 태그는 옛 값과 다르다
+        String restored = eventListTag(uncategorized);
+        assertNotEquals(uncategorized, restored);
+        assertNotEquals(created, restored);
     }
 
     private String eventListTag(String previous) throws Exception {

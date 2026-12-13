@@ -154,6 +154,12 @@ mysql -u root -p --default-character-set=utf8mb4 zip --execute="source db/migrat
 
 [V16](../flyway/V16__memo_list_versions.sql)은 `memo_list_versions`를 추가합니다. Flyway 적용 및 `flywayInfo`에서 V16 성공을 확인한 뒤 새 백엔드를 배포합니다. 이전 버전 백엔드가 같은 DB에 계속 메모를 쓰면 그 저장은 새 버전에 기록되지 않으므로, 구버전의 메모 쓰기를 종료한 뒤 새 백엔드로 요청을 전환합니다. 기존 회원과 메모를 옮기는 작업은 필요 없습니다. 운영 SQL로 메모를 직접 수정하거나 폴더를 지워 메모의 분류를 풀 때는 해당 회원의 버전도 같은 트랜잭션에서 새 UUID로 저장합니다. [목록 버전 구조](../../wiki/topics/database.md#메모-목록-버전-v16) · [API 판정](../../wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
 
+## 일정 목록 버전 V25
+
+[V25](../flyway/V25__calendar_list_versions.sql)은 `calendar_list_versions`를 추가합니다. Flyway 적용과 `flywayInfo`에서 V25 성공을 확인한 뒤 새 백엔드를 배포합니다. 순서를 거꾸로 하면 일정 목록 조회가 테이블 없음 오류로 실패합니다. 기존 회원은 첫 일정·분류·생일·닉네임 변경 때 행이 생기고, 그 전까지는 `none` 태그를 씁니다.
+
+V24는 dev에 병합된 [일정 카테고리 색](../flyway/V24__event_category_color.sql)에 사용되어 일정 목록 기능의 번호를 V25로 확정했습니다. V23 환경은 V24·V25 순서로 적용합니다. V24에서 기존 분류의 색은 NULL로 남고, V25는 기존 일정·프로필·분류의 내용을 변경하지 않습니다. 이전 일정 목록 초안을 V24로 적용한 DB는 이력과 구조를 먼저 대조해 전환 절차를 정합니다.
+
 ## 메모 휴지통 V17
 
 [V17](../flyway/V17__memo_trash.sql)을 Flyway로 적용하고 `flywayInfo`에서 성공을 확인한 후 새 백엔드를 시작합니다. 기존 메모는 `trashed_at`이 비어 있는 활성 상태로 시작합니다. [보관 기간과 화면 동작](../../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)

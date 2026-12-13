@@ -216,15 +216,15 @@ public class CommunityService {
     // ---------- 댓글 ----------
 
     @Transactional
-    public PostResponse.Comment addComment(long userId, String postId, CommunityRequests.CommentInput input) {
+    public PostResponse.Comment addComment(long userId, String postId, CommunityRequests.CommentCreate input) {
         long id = Ids.parse(postId, "글");
         requireRegion(userId);
-        var body = validComment(input);
+        var body = validComment(input == null ? null : input.body());
         // 회원 줄을 먼저 잠그고 글 줄을 잠가요 (제재 처리와 같은 순서 — 서로 기다리다 멈추지 않게)
         var now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         writeLimit.checkComment(userId, now);
         long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
-        var reply = replyTo(id, input);
+        var reply = replyTo(id, input.parentId());
         long commentId = repository.insertComment(id, userId, body, reply.parentId(), now);
         var saved = repository.visibleComment(userId, commentId).orElseThrow();
         notifyComment(id, owner, reply, saved);
@@ -232,11 +232,11 @@ public class CommunityService {
     }
 
     @Transactional
-    public PostResponse.Comment updateComment(long userId, String commentId, CommunityRequests.CommentInput input) {
+    public PostResponse.Comment updateComment(long userId, String commentId, CommunityRequests.CommentUpdate input) {
         long id = Ids.parse(commentId, "댓글");
         var lock = repository.lockVisibleComment(id).orElseThrow(() -> Ids.notFound("댓글"));
         requireOwner(lock.ownerId(), userId, "댓글");
-        repository.updateComment(id, validComment(input));
+        repository.updateComment(id, validComment(input == null ? null : input.body()));
         return comment(repository.visibleComment(userId, id).orElseThrow(), userId);
     }
 
@@ -332,22 +332,34 @@ public class CommunityService {
 
     /** 운영자 댓글 (커뮤니티에 "운영자" 표시). 관리자는 동네가 없어도 돼요 */
     @Transactional
-    public PostResponse.Comment adminComment(long adminId, String postId, CommunityRequests.CommentInput input) {
+    public PostResponse.Comment adminComment(long adminId, String postId, CommunityRequests.CommentCreate input) {
         long id = Ids.parse(postId, "글");
-        var body = validComment(input);
+        var body = validComment(input == null ? null : input.body());
         long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
-        var reply = replyTo(id, input);
+        var reply = replyTo(id, input.parentId());
         long commentId = repository.insertComment(id, adminId, body, reply.parentId(), clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         var saved = repository.visibleComment(adminId, commentId).orElseThrow();
         notifyComment(id, owner, reply, saved);
         return comment(saved, adminId);
     }
 
-    /** 관리자 신고 관리: 신고 한 건씩 (화면에서 대상별로 묶어요). status 가 없으면 전부 */
-    public List<AdminReportResponse> adminReports(String status) {
+    /** 관리자 신고 관리: 대상(글 · 댓글) 묶음 단위로 size 개씩 한 쪽. status 가 없으면 전부, RECEIVED(대기) · DONE(처리 완료) · HIDDEN · DISMISSED */
+    public AdminReportResponse.Page adminReports(String status, Long postId, int page, int size) {
         var filter = status == null || status.isBlank() ? null : status;
-        if (filter != null && !Set.of("RECEIVED", "HIDDEN", "DISMISSED").contains(filter)) throw new ApiException(400, "status 는 RECEIVED, HIDDEN, DISMISSED 중 하나예요.");
-        return repository.adminReports(filter).stream().map(CommunityService::adminReport).toList();
+        if (filter != null && !Set.of("RECEIVED", "DONE", "HIDDEN", "DISMISSED").contains(filter)) throw new ApiException(400, "status 는 RECEIVED, DONE, HIDDEN, DISMISSED 중 하나예요.");
+        if (page < 0 || page > 10000 || size < 1 || size > 50) throw new ApiException(400, "page 는 0~10000, size 는 1~50 이어야 해요.");
+        if (postId != null && postId < 1) throw new ApiException(400, "postId 는 1 이상의 글 번호예요.");
+        var targets = repository.reportTargets(filter, postId, size + 1, page * size);
+        boolean hasNext = targets.size() > size;
+        var shown = hasNext ? targets.subList(0, size) : targets;
+        var items = repository.reportsOf(shown, filter).stream().map(CommunityService::adminReport).toList();
+        return new AdminReportResponse.Page(items, hasNext);
+    }
+
+    /** 처리 대기 대상 수 (탭 배지) 와 처리 완료 대상 수 */
+    public AdminReportResponse.Counts reportCounts() {
+        var counts = repository.reportTargetCounts();
+        return new AdminReportResponse.Counts(counts.pending(), counts.total() - counts.pending());
     }
 
     private static AdminReportResponse adminReport(CommunityRepository.AdminReportRow row) {
@@ -455,9 +467,9 @@ public class CommunityService {
     private static final ReplyTo NEW_COMMENT = new ReplyTo(null, null);
 
     /** 같은 글의 보이는 댓글이어야 하고, 답글에 단 답글은 그 묶음의 맨 위 댓글로 (한 단계만) */
-    private ReplyTo replyTo(long postId, CommunityRequests.CommentInput input) {
-        if (input == null || input.parentId() == null || input.parentId().isBlank()) return NEW_COMMENT;
-        long parentId = Ids.parse(input.parentId(), "답글을 달 댓글");
+    private ReplyTo replyTo(long postId, String parent) {
+        if (parent == null || parent.isBlank()) return NEW_COMMENT;
+        long parentId = Ids.parse(parent, "답글을 달 댓글");
         var target = repository.replyTarget(parentId).orElseThrow(() -> Ids.notFound("답글을 달 댓글"));
         if (target.postId() != postId) throw new ApiException(400, "같은 글의 댓글에만 답글을 달 수 있어요.");
         return new ReplyTo(target.parentId() == null ? parentId : target.parentId(), target.authorId());
@@ -478,8 +490,8 @@ public class CommunityService {
         return reason == null ? text : text + " · 사유: " + reason;
     }
 
-    private static String validComment(CommunityRequests.CommentInput input) {
-        var body = input == null || input.body() == null ? "" : input.body().strip();
+    private static String validComment(String text) {
+        var body = text == null ? "" : text.strip();
         if (body.isEmpty() || body.length() > COMMENT_MAX || CONTROL_EXCEPT_LINES.matcher(body).find()) {
             throw new ApiException(400, "댓글은 " + COMMENT_MAX + "자 이내로 입력해 주세요.");
         }
@@ -515,12 +527,23 @@ public class CommunityService {
 
     // ---------- 응답 모양 (frontend/API.md 7장) ----------
 
+    /** 목록 미리보기 길이 (코드 포인트 기준). 프론트 목록 칸은 이 길이를 넘는 글을 CSS 로 줄여 보여 줘요 */
+    static final int PREVIEW_MAX = 120;
+
+    /** 목록 미리보기: 검색과 같은 표시 줄 규칙(사진·서식 줄 제외)으로 다듬은 앞 120자. 전체 본문은 상세에서만 */
+    static String preview(String body) {
+        var text = CommunityRepository.MARKER_LINES_PATTERN.matcher(body == null ? "" : body).replaceAll("")
+            .replaceAll("\\n{3,}", "\n\n").strip();
+        int count = text.codePointCount(0, text.length());
+        return count <= PREVIEW_MAX ? text : text.substring(0, text.offsetByCodePoints(0, PREVIEW_MAX));
+    }
+
     /** 목록용 요약 (댓글 · 첨부 없이). 목록 사진은 이 쪽의 글 전부의 첫 사진을 한 번에 읽어요 */
     private List<PostSummaryResponse> summaries(List<CommunityRepository.PostRow> rows, long viewerId) {
         var thumbnails = repository.firstImages(rows.stream().map(CommunityRepository.PostRow::id).toList());
         return rows.stream().map(row -> new PostSummaryResponse(
             Long.toString(row.id()), new PostResponse.Region(Long.toString(row.regionId()), row.regionName()),
-            row.category(), row.title(), row.body(), new PostResponse.Author(Long.toString(row.userId()), row.nickname()),
+            row.category(), row.title(), preview(row.body()), new PostResponse.Author(Long.toString(row.userId()), row.nickname()),
             row.userId() == viewerId, row.createdAt().toString(),
             row.updatedAt() == null ? row.createdAt().toString() : row.updatedAt().toString(),
             row.likes(), row.liked(), row.reported(), row.comments(), row.views(), row.homeTip(), thumbnails.get(row.id())))

@@ -34,13 +34,13 @@ public class PlaceReviewController {
 
     @PostMapping("/api/places/{id}/reviews")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void add(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) PlaceReviewService.ReviewInput input) {
+    public void add(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) PlaceReviewRequest.Create input) {
         reviews.addReview(userId(jwt), id, input);
     }
 
     @PutMapping("/api/places/{id}/reviews/mine")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void update(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) PlaceReviewService.ReviewInput input) {
+    public void update(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody(required = false) PlaceReviewRequest.Update input) {
         reviews.updateMyReview(userId(jwt), id, input);
     }
 
@@ -64,7 +64,13 @@ public class PlaceReviewController {
     public record Resolution(String status) {}
 
     @GetMapping("/api/admin/place-review-reports")
-    public List<PlaceReviewResponse.AdminReport> adminReports(@RequestParam(required = false) String status) { return reviews.adminReports(status); }
+    public PlaceReviewResponse.AdminReportPage adminReports(@RequestParam(required = false) String status,
+        @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return reviews.adminReports(status, page, size);
+    }
+
+    @GetMapping("/api/admin/place-review-reports/counts")
+    public PlaceReviewResponse.AdminReportCounts adminReportCounts() { return reviews.adminReportCounts(); }
 
     /** 신고 처리: HIDDEN = 리뷰 삭제, DISMISSED = 문제없음 (그 리뷰의 접수 중 신고 전부) */
     @PatchMapping("/api/admin/place-review-reports/{id}")

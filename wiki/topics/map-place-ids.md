@@ -14,7 +14,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 ### 내가 쓴 장소 리뷰 응답 DTO
 
-2026-12-10 로컬 `backend`(`2366257`) 작업 트리에서 화면별 조회를 분리했습니다. 세 API 모두 인증된 회원 ID로 범위를 정합니다. [내 리뷰 목록](../../backend/openapi.yaml#L1652) · [개수](../../backend/openapi.yaml#L1667) · [수정용 단건](../../backend/openapi.yaml#L1732) · [프론트 API 계약](../../frontend/API.md#9-지도-) · [장소 리뷰 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java)
+2026-12-10 로컬 `backend`(`2366257`) 작업 트리에서 화면별 조회를 분리했습니다. 세 API 모두 인증된 회원 ID로 범위를 정합니다. [내 리뷰 목록](../../backend/openapi.yaml#L1653) · [개수](../../backend/openapi.yaml#L1668) · [수정용 단건](../../backend/openapi.yaml#L1729) · [프론트 API 계약](../../frontend/API.md#9-지도-) · [장소 리뷰 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java)
 
 | 화면 | 조회 | 응답 |
 | --- | --- | --- |
@@ -25,6 +25,12 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 ‘이 장소 리뷰 보기’는 장소의 전체 리뷰를 엽니다. 수정 창은 기존 사진 ID를 채운 뒤에만 저장할 수 있고, 조회를 다시 시도하거나 저장 실패 뒤 입력을 유지할 수 있습니다. 작성·수정·삭제 성공 시 리뷰 캐시를 무효화합니다. 취소나 단순 닫기는 재조회를 시작하지 않습니다. 회원별 조회 키에는 로그인 세션을 포함합니다. [내 리뷰 화면](../../frontend/src/features/map/components/MyReviews.tsx) · [공용 리뷰 폼](../../frontend/src/features/map/components/PlaceReviews.tsx) · [프론트 요청과 캐시](../../frontend/src/features/map/reviews.ts) · [리뷰 조회 SQL](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java)
 
 H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 문자열 키, 작성자 범위, 카카오·DB 리뷰가 같은 ID를 쓸 때 사진 구분, 사진 보존, 목록·개수 갱신을 확인했습니다. [서버 통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceReviewIntegrationTests.java) · [화면 테스트](../../frontend/e2e/my-place-reviews.spec.ts)
+
+### 장소 리뷰 등록·수정 요청 DTO
+
+2026-12-13 로컬 작업 트리에서 `POST /api/places/{id}/reviews`의 등록과 `PUT /api/places/{id}/reviews/mine`의 수정을 각각 `PlaceReviewRequest.Create`와 `PlaceReviewRequest.Update`로 분리했습니다. 두 요청은 성공 시 본문 없이 `204`를 반환하며, `rating`(1~5)은 필수입니다. 본문은 앞뒤 공백을 제거해 최대 300자이고, 생략하거나 비우면 본문 없이 저장합니다. 카카오 장소 등록에만 `name`(1~60자)이 필수입니다. 이전 수정 호출에 들어온 `name`은 무시합니다. [서버 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRequest.java) · [OpenAPI](../../backend/openapi.yaml#L1680) · [프론트 요청 타입](../../frontend/src/features/map/reviews.ts)
+
+`photoIds`는 수정 시 남길 기존 사진과 새 사진의 최종 목록이며 최대 5개입니다. 서버는 첨부 순서를 보존하고 빠진 사진을 삭제 대상으로 표시합니다. 생략·`null`·`[]`는 기존 첨부를 모두 제거합니다. 화면은 수정용 단건 API로 기존 사진을 읽어 편집 목록에 채운 뒤 저장합니다. [첨부 검증과 정리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [프론트 API 안내](../../frontend/API.md#9-지도-)
 
 ## 장소 검색과 저장 리스트
 
@@ -43,6 +49,8 @@ H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 문자열 키, 작�
 2026-11-25 확인. 지도 화면에서 실행한 검색은 검색을 시작한 동네 위치에 연결됩니다. 위치가 바뀌면 이전 결과와 대기 표시를 지우고 진행 중인 요청을 취소합니다. [지도 화면](../../frontend/src/features/map/components/MapView.tsx) · [다른 기기에서 인증한 동네의 선택 순서](service-integrations.md#홈-날씨-위치)
 
 장소를 여러 저장 리스트에 넣을 수 있습니다. 해당 장소를 유일하게 담은 리스트를 삭제하거나 소속 리스트를 모두 해제하면 즐겨찾기에서 빠집니다. 카카오 리뷰는 ZIP에 저장되며, 회원당 같은 장소에 하나만 작성할 수 있습니다. [지도 저장 처리](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java)
+
+2026-12-13부터 지도 화면과 저장 창은 `GET /api/me/saved-places` 한 번으로 저장 장소 키·카카오 장소 이름·저장 리스트를 받습니다. 요청 3회가 1회가 됐고 세 값은 같은 조회 시점의 것입니다. 리스트 생성과 미분류 장소 배정은 아래 리스트 조회와 같은 코드를 씁니다. 기존 조회 경로 3개는 남겨 두었고, 새 프론트보다 백엔드를 먼저 배포해야 합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [프론트 동기화](../../frontend/src/features/map/useMapData.ts) · [리스트 통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceListIntegrationTests.java)
 
 ### 저장 리스트 조회의 회원 잠금
 

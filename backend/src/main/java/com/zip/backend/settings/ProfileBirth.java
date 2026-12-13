@@ -2,6 +2,7 @@ package com.zip.backend.settings;
 
 import com.zip.backend.common.ApiException;
 import com.zip.backend.common.BirthCalendar;
+import com.zip.backend.calendar.CalendarListVersion;
 import com.zip.backend.calendar.CalendarService.EventChanged;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -59,6 +60,7 @@ final class ProfileBirth {
             UPDATE user_personal_info SET birth_date = ?, birth_calendar = ?, birth_original = ?, birth_leap_month = ?, birthday_display = ?,
                 birthday_event_id = CASE WHEN ? THEN ? ELSE birthday_event_id END WHERE user_id = ?
             """, date, lunar ? "lunar" : "solar", lunar ? original : null, lunar && leap, mode, eventId != null, linked, id);
+        CalendarListVersion.advance(jdbc, id);
         changes.publishEvent(new EventChanged(id));
     }
 }

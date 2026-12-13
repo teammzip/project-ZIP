@@ -40,6 +40,12 @@ public record PlaceReviewResponse(
     public record AdminReport(String id, String reviewKind, String reviewId, String placeId, String placeName,
         ReviewSnapshot review, String reason, String detail, Reporter reporter, String status, String createdAt) {}
 
+    /** 신고 목록 한 쪽: 리뷰 묶음 단위로 자른 신고들과 다음 쪽이 있는지 */
+    public record AdminReportPage(java.util.List<AdminReport> items, boolean hasNext) {}
+
+    /** 처리 대기 · 처리 완료 리뷰 수 (탭) */
+    public record AdminReportCounts(long pending, long done) {}
+
     /** 신고 당시 리뷰. 리뷰를 지운 뒤에도 남고 deleted 가 true. 별점을 알 수 없으면 null */
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record ReviewSnapshot(String author, String text, Integer rating, boolean deleted) {}

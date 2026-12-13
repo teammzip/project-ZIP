@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui'
-import { isPending, reasonLabel, reportTargetKey, type Post, type Report, type useAdminCommunity, useAdminPostDetail } from '@/features/community'
+import { isPending, reasonLabel, reportTargetKey, type Post, type Report, type ReportFilter, type useAdminCommunity, useAdminPostDetail } from '@/features/community'
 import { isActive, type BanRecord } from '@/features/moderation'
 import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
 import { relTime } from '@/lib/date'
 import styles from './Admin.module.css'
-
-type Filter = 'pending' | 'done' | 'all'
 
 /** 같은 대상(글 하나 · 댓글 하나)에 들어온 신고 묶음 */
 type Group = {
@@ -40,11 +38,19 @@ type Props = {
   onDelete: (title: string, msg: string, author: string, doDelete: (reason?: string) => Promise<unknown>, staff?: boolean, ownerId?: string) => void
   removePost: (id: string, reason?: string) => Promise<unknown>
   removeComment: (id: string, index: number, commentId?: string, reason?: string) => Promise<unknown>
+  /** 보기 칸 (서버 status 로 바뀜) */
+  filter: ReportFilter
+  onFilterChange: (filter: ReportFilter) => void
+  /** 서버 전체 개수 (처리 대기 · 처리 완료 대상 수). 없으면 이 쪽 목록으로 셈 */
+  counts: { pending: number; done: number } | null
+  /** 다음 쪽이 있는지, 더 보기 */
+  hasNext: boolean
+  loadingMore: boolean
+  onLoadMore: () => void
 }
 
 /** 신고 관리: 대상별로 묶어서 신고 수 · 사유 · 내용 미리보기 · 작성자 이력을 한눈에, 바로 삭제(+경고) · 문제없음 처리 */
-export function AdminReports({ posts, loadPost, reports, resolve, records, onDelete, removePost, removeComment }: Props) {
-  const [filter, setFilter] = useState<Filter>('pending')
+export function AdminReports({ posts, loadPost, reports, resolve, records, onDelete, removePost, removeComment, filter, onFilterChange, counts, hasNext, loadingMore, onLoadMore }: Props) {
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [loadingTarget, setLoadingTarget] = useState(false)
   const [targetError, setTargetError] = useState<{ key: string; message: string } | null>(null)
@@ -109,12 +115,12 @@ export function AdminReports({ posts, loadPost, reports, resolve, records, onDel
         <div className={styles.seg} role="tablist" aria-label="신고 보기">
           {(
             [
-              ['pending', `처리 대기 ${pendingCount}`],
-              ['done', `처리 완료 ${groups.length - pendingCount}`],
-              ['all', `전체 ${groups.length}`],
+              ['pending', `처리 대기 ${counts ? counts.pending : pendingCount}`],
+              ['done', `처리 완료 ${counts ? counts.done : groups.length - pendingCount}`],
+              ['all', `전체 ${counts ? counts.pending + counts.done : groups.length}`],
             ] as const
           ).map(([v, label]) => (
-            <button key={v} type="button" role="tab" aria-selected={filter === v} className={cx(filter === v && styles.on)} onClick={() => setFilter(v)}>
+            <button key={v} type="button" role="tab" aria-selected={filter === v} className={cx(filter === v && styles.on)} onClick={() => onFilterChange(v)}>
               {label}
             </button>
           ))}
@@ -212,6 +218,9 @@ export function AdminReports({ posts, loadPost, reports, resolve, records, onDel
           )
         })}
         {!list.length && <p className={styles.empty}>{filter === 'pending' ? '처리할 신고가 없어요 👍' : '신고 내역이 없어요.'}</p>}
+        {hasNext && (
+          <Button type="button" onClick={onLoadMore} disabled={loadingMore}>{loadingMore ? '불러오는 중…' : '더 보기'}</Button>
+        )}
       </div>
     </main>
   )

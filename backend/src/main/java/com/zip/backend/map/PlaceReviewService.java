@@ -42,9 +42,6 @@ public class PlaceReviewService {
         this.clock = clock;
     }
 
-    /** 리뷰 쓰기 · 고치기 내용: 별점 1~5, 내용 300자(선택), 카카오 장소면 이름(60자), 사진 파일 id(POST /api/files 로 먼저 올림, 5장까지) */
-    public record ReviewInput(Integer rating, String body, String name, List<String> photoIds) {}
-
     public record ReportInput(String reason, String detail) {}
 
     // ---------- 회원 ----------
@@ -97,11 +94,11 @@ public class PlaceReviewService {
     }
 
     @Transactional
-    public void addReview(long userId, String placeId, ReviewInput input) {
+    public void addReview(long userId, String placeId, PlaceReviewRequest.Create input) {
         var target = existingTarget(placeId);
-        var rating = rating(input);
-        var body = body(input);
-        var name = target.isKakao() ? kakaoName(input) : null;
+        var rating = rating(input == null ? null : input.rating());
+        var body = body(input.body());
+        var name = target.isKakao() ? kakaoName(input.name()) : null;
         var photoIds = validPhotos(userId, input.photoIds(), target.kind(), null);
         long reviewId;
         try {
@@ -114,10 +111,10 @@ public class PlaceReviewService {
 
     /** 내 리뷰 고치기 (별점 · 내용 · 사진). 빠진 사진 파일은 지워요 */
     @Transactional
-    public void updateMyReview(long userId, String placeId, ReviewInput input) {
+    public void updateMyReview(long userId, String placeId, PlaceReviewRequest.Update input) {
         var target = existingTarget(placeId);
-        var rating = rating(input);
-        var body = body(input);
+        var rating = rating(input == null ? null : input.rating());
+        var body = body(input.body());
         long reviewId = repository.myReviewId(target, userId).orElseThrow(() -> new ApiException(404, "이 장소에 쓴 내 리뷰가 없어요."));
         var photoIds = validPhotos(userId, input.photoIds(), target.kind(), reviewId);
         repository.updateMyReview(target, userId, rating, body);
@@ -204,16 +201,27 @@ public class PlaceReviewService {
 
     // ---------- 관리자 (/api/admin/**) ----------
 
-    /** 관리자 리뷰 신고 목록. status 가 없으면 전부 */
-    public List<PlaceReviewResponse.AdminReport> adminReports(String status) {
+    /** 관리자 리뷰 신고 한 쪽 (리뷰 묶음 size 개). status 가 없으면 전부 */
+    public PlaceReviewResponse.AdminReportPage adminReports(String status, int page, int size) {
         var filter = status == null || status.isBlank() ? null : status;
-        if (filter != null && !STATUSES.contains(filter)) throw new ApiException(400, "status 는 RECEIVED, HIDDEN, DISMISSED 중 하나예요.");
-        return repository.adminReports(filter).stream().map(r -> new PlaceReviewResponse.AdminReport(
+        if (filter != null && !filter.equals("DONE") && !STATUSES.contains(filter)) throw new ApiException(400, "status 는 RECEIVED, DONE, HIDDEN, DISMISSED 중 하나예요.");
+        if (page < 0 || page > 10000 || size < 1 || size > 50) throw new ApiException(400, "page 는 0~10000, size 는 1~50 이어야 해요.");
+        var groups = repository.reportGroups(filter, size + 1, page * size);
+        boolean hasNext = groups.size() > size;
+        var rows = repository.reportsOf(hasNext ? groups.subList(0, size) : groups, filter);
+        var items = rows.stream().map(r -> new PlaceReviewResponse.AdminReport(
             Long.toString(r.id()), r.kind(), Long.toString(r.reviewId()), r.placeKey(), r.placeName(),
             new PlaceReviewResponse.ReviewSnapshot(r.author() == null ? "" : r.author(), r.text() == null ? "" : r.text(), r.rating(), r.gone()),
             r.reason(), r.detail() == null ? "" : r.detail(),
             new PlaceReviewResponse.Reporter(Long.toString(r.reporterId()), r.reporterNickname()),
             r.status(), r.createdAt().toString())).toList();
+        return new PlaceReviewResponse.AdminReportPage(items, hasNext);
+    }
+
+    /** 처리 대기 · 처리 완료 리뷰 수 */
+    public PlaceReviewResponse.AdminReportCounts adminReportCounts() {
+        var counts = repository.reportGroupCounts();
+        return new PlaceReviewResponse.AdminReportCounts(counts.pending(), counts.total() - counts.pending());
     }
 
     /** 신고 처리 = 그 리뷰에 들어온 접수 중 신고 전부. HIDDEN 이면 리뷰를 지우고 쓴 사람에게 알림, DISMISSED 는 문제없음 */
@@ -261,20 +269,20 @@ public class PlaceReviewService {
         throw new ApiException(404, what + " 찾을 수 없어요.");
     }
 
-    private static int rating(ReviewInput input) {
-        if (input == null || input.rating() == null || input.rating() < 1 || input.rating() > 5) throw new ApiException(400, "별점은 1~5점으로 골라 주세요.");
-        return input.rating();
+    private static int rating(Integer value) {
+        if (value == null || value < 1 || value > 5) throw new ApiException(400, "별점은 1~5점으로 골라 주세요.");
+        return value;
     }
 
-    private static String body(ReviewInput input) {
-        var body = input.body() == null ? "" : input.body().strip();
+    private static String body(String value) {
+        var body = value == null ? "" : value.strip();
         if (body.length() > 300) throw new ApiException(400, "리뷰는 300자 이내로 써 주세요.");
         if (TEXT_CONTROL.matcher(body).find()) throw new ApiException(400, "리뷰 내용을 확인해 주세요.");
         return body.isEmpty() ? null : body;
     }
 
-    private static String kakaoName(ReviewInput input) {
-        var name = input.name() == null ? "" : input.name().strip();
+    private static String kakaoName(String value) {
+        var name = value == null ? "" : value.strip();
         if (name.isEmpty() || name.length() > 60 || NAME_CONTROL.matcher(name).find()) throw new ApiException(400, "장소 이름(name)을 확인해 주세요.");
         return name;
     }

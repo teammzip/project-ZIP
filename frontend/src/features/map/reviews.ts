@@ -29,6 +29,9 @@ export type ReviewSummary = { id: string; rating: number; count: number }
 export type MyReview = { id: string; placeId: string; placeName: string; rating: number; body: string; createdAt: string }
 export type MyReviewCount = { count: number }
 export type MyReviewDetail = Pick<MyReview, 'id' | 'rating' | 'body'> & { photos: ReviewPhoto[] }
+type PlaceReviewWriteFields = { rating: number; body?: string | null; photoIds?: string[] | null }
+export type PlaceReviewCreateRequest = PlaceReviewWriteFields & { name?: string | null }
+export type PlaceReviewUpdateRequest = PlaceReviewWriteFields & { name?: never }
 export type ReviewReportStatus = 'RECEIVED' | 'HIDDEN' | 'DISMISSED'
 export type AdminReviewReport = {
   id: string
@@ -43,6 +46,14 @@ export type AdminReviewReport = {
   status: ReviewReportStatus
   createdAt: string
 }
+
+/** 관리자 신고 보기 칸. 서버 status 로 바뀜 */
+export type ReviewReportFilter = 'pending' | 'done' | 'all'
+/** 리뷰 묶음 20개씩 자른 신고 한 쪽 */
+export type AdminReviewReportPage = { items: AdminReviewReport[]; hasNext: boolean }
+/** 처리 대기 · 처리 완료 리뷰 수 */
+export type AdminReviewReportCounts = { pending: number; done: number }
+const REPORT_STATUS = { pending: 'RECEIVED', done: 'DONE', all: undefined } as const
 
 type Me = { id: string; nickname: string }
 
@@ -95,6 +106,11 @@ const mockApi = {
     }),
   adminReports: (): AdminReviewReport[] =>
     mock.reports.map(({ reporterKey: _reporterKey, ...r }) => ({ ...r, review: { ...r.review, deleted: !mock.reviews.get(r.placeId)?.some((x) => x.id === r.reviewId) } })),
+  adminReportCounts: (): AdminReviewReportCounts => {
+    const all = new Set(mock.reports.map((r) => `${r.reviewKind}:${r.reviewId}`))
+    const pending = new Set(mock.reports.filter((r) => r.status === 'RECEIVED').map((r) => `${r.reviewKind}:${r.reviewId}`))
+    return { pending: pending.size, done: all.size - pending.size }
+  },
   resolve: (reportId: string, status: 'HIDDEN' | 'DISMISSED') => {
     const target = mock.reports.find((r) => r.id === reportId)
     if (!target) return
@@ -164,12 +180,15 @@ export const reviewApi = {
   add: async (placeId: string, placeName: string, rating: number, body: string, photos: PhotoDraft[], me?: Me) => {
     if (isMockApi) return mockApi.add(placeId, placeName, rating, body, await asDataUrls(photos), me)
     const photoIds = await uploadPhotos(photos)
-    await apiClient.post(path(placeId), { rating, body, photoIds, ...(isKakaoPlace(placeId) ? { name: placeName.slice(0, 60) } : {}) })
+    const input: PlaceReviewCreateRequest = { rating, body, photoIds }
+    if (isKakaoPlace(placeId)) input.name = placeName.slice(0, 60)
+    await apiClient.post<void>(path(placeId), input)
   },
   update: async (placeId: string, rating: number, body: string, photos: PhotoDraft[], me?: Me) => {
     if (isMockApi) return mockApi.update(placeId, rating, body, await asDataUrls(photos), me)
     const photoIds = await uploadPhotos(photos)
-    await apiClient.put(`${path(placeId)}/mine`, { rating, body, photoIds })
+    const input: PlaceReviewUpdateRequest = { rating, body, photoIds }
+    await apiClient.put<void>(`${path(placeId)}/mine`, input)
   },
   remove: async (placeId: string, me?: Me) => {
     if (isMockApi) return mockApi.remove(placeId, me)
@@ -181,7 +200,13 @@ export const reviewApi = {
   },
   summaries: async (ids: string[]) =>
     isMockApi ? mockApi.summaries(ids) : (await apiClient.get<ReviewSummary[]>('/places/review-summary', { params: { ids: ids.join(',') } })).data,
-  adminReports: async () => (isMockApi ? mockApi.adminReports() : (await apiClient.get<AdminReviewReport[]>('/admin/place-review-reports')).data),
+  /** 목업 모드는 한 쪽에 모두 담고, 보기 칸은 화면에서 거름 */
+  adminReports: async (filter: ReviewReportFilter, page: number): Promise<AdminReviewReportPage> =>
+    isMockApi
+      ? { items: mockApi.adminReports(), hasNext: false }
+      : (await apiClient.get<AdminReviewReportPage>('/admin/place-review-reports', { params: { status: REPORT_STATUS[filter], page, size: 20 } })).data,
+  adminReportCounts: async () =>
+    isMockApi ? mockApi.adminReportCounts() : (await apiClient.get<AdminReviewReportCounts>('/admin/place-review-reports/counts')).data,
   resolve: async (reportId: string, status: 'HIDDEN' | 'DISMISSED') => {
     if (isMockApi) return mockApi.resolve(reportId, status)
     await apiClient.patch(`/admin/place-review-reports/${encodeURIComponent(reportId)}`, { status })
@@ -198,6 +223,8 @@ export const reviewKeys = {
     ['map', 'reviews', 'mine-detail', placeId, userId, sessionKey] as const,
   summary: (ids: string[]) => ['map', 'reviews', 'summary', ids.join(',')] as const,
   admin: ['map', 'reviews', 'admin'] as const,
+  adminList: (filter: ReviewReportFilter) => ['map', 'reviews', 'admin', 'list', filter] as const,
+  adminCounts: ['map', 'reviews', 'admin', 'counts'] as const,
 }
 
 /** 리뷰가 바뀌면 장소 리뷰 · 별점 · 내 리뷰 조회를 함께 갱신 */

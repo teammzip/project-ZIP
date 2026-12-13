@@ -4,6 +4,8 @@
 
 ## 작성 기준
 
+- `이름`에는 작업한 사람의 Git 사용자 이름(`git config user.name`)을 적어요. Codex·Claude 같은 도구로 작업했어도 도구 이름이 아니라 그 작업을 맡긴 사람의 이름을 써요.
+
 - PR을 올릴 때 이 파일의 해당 영역과 날짜 아래에 변경을 한 줄 추가해요. 날짜가 없으면 해당 영역의 맨 위에 새로 만들어요. DB 파일을 추가했으면 파일 이름을, 검증했으면 결과를 짧게 남겨요.
 - 현재 동작의 조건과 예외, 결정 이유, 상세 검증 결과는 [Second Brain](wiki/index.md)의 관련 주제 문서에 갱신하고 변경 항목에서 링크해요. [위키 작업 로그](wiki/log.md)에는 어떤 문서를 확인하거나 갱신했는지와 관련 링크를 남겨요.
 - 정책이 바뀌면 이전 항목을 당시 이력으로 보존하고, 현행 규칙으로 읽힐 수 있는 이전 항목에는 이후 정책으로 연결되는 링크를 붙여요. 문서의 내용이 다르면 [기존 문서 갱신 규칙](AGENTS.md#기존-문서-갱신)을 따라 확인해요.
@@ -30,103 +32,119 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-13
+- moon — 장소 리뷰 신고 관리자 목록의 500건 상한을 없애고 리뷰 묶음 20개씩 받습니다(응답이 `{ items, hasNext }`로 바뀜, 건수는 `/counts`, 백엔드·프론트 함께 배포). [커뮤니티 운영](wiki/topics/community-operations.md#장소-리뷰-신고-목록의-묶음-페이지)
+- moon — 지도 저장 정보를 `GET /api/me/saved-places` 한 번으로 받습니다(요청 3회 → 1회, 백엔드 먼저 배포). [지도 저장 리스트](wiki/topics/map-place-ids.md#장소-검색과-저장-리스트)
+- moon — AI 고지서 최초 결정은 저장한 답변을 그대로 반환하고, AI 메시지 시각을 DB와 같은 초 단위로 저장합니다. [적용 내용](wiki/topics/application.md#dto와-별도로-검토할-최적화)
+- moon — AI 고지서 초안의 `input_json`을 타입(`BillPhotoDraftInput`)으로 쓰고 읽습니다. 저장 형식과 API는 그대로입니다(검증: 청구서·문서 테스트 74건 중 73건 통과 · 실제 OCR 1건 건너뜀, H2). [적용 내용](wiki/topics/application.md)
+- moon — AI 고지서 사진 인식 요청 DTO를 도입하고 기존 쿼리·multipart 전송을 OpenAPI와 프론트 타입에 반영했습니다. [고지서 인식 요청 계약](wiki/topics/service-integrations.md#ai-고지서-사진-인식-요청-dto)
+- moon — 관리자 신고 목록은 신고 탭을 열 때만 조회하고, 신고 건수 SQL 2회를 1회로 합쳤습니다. 건수 조회 실패는 관리자 화면 오류로 안내합니다. API 응답은 그대로입니다(검증: 커뮤니티·모더레이션 테스트, 관리자 e2e). [조회 최적화](wiki/topics/application.md#dto와-별도로-검토할-최적화)
+- moon — 일반·관리자 댓글 등록과 본문 수정의 요청 DTO를 분리하고 `parentId`와 등록 성공 상태 `201`을 OpenAPI·프론트 계약에 맞췄습니다. [댓글 요청 계약](wiki/topics/community-operations.md#댓글-등록수정-요청-dto)
+- moon — 장소 리뷰 등록·수정 요청 DTO를 분리하고 카카오 장소 등록 전용 이름과 수정 시 첨부 교체 규칙을 문서화했습니다. [장소 리뷰 요청 계약](wiki/topics/map-place-ids.md#장소-리뷰-등록수정-요청-dto)
+- moon — AI 사진 고지서 결정의 초안 읽기를 `SELECT *`·`Map` 형변환에서 열을 명시한 record로 바꿨습니다. API·DB 변경은 없습니다(검증: 청구서 관련 백엔드 테스트 통과). [적용 내용](wiki/topics/application.md)
+- moon — 관리자 공지 등록·수정 요청 DTO를 분리하고 등록 전용 `notify`를 OpenAPI와 프론트 타입에 명시했습니다. [공지 요청 계약](wiki/topics/community-operations.md#공지-등록수정-요청-dto)
+- moon — 관리자 신고 목록을 대상(글·댓글) 묶음 단위 쪽(`{ hasNext, items }`, `size` 기본 20)으로 바꾸고 `GET /api/admin/reports/counts`로 탭 배지·개수를 전체 기준으로 셉니다. 처리 후 건수와 현재 쪽을 함께 다시 읽습니다. 게시글 관리에서 펼친 글의 신고는 `postId`로 따로 읽습니다. OpenAPI·프론트 API 문서·훅·화면과 e2e 목업을 맞췄습니다. [관리자 신고 목록](wiki/topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
+- moon — 일정 목록·프로필·V25 변경 값을 한 SQL에서 읽어 최초·재조회·304를 활성 회원 인증 포함 SQL 2회로 처리합니다. 일정·분류·생일 설정·닉네임 쓰기마다 값을 갱신하고, 태그가 같으면 일정 행을 반환하지 않고 `304`를 보냅니다. [일정 목록의 조건부 조회](wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회) · [V25 적용](db/migrations/README.md#일정-목록-버전-v25)
+- moon — 메모 응답의 체크리스트 항목을 DTO로 표현하고, 기존 JSON의 추가 속성·누락·`null`을 보존하도록 OpenAPI와 프론트 응답 타입을 맞췄습니다. [메모 응답 계약](wiki/topics/ledger-memos.md#메모-응답-dto)
 - 곽성미 — 일정 카테고리 조회·추가에 `color`를 넣고 PATCH가 이름·색 중 보낸 것만 바꾸게 했습니다(빈 문자열은 자동 색, 미분류는 색만 변경). H2 552건, Testcontainers MySQL 8.0.46 43건 통과(응답 비교 테스트에 `color` 반영). [색 저장 기준](wiki/topics/database.md#일정-카테고리-색-v24)
 
 ### 2026-12-12
-- Claude — 지표 수집기·경보 규칙 초안(Prometheus·Blackbox·Alertmanager, 규칙 11개)을 `deploy/monitoring/`에 추가했습니다. [모니터링 초안](deploy/monitoring/README.md) · [스테이징 6단계](wiki/topics/staging-rehearsal.md#6-db-장애와-복구-경보-확인) (검증: promtool·amtool, 실제 백엔드·MySQL에서 DB 중지 시 준비 상태 경보 발생·복구. 웹훅 전달은 미검증)
-- Claude — 컨테이너 배포 초안 `deploy/`(백엔드·웹 Dockerfile, Nginx 템플릿, Compose, 백업 스크립트)를 추가했습니다. [배포 초안](deploy/README.md) · [스테이징 계획](wiki/topics/staging-rehearsal.md) (검증: 이미지 빌드, V1~V23 적용, 앱 시작, 자체 서명 HTTPS 응답. 실제 배포는 미검증)
-- Codex — 내 게시글 수와 메모 초안 준비 응답을 `PostCountResponse`·`LedgerMemoDraftResponse` record로 바꾸고, AI 고지서 결정은 초안 만료 시각을 한 번의 잠금 조회로 읽으며, 인기 검색어 캐시 만료 시 한 요청만 갱신하도록 했습니다.
-- Codex — 이메일 인증 확인·아이디 찾기·비밀번호 재설정 1단계·토큰 재발급 응답을 `Map`에서 record로 바꾸고, OpenAPI `VerificationToken`·`FindIdResult`·`ResetToken`·`AccessToken`과 프론트 응답 타입을 맞췄습니다. 비밀번호 재설정 1단계에 `404`를 명시했습니다. [인증 응답 계약](frontend/API.md#1-인증--내-정보-)
-- Codex — 일정 수정은 저장된 분류 번호를 그대로 쓰고, 분류 이름 조회는 `category`를 보낸 때만 합니다. 제목·완료만 바꾸는 수정에서 분류 조회 1회를 줄였습니다. [일정 수정 계약](wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
-- Codex — 모든 실패 응답을 `ApiErrorResponse`(`message`, 선택 `code`) record로 통일하고, 보안 필터의 401·403·정지 응답도 같은 모양으로 씁니다. OpenAPI `Error`와 프론트 `ApiErrorBody`를 맞췄습니다. [오류 응답 계약](frontend/API.md#0-공통-규칙)
-- Codex — 일반 게시글 목록·상세 응답 DTO와 프론트 타입을 분리하고 OpenAPI의 필수 필드·본문 길이·등록 상태 코드를 현행 API에 맞췄습니다. [게시글 응답 계약](wiki/topics/community-operations.md#게시글-응답-dto)
-- Codex — 일정 목록과 내 생일 표시 설정을 한 SQL로 읽어 일반 인증 요청의 조회를 2회로 줄였습니다. [자동 생일과 조회 기준](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
-- Codex — 메모 등록·수정 요청 DTO를 분리하고 부분 수정과 초안 확정·휴지통 계약을 OpenAPI 및 프론트 타입에 반영했습니다. [메모 요청 계약](wiki/topics/ledger-memos.md#메모-등록수정-요청-dto)
-- Codex — 일정 등록의 `RENT` 허용을 유지하고 비공개 운영 지표에 개인정보 없이 요청 횟수를 집계합니다. [일정 RENT 집계](wiki/topics/calendar-notifications.md#일정-rent-등록-요청-집계)
-- Codex — 회원 탈퇴와 같은 트랜잭션에 업로드 파일 삭제를 등록하고, 저장소 오류나 서버 재시작 뒤 예약 작업에서 이어서 삭제합니다. 탈퇴 H2 8건과 격리 MySQL 41건 통과. [재시도 동작](wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)
-- Codex — AI 대화 생성 응답 DTO를 적용하고 생성 `201`, 목록 필드, 선택 주제를 OpenAPI와 프론트 타입에 맞췄습니다. [AI 대화 계약](wiki/topics/service-integrations.md#ai-대화-응답-dto)
-- Codex — 일정 등록·수정 요청 DTO를 분리하고 등록 필수값과 수정의 생략·`null`·빈 문자열 동작을 OpenAPI와 프론트 타입에 반영했습니다. [일정 요청 계약](wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
+- moon — 배포 방식 결정(GCP 서울 VM + Compose) 반영: `deploy/README.md`에 GCP 준비 항목과 certbot webroot 갱신 절차를 추가하고 Compose 로그 크기를 제한했습니다. [GCP 준비](deploy/README.md#google-cloud-서울-vm-준비) (검증: Compose 문법. 실제 GCP는 미검증)
+- moon — 지표 수집기·경보 규칙 초안(Prometheus·Blackbox·Alertmanager, 규칙 11개)을 `deploy/monitoring/`에 추가했습니다. [모니터링 초안](deploy/monitoring/README.md) · [스테이징 6단계](wiki/topics/staging-rehearsal.md#6-db-장애와-복구-경보-확인) (검증: promtool·amtool, 실제 백엔드·MySQL에서 DB 중지 시 준비 상태 경보 발생·복구. 웹훅 전달은 미검증)
+- moon — 컨테이너 배포 초안 `deploy/`(백엔드·웹 Dockerfile, Nginx 템플릿, Compose, 백업 스크립트)를 추가했습니다. [배포 초안](deploy/README.md) · [스테이징 계획](wiki/topics/staging-rehearsal.md) (검증: 이미지 빌드, V1~V23 적용, 앱 시작, 자체 서명 HTTPS 응답. 실제 배포는 미검증)
+- moon — 게시글 목록은 본문 전체 대신 검색과 같은 규칙으로 다듬은 앞 120자 `preview`를 보내고, 전체 `body`는 상세 응답에서만 보냅니다. 프론트·OpenAPI·API 문서를 맞췄습니다. [게시글 응답 계약](wiki/topics/community-operations.md#게시글-응답-dto)
+- moon — 종류별 알림 받기 응답을 `Map` 대신 `NotificationTypes` record(여섯 칸 고정)로 바꿨습니다. JSON 모양은 그대로입니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
+- moon — 내 게시글 수와 메모 초안 준비 응답을 `PostCountResponse`·`LedgerMemoDraftResponse` record로 바꾸고, AI 고지서 결정은 초안 만료 시각을 한 번의 잠금 조회로 읽으며, 인기 검색어 캐시 만료 시 한 요청만 갱신하도록 했습니다.
+- moon — 이메일 인증 확인·아이디 찾기·비밀번호 재설정 1단계·토큰 재발급 응답을 `Map`에서 record로 바꾸고, OpenAPI `VerificationToken`·`FindIdResult`·`ResetToken`·`AccessToken`과 프론트 응답 타입을 맞췄습니다. 비밀번호 재설정 1단계에 `404`를 명시했습니다. [인증 응답 계약](frontend/API.md#1-인증--내-정보-)
+- moon — 일정 수정은 저장된 분류 번호를 그대로 쓰고, 분류 이름 조회는 `category`를 보낸 때만 합니다. 제목·완료만 바꾸는 수정에서 분류 조회 1회를 줄였습니다. [일정 수정 계약](wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
+- moon — 모든 실패 응답을 `ApiErrorResponse`(`message`, 선택 `code`) record로 통일하고, 보안 필터의 401·403·정지 응답도 같은 모양으로 씁니다. OpenAPI `Error`와 프론트 `ApiErrorBody`를 맞췄습니다. [오류 응답 계약](frontend/API.md#0-공통-규칙)
+- moon — 일반 게시글 목록·상세 응답 DTO와 프론트 타입을 분리하고 OpenAPI의 필수 필드·본문 길이·등록 상태 코드를 현행 API에 맞췄습니다. [게시글 응답 계약](wiki/topics/community-operations.md#게시글-응답-dto)
+- moon — 일정 목록과 내 생일 표시 설정을 한 SQL로 읽어 일반 인증 요청의 조회를 2회로 줄였습니다. [자동 생일과 조회 기준](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
+- moon — 메모 등록·수정 요청 DTO를 분리하고 부분 수정과 초안 확정·휴지통 계약을 OpenAPI 및 프론트 타입에 반영했습니다. [메모 요청 계약](wiki/topics/ledger-memos.md#메모-등록수정-요청-dto)
+- moon — 일정 등록의 `RENT` 허용을 유지하고 비공개 운영 지표에 개인정보 없이 요청 횟수를 집계합니다. [일정 RENT 집계](wiki/topics/calendar-notifications.md#일정-rent-등록-요청-집계)
+- moon — 회원 탈퇴와 같은 트랜잭션에 업로드 파일 삭제를 등록하고, 저장소 오류나 서버 재시작 뒤 예약 작업에서 이어서 삭제합니다. 탈퇴 H2 8건과 격리 MySQL 41건 통과. [재시도 동작](wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)
+- moon — AI 대화 생성 응답 DTO를 적용하고 생성 `201`, 목록 필드, 선택 주제를 OpenAPI와 프론트 타입에 맞췄습니다. [AI 대화 계약](wiki/topics/service-integrations.md#ai-대화-응답-dto)
+- moon — 일정 등록·수정 요청 DTO를 분리하고 등록 필수값과 수정의 생략·`null`·빈 문자열 동작을 OpenAPI와 프론트 타입에 반영했습니다. [일정 요청 계약](wiki/topics/calendar-notifications.md#일정-등록수정-요청-dto)
 
 ### 2026-12-11
 - jgkim7848-lab — 커뮤니티 글 · 댓글 도배 방지: 회원별로 글 30초 · 10분 5개 · 하루 30개(가입 24시간까지 10개), 댓글 5초 · 1분 10개 · 하루 200개. 지운 글도 세고 관리자는 제외, 넘으면 429. [쓰기 횟수 제한](wiki/topics/community-operations.md#글댓글-쓰기-횟수-제한)
-- Codex — 사진 업로드·게시글 첨부, 관리자 제재·신고, 동네 인증과 AI 대화의 API 문서를 현재 구현과 대조했습니다. OpenAPI 내부 참조 509개와 관련 프론트 28건 통과. [계약 정리와 팀 결정 사항](wiki/topics/project-status.md#구현-기준-계약-정리)
-- Codex — 생일 구분을 저장·조회하고 신규 음력 날짜 선택을 생일에만 제공하며, 기존 음력 기념일의 이름과 반복을 수정할 수 있게 했습니다. [생일 저장 계약](wiki/topics/calendar-notifications.md#기념일-입력-통합)
+- moon — 사진 업로드·게시글 첨부, 관리자 제재·신고, 동네 인증과 AI 대화의 API 문서를 현재 구현과 대조했습니다. OpenAPI 내부 참조 509개와 관련 프론트 28건 통과. [계약 정리와 팀 결정 사항](wiki/topics/project-status.md#구현-기준-계약-정리)
+- moon — 생일 구분을 저장·조회하고 신규 음력 날짜 선택을 생일에만 제공하며, 기존 음력 기념일의 이름과 반복을 수정할 수 있게 했습니다. [생일 저장 계약](wiki/topics/calendar-notifications.md#기념일-입력-통합)
 
 ### 2026-12-10
-- Codex — 음력 생년월일과 윤달을 보존하고 기념일·알림에 월 말일/양력 대체 기준을 적용했습니다. [생년월일·기념일 역법](wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)
-- Codex — 내가 쓴 장소 리뷰 목록을 DTO로 분리하고 개수·수정용 단건 조회를 추가했습니다. H2 13건 통과. [내 리뷰 API](wiki/topics/map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
-- Codex — 지금 뜨는 동네 이야기 API가 한국 시간 기준 이번 달 공개 글의 공감·댓글 순위 상위 5개를 반환합니다. H2 34건·격리 MySQL 1건 통과. [월간 순위](wiki/topics/community-operations.md#이번-달-지금-뜨는-동네-이야기)
-- Codex — 관리자 게시글 응답을 요약·상세 DTO로 분리하고 분류·동네·신고·작성자 검색을 서버 페이지에 적용했습니다. [관리자 게시글 API](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
-- Codex — 지도 저장 리스트의 일반 조회에서 회원 잠금을 제거하고, 리스트 삭제 시 해당 리스트와 무관한 즐겨찾기를 보존했습니다. [저장 리스트 조회](wiki/topics/map-place-ids.md#저장-리스트-조회의-회원-잠금)
+- moon — 음력 생년월일과 윤달을 보존하고 기념일·알림에 월 말일/양력 대체 기준을 적용했습니다. [생년월일·기념일 역법](wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)
+- moon — 내가 쓴 장소 리뷰 목록을 DTO로 분리하고 개수·수정용 단건 조회를 추가했습니다. H2 13건 통과. [내 리뷰 API](wiki/topics/map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
+- moon — 지금 뜨는 동네 이야기 API가 한국 시간 기준 이번 달 공개 글의 공감·댓글 순위 상위 5개를 반환합니다. H2 34건·격리 MySQL 1건 통과. [월간 순위](wiki/topics/community-operations.md#이번-달-지금-뜨는-동네-이야기)
+- moon — 관리자 게시글 응답을 요약·상세 DTO로 분리하고 분류·동네·신고·작성자 검색을 서버 페이지에 적용했습니다. [관리자 게시글 API](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
+- moon — 지도 저장 리스트의 일반 조회에서 회원 잠금을 제거하고, 리스트 삭제 시 해당 리스트와 무관한 즐겨찾기를 보존했습니다. [저장 리스트 조회](wiki/topics/map-place-ids.md#저장-리스트-조회의-회원-잠금)
 
 ### 2026-12-09
-- Codex — 설문에서 월급 자동·실수령 기록 방식을 저장하고 당월 갱신·지난 월 수정 차단·중복 방지를 적용했습니다. H2 85건·격리 MySQL 4건 통과. [월급 기록 방식](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
-- Codex — 같은 회원과 조회 기간의 일정 목록이 바뀌지 않으면 본문 없는 `304`를 반환합니다. [일정 목록의 조건부 조회](wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회)
-- Codex — 월급을 매달 실제 수령액으로 기록하도록 선택한 회원은 직접 입력·급여명세서를 수령 월에만 반영합니다. [변동 월급 기록](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
-- Codex — 메모를 서버 휴지통으로 이동·복원·영구 삭제하고, 이동한 지 30일이 지난 메모를 예약 작업에서 정리합니다. [메모 메뉴와 휴지통](wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)
-- Codex — AI 고지서 등록·취소 요청 DTO에서 `register`를 JSON 불리언으로 검증하고, 잘못된 값은 초안을 유지한 채 `400`을 반환합니다. [등록·취소 계약](wiki/topics/service-integrations.md#ai-고지서-등록취소-요청-dto)
-- Codex — 메모 목록의 조건부 요청은 회원별 변경 값으로 판정하고, 일치하면 메모 본문과 체크리스트를 읽지 않습니다. [조건부 조회](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+- moon — 설문에서 월급 자동·실수령 기록 방식을 저장하고 당월 갱신·지난 월 수정 차단·중복 방지를 적용했습니다. H2 85건·격리 MySQL 4건 통과. [월급 기록 방식](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+- moon — 같은 회원과 조회 기간의 일정 목록이 바뀌지 않으면 본문 없는 `304`를 반환합니다. [일정 목록의 조건부 조회](wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회)
+- moon — 월급을 매달 실제 수령액으로 기록하도록 선택한 회원은 직접 입력·급여명세서를 수령 월에만 반영합니다. [변동 월급 기록](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+- moon — 메모를 서버 휴지통으로 이동·복원·영구 삭제하고, 이동한 지 30일이 지난 메모를 예약 작업에서 정리합니다. [메모 메뉴와 휴지통](wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)
+- moon — AI 고지서 등록·취소 요청 DTO에서 `register`를 JSON 불리언으로 검증하고, 잘못된 값은 초안을 유지한 채 `400`을 반환합니다. [등록·취소 계약](wiki/topics/service-integrations.md#ai-고지서-등록취소-요청-dto)
+- moon — 메모 목록의 조건부 요청은 회원별 변경 값으로 판정하고, 일치하면 메모 본문과 체크리스트를 읽지 않습니다. [조건부 조회](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
 
 ### 2026-12-08
-- Codex — AI 대화에 메시지 ID 기준 페이지 조회를 추가해 최근 40개부터 읽습니다. [AI 메시지 페이지](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
-- Codex — 인기 검색어와 오타 교정 후보를 공개 글 존재 확인 SQL로 판정해 게시글 조인·정렬·응답 매핑을 줄였습니다. [후보 확인](wiki/topics/community-operations.md#인기-검색어-후보의-공개-글-확인)
-- Codex — 내 집 정보의 대출 설정 조회를 2회에서 1회로 줄이고, 저장에서도 변경 전·후 설정을 재사용합니다. H2 55건과 프론트 26건 통과. [대출 조회와 정산](wiki/topics/home-info.md#대출-설정-조회와-정산)
-- Codex — 공지 목록 SQL에서 본문 컬럼을 제외했습니다. 공지 통합 테스트 7건과 프론트 팝업 테스트 3건 통과. [공지 조회](wiki/topics/community-operations.md#공지-응답-dto)
-- Codex — 저장된 AI 메시지 카드에 종류별 응답 DTO를 적용하고 이전 지출 요약과 고지서 링크의 필드를 보존했습니다. H2 46건 통과. [저장된 카드 응답](wiki/topics/service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
-- Codex — 인기 검색어 기록 요청과 목록 응답에 DTO를 적용하고 JSON 입력 호환성과 `204`·`400` 응답을 보존했습니다. [인기 검색어 DTO](wiki/topics/community-operations.md#인기-검색어-요청응답-dto)
-- Codex — 수입 문서 공급자 503에 제한된 1회 재시도와 AI_UNAVAILABLE 안내를 추가하고 최종 실패 시 ZIP 사용량을 반환합니다. H2 25건 통과. [503 대응](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
-- Codex — 수입 문서의 upstream_request를 시간 초과·DNS·TLS·연결·응답 변환별로 구분하고 예외 클래스만 기록하도록 보완했습니다. 실제 합성 문서 호출에서는 공급자 503을 확인했습니다. [진단 범위](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
-- Codex — 월급 미반영 상태의 거래와 삭제 이력을 한 SQL 문으로 판정합니다. [월급 미반영 조회](wiki/topics/fixed-expenses.md#미반영-안내의-추가-조회-줄이기)
-- Codex — 수입 문서 삭제 후 동일 파일 재등록의 502 실패·재시도를 검증하고 개인정보 없는 서버 진단 로그를 추가했습니다. [재등록 오류 점검](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
-- Codex — 고정 수입의 직접 입력·수입 정보 자동 등록·문서 등록 경로를 저장·조회합니다. 관련 H2 54건과 격리 MySQL 3건 통과. [등록 경로](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
-- Codex — 게시글 공감·공감 취소에 공통 응답 DTO를 적용하고 OpenAPI에 두 필수 필드를 명시했습니다. [공감 응답](wiki/topics/community-operations.md#게시글-공감-응답-dto)
+- moon — AI 대화에 메시지 ID 기준 페이지 조회를 추가해 최근 40개부터 읽습니다. [AI 메시지 페이지](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
+- moon — 인기 검색어와 오타 교정 후보를 공개 글 존재 확인 SQL로 판정해 게시글 조인·정렬·응답 매핑을 줄였습니다. [후보 확인](wiki/topics/community-operations.md#인기-검색어-후보의-공개-글-확인)
+- moon — 내 집 정보의 대출 설정 조회를 2회에서 1회로 줄이고, 저장에서도 변경 전·후 설정을 재사용합니다. H2 55건과 프론트 26건 통과. [대출 조회와 정산](wiki/topics/home-info.md#대출-설정-조회와-정산)
+- moon — 공지 목록 SQL에서 본문 컬럼을 제외했습니다. 공지 통합 테스트 7건과 프론트 팝업 테스트 3건 통과. [공지 조회](wiki/topics/community-operations.md#공지-응답-dto)
+- moon — 저장된 AI 메시지 카드에 종류별 응답 DTO를 적용하고 이전 지출 요약과 고지서 링크의 필드를 보존했습니다. H2 46건 통과. [저장된 카드 응답](wiki/topics/service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
+- moon — 인기 검색어 기록 요청과 목록 응답에 DTO를 적용하고 JSON 입력 호환성과 `204`·`400` 응답을 보존했습니다. [인기 검색어 DTO](wiki/topics/community-operations.md#인기-검색어-요청응답-dto)
+- moon — 수입 문서 공급자 503에 제한된 1회 재시도와 AI_UNAVAILABLE 안내를 추가하고 최종 실패 시 ZIP 사용량을 반환합니다. H2 25건 통과. [503 대응](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+- moon — 수입 문서의 upstream_request를 시간 초과·DNS·TLS·연결·응답 변환별로 구분하고 예외 클래스만 기록하도록 보완했습니다. 실제 합성 문서 호출에서는 공급자 503을 확인했습니다. [진단 범위](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+- moon — 월급 미반영 상태의 거래와 삭제 이력을 한 SQL 문으로 판정합니다. [월급 미반영 조회](wiki/topics/fixed-expenses.md#미반영-안내의-추가-조회-줄이기)
+- moon — 수입 문서 삭제 후 동일 파일 재등록의 502 실패·재시도를 검증하고 개인정보 없는 서버 진단 로그를 추가했습니다. [재등록 오류 점검](wiki/topics/service-integrations.md#수입-문서-삭제-후-재등록-오류)
+- moon — 고정 수입의 직접 입력·수입 정보 자동 등록·문서 등록 경로를 저장·조회합니다. 관련 H2 54건과 격리 MySQL 3건 통과. [등록 경로](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
+- moon — 게시글 공감·공감 취소에 공통 응답 DTO를 적용하고 OpenAPI에 두 필수 필드를 명시했습니다. [공감 응답](wiki/topics/community-operations.md#게시글-공감-응답-dto)
 
 ### 2026-12-07
-- Codex — 가계부와 AI 대화의 사진 고지서 등록에 공통 저장 입력 DTO를 적용했습니다. [사진 고지서 저장 입력](wiki/topics/fixed-expenses.md#사진-고지서의-공통-저장-입력)
-- Codex — 월급 미반영 사유를 조회하고 삭제한 월급을 기존 직접 입력·문서 등록으로 재등록할 수 있게 했습니다. 관련 H2 53건 통과. [월급 반영 상태](wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
+- moon — 가계부와 AI 대화의 사진 고지서 등록에 공통 저장 입력 DTO를 적용했습니다. [사진 고지서 저장 입력](wiki/topics/fixed-expenses.md#사진-고지서의-공통-저장-입력)
+- moon — 월급 미반영 사유를 조회하고 삭제한 월급을 기존 직접 입력·문서 등록으로 재등록할 수 있게 했습니다. 관련 H2 53건 통과. [월급 반영 상태](wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
 
 ### 2026-12-06
 - 곽성미 — 백엔드 최적화 3단계: 자주 불리는 API의 요청당 SQL 개수를 재 보니 데이터가 늘어도 개수가 그대로라 N+1은 없었습니다. 로그인한 요청마다 하던 확인 조회 3번(세션 · 회원 · 지금 걸린 정지)을 한 번의 조회(`AuthRepository.requestAccount`)로 합쳐, 인증이 필요한 모든 API에서 요청당 SQL이 2개 줄었습니다(예: 일정 목록 4 → 2, 알림 6 → 4). 정지 기록 없이 상태만 SUSPENDED인 드문 경우는 예전 규칙으로 그대로 판단합니다. 주기적으로 다시 불리는 API의 SQL 개수 상한 테스트(`QueryBudgetTests`)를 추가했습니다.
 - 곽성미 — 백엔드 최적화 2단계: 여러 파일에 반복된 코드를 공용 도우미로 모았습니다. 토큰의 회원 · 세션 번호 읽기(`common/Jwts`, 25개 파일 50여 곳), DATETIME → Instant(`Sql.instant`), 한국 시간대(`Zones.KOREA`), 제어 문자 패턴 두 종류(`Text.CONTROL` · `CONTROL_EXCEPT_LINES`), 숫자 ID 검사와 "○○을(를) 찾을 수 없어요"(`Ids`), 닉네임 2~12자 규칙(`auth/Nicknames`). 동작 · 응답 변경 없음.
 - 곽성미 — 백엔드 최적화 1단계: Jackson 3에서 지원 중단된 `JsonNode.asText()`를 같은 동작의 `asString()`으로 바꾸고(32곳), 텍스트 블록 끝 공백 · 안 쓰는 import 2개 · 주석의 변경 이력(날짜 · 예전에는)을 정리했습니다. `-Xlint:all` 경고 33 → 0. 동작 변경 없음.
-- Codex — 수입 문서 등록 결과에 최신 분류·금액·수령일을 반환하는 회원별 단건 조회를 추가했습니다. [수입 문서 결과](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 고정 수입 목록·수입 합계는 누락 월급이 있을 때만 회원을 잠급니다. [월급 동기화](wiki/topics/ledger-memos.md#고정-수입-목록합계의-월급-동기화)
-- Codex — 최신 월급 문서로 반복 설정을 바꾸기 전에 이번 달을 포함해 수령일이 된 누락분을 기존 금액으로 채웁니다. H2 55건과 격리 MySQL 24건이 통과했습니다. [문서 월급 확정](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 프로필 편집·회원 주소 변경·소셜 첫 동의의 요청에 DTO를 적용하고 생략·`null`과 기존 오류 응답을 보존했습니다. [회원 정보 수정 요청](wiki/topics/application.md#회원-정보-수정-요청-dto)
-- Codex — 월별 고정 지출의 정상 저장 테스트에서 유효한 납부 기한을 실행일 기준으로 계산합니다. 백엔드 기본 검사 467건 통과, OCR 외부 연동 1건 건너뜀. [월별 등록 검증](wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)
-- Codex — 고정 수입 조회에 문서 등록 표시를 추가하고, 기존 파일 확인 시 연결된 거래 ID를 반환합니다. [가계부 조회와 문서 등록](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 이미 등록한 수입 문서는 미리보기에서 기존 수령 월을 반환하고, 재인식과 중복 저장을 막습니다. 검증은 H2 23건과 격리 MySQL 2건을 통과했습니다. [수입 문서 가져오기](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 사진 고지서를 선택한 달의 독립 지출로 저장하고, 수정과 삭제가 다른 달 금액에 영향을 주지 않도록 했습니다. [월별 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
-- Codex — 수기 신고서 OCR에 표 인식과 방향 감지를 요청해 고지서의 사용량과 청구 항목을 확인할 수 있게 했습니다. [OCR 요청](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
-- Codex — 문서 초안의 저장·만료 조회에 일관된 JDBC 시간 변환을 사용해 MySQL에서 새 초안이 즉시 만료되는 문제를 수정했습니다. [OCR 서버 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
-- Codex — 가계부 고정 수입과 AI 대화에서 수입 증빙 PDF·사진을 읽고 확인한 내용을 수령 월의 고정 수입으로 저장합니다. (DB: `V13__income_document_imports.sql`) [수입 문서 가져오기](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 문서로 확인한 월급은 해당 월 기록을 갱신하고 최신 수령 월을 마이페이지 월 수입에 반영합니다. 문서 중복과 메모만 수정했을 때의 수입 설정 덮어쓰기를 막았습니다. [수입 문서 등록 규칙](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 확인한 월급 문서를 설문 답변과 한 트랜잭션으로 저장하고, 가계부의 직접 월급 등록·수정·삭제를 해당 월에 적용합니다. [월별 직접 입력](wiki/topics/fixed-expenses.md#가계부의-월별-직접-입력)
-- Codex — 로컬 MySQL에 누락된 OCR 초안 테이블(V5)을 적용했고, 수기 신고서 초안 저장에 실패하면 일일 인식 횟수를 복구합니다. [OCR 오류와 재시도 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
+- moon — 수입 문서 등록 결과에 최신 분류·금액·수령일을 반환하는 회원별 단건 조회를 추가했습니다. [수입 문서 결과](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 고정 수입 목록·수입 합계는 누락 월급이 있을 때만 회원을 잠급니다. [월급 동기화](wiki/topics/ledger-memos.md#고정-수입-목록합계의-월급-동기화)
+- moon — 최신 월급 문서로 반복 설정을 바꾸기 전에 이번 달을 포함해 수령일이 된 누락분을 기존 금액으로 채웁니다. H2 55건과 격리 MySQL 24건이 통과했습니다. [문서 월급 확정](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 프로필 편집·회원 주소 변경·소셜 첫 동의의 요청에 DTO를 적용하고 생략·`null`과 기존 오류 응답을 보존했습니다. [회원 정보 수정 요청](wiki/topics/application.md#회원-정보-수정-요청-dto)
+- moon — 월별 고정 지출의 정상 저장 테스트에서 유효한 납부 기한을 실행일 기준으로 계산합니다. 백엔드 기본 검사 467건 통과, OCR 외부 연동 1건 건너뜀. [월별 등록 검증](wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)
+- moon — 고정 수입 조회에 문서 등록 표시를 추가하고, 기존 파일 확인 시 연결된 거래 ID를 반환합니다. [가계부 조회와 문서 등록](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 이미 등록한 수입 문서는 미리보기에서 기존 수령 월을 반환하고, 재인식과 중복 저장을 막습니다. 검증은 H2 23건과 격리 MySQL 2건을 통과했습니다. [수입 문서 가져오기](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 사진 고지서를 선택한 달의 독립 지출로 저장하고, 수정과 삭제가 다른 달 금액에 영향을 주지 않도록 했습니다. [월별 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
+- moon — 수기 신고서 OCR에 표 인식과 방향 감지를 요청해 고지서의 사용량과 청구 항목을 확인할 수 있게 했습니다. [OCR 요청](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+- moon — 문서 초안의 저장·만료 조회에 일관된 JDBC 시간 변환을 사용해 MySQL에서 새 초안이 즉시 만료되는 문제를 수정했습니다. [OCR 서버 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
+- moon — 가계부 고정 수입과 AI 대화에서 수입 증빙 PDF·사진을 읽고 확인한 내용을 수령 월의 고정 수입으로 저장합니다. (DB: `V13__income_document_imports.sql`) [수입 문서 가져오기](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 문서로 확인한 월급은 해당 월 기록을 갱신하고 최신 수령 월을 마이페이지 월 수입에 반영합니다. 문서 중복과 메모만 수정했을 때의 수입 설정 덮어쓰기를 막았습니다. [수입 문서 등록 규칙](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 확인한 월급 문서를 설문 답변과 한 트랜잭션으로 저장하고, 가계부의 직접 월급 등록·수정·삭제를 해당 월에 적용합니다. [월별 직접 입력](wiki/topics/fixed-expenses.md#가계부의-월별-직접-입력)
+- moon — 로컬 MySQL에 누락된 OCR 초안 테이블(V5)을 적용했고, 수기 신고서 초안 저장에 실패하면 일일 인식 횟수를 복구합니다. [OCR 오류와 재시도 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
 
 ### 2026-12-05
 - 곽성미 — 실제 MySQL 서버에서 AI 고지서 "가계부에 등록" · "등록 안 함"이 500으로 끝나던 문제를 고쳤습니다(초안 만료 시각을 `DATETIME` → `LocalDateTime`인데 `Timestamp`로 바꾸던 형 변환). MySQL 8 검사 추가. [AI 대화 고지서](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
 - jgkim7848-lab — 가계부에 들어간 월급 줄도 그 달 금액 · 메모를 고칠 수 있습니다(`PUT /api/ledger/income/{id}`, 날짜 · 분류는 그대로). 가장 최근 월급 줄을 고치면 내 정보 수입 정보 금액도 같이 바뀝니다(지난 달 줄은 그 달만). 그전 409 차단을 금액 수정만 허용으로 바꿈. 검증: 백엔드 417(1개 건너뜀). [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)
-- Codex — 메모 목록의 현재 값이 `If-None-Match`와 일치하면 본문 없는 `304`를 반환합니다. [메모 목록의 조건부 조회](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
-- Codex — 알림 목록에서 최근에 비교한 일정과 알림의 재계산을 줄이고, 일정 저장·알림 설정·한국 날짜가 바뀌면 다시 확인합니다. [일정 알림 계산](wiki/topics/calendar-notifications.md#알림-목록-조회-부하-줄이기)
-- Codex — 일정 분류와 프리셋 목록의 회원 잠금을 기본값 초기화가 필요한 요청으로 줄였습니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
-- Codex — 기타 수입 목록 조회에서 월급 자동 등록 동기화를 생략해 회원 잠금과 월급 설정 조회를 줄였습니다. [기타 수입 조회](wiki/topics/ledger-memos.md#기타-수입-조회와-월급-동기화)
-- Codex — AI 대화 카드의 저장 요청을 종류별 DTO로 검증하고 이전 대화의 카드와 고지서 등록 결과 복원을 보완했습니다. [카드 저장 계약](wiki/topics/service-integrations.md#ai-대화-카드-저장-요청-dto)
-- Codex — 내 개인 정보 수정에 요청 DTO를 적용하고 생년월일 삭제 요청을 OpenAPI와 프론트 타입에 명시했습니다 (검증: 관련 H2 55개 · 프론트 12개). [개인 정보 수정 계약](wiki/topics/application.md#내-개인-정보-수정-요청-dto)
-- Codex — 관리자 요약 통계에 응답 DTO를 적용하고 SQL 열 이름으로 집계값을 연결했습니다 (검증: 관련 H2 62개 · 프론트 4개). [관리자 요약 통계 계약](wiki/topics/community-operations.md#관리자-요약-통계-응답-dto)
-- Codex — 고정 지출 납부·해지 요청을 DTO로 검증하고 서비스에 납부 여부와 해지 날짜를 전달합니다 (검증: 관련 H2 74개 · 프론트 30개). [납부·해지 API 계약](wiki/topics/fixed-expenses.md#납부해지-요청-dto)
-- Codex — 내 정보 응답에 쓰는 DB 조회를 8~9회에서 2회로 줄이고, 로그인·가입·회원 수정·첫 주거 설문 완료에 같은 조회를 적용했습니다. [회원 응답 조회 최적화](wiki/topics/application.md#회원-응답-조회-최적화)
-- Codex — 선택 월 고정 지출을 삭제할 때 연결 메모를 함께 지우고, 고지서 등록 실패 후 같은 사진이나 확인 요청을 다시 사용할 수 있게 했습니다. [월별 삭제](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신) · [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
+- moon — 메모 목록의 현재 값이 `If-None-Match`와 일치하면 본문 없는 `304`를 반환합니다. [메모 목록의 조건부 조회](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+- moon — 알림 목록에서 최근에 비교한 일정과 알림의 재계산을 줄이고, 일정 저장·알림 설정·한국 날짜가 바뀌면 다시 확인합니다. [일정 알림 계산](wiki/topics/calendar-notifications.md#알림-목록-조회-부하-줄이기)
+- moon — 일정 분류와 프리셋 목록의 회원 잠금을 기본값 초기화가 필요한 요청으로 줄였습니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
+- moon — 기타 수입 목록 조회에서 월급 자동 등록 동기화를 생략해 회원 잠금과 월급 설정 조회를 줄였습니다. [기타 수입 조회](wiki/topics/ledger-memos.md#기타-수입-조회와-월급-동기화)
+- moon — AI 대화 카드의 저장 요청을 종류별 DTO로 검증하고 이전 대화의 카드와 고지서 등록 결과 복원을 보완했습니다. [카드 저장 계약](wiki/topics/service-integrations.md#ai-대화-카드-저장-요청-dto)
+- moon — 내 개인 정보 수정에 요청 DTO를 적용하고 생년월일 삭제 요청을 OpenAPI와 프론트 타입에 명시했습니다 (검증: 관련 H2 55개 · 프론트 12개). [개인 정보 수정 계약](wiki/topics/application.md#내-개인-정보-수정-요청-dto)
+- moon — 관리자 요약 통계에 응답 DTO를 적용하고 SQL 열 이름으로 집계값을 연결했습니다 (검증: 관련 H2 62개 · 프론트 4개). [관리자 요약 통계 계약](wiki/topics/community-operations.md#관리자-요약-통계-응답-dto)
+- moon — 고정 지출 납부·해지 요청을 DTO로 검증하고 서비스에 납부 여부와 해지 날짜를 전달합니다 (검증: 관련 H2 74개 · 프론트 30개). [납부·해지 API 계약](wiki/topics/fixed-expenses.md#납부해지-요청-dto)
+- moon — 내 정보 응답에 쓰는 DB 조회를 8~9회에서 2회로 줄이고, 로그인·가입·회원 수정·첫 주거 설문 완료에 같은 조회를 적용했습니다. [회원 응답 조회 최적화](wiki/topics/application.md#회원-응답-조회-최적화)
+- moon — 선택 월 고정 지출을 삭제할 때 연결 메모를 함께 지우고, 고지서 등록 실패 후 같은 사진이나 확인 요청을 다시 사용할 수 있게 했습니다. [월별 삭제](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신) · [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
 
 ### 2026-12-04
-- Codex — 홈 메모 설정의 조회·저장에 공통 응답 DTO를 적용하고 자동 표시와 빈 선택의 계약을 명시했습니다. [홈 메모 설정 응답 DTO](wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto)
-- Codex — 생활 설정 전체 저장에 요청 DTO를 적용하고, 값 생략·초기화와 기존 동네 인증 위치의 보존 규칙을 요청 계약에 명시했습니다. [생활 설정 요청 DTO](wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
-- Codex — 행정구역 목록과 주변 동네 조회, 동네 인증에 응답 DTO를 적용하고 기존 JSON 계약을 OpenAPI에 명시했습니다. [동네 응답 DTO](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
-- Codex — 앱·MySQL 상태를 분리한 Actuator와 월세 알림·계약 자동 등록·데이터 정리의 Micrometer 지표를 추가했습니다. [운영 감시](wiki/topics/project-status.md#백엔드-운영-감시-적용-순서)
-- Codex — 일정 분류와 프리셋에서 필요한 항목만 조회하고, 분류 등록 응답에 INSERT의 생성 키를 사용합니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
-- Codex — 월별 고정 지출 조회에 자동 등록할 내역 또는 시간대 저장이 필요한지 표시합니다. [자동 등록 호출 줄이기](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
-- Codex — 최근 12개월 수입 합계를 DB에서 월별로 집계해 서버가 받는 결과를 최대 12행으로 줄였습니다. [수입 합계](wiki/topics/ledger-memos.md#최근-12개월-수입-합계)
-- Codex — 종류별 알림 설정 PATCH에 요청 DTO를 적용했습니다. 생략한 값은 보존하고 명시적 `null`과 잘못된 종류를 저장 전에 거절합니다. [알림 설정 요청 DTO](wiki/topics/calendar-notifications.md#알림-설정-요청-dto)
+- moon — 홈 메모 설정의 조회·저장에 공통 응답 DTO를 적용하고 자동 표시와 빈 선택의 계약을 명시했습니다. [홈 메모 설정 응답 DTO](wiki/topics/ledger-memos.md#홈-메모-설정-응답-dto)
+- moon — 생활 설정 전체 저장에 요청 DTO를 적용하고, 값 생략·초기화와 기존 동네 인증 위치의 보존 규칙을 요청 계약에 명시했습니다. [생활 설정 요청 DTO](wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
+- moon — 행정구역 목록과 주변 동네 조회, 동네 인증에 응답 DTO를 적용하고 기존 JSON 계약을 OpenAPI에 명시했습니다. [동네 응답 DTO](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
+- moon — 앱·MySQL 상태를 분리한 Actuator와 월세 알림·계약 자동 등록·데이터 정리의 Micrometer 지표를 추가했습니다. [운영 감시](wiki/topics/project-status.md#백엔드-운영-감시-적용-순서)
+- moon — 일정 분류와 프리셋에서 필요한 항목만 조회하고, 분류 등록 응답에 INSERT의 생성 키를 사용합니다. [일정 분류·프리셋 조회](wiki/topics/calendar-notifications.md#일정-분류프리셋-조회-최적화)
+- moon — 월별 고정 지출 조회에 자동 등록할 내역 또는 시간대 저장이 필요한지 표시합니다. [자동 등록 호출 줄이기](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
+- moon — 최근 12개월 수입 합계를 DB에서 월별로 집계해 서버가 받는 결과를 최대 12행으로 줄였습니다. [수입 합계](wiki/topics/ledger-memos.md#최근-12개월-수입-합계)
+- moon — 종류별 알림 설정 PATCH에 요청 DTO를 적용했습니다. 생략한 값은 보존하고 명시적 `null`과 잘못된 종류를 저장 전에 거절합니다. [알림 설정 요청 DTO](wiki/topics/calendar-notifications.md#알림-설정-요청-dto)
 
 ### 2026-12-03
 - jgkim7848-lab — 월급을 저장하면 이번 달 월급을 수령일 전이라도 바로 고정 수입에 넣습니다(수령일 날짜). 받기 전인 이번 달 기록은 설정을 바꾸면 따라 바뀌고 0원이면 지워지며, 가계부 수입 목록은 그 달 끝까지 · 월별 합계는 이번 달 끝까지 셉니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록) **→ 같은 날 PR #189 동작으로 되돌림**([월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록))
@@ -135,52 +153,52 @@
 - jgkim7848-lab — 알림을 종류별(일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내)로 끌 수 있게 `PATCH /api/me/settings/notifications`가 `notiTypes`를 받고, 설정 · 내 집 정보 응답에 `notiTypes`를 넣었습니다. 일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 조치 알림을 만드는 곳이 모두 `NotificationKind` · `NotificationRepository.wantsNotifications`로 전체 스위치와 그 종류 스위치를 함께 확인합니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
 - jgkim7848-lab — 오늘 변경 전체 점검: 백엔드 416(1개 건너뜀) · 프론트 단위 288 · 타입 검사 · 빌드 · Playwright 13 · DB 정적 검사 8 · 위키 문서 동기화 검사 통과, 민감정보 없음. 걸린 위키 5곳(`application` · `ledger-memos` · `map-place-ids` · `service-integrations` · `trash-schedules`)에 바뀐 내용 · 확인 기록을 남겼습니다. [위키 작업 로그](wiki/log.md)
 - jgkim7848-lab — 같은 날 바꾼 월급 동작(이번 달 월급을 수령일 전에 미리 등록, 가계부에서 지운 달을 수입 정보 재저장 시 다시 등록, 수입 목록 · 합계를 그 달 끝까지)을 팀 확인에 따라 PR #189 동작으로 되돌렸습니다(`SalaryService` · `LedgerService` · 테스트). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
-- Codex — 가계부 메모 초안 준비 요청에 DTO를 적용하고, 프론트에서 기존 메모 ID와 초안 키를 여는 경로에 맞춰 보냅니다. [가계부 메모 초안 준비 요청 DTO](wiki/topics/ledger-memos.md#가계부-메모-초안-준비-요청-dto)
-- Codex — 우리 동네 쓰레기 배출표의 장소·품목 응답에 DTO를 적용하고 회원 주소를 다시 확인하는 조건을 화면과 API 문서에 명시했습니다. [배출표 응답 DTO](wiki/topics/trash-schedules.md#배출표-응답-dto)
-- Codex — 월급 설정 저장 요청에 DTO를 적용했습니다. 세 필드의 자료형과 범위를 검증하고 첫 설문의 초안 저장 및 기존 가계부 월급 이력을 보존합니다. [월급 설정 저장 요청 DTO](wiki/topics/fixed-expenses.md#월급-설정-저장-요청-dto)
-- Codex — 내 집 정보·대출 저장에 요청 DTO를 적용하고 필드 생략과 `null` 처리, 설문과의 계약 검증을 보존했습니다. [저장 요청 DTO](wiki/topics/home-info.md#내-집-정보대출-저장-요청-dto)
+- moon — 가계부 메모 초안 준비 요청에 DTO를 적용하고, 프론트에서 기존 메모 ID와 초안 키를 여는 경로에 맞춰 보냅니다. [가계부 메모 초안 준비 요청 DTO](wiki/topics/ledger-memos.md#가계부-메모-초안-준비-요청-dto)
+- moon — 우리 동네 쓰레기 배출표의 장소·품목 응답에 DTO를 적용하고 회원 주소를 다시 확인하는 조건을 화면과 API 문서에 명시했습니다. [배출표 응답 DTO](wiki/topics/trash-schedules.md#배출표-응답-dto)
+- moon — 월급 설정 저장 요청에 DTO를 적용했습니다. 세 필드의 자료형과 범위를 검증하고 첫 설문의 초안 저장 및 기존 가계부 월급 이력을 보존합니다. [월급 설정 저장 요청 DTO](wiki/topics/fixed-expenses.md#월급-설정-저장-요청-dto)
+- moon — 내 집 정보·대출 저장에 요청 DTO를 적용하고 필드 생략과 `null` 처리, 설문과의 계약 검증을 보존했습니다. [저장 요청 DTO](wiki/topics/home-info.md#내-집-정보대출-저장-요청-dto)
 
 ### 2026-12-02
 - 곽성미 — 회원이 운영자가 숨기거나 지운 내 글 · 댓글 · 장소 리뷰를 보는 `GET /api/me/moderated-content`를 추가하고, 장소 리뷰 신고에 리뷰 작성자를 남깁니다. [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)
-- Codex — ‘알림 받기’의 설정 조회와 전체 저장을 전용 PATCH 한 번으로 줄였습니다. [알림 받기 저장](wiki/topics/calendar-notifications.md#알림-받기-저장)
-- Codex — 가계부 메모 초안과 기본 폴더를 새로 만들 때 INSERT 생성 키를 사용하고 기존 초안과 폴더는 조회해서 재사용합니다. [가계부 메모 초안의 생성 키](wiki/topics/ledger-memos.md#가계부-메모-초안의-생성-키)
-- Codex — 관리비 등록 중복 확인에서 선택한 달의 월별 기록과 판정에 필요한 네 열만 읽습니다. [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
-- Codex — 월별 고정 지출 등록·수정에 각각 요청 DTO를 적용했습니다. 고지서 확정과 등록 검증을 공유하고 메모 생략·비우기 규칙을 보존합니다. [월별 등록·수정 요청 DTO](wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)
+- moon — ‘알림 받기’의 설정 조회와 전체 저장을 전용 PATCH 한 번으로 줄였습니다. [알림 받기 저장](wiki/topics/calendar-notifications.md#알림-받기-저장)
+- moon — 가계부 메모 초안과 기본 폴더를 새로 만들 때 INSERT 생성 키를 사용하고 기존 초안과 폴더는 조회해서 재사용합니다. [가계부 메모 초안의 생성 키](wiki/topics/ledger-memos.md#가계부-메모-초안의-생성-키)
+- moon — 관리비 등록 중복 확인에서 선택한 달의 월별 기록과 판정에 필요한 네 열만 읽습니다. [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
+- moon — 월별 고정 지출 등록·수정에 각각 요청 DTO를 적용했습니다. 고지서 확정과 등록 검증을 공유하고 메모 생략·비우기 규칙을 보존합니다. [월별 등록·수정 요청 DTO](wiki/topics/fixed-expenses.md#월별-등록수정-요청-dto)
 - 곽성미 — 커뮤니티 검색이 본문의 사진 · 문단 모양 표시 줄을 빼고 비교하고, 목록 요약에 첫 사진 `thumbnail`을 넣었습니다. [표시 줄 제외](wiki/topics/community-operations.md#편집기-표시-줄-제외) · [목록 사진](wiki/topics/community-operations.md#게시글-응답-dto)
 - 곽성미 — 운영 조치 · 경고 알림에 `sanctions` 링크를 붙이고 경고 안내 창 확인과 경고 알림 읽음을 연결했습니다. [운영 조치 알림](wiki/topics/community-operations.md#운영-조치-알림의-이동-화면)
 - 곽성미 — 내 집 정보 저장 뒤 안 읽은 월세 알림의 금액 · 기한을 다시 쓰고, 알림 목록 조회는 바꿀 것이 있을 때만 잠그며, 월세 알림 정리는 납부 · 내 집 정보 저장 때 합니다. 계약 자동 등록 스케줄러는 이번 달 기록이 빠진 회원만 고릅니다. [알림 조회](wiki/topics/calendar-notifications.md#알림-목록-조회-부하-줄이기) · [월세 알림](wiki/topics/fixed-expenses.md#월세-알림)
 
 ### 2026-12-01
-- Codex — 브라우저 일정 조회와 서버 기간 검증을 OpenAPI에 반영하고, 고정 지출·고지서의 주거비 등록 충돌 조건을 문서에 추가했습니다. [일정 조회](wiki/topics/calendar-notifications.md#일정-응답-dto) · [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
-- Codex — 월별 고정 지출을 등록·수정할 때 계약과 저장 시간대를 한 번에 읽고 관리비 중복 확인과 미납 기록 갱신에도 같은 계약을 사용합니다. [저장 시 계약·시간대 조회](wiki/topics/fixed-expenses.md#저장-시-계약시간대-조회)
+- moon — 브라우저 일정 조회와 서버 기간 검증을 OpenAPI에 반영하고, 고정 지출·고지서의 주거비 등록 충돌 조건을 문서에 추가했습니다. [일정 조회](wiki/topics/calendar-notifications.md#일정-응답-dto) · [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
+- moon — 월별 고정 지출을 등록·수정할 때 계약과 저장 시간대를 한 번에 읽고 관리비 중복 확인과 미납 기록 갱신에도 같은 계약을 사용합니다. [저장 시 계약·시간대 조회](wiki/topics/fixed-expenses.md#저장-시-계약시간대-조회)
 
 ### 2026-11-30
-- Codex — 월세·전세 계약 비용의 고정 지출 직접 등록을 제한하고, 같은 달에 수동 등록과 계약 자동 등록으로 관리비 등 주거비가 중복되는 경로를 막았습니다. [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
-- Codex — 가계부 수입·기타 지출 수정의 존재 확인과 기존 메모 조회를 한 쿼리로 합쳤습니다. H2 통합 테스트 29개 통과. [가계부 저장 트랜잭션](wiki/topics/ledger-memos.md#가계부-저장-트랜잭션)
-- Codex — 내 집 정보 저장의 관리비 항목 변경과 미납분 재계산을 고정 지출 모듈로 옮겼습니다. 검증: 백엔드 383 · 격리 MySQL 5. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
-- Codex — 일정 분류·프리셋과 내 개인 정보에 응답 DTO를 적용했습니다. OpenAPI를 기존 등록·수정 상태 코드와 개인 정보 `null` 규칙에 맞췄습니다. [일정 분류·프리셋](wiki/topics/calendar-notifications.md#일정-분류프리셋-응답-dto) · [개인 정보 DTO](wiki/topics/application.md#내-개인-정보-응답-dto)
-- Codex — AI 대화의 고지서 인식·등록 결정 응답을 DTO로 정의하고 응답 필드와 등록·취소별 링크 카드 조건을 OpenAPI에 맞췄습니다. [고지서 응답 DTO](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
+- moon — 월세·전세 계약 비용의 고정 지출 직접 등록을 제한하고, 같은 달에 수동 등록과 계약 자동 등록으로 관리비 등 주거비가 중복되는 경로를 막았습니다. [주거비 중복 등록](wiki/topics/fixed-expenses.md#주거비-중복-등록)
+- moon — 가계부 수입·기타 지출 수정의 존재 확인과 기존 메모 조회를 한 쿼리로 합쳤습니다. H2 통합 테스트 29개 통과. [가계부 저장 트랜잭션](wiki/topics/ledger-memos.md#가계부-저장-트랜잭션)
+- moon — 내 집 정보 저장의 관리비 항목 변경과 미납분 재계산을 고정 지출 모듈로 옮겼습니다. 검증: 백엔드 383 · 격리 MySQL 5. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
+- moon — 일정 분류·프리셋과 내 개인 정보에 응답 DTO를 적용했습니다. OpenAPI를 기존 등록·수정 상태 코드와 개인 정보 `null` 규칙에 맞췄습니다. [일정 분류·프리셋](wiki/topics/calendar-notifications.md#일정-분류프리셋-응답-dto) · [개인 정보 DTO](wiki/topics/application.md#내-개인-정보-응답-dto)
+- moon — AI 대화의 고지서 인식·등록 결정 응답을 DTO로 정의하고 응답 필드와 등록·취소별 링크 카드 조건을 OpenAPI에 맞췄습니다. [고지서 응답 DTO](wiki/topics/service-integrations.md#ai-대화-고지서-응답-dto)
 
 ### 2026-11-29
-- Codex — 관리자 회원 목록에 기간·영구 정지 조건을 추가하고 게시글·신고 작성자 일괄 조회 API를 연결했습니다. [관리자 회원 API](wiki/topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)
-- Codex — 수기 신고서 OCR에서 OCR.space의 빈 사진 안내를 미인식으로 처리합니다. [실제 OCR 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
-- Codex — 관리자 게시글·댓글 신고 목록에 `AdminReportResponse`를 적용하고 기존 응답에 맞춰 OpenAPI와 프론트 API 문서를 갱신했습니다. [신고 목록 응답 DTO](wiki/topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
+- moon — 관리자 회원 목록에 기간·영구 정지 조건을 추가하고 게시글·신고 작성자 일괄 조회 API를 연결했습니다. [관리자 회원 API](wiki/topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)
+- moon — 수기 신고서 OCR에서 OCR.space의 빈 사진 안내를 미인식으로 처리합니다. [실제 OCR 검증](wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
+- moon — 관리자 게시글·댓글 신고 목록에 `AdminReportResponse`를 적용하고 기존 응답에 맞춰 OpenAPI와 프론트 API 문서를 갱신했습니다. [신고 목록 응답 DTO](wiki/topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
 - 곽성미 — 인기 검색어 API `GET · POST /api/posts/search-terms`(최근 7일 많이 검색한 순 · 공개 글로 검색되는 말만 · 누가 검색했는지 저장 안 함)와 내가 쓴 글 `GET /api/posts/mine`. 프로필 편집 닉네임 길이를 이모지 한 글자 기준으로(`ProfilePatch`). 전세로 바꿔 미납 월세 기록이 지워지면 월세 알림도 정리. [커뮤니티](wiki/topics/community-operations.md#동네-글과-조회-집계) · [일정·알림](wiki/topics/calendar-notifications.md#알림-생성과-읽음-상태) · 검증: 백엔드 374 · MySQL 통합 4
-- Codex — AI 수기 신고서 사진을 OCR.space Engine 3으로 읽고 기존 고지서 메모에 연결합니다. [OCR.space 서버 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
-- Codex — 고객센터 문의 목록·등록·답변에 공통 `InquiryResponse`를 적용하고 기존 문자열 ID와 미답변의 `answer: null`을 보존했습니다. [고객센터 문의 응답 DTO](wiki/topics/community-operations.md#고객센터-문의-응답-dto)
-- Codex — AI 수기 신고서의 등록과 수정을 월별 고정 지출의 기존 메모 연결에 적용했습니다. 고지서 소유권과 동시 편집을 확인하고 실제 Document AI 점검 절차를 추가했습니다. [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — AI 수기 신고서 사진을 OCR.space Engine 3으로 읽고 기존 고지서 메모에 연결합니다. [OCR.space 서버 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+- moon — 고객센터 문의 목록·등록·답변에 공통 `InquiryResponse`를 적용하고 기존 문자열 ID와 미답변의 `answer: null`을 보존했습니다. [고객센터 문의 응답 DTO](wiki/topics/community-operations.md#고객센터-문의-응답-dto)
+- moon — AI 수기 신고서의 등록과 수정을 월별 고정 지출의 기존 메모 연결에 적용했습니다. 고지서 소유권과 동시 편집을 확인하고 실제 Document AI 점검 절차를 추가했습니다. [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - 곽성미 — 성능: 월급 동기화의 달마다 조회를 두 번으로, 고정 지출 월 목록의 항목별 메모 조회를 한 번으로, 1분마다 도는 계약 자동 등록이 같은 시간대를 다시 쓰지 않게. 커뮤니티 사진 20장 · 합계 20MB(`CommunityService`, OpenAPI `maxItems` 20), 미연결 사진 업로드 한도 20 → 40장. 인덱스 5개 등 DB · 동작 변경은 남은 일로 기록. [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분) · 검증: 백엔드 366
-- Codex — 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력에 응답 DTO를 적용했습니다. 기존 JSON 필드와 `null` 처리를 보존하고 OpenAPI를 맞췄습니다. [회원 목록·제재 이력 응답 DTO](wiki/topics/community-operations.md#회원-목록제재-이력-응답-dto)
-- Codex — AI 메시지 요청에서 사진과 같은 대화방의 최근 메시지를 Gemini에 보내 분석하고, 질문과 답변 텍스트를 저장합니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
-- Codex — 전기·가스·수도·관리비의 Gemini 인식 결과를 수정해 월별 고정 지출에 등록하는 API와 Document AI 수기 신고서 OCR을 추가했습니다. 확인 요청의 중복 처리를 막고 개인 메모 저장을 연결했습니다. [문서 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
-- Codex — AI 대화 목록·메시지와 질문·답변 저장에 응답 DTO를 적용했습니다. 대화 목록의 `null`, 선택 카드와 고지서 답변의 JSON 계약을 보존했고, 적용 전후 백엔드 통합 테스트 31개가 통과했습니다. [AI 대화 응답 DTO](wiki/topics/service-integrations.md#ai-대화-응답-dto)
-- Codex — 공지 목록·상세·팝업과 관리자 등록·수정 응답에 공통 `NoticeResponse`를 적용했습니다. 목록의 본문 생략과 다른 응답의 본문 포함을 보존했으며, 적용 전후 공지 통합 테스트 6개가 통과했습니다. [공지 응답 DTO](wiki/topics/community-operations.md#공지-응답-dto)
+- moon — 관리자 회원 목록·제재 및 해제 결과, 관리자·회원 본인 제재 이력에 응답 DTO를 적용했습니다. 기존 JSON 필드와 `null` 처리를 보존하고 OpenAPI를 맞췄습니다. [회원 목록·제재 이력 응답 DTO](wiki/topics/community-operations.md#회원-목록제재-이력-응답-dto)
+- moon — AI 메시지 요청에서 사진과 같은 대화방의 최근 메시지를 Gemini에 보내 분석하고, 질문과 답변 텍스트를 저장합니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
+- moon — 전기·가스·수도·관리비의 Gemini 인식 결과를 수정해 월별 고정 지출에 등록하는 API와 Document AI 수기 신고서 OCR을 추가했습니다. 확인 요청의 중복 처리를 막고 개인 메모 저장을 연결했습니다. [문서 연동](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+- moon — AI 대화 목록·메시지와 질문·답변 저장에 응답 DTO를 적용했습니다. 대화 목록의 `null`, 선택 카드와 고지서 답변의 JSON 계약을 보존했고, 적용 전후 백엔드 통합 테스트 31개가 통과했습니다. [AI 대화 응답 DTO](wiki/topics/service-integrations.md#ai-대화-응답-dto)
+- moon — 공지 목록·상세·팝업과 관리자 등록·수정 응답에 공통 `NoticeResponse`를 적용했습니다. 목록의 본문 생략과 다른 응답의 본문 포함을 보존했으며, 적용 전후 공지 통합 테스트 6개가 통과했습니다. [공지 응답 DTO](wiki/topics/community-operations.md#공지-응답-dto)
 
 ### 2026-11-28
 - 곽성미 — 화면에서 쓰지 않는 API 7개 삭제: `GET /api/events/search`, `GET /api/trash-schedules?regionId=`, `POST /api/admin/sanctions/bulk`, `PATCH /api/admin/reports/{id}`, `GET /api/posts/home-tips`, `PUT`·`DELETE /api/admin/posts/{id}/home-tip`. 이 API만 쓰던 서비스 · 저장소 메서드와 테스트 3개(홈 꿀팁 2 · 일괄 정지 1)도 지움. 신고 숨김 · 배출표 표 모양 검증은 남은 API(대상별 신고 처리 · 내 배출표)로 옮김. DB `posts.is_home_tip` · 응답 `homeTip` 은 유지. OpenAPI 105 paths, 백엔드 352개 통과 [애플리케이션](wiki/topics/application.md#화면에서-호출하지-않는-api)
-- Codex — 메모 폴더의 생성·조회·수정·삭제에 Spring Data JPA를 적용했습니다. 회원별 접근, 이름 중복 `409`, 폴더를 지울 때 메모가 미분류로 이동하는 동작을 보존합니다. [메모 폴더 저장과 검증](wiki/topics/ledger-memos.md#폴더와-메모-동기화)
-- Codex — 메모 목록·등록·수정에 공통 `MemoResponse`를 적용하고 문자열 ID, 체크리스트, 선택 필드의 `null` 응답을 보존했습니다. [메모 응답 DTO](wiki/topics/ledger-memos.md#메모-응답-dto)
-- Codex — 수입·기타 지출 등록과 월급 자동 등록에서 DB가 반환한 생성 키를 사용해 메모·월급 연결에 필요한 ID를 받습니다. [가계부·월급 등록](wiki/topics/ledger-memos.md#가계부월급-등록의-생성-키)
+- moon — 메모 폴더의 생성·조회·수정·삭제에 Spring Data JPA를 적용했습니다. 회원별 접근, 이름 중복 `409`, 폴더를 지울 때 메모가 미분류로 이동하는 동작을 보존합니다. [메모 폴더 저장과 검증](wiki/topics/ledger-memos.md#폴더와-메모-동기화)
+- moon — 메모 목록·등록·수정에 공통 `MemoResponse`를 적용하고 문자열 ID, 체크리스트, 선택 필드의 `null` 응답을 보존했습니다. [메모 응답 DTO](wiki/topics/ledger-memos.md#메모-응답-dto)
+- moon — 수입·기타 지출 등록과 월급 자동 등록에서 DB가 반환한 생성 키를 사용해 메모·월급 연결에 필요한 ID를 받습니다. [가계부·월급 등록](wiki/topics/ledger-memos.md#가계부월급-등록의-생성-키)
 - moon — 일정 목록·검색·등록·수정 응답을 `CalendarEventResponse`로 통일했습니다. 기존 JSON의 문자열 ID·종일 빈 시간·분류 `null`을 보존하고, OpenAPI의 일정 등록 상태를 실제 응답 `201`로 맞췄습니다. 최신 `dev` 반영 후 백엔드 H2 356개 통과. [일정 응답 계약과 검증](wiki/topics/calendar-notifications.md#일정-응답-dto)
 - 곽성미 — `GET /api/posts` 에 `regionId`(기준 동네) 추가: 주면 내 동네 대신 그 동네 글(scope 생략 시 here, near 는 이웃 포함). `scope=all` 과 함께면 400, 없는 동네면 404. 테스트 `browsingAnotherRegionListsThatRegionsPostsWithoutChangingMine` 추가 · OpenAPI 반영 [커뮤니티 운영](wiki/topics/community-operations.md)
 - 곽성미 — 화면에서 쓰지 않는 API 6개 삭제: 예전 일반 고정 지출 `GET · POST /api/bills`, `PATCH · DELETE /api/bills/{id}`, `PUT /api/bills/{id}/payments/{month}`(화면은 `/api/bills/monthly/**`), 일정 완료 전용 `PATCH /api/events/{id}/done`(화면은 `PATCH /api/events/{id}` 의 `done`). 그 API 만 쓰던 서비스 · 저장소 · 입력 검사 코드와 Postman 컬렉션 · 테스트도 지움. 월별 API 의 동시 납부 검사는 `BillIntegrationTests` 로 옮기고, 일정 완료 검사는 일반 수정 경로로 바꿈(완료 시각 기록 · 해제 확인). OpenAPI 경로 115 → 111, 서버 경로 156 → 150. 관리자 일괄 제재 · 일정 검색 · 홈 꿀팁 · 생활 설정은 팀 협의, 지역 목록은 유지. 백엔드 360개 통과 [계약 고정 지출](wiki/topics/fixed-expenses.md#일반-고정-지출의-납부와-해지) · [일정](wiki/topics/calendar-notifications.md#일정-저장과-반복-기념일)
@@ -279,38 +297,39 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-13
+- moon — `V25__calendar_list_versions.sql`로 회원별 일정 목록 변경 값 표를 추가하고 `schema.sql`·스키마 검사 기대값을 맞췄습니다. Flyway 적용 뒤 새 백엔드를 배포합니다. [V25 적용](db/migrations/README.md#일정-목록-버전-v25) (검증본: 격리 MySQL 8.0.46에서 V23→V24→V25 이관·기존 데이터 보존 통과)
 - 곽성미 — `V24__event_category_color.sql`로 `event_categories.color`(NULL = 자동, `#rrggbb` CHECK)를 추가하고 `schema.sql`·감사 자료를 갱신했습니다. 정적 검사 8건 통과, 격리 MySQL 9.6 검사는 이 PC에서 미실행. [V24](wiki/topics/database.md#일정-카테고리-색-v24)
 
 ### 2026-12-12
-- Codex — `V23__profile_birthday_display.sql`로 프로필 생일 표시 기준과 기존 기념일 연결을 추가했습니다. 격리 MySQL에서 V22→V23 이관과 데이터 보존을 검증했습니다. [V23 적용 순서](db/migrations/README.md#내-생일-표시-v23)
-- Codex — `V22__withdrawal_file_deletions.sql`로 탈퇴 파일 키와 재시도 시각을 저장하는 대기열을 추가했습니다. [V22 적용 순서](db/migrations/README.md#탈퇴-파일-삭제-대기열-v22)
+- moon — `V23__profile_birthday_display.sql`로 프로필 생일 표시 기준과 기존 기념일 연결을 추가했습니다. 격리 MySQL에서 V22→V23 이관과 데이터 보존을 검증했습니다. [V23 적용 순서](db/migrations/README.md#내-생일-표시-v23)
+- moon — `V22__withdrawal_file_deletions.sql`로 탈퇴 파일 키와 재시도 시각을 저장하는 대기열을 추가했습니다. [V22 적용 순서](db/migrations/README.md#탈퇴-파일-삭제-대기열-v22)
 
 ### 2026-12-11
-- Codex — `V21__ai_policy_wording.sql`을 추가해 Gemini 사진 전송 목적과 대화 삭제 방법을 DB 제공 문구와 화면 기본 문구에 반영했습니다. [AI 운영 정책 안내](wiki/topics/service-integrations.md#ai-운영-정책-안내)
-- Codex — `V20__birthday_anniversary_kind.sql`로 생일 구분을 추가하며 기존 음력 기념일의 분류·원본 날짜·윤달·반복 설정을 보존합니다. V19→V20을 포함한 격리 MySQL 39건 통과. [V20](wiki/topics/database.md#생일-기념일-구분-v20)
+- moon — `V21__ai_policy_wording.sql`을 추가해 Gemini 사진 전송 목적과 대화 삭제 방법을 DB 제공 문구와 화면 기본 문구에 반영했습니다. [AI 운영 정책 안내](wiki/topics/service-integrations.md#ai-운영-정책-안내)
+- moon — `V20__birthday_anniversary_kind.sql`로 생일 구분을 추가하며 기존 음력 기념일의 분류·원본 날짜·윤달·반복 설정을 보존합니다. V19→V20을 포함한 격리 MySQL 39건 통과. [V20](wiki/topics/database.md#생일-기념일-구분-v20)
 
 ### 2026-12-10
-- Codex — `V19__birth_anniversary_calendars.sql`로 음력 원본·역법·윤달·대체 방식과 제약을 추가했습니다. 스키마 감사 자료와 서버 시작 전 적용 안내를 갱신했고, 격리 MySQL에서 저장·조회와 제약을 확인했습니다. [V19](wiki/topics/database.md#생년월일기념일-역법-마이그레이션)
+- moon — `V19__birth_anniversary_calendars.sql`로 음력 원본·역법·윤달·대체 방식과 제약을 추가했습니다. 스키마 감사 자료와 서버 시작 전 적용 안내를 갱신했고, 격리 MySQL에서 저장·조회와 제약을 확인했습니다. [V19](wiki/topics/database.md#생년월일기념일-역법-마이그레이션)
 
 ### 2026-12-09
-- Codex — `V18__salary_auto_registration_mode.sql`로 회원의 월급 자동 등록 선택을 보관합니다. [V18](wiki/topics/database.md#월급-자동-등록-선택-v18)
-- Codex — 합성 검색 실험 자료에 Nori 인덱스 유실 후 MySQL 전체 재구축과 다음 동기화 검증을 추가했습니다. [검색 인덱스 재구축](wiki/topics/community-operations.md#인덱스-유실-뒤-mysql-전체-재구축)
-- Codex — 기존 메모를 활성 상태로 보존하고 휴지통 이동 시각과 정리용 인덱스를 추가했습니다. (DB `V17__memo_trash.sql`) [V17](wiki/topics/database.md#메모-휴지통-v17)
-- Codex — 기존 메모를 보존하면서 회원별 메모 목록 버전 테이블을 추가하고 스키마 감사 자료를 갱신했습니다. (DB `V16__memo_list_versions.sql`) [V16](wiki/topics/database.md#메모-목록-버전-v16)
+- moon — `V18__salary_auto_registration_mode.sql`로 회원의 월급 자동 등록 선택을 보관합니다. [V18](wiki/topics/database.md#월급-자동-등록-선택-v18)
+- moon — 합성 검색 실험 자료에 Nori 인덱스 유실 후 MySQL 전체 재구축과 다음 동기화 검증을 추가했습니다. [검색 인덱스 재구축](wiki/topics/community-operations.md#인덱스-유실-뒤-mysql-전체-재구축)
+- moon — 기존 메모를 활성 상태로 보존하고 휴지통 이동 시각과 정리용 인덱스를 추가했습니다. (DB `V17__memo_trash.sql`) [V17](wiki/topics/database.md#메모-휴지통-v17)
+- moon — 기존 메모를 보존하면서 회원별 메모 목록 버전 테이블을 추가하고 스키마 감사 자료를 갱신했습니다. (DB `V16__memo_list_versions.sql`) [V16](wiki/topics/database.md#메모-목록-버전-v16)
 
 ### 2026-12-08
-- Codex — AI 메시지 페이지 조회에 대화 ID와 메시지 ID의 복합 인덱스를 추가했습니다. (DB `V15__ai_message_history_index.sql`) [V15](wiki/topics/database.md#ai-메시지-조회-인덱스-v15)
-- Codex — 수입 등록 경로 컬럼을 추가하고 로컬 `zip_test` 전체 백업 후 적용·기존 수입 보존을 확인했습니다. (DB: `V14__income_registration_source.sql`) [V14 적용](wiki/topics/database.md#수입-등록-경로-v14)
+- moon — AI 메시지 페이지 조회에 대화 ID와 메시지 ID의 복합 인덱스를 추가했습니다. (DB `V15__ai_message_history_index.sql`) [V15](wiki/topics/database.md#ai-메시지-조회-인덱스-v15)
+- moon — 수입 등록 경로 컬럼을 추가하고 로컬 `zip_test` 전체 백업 후 적용·기존 수입 보존을 확인했습니다. (DB: `V14__income_registration_source.sql`) [V14 적용](wiki/topics/database.md#수입-등록-경로-v14)
 
 ### 2026-12-06
-- Codex — 로컬 V5 적용 뒤 V6~V11을 적용하고, 이미 반영된 V12 알림 컬럼을 보존하며 Flyway 이력을 맞췄습니다. [스키마 확인과 복구](wiki/topics/database.md#수기-신고서-v5-이후-로컬-flyway-이력-정리)
-- Codex — 로컬 `zip_test`를 백업하고 V13을 적용했습니다. Flyway 이력, 파일 중복 방지 키, 기존 행 수 보존을 확인했습니다. (DB: `V13__income_document_imports.sql`) [마이그레이션 점검](wiki/topics/database.md#마이그레이션-정합성-점검)
+- moon — 로컬 V5 적용 뒤 V6~V11을 적용하고, 이미 반영된 V12 알림 컬럼을 보존하며 Flyway 이력을 맞췄습니다. [스키마 확인과 복구](wiki/topics/database.md#수기-신고서-v5-이후-로컬-flyway-이력-정리)
+- moon — 로컬 `zip_test`를 백업하고 V13을 적용했습니다. Flyway 이력, 파일 중복 방지 키, 기존 행 수 보존을 확인했습니다. (DB: `V13__income_document_imports.sql`) [마이그레이션 점검](wiki/topics/database.md#마이그레이션-정합성-점검)
 
 ### 2026-12-05
-- Codex — `noti_rent` 컬럼 누락의 V12 복구 절차와, V11에서 V12로 올린 뒤 월세 알림이 다시 동작하는 MySQL 회귀 검사를 추가했습니다. [복구 절차](db/migrations/README.md#월세-알림에서-noti_rent-컬럼을-찾을-수-없을-때)
-- Codex — Windows PowerShell의 Flyway 환경변수 설정과 적용 전 조회 방법을 추가했습니다. [설정 방법](db/migrations/README.md#마이그레이션-환경변수-설정)
-- Codex — DB 접속 없이 백엔드와 Flyway의 대상을 비교하고, 같은 DB 주소로 마이그레이션을 실행하는 Gradle 옵션을 추가했습니다. [대상 비교와 실행 방법](db/migrations/README.md#백엔드와-같은-db-사용)
-- Codex — 내 집 정보 조회의 V12 컬럼 누락과 복구를 검증하는 MySQL 회귀 검사를 추가했습니다. [조회 오류와 복구](wiki/topics/home-info.md#조회-실패와-편집-재개)
+- moon — `noti_rent` 컬럼 누락의 V12 복구 절차와, V11에서 V12로 올린 뒤 월세 알림이 다시 동작하는 MySQL 회귀 검사를 추가했습니다. [복구 절차](db/migrations/README.md#월세-알림에서-noti_rent-컬럼을-찾을-수-없을-때)
+- moon — Windows PowerShell의 Flyway 환경변수 설정과 적용 전 조회 방법을 추가했습니다. [설정 방법](db/migrations/README.md#마이그레이션-환경변수-설정)
+- moon — DB 접속 없이 백엔드와 Flyway의 대상을 비교하고, 같은 DB 주소로 마이그레이션을 실행하는 Gradle 옵션을 추가했습니다. [대상 비교와 실행 방법](db/migrations/README.md#백엔드와-같은-db-사용)
+- moon — 내 집 정보 조회의 V12 컬럼 누락과 복구를 검증하는 MySQL 회귀 검사를 추가했습니다. [조회 오류와 복구](wiki/topics/home-info.md#조회-실패와-편집-재개)
 
 ### 2026-12-03
 - jgkim7848-lab — 격리 MySQL 검사 도구가 Flyway 파일을 안전 업데이트 모드로 실행해 V10에서 멈추던 것을 Flyway와 같은 조건으로 고쳤습니다(`db/tests/run-isolated-mysql.cjs`). V12 적용 뒤 로컬 DB를 점검했습니다: 격리 MySQL 8.0 252개 검사, 실제 DB 구조 감사 7개, 정합성 · 무결성 · 인덱스 · 롤백 CRUD 38개 모두 통과. [V12 적용 뒤 점검](wiki/topics/database.md#2026-12-03-v12-적용-뒤-점검)
@@ -323,13 +342,13 @@
 
 ### 2026-11-29
 - 곽성미 — 인기 검색어 집계 표 `post_search_terms`(검색어 · 날짜 · 횟수, 30일 뒤 서버가 지움). DB: `db/flyway/V7__post_search_terms.sql` · `schema.sql` · 감사 기대값 갱신. 검증: DB 정적 검사 8 · MySQL 통합(Docker, Flyway 새 설치 · 업그레이드) 4
-- Codex — `V8__ocr_space_privacy.sql`로 수기 신고서 사진을 처리하는 OCR.space를 개인정보 처리방침에 반영했습니다. [OCR 외부 전송 안내](wiki/topics/service-integrations.md#외부-서비스와-ai)
+- moon — `V8__ocr_space_privacy.sql`로 수기 신고서 사진을 처리하는 OCR.space를 개인정보 처리방침에 반영했습니다. [OCR 외부 전송 안내](wiki/topics/service-integrations.md#외부-서비스와-ai)
 - jgkim7848-lab — 로컬 개발 DB 의 발표 계정에서 화면으로 시험 입력한 주거 설문 · 계약(월세 9,999,999원 · 관리비 · 보증금 시험값)과 월급 설정(8,888,888원)을 지워 처음 상태로 되돌림(발표 때 주거 설문 · 월급 설정을 처음부터 보여 주려고). 월세 · 계약 · 설문이 만든 관리비 항목 · 월세 설정, 월급 설정 · 11월 월급 처리 기록 삭제, 직접 넣은 공과금 · 가계부 기록은 유지. 같은 날 PR #162 의 `V5__document_import_drafts.sql` · `V6__document_ocr_terms.sql` 을 로컬 DB 에 적용(`gradlew flywayMigrate`, V4 → V6), PR #166 의 `V7__post_search_terms.sql`(인기 검색어 집계 표)도 적용(V6 → V7), PR #167 의 `V8__ocr_space_privacy.sql`(처리방침의 수기 신고서 OCR 업체를 OCR.space 로)도 적용(V7 → V8). 기존 회원 · 글 그대로. 매번 전체 백업 후 작업
-- Codex — `V5__document_import_drafts.sql`로 고지서·신고서 인식 확인용 테이블을 추가하고, `V6__document_ocr_terms.sql`로 개인정보 처리방침에 문서 OCR 안내를 반영했습니다. [문서 연동과 마이그레이션](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+- moon — `V5__document_import_drafts.sql`로 고지서·신고서 인식 확인용 테이블을 추가하고, `V6__document_ocr_terms.sql`로 개인정보 처리방침에 문서 OCR 안내를 반영했습니다. [문서 연동과 마이그레이션](wiki/topics/service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 ### 2026-11-28
-- Codex — Testcontainers MySQL 8.0.46에서 Flyway 설치·기준 등록·재실행 및 메모 폴더 CRUD를 검사하는 `mysqlTest`를 PR 워크플로에 추가했습니다. 로컬 격리 MySQL 8.0.46에서 네 시나리오가 통과했습니다. [검사 범위](db/tests/README.md#testcontainers-통합-검사)
-- Codex — Flyway로 스키마 이력을 관리합니다. `V1__schema.sql`과 전국 참조 데이터 `V2`~`V4`를 신규 DB에 적용하고 기존 DB는 `V4`를 기준으로 등록합니다. 격리 MySQL 8.0.46에서 신규 설치·재실행·기존 데이터 보존과 불완전한 DB 거절을 검증했습니다. [적용 안내](db/migrations/README.md#flyway로-적용하기)
+- moon — Testcontainers MySQL 8.0.46에서 Flyway 설치·기준 등록·재실행 및 메모 폴더 CRUD를 검사하는 `mysqlTest`를 PR 워크플로에 추가했습니다. 로컬 격리 MySQL 8.0.46에서 네 시나리오가 통과했습니다. [검사 범위](db/tests/README.md#testcontainers-통합-검사)
+- moon — Flyway로 스키마 이력을 관리합니다. `V1__schema.sql`과 전국 참조 데이터 `V2`~`V4`를 신규 DB에 적용하고 기존 DB는 `V4`를 기준으로 등록합니다. 격리 MySQL 8.0.46에서 신규 설치·재실행·기존 데이터 보존과 불완전한 DB 거절을 검증했습니다. [적용 안내](db/migrations/README.md#flyway로-적용하기)
 - jgkim7848-lab — 로컬 개발 DB 에서 메일 시험용 일반 회원 1명 삭제(탈퇴와 같이 회원 데이터 함께 삭제, 관리자 계정만 남김, 삭제 전 전체 백업). 스키마 · 마이그레이션 변경 없음
 - jgkim7848-lab — 로컬 개발 DB 에 발표용 더미 데이터 추가: 로그인할 수 없는 더미 회원 134명(강남 중심 9명 + 서울 25개 구마다 5명), 동네 글 407개 · 댓글 1,196개 · 공감 941개(같은 구 · 맞닿은 구 회원끼리, 글 주제에 맞는 댓글), 신고 대기 · 제재 이력 · 리뷰 신고 · 문의 · 공지, 신고 시연용 글 2개, 발표 계정의 가계부(기타 · 고정 수입) · 고정 지출 7개(9~11월 납부 기록) · 일정 · 메모 · AI 대화. 소셜 가입 과정을 다시 보여 주려고 네이버 시험 회원 1명 삭제(탈퇴와 같이 회원 데이터 · 업로드 사진 함께 삭제). 넣기 · 지우기 SQL 은 저장소 밖 로컬 폴더, 매번 전체 백업 후 작업. 검증: 글 공감 · 댓글 수와 실제 행 수 일치, 시간 순서 어긋남 0. 스키마 · 마이그레이션 변경 없음
 - jgkim7848-lab — 로컬 개발 DB 를 Flyway 에 등록(`gradlew flywayBaseline`, V4 기준): 등록 전 전체 백업, 등록 조건(약관 `20261127_01` · 전국 지역 249 · 배출표 6,218 · 이웃 1,286) 확인, 등록 뒤 `flywayMigrate` "up to date" · 데이터 그대로. 스키마 변경 없음. [Flyway로 적용하기](db/migrations/README.md#flyway로-적용하기)
@@ -413,68 +432,74 @@
 ### 2026-12-13
 - 곽성미 — 일정 칩 정렬·색 일치: 휴대폰에서 달력 필터·기록 창 카테고리 칩을 여러 줄 가운데 정렬로, 기록 창 "빠른 추가 | 직접 입력" 탭 왼쪽 쏠림 수정, 기본 카테고리는 앞 카테고리를 지워도 이름에 정해진 색을 유지하고 미분류 필터도 막대와 같은 파랑. Node 370건·브라우저 7건 통과. [색 규칙](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)
 - 곽성미 — 전체 화면 정렬 점검(모바일 390px·PC 1366px, 26개 화면과 주요 창): 관리자 모바일 탭을 한 줄 가로 스크롤로, 커뮤니티 동네 인증 안내를 가운데 정렬·큰 버튼으로, 내가 쓴 글·리뷰를 공지사항·고객센터와 같은 폭·머리(`MySubPage`)로, 모바일 전체 메뉴의 마지막 줄을 가운데로 맞췄습니다. Node 369건·브라우저 6건 통과. [화면 정렬 점검](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+- moon — 메모 편집기 위 안내 줄(가계부 연결 · 임시 메모)이 테두리에 붙지 않도록 편집 칸과 같은 좌우 여백을 줬습니다(검증: lint·빌드, 가계부 연결 메모를 브라우저 넓은·좁은 화면에서 확인).
+- moon — 관리자 신고 탭이 처리 상태별로 서버에서 20개 대상씩 받아 **더 보기**로 이어 읽고, 배지·탭 개수는 `/admin/reports/counts`로 표시합니다. 게시글 관리에서 펼친 글의 신고는 `postId`로 따로 받습니다. [관리자 신고 목록](wiki/topics/community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
+- moon — 공지(`NoticeCreateRequest`·`NoticeUpdateRequest`)와 장소 리뷰(`PlaceReviewCreateRequest`·`PlaceReviewUpdateRequest`) 등록·수정 요청 타입을 나눴습니다. 수정 요청은 `notify`·`name`을 보내지 않습니다. [공지 요청](wiki/topics/community-operations.md#공지-등록수정-요청-dto) · [리뷰 요청](wiki/topics/map-place-ids.md#장소-리뷰-등록수정-요청-dto)
+- moon — 메모 응답 항목 타입 `MemoItemResponse`를 추가하고, 이전 형식 항목은 글자가 없으면 빈 칸·`done: true`만 완료로 표시합니다. [메모 응답](wiki/topics/ledger-memos.md#메모-응답-dto)
 - 곽성미 — 사진 업로드를 공통 `uploadFile`로 모으고, 커뮤니티 응답 타입·변환을 `serverResponses.ts`로 분리하고, 알림·AI·이메일 인증의 인라인 타입에 이름을 붙이고, 가계부 메모 이동 주소를 한 곳의 함수로 정리했습니다. Node 369건·브라우저 22건 통과. [응답 정리](wiki/topics/application.md#후속-dto-후보)
 - 곽성미 — 일정 기록하기 > 편집에서 카테고리 색(자동·10색)을 골라 서버에 저장하고, 필터 칩·탭·달력 막대가 고른 색을 씁니다. Node 테스트 16건 통과. [색 고르기](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 - 곽성미 — 일정 화면: 달력 필터 칩과 기록 창 카테고리 탭을 달력 막대 색으로 맞추고 한 줄 가로 스크롤로 바꿨습니다. 모바일 달력 칸에 일정 제목을 보이고, 목록에서 일정을 누르면 달력의 그 날짜로 이동해 강조합니다. 390px·1366px 캡처, 타입 검사·린트·빌드 확인. [필터와 목록 연결](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 - 곽성미 — 모바일 전세 대출 이자 카드에서 대출 금액·연 이율·월 예상 이자 숫자가 겹치던 문제를 고쳤습니다. 600px 이하에서는 줄 3개로 쌓고 구분선을 곧게 맞췄습니다. 390px·1100px 캡처, 운영 빌드 확인. [합계 줄 모바일 배치](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 
 ### 2026-12-12
-- Codex — 내 정보·첫 주거 설문에서 내 생일 자동 표시를 설정하고 달력에서 읽기 전용으로 표시합니다. [표시 방식](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
+- moon — 일반 게시글 응답 타입을 목록용 `ServerPostSummary`와 상세·등록·수정용 `ServerPostDetail`로 나누고 변환 함수를 분리했습니다. [게시글 응답 계약](wiki/topics/community-operations.md#게시글-응답-dto) (검증: 프론트 커뮤니티 Node 30건, 빌드·린트)
+- moon — 실패 응답 본문 타입 `ApiErrorBody`를 정하고, 이메일 인증·비밀번호 재설정 1단계·토큰 재발급 응답 타입(`VerificationTokenResponse`·`PasswordResetVerifyResponse`·`AccessTokenResponse`)과 메모 초안 준비 응답 타입(`LedgerMemoDraftResponse`)을 API 호출에 적용했습니다. [오류 응답 계약](frontend/API.md#0-공통-규칙) (검증: 프론트 Node 359건, 빌드·린트)
+- moon — 내 정보·첫 주거 설문에서 내 생일 자동 표시를 설정하고 달력에서 읽기 전용으로 표시합니다. [표시 방식](wiki/topics/calendar-notifications.md#내-생일-표시-v23)
 
 ### 2026-12-11
-- Codex — 관리자 게시글의 서버 페이지에 빈 페이지 복귀와 조건 초기화를 추가했습니다. [게시글 관리](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
-- Codex — 일반 일정·생일·기타 기념일을 직접 입력에 통합하고, 기존 음력 기념일을 편집할 때 저장된 음력 날짜를 표시합니다. [통합 입력](wiki/topics/calendar-notifications.md#기념일-입력-통합)
-- Codex — 설문 수입 문서 브라우저 테스트가 완료 후 홈의 수입 내역 링크를 거쳐 등록 월을 확인하도록 바꿨습니다. [업로드 전 검사](wiki/log.md#2026-12-11-record--v19와-완료한-변경-업로드-전-검사)
+- moon — 관리자 게시글의 서버 페이지에 빈 페이지 복귀와 조건 초기화를 추가했습니다. [게시글 관리](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
+- moon — 일반 일정·생일·기타 기념일을 직접 입력에 통합하고, 기존 음력 기념일을 편집할 때 저장된 음력 날짜를 표시합니다. [통합 입력](wiki/topics/calendar-notifications.md#기념일-입력-통합)
+- moon — 설문 수입 문서 브라우저 테스트가 완료 후 홈의 수입 내역 링크를 거쳐 등록 월을 확인하도록 바꿨습니다. [업로드 전 검사](wiki/log.md#2026-12-11-record--v19와-완료한-변경-업로드-전-검사)
 
 ### 2026-12-10
-- Codex — 설문·내 정보·생일 기념일에 음력/양력 선택과 윤달·대체 방식을 추가하고 나이·달력·D-day 계산을 맞췄습니다. [역법과 표시](wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)
-- Codex — 내 정보에서는 리뷰 개수만 읽고 수정 창은 해당 장소의 내 리뷰와 사진을 불러옵니다. 격리 WebKit 1건 통과. [내 리뷰 화면](wiki/topics/map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
-- Codex — 지금 뜨는 동네 이야기에 집계 월을 표시하고 월이 바뀌면 열린 화면에서 순위를 자동 갱신합니다. 격리 WebKit 2건 통과. [월간 순위](wiki/topics/community-operations.md#이번-달-지금-뜨는-동네-이야기)
-- Codex — 관리자 게시글을 펼칠 때 상세를 조회하고, 신고 화면은 글·댓글 ID로 현재 대상을 확인해 처리하도록 연결했습니다. [게시글·신고 관리](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
-- Codex — 수기 신고서 등록·수정을 가계부 고지서에 연결하고 AI 등록 결과에서 해당 월·고지서로 이동하게 했습니다. WebKit 40건·Node 348건 통과. [수기 신고서 흐름과 검증](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — 설문·내 정보·생일 기념일에 음력/양력 선택과 윤달·대체 방식을 추가하고 나이·달력·D-day 계산을 맞췄습니다. [역법과 표시](wiki/topics/calendar-notifications.md#기념일-음력양력-지원-점검)
+- moon — 내 정보에서는 리뷰 개수만 읽고 수정 창은 해당 장소의 내 리뷰와 사진을 불러옵니다. 격리 WebKit 1건 통과. [내 리뷰 화면](wiki/topics/map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)
+- moon — 지금 뜨는 동네 이야기에 집계 월을 표시하고 월이 바뀌면 열린 화면에서 순위를 자동 갱신합니다. 격리 WebKit 2건 통과. [월간 순위](wiki/topics/community-operations.md#이번-달-지금-뜨는-동네-이야기)
+- moon — 관리자 게시글을 펼칠 때 상세를 조회하고, 신고 화면은 글·댓글 ID로 현재 대상을 확인해 처리하도록 연결했습니다. [게시글·신고 관리](wiki/topics/community-operations.md#관리자-게시글-목록상세-응답-dto)
+- moon — 수기 신고서 등록·수정을 가계부 고지서에 연결하고 AI 등록 결과에서 해당 월·고지서로 이동하게 했습니다. WebKit 40건·Node 348건 통과. [수기 신고서 흐름과 검증](wiki/topics/ledger-memos.md#수기-신고서-초안)
 
 ### 2026-12-09
-- Codex — 가계부 수입 설정·문서 가져오기의 중복 버튼을 정리하고 수정 중 실제 수령액 선택 직후 입력·문서 등록을 이용하며 모바일 입력을 보존하도록 변경했습니다. Node 20건·WebKit 8건 통과. [진입점과 선택 동작](wiki/topics/ledger-memos.md#가계부-안에서-수입-정보-열기)
-- Codex — 가입 설문·수입 정보의 월급 기록 방식 선택과 입력·안내를 통일하고 마감된 월급의 수정을 제한했습니다. Node 26건·WebKit 14건 통과. [설정과 당월 수정](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
-- Codex — 일정 재조회에서 응답 본문이 생략되면 현재 세션의 서버 목록을 재사용하고 저장 대기 중인 편집을 유지합니다. [일정 동기화](wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회)
-- Codex — 가계부와 내 정보의 수입 설정에 **매달 실제 수령액 기록**을 추가했습니다. 이 방식을 저장하면 수입 정보에서 직접 입력과 문서 등록을 열 수 있고, 고정 수입 화면에서도 급여명세서를 바로 가져올 수 있습니다. [월급 기록 방식](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
-- Codex — 메모 목록 제목 옆 세 줄 메뉴에 메모·폴더 생성, 임시 메모와 휴지통, 폴더 관리와 선택 삭제를 모았습니다. [메모 메뉴와 휴지통](wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)
-- Codex — 가계부와 AI에서 사진 고지서를 등록하면 저장 월의 고정 지출과 신고서 고지서 선택 목록만 갱신합니다. [월별 캐시 갱신](wiki/topics/fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)
-- Codex — 메모 목록 제목 아래에 새 메모와 새 폴더를 같은 크기의 버튼으로 한 영역에 배치했습니다. [메모 목록에서 새 폴더 만들기](wiki/topics/ledger-memos.md#메모-목록에서-새-폴더-만들기)
-- Codex — 메모 목록의 새 메모 옆에 새 폴더 버튼을 추가하고, 폴더를 만들면 해당 폴더를 엽니다. WebKit 화면 검증 2건 통과. [메모 목록에서 새 폴더 만들기](wiki/topics/ledger-memos.md#메모-목록에서-새-폴더-만들기)
-- Codex — 홈의 이번 주 일정 카드에서 월요일~일요일 주간 달력과 이번 주 할 일 목록을 바로 엽니다. WebKit 화면 검증 2건 통과. [홈에서 이번 주 일정 열기](wiki/topics/calendar-notifications.md#홈에서-이번-주-일정-열기)
+- moon — 가계부 수입 설정·문서 가져오기의 중복 버튼을 정리하고 수정 중 실제 수령액 선택 직후 입력·문서 등록을 이용하며 모바일 입력을 보존하도록 변경했습니다. Node 20건·WebKit 8건 통과. [진입점과 선택 동작](wiki/topics/ledger-memos.md#가계부-안에서-수입-정보-열기)
+- moon — 가입 설문·수입 정보의 월급 기록 방식 선택과 입력·안내를 통일하고 마감된 월급의 수정을 제한했습니다. Node 26건·WebKit 14건 통과. [설정과 당월 수정](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+- moon — 일정 재조회에서 응답 본문이 생략되면 현재 세션의 서버 목록을 재사용하고 저장 대기 중인 편집을 유지합니다. [일정 동기화](wiki/topics/calendar-notifications.md#일정-목록의-조건부-조회)
+- moon — 가계부와 내 정보의 수입 설정에 **매달 실제 수령액 기록**을 추가했습니다. 이 방식을 저장하면 수입 정보에서 직접 입력과 문서 등록을 열 수 있고, 고정 수입 화면에서도 급여명세서를 바로 가져올 수 있습니다. [월급 기록 방식](wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
+- moon — 메모 목록 제목 옆 세 줄 메뉴에 메모·폴더 생성, 임시 메모와 휴지통, 폴더 관리와 선택 삭제를 모았습니다. [메모 메뉴와 휴지통](wiki/topics/ledger-memos.md#메모-메뉴와-휴지통)
+- moon — 가계부와 AI에서 사진 고지서를 등록하면 저장 월의 고정 지출과 신고서 고지서 선택 목록만 갱신합니다. [월별 캐시 갱신](wiki/topics/fixed-expenses.md#사진-고지서-등록-후-월별-캐시-갱신)
+- moon — 메모 목록 제목 아래에 새 메모와 새 폴더를 같은 크기의 버튼으로 한 영역에 배치했습니다. [메모 목록에서 새 폴더 만들기](wiki/topics/ledger-memos.md#메모-목록에서-새-폴더-만들기)
+- moon — 메모 목록의 새 메모 옆에 새 폴더 버튼을 추가하고, 폴더를 만들면 해당 폴더를 엽니다. WebKit 화면 검증 2건 통과. [메모 목록에서 새 폴더 만들기](wiki/topics/ledger-memos.md#메모-목록에서-새-폴더-만들기)
+- moon — 홈의 이번 주 일정 카드에서 월요일~일요일 주간 달력과 이번 주 할 일 목록을 바로 엽니다. WebKit 화면 검증 2건 통과. [홈에서 이번 주 일정 열기](wiki/topics/calendar-notifications.md#홈에서-이번-주-일정-열기)
 
 ### 2026-12-08
-- Codex — 홈과 AI 화면에 최근 메시지 페이지만 불러오고, AI 화면에서 읽던 위치를 유지하며 이전 페이지를 열 수 있게 했습니다. [대화 메시지 나눠 읽기](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
-- Codex — AI 수기 신고서 브라우저 테스트의 대화 모의 응답을 메시지 페이지 API에 맞췄습니다. [대화 페이지 계약](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
-- Codex — 모바일 홈 메모를 알림처럼 모달 안에서 세로로 스크롤해 모두 볼 수 있게 했습니다. WebKit 화면 검증 3건 통과. [모바일 홈 메모 목록](wiki/topics/ledger-memos.md#모바일-홈-메모-목록)
-- Codex — 가계부 수입 설정을 현재 페이지의 모달로 열고 닫은 뒤 조회 월·입력값을 유지합니다. 프론트 17건·WebKit 2건과 빌드·린트 통과. [수입 정보 모달](wiki/topics/ledger-memos.md#가계부-안에서-수입-정보-열기)
-- Codex — AI 카드 응답 타입을 OpenAPI와 맞추고, 등록 월이 없는 이전 고지서는 고정 지출 이동을 제공합니다. AI 테스트 38건 통과. [카드 복원](wiki/topics/service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
-- Codex — 인기 검색어 기록 본문과 목록 응답의 타입을 OpenAPI와 맞췄습니다. [인기 검색어 DTO](wiki/topics/community-operations.md#인기-검색어-요청응답-dto)
-- Codex — 메모 자동 저장과 기존 메모의 초안 확정·복구에서 편집한 필드만 전송합니다. [메모 자동 저장](wiki/topics/ledger-memos.md#메모-자동-저장의-변경-필드)
-- Codex — 이전 달 월급 미반영 안내의 주기 조회를 1분에서 5분으로 조정하고 탭 복귀 시 갱신합니다. [월급 미반영 안내](wiki/topics/fixed-expenses.md#미반영-안내의-추가-조회-줄이기)
-- Codex — 수기 신고서 저장 후 해당 회원·세션·월의 고정 지출과 신고서 고지서 목록만 갱신합니다. [수기 신고서 저장 후 갱신](wiki/topics/ledger-memos.md#저장-후-해당-월만-갱신)
-- Codex — 고정 수입 기록에 등록 경로를 표시하고 월급 삭제 전후에 직접 입력·문서 등록을 통한 재등록을 안내합니다. 프론트 15건과 빌드·린트 통과. [화면과 삭제 안내](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
-- Codex — 수입 브라우저 테스트의 모의 응답과 화면 검증을 직접 입력·문서 등록 경로에 맞췄습니다. 브라우저 22건 통과. [등록 경로 검증](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
+- moon — 홈과 AI 화면에 최근 메시지 페이지만 불러오고, AI 화면에서 읽던 위치를 유지하며 이전 페이지를 열 수 있게 했습니다. [대화 메시지 나눠 읽기](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
+- moon — AI 수기 신고서 브라우저 테스트의 대화 모의 응답을 메시지 페이지 API에 맞췄습니다. [대화 페이지 계약](wiki/topics/service-integrations.md#대화-메시지-나눠-읽기)
+- moon — 모바일 홈 메모를 알림처럼 모달 안에서 세로로 스크롤해 모두 볼 수 있게 했습니다. WebKit 화면 검증 3건 통과. [모바일 홈 메모 목록](wiki/topics/ledger-memos.md#모바일-홈-메모-목록)
+- moon — 가계부 수입 설정을 현재 페이지의 모달로 열고 닫은 뒤 조회 월·입력값을 유지합니다. 프론트 17건·WebKit 2건과 빌드·린트 통과. [수입 정보 모달](wiki/topics/ledger-memos.md#가계부-안에서-수입-정보-열기)
+- moon — AI 카드 응답 타입을 OpenAPI와 맞추고, 등록 월이 없는 이전 고지서는 고정 지출 이동을 제공합니다. AI 테스트 38건 통과. [카드 복원](wiki/topics/service-integrations.md#저장된-ai-메시지의-카드-응답-dto)
+- moon — 인기 검색어 기록 본문과 목록 응답의 타입을 OpenAPI와 맞췄습니다. [인기 검색어 DTO](wiki/topics/community-operations.md#인기-검색어-요청응답-dto)
+- moon — 메모 자동 저장과 기존 메모의 초안 확정·복구에서 편집한 필드만 전송합니다. [메모 자동 저장](wiki/topics/ledger-memos.md#메모-자동-저장의-변경-필드)
+- moon — 이전 달 월급 미반영 안내의 주기 조회를 1분에서 5분으로 조정하고 탭 복귀 시 갱신합니다. [월급 미반영 안내](wiki/topics/fixed-expenses.md#미반영-안내의-추가-조회-줄이기)
+- moon — 수기 신고서 저장 후 해당 회원·세션·월의 고정 지출과 신고서 고지서 목록만 갱신합니다. [수기 신고서 저장 후 갱신](wiki/topics/ledger-memos.md#저장-후-해당-월만-갱신)
+- moon — 고정 수입 기록에 등록 경로를 표시하고 월급 삭제 전후에 직접 입력·문서 등록을 통한 재등록을 안내합니다. 프론트 15건과 빌드·린트 통과. [화면과 삭제 안내](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
+- moon — 수입 브라우저 테스트의 모의 응답과 화면 검증을 직접 입력·문서 등록 경로에 맞췄습니다. 브라우저 22건 통과. [등록 경로 검증](wiki/topics/fixed-expenses.md#고정-수입-등록-경로와-삭제-안내)
 
 ### 2026-12-07
-- Codex — 수입 문서 브라우저 테스트의 모의 서버에 등록 결과 단건 조회를 추가했습니다. [수입 문서 등록 결과](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 액세스 토큰이 만료됐거나 만료를 앞두면 보호 API를 보내기 전에 갱신합니다. 수입 정보 저장과 월별 고정 지출 조회가 새 토큰을 사용합니다. [인증과 토큰 재발급](wiki/topics/application.md#인증과-토큰-재발급)
-- Codex — 고정 수입에 월급이 없는 사유를 표시하고, 별도 재등록 버튼 없이 기존 수입 기록하기·문서 등록으로 삭제 월급을 재등록하도록 안내합니다. 프론트 가계부 14건과 빌드·린트 통과. [월급 미반영 안내](wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
+- moon — 수입 문서 브라우저 테스트의 모의 서버에 등록 결과 단건 조회를 추가했습니다. [수입 문서 등록 결과](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 액세스 토큰이 만료됐거나 만료를 앞두면 보호 API를 보내기 전에 갱신합니다. 수입 정보 저장과 월별 고정 지출 조회가 새 토큰을 사용합니다. [인증과 토큰 재발급](wiki/topics/application.md#인증과-토큰-재발급)
+- moon — 고정 수입에 월급이 없는 사유를 표시하고, 별도 재등록 버튼 없이 기존 수입 기록하기·문서 등록으로 삭제 월급을 재등록하도록 안내합니다. 프론트 가계부 14건과 빌드·린트 통과. [월급 미반영 안내](wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
 
 ### 2026-12-06
-- Codex — 수입 문서 결과 화면은 거래 한 건을 조회하고, 수령일을 수정한 경우 현재 수령 월의 가계부 기록으로 연결합니다. [수입 문서 결과](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 프로필 편집·회원 주소 변경·소셜 첫 동의의 필드 조합을 요청 타입과 API 문서에 명시했습니다. [회원 정보 수정 요청](wiki/topics/application.md#회원-정보-수정-요청-dto)
-- Codex — AI의 수입 버튼 스타일을 통일하고, 문서 등록 결과와 가계부에서 월별 문서 등록 내역을 볼 수 있게 했습니다. [수입 문서 확인](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — **수입 기록하기**를 앱 전체 메뉴에서 AI **전체 주제**로 옮기고 직접 입력과 문서 가져오기를 연결했습니다. [현재 수입 화면 경로](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — 수기 신고서에서 OCR로 읽은 요금 항목과 금액을 한 번에 선택하고, 주소·안내문·손글씨는 기타 인식 내용에서 필요한 줄만 선택할 수 있습니다. [수기 신고서 검토](wiki/topics/ledger-memos.md#수기-신고서-초안)
-- Codex — 이미 등록한 수입 문서에 등록 월을 표시하고 가계부 링크를 제공합니다. 별도 WebKit에서 수입 문서 흐름 5건을 확인했습니다. [수입 문서 안내](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- Codex — AI 대화에서 고지서 등록 월을 선택하고 등록된 월로 이동합니다. 월별 고지서 설정에는 **고지서 삭제**를 제공합니다. [가계부와 AI 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
-- Codex — 수기 신고서 사진을 회전·확대해 인식 항목을 확인하고, 체크한 내용만 고지서 메모에 저장합니다. [수기 신고서 검토](wiki/topics/ledger-memos.md#수기-신고서-초안)
-- Codex — 고지서 등록 답변에서 수기 신고서 작성 여부를 선택하고 같은 AI 대화에서 편집할 수 있게 했습니다. [수기 신고서 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
-- Codex — 모바일 전체 메뉴와 가계부에서 수입 직접 입력과 문서 등록을 한 화면에 제공했습니다. 이후 문서 등록 위치는 [현재 화면 경로](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)에서 확인할 수 있습니다.
-- Codex — 월급 문서 등록을 첫 주거 설문과 마이페이지 수입 정보에 연결하고 당시 모바일 전체 메뉴에서 가계부의 직접 입력을 열었습니다. 이후 경로는 [현재 수입 화면](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)에서 확인할 수 있습니다.
-- Codex — 데이터 초기화에서 서버 AI 대화 삭제 실패를 안내하고 재시도할 수 있게 했습니다. 수입 정보 화면과 공통 조회 훅을 분리해 Fast Refresh 경고를 해결했습니다. [AI 대화](wiki/topics/service-integrations.md#데이터-초기화와-ai-대화-삭제) · [수입 정보](wiki/topics/fixed-expenses.md#월급-설정-응답-dto)
+- moon — 수입 문서 결과 화면은 거래 한 건을 조회하고, 수령일을 수정한 경우 현재 수령 월의 가계부 기록으로 연결합니다. [수입 문서 결과](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 프로필 편집·회원 주소 변경·소셜 첫 동의의 필드 조합을 요청 타입과 API 문서에 명시했습니다. [회원 정보 수정 요청](wiki/topics/application.md#회원-정보-수정-요청-dto)
+- moon — AI의 수입 버튼 스타일을 통일하고, 문서 등록 결과와 가계부에서 월별 문서 등록 내역을 볼 수 있게 했습니다. [수입 문서 확인](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — **수입 기록하기**를 앱 전체 메뉴에서 AI **전체 주제**로 옮기고 직접 입력과 문서 가져오기를 연결했습니다. [현재 수입 화면 경로](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — 수기 신고서에서 OCR로 읽은 요금 항목과 금액을 한 번에 선택하고, 주소·안내문·손글씨는 기타 인식 내용에서 필요한 줄만 선택할 수 있습니다. [수기 신고서 검토](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — 이미 등록한 수입 문서에 등록 월을 표시하고 가계부 링크를 제공합니다. 별도 WebKit에서 수입 문서 흐름 5건을 확인했습니다. [수입 문서 안내](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)
+- moon — AI 대화에서 고지서 등록 월을 선택하고 등록된 월로 이동합니다. 월별 고지서 설정에는 **고지서 삭제**를 제공합니다. [가계부와 AI 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
+- moon — 수기 신고서 사진을 회전·확대해 인식 항목을 확인하고, 체크한 내용만 고지서 메모에 저장합니다. [수기 신고서 검토](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — 고지서 등록 답변에서 수기 신고서 작성 여부를 선택하고 같은 AI 대화에서 편집할 수 있게 했습니다. [수기 신고서 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — 모바일 전체 메뉴와 가계부에서 수입 직접 입력과 문서 등록을 한 화면에 제공했습니다. 이후 문서 등록 위치는 [현재 화면 경로](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)에서 확인할 수 있습니다.
+- moon — 월급 문서 등록을 첫 주거 설문과 마이페이지 수입 정보에 연결하고 당시 모바일 전체 메뉴에서 가계부의 직접 입력을 열었습니다. 이후 경로는 [현재 수입 화면](wiki/topics/fixed-expenses.md#고정-수입-문서-가져오기)에서 확인할 수 있습니다.
+- moon — 데이터 초기화에서 서버 AI 대화 삭제 실패를 안내하고 재시도할 수 있게 했습니다. 수입 정보 화면과 공통 조회 훅을 분리해 Fast Refresh 경고를 해결했습니다. [AI 대화](wiki/topics/service-integrations.md#데이터-초기화와-ai-대화-삭제) · [수입 정보](wiki/topics/fixed-expenses.md#월급-설정-응답-dto)
 - 곽성미 — 프론트 정리: 어디서도 쓰지 않는 파일 3개(이미지 2 · `useCurrentMapPosition`), 내보내기 8개(`parseRegion` · `monthLabel` 등), 쓰지 않는 CSS 규칙(예전 가계부 도넛 · 합계 칸 · 목록 등)을 지우고, 주석의 변경 이력 표시(날짜 · 예전에는 · 시안 출처)를 걷어 냈습니다(65개 파일, 784줄 삭제). 동작 · 화면 변경 없음.
 - 곽성미 — 모바일 머리를 [☰ | 가운데 로고 | 메모 · 알림]으로 정리했습니다. 메모 · 알림은 누르면 창으로 열리고, 프로필은 ☰ 메뉴의 계정 칸에서 엽니다(메뉴는 왼쪽에서 열림). 로고 줄 · 인사 줄 · 마이페이지 제목 사이 간격을 넓히고, AI 화면은 인사 줄을 숨겨 입력줄이 하단 메뉴 · 홈 단추에 가리지 않게 했습니다. 커뮤니티 동네 범위(우리 동네 · 주변 동네 · 전체)는 모바일에서 제목 아래 한 줄 토글로 키웠습니다. [모바일 머리](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 
@@ -482,61 +507,61 @@
 - jgkim7848-lab — 수입 정보 창 아래 안내를 월 수입 · 연 수입 기준별로 나눠 보여 줍니다(한 줄에 하나씩 가운데 점으로, 등록 조건 · 가계부 수정 버튼 · 등록 뒤 수정은 다음 달부터, 12로 나누는 설명은 연 수입에만). [수입 정보 안내](wiki/topics/fixed-expenses.md#월급-자동-등록)
 - jgkim7848-lab — 가계부 월급 줄의 기록 설정 메뉴에 "수정"을 추가했습니다. 수정 창에서는 날짜 · 분류가 잠기고 금액 · 메모만 바뀌며(가장 최근 월급이면 수입 정보 금액도), 줄 아래 링크 이름은 "수입 정보 설정"(다음 달부터 금액)으로 바꿨습니다. 검증: 프론트 288 · 타입 검사. [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)
 - 곽성미 — 가계부를 제목 · 월 선택 → 월간 요약 3개 → 규칙 기반 생활비 요약 → 수입 내역 | 지출 내역 밑줄 탭 → 카테고리 분석 · 기록 폼 → 날짜별 거래 내역으로 다시 짜고, 고른 달을 주소 `?month=`로 모든 가계부 화면이 함께 쓰게 했습니다. (검증: 프론트 단위 311 · 타입 검사 · oxlint · 빌드 · Playwright, 모의 모드 1440 · 390px 캡처) [가계부 화면 리디자인](wiki/topics/application.md#가계부-화면-2026-12-05-리디자인)
-- Codex — 메모 동기화에서 서버 사본을 재사용하고 늦은 조회의 덮어쓰기를 막았습니다. 폴더를 삭제할 때 이미 해제된 메모의 재저장도 줄였습니다. [메모 동기화](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
-- Codex — 내 집 정보 조회가 실패하면 재시도를 안내하고, 편집 중에는 계약 입력을 보존하면서 저장을 보류합니다. [조회 실패와 편집 재개](wiki/topics/home-info.md#조회-실패와-편집-재개)
-- Codex — 고정 지출 조회 상태에 맞춰 계약 제한을 안내하고, 조회 실패 때 고지서 입력을 보존해 다시 조회한 뒤 등록할 수 있게 했습니다. [조회 상태와 기록 제한 안내](wiki/topics/fixed-expenses.md#조회-상태와-기록-제한-안내)
-- Codex — 고정 지출 삭제에 연결 메모 안내와 목록 갱신을 추가하고, 초안이 만료되면 선택한 사진으로 다시 읽을 수 있게 했습니다. [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
-- Codex — 고정 지출 기록을 삭제하면 선택 월의 고정 지출·신고서 목록과 삭제한 고지서의 신고서 상세를 갱신합니다. [삭제 후 월별 캐시 갱신](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신)
+- moon — 메모 동기화에서 서버 사본을 재사용하고 늦은 조회의 덮어쓰기를 막았습니다. 폴더를 삭제할 때 이미 해제된 메모의 재저장도 줄였습니다. [메모 동기화](wiki/topics/ledger-memos.md#메모-목록의-조건부-조회)
+- moon — 내 집 정보 조회가 실패하면 재시도를 안내하고, 편집 중에는 계약 입력을 보존하면서 저장을 보류합니다. [조회 실패와 편집 재개](wiki/topics/home-info.md#조회-실패와-편집-재개)
+- moon — 고정 지출 조회 상태에 맞춰 계약 제한을 안내하고, 조회 실패 때 고지서 입력을 보존해 다시 조회한 뒤 등록할 수 있게 했습니다. [조회 상태와 기록 제한 안내](wiki/topics/fixed-expenses.md#조회-상태와-기록-제한-안내)
+- moon — 고정 지출 삭제에 연결 메모 안내와 목록 갱신을 추가하고, 초안이 만료되면 선택한 사진으로 다시 읽을 수 있게 했습니다. [사진 등록 재시도](wiki/topics/service-integrations.md#사진-등록-재시도)
+- moon — 고정 지출 기록을 삭제하면 선택 월의 고정 지출·신고서 목록과 삭제한 고지서의 신고서 상세를 갱신합니다. [삭제 후 월별 캐시 갱신](wiki/topics/fixed-expenses.md#삭제-후-월별-캐시-갱신)
 
 ### 2026-12-04
-- Codex — 고정 지출 등록·수정·해지에서 날짜를 쓰는 폼만 오늘을 갱신하고, 행 설정을 접을 때 타이머와 리스너를 정리합니다. [날짜 갱신](wiki/topics/fixed-expenses.md#고정-지출-폼-날짜-갱신)
-- Codex — 동네 인증 성공 직후 회원 상태에 시·도를 포함한 전체 동네 이름을 저장합니다. [동네 인증 응답](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
-- Codex — 가계부·홈·내 정보에서 자동 등록이 필요 없는 월별 고정 지출 재조회를 GET 한 번으로 줄였습니다. [재조회 정책](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
-- Codex — 가계부 수입 저장·삭제와 월급 설정 저장 후 같은 회원·세션에서 영향받는 수입 목록과 합계만 갱신합니다. [수입 변경 후 캐시 갱신](wiki/topics/ledger-memos.md#수입-변경-후-캐시-갱신)
+- moon — 고정 지출 등록·수정·해지에서 날짜를 쓰는 폼만 오늘을 갱신하고, 행 설정을 접을 때 타이머와 리스너를 정리합니다. [날짜 갱신](wiki/topics/fixed-expenses.md#고정-지출-폼-날짜-갱신)
+- moon — 동네 인증 성공 직후 회원 상태에 시·도를 포함한 전체 동네 이름을 저장합니다. [동네 인증 응답](wiki/topics/community-operations.md#행정구역주변-동네동네-인증-응답-dto)
+- moon — 가계부·홈·내 정보에서 자동 등록이 필요 없는 월별 고정 지출 재조회를 GET 한 번으로 줄였습니다. [재조회 정책](wiki/topics/fixed-expenses.md#재조회에서-자동-등록-호출-줄이기)
+- moon — 가계부 수입 저장·삭제와 월급 설정 저장 후 같은 회원·세션에서 영향받는 수입 목록과 합계만 갱신합니다. [수입 변경 후 캐시 갱신](wiki/topics/ledger-memos.md#수입-변경-후-캐시-갱신)
 
 ### 2026-12-03
 - jgkim7848-lab — 커뮤니티 오른쪽 칸 이름을 "인기 검색어"에서 "추천 검색어"로 바꿨습니다(집계 규칙 · API는 그대로). [커뮤니티 운영](wiki/topics/community-operations.md)
 - jgkim7848-lab — 가계부 월급 줄은 "수정" 버튼 대신 줄 아래 "수입 정보에서 수정" 링크로 수입 정보 창(수정 모드)을 열고(**→ 12-05 메뉴에 "수정" 다시 추가 · 링크 이름 "수입 정보 설정"**, [월급 줄 수정](wiki/topics/fixed-expenses.md#월급-자동-등록)), 월세 · 관리비의 "내 집 정보에서 수정"도 메뉴에서 줄 아래로 옮겼습니다. 내 정보 "이번 달 남은 일정"은 날짜가 안 지난 끝내지 않은 일정만 셉니다. [월급 줄 링크](wiki/topics/fixed-expenses.md#월급-자동-등록) · [남은 일정 숫자](wiki/topics/calendar-notifications.md)
 - jgkim7848-lab — 가계부 수입에서 오늘보다 뒤 날짜 기록(미리 넣은 이번 달 월급)에 "· 입금 예정"을 붙이고 수입 정보 안내 문구를 새 규칙으로 바꿨습니다. [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록) **→ 같은 날 PR #189 동작으로 되돌림**([월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록))
 - jgkim7848-lab — 가계부 월세 · 관리비의 "내 집 정보에서 수정" 링크가 내 집 정보 창을 바로 엽니다(`/my/settings?sheet=home`). 닉네임을 바꾸면 커뮤니티 목록 · 글을 다시 받아 새 닉네임이 바로 보입니다. [내 집 정보 창 바로 열기](wiki/topics/home-info.md#주소와-회원-설정) · [닉네임 표시](wiki/topics/community-operations.md#닉네임-변경과-글--댓글-표시)
-- Codex — 동네생활 사진 준비 중에 게시를 막고, 첨부 실패 시 다시 고르거나 사진 선택을 취소할 수 있게 했습니다. [사진 준비 중 게시 방지](wiki/topics/community-operations.md#사진-준비-중-게시-방지)
+- moon — 동네생활 사진 준비 중에 게시를 막고, 첨부 실패 시 다시 고르거나 사진 선택을 취소할 수 있게 했습니다. [사진 준비 중 게시 방지](wiki/topics/community-operations.md#사진-준비-중-게시-방지)
 - jgkim7848-lab — 내 정보 "알림 받기"를 누르면 아래로 펼쳐지며 종류별 스위치(일정 · 월세 · 댓글 · 공지 · 문의 답변 · 운영 안내)와 각 알림이 언제 오는지 목록이 나옵니다. 전체 스위치가 꺼져 있으면 종류별 스위치는 잠깁니다. [알림 종류별 받기](wiki/topics/calendar-notifications.md#알림-종류별-받기)
 - jgkim7848-lab — 월급 되돌림에 맞춰 가계부 수입의 "· 입금 예정" 표시와 수입 정보 안내 문구를 PR #189 상태로 되돌렸습니다("수입 정보에서 수정" 링크는 유지). [월급 자동 등록](wiki/topics/fixed-expenses.md#월급-자동-등록)
 
 ### 2026-12-02
 - 곽성미 — 마이페이지 일정 · 메모 · 가계부를 브랜드 표면으로 정리하고, 가계부 수입 · 기타 지출 · 고정 지출의 합계 칸을 "카테고리 비중" 도넛(가운데 총액) · 범례(점 · 이름 · 금액 · 비율)로 바꿨습니다. 일정 달력은 선 없는 격자 · 동그라미 날짜 · 칩 필터, 모바일은 날짜 아래 색 점으로 정리했습니다(2026-12-05). 홈은 "N월 현황" + 색으로 강조한 요약 카드 + 두 칸 판, 알림 · 목록은 선 없는 줄, 가계부 수입 | 지출은 연한 파란 토글, 모바일 머리는 로고 줄 · 인사 줄로 나눴습니다(2026-12-05). 홈 메모 · 알림은 제목 옆 동그라미 버튼의 창으로 옮겼고, 글꼴 Pretendard를 실제로 불러옵니다. 가계부 카테고리 관리 창은 ↑↓ 버튼 대신 손잡이(≡)를 끌어서 순서를 바꾸고(키보드는 손잡이에서 ↑ ↓), 수정 · 삭제는 작은 아이콘입니다. 일정 왼쪽 칸 목록 보기는 줄을 채우는 버튼 칩, 배출표 열기는 연한 파란 버튼입니다. [브랜드 표면 · 카테고리 비중](wiki/topics/application.md)
 - 곽성미 — 받은 경고 · 정지 내역 창에 "운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰" 칸을 추가했습니다(서버 모드). [운영자가 숨기거나 지운 내 글](wiki/topics/community-operations.md#운영자가-숨기거나-지운-내-글--댓글--리뷰)
-- Codex — 가계부 요청 검증과 지도 서버·모의 모드 안내, 브라우저 검사 실행 문서를 보완했습니다. [문서 대조 기록](wiki/log.md#2026-12-02-record--pr-179186과-문서-대조)
-- Codex — 월별 고정 지출 납부 완료·취소 후 같은 회원·세션의 대상 월만 갱신합니다. [납부 후 월별 갱신](wiki/topics/fixed-expenses.md#납부-후-월별-캐시-갱신)
-- Codex — 가계부의 전세 대출 이자 카드를 월별 고정 지출 위에 배치했습니다. [전세 대출 카드 배치](wiki/topics/fixed-expenses.md#전세-대출-카드-배치)
+- moon — 가계부 요청 검증과 지도 서버·모의 모드 안내, 브라우저 검사 실행 문서를 보완했습니다. [문서 대조 기록](wiki/log.md#2026-12-02-record--pr-179186과-문서-대조)
+- moon — 월별 고정 지출 납부 완료·취소 후 같은 회원·세션의 대상 월만 갱신합니다. [납부 후 월별 갱신](wiki/topics/fixed-expenses.md#납부-후-월별-캐시-갱신)
+- moon — 가계부의 전세 대출 이자 카드를 월별 고정 지출 위에 배치했습니다. [전세 대출 카드 배치](wiki/topics/fixed-expenses.md#전세-대출-카드-배치)
 - 곽성미 — 글 상세의 사진을 누르면 내려받기 대신 화면 가득 크게 보기(넘기기 · Esc · 원본 저장)가 열리고, 서버 모드 목록에도 사진 썸네일이 보입니다. 운영 조치 알림은 내 정보의 경고 · 정지 내역 창(`/my/settings?sheet=sanctions`)을 엽니다. [글 사진 크게 보기](wiki/topics/community-operations.md#글-사진-크게-보기)
-- Codex — 가계부의 활성 계약 관리비에서 내 집 정보 편집 폼을 바로 열고, 저장 뒤 같은 조회 월에서 변경 내용을 확인할 수 있습니다. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
+- moon — 가계부의 활성 계약 관리비에서 내 집 정보 편집 폼을 바로 열고, 저장 뒤 같은 조회 월에서 변경 내용을 확인할 수 있습니다. [계약 관리비 저장 경계](wiki/topics/home-info.md#계약-관리비-저장-경계)
 
 ### 2026-12-01
-- Codex — 로컬 HTTPS에서 SMTP 인증 메일, 소셜 로그인 콜백, 세션 갱신, 배포 디렉터리 교체 후 프로필 사진을 확인하는 검사를 추가했습니다. [검증 범위](wiki/topics/project-status.md#로컬-https-배포-구성-검증)
-- Codex — 실제 Spring·격리 MySQL에 연결한 브라우저 PR 검사를 추가해 회원별 가계부 격리와 서버 재시작 전후의 월별 고정 지출을 확인합니다. [검증 범위](wiki/topics/project-status.md#실제-서버-브라우저-검사)
+- moon — 로컬 HTTPS에서 SMTP 인증 메일, 소셜 로그인 콜백, 세션 갱신, 배포 디렉터리 교체 후 프로필 사진을 확인하는 검사를 추가했습니다. [검증 범위](wiki/topics/project-status.md#로컬-https-배포-구성-검증)
+- moon — 실제 Spring·격리 MySQL에 연결한 브라우저 PR 검사를 추가해 회원별 가계부 격리와 서버 재시작 전후의 월별 고정 지출을 확인합니다. [검증 범위](wiki/topics/project-status.md#실제-서버-브라우저-검사)
 
 ### 2026-11-30
-- Codex — AI 대화와 가계부에서 고지서를 등록한 직후 수기 신고서 작성 여부를 선택하고 해당 고지서로 바로 이어갈 수 있습니다. [신고서 작성 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
-- Codex — 일정 프리셋의 수정 응답과 내 개인 정보의 타입을 기존 API 계약에 맞췄습니다. [일정 API](frontend/API.md#3-일정--쓰레기-배출-) · [내 개인 정보](frontend/API.md#내-개인-정보)
-- Codex — AI 대화의 고지서 사진 요청에 인식·등록 결정 응답 타입을 적용하고 API 문서를 현행 확인 등록 흐름과 맞췄습니다. [고지서 응답 계약](frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
+- moon — AI 대화와 가계부에서 고지서를 등록한 직후 수기 신고서 작성 여부를 선택하고 해당 고지서로 바로 이어갈 수 있습니다. [신고서 작성 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — 일정 프리셋의 수정 응답과 내 개인 정보의 타입을 기존 API 계약에 맞췄습니다. [일정 API](frontend/API.md#3-일정--쓰레기-배출-) · [내 개인 정보](frontend/API.md#내-개인-정보)
+- moon — AI 대화의 고지서 사진 요청에 인식·등록 결정 응답 타입을 적용하고 API 문서를 현행 확인 등록 흐름과 맞췄습니다. [고지서 응답 계약](frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
 ### 2026-11-29
-- Codex — 관리자 회원 목록에서 서버 검색·필터·정렬과 50명 단위 페이지 이동을 사용합니다. 일괄 조치 선택은 현재 페이지 단위입니다. [관리자 회원 페이지네이션](wiki/topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)
+- moon — 관리자 회원 목록에서 서버 검색·필터·정렬과 50명 단위 페이지 이동을 사용합니다. 일괄 조치 선택은 현재 페이지 단위입니다. [관리자 회원 페이지네이션](wiki/topics/community-operations.md#관리자-회원-목록의-서버-페이지네이션)
 - 곽성미 — 인기 검색어(많이 검색한 순) · 내 정보 › 내가 쓴 글 페이지 · 내가 쓴 리뷰 페이지(카드 · 수정 · 삭제 · 장소 리뷰 보기) · 프로필 편집 닉네임 칸 · 일정 화면 "남은 일정"(홈 전체 일정 · 내 정보 이번 달 남은 일정과 같은 기준) · 다가오는 기념일 카드가 그 날짜로 이동 · 내 집 정보 ↔ 수입 정보 연결 · 앱 안 알림 정리(숫자 통일 · 알림 끄면 0 · 모두 읽음 · 홈 알림 누르면 이동). 휴대폰 푸시는 배포 뒤로 보류. [커뮤니티](wiki/topics/community-operations.md#동네-글과-조회-집계) · [일정·알림](wiki/topics/calendar-notifications.md) · [내 집 정보](wiki/topics/home-info.md) · [지도](wiki/topics/map-place-ids.md) · [닉네임](wiki/topics/application.md#프로필-편집과-닉네임) · 검증: 프론트 272 · 린트 · 타입 검사 · 빌드 · 브라우저 시나리오 6
-- Codex — AI 수기 신고서에서 1MB를 넘는 사진을 줄여 OCR.space에 보내고 원본 미리보기를 유지합니다. [신고서 편집 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
-- Codex — 수기 신고서 인식·등록·수정을 AI에 배치하고 고정 지출의 고지서에서 같은 메모를 열도록 연결했습니다. [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — AI 수기 신고서에서 1MB를 넘는 사진을 줄여 OCR.space에 보내고 원본 미리보기를 유지합니다. [신고서 편집 흐름](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — 수기 신고서 인식·등록·수정을 AI에 배치하고 고정 지출의 고지서에서 같은 메모를 열도록 연결했습니다. [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
 - 곽성미 — 커뮤니티 글쓰기를 블로그형으로: 커서 자리에 사진을 넣고(↑↓ 순서 · ✕ 빼기), 줄마다 정렬 · 글자 크기(작게 · 보통 · 크게 · 제목) · 굵게 · 글자색 · 인용 · 목록(`• `, Enter로 이어짐). 글 상세는 쓴 차례대로 글과 사진을 보여 주고 목록 미리보기 · 관리자 화면은 글만. 서식 · 사진 위치는 본문 표시 줄(`[사진 N]`, `[가운데 · 크게]` …)로 저장해 API · DB 변경 없음. 사진 한도 5장 · 합계 2MB → 20장 · 합계 20MB. 글꼴 종류 선택과 글자 일부 서식은 하지 않기로 결정. [커뮤니티 운영](wiki/topics/community-operations.md#동네-글과-조회-집계) · 검증: `community-post-body.test.mjs` 8개 · 프론트 268 · 린트 · 타입 검사 · 빌드 · Chromium 390px 시나리오(임시)
 - 곽성미 — 화면 용량 줄이기: 집 그림 490KB → 74KB(JPEG), 로고 79 → 33KB, 앱 아이콘 62 → 18KB, 탭 아이콘 62 → 6KB, 시작 화면 JS 182 → 136KB(`LazyMotion` · `m`). [구현·검증 현황](wiki/topics/project-status.md#구현해야-될-부분)
-- Codex — AI 화면은 질문 없이 사진만 보내도 답변을 받을 수 있습니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
-- Codex — AI 질문의 `null`·빈 문자열·공백 입력에 대해 전송을 막았습니다. [일반 사진 첨부의 후속 변경](wiki/topics/service-integrations.md#ai-사진-대화)
-- Codex — 가계부에 고지서 가져오기, 메모에 수기 신고서 초안 만들기를 추가했습니다. 사진 원본을 보면서 자동 입력값을 확인하고 수정할 수 있습니다. [가계부 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록) · [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
-- Codex — PR #162에서 누락된 서버 모드 메모의 수기 신고서 진입점을 복구했습니다. [수기 신고서 초안과 브라우저 시나리오](wiki/topics/ledger-memos.md#수기-신고서-초안)
-- Codex — 일반 메모·일정의 저장 거절 사유와 편집 내용을 회원별 초안으로 남겨 다시 열고 저장할 수 있게 했습니다. 화면 재진입과 계정 전환을 확인하는 Playwright 검사를 PR에 추가했습니다. [초안 복구](wiki/topics/application.md#저장하지-못한-메모일정-복구)
+- moon — AI 화면은 질문 없이 사진만 보내도 답변을 받을 수 있습니다. [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화)
+- moon — AI 질문의 `null`·빈 문자열·공백 입력에 대해 전송을 막았습니다. [일반 사진 첨부의 후속 변경](wiki/topics/service-integrations.md#ai-사진-대화)
+- moon — 가계부에 고지서 가져오기, 메모에 수기 신고서 초안 만들기를 추가했습니다. 사진 원본을 보면서 자동 입력값을 확인하고 수정할 수 있습니다. [가계부 고지서](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록) · [수기 신고서](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — PR #162에서 누락된 서버 모드 메모의 수기 신고서 진입점을 복구했습니다. [수기 신고서 초안과 브라우저 시나리오](wiki/topics/ledger-memos.md#수기-신고서-초안)
+- moon — 일반 메모·일정의 저장 거절 사유와 편집 내용을 회원별 초안으로 남겨 다시 열고 저장할 수 있게 했습니다. 화면 재진입과 계정 전환을 확인하는 Playwright 검사를 PR에 추가했습니다. [초안 복구](wiki/topics/application.md#저장하지-못한-메모일정-복구)
 - jgkim7848-lab — 내 정보 요약 칸 "공과금 납부"(%)가 서버 모드에서도 브라우저 저장값을 읽어 0%로 보이던 문제 수정: 이번 달 고정 지출 서버 조회(`monthlyBillsOptions`) 중 납부한 항목 비율(`life/payments.ts` `billPaidRate`). "이번 달 일정"은 일정 동기화로 이미 서버 기록을 셈(변경 없음). [서버 데이터와 브라우저 저장](wiki/topics/application.md#서버-데이터와-브라우저-저장) · 검증: `budget-summary-server.test.mjs` 2개 추가 · 프론트 254 · 타입 검사 · 린트 · 빌드
 
 ### 2026-11-28
-- Codex — 홈 지출 위젯과 가계부 기타 지출 화면에서 회원·세션·월·시간대별 조회를 공유하고, 지출 저장·삭제 시 영향을 받은 월의 캐시를 갱신합니다. [서버 데이터와 브라우저 저장](wiki/topics/application.md#서버-데이터와-브라우저-저장)
+- moon — 홈 지출 위젯과 가계부 기타 지출 화면에서 회원·세션·월·시간대별 조회를 공유하고, 지출 저장·삭제 시 영향을 받은 월의 캐시를 갱신합니다. [서버 데이터와 브라우저 저장](wiki/topics/application.md#서버-데이터와-브라우저-저장)
 - 곽성미 — 다른 동네 둘러보기에서 고른 동네의 **커뮤니티 글**을 보여 줌: 시 · 군 · 구를 고르면 아래 목록 · 제목 · 검색창이 그 동네로 바뀌고, 맞닿은 동네 칩을 누르면 그 동네로 넘어감. "내 동네로 ›" · ✕ · 탭 변경으로 돌아감. 글 쓰는 동네는 그대로. 프론트 234개 · 린트 · 타입 검사 통과 [커뮤니티 운영](wiki/topics/community-operations.md)
 - 곽성미 — AI 화면 왼쪽에 GPT · Claude 같은 대화 목록: 새 대화 · 날짜별(오늘 · 어제 · 지난 7일 · 지난 30일 · 이전) 대화 · 누르면 그 대화를 불러와 이어서 묻기 · 대화마다 지우기(그 자리에서 확인). PC는 목록 접기, 모바일은 서랍. 같은 날 내 정보에 넣었던 "AI 대화 기록" 줄과 창은 빼서 AI 화면 한 곳으로 모음. 테스트 3개 추가, 프론트 233개 · 린트 · 빌드 통과 [AI 대화](wiki/topics/service-integrations.md)
 - 곽성미 — 커뮤니티 "주변 동네" 탭의 다른 동네 보기 디자인 정리: 따로 떠 있던 테두리 상자 대신 안내 줄 끝 작은 알약 버튼("다른 동네 둘러보기 ›")으로 열고, 검색창과 같은 연회색 칸 · 테두리 없는 흰 선택 상자 · 맞닿은 지역 칩으로 표시. 기능은 그대로, 프론트 230개 · 린트 · 타입 검사 통과 [커뮤니티 운영](wiki/topics/community-operations.md)

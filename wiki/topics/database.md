@@ -40,11 +40,11 @@
 
 기존 JDBC와 MyBatis를 병행하려면 동적 SQL·매핑의 반복이 큰 조회 영역을 골라 매퍼로 옮깁니다. 이후 단순 CRUD를 JPA로 쓰는 팀이라면 해당 SQL 영역과 JPA를 병행할 수 있습니다. QueryDSL JPA는 JPA 엔티티 기반의 복합 검색이 반복될 때 같은 JPA 계층의 조회 방식으로 추가합니다. JPA 없이 테이블 기준의 타입 안전한 SQL 조합이 필요하면 QueryDSL SQL도 후보이며, MyBatis와 역할이 겹치는 조회는 한 방식으로 작성합니다. 이 조합들은 검토 의견이며 실제 트랜잭션을 실행해 확인하지 않았습니다. [MyBatis의 Spring 트랜잭션 연동](https://mybatis.org/spring/transactions.html) · [Spring Data의 QueryDSL 연동](https://docs.spring.io/spring-data/jpa/reference/repositories/core-extensions.html) · [QueryDSL 지원 모듈](https://openfeign.github.io/querydsl/)
 
-메모 저장소는 본문과 체크리스트를 `MemoRow`로 읽고 서비스는 이를 `MemoResponse`로 변환합니다. 저장된 체크리스트 JSON을 읽는 방식은 [메모 응답 DTO](ledger-memos.md#메모-응답-dto)에서 확인합니다. [메모 행 매핑](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java)
+메모 저장소는 본문과 체크리스트를 `MemoRow`로 읽고 서비스는 이를 `MemoResponse`로 변환합니다. `memos.items`는 JSON 배열로 저장하며, 표준 항목과 이전 형식의 항목은 [메모 응답 DTO](ledger-memos.md#메모-응답-dto)에서 구분합니다. [메모 행 매핑](../../backend/src/main/java/com/zip/backend/memo/MemoRepository.java)
 
 가계부 초안 준비에서 기본 폴더를 새로 만들 때는 JPA `saveAndFlush`로 폴더를 먼저 삽입하고, 같은 트랜잭션의 JDBC 초안 INSERT에 폴더 ID를 전달합니다. [가계부 메모 초안의 생성 키](ledger-memos.md#가계부-메모-초안의-생성-키)
 
-관리자 신고 목록 저장소는 신고 당시 제목·내용과 현재 대상의 삭제 상태를 한 번의 쿼리로 읽습니다. 서비스는 `AdminReportRow`를 공개 응답 DTO로 변환하며 대상이 없는 댓글의 `postId`에 `null`을 보냅니다. [신고 행 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [신고 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
+관리자 신고 목록 저장소는 2026-12-13부터 한 쪽에 들어갈 대상(글·댓글)을 먼저 고르고(`reportTargets`), 그 대상들의 신고와 신고 당시 제목·내용, 현재 대상의 삭제 상태를 한 번의 쿼리로 읽습니다(`reportsOf`). 서비스는 `AdminReportRow`를 공개 응답 DTO로 변환하며 대상이 없는 댓글의 `postId`에 `null`을 보냅니다. [신고 행 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L617) · [신고 응답 DTO](community-operations.md#관리자-게시글댓글-신고-목록-응답-dto)
 
 ### 성능 비교 기준
 
@@ -109,6 +109,12 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 ## 메모 목록 버전 V16
 
 2026-12-09의 `V16__memo_list_versions.sql`은 회원별 변경 값에 회원 ID 기본 키를 사용합니다. 기존 메모나 회원을 일괄 갱신할 필요 없이 최초 메모 변경에 버전 행이 생기고, 회원을 삭제하면 함께 정리됩니다. 버전 행에는 메모 내용 없이 변경마다 새 UUID만 기록합니다. 애플리케이션에서 메모를 직접 고치는 SQL 작업을 추가할 때도 변경 대상 회원의 버전을 같은 트랜잭션에서 갱신해야 합니다. [V16 마이그레이션](../../db/flyway/V16__memo_list_versions.sql) · [스키마](../../db/schema.sql) · [변경 처리](../../backend/src/main/java/com/zip/backend/memo/MemoListVersion.java) · [적용 절차](../../db/migrations/README.md#메모-목록-버전-v16)
+
+## 일정 목록 버전 V25
+
+2026-12-13의 `V25__calendar_list_versions.sql`은 회원별 일정 목록 변경 값을 회원 ID 기본 키로 저장합니다. 일정·분류·생일 설정·닉네임이 바뀌는 쓰기 뒤에 같은 트랜잭션에서 새 UUID를 기록합니다. 행이 없으면 `none`입니다. 목록의 버전·프로필·일정을 한 SQL에서 읽어 최초·변경 후·304 요청을 활성 회원 인증 포함 2회로 처리합니다. [V25 마이그레이션](../../db/flyway/V25__calendar_list_versions.sql) · [변경 값 처리](../../backend/src/main/java/com/zip/backend/calendar/CalendarListVersion.java) · [적용 절차](../../db/migrations/README.md#일정-목록-버전-v25)
+
+2026-12-13 dev `c81cd58`과 병합한 검증본에서 MySQL 8.0.46 컨테이너로 V23→V24→V25를 각 1건씩 적용했습니다. V24의 기존 분류 색 NULL과 색 제약, 실제 API의 색 저장·수정·자동 색 초기화·회원 간 수정 차단, V25의 기존 회원·프로필·일정·분류 보존, Flyway validate와 재실행 0건, 버전 행의 회원 외래 키·삭제 연쇄와 쓰기 롤백을 확인했습니다. [순차 이관·API 회귀 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [SQL 2회 기준](../../backend/src/test/java/com/zip/backend/QueryBudgetTests.java)
 
 ## 메모 휴지통 V17
 
