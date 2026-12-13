@@ -553,6 +553,8 @@ CREATE TABLE IF NOT EXISTS `posts` (
   PRIMARY KEY (`id`),
   KEY `idx_posts_region_id_category_created_at` (`region_id`, `category`, `created_at`),
   KEY `idx_posts_region_status_views` (`region_id`, `status`, `view_count`, `created_at`, `id`),
+  KEY `idx_posts_status_views` (`status`, `view_count`, `created_at`, `id`),
+  KEY `idx_posts_status_popular` (`status`, ((`like_count` + 2 * `comment_count`)), `created_at`, `id`),
   KEY `idx_posts_status_created_at` (`status`, `created_at`, `id`),
   KEY `idx_posts_home_tip` (`is_home_tip`, `status`, `created_at`, `id`),
   KEY `idx_posts_region_status_created` (`region_id`, `status`, `created_at`, `id`),

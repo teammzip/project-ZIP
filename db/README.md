@@ -1030,6 +1030,7 @@ erDiagram
 - 외래키 `fk_posts_user_id`: `user_id` → `users` (`id`), ON DELETE CASCADE
 - 외래키 `fk_posts_region_id`: `region_id` → `regions` (`id`), ON DELETE RESTRICT
 - 외래키 `fk_posts_deleted_by`: `deleted_by` → `users` (`id`), ON DELETE SET NULL
+- 조회순 · 인기순 인덱스: `idx_posts_status_views` (`status`, `view_count`, `created_at`, `id`), `idx_posts_status_popular` (`status`, 계산식 `like_count + 2 * comment_count`, `created_at`, `id`) — [V29](flyway/V29__post_sort_indexes.sql)
 
 ### `post_likes` — 좋아요
 

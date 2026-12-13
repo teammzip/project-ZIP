@@ -1672,6 +1672,42 @@ class MySqlIntegrationTests {
             .andExpect(jsonPath("$[0].title").value("월간순위 1월"));
     }
 
+    /** 조회순 · 인기순은 글 ID 를 먼저 고른 뒤 상세를 읽는다. 동점 · 페이지 · 숨긴 글에서도 DB 정렬 그대로여야 한다. */
+    @Test
+    void viewAndPopularSortsKeepOrderAcrossPagesAndSkipHiddenPosts() throws Exception {
+        String owner = login("mysqlsort");
+        Long userId = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysqlsort'", Long.class);
+        Long region = jdbc.queryForObject("SELECT MAX(id) FROM regions", Long.class);
+        for (int i = 0; i < 45; i++) {
+            jdbc.update("""
+                INSERT INTO posts (user_id, region_id, category, title, body, view_count, like_count, comment_count, created_at, status)
+                VALUES (?, ?, ?, ?, '본문', ?, ?, ?, ?, ?)
+                """, userId, region, i % 2 == 0 ? "TIP" : "FREE", "정렬 " + i, i == 44 ? 1000 : i % 5, i == 44 ? 1000 : i % 3, i % 4,
+                Timestamp.from(Instant.parse("2026-05-01T00:00:00Z").plusSeconds(i % 7)), i == 44 ? "HIDDEN" : "VISIBLE");
+        }
+        var orders = java.util.Map.of("views", "view_count DESC", "popular", "(like_count + 2 * comment_count) DESC");
+        for (var order : orders.entrySet()) {
+            var expected = jdbc.queryForList("SELECT CAST(id AS CHAR) FROM posts WHERE region_id = ? AND status = 'VISIBLE' ORDER BY "
+                + order.getValue() + ", created_at DESC, id DESC", String.class, region);
+            assertThat(expected).hasSize(44);
+            var actual = new java.util.ArrayList<String>();
+            for (int page = 0; page < 3; page++) {
+                String body = call(owner, get("/api/posts").param("regionId", region.toString()).param("sort", order.getKey())
+                    .param("page", Integer.toString(page)), null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.hasNext").value(page < 2)).andReturn().getResponse().getContentAsString();
+                actual.addAll(JsonPath.<List<String>>read(body, "$.items[*].id"));
+            }
+            assertThat(actual).containsExactlyElementsOf(expected);
+            var tips = jdbc.queryForList("SELECT CAST(id AS CHAR) FROM posts WHERE region_id = ? AND status = 'VISIBLE' AND category = 'TIP' ORDER BY "
+                + order.getValue() + ", created_at DESC, id DESC LIMIT 20", String.class, region);
+            String body = call(owner, get("/api/posts").param("regionId", region.toString()).param("sort", order.getKey())
+                .param("category", "TIP"), null).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(JsonPath.<List<String>>read(body, "$.items[*].id")).containsExactlyElementsOf(tips);
+        }
+        // 이 테스트가 만든 글은 다른 테스트의 전체 · 동네 목록에 남지 않게 숨긴다.
+        jdbc.update("UPDATE posts SET status = 'HIDDEN' WHERE user_id = ?", userId);
+    }
+
     /** 검색의 표시 줄 제거(REGEXP_REPLACE + (?m))가 MySQL 8 ICU 정규식에서도 H2 와 같게 동작 */
     @Test
     void communitySearchIgnoresEditorMarkerLines() throws Exception {

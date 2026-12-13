@@ -32,6 +32,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-14
+- moon — 게시글 조회순·인기순(이달의 인기글 포함)은 글 ID를 먼저 골라 상세를 읽습니다. 응답과 API 계약 변화 없음. DB `V29`를 함께 적용합니다. [측정과 검증](wiki/topics/database.md#게시글-조회순인기순-인덱스-v29)
 - moon — 지도 설정의 분류·검색어를 SQL 한 번으로 읽습니다(저장값이 있으면 4회→1회). API 계약 변화 없음. [지도 설정](wiki/topics/map-place-ids.md#지도-응답-dto)
 
 ### 2026-12-13
@@ -305,6 +306,9 @@
 ## DB
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
+
+### 2026-12-14
+- moon — `V29__post_sort_indexes.sql`과 `schema.sql`에 게시글 조회순·인기순 인덱스 2개를 추가했습니다(데이터 변경 없음, 팀 DB·배포 DB 미적용). [V29 적용](db/migrations/README.md#게시글-정렬-인덱스-v29)
 
 ### 2026-12-13
 - moon — `V27__post_views.sql`로 글 조회 기록 표를 추가하고 `schema.sql`에 반영했습니다. (팀 DB·배포 DB 미적용)

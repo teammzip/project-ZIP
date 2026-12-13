@@ -196,6 +196,34 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 검증: DB 정적 검사 8개, `mysqlTest`(`mysql:8.0.46`)에서 신규 설치의 인덱스 열 순서와 `V4` 기준 DB의 `V10` 데이터 변경을 확인했습니다. 격리 MySQL 9.6 검사(`run-isolated-mysql.cjs`)는 이 PC에 9.6이 없어 실행하지 않았습니다. [MySQL 통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
+## 게시글 조회순·인기순 인덱스 (V29)
+
+2026-12-14 Flyway [V29](../../db/flyway/V29__post_sort_indexes.sql)와 [스키마](../../db/schema.sql)에 `posts` 인덱스 두 개를 추가하고 [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)를 바꿨습니다. 조회순·인기순(이달의 인기글 포함)은 글 ID를 먼저 정렬해 고른 뒤 그 글들만 상세를 읽습니다. 최신순·관련도순과 API 계약·화면은 그대로입니다. 팀 DB와 배포 DB에는 적용하지 않았습니다.
+
+| 인덱스 | 쓰는 정렬 |
+| --- | --- |
+| `idx_posts_status_views (status, view_count, created_at, id)` | 전체·분류 조회순 |
+| `idx_posts_status_popular (status, (like_count + 2 * comment_count), created_at, id)` | 전체·분류 인기순. 계산식이 `ORDER BY`와 같아야 사용합니다(MySQL 8.0.13 이상) |
+
+둘 중 하나만 적용하면 부족합니다. 비교에서 ID 먼저 정렬만 적용하면 주변 동네 인기순이 느려졌고, 인덱스만 추가하면 주변 동네는 그대로였습니다.
+
+격리 MySQL 8.0.46(버퍼 풀 128MB), 가상 게시글 10만 건(본문 500자)에서 변경 전후의 MockMvc 중앙값입니다. 같은 PC에서 다른 작업의 컨테이너가 함께 돌았고 네트워크 시간은 없습니다. 19개 조건의 응답 본문은 전후가 모두 같았습니다.
+
+| 조회 | 변경 전 | 변경 후 |
+| --- | ---: | ---: |
+| 전체 인기순 | 1,001ms | 11ms |
+| 전체 조회순 | 1,091ms | 8ms |
+| 분류별 인기순 | 689ms | 9ms |
+| 주변 동네 인기순 | 145ms | 11ms |
+| 주변 동네 조회순 | 198ms | 13ms |
+| 우리 동네 인기순 | 91ms | 11ms |
+| 이달의 인기글(전체) | 29ms | 7ms |
+| 검색어가 있는 인기순 | 1,882ms | 1,874ms |
+
+검색어가 있는 정렬은 줄지 않았습니다. 이달 글이 0건·10건일 때의 이달의 인기글은 전후 모두 10ms 안팎이었습니다. 인덱스는 10만 건에서 하나에 약 5.8MB이고, 10만 건 일괄 복사는 12.6초에서 22.7초가 됐습니다(변경 전 비교 실험에서 1회 측정). 글 한 건씩 쓰는 부담은 따로 재지 않았습니다. 실제 서비스의 글 수는 확인하지 않았습니다.
+
+검증: H2 테스트 578건(2건 건너뜀), MySQL 통합 테스트 50건, DB 정적 검사 8건 통과. 정렬·동점·페이지·숨긴 글을 확인하는 MySQL 테스트는 변경 전 코드에서도 통과했습니다. MySQL 9.6 격리 전체 검사(`run-isolated-mysql.cjs`)는 실행하지 않았습니다.
+
 ## 가계부 수입 합계의 쿼리
 
 2026-12-04부터 수입 합계의 `WHERE`는 `user_id`와 원본 `income_date`의 날짜 범위로 회원·기간을 좁힙니다. 기존 `idx_incomes_user_id_income_date`를 사용할 수 있고, 연·월 추출은 집계에서 실행합니다. 기존 `v_monthly_income`은 달 전체를 합산합니다. [가계부 수입 합계](ledger-memos.md#최근-12개월-수입-합계)는 요청 시간대의 오늘까지 계산하므로 원본 날짜를 먼저 거릅니다. [수입 테이블과 인덱스](../../db/schema.sql#L449) · [기존 월별 뷰](../../db/schema.sql#L934) · [서비스 쿼리](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java#L200)
