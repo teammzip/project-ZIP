@@ -5,7 +5,6 @@ import com.zip.backend.auth.AuthService;
 import com.zip.backend.auth.UserResponse;
 import com.zip.backend.common.ApiException;
 import com.zip.backend.documents.DocumentImportService;
-import com.zip.backend.ledger.SalaryOnboardingInput;
 import com.zip.backend.ledger.SalaryService;
 import java.time.Clock;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -70,7 +69,7 @@ public class HousingOnboardingService {
             salaries.selectOnboardingDocumentMode(user, session, answers.salaryTimeZone(), salaryDocument.autoRegister());
             documents.registerOnboardingSalary(user, session, salaryDocument.id(), salaryDocument.amount(), salaryDocument.receivedDate());
         } else if (answers.hasSalary()) {
-            salaries.saveOnboarding(user, session, answers.salaryTimeZone(), SalaryOnboardingInput.from(answers.salaryFields()));
+            salaries.saveOnboarding(user, session, answers.salaryTimeZone(), answers.salaryInput());
         }
         var home = answers.home();
         if (home != null) {

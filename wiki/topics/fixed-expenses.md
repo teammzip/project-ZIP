@@ -246,6 +246,8 @@ V14 이전 거래는 경로가 저장되지 않아 기본값 `unknown`이며 **�
 
 금액은 원 단위이며 월 기준 1~999,999,999원, 연 기준 12~11,999,999,988원, 수령일은 1~31일입니다. 두 수입 기준 모두 0원으로 자동 등록을 중단할 수 있습니다. 첫 주거 설문은 금액과 월·연 기준 검증을 공유하고 수령일을 생략한 답변은 초안으로 저장합니다. 자동 등록 조건을 수정할 때는 기존 조건으로 이미 수령일이 지난 월급부터 확정합니다. 실제 수령액 기록 방식으로 바꾸면 기존에 저장한 거래를 보존한 채 자동 등록을 중단합니다. [월급 저장 서비스](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java) · [월급 저장 통합 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java)
 
+2026-12-13부터 첫 주거 설문은 월급 답변을 검증해 `SalaryOnboardingInput`의 세 타입으로 전달합니다. 금액·월/연 기준만 보내면 설문 전용 **초안**, 수령일까지 보내면 **자동 등록**, `{ "autoRegister": false }`만 보내면 **매달 실제 수령액 기록**입니다. 초안은 설정·수입 거래를 만들지 않고, 실제 수령액 기록은 자동 거래를 만들지 않습니다. 계약 답변 처리에 실패하면 월급 초안·설정·거래도 설문 트랜잭션에서 되돌립니다. 공개 API와 DB 저장 형식은 유지합니다. [설문 월급 입력](../../backend/src/main/java/com/zip/backend/ledger/SalaryOnboardingInput.java) · [설문 통합 테스트](../../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
+
 월세를 달력에 추가하면 일정 API는 출처를 `RENT`로 표시합니다. 일정에 표시할 분류와 프리셋은 일정 API에서 관리합니다. [일정 응답과 분류](calendar-notifications.md#일정-분류프리셋-응답-dto)
 
 ## 검증 결과

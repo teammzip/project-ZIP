@@ -11,6 +11,8 @@ import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -121,13 +123,19 @@ class HousingOnboardingTests {
         read("/api/auth/me").andExpect(jsonPath("$.firstLogin").value(true));
     }
 
-    @Test void invalidContractRollsBackEarlierWritesIncludingAutomaticSalary() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{\"amount\":2500000,\"incomePeriod\":\"monthly\"}",
+        "{\"amount\":2500000,\"incomePeriod\":\"monthly\",\"paymentDay\":1}",
+        "{\"autoRegister\":false}"
+    })
+    void invalidContractRollsBackEarlierWritesForEachSalaryMode(String salary) throws Exception {
         submit("""
             {"action":"save","address":"서울 마포구","birth":"1995-06-01","timeZone":"Asia/Seoul",
-             "salary":{"amount":2500000,"incomePeriod":"monthly","paymentDay":1},
-             "home":{"kind":"monthly","rent":-1}}
-            """).andExpect(status().isBadRequest());
+             "salary":%s,"home":{"kind":"monthly","rent":-1}}
+            """.formatted(salary)).andExpect(status().isBadRequest());
         read("/api/auth/me").andExpect(jsonPath("$.firstLogin").value(true)).andExpect(jsonPath("$.address").value(""));
+        read("/api/me/salary").andExpect(status().isOk()).andExpect(jsonPath("$.draft").doesNotHaveJsonPath());
         for (String table : new String[]{"user_personal_info", "salary_settings", "salary_records", "incomes", "home_contracts"}) {
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class), table);
         }
@@ -218,15 +226,18 @@ class HousingOnboardingTests {
     @Test void completeSurveySalaryIsAvailableInIncomeSettingsWithoutDraft() throws Exception {
         submit("""
             {"action":"save","timeZone":"Asia/Seoul",
-             "salary":{"amount":2500000,"incomePeriod":"monthly","paymentDay":25}}
+             "salary":{"amount":2500000,"incomePeriod":"monthly","paymentDay":1,"autoRegister":true}}
             """).andExpect(status().isOk()).andExpect(jsonPath("$.firstLogin").value(false));
         read("/api/me/salary").andExpect(status().isOk())
             .andExpect(jsonPath("$.amount").value(2500000))
             .andExpect(jsonPath("$.incomePeriod").value("monthly"))
             .andExpect(jsonPath("$.monthlyAmount").value(2500000))
-            .andExpect(jsonPath("$.paymentDay").value(25))
+            .andExpect(jsonPath("$.paymentDay").value(1))
+            .andExpect(jsonPath("$.autoRegister").value(true))
             .andExpect(jsonPath("$.startMonth").isNotEmpty())
             .andExpect(jsonPath("$.draft").doesNotHaveJsonPath());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM salary_records", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE amount=2500000", Integer.class));
     }
 
     @Test void skipAcceptsOnlyTheActionAndCompletedSurveyIgnoresReplay() throws Exception {
