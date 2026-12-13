@@ -129,7 +129,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 수기 신고서를 수정하면 같은 메모 ID의 내용과 회원의 메모 목록 버전이 함께 바뀌어 다음 메모 동기화에 반영됩니다. 저장 직후 고지서 목록에 반영하는 범위는 [수기 신고서 저장 후 갱신](ledger-memos.md#저장-후-해당-월만-갱신)을 참고합니다. [메모 목록의 조건부 조회](ledger-memos.md#메모-목록의-조건부-조회)
 
-서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. 가계부의 수기 신고서는 Azure Document Intelligence `prebuilt-read`에 1MB 이하 JPG·PNG 한 장을 보내고, 응답의 `Operation-Location`을 2초 간격으로 최대 15번 조회해 `analyzeResult.content`를 읽습니다. 결과 주소가 설정한 엔드포인트 밖이면 키를 보내지 않고 실패로 처리합니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 사용자가 사진을 회전하면 해당 방향으로 전송합니다. 서버에는 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`와 `AZURE_DOCUMENT_INTELLIGENCE_KEY`를 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. Azure 호출 제한과 실패, 빈 인식 결과, 초안 저장 실패는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [Azure OCR 클라이언트](../../backend/src/main/java/com/zip/backend/documents/AzureOcrClient.java) · [서비스 한도](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/service-limits?view=doc-intel-4.0.0)
+서버 모드의 가계부 가져오기는 2MB 이하 JPG·PNG 한 장을 Gemini에 보내 문서 종류, 최종 납부액, 납부 기한, 발행처와 청구 연월을 받습니다. 가계부의 수기 신고서는 Azure Document Intelligence `prebuilt-read`에 1MB 이하 JPG·PNG 한 장을 보내고, 응답의 `Operation-Location`을 2초 간격으로 최대 15번 조회해 `analyzeResult.pages[].lines`를 줄바꿈으로 이어 읽습니다. `analyzeResult.content`는 한 문단으로 본 여러 줄을 공백으로 잇기 때문에 쓰지 않습니다. 결과 주소가 설정한 엔드포인트 밖이면 키를 보내지 않고 실패로 처리합니다. 브라우저는 큰 신고서 사진을 줄여 전송하며 사용자가 사진을 회전하면 해당 방향으로 전송합니다. 서버에는 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`와 `AZURE_DOCUMENT_INTELLIGENCE_KEY`를 설정합니다. 두 문서 인식 경로는 Gemini 상담과 회원별 일일 한도를 공유합니다. Azure 호출 제한과 실패, 빈 인식 결과, 초안 저장 실패는 회원 일일 사용량에서 되돌립니다. [서버 연동 설정](../../backend/README.md#수기-신고서-ocr-연결) · [문서 분석 서비스](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [Azure OCR 클라이언트](../../backend/src/main/java/com/zip/backend/documents/AzureOcrClient.java) · [서비스 한도](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/service-limits?view=doc-intel-4.0.0)
 
 문서 확인 요청은 30분 동안 회원·문서 종류에 속한 초안으로 승인합니다. 이미지와 OCR 본문은 ZIP의 임시 테이블에 저장하지 않습니다. 테이블에는 만료 시각, 고지서 중복 검사 해시와 시간대, 저장 결과 식별자를 남깁니다. 만료 행은 해당 회원이 다시 문서를 읽을 때 정리되며 회원 삭제 시 연관 행도 삭제됩니다. 확인한 본문은 고지서에 연결된 메모로 저장하며 가계부 고지서 행에 일부를 반영합니다. Gemini 대화 기록에는 본문을 추가하지 않습니다. OCR.space는 사진과 인식 결과를 처리 후 삭제하며 서버의 API 접근 IP 로그를 한 달간 보관한다고 안내합니다. [초안 저장](../../backend/src/main/java/com/zip/backend/documents/DocumentImportDrafts.java) · [고지서 메모 연결](ledger-memos.md#수기-신고서-초안) · [처리방침 동기화](../../db/flyway/V8__ocr_space_privacy.sql) · [공급자 처리방침](https://ocr.space/privacypolicy)
 
@@ -221,7 +221,9 @@ PaddleOCR-VL은 한국어와 표를 지원하고, 공식 호스팅 API는 Baidu 
 
 확인 결과(커밋 전 작업 트리): 백엔드 기본 테스트 574건(건너뜀 1, 실패 0), MySQL 통합 48건, 프론트 Node 373건, 린트, 빌드가 통과했습니다. 로컬 리소스(응답 헤더 기준 Korea Central)에 합성 PNG를 보내 인쇄체 한글·금액·날짜와 3행 표를 읽었습니다. 표는 칸마다 한 줄로 나와, 항목명이 `요금`·`부담금` 같은 접미사로 끝나지 않으면(`상수도`) 금액과 한 항목으로 묶이지 않고 **기타 인식 내용**에 두 줄로 남습니다. [검토 항목 변환](../../frontend/src/features/documents/reportItems.ts)
 
-남은 확인: 손글씨와 실제 촬영본 품질, 앱 화면에서의 전체 흐름, 배포 환경의 엔드포인트·키와 리소스 리전, 각 DB의 V28 적용. 무료 F0 등급은 분석·조회가 각각 초당 1건이라 동시 요청이 많으면 `429 OCR_LIMIT` 또는 대기 초과가 날 수 있습니다. 표 구조가 필요하면 [레이아웃 모델](#한국어-고지서의-ocr-대안)을 비교합니다.
+2026-12-13 화면 시험(`85e6509` 위의 수정 작업 트리): 임시 MySQL 8.0.46에 V28까지 적용하고 로컬 화면에서 합성 신고서를 올렸습니다. 처음에는 `content`를 읽어 전체가 한 줄로 와서 요금 항목이 묶이지 않았고, `pages[].lines`로 고친 뒤 3개 요금 항목이 금액과 묶이고 선택한 2개가 고지서 메모에 저장됐습니다.
+
+남은 확인: 손글씨와 실제 촬영본 품질, 배포 환경의 엔드포인트·키와 리소스 리전, 각 DB의 V28 적용. 무료 F0 등급은 분석·조회가 각각 초당 1건이라 동시 요청이 많으면 `429 OCR_LIMIT` 또는 대기 초과가 날 수 있습니다. 표 구조가 필요하면 [레이아웃 모델](#한국어-고지서의-ocr-대안)을 비교합니다.
 
 ### AI 화면에서 수기 신고서 등록·수정 검토
 

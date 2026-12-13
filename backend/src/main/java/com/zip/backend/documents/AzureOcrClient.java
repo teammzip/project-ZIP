@@ -3,6 +3,7 @@ package com.zip.backend.documents;
 import com.zip.backend.common.ApiException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -65,11 +66,19 @@ public class AzureOcrClient {
             String status = result == null ? "" : result.path("status").asString("");
             if ("notStarted".equals(status) || "running".equals(status)) continue;
             if (!"succeeded".equals(status)) throw failed();
-            var content = result.path("analyzeResult").path("content");
-            if (!content.isString()) throw failed();
-            return content.asString().strip();
+            return text(result.path("analyzeResult").path("pages"));
         }
         throw failed();
+    }
+
+    // analyzeResult.content는 한 문단으로 본 여러 줄을 공백으로 잇기 때문에, 인쇄된 줄 단위인 pages[].lines를 쓴다.
+    private static String text(JsonNode pages) {
+        if (!pages.isArray() || pages.isEmpty()) throw failed();
+        var lines = new ArrayList<String>();
+        for (JsonNode page : pages) {
+            for (JsonNode line : page.path("lines")) lines.add(line.path("content").asString(""));
+        }
+        return String.join("\n", lines).strip();
     }
 
     private URI submit(DocumentPhoto photo) {

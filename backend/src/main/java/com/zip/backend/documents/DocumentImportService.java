@@ -97,9 +97,9 @@ public class DocumentImportService {
         var rawAmount = root.path("amount");
         Long amount = rawAmount.isIntegralNumber() && rawAmount.canConvertToLong()
             ? validField(() -> BillInput.amount(rawAmount.longValue())) : null;
-        String dueDate = validField(() -> BillInput.dueDate(root.path("dueDate").asString()).toString());
-        String issuer = validField(() -> BillInput.text(root.path("issuer").asString(), "발행처", 200));
-        String billingMonth = validField(() -> BillInput.month(root.path("billingMonth").asString()).toString());
+        String dueDate = validField(() -> BillInput.dueDate(root.path("dueDate").asString("")).toString());
+        String issuer = validField(() -> BillInput.text(root.path("issuer").asString(""), "발행처", 200));
+        String billingMonth = validField(() -> BillInput.month(root.path("billingMonth").asString("")).toString());
         String id = drafts.create(user, session, DocumentImportDrafts.Kind.BILL, timeZone, photoHash, documentHash);
         return new BillPreview(id, kind, amount, dueDate, issuer, billingMonth);
     }

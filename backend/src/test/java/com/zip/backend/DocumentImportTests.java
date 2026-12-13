@@ -82,6 +82,15 @@ class DocumentImportTests {
         verify(gemini, times(3)).utilityBill(any(), anyString());
     }
 
+    @Test void billFieldsWithAnUnexpectedJsonShapeAreLeftBlank() throws Exception {
+        when(gemini.utilityBill(any(), anyString())).thenReturn("""
+            {"kind":"WATER","amount":42400,"dueDate":[],"issuer":{},"billingMonth":{},"billReference":"SAMPLE-SHAPE"}
+            """);
+        billPreview(photo(0)).andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(42400))
+            .andExpect(jsonPath("$.dueDate").isEmpty()).andExpect(jsonPath("$.issuer").isEmpty())
+            .andExpect(jsonPath("$.billingMonth").isEmpty());
+    }
+
     @Test void explicitUnsupportedBillIsRejectedAndUnknownFieldsCanBeEntered() throws Exception {
         when(gemini.utilityBill(any(), anyString())).thenReturn("{\"kind\":\"UNSUPPORTED\"}",
             "{\"kind\":\"UNKNOWN\",\"amount\":-100}");

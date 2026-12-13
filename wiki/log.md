@@ -2336,6 +2336,10 @@
 ## [2026-12-13] record | 로봇 그림 WebP 변환과 관리자 대기 신고 수
 
 - 로봇 그림을 WebP로 바꿔 256KB에서 29KB로 줄였고 참조 9곳을 함께 바꿨습니다. [application](topics/application.md)
+
+## [2026-12-13] record | Azure OCR 화면 시험과 줄바꿈 수정
+
+- `content` 대신 `pages[].lines`를 읽도록 고치고 임시 DB의 화면 읽기·저장 결과를 기록했습니다. [service-integrations](topics/service-integrations.md#수기-신고서-azure-전환)
 - 관리자 요약의 `처리 대기 신고`는 글·댓글 대상 수에 장소 리뷰 대기 건수를 더합니다. 리뷰 건수를 받기 전이나 조회에 실패하면 `—`를 보여 줍니다. 탭 배지는 각 탭의 대상만 셉니다. 앞서 기록한 후속 후보를 해소합니다. [관리자 화면](../frontend/src/features/admin/components/AdminConsole.tsx)
 - 프론트 Node 372건, 린트, 빌드, 관리자 브라우저 테스트 5건(합성 API)이 통과했습니다. 실제 서버와 배포 환경에서는 확인하지 않았습니다.
 
@@ -2428,3 +2432,12 @@
 ## [2026-12-13] record | 수기 신고서 OCR Azure 전환
 
 - OCR.space를 Azure Document Intelligence로 바꾸고 테스트·합성 이미지 판독 결과와 남은 확인을 기록했습니다. [service-integrations](topics/service-integrations.md#수기-신고서-azure-전환) · [database](topics/database.md) · [ledger-memos](topics/ledger-memos.md) · [application](topics/application.md)
+
+## [2026-12-13] query | Gemini 판독 후보 재확인과 고지서 판독의 500 응답
+
+- `85e6509`의 격리 복사본에 이상 응답을 넣었습니다. 가계부 고지서 미리보기(`POST /api/documents/bills/preview`)는 `issuer`·`dueDate`가 객체나 배열이면 `500`입니다(`billingMonth`도 같은 읽기 방식). 지시문의 응답 스키마가 문자열이라 실제 발생은 확인하지 못했습니다. 복사본에서 세 읽기를 `asString("")`로 바꾸면 `200`과 빈 칸이 되고 문서 가져오기 테스트가 통과했습니다. 같은 날 사용자 요청으로 저장소에 적용하고 회귀 테스트를 추가했습니다(커밋 전). [문서 가져오기](../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+- DTO 후보 두 개의 보류 의견은 그대로입니다. 관련 테스트 70건이 통과했고 실제 Gemini 호출 시험 1건은 건너뛰었습니다.
+
+## [2026-12-13] record | 로컬 DB V28 적용
+
+- `zip_test`를 덤프한 뒤 V28을 적용했습니다. 덤프 복원은 확인하지 않았습니다. [project-status](topics/project-status.md)

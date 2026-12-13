@@ -422,7 +422,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 #### 가계부에서 고지서 가져오기 (2026-11-29)
 
-`POST /api/documents/bills/preview?month=YYYY-MM&timeZone=Asia/Seoul`에 `photo`(JPG·PNG, 최대 2MB)를 multipart로 보냅니다. `draftId`, `kind`, `amount`, `dueDate`, `issuer`, `billingMonth`를 반환합니다. 판독할 수 없는 값은 빈 분류 또는 `null`로 반환합니다. `kind`는 `ELECTRICITY`, `GAS`, `WATER`, `MANAGEMENT` 중 하나를 확인 화면에서 선택합니다.
+`POST /api/documents/bills/preview?month=YYYY-MM&timeZone=Asia/Seoul`에 `photo`(JPG·PNG, 최대 2MB)를 multipart로 보냅니다. `draftId`, `kind`, `amount`, `dueDate`, `issuer`, `billingMonth`를 반환합니다. 판독할 수 없는 값은 빈 분류 또는 `null`로 반환합니다. 판독 결과의 납부 기한·발행처·청구 연월이 객체나 배열로 온 경우도 `null`입니다. `kind`는 `ELECTRICITY`, `GAS`, `WATER`, `MANAGEMENT` 중 하나를 확인 화면에서 선택합니다.
 
 사진 고지서는 선택한 달의 금액과 납부 기한을 저장합니다. 실제 납부 기한이 이미 지났어도 기록할 수 있습니다. 월별 응답의 `monthlyOnly: true` 항목은 등록 월에만 표시되며, 수정과 삭제는 해당 월에 적용됩니다. AI 대화에서 등록한 경우에도 같은 규칙을 따릅니다. [월별 고지서](../wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
 

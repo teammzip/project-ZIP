@@ -55,14 +55,16 @@ class AzureOcrClientTests {
         expectSubmit(RESULT);
         expectResult("{\"status\":\"running\"}");
         server.expect(requestTo(RESULT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
-        expectResult("{\"status\":\"succeeded\",\"analyzeResult\":{\"content\":\"  신고인 가상\\n가스 48,570원\\n\"}}");
+        // content는 문단 안의 줄을 공백으로 잇는다. 인쇄된 줄은 pages[].lines에 남는다.
+        expectResult("{\"status\":\"succeeded\",\"analyzeResult\":{\"content\":\"신고인 가상 가스 48,570원\","
+            + "\"pages\":[{\"lines\":[{\"content\":\"신고인 가상\"},{\"content\":\"가스 48,570원\"}]}]}}");
         assertEquals("신고인 가상\n가스 48,570원", client.read(PHOTO));
         server.verify();
     }
 
     @Test void returnsEmptyTextWhenNothingIsRecognized() {
         expectSubmit(RESULT);
-        expectResult("{\"status\":\"succeeded\",\"analyzeResult\":{\"content\":\"\"}}");
+        expectResult("{\"status\":\"succeeded\",\"analyzeResult\":{\"content\":\"\",\"pages\":[{\"lines\":[]}]}}");
         assertEquals("", client.read(PHOTO));
         server.verify();
     }
@@ -73,7 +75,7 @@ class AzureOcrClientTests {
         assertFails();
     }
 
-    @Test void rejectsASucceededResultWithoutContent() {
+    @Test void rejectsASucceededResultWithoutPages() {
         expectSubmit(RESULT);
         expectResult("{\"status\":\"succeeded\"}");
         assertFails();
