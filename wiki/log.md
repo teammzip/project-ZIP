@@ -2550,3 +2550,10 @@
 ## [2026-12-14] record | 커밋 전 작업 트리 검증
 
 - 작업 트리 복사본에서 백엔드 H2 578건(건너뜀 2건), MySQL 통합 50건, DB 정적 검사 8건이 실패 없이 통과했고, 바뀐 파일 45개의 민감정보 검사와 문서의 파일 링크 검사를 통과했습니다. 복사 시점은 `de96439` 커밋 직전이며 이후 달라진 파일은 문서 두 개입니다. 커밋·푸시는 하지 않았습니다.
+
+## [2026-12-14] record | backend 푸시 상태와 남은 확인 사항
+
+- `backend`를 `origin/backend`에 `9967152..33145d5`로 푸시했습니다. 푸시 전 `origin/backend..HEAD` 범위의 민감정보 검사(전체 커밋 ID 사용)는 종료 코드 0이었습니다.
+- 아직 확인하지 못한 것: `dev`로 가는 PR 생성(`gh` 미설치, 비교 링크 `https://github.com/teammzip/project-ZIP/compare/dev...backend`로 직접 열어야 함), Discord 게시(웹훅 URL 또는 플러그인 연결 필요), `dev` 병합(`origin/dev`에 `backend`에 없는 병합 커밋이 있음).
+- 실 Azure OCR 테스트(`AzureOcrClientTests.readsAPhotoFromAzure`)는 `ZIP_LIVE_OCR_IMAGE`와 Azure 키가 있어야 실행되며 이번 검증에서는 건너뛰었습니다. 배포 전에 한 번 실행해야 합니다.
+- 프론트 e2e 중 `admin-members`, `moderated-content` 실패는 커밋 `7630ed2`에서도 재현되어 이번 변경과 무관한 기존 실패로 기록합니다. `community-photo` 실패는 작업 트리의 미커밋 `server.ts` 변경이 원인이었습니다.
