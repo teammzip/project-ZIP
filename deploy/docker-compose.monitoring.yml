@@ -1,6 +1,10 @@
 # 모니터링 덧붙임 구성(초안): Prometheus + Blackbox exporter + Alertmanager
 # 사용: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.monitoring.yml --env-file deploy/.env up -d
 # 설정·비밀 파일 준비와 확인 절차는 deploy/monitoring/README.md 를 따라요.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   backend:
     environment:
@@ -10,6 +14,7 @@ services:
       ZIP_MANAGEMENT_PASSWORD_HASH: ${ZIP_MANAGEMENT_PASSWORD_HASH:?}
 
   prometheus:
+    logging: *logging
     image: prom/prometheus:v3.5.0
     restart: unless-stopped
     depends_on: [backend, blackbox, alertmanager]
@@ -25,6 +30,7 @@ services:
       - prometheus-data:/prometheus
 
   blackbox:
+    logging: *logging
     image: prom/blackbox-exporter:v0.27.0
     restart: unless-stopped
     command: ["--config.file=/etc/blackbox/blackbox.yml"]
@@ -33,6 +39,7 @@ services:
       - ./monitoring/secrets/zip-monitor-password:/run/secrets/zip_monitor_password:ro
 
   alertmanager:
+    logging: *logging
     image: prom/alertmanager:v0.28.1
     restart: unless-stopped
     ports:

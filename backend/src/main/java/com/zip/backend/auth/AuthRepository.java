@@ -1,5 +1,6 @@
 package com.zip.backend.auth;
 
+import com.zip.backend.calendar.CalendarListVersion;
 import com.zip.backend.common.Sql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -238,6 +239,7 @@ public class AuthRepository {
 
     public void updateNickname(long userId, String nickname) {
         jdbc.update("UPDATE users SET nickname = ? WHERE id = ?", nickname, userId);
+        CalendarListVersion.advance(jdbc, userId);
     }
 
     public record Profile(String bio, String avatarFileId, String avatarUrl, String avatarEmoji, String avatarColor) {}

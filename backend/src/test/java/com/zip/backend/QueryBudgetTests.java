@@ -145,8 +145,35 @@ class QueryBudgetTests {
         if (ranged) request.param("from", "2026-04-01").param("to", "2026-04-30");
         STATEMENTS.set(0);
         var result = mvc.perform(request).andExpect(status().isOk());
-        assertThat(STATEMENTS.get()).isEqualTo(2);
+        assertThat(STATEMENTS.get()).isEqualTo(2); // authentication and versioned event list
         return result;
+    }
+
+    @Test
+    void conditionalCalendarListsStayWithinTwoStatements() throws Exception {
+        String token = auth.socialLogin("GOOGLE", "conditional-budget", "conditional-budget@example.test", "조건부조회").accessToken();
+        String authorization = "Bearer " + token;
+        mvc.perform(post("/api/events").header(HttpHeaders.AUTHORIZATION, authorization)
+            .contentType("application/json").content("{\"date\":\"2026-04-16\",\"title\":\"조회 검증\"}"))
+            .andExpect(status().isCreated());
+        for (String range : new String[] {"", "?from=2026-04-01&to=2026-04-30"}) {
+            String path = "/api/events" + range;
+            String tag = mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isOk()).andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+            for (String header : new String[] {tag, tag.substring(2), "\"older\", " + tag}) {
+                STATEMENTS.set(0);
+                var cached = mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, authorization)
+                    .header(HttpHeaders.IF_NONE_MATCH, header)).andExpect(status().isNotModified()).andReturn().getResponse();
+                assertThat(cached.getContentAsByteArray()).isEmpty();
+                assertThat(STATEMENTS.get()).isEqualTo(2);
+            }
+            for (String header : new String[] {"\"old\"", "*", "malformed"}) {
+                STATEMENTS.set(0);
+                mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, authorization).header(HttpHeaders.IF_NONE_MATCH, header))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].title").value("조회 검증"));
+                assertThat(STATEMENTS.get()).isEqualTo(2);
+            }
+        }
     }
 
     @Test

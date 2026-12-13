@@ -1,8 +1,9 @@
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isMockApi, useAuthStore } from '@/features/auth'
 import { apiClient } from '@/lib/apiClient'
-import { useReportStore, type Report, type ReportReason } from './reports'
+import { isPending, reportTargetKey, useReportStore, type Report, type ReportReason } from './reports'
 import { CATEGORY_CODE, categoryName, toAttachment, toComment, type PostList, type ServerAttachment, type ServerComment } from './serverResponses'
+import type { CommentCreateRequest } from './server'
 import { useCommunityStore } from './store'
 import type { Post } from './types'
 import { useRegionList } from './useCommunity'
@@ -41,7 +42,16 @@ const toReport = (r: ServerReport): Report => ({
 
 const KEY = ['admin', 'community'] as const
 
-/** GET /admin/posts 한 줄 (일반 목록과 달리 신고 수가 있고 본문 · 공감 여부는 없음) */
+/** 신고 탭 칸: 처리 대기 · 처리 완료 · 전체 (서버 status 로 바뀜) */
+export type ReportFilter = 'pending' | 'done' | 'all'
+const REPORT_STATUS: Record<ReportFilter, string | undefined> = { pending: 'RECEIVED', done: 'DONE', all: undefined }
+/** 신고 목록은 대상(글 · 댓글) 묶음 단위로 이 개수씩 받아요 */
+const REPORT_PAGE_SIZE = 20
+
+type ServerReportPage = { items: ServerReport[]; hasNext: boolean }
+type ServerReportCounts = { pending: number; done: number }
+
+/** GET /admin/posts 한 줄 */
 type AdminPostSummaryResponse = {
   id: string
   region: { id: string; name: string }
@@ -87,6 +97,25 @@ export function useAdminPostDetail(id: string | null) {
     error: query.isError, retry: query.refetch }
 }
 
+/** 게시글 관리에서 펼친 글의 신고 (글 + 그 글의 댓글, 모든 처리 상태). 목 API 는 이 브라우저의 신고 전체 */
+export function useAdminPostReports(postId: string | null) {
+  const session = useAuthStore((s) => s.sessionKey)
+  const localReports = useReportStore((s) => s.reports)
+  const query = useQuery({
+    queryKey: [...KEY, session, 'post-reports', postId],
+    queryFn: async ({ signal }) => {
+      const items: ServerReport[] = []
+      for (let page = 0; ; page += 1) {
+        const { data } = await apiClient.get<ServerReportPage>('/admin/reports', { params: { postId, page, size: 50 }, signal })
+        items.push(...data.items)
+        if (!data.hasNext) return items
+      }
+    },
+    enabled: !isMockApi && !!session && !!postId,
+  })
+  return { reports: isMockApi ? localReports : (query.data ?? []).map(toReport), loading: query.isLoading, error: query.isError, retry: query.refetch }
+}
+
 export function useAdminPosts(filters: AdminPostFilters, active: boolean) {
   const session = useAuthStore((s) => s.sessionKey)
   const params = {
@@ -116,30 +145,49 @@ export function useAdminPosts(filters: AdminPostFilters, active: boolean) {
     loading: query.isPending, error: query.isError, retry: query.refetch }
 }
 
-export function useAdminCommunity(me: string) {
+export function useAdminCommunity(me: string, reportFilter: ReportFilter = 'pending', reportsActive = true) {
   const client = useQueryClient()
   const session = useAuthStore((s) => s.sessionKey)
   const local = useCommunityStore()
   const localReports = useReportStore((s) => s.reports)
   const resolveLocal = useReportStore((s) => s.resolve)
 
-  const serverReports = useQuery({
-    queryKey: [...KEY, session, 'reports'],
-    queryFn: async ({ signal }) => (await apiClient.get<ServerReport[]>('/admin/reports', { signal })).data,
+  const serverReports = useInfiniteQuery({
+    queryKey: [...KEY, session, 'reports', reportFilter],
+    queryFn: async ({ pageParam, signal }) => (await apiClient.get<ServerReportPage>('/admin/reports', {
+      params: { status: REPORT_STATUS[reportFilter], page: pageParam, size: REPORT_PAGE_SIZE }, signal,
+    })).data,
+    initialPageParam: 0,
+    getNextPageParam: (last, _pages, lastPage) => (last.hasNext ? lastPage + 1 : undefined),
+    // 목록은 신고 탭을 열 때만 받음 (배지는 아래 건수 조회)
+    enabled: !isMockApi && !!session && reportsActive,
+  })
+  const serverCounts = useQuery({
+    queryKey: [...KEY, session, 'report-counts'],
+    queryFn: async ({ signal }) => (await apiClient.get<ServerReportCounts>('/admin/reports/counts', { signal })).data,
     enabled: !isMockApi && !!session,
   })
   // 관리자 목록과 회원 화면 목록을 같이 새로
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: KEY }), client.invalidateQueries({ queryKey: ['community'] })])
 
   const posts = isMockApi ? local.posts : []
-  const reports = isMockApi ? localReports : (serverReports.data ?? []).map(toReport)
+  const reports = isMockApi ? localReports : (serverReports.data?.pages ?? []).flatMap((page) => page.items).map(toReport)
+  /** 탭 배지 · 탭 개수: 처리 대기 대상 수 · 처리 완료 대상 수 (서버는 전체 기준으로 셈) */
+  const reportCounts = isMockApi ? null : (serverCounts.data ?? null)
+  const pendingTargets = isMockApi ? new Set(localReports.filter(isPending).map(reportTargetKey)).size : (serverCounts.data?.pending ?? 0)
 
   return {
     posts,
     reports,
-    /** 신고 목록 조회 상태 */
+    /** 신고 목록 조회 상태 (건수 조회 실패도 오류로 알림: 배지 0 으로 보이지 않게) */
     loading: serverReports.isLoading,
-    error: serverReports.isError,
+    error: serverReports.isError || serverCounts.isError,
+    reportCounts,
+    pendingTargets,
+    reportsHasNext: serverReports.hasNextPage,
+    reportsLoadingMore: serverReports.isFetchingNextPage,
+    /** 신고 목록 다음 쪽 */
+    loadMoreReports: () => serverReports.fetchNextPage(),
     loadPost: (id: string) => isMockApi ? Promise.resolve(local.posts.find((p) => String(p.id) === id))
       : client.fetchQuery(detailOptions(session, id)),
     /** 글 삭제 (관련 신고는 '삭제함'). reason = 삭제 사유 (서버에 남음) */
@@ -171,7 +219,8 @@ export function useAdminCommunity(me: string) {
         local.addComment(Number(id), me, text, true)
         return
       }
-      await apiClient.post(`/admin/posts/${id}/comments`, { body: text })
+      const request: CommentCreateRequest = { body: text }
+      await apiClient.post<ServerComment>(`/admin/posts/${id}/comments`, request)
       await refresh()
     },
     /** 신고 처리: 고른 신고들의 대상(글 · 댓글)별로 한꺼번에 HIDDEN(숨김) · DISMISSED(문제없음) */

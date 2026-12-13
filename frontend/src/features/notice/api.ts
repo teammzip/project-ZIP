@@ -9,6 +9,13 @@ import { sortNotices, useNoticeStore, type Notice, type NoticeDraft } from './st
 
 const KEY = ['notices'] as const
 
+type NoticeWriteFields = Pick<NoticeDraft, 'title' | 'body'> & {
+  pinned?: boolean | null
+  popup?: boolean | null
+}
+export type NoticeCreateRequest = NoticeWriteFields & { notify?: boolean | null }
+export type NoticeUpdateRequest = NoticeWriteFields & { notify?: never }
+
 /** 공지 목록 (고정 먼저, 새 것부터) */
 export function useNotices() {
   const user = useAuthStore((s) => s.user)
@@ -66,10 +73,17 @@ export function useNoticeActions() {
   }
   return {
     /** 새 공지 → 번호. notify: 회원들에게 알림도 보냄 (서버 모드) */
-    create: (draft: NoticeDraft, notify: boolean) =>
-      isMockApi ? Promise.resolve(store().add(draft)) : server(async () => (await apiClient.post<Notice>('/admin/notices', { ...draft, notify })).data.id),
-    update: (id: string, draft: NoticeDraft) =>
-      isMockApi ? Promise.resolve(store().update(id, draft)) : server(async () => { await apiClient.patch(`/admin/notices/${id}`, draft) }),
+    create: (draft: NoticeDraft, notify: boolean) => {
+      if (isMockApi) return Promise.resolve(store().add(draft))
+      const input: NoticeCreateRequest = { ...draft, notify }
+      return server(async () => (await apiClient.post<Notice>('/admin/notices', input)).data.id)
+    },
+    update: (id: string, draft: NoticeDraft) => {
+      if (isMockApi) return Promise.resolve(store().update(id, draft))
+      const { title, body, pinned, popup } = draft
+      const input: NoticeUpdateRequest = { title, body, pinned, popup }
+      return server(async () => { await apiClient.patch<Notice>(`/admin/notices/${id}`, input) })
+    },
     remove: (id: string) =>
       isMockApi ? Promise.resolve(store().remove(id)) : server(async () => { await apiClient.delete(`/admin/notices/${id}`) }),
   }

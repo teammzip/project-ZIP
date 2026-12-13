@@ -28,7 +28,8 @@ test('회원 목록은 현재 페이지만 요청하고 페이지·검색·필�
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: admin })
     if (url.pathname === '/api/admin/stats') return route.fulfill({ json: { members: 1001, suspended: 0, totalBans: 0, totalWarns: 1, posts: 0, comments: 0 } })
     if (url.pathname === '/api/admin/posts') return route.fulfill({ json: { items: [], hasNext: false } })
-    if (url.pathname === '/api/admin/reports') return route.fulfill({ json: [] })
+    if (url.pathname === '/api/admin/reports/counts') return route.fulfill({ json: { pending: 0, done: 0 } })
+    if (url.pathname === '/api/admin/reports') return route.fulfill({ json: { items: [], hasNext: false } })
     if (url.pathname === '/api/admin/members/51/sanctions') {
       histories.push(url.pathname)
       return route.fulfill({ json: [{ id: '3', type: 'WARNING', days: null, reason: '두 번째 페이지의 기록', startsAt: '2026-11-29T00:00:00Z' }] })
@@ -86,6 +87,7 @@ test('신고 화면은 게시글 목록 없이 대상 상세를 읽고 회원 ID
   let listRequests = 0
   let postListRequests = 0
   const postRequests: string[] = []
+  let reportListRequests = 0
   await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -95,10 +97,12 @@ test('신고 화면은 게시글 목록 없이 대상 상세를 읽고 회원 ID
       postListRequests++
       return route.fulfill({ json: { items: [], hasNext: false } })
     }
-    if (path === '/api/admin/reports') return route.fulfill({ json: [{
+    if (path === '/api/admin/reports/counts') return route.fulfill({ json: { pending: 1, done: 0 } })
+    if (path === '/api/admin/reports') reportListRequests++
+    if (path === '/api/admin/reports') return route.fulfill({ json: { hasNext: false, items: [{
       id: '6', targetType: 'POST', targetId: '42', postId: '42', target: { title: post.title, author: author.nickname, deleted: false },
       reason: 'SPAM', detail: '', reporter: { id: '1', nickname: '신고자' }, status: 'RECEIVED', createdAt: post.createdAt,
-    }] })
+    }] } })
     if (path === '/api/admin/members') {
       listRequests++
       return route.fulfill({ json: { items: rows.slice(0, 50), hasNext: true } })
@@ -122,6 +126,9 @@ test('신고 화면은 게시글 목록 없이 대상 상세를 읽고 회원 ID
   await page.goto('/admin')
   await expect(page.getByRole('cell', { name: '회원1', exact: true })).toBeVisible()
   expect(lookups).toEqual([])
+  // 신고 목록은 신고 탭을 열기 전에는 받지 않고, 배지는 건수 조회로 보임
+  await expect(page.getByRole('button', { name: /신고 관리\s*1/ })).toBeVisible()
+  expect(reportListRequests).toBe(0)
   await page.getByRole('button', { name: '신고 관리', exact: false }).click()
   const report = page.getByRole('article').filter({ hasText: post.title })
   await expect(report).toContainText('경고 3회 · 정지 2회')
@@ -136,6 +143,7 @@ test('신고 화면은 게시글 목록 없이 대상 상세를 읽고 회원 ID
   expect(listRequests).toBe(1)
   expect(postListRequests).toBe(0)
   expect(postRequests).toEqual(['/api/admin/posts/42'])
+  expect(reportListRequests).toBeGreaterThan(0)
 })
 
 test('게시글 목록은 페이지와 검색을 서버에 맡기고 펼친 글의 상세만 읽는다', async ({ page }) => {
@@ -146,6 +154,7 @@ test('게시글 목록은 페이지와 검색을 서버에 맡기고 펼친 글�
   const replies: string[] = []
   const secondId = '9007199254741011'
   const commentId = '9007199254741012'
+  const postReportQueries: Record<string, string>[] = []
   const { body, ...summary } = post
   await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const request = route.request()
@@ -153,7 +162,17 @@ test('게시글 목록은 페이지와 검색을 서버에 맡기고 펼친 글�
     if (path === '/api/auth/me') return route.fulfill({ json: admin })
     if (path === '/api/admin/stats') return route.fulfill({ json: { members: 1, suspended: 0, totalBans: 0, totalWarns: 0, posts: 2, comments: 1 } })
     if (path === '/api/admin/members') return route.fulfill({ json: { items: [], hasNext: false } })
-    if (path === '/api/admin/reports' || path === '/api/admin/members/lookup') return route.fulfill({ json: [] })
+    if (path === '/api/admin/reports/counts') return route.fulfill({ json: { pending: 0, done: 0 } })
+    if (path === '/api/admin/reports') {
+      if (searchParams.get('postId') !== secondId) return route.fulfill({ json: { items: [], hasNext: false } })
+      // 펼친 글의 신고는 처리 상태와 상관없이 글 번호로 받음
+      postReportQueries.push(Object.fromEntries(searchParams))
+      return route.fulfill({ json: { hasNext: false, items: [{
+        id: '7', targetType: 'POST', targetId: secondId, postId: secondId, target: { title: '이전 게시글', author: post.author.nickname, deleted: false },
+        reason: 'SPAM', detail: '광고 링크', reporter: { id: '1', nickname: '신고자' }, status: 'DISMISSED', createdAt: post.createdAt,
+      }] } })
+    }
+    if (path === '/api/admin/members/lookup') return route.fulfill({ json: [] })
     if (path === '/api/regions') return route.fulfill({ json: [{ id: '1', name: '마포구', parentId: null, level: 1 }] })
     if (path === '/api/admin/posts') {
       queries.push(Object.fromEntries(searchParams))
@@ -194,6 +213,9 @@ test('게시글 목록은 페이지와 검색을 서버에 맡기고 펼친 글�
   await page.getByRole('button', { name: '다시 시도' }).click()
   await expect(page.getByText('운영 안내 본문')).toBeVisible()
   await expect(page.getByText('첨부 1개: test.png')).toBeVisible()
+  await expect(page.getByText('🚨 신고 1건')).toBeVisible()
+  await expect(page.getByText(/광고 링크/)).toBeVisible()
+  expect(postReportQueries[0]).toEqual({ postId: secondId, page: '0', size: '50' })
   await page.getByRole('button', { name: '댓글 삭제', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: '삭제', exact: true }).click()
   await expect(page.getByText('댓글이 없어요.', { exact: true })).toBeVisible()
@@ -231,7 +253,9 @@ test('게시글 검색 조건을 페이지 이동·재시도·삭제 뒤에도 �
     if (pathname === '/api/auth/me') return route.fulfill({ json: admin })
     if (pathname === '/api/admin/stats') return route.fulfill({ json: { members: 1, suspended: 0, totalBans: 0, totalWarns: 0, posts: 51, comments: 0 } })
     if (pathname === '/api/admin/members') return route.fulfill({ json: { items: [], hasNext: false } })
-    if (pathname === '/api/admin/reports' || pathname === '/api/admin/members/lookup') return route.fulfill({ json: [] })
+    if (pathname === '/api/admin/reports/counts') return route.fulfill({ json: { pending: 0, done: 0 } })
+    if (pathname === '/api/admin/reports') return route.fulfill({ json: { items: [], hasNext: false } })
+    if (pathname === '/api/admin/members/lookup') return route.fulfill({ json: [] })
     if (pathname === '/api/regions') return route.fulfill({ json: [{ id: '1', name: '마포구', parentId: null, level: 1 }] })
     if (pathname === '/api/admin/posts/43' && request.method() === 'DELETE') {
       removed = true

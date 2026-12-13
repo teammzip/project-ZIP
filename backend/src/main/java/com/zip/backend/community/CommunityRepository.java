@@ -142,6 +142,8 @@ public class CommunityRepository {
      * 인라인 (?m) 플래그는 H2(Java 정규식)와 MySQL 8(ICU) 모두 지원해요. MySQL 문자열의 역슬래시 해석을 피하려고 ? 로 넘겨요.
      */
     static final String MARKER_LINES = "(?m)^[ \\t]*\\[(사진 [0-9]+|/?(" + MARKER_WORDS + ")( · (" + MARKER_WORDS + "))*)\\][ \\t]*\\r?$";
+    /** 미리보기 · 검색에서 같은 규칙을 쓰도록 컴파일해 둔 패턴 */
+    static final java.util.regex.Pattern MARKER_LINES_PATTERN = java.util.regex.Pattern.compile(MARKER_LINES);
 
     /** 검색에 쓰는 본문 식 (? = MARKER_LINES) */
     private static final String SEARCH_BODY = "REGEXP_REPLACE(p.body, ?, '')";
@@ -575,9 +577,11 @@ public class CommunityRepository {
     public record AdminReportRow(long id, String targetType, long targetId, Long postId, String targetAuthor, String targetText,
         boolean gone, String deleteReason, String reason, String detail, long reporterId, String reporterNickname, String status, Instant createdAt) {}
 
-    /** 관리자 신고 목록 (status 가 null 이면 전부). postId = 글이면 그 글, 댓글이면 댓글이 달린 글. gone = 대상이 지금 안 보임 */
-    public List<AdminReportRow> adminReports(String status) {
-        var sql = """
+    /** 관리자 신고 목록 한 쪽에 들어갈 대상 (글 · 댓글 한 개) */
+    public record AdminReportTarget(String type, long id) {}
+
+    /** 신고 목록 상태 칸: DONE = 처리 완료(대기 신고가 하나도 없는 대상), 그 밖은 신고 상태 그대로. null 이면 전부 */
+    private static final String ADMIN_REPORT_SELECT = """
             SELECT r.id, r.target_type, r.target_id, r.reason, r.detail, r.status, r.created_at,
                    r.target_author_snapshot, r.target_text_snapshot, r.reporter_id, ru.nickname AS reporter_nickname,
                    CASE WHEN r.target_type = 'POST' THEN r.target_id ELSE c.post_id END AS post_id,
@@ -589,14 +593,70 @@ public class CommunityRepository {
             LEFT JOIN posts p ON r.target_type = 'POST' AND p.id = r.target_id
             LEFT JOIN comments c ON r.target_type = 'COMMENT' AND c.id = r.target_id
             LEFT JOIN posts cp ON cp.id = c.post_id
-            """ + (status == null ? "" : " WHERE r.status = ?") + " ORDER BY r.created_at DESC, r.id DESC LIMIT 500";
-        RowMapper<AdminReportRow> mapper = (rs, row) -> {
-            long postId = rs.getLong("post_id");
-            Long post = rs.wasNull() ? null : postId;
-            return new AdminReportRow(rs.getLong("id"), rs.getString("target_type"), rs.getLong("target_id"), post,
-                rs.getString("target_author_snapshot"), rs.getString("target_text_snapshot"), rs.getBoolean("gone"), rs.getString("delete_reason"), rs.getString("reason"),
-                rs.getString("detail"), rs.getLong("reporter_id"), rs.getString("reporter_nickname"), rs.getString("status"), instant(rs, "created_at"));
+            """;
+
+    private static final RowMapper<AdminReportRow> ADMIN_REPORT_MAPPER = (rs, row) -> {
+        long postId = rs.getLong("post_id");
+        Long post = rs.wasNull() ? null : postId;
+        return new AdminReportRow(rs.getLong("id"), rs.getString("target_type"), rs.getLong("target_id"), post,
+            rs.getString("target_author_snapshot"), rs.getString("target_text_snapshot"), rs.getBoolean("gone"), rs.getString("delete_reason"), rs.getString("reason"),
+            rs.getString("detail"), rs.getLong("reporter_id"), rs.getString("reporter_nickname"), rs.getString("status"), instant(rs, "created_at"));
+    };
+
+    /** 대상 고르기 조건 (HAVING): RECEIVED = 대기 신고가 있는 대상, DONE = 대기 신고가 없는 대상, HIDDEN · DISMISSED = 그 상태 신고가 있는 대상 */
+    private static String targetHaving(String status) {
+        if (status == null) return "";
+        return switch (status) {
+            case "RECEIVED" -> " HAVING SUM(CASE WHEN status = 'RECEIVED' THEN 1 ELSE 0 END) > 0";
+            case "DONE" -> " HAVING SUM(CASE WHEN status = 'RECEIVED' THEN 1 ELSE 0 END) = 0";
+            default -> " HAVING SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) > 0";
         };
-        return status == null ? jdbc.query(sql, mapper) : jdbc.query(sql, mapper, status);
+    }
+
+    /** 신고 목록 한 쪽에 들어갈 대상들 (최근 신고 순, limit 개부터 offset 뒤). postId 가 있으면 그 글과 그 글의 댓글만 */
+    public List<AdminReportTarget> reportTargets(String status, Long postId, int limit, int offset) {
+        var args = new ArrayList<Object>();
+        var where = "";
+        if (postId != null) {
+            where = " WHERE ((target_type = 'POST' AND target_id = ?)"
+                + " OR (target_type = 'COMMENT' AND target_id IN (SELECT id FROM comments WHERE post_id = ?)))";
+            args.add(postId);
+            args.add(postId);
+        }
+        if (status != null && !"RECEIVED".equals(status) && !"DONE".equals(status)) args.add(status);
+        args.add(limit);
+        args.add(offset);
+        var sql = "SELECT target_type, target_id FROM reports" + where + " GROUP BY target_type, target_id" + targetHaving(status)
+            + " ORDER BY MAX(created_at) DESC, MAX(id) DESC LIMIT ? OFFSET ?";
+        return jdbc.query(sql, (rs, row) -> new AdminReportTarget(rs.getString("target_type"), rs.getLong("target_id")), args.toArray());
+    }
+
+    /** 고른 대상들의 신고 (status 가 null 이면 전부, RECEIVED · HIDDEN · DISMISSED 는 그 상태, DONE 은 대기가 아닌 신고). 최근 순 */
+    public List<AdminReportRow> reportsOf(List<AdminReportTarget> targets, String status) {
+        if (targets.isEmpty()) return List.of();
+        var args = new ArrayList<Object>();
+        var keys = new ArrayList<String>();
+        for (var target : targets) {
+            keys.add("(r.target_type = ? AND r.target_id = ?)");
+            args.add(target.type());
+            args.add(target.id());
+        }
+        String itemStatus = "";
+        if (status != null) {
+            if ("DONE".equals(status)) itemStatus = " AND r.status <> 'RECEIVED'";
+            else { itemStatus = " AND r.status = ?"; args.add(status); }
+        }
+        var sql = ADMIN_REPORT_SELECT + " WHERE (" + String.join(" OR ", keys) + ")" + itemStatus
+            + " ORDER BY r.created_at DESC, r.id DESC";
+        return jdbc.query(sql, ADMIN_REPORT_MAPPER, args.toArray());
+    }
+
+    public record ReportTargetCounts(long pending, long total) {}
+
+    /** 처리 대기 대상 수 · 전체 대상 수 (한 번의 집계). 대기 신고가 하나라도 있는 대상은 대기 */
+    public ReportTargetCounts reportTargetCounts() {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(CASE WHEN waiting > 0 THEN 1 ELSE 0 END), 0) AS pending, COUNT(*) AS total"
+            + " FROM (SELECT SUM(CASE WHEN status = 'RECEIVED' THEN 1 ELSE 0 END) AS waiting FROM reports GROUP BY target_type, target_id) g",
+            (rs, row) -> new ReportTargetCounts(rs.getLong("pending"), rs.getLong("total")));
     }
 }

@@ -101,7 +101,9 @@ public class CalendarRepository {
 
     /** 바뀐 줄 수 (같은 이름이 있으면 DuplicateKeyException) */
     public int renameCategory(long userId, long id, String name) {
-        return jdbc.update("UPDATE event_categories SET name = ? WHERE user_id = ? AND id = ? AND system_key IS NULL", name, userId, id);
+        int renamed = jdbc.update("UPDATE event_categories SET name = ? WHERE user_id = ? AND id = ? AND system_key IS NULL", name, userId, id);
+        CalendarListVersion.advance(jdbc, userId);
+        return renamed;
     }
 
     /** 색 바꾸기 (null 이면 자동 색으로 되돌림). 미분류도 색은 바꿀 수 있음 */
@@ -124,6 +126,7 @@ public class CalendarRepository {
         int next = jdbc.queryForObject("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM event_presets WHERE category_id = ?", Integer.class, uncategorized);
         jdbc.update("UPDATE event_presets SET category_id = ?, sort_order = sort_order + ? WHERE user_id = ? AND category_id = ?", uncategorized, next, userId, id);
         jdbc.update("DELETE FROM event_categories WHERE user_id = ? AND id = ? AND system_key IS NULL", userId, id);
+        CalendarListVersion.advance(jdbc, userId);
     }
 
     // ---------- 항목 버튼 ----------
@@ -202,17 +205,19 @@ public class CalendarRepository {
             rs.getBoolean("is_anniversary"), rs.getBoolean("repeat_yearly"), rs.getString("calendar_type"), rs.getString("original_date"), rs.getBoolean("leap_month"), rs.getString("calendar_fallback"), rs.getBoolean("is_birthday"));
     }
 
-    record EventList(List<EventRow> rows, ProfileBirthday birthday) {}
+    record EventList(List<EventRow> rows, ProfileBirthday birthday, String version) {}
 
     /** 회원을 기준으로 조회해 일치하는 일정이 없어도 프로필 생일을 읽는다. */
-    EventList events(long userId, LocalDate from, LocalDate to, int limit) {
+    EventList events(long userId, LocalDate from, LocalDate to, int limit, String expectedVersion) {
         var sql = new StringBuilder("SELECT ").append(EVENT_COLUMNS).append("""
-            , p.birth_date, p.birthday_display, p.birthday_event_id, u.nickname
+            , p.birth_date, p.birthday_display, p.birthday_event_id, u.nickname, COALESCE(v.version, 'none') AS list_version
             FROM users u
+            LEFT JOIN calendar_list_versions v ON v.user_id = u.id
             LEFT JOIN user_personal_info p ON p.user_id = u.id AND p.birthday_display <> 'off' AND p.birth_date IS NOT NULL
-            LEFT JOIN events e ON e.user_id = u.id
+            LEFT JOIN events e ON e.user_id = u.id AND COALESCE(v.version, 'none') <> ?
             """);
         var args = new ArrayList<Object>();
+        args.add(expectedVersion);
         if (from != null) {
             sql.append(" AND (e.repeat_yearly = 1 OR e.event_date BETWEEN ? AND ?)");
             args.add(java.sql.Date.valueOf(from));
@@ -226,12 +231,13 @@ public class CalendarRepository {
         args.add(limit);
         return jdbc.query(sql.toString(), rs -> {
             var rows = new ArrayList<EventRow>();
-            if (!rs.next()) return new EventList(rows, null);
+            if (!rs.next()) return new EventList(rows, null, "none");
+            String version = rs.getString("list_version");
             var birthday = ProfileBirthday.fromRow(rs);
             do {
                 if (rs.getObject("id") != null) rows.add(event(rs));
             } while (rs.next());
-            return new EventList(rows, birthday);
+            return new EventList(rows, birthday, version);
         }, args.toArray());
     }
 
@@ -265,6 +271,7 @@ public class CalendarRepository {
             ps.setBoolean(17, v.birthday());
             return ps;
         }, keys);
+        CalendarListVersion.advance(jdbc, userId);
         return keys.getKey().longValue();
     }
 
@@ -277,10 +284,13 @@ public class CalendarRepository {
             WHERE user_id = ? AND id = ?""",
             v.title(), java.sql.Date.valueOf(v.date()), v.time() == null ? null : Time.valueOf(v.time()), v.categoryId(), v.anniv(), v.yearly(),
             v.calendarType(), v.originalDate(), v.leapMonth(), v.calendarFallback(), v.birthday(), v.done(), Timestamp.from(now), v.done(), Timestamp.from(now), userId, id);
+        CalendarListVersion.advance(jdbc, userId);
     }
 
     public int deleteEvent(long userId, long id) {
-        return jdbc.update("DELETE FROM events WHERE user_id = ? AND id = ?", userId, id);
+        int deleted = jdbc.update("DELETE FROM events WHERE user_id = ? AND id = ?", userId, id);
+        CalendarListVersion.advance(jdbc, userId);
+        return deleted;
     }
 
     // ---------- 쓰레기 배출표 ----------

@@ -5,6 +5,7 @@ import com.zip.backend.auth.AuthService;
 import com.zip.backend.bills.BillInput.PhotoRegistration;
 import com.zip.backend.bills.BillService;
 import com.zip.backend.common.ApiException;
+import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -13,10 +14,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mock.web.MockPart;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import static org.junit.jupiter.api.Assertions.*;
 import static com.zip.backend.bills.BillInput.monthlyCreate;
@@ -269,6 +272,79 @@ class BillMonthlyWriteTests {
     }
 
     MockMultipartFile photo() { return new MockMultipartFile("photo","bill.png","image/png",new byte[]{(byte)137,80,78,71,13,10,26,10,0}); }
+
+    private MockMultipartHttpServletRequestBuilder billPhotoRequest() {
+        return multipart("/api/ai/conversations/{id}/bill-photo", conversationId)
+            .file(photo()).header("Authorization", "Bearer " + token);
+    }
+
+    private static MockPart formField(String name, String value) {
+        return new MockPart(name, value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test void billPhotoAcceptsQueryAndMultipartTextFields() throws Exception {
+        String olderMonth = YearMonth.parse(month).minusMonths(1).toString();
+        when(gemini.billImage(any(), anyString(), anyString(), anyString())).thenReturn("""
+            {"readable":true,"name":"사진전기","tag":"공과금","amount":42000,"dueDate":"2026-12-05"}
+            """);
+        mvc.perform(billPhotoRequest().queryParam("month", month).queryParam("timeZone", "UTC")
+                .part(formField("question", "Check this bill.")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.draftId").isString())
+            .andExpect(jsonPath("$.preview.amount").value(42000));
+        mvc.perform(billPhotoRequest().part(formField("month", olderMonth), formField("timeZone", "Asia/Seoul"),
+                formField("question", "Read the previous bill.")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.draftId").isString())
+            .andExpect(jsonPath("$.preview.amount").value(42000));
+
+        verify(gemini).billImage(any(), eq("image/png"), eq(month), eq("UTC"));
+        verify(gemini).billImage(any(), eq("image/png"), eq(olderMonth), eq("Asia/Seoul"));
+        assertEquals(List.of("Check this bill.", "Read the previous bill."), jdbc.queryForList(
+            "SELECT content FROM ai_messages WHERE conversation_id=? AND role='USER' ORDER BY id", String.class, conversationId));
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_drafts WHERE state='PENDING'", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+    }
+
+    @Test void billPhotoKeepsDefaultQuestionForOmittedOrEmptyInputs() throws Exception {
+        when(gemini.billImage(any(), anyString(), anyString(), anyString())).thenReturn("""
+            {"readable":true,"name":"사진전기","tag":"공과금","amount":42000,"dueDate":"2026-12-05"}
+            """);
+        mvc.perform(billPhotoRequest().queryParam("month", month).part(formField("timeZone", "UTC")))
+            .andExpect(status().isOk());
+        mvc.perform(billPhotoRequest().queryParam("question", "").part(formField("month", month), formField("timeZone", "UTC")))
+            .andExpect(status().isOk());
+
+        String defaultQuestion = "고지서의 금액과 납부 기한을 읽어 주세요.";
+        assertEquals(List.of(defaultQuestion, defaultQuestion), jdbc.queryForList(
+            "SELECT content FROM ai_messages WHERE conversation_id=? AND role='USER' ORDER BY id", String.class, conversationId));
+    }
+
+    @Test void malformedBillPhotoInputDoesNotCreateDraftOrCallGemini() throws Exception {
+        for (String question : List.of("   ", "가".repeat(2001))) {
+            mvc.perform(billPhotoRequest().queryParam("month", month).queryParam("timeZone", "UTC")
+                    .part(formField("question", question)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("질문은 1~2000자로 입력해 주세요."));
+        }
+        mvc.perform(billPhotoRequest().part(formField("month", "2026-13"), formField("timeZone", "UTC")))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("month는 YYYY-MM 형식이어야 해요."));
+        mvc.perform(billPhotoRequest().part(formField("month", month), formField("timeZone", "Invalid/Zone")))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("올바른 지역 시간대를 보내 주세요."));
+        mvc.perform(billPhotoRequest().queryParam("month", YearMonth.parse(month).plusMonths(1).toString())
+                .queryParam("timeZone", "UTC"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("미래 월에는 등록할 수 없어요."));
+        mvc.perform(billPhotoRequest().part(formField("month", month)))
+            .andExpect(status().isBadRequest());
+        mvc.perform(billPhotoRequest().queryParam("timeZone", "UTC"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(multipart("/api/ai/conversations/{id}/bill-photo", conversationId)
+                .queryParam("month", month).queryParam("timeZone", "UTC").header("Authorization", "Bearer " + token))
+            .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(gemini);
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_drafts", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?", Integer.class, conversationId));
+    }
+
     String analyze(MockMultipartFile file) throws Exception {
         return analyze(file, 42000, "2026-12-05");
     }
@@ -352,9 +428,13 @@ class BillMonthlyWriteTests {
              "issuer":"가상전력","billingMonth":"%s","billReference":"SAMPLE-RETRY"}
             """.formatted(due, month));
         String draft = analyze(photo(), 42000, due);
+        String savedInput = jdbc.queryForObject("SELECT input_json FROM bill_photo_drafts WHERE id=?", String.class, draft);
         jdbc.execute("ALTER TABLE bill_photo_drafts ADD CONSTRAINT test_ai_decision_guard CHECK (state = 'PENDING')");
         try {
+            decide(draft, false).andExpect(status().isConflict());
             decide(draft, true).andExpect(status().isConflict());
+            assertEquals("PENDING", jdbc.queryForObject("SELECT state FROM bill_photo_drafts WHERE id=?", String.class, draft));
+            assertEquals(savedInput, jdbc.queryForObject("SELECT input_json FROM bill_photo_drafts WHERE id=?", String.class, draft));
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_photo_imports", Integer.class));
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM bill_document_keys", Integer.class));
@@ -366,6 +446,42 @@ class BillMonthlyWriteTests {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_document_keys", Integer.class));
     }
+    @Test void draftsSavedInTheEarlierJsonShapeCanBeCancelledRegisteredAndRetried() throws Exception {
+        String due = YearMonth.parse(month).atEndOfMonth().toString();
+        when(gemini.billImage(any(), anyString(), anyString(), anyString())).thenReturn("""
+            {"readable":true,"name":"사진전기","tag":"공과금","amount":42000,"dueDate":"%s"}
+            """.formatted(due));
+        var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+        String select = "SELECT input_json FROM bill_photo_drafts WHERE id=?";
+        String update = "UPDATE bill_photo_drafts SET input_json=? WHERE id=?";
+        // 취소를 먼저: 등록한 사진은 다시 올릴 수 없음
+        for (boolean register : List.of(false, true)) {
+            String draft = analyze(photo(), 42000, due);
+            var pending = mapper.readTree(jdbc.queryForObject(select, String.class, draft));
+            assertEquals(4, pending.size());
+            assertEquals("사진전기", pending.path("name").asString());
+            assertEquals(42000, pending.path("amount").asLong());
+
+            String earlier = "{\"dueDate\":\"%s\",\"amount\":42000,\"tag\":\"공과금\",\"name\":\"이전 형식 전기\"}".formatted(due);
+            jdbc.update(update, earlier, draft);
+            String first = decide(draft, register).andExpect(status().isOk())
+                .andExpect(jsonPath("$.registered").value(register)).andReturn().getResponse().getContentAsString();
+            long replyId = Long.parseLong(mapper.readTree(first).path("reply").path("id").asString());
+            var decided = mapper.readTree(jdbc.queryForObject(select, String.class, draft));
+            assertEquals(5, decided.size());
+            assertEquals(replyId, decided.path("decisionReplyId").asLong());
+
+            // 이미 처리된 초안의 이전 저장 문자열 그대로 같은 결정을 다시 보냄
+            jdbc.update(update, earlier.replace("}", ",\"decisionReplyId\":" + replyId + "}"), draft);
+            decide(draft, register).andExpect(status().isOk()).andExpect(content().json(first));
+            decide(draft, !register).andExpect(status().isConflict());
+        }
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM bill_items WHERE name='이전 형식 전기'", Integer.class));
+        // 사진 인식 2건 + 결정 2건을 두 번. 재시도는 메시지를 더하지 않음
+        assertEquals(8, jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?", Integer.class, conversationId));
+    }
+
     @Test void aiConfirmationCannotRegisterExistingManagementForTheSameMonth() throws Exception {
         var selected = YearMonth.parse(month);
         var due = selected.atEndOfMonth().toString();

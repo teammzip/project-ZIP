@@ -3,10 +3,6 @@ package com.zip.backend.calendar;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletResponse;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -38,19 +34,10 @@ public class CalendarController {
     public byte[] events(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String from,
                          @RequestParam(required = false) String to, WebRequest request, HttpServletResponse response) {
         long user = userId(jwt);
-        byte[] body = json.writeValueAsBytes(calendar.events(user, from, to));
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        return request.checkNotModified(listTag(user, from, to, body)) ? null : body;
-    }
-
-    private static String listTag(long userId, String from, String to, byte[] body) {
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            digest.update((userId + ":" + from + ":" + to + ":").getBytes(StandardCharsets.UTF_8));
-            return "W/\"" + HexFormat.of().formatHex(digest.digest(body)) + "\"";
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException(error);
-        }
+        var list = calendar.events(user, from, to, request.getHeader(HttpHeaders.IF_NONE_MATCH));
+        if (request.checkNotModified(list.tag())) return null;
+        return json.writeValueAsBytes(list.items());
     }
 
     @PostMapping("/api/events")

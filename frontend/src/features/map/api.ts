@@ -30,6 +30,8 @@ export type ServerPlace = {
 }
 
 export type MapSettings = { categories: string[]; keywords: string[] }
+/** GET /me/saved-places */
+export type ServerSavedPlaces = { favorites: string[]; kakaoFavorites: Array<{ id: string; name: string; category: string }>; lists: PlaceList[] }
 export type NearbyPlace = MapPoint & { id: string; name: string; address: string | null; distanceMeters: number; category: string }
 
 /** 서버 장소 → 화면이 쓰는 모양 (즐겨찾기 번호는 서버의 장소 id) */
@@ -52,15 +54,19 @@ export const mapApi = {
     (await apiClient.post<Array<{ place: ServerPlace; reasons: string[] }>>('/places/ai-search', { q, regionId }, { signal })).data.map((r) => ({ p: toPlaceItem(r.place), why: r.reasons })),
   nearby: async (q: string, point: MapPoint, signal: AbortSignal) =>
     (await apiClient.post<NearbyPlace[]>('/places/nearby', { q, lat: point.lat, lon: point.lon }, { signal })).data,
-  favorites: async () => (await apiClient.get<string[]>('/me/place-favorites')).data,
+  /** 저장한 장소 키 · 카카오 장소 이름 · 저장 리스트를 한 번에 (처음이면 서버가 "내 장소"를 만들어 줌) */
+  savedPlaces: async () => {
+    const { data } = await apiClient.get<ServerSavedPlaces>('/me/saved-places')
+    return {
+      favs: data.favorites,
+      favNames: Object.fromEntries(data.kakaoFavorites.map((f) => [f.id, { n: f.name, cat: f.category }])),
+      lists: data.lists,
+    }
+  },
   /** 카카오 장소는 { name, category } 를 같이 보냄 (서버는 id · 이름만 저장) */
   addFavorite: (placeId: string, meta?: { n: string; cat: string }) =>
     apiClient.put(`/me/place-favorites/${encodeURIComponent(placeId)}`, meta ? { name: meta.n, category: meta.cat } : undefined),
-  kakaoFavorites: async () =>
-    Object.fromEntries((await apiClient.get<Array<{ id: string; name: string; category: string }>>('/me/place-favorites/kakao')).data.map((f) => [f.id, { n: f.name, cat: f.category }])),
   removeFavorite: (placeId: string) => apiClient.delete(`/me/place-favorites/${encodeURIComponent(placeId)}`),
-  /** 저장 리스트 (처음이면 서버가 "내 장소"를 만들어 줌) */
-  placeLists: async () => (await apiClient.get<PlaceList[]>('/me/place-lists')).data,
   createPlaceList: async (name: string, color: string) => (await apiClient.post<PlaceList>('/me/place-lists', { name, color })).data,
   /** 리스트 이름 · 색 바꾸기 (담긴 장소는 그대로). 같은 이름이 있으면 409, 이미 지운 리스트면 404 */
   updatePlaceList: (listId: string, name: string, color: string) =>

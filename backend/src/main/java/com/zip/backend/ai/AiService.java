@@ -194,7 +194,8 @@ public class AiService {
         String data = card == null ? null : json.writeValueAsString(card);
         if (data != null && data.length() > MAX_CARD_JSON) throw new ApiException(400, "카드 내용이 너무 길어요.");
         return tx.execute(status -> {
-            var now = clock.instant();
+            // DB 의 DATETIME 과 같은 초 단위: 저장 직후의 응답이 나중에 다시 읽은 값과 같아야 함
+            var now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
             var user = repository.addMessage(conversationId, "USER", question, null, null, now);
             var reply = repository.addMessage(conversationId, "ASSISTANT", answer, type, data, now);
             repository.touch(conversationId, title(question), now);

@@ -14,7 +14,7 @@ test('동네 이야기 순위는 피드와 별도로 조회하고 한국 시간 
   }, { user, token })
 
   const post = (id: string, title: string, createdAt: string) => ({
-    id, title, createdAt, body: '검증 본문', author: user, region: user.region, category: 'FREE', views: 2, likes: 1, commentCount: 1,
+    id, title, createdAt, preview: '검증 본문', body: '검증 본문', author: user, region: user.region, category: 'FREE', views: 2, likes: 1, commentCount: 1,
   })
   const feedPost = post('10', '피드에 먼저 받은 글', '2026-12-30T10:00:00Z')
   const december = post('11', '12월 반응이 많은 글', '2026-11-30T15:00:00Z')

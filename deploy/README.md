@@ -13,13 +13,29 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 | [backup.sh](backup.sh) | MySQL 덤프와 업로드를 같은 시점의 한 쌍으로 백업 |
 | [docker-compose.monitoring.yml](docker-compose.monitoring.yml) · [monitoring/](monitoring/README.md) | Prometheus·Blackbox·Alertmanager 지표 수집과 경보 규칙(선택) |
 
+## Google Cloud 서울 VM 준비
+
+2026-12-12 팀이 **Google Cloud 서울 VM 한 대에 Docker Compose로 올리기로** 정했어요(후보 비교: [서울 무료 스테이징 권장 구성](../wiki/topics/staging-rehearsal.md#서울-무료-스테이징-권장-구성)). 아래는 이 구성에 맞춘 준비 항목이며, 실제 GCP에서의 실행은 아직 하지 않았어요.
+
+1. **VM:** 리전 `asia-northeast3`(서울), Ubuntu LTS, `e2-medium`(4GB), 부팅 디스크 30GB 이상. 앱·MySQL·업로드·Prometheus가 한 VM에 같이 올라가므로 메모리 여유를 `docker stats`로 확인해요(백엔드 JVM은 호스트 메모리의 60%까지 써요).
+2. **고정 IP:** 외부 IP를 **고정 주소로 예약**한 뒤 도메인 A 레코드를 연결해요. 임시 IP는 VM을 다시 켜면 바뀌어 인증서·OAuth 설정이 깨져요.
+3. **방화벽(VPC):** `tcp:80,443`만 인터넷에 열어요(VM에 네트워크 태그를 붙여 규칙 적용). SSH(22)는 가능하면 IAP나 내 IP로 제한하고, 3306·8080·8081·9090·9093은 열지 않아요. Prometheus·Alertmanager는 `127.0.0.1`에만 열려 있으니 `gcloud compute ssh VM이름 -- -L 9090:127.0.0.1:9090`처럼 터널로 접속해요.
+4. **메일:** GCP는 25번 포트 외부 송신을 막지만 587은 열려 있어요. 기존 설정(Gmail 587 STARTTLS)을 그대로 쓰고, VM에서 실제 인증 메일이 도착하는지 확인해요.
+5. **재부팅 대비:** `sudo systemctl enable docker`로 부팅 때 Docker가 켜지게 해요. 컨테이너는 `restart: unless-stopped`라 따라서 올라와요.
+6. **백업:** `backup.sh` 결과를 VM 밖(Cloud Storage 버킷이나 다른 PC)에도 보관해요. 디스크 **스냅샷 일정**도 켜 두면 VM 전체 복구에 도움이 돼요. **무료 체험(90일·300달러)이 끝나기 전**에 백업과 이전 계획을 마쳐요.
+7. **디스크 용량:** 컨테이너 로그는 서비스당 10MB×3개로 제한했어요(Compose `logging`). 업로드(`uploads` 볼륨)와 MySQL 데이터가 커지는 속도는 리허설에서 측정해요.
+
 ## 처음 배포
 
 1. VM에 Docker와 certbot을 설치하고 도메인의 A 레코드를 VM 주소로 연결해요. 방화벽은 80·443만 열어요.
-2. 인증서를 한 번 발급해요(80 포트가 비어 있을 때). 이후 갱신은 webroot 방식으로 설정해요.
+2. 인증서를 발급해요. certbot은 `snap`으로 설치해요(`reconfigure` 명령이 필요해서 최신 버전이 좋아요). 처음에는 Nginx가 아직 없어 80 포트가 비어 있으므로 standalone으로 받고, **앱을 올린 뒤 갱신 방식을 webroot로 바꿔요**(안 바꾸면 갱신 때 Nginx와 80 포트가 충돌해요).
    ```bash
    sudo certbot certonly --standalone -d zip.example.com
    sudo mkdir -p /var/www/certbot
+   # 5번(앱 시작) 뒤에 한 번: 갱신을 webroot로 바꾸고, 갱신 후 Nginx가 새 인증서를 읽게 해요
+   sudo certbot reconfigure --cert-name zip.example.com --authenticator webroot --webroot-path /var/www/certbot \
+     --deploy-hook "docker compose -f /경로/deploy/docker-compose.yml exec -T web nginx -s reload"
+   sudo certbot renew --dry-run
    ```
 3. `cp deploy/.env.example deploy/.env`로 복사해 값을 채워요(`JWT_SECRET` 등은 새로 만든 값). `.env`는 Git에 올라가지 않아요.
 4. 저장소 루트에서 DB를 먼저 켜고 마이그레이션을 적용해요. 앱은 그 뒤에 켜요.

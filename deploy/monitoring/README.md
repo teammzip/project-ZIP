@@ -44,7 +44,7 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 
 1. `docker compose ... stop db`로 DB를 끊고 시각을 기록해요. 약 1분 뒤 `ZipReadinessFailing`이 발생하고 채널로 알림이 와야 해요. 생존 상태는 계속 200이에요.
 2. `docker compose ... start db`로 복구해요. 준비 상태가 200으로 돌아오고 `[RESOLVED]` 알림이 와야 해요. 해제 시각을 기록해요.
-3. `docker compose ... stop prometheus` 대신 `backend`의 관리 포트 비밀번호를 틀리게 바꾸면 `ZipMetricsScrapeFailing`을 확인할 수 있어요. Prometheus가 죽는 경우는 `Watchdog` 하트비트로 감지해요.
+3. 수집 단절 경보(`ZipMetricsScrapeFailing`)는 `deploy/monitoring/secrets/zip-monitor-password`를 틀린 값으로 바꾸고 Prometheus를 다시 시작해 확인해요(수집기 인증 실패로 `up`이 0이 돼요). 확인한 뒤 원래 값으로 되돌려요. Prometheus 자체가 멈추는 경우는 `Watchdog` 하트비트로 감지해요.
 
 ## 로컬에서 확인한 범위 (2026-12-12)
 

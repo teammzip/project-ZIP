@@ -37,11 +37,11 @@ H2 커뮤니티 테스트 34건과 격리 MySQL 8.0.46 월 경계 회귀 1건이
 
 H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커뮤니티 테스트 27건이 통과했습니다. MySQL에서는 서식 줄에만 등장하는 단어가 제외되고, 띄어쓰기가 있는 본문에 일치하는 복합어가 인기 검색어에 포함됨을 확인했습니다. [MySQL 검색 회귀 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L1004)
 
-2026-12-12부터 인기 검색어 캐시의 5분 만료 시점에는 한 요청만 목록을 새로 만듭니다(`PopularSearchTerms.top`의 잠금). 나머지 요청은 기다렸다가 같은 결과를 받으므로 동시에 `EXISTS` 후보 확인이 여러 번 실행되지 않습니다. 같은 서버 인스턴스 안에서만 유효하고, 여러 인스턴스 사이의 중복 갱신은 막지 않습니다. [캐시 갱신 코드](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L81) · 검증: 인기 검색어·관리자·AI 결정 관련 백엔드 테스트 통과.
+2026-12-12부터 인기 검색어 캐시의 5분 만료 시점에는 한 요청만 목록을 새로 만듭니다(`PopularSearchTerms.top`의 잠금). 나머지 요청은 기다렸다가 같은 결과를 받으므로 동시에 `EXISTS` 후보 확인이 여러 번 실행되지 않습니다. 같은 서버 인스턴스 안에서만 유효하고, 여러 인스턴스 사이의 중복 갱신은 막지 않습니다. [캐시 갱신 코드](../../backend/src/main/java/com/zip/backend/community/PopularSearchTerms.java#L83) · 검증: 인기 검색어·관리자·AI 결정 관련 백엔드 테스트 통과.
 
 ### 인기 검색어 요청·응답 DTO
 
-2026-12-08 로컬 작업 트리에 적용. `POST /api/posts/search-terms`는 `SearchTermInput`으로 `term`을 받고, 서비스가 공백과 대소문자를 정리한 뒤 1~40자와 제어 문자를 검사합니다. 기록 성공, 같은 회원의 하루 중복, 일일 30개 한도는 본문 없이 `204`입니다. 본문·`term` 누락, `null`, 유효하지 않은 검색어는 기존 검색어 안내와 함께 `400`입니다. `GET`은 `PopularSearchTermsResponse`로 `{ "terms": [...] }`를 반환하며 검색어가 없으면 빈 배열입니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/community/CommunityController.java#L41) · [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PopularSearchTermsResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1172) · [프론트 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-)
+2026-12-08 로컬 작업 트리에 적용. `POST /api/posts/search-terms`는 `SearchTermInput`으로 `term`을 받고, 서비스가 공백과 대소문자를 정리한 뒤 1~40자와 제어 문자를 검사합니다. 기록 성공, 같은 회원의 하루 중복, 일일 30개 한도는 본문 없이 `204`입니다. 본문·`term` 누락, `null`, 유효하지 않은 검색어는 기존 검색어 안내와 함께 `400`입니다. `GET`은 `PopularSearchTermsResponse`로 `{ "terms": [...] }`를 반환하며 검색어가 없으면 빈 배열입니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/community/CommunityController.java#L41) · [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PopularSearchTermsResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1192) · [프론트 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-)
 
 프론트는 문자열 `term`을 보냅니다. 기존 호출과의 호환을 위해 JSON 변환 단계에서 숫자와 불리언은 문자열로 읽고, 문자열로 읽을 수 있는 추가 필드는 버립니다. 배열이나 객체가 필드 값으로 오면 기존 JSON 형식 오류 `400`입니다. 이 동작과 공백을 제거하면 40자가 되는 검색어, 중복 집계, 빈 목록을 통합 테스트에 고정했습니다. [프론트 호출](../../frontend/src/features/community/server.ts) · [호환성 통합 테스트](../../backend/src/test/java/com/zip/backend/community/PopularSearchTermsTests.java#L98)
 
@@ -54,6 +54,12 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 ### 본인 게시글 수
 
 설정의 ‘내가 쓴 글’은 `GET /api/posts/my-count`가 반환한 `{ count }`를 사용합니다. 서버는 토큰으로 식별한 회원의 공개 게시글을 동네 범위와 관계없이 집계합니다. 모의 모드에서는 브라우저의 `zip-posts`에서 본인 글을 집계합니다. [게시글 집계 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-) · [모의 모드의 브라우저 저장](../../frontend/API.md#브라우저-저장-localstorage) · [프론트 조회](../../frontend/src/features/community/useCommunity.ts) · [서버 집계](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)
+
+### 댓글 등록·수정 요청 DTO
+
+2026-12-13 적용. 일반·관리자 댓글 등록은 `CommunityRequests.CommentCreate`에 `body`와 선택 `parentId`를 받아 `201`을 반환합니다. `parentId`는 같은 글의 공개 댓글 ID입니다. 생략·`null`·공백은 일반 댓글로 처리하고, 답글을 지정하면 그 묶음의 맨 위 댓글에 연결합니다. 관리자 등록 응답의 `staff`는 `true`입니다.
+
+`PATCH /api/comments/{id}`는 댓글 작성자의 `CommentUpdate`에서 `body`만 받아 `200`을 반환합니다. 이전 수정 요청이 보낸 `parentId`는 무시하고 저장된 댓글 연결을 유지합니다. 두 요청은 양끝 공백 제거 뒤 1~200자의 본문 검증을 공유합니다. 응답은 `PostResponse.Comment`를 사용합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [댓글 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L219) · [OpenAPI](../../backend/openapi.yaml#L1288) · [프론트 요청 타입](../../frontend/src/features/community/server.ts) · [프론트 API](../../frontend/API.md#댓글-등록수정-요청)
 
 ### 글·댓글 쓰기 횟수 제한
 
@@ -86,7 +92,9 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 ### 게시글 응답 DTO
 
-2026-12-12 로컬 `backend`의 `5bf84f7` 작업 트리에서 일반 게시글 목록·상세의 DTO를 분리했습니다. 목록·검색·내 글의 `PostResponse.Page`는 `PostSummaryResponse` 배열인 `items`와 `hasNext`를 반환합니다. 홈 인기 글·월간 순위도 같은 요약 DTO 배열을 반환합니다. 첫 페이지 검색 결과가 0건이면 [오타 교정 제안](#오타-교정-검색어-제안)의 `suggestedQuery`가 포함될 수 있습니다. 필터·정렬과 20건 페이지, 본문 전체, 공감·신고·소유 여부, 문자열 ID와 시각을 보존합니다. [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PostSummaryResponse.java) · [서버 검색과 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
+2026-12-12 목록 응답의 본문은 `preview`(검색과 같은 표시 줄 규칙으로 사진·서식 줄을 뺀 앞 120자)만 보냅니다. 목록 칸은 이 값을 그대로 쓰고, 편집과 상세는 `GET /api/posts/{id}`의 전체 `body`를 씁니다. [미리보기 규칙](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · 검증: 커뮤니티 백엔드 테스트, 미리보기 전후 e2e 2건 통과.
+
+2026-12-12 로컬 `backend`의 `5bf84f7` 작업 트리에서 일반 게시글 목록·상세의 DTO를 분리했습니다. 목록·검색·내 글의 `PostResponse.Page`는 `PostSummaryResponse` 배열인 `items`와 `hasNext`를 반환합니다. 홈 인기 글·월간 순위도 같은 요약 DTO 배열을 반환합니다. 첫 페이지 검색 결과가 0건이면 [오타 교정 제안](#오타-교정-검색어-제안)의 `suggestedQuery`가 포함될 수 있습니다. 필터·정렬과 20건 페이지, 공감·신고·소유 여부, 문자열 ID와 시각을 보존합니다. [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PostSummaryResponse.java) · [서버 검색과 매핑](../../backend/src/main/java/com/zip/backend/community/CommunityService.java)
 
 상세 조회·등록·수정은 `PostResponse`를 반환하고 `comments`·`attachments`를 항상 배열로 포함하며 항목이 없으면 `[]`입니다. 목록 요약에는 두 필드를 생략합니다. 두 DTO 모두 사진이 없으면 `thumbnail: null`을 반환합니다. 댓글의 `parentId`는 답글이면 문자열 ID, 최상위 댓글이면 명시적 `null`입니다. 프론트는 `ServerPostSummary`·`ServerPostDetail`과 각 변환 경로를 사용합니다. 2026-12-13부터 응답 타입·목록 모양(`PostList`)·변환 함수는 [serverResponses.ts](../../frontend/src/features/community/serverResponses.ts)에 두고, [server.ts](../../frontend/src/features/community/server.ts)는 요청만 보냅니다. 관리자 목록·상세 응답은 `AdminPostSummaryResponse`·`AdminPostDetailResponse`로 이름을 구분하고 같은 `PostList`를 씁니다. 새 첨부 사진은 공통 [`uploadFile`](../../frontend/src/lib/apiClient.ts)로 올립니다. [상세 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [프론트 응답 타입](../../frontend/src/features/community/serverResponses.ts) · [API 회귀 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [프론트 회귀 테스트](../../frontend/tests/community-post-responses.test.mjs)
 
@@ -531,9 +539,11 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ### 관리자 게시글·댓글 신고 목록 응답 DTO
 
-2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L450) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3367) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
+2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L617) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3367) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
 
 DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. 게시글과 원글을 찾을 수 없는 댓글 신고의 전체 JSON을 비교했고, 관리자 권한, 상태 필터, 같은 시각의 ID 내림차순, 삭제 전후의 제목·삭제 사유를 확인했습니다. [관리자 커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
+
+2026-12-13 목록은 `{ hasNext, items }` 쪽 응답입니다. 대상(글·댓글) 한 개를 한 묶음으로 세어 `size`(기본 20, 최대 50)개씩 자르고, 같은 묶음의 신고는 함께 보냅니다. `status`는 RECEIVED(대기 대상)·DONE(처리 완료 대상)·HIDDEN·DISMISSED를 받고, `postId`를 주면 그 글과 그 글 댓글의 신고만 읽습니다. 화면은 신고 탭을 열 때만 목록을 요청하고, 건수는 한 SQL로 대기·전체 대상 수를 셉니다. 대상은 `GROUP BY` 한 번으로 고르고 그 대상들의 신고를 한 번 더 읽어 쪽당 두 번 조회합니다. 배지와 탭 개수는 `GET /api/admin/reports/counts`의 `{ pending, done }`으로 전체 기준으로 셉니다. 처리 후 화면은 건수와 현재 쪽을 함께 다시 읽습니다. [관리자 API](../../backend/src/main/java/com/zip/backend/community/AdminCommunityController.java) · [대상 페이지 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [관리자 훅](../../frontend/src/features/community/useAdminCommunity.ts)
 
 ### 관리자 게시글 목록·상세 응답 DTO
 
@@ -543,7 +553,7 @@ DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. �
 
 2026-12-12 공용 API 문서를 대조했습니다. 관리자 게시글은 검색 조건과 `page`를 사용하며, [AI 대화 목록](service-integrations.md#ai-대화-응답-dto)은 별도 경로에서 시작 위치를 선택하고 최근 20개까지 읽습니다.
 
-게시글을 펼치면 관리자 전용 `GET /api/admin/posts/{id}`로 본문·첨부·공개 댓글을 읽습니다. 상세에서 조회수를 늘리지 않으며 숨김·삭제 게시글은 `404`입니다. 신고 관리에서는 신고 당시 내용을 먼저 표시하고, 원글을 확인하거나 삭제할 때 현재 상세를 조회합니다. 서버의 글과 댓글 ID를 문자열 그대로 써서 페이지나 댓글 순서와 관계없이 신고 처리·삭제 대상을 결정합니다. 목록 배지는 전체 신고 수를 표시하며, 펼친 상세에 표시하는 개별 신고 기록은 관리자 신고 API의 최근 500건 범위를 따릅니다. 댓글 등록과 삭제 뒤 목록·상세·신고를 갱신합니다. [관리자 컨트롤러](../../backend/src/main/java/com/zip/backend/community/AdminCommunityController.java) · [프론트 요청](../../frontend/src/features/community/useAdminCommunity.ts) · [신고 화면](../../frontend/src/features/admin/components/AdminReports.tsx)
+게시글을 펼치면 관리자 전용 `GET /api/admin/posts/{id}`로 본문·첨부·공개 댓글을 읽습니다. 상세에서 조회수를 늘리지 않으며 숨김·삭제 게시글은 `404`입니다. 신고 관리에서는 신고 당시 내용을 먼저 표시하고, 원글을 확인하거나 삭제할 때 현재 상세를 조회합니다. 서버의 글과 댓글 ID를 문자열 그대로 써서 페이지나 댓글 순서와 관계없이 신고 처리·삭제 대상을 결정합니다. 목록 배지는 전체 신고 수를 표시하며, 2026-12-13부터 펼친 상세의 개별 신고 기록은 `GET /api/admin/reports?postId=`로 그 글과 댓글의 신고를 처리 상태와 관계없이 끝까지(쪽당 50개) 읽습니다. 신고 탭의 목록과는 따로 조회합니다. 댓글 등록과 삭제 뒤 목록·상세·신고를 갱신합니다. [관리자 컨트롤러](../../backend/src/main/java/com/zip/backend/community/AdminCommunityController.java) · [프론트 요청](../../frontend/src/features/community/useAdminCommunity.ts) · [신고 화면](../../frontend/src/features/admin/components/AdminReports.tsx)
 
 로컬 H2의 커뮤니티·알림 40건, 격리 MySQL 8.0.46의 관리자 조회 1건, 격리 WebKit의 관리자 화면 3건이 통과했습니다. 목록에서 제외한 필드, 상세의 첨부·댓글, 다음 페이지, 검색·신고 필터, 조회수와 관리자 권한, 신고 화면의 상세 조회와 경고, 큰 문자열 ID의 댓글 삭제와 저장 재시도를 확인했습니다. [H2 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [MySQL 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [화면 테스트](../../frontend/e2e/admin-members.spec.ts)
 
@@ -575,7 +585,7 @@ DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35
 
 ### 공지 응답 DTO
 
-2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 요청은 기존 `NoticeInput`을 사용합니다. 공지 알림의 수신 대상은 [알림 받기 설정](calendar-notifications.md#알림-받기-저장)으로 저장한 `noti_on`으로 판정합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L1951)
+2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 입력은 [공지 등록·수정 요청 DTO](#공지-등록수정-요청-dto)를 참고합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L2162)
 
 DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과했습니다. 목록·상세·팝업의 JSON 전체를 비교했고 관리자 등록·수정의 본문, 권한과 알림도 확인했습니다. [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
 
@@ -592,3 +602,17 @@ H2 통합 테스트 7건과 프론트 팝업 테스트 3건이 통과했습니�
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
 
 2026-12-06 확인: 백엔드 최적화 1단계로 이 주제의 서버 코드에서 Jackson 3 지원 중단 `asText()`를 같은 동작의 `asString()`으로 바꾸고 컴파일 경고 · 안 쓰는 import · 주석의 변경 이력을 정리했습니다. API · SQL 결과 · 동작은 그대로입니다(백엔드 테스트 468 통과). [변경 기록](../log.md)
+
+### 공지 등록·수정 요청 DTO
+
+2026-12-13 로컬 작업 트리에서 관리자 공지 등록(`POST /api/admin/notices`, `201`)과 수정(`PATCH /api/admin/notices/{id}`, `200`)의 요청을 각각 `NoticeRequest.Create`와 `NoticeRequest.Update`로 분리했습니다. 두 요청은 앞뒤 공백을 뺀 제목 1~100자와 본문 1~5,000자를 요구합니다. 제목이나 본문이 비거나 제한을 넘으면 `400`입니다. `pinned`·`popup`을 생략하거나 `null`로 보내면 수정에서도 `false`로 저장합니다. [서버 요청 타입](../../backend/src/main/java/com/zip/backend/notice/NoticeRequest.java) · [공통 검증](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [OpenAPI](../../backend/openapi.yaml#L2182)
+
+등록의 `notify: true`는 전체 알림과 공지 알림을 켠 일반 회원에게 알림을 보냅니다. `false`·`null`·생략이면 알림을 생성하지 않습니다. 기존 수정 요청에 들어온 `notify`는 서버에서 무시하며, 현재 프론트는 수정 본문에 이 필드를 보내지 않습니다. [프론트 요청 타입](../../frontend/src/features/notice/api.ts) · [공지 API](../../frontend/API.md#14-공지사항-) · [알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)
+
+## 장소 리뷰 신고 목록의 묶음 페이지
+
+2026-12-13 작업 트리에 적용했습니다. 이전에는 상태 조건 없이 최신 신고 500행만 읽어, 누적 신고가 그보다 많으면 오래된 미처리 신고가 관리자 화면에서 빠졌습니다.
+
+`GET /api/admin/place-review-reports?status&page&size`는 `{ items, hasNext }`를 반환합니다. `size`는 리뷰 묶음 수이고 처리 대기, 신고 수, 최근 신고 순입니다. 탭 숫자는 `GET .../counts`가 줍니다. 응답 모양이 바뀌었으므로 백엔드와 프론트를 함께 배포합니다. 신고 처리 API와 DB 스키마는 그대로입니다. [저장소 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [관리자 화면](../../frontend/src/features/admin/components/AdminReviewReports.tsx) · [API](../../frontend/API.md) · [통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceReviewIntegrationTests.java)
+
+H2 통합 테스트, 모의 API [브라우저 테스트](../../frontend/e2e/admin-review-reports.spec.ts), 격리 MySQL 8.0.46의 [통합 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)로 확인했습니다. 실행 시간은 재지 않았습니다.

@@ -448,7 +448,7 @@ paths:
       description: |
         브라우저는 날짜 조건 없이 목록을 받고 달력과 날짜별 창에서 표시할 일정을 고릅니다.
         기간을 조회할 때는 from과 to를 함께 지정하며, 매년 반복하는 기념일은 기간과 관계없이 포함됩니다.
-        같은 회원과 조회 기간의 이전 ETag를 보내면 내용이 같은 목록에 304를 반환합니다.
+        같은 회원과 조회 기간의 이전 ETag를 보내고 그 뒤 일정·분류·생일 설정·닉네임이 바뀌지 않았으면 304를 반환합니다. 목록 변경 값(`calendar_list_versions`)으로 판정하며, 잘못된 기간은 304 대신 400입니다.
       parameters:
         - { name: from, in: query, required: false, description: 조회 시작일. to와 함께 지정합니다., schema: { type: string, format: date }, example: '2026-10-01' }
         - { name: to, in: query, required: false, description: 조회 종료일. from과 함께 지정합니다., schema: { type: string, format: date }, example: '2026-10-31' }
@@ -1293,14 +1293,20 @@ paths:
   /api/posts/{id}/comments:
     post:
       tags: [커뮤니티 · 첨부 · 신고]
-      summary: 댓글 쓰기
+      summary: 댓글·답글 쓰기
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/BodyInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/CommentCreateRequest' } } }
       responses:
-        '200': { description: 쓴 댓글, content: { application/json: { schema: { $ref: '#/components/schemas/Comment' } } } }
+        '201': { description: 쓴 댓글, content: { application/json: { schema: { $ref: '#/components/schemas/Comment' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: 댓글 쓰기 제한 (COMMENT_TOO_FAST 또는 COMMENT_DAILY_LIMIT)
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /api/comments/{id}:
     patch:
       tags: [커뮤니티 · 첨부 · 신고]
@@ -1308,9 +1314,13 @@ paths:
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/BodyInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/CommentUpdateRequest' } } }
       responses:
         '200': { description: 바뀐 댓글, content: { application/json: { schema: { $ref: '#/components/schemas/Comment' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [커뮤니티 · 첨부 · 신고]
       summary: 댓글 삭제 (내 댓글만)
@@ -1516,29 +1526,41 @@ paths:
     post:
       tags: [AI]
       summary: 고지서 사진 인식 (공과금 · 생활비 대화만, 바로 등록하지 않고 확인 대기)
+      description: >-
+        photo는 multipart 파일로 보냅니다. month와 timeZone은 각각 쿼리 또는
+        multipart 텍스트 필드 중 한 곳에 반드시 보내야 합니다. 현재 웹 프론트는
+        month와 timeZone을 쿼리에, photo와 question을 multipart 본문에 보냅니다.
       parameters:
         - { name: conversationId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - name: month
+          in: query
+          description: multipart 본문에 month가 없으면 필수입니다.
+          schema: { $ref: '#/components/schemas/BillPhotoMonth' }
+        - name: timeZone
+          in: query
+          description: multipart 본문에 timeZone이 없으면 필수입니다.
+          schema: { $ref: '#/components/schemas/BillPhotoTimeZone' }
+        - name: question
+          in: query
+          description: multipart 본문 대신 쿼리로도 보낼 수 있습니다.
+          schema: { $ref: '#/components/schemas/BillPhotoQuestion' }
       requestBody:
         required: true
         content:
           multipart/form-data:
-            schema:
-              type: object
-              required: [month, timeZone, photo]
-              properties:
-                month: { type: string, example: '2026-11' }
-                timeZone: { type: string, example: Asia/Seoul }
-                question: { type: string, default: 고지서의 금액과 납부 기한을 읽어 주세요. }
-                photo: { type: string, format: binary }
+            schema: { $ref: '#/components/schemas/BillPhotoMultipartRequest' }
       responses:
         '200':
           description: 인식 결과 (draftId 로 등록 여부 결정)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BillPhotoResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: 공과금 · 생활비 대화가 아님, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 이미 등록한 사진, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '413': { description: 사진 또는 multipart 요청 크기 제한 초과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 금액 · 납부 기한을 읽지 못함, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: '하루 AI 한도 초과 (code AI_LIMIT)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '502': { description: AI 인식 실패, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -1724,16 +1746,12 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [rating]
-              properties:
-                rating: { type: integer, minimum: 1, maximum: 5 }
-                body: { type: string, maxLength: 300, description: DB place_reviews.body VARCHAR(300) }
-                name: { type: string, maxLength: 60, description: 카카오 장소("kakao:…")만 필수 — 장소 이름 }
-                photoIds: { type: array, maxItems: 5, items: { type: string }, description: 'POST /api/files 로 먼저 올린 내 사진 id (JPEG · PNG)' }
+              $ref: '#/components/schemas/PlaceReviewCreateRequest'
       responses:
         '204': { description: 저장 완료 }
-        '400': { description: 별점 · 내용 · 카카오 장소 이름 확인, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: 별점 · 내용 · 카카오 장소 이름 · 첨부 사진 확인, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: 로그인 필요 }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 이미 리뷰를 씀, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/places/{id}/reviews/mine:
     parameters:
@@ -1757,15 +1775,11 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [rating]
-              properties:
-                rating: { type: integer, minimum: 1, maximum: 5 }
-                body: { type: string, maxLength: 300 }
-                photoIds: { type: array, maxItems: 5, items: { type: string }, description: 'POST /api/files 로 먼저 올린 내 사진 id (JPEG · PNG)' }
+              $ref: '#/components/schemas/PlaceReviewUpdateRequest'
       responses:
         '204': { description: 고침 }
-        '400': { description: 별점 · 내용 확인, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: 별점 · 내용 · 첨부 사진 확인, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: 로그인 필요 }
         '404': { description: 내 리뷰 없음, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     delete:
       tags: [지도]
@@ -1873,6 +1887,13 @@ paths:
         '204': { description: 저장 완료 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { description: 내 리스트가 아님, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/me/saved-places:
+    get:
+      tags: [지도]
+      summary: 저장한 장소 · 카카오 장소 · 저장 리스트 일괄 조회
+      description: 처음이면 기본 리스트를 만들고, 리스트에 없는 저장 장소를 첫 리스트에 넣은 뒤 세 값을 같은 시점으로 반환합니다.
+      responses:
+        '200': { description: 저장 정보, content: { application/json: { schema: { $ref: '#/components/schemas/SavedPlaces' } } } }
   /api/me/place-lists:
     get:
       tags: [지도]
@@ -2065,13 +2086,17 @@ paths:
   /api/admin/posts/{id}/comments:
     post:
       tags: [관리자 · 이용 정지]
-      summary: 운영자로 댓글 쓰기 (staff = true, 신고 · 수정 불가)
+      summary: 운영자로 댓글·답글 쓰기 (staff = true)
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/AdminCommentInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/CommentCreateRequest' } } }
       responses:
         '201': { description: 쓴 댓글, content: { application/json: { schema: { $ref: '#/components/schemas/Comment' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/admin/comments/{id}:
     delete:
       tags: [관리자 · 이용 정지]
@@ -2084,37 +2109,54 @@ paths:
   /api/admin/place-review-reports:
     get:
       tags: [관리자]
-      summary: 장소 리뷰 신고 목록 (최신순 500건)
+      summary: 장소 리뷰 신고 목록 (리뷰 묶음 단위 한 쪽)
+      description: 처리 대기 신고가 있는 리뷰, 신고가 많은 리뷰, 최근 신고 순. size 는 신고 수가 아니라 리뷰 수
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [RECEIVED, HIDDEN, DISMISSED] } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [RECEIVED, DONE, HIDDEN, DISMISSED] }, description: 'RECEIVED = 대기 신고가 있는 리뷰, DONE = 대기 신고가 없는 리뷰' }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
       responses:
         '200':
           description: 리뷰 신고 (review.deleted = 리뷰가 지금 없음)
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id: { type: string }
-                    reviewKind: { type: string, enum: [PLACE, KAKAO], description: 'PLACE = DB 장소 리뷰(place_reviews), KAKAO = 카카오 장소 리뷰(kakao_place_reviews)' }
-                    reviewId: { type: string }
-                    placeId: { type: string, description: 'DB 장소는 번호, 카카오 장소는 "kakao:카카오장소id"' }
-                    placeName: { type: string }
-                    review:
+                type: object
+                required: [items, hasNext]
+                properties:
+                  hasNext: { type: boolean, description: 다음 쪽이 있는지 }
+                  items:
+                    type: array
+                    items:
                       type: object
-                      description: 신고 당시 리뷰. 리뷰를 지운 뒤에도 남고 deleted 가 true
                       properties:
-                        author: { type: string }
-                        text: { type: string }
-                        rating: { type: integer, nullable: true }
-                        deleted: { type: boolean }
-                    reason: { type: string, enum: [ABUSE, FALSE_INFO, PRIVACY, AD_ILLEGAL, COPYRIGHT, OTHER] }
-                    detail: { type: string }
-                    reporter: { type: object, properties: { id: { type: string }, nickname: { type: string } } }
-                    status: { type: string, enum: [RECEIVED, HIDDEN, DISMISSED] }
-                    createdAt: { type: string, format: date-time }
+                        id: { type: string }
+                        reviewKind: { type: string, enum: [PLACE, KAKAO], description: 'PLACE = DB 장소 리뷰(place_reviews), KAKAO = 카카오 장소 리뷰(kakao_place_reviews)' }
+                        reviewId: { type: string }
+                        placeId: { type: string, description: 'DB 장소는 번호, 카카오 장소는 "kakao:카카오장소id"' }
+                        placeName: { type: string }
+                        review:
+                          type: object
+                          description: 신고 당시 리뷰. 리뷰를 지운 뒤에도 남고 deleted 가 true
+                          properties:
+                            author: { type: string }
+                            text: { type: string }
+                            rating: { type: integer, nullable: true }
+                            deleted: { type: boolean }
+                        reason: { type: string, enum: [ABUSE, FALSE_INFO, PRIVACY, AD_ILLEGAL, COPYRIGHT, OTHER] }
+                        detail: { type: string }
+                        reporter: { type: object, properties: { id: { type: string }, nickname: { type: string } } }
+                        status: { type: string, enum: [RECEIVED, HIDDEN, DISMISSED] }
+                        createdAt: { type: string, format: date-time }
+        '400': { description: status · page · size 확인, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/admin/place-review-reports/counts:
+    get:
+      tags: [관리자]
+      summary: 장소 리뷰 신고 건수 (신고된 리뷰 수)
+      responses:
+        '200':
+          description: 처리 대기 · 처리 완료 리뷰 수
+          content: { application/json: { schema: { $ref: '#/components/schemas/ReportCounts' } } }
   /api/admin/place-review-reports/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -2137,11 +2179,14 @@ paths:
   /api/admin/reports:
     get:
       tags: [관리자 · 이용 정지]
-      summary: 신고 관리 (프론트가 같은 대상끼리 묶어 보여 줌)
+      summary: 신고 관리 (대상 묶음 단위 한 쪽, 최근 신고 순)
       parameters:
-        - { name: status, in: query, schema: { type: string, enum: [RECEIVED, HIDDEN, DISMISSED] } }
+        - { name: status, in: query, schema: { type: string, enum: [RECEIVED, DONE, HIDDEN, DISMISSED] }, description: 'RECEIVED 대기 대상 · DONE 처리 완료 대상(대기 신고가 없는 대상) · HIDDEN · DISMISSED. 없으면 전부' }
+        - { name: postId, in: query, schema: { type: integer, format: int64, minimum: 1 }, description: '주면 그 글과 그 글 댓글의 신고만 (게시글 관리에서 펼친 글)' }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 }, description: 한 쪽의 대상(글·댓글) 묶음 수 }
       responses:
-        '200': { description: 관리자 신고 목록 (최근순 최대 500건), content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Report' } } } } }
+        '200': { description: 대상 묶음 한 쪽과 다음 쪽 여부, content: { application/json: { schema: { $ref: '#/components/schemas/ReportPage' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
     patch:
@@ -2155,6 +2200,13 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/ReportStatusInput' } } }
       responses:
         '204': { description: 처리 완료 }
+  /api/admin/reports/counts:
+    get:
+      tags: [관리자 · 이용 정지]
+      summary: 신고 탭 배지(처리 대기 대상 수)와 처리 완료 대상 수
+      responses:
+        '200': { description: 대상 수, content: { application/json: { schema: { $ref: '#/components/schemas/ReportCounts' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/notices:
     get:
       tags: [관리자 · 이용 정지]
@@ -2181,20 +2233,23 @@ paths:
       summary: 공지 쓰기 (notify = true 면 알림을 켠 회원에게 알림)
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/NoticeInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/NoticeCreateRequest' } } }
       responses:
         '201': { description: 쓴 공지, content: { application/json: { schema: { $ref: '#/components/schemas/Notice' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/admin/notices/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     patch:
       tags: [관리자 · 이용 정지]
-      summary: 공지 고치기
+      summary: 공지 고치기 (공지 알림을 보내지 않음)
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/NoticeInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/NoticeUpdateRequest' } } }
       responses:
         '200': { description: 고친 공지, content: { application/json: { schema: { $ref: '#/components/schemas/Notice' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [관리자 · 이용 정지]
@@ -2555,6 +2610,11 @@ components:
       required: [ids]
       properties:
         ids: { type: array, items: { type: string }, example: ['1', '2'] }
+    NameInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 24 }
     BodyInput:
       type: object
       required: [body]
@@ -3313,19 +3373,19 @@ components:
         body: { type: string, maxLength: 200 }
         mine: { type: boolean }
         reported: { type: boolean, description: 내가 이 댓글을 신고했는지 }
-        staff: { type: boolean, description: '운영자 댓글 → ''운영자'' 표시, 신고 · 수정 불가' }
+        staff: { type: boolean, description: 'true면 일반 게시글 상세 화면에서 운영자 표시를 붙이고 신고·수정 버튼을 숨깁니다.' }
         parentId: { type: string, nullable: true, description: 답글이 달린 댓글 ID. 일반 댓글이면 null. }
         createdAt: { type: string, format: date-time }
     PostSummary:
       type: object
-      description: 일반 목록·내 글·인기 글·월간 순위의 응답. 본문 전체를 포함하고 댓글·첨부 필드는 생략합니다.
-      required: [id, region, category, title, body, author, mine, createdAt, updatedAt, likes, liked, commentCount, views, reported, homeTip, thumbnail]
+      description: 일반 목록·내 글·인기 글·월간 순위의 응답. 본문은 사진·서식 줄을 뺀 앞 120자 미리보기(preview)만 보내고, 전체 본문과 댓글·첨부는 상세 응답에서만 보냅니다.
+      required: [id, region, category, title, preview, author, mine, createdAt, updatedAt, likes, liked, commentCount, views, reported, homeTip, thumbnail]
       properties:
         id: { type: string, example: '10' }
         region: { $ref: '#/components/schemas/RegionRef' }
         category: { $ref: '#/components/schemas/PostCategory' }
         title: { type: string, maxLength: 100 }
-        body: { type: string, maxLength: 2000 }
+        preview: { type: string, maxLength: 120, description: 사진 줄과 서식 줄(검색과 같은 규칙)을 뺀 앞 120자입니다. 글 전체는 상세 응답의 body 에서 읽습니다. }
         author: { $ref: '#/components/schemas/Author' }
         mine: { type: boolean }
         createdAt: { type: string, format: date-time }
@@ -3342,8 +3402,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/PostSummary'
         - type: object
-          required: [attachments, comments]
+          required: [body, attachments, comments]
           properties:
+            body: { type: string, maxLength: 2000, description: 전체 본문입니다. }
             attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
             comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
     PostInput:
@@ -3405,12 +3466,21 @@ components:
         body: { type: string, maxLength: 2000 }
         attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
         comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
-    AdminCommentInput:
+    CommentCreateRequest:
       type: object
       required: [body]
       properties:
-        body: { type: string, maxLength: 200 }
-        parentId: { type: string, nullable: true }
+        body: { type: string, minLength: 1, maxLength: 200, description: 양끝 공백을 제거한 뒤 저장합니다. }
+        parentId:
+          type: string
+          nullable: true
+          description: 같은 글의 공개 댓글 ID입니다. 생략·null·공백이면 일반 댓글입니다. 답글을 지정하면 그 묶음의 최상위 댓글에 연결합니다.
+    CommentUpdateRequest:
+      type: object
+      required: [body]
+      description: 본문만 교체합니다. 이전 호출에서 보낸 parentId는 무시합니다.
+      properties:
+        body: { type: string, minLength: 1, maxLength: 200, description: 양끝 공백을 제거한 뒤 저장합니다. }
     ReportReason:
       type: string
       enum: [ABUSE, FALSE_INFO, PRIVACY, AD_ILLEGAL, COPYRIGHT, OTHER]
@@ -3452,6 +3522,18 @@ components:
             nickname: { type: string }
         status: { type: string, enum: [RECEIVED, HIDDEN, DISMISSED] }
         createdAt: { type: string, format: date-time }
+    ReportPage:
+      type: object
+      required: [hasNext, items]
+      properties:
+        hasNext: { type: boolean, description: 다음 쪽이 있는지 }
+        items: { type: array, items: { $ref: '#/components/schemas/Report' }, description: 대상 묶음 안의 신고들 (최근 신고 순) }
+    ReportCounts:
+      type: object
+      required: [pending, done]
+      properties:
+        pending: { type: integer, format: int64, description: 처리 대기(RECEIVED) 신고가 있는 대상 수 }
+        done: { type: integer, format: int64, description: 처리 대기 신고가 없는 대상 수 }
     ReportStatusInput:
       type: object
       required: [status]
@@ -3459,6 +3541,31 @@ components:
         status: { type: string, enum: [HIDDEN, DISMISSED] }
 
     # AI
+    BillPhotoMultipartRequest:
+      type: object
+      required: [photo]
+      properties:
+        month: { $ref: '#/components/schemas/BillPhotoMonth' }
+        timeZone: { $ref: '#/components/schemas/BillPhotoTimeZone' }
+        question: { $ref: '#/components/schemas/BillPhotoQuestion' }
+        photo:
+          type: string
+          format: binary
+          description: 2MB 이하의 JPG 또는 PNG 사진
+    BillPhotoMonth:
+      type: string
+      pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'
+      description: 등록 대상 월입니다. 지정한 시간대의 현재 월 또는 이전 월을 받습니다.
+      example: '2026-11'
+    BillPhotoTimeZone:
+      type: string
+      description: 등록 월을 판정할 시간대입니다. 서버의 Java ZoneId가 지원하는 값을 받습니다.
+      example: Asia/Seoul
+    BillPhotoQuestion:
+      type: string
+      maxLength: 2000
+      default: 고지서의 금액과 납부 기한을 읽어 주세요.
+      description: 생략하거나 빈 문자열이면 기본 질문을 사용합니다. 공백만 보내면 400을 반환합니다.
     BillPhotoResponse:
       type: object
       required: [draftId, preview, reply]
@@ -3701,6 +3808,22 @@ components:
                 month: { type: string, example: '2026-11' }
 
     # 지도
+    PlaceReviewCreateRequest:
+      type: object
+      required: [rating]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string, nullable: true, maxLength: 300, description: 앞뒤 공백을 뺀 리뷰 본문. 생략하거나 비우면 본문 없이 저장 }
+        name: { type: string, nullable: true, maxLength: 60, description: 카카오 장소의 리뷰 등록은 앞뒤 공백을 뺀 이름 1~60자가 필수 }
+        photoIds: { type: array, nullable: true, maxItems: 5, uniqueItems: true, items: { type: string }, description: 'POST /api/files로 먼저 올린 내 사진 ID. 생략 또는 null은 첨부 없음' }
+    PlaceReviewUpdateRequest:
+      type: object
+      description: 별점과 본문 및 첨부 목록을 저장합니다. 이전 클라이언트가 보낸 name은 무시합니다.
+      required: [rating]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string, nullable: true, maxLength: 300, description: 앞뒤 공백을 뺀 리뷰 본문. 생략하거나 비우면 기존 본문 삭제 }
+        photoIds: { type: array, nullable: true, maxItems: 5, uniqueItems: true, items: { type: string }, description: '유지할 기존 사진과 새 사진 ID의 최종 목록. 생략·null·빈 배열은 기존 사진 전체 제거' }
     MyPlaceReview:
       type: object
       required: [id, placeId, placeName, rating, body, createdAt]
@@ -3834,12 +3957,21 @@ components:
 
     # 메모
     MemoItem:
-      type: object
-      properties:
-        text: { type: string, maxLength: 100 }
-        done: { type: boolean }
+      description: 새로 저장한 항목은 text와 done을 모두 반환합니다. 이전 저장 항목은 추가 속성, 생략된 값과 null을 원래대로 반환합니다.
+      anyOf:
+        - type: object
+          required: [text, done]
+          additionalProperties: false
+          properties:
+            text: { type: string }
+            done: { type: boolean }
+        - type: object
+          nullable: true
+          additionalProperties: true
+          description: 이전에 저장된 체크리스트 항목
     Memo:
       type: object
+      required: [items]
       properties:
         id: { type: string }
         folderId: { type: string, nullable: true, description: 'null은 미분류' }
@@ -3994,6 +4126,21 @@ components:
         id: { type: string }
         name: { type: string, example: 마포구 }
         sido: { type: string, nullable: true, example: 서울특별시 }
+    SavedPlaces:
+      type: object
+      required: [favorites, kakaoFavorites, lists]
+      properties:
+        favorites: { type: array, items: { type: string }, description: "저장한 장소 키 (DB 장소는 번호, 카카오 장소는 kakao:<id>)" }
+        kakaoFavorites:
+          type: array
+          items:
+            type: object
+            required: [id, name, category]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              category: { type: string }
+        lists: { type: array, items: { $ref: '#/components/schemas/PlaceList' } }
     PlaceList:
       type: object
       properties:
@@ -4017,15 +4164,24 @@ components:
         author: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-    NoticeInput:
+    NoticeCreateRequest:
       type: object
       required: [title, body]
       properties:
-        title: { type: string, maxLength: 100 }
-        body: { type: string, maxLength: 5000 }
-        pinned: { type: boolean }
-        popup: { type: boolean, description: 앱을 열면 띄움 (최대 5개) }
-        notify: { type: boolean, description: true 면 알림을 켠 회원에게 공지 알림 }
+        title: { type: string, minLength: 1, maxLength: 100, description: 앞뒤 공백을 뺀 제목 }
+        body: { type: string, minLength: 1, maxLength: 5000, description: 앞뒤 공백을 뺀 본문 }
+        pinned: { type: boolean, nullable: true, default: false }
+        popup: { type: boolean, nullable: true, default: false, description: 앱을 열면 띄움 (최대 5개) }
+        notify: { type: boolean, nullable: true, default: false, description: true면 전체 알림과 공지 알림을 켠 일반 회원에게 발송 }
+    NoticeUpdateRequest:
+      type: object
+      description: 제목과 본문을 함께 보냅니다. 이전 클라이언트가 보낸 notify는 무시합니다.
+      required: [title, body]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100, description: 앞뒤 공백을 뺀 제목 }
+        body: { type: string, minLength: 1, maxLength: 5000, description: 앞뒤 공백을 뺀 본문 }
+        pinned: { type: boolean, nullable: true, default: false, description: 생략하거나 null이면 고정 해제 }
+        popup: { type: boolean, nullable: true, default: false, description: 생략하거나 null이면 팝업 해제 }
     Inquiry:
       type: object
       properties:

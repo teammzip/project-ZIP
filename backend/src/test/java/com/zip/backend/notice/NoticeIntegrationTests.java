@@ -171,6 +171,14 @@ class NoticeIntegrationTests {
         call(admin, post("/api/admin/notices"), "{\"title\":\"x\",\"body\":\"" + "가".repeat(5001) + "\"}").andExpect(status().isBadRequest());
         call(admin, post("/api/admin/notices"), null).andExpect(status().isBadRequest());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notices", Integer.class));
+
+        String id = create("기존 공지", true, false);
+        call(admin, patch("/api/admin/notices/{id}", id), "{\"title\":\"바꾼 제목\"}")
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("내용을 입력해 주세요."));
+        call(admin, patch("/api/admin/notices/{id}", id), null)
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("공지 내용을 보내 주세요."));
+        call(member, get("/api/notices/{id}", id), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.title").value("기존 공지")).andExpect(jsonPath("$.pinned").value(true));
     }
 
     @Test void notifyReachesMembersWithNotificationsOn() throws Exception {
@@ -182,6 +190,11 @@ class NoticeIntegrationTests {
         // 알림을 끈 회원 · 관리자에게는 없음
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id IN (2, 9)", Integer.class));
         create("조용한 공지", false, false);
+        call(admin, patch("/api/admin/notices/{id}", id), """
+            {"title":" 바뀐 안내 ","body":" 새 내용 ","pinned":null,"notify":true}
+            """).andExpect(status().isOk())
+            .andExpect(jsonPath("$.title").value("바뀐 안내")).andExpect(jsonPath("$.body").value("새 내용"))
+            .andExpect(jsonPath("$.pinned").value(false)).andExpect(jsonPath("$.popup").value(false));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications", Integer.class));
         // 공지 알림만 끈 회원에게도 없음 (V12 종류별)
         jdbc.update("INSERT INTO user_settings (user_id, noti_notice) VALUES (1, FALSE)");
