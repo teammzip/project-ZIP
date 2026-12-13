@@ -328,6 +328,7 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 
 - (같은 날 적용) 장소 리뷰 신고 관리자 목록의 최신 500행 상한을 없애고 리뷰 묶음 페이지와 건수 조회로 바꿨습니다. [적용 내용](community-operations.md#장소-리뷰-신고-목록의-묶음-페이지). [저장소 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [관리자 화면](../../frontend/src/features/admin/components/AdminReviewReports.tsx)
 - (같은 날 적용) 설문의 집 정보 저장은 `Map`을 다시 읽지 않고 [설문 답변과 기존 계약 합치기](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingHomeInput.java)에서 저장 입력을 바로 만듭니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java)
+- (같은 날 적용) **첫 주거 설문의 월급 저장 입력.** 설문 답변을 [설문 월급 입력](../../backend/src/main/java/com/zip/backend/ledger/SalaryOnboardingInput.java)의 초안·자동 등록·직접 기록 세 타입으로 해석해 월급 서비스에 넘깁니다. 초안은 설문에서만 받고 공개 API 형식은 그대로입니다. [저장 코드](../../backend/src/main/java/com/zip/backend/ledger/SalaryService.java)
 - 화면이 [저장 정보 일괄 조회](map-place-ids.md)와 AI 메시지 페이지 조회로 옮겨 가면서 찜·목록의 개별 `GET` 세 개와 페이지 없는 AI 메시지 `GET`은 현재 프론트 호출이 없습니다. 외부 호출을 확인한 뒤 정리할 후보입니다.
 - (같은 날 적용) 시작·로그인 화면 등의 [로봇 그림](../../frontend/src/assets/images/robot-cut.webp)을 473×498 PNG 256KB에서 같은 크기의 WebP(품질 0.9) 29KB로 바꿨습니다. 투명도는 원본과 같고 색 차이는 PSNR 39.9dB였습니다.
 

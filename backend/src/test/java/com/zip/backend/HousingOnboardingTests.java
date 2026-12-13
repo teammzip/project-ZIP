@@ -260,6 +260,17 @@ class HousingOnboardingTests {
             .andExpect(jsonPath("$.loan.startDate").value("2026-01-01"));
     }
 
+    @Test void salaryDraftIsAcceptedOnlyByTheSurvey() throws Exception {
+        String draft = "{\"amount\":2500000,\"incomePeriod\":\"monthly\"}";
+        mvc.perform(put("/api/me/salary").param("timeZone", "Asia/Seoul").header("Authorization", "Bearer " + token)
+            .contentType("application/json").content(draft)).andExpect(status().isBadRequest());
+        submit("{\"action\":\"save\",\"salary\":" + draft + "}").andExpect(status().isOk());
+        read("/api/me/salary").andExpect(jsonPath("$.draft.amount").value(2500000))
+            .andExpect(jsonPath("$.draft.incomePeriod").value("monthly"));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM salary_settings", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM incomes", Integer.class));
+    }
+
     @Test void sameMonthlyContractKeepsUnansweredFieldsAndExactRent() throws Exception {
         var month = YearMonth.now(clock.withZone(ZoneId.of("Asia/Seoul")));
         var before = saveHome("""

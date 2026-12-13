@@ -30,7 +30,7 @@ public final class SalarySaveRequest {
     }
 
     Terms validated() {
-        if (manual) return new Terms(0, "monthly", 25, false);
+        if (manual) return Terms.manual();
         if (!hasRequiredFields) throw new ApiException(400, "월급 금액과 수령일을 확인해 주세요.");
         String period = readPeriod(incomePeriod);
         long value = BillInput.amount(amount);
@@ -59,5 +59,8 @@ public final class SalarySaveRequest {
             : amount <= 999_999_999L;
     }
 
-    record Terms(long amount, String incomePeriod, int paymentDay, boolean autoRegister) {}
+    record Terms(long amount, String incomePeriod, int paymentDay, boolean autoRegister) {
+        /** 직접 기록: 금액·수령일은 처음 저장할 때만 쓰는 기본값 */
+        static Terms manual() { return new Terms(0, "monthly", 25, false); }
+    }
 }
