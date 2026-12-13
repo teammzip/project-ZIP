@@ -1,43 +1,11 @@
 /* 전세 대출 이자 카드: 안내 글은 작게 붙여 두고, 입력 폼은 넓은 화면에서 너무 늘어나지 않게 */
 .card {
-  container: loan-card / inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
 .card p {
   margin-top: 0;
-}
-
-.summary b,
-.preview b {
-  overflow-wrap: anywhere;
-}
-
-@container loan-card (max-width: 40rem) {
-  .card .summary {
-    --sum-align: left;
-    --sum-pad: 10px 0;
-    --sum-first-pad: 0;
-    --sum-divider: 0;
-    --sum-label-space: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .summary > div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 16px;
-  }
-
-  .summary > div + div {
-    border-top: 1px solid var(--color-line);
-    border-radius: 0;
-  }
 }
 
 /* 설정 전 안내 */

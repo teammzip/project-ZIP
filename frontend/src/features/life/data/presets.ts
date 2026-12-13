@@ -19,6 +19,9 @@ export const EV_COLOR_TRASH = '#3bb273'
 
 const CAT_COLORS = EV_PRESETS.map((p) => p.color)
 
+/** 색 원 아래 짧은 이름: "청소·빨래" → "청소"처럼 · 앞부분 (전체 이름은 title · aria-label 로) */
+export const shortCategoryName = (name: string) => name.split('·')[0].trim() || name
+
 /** 카테고리 편집에서 고를 수 있는 색 (기본 5색 + 5색). 서버는 #rrggbb 를 저장 */
 export const CATEGORY_PALETTE = [
   { color: CAT_COLORS[0], label: '주황' },
@@ -36,14 +39,15 @@ export const CATEGORY_PALETTE = [
 /** 색을 정하는 데 쓰는 카테고리 정보: 목록 순서 + 사용자가 고른 색 */
 export type CategoryColorSource = ReadonlyArray<{ name: string; color?: string }>
 
-/** 카테고리 색: 사용자가 고른 색이 있으면 그 색, 없으면 순서대로 돌려 씀(미분류 · 없는 이름은 파랑). 일정 기록하기의 탭 · 항목 타일과 달력 막대가 같은 색 */
+/** 카테고리 색: ① 사용자가 고른 색 ② 기본 카테고리는 이름에 정해진 색(앞 카테고리를 지워도 밀리지 않음)
+ * ③ 직접 만든 카테고리는 순서대로 돌려 씀 (미분류 · 없는 이름은 파랑). 일정 기록하기의 탭 · 항목 타일과 달력 막대 · 필터 칩이 같은 색 */
 export function catColor(category: string | undefined, categories: CategoryColorSource) {
   if (!category) return EV_COLOR_DEFAULT
   const i = categories.findIndex((c) => c.name === category)
   const picked = i >= 0 ? categories[i].color : undefined
   if (picked) return picked
   if (category === UNCATEGORIZED || i < 0) return EV_COLOR_DEFAULT
-  return CAT_COLORS[i % CAT_COLORS.length]
+  return EV_PRESETS.find((p) => p.name === category)?.color ?? CAT_COLORS[i % CAT_COLORS.length]
 }
 
 /** 달력 칸 안 일정 막대 색: 카테고리 색 (카테고리가 없으면 기본 항목 이름으로 찾고, 그래도 없으면 파랑) */

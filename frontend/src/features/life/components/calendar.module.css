@@ -178,35 +178,61 @@ small.trashTime {
   background: #fff;
 }
 
-/* 필터 칩: 한 줄로 두고 넘치면 옆으로 밀어서 봄 (오른쪽 끝을 흐리게 해 더 있다는 걸 알림) */
-.filters,
-.cats {
-  display: flex;
+/* 색 원 한 줄 (달력 필터 · 일정 기록하기 카테고리 같은 부품)
+ * 원 색 = 달력 막대 색. 다 들어가면 고르게 펼치고, 넘치면 옆으로 밀어서 봄 (넘칠 때만 끝을 흐리게: .fadeL · .fadeR) */
+.filters {
   flex: 1;
-  flex-wrap: nowrap;
-  gap: 6px;
   min-width: 0;
-  padding: 2px 24px 2px 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 
-.filters::-webkit-scrollbar,
-.cats::-webkit-scrollbar {
+.orbRow {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.orbRow::-webkit-scrollbar {
   display: none;
 }
 
-.filter {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  cursor: pointer;
-  user-select: none;
+.fadeR {
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
 }
 
-/* 체크칸은 보이지 않게 두고(키보드 · 화면 읽기는 그대로) 옆 글자를 칩으로 */
-.filter input {
+.fadeL {
+  mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+}
+
+.fadeL.fadeR {
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+
+.orb {
+  --c: #4a90e2;
+  position: relative;
+  display: grid;
+  flex: 1 0 46px;
+  max-width: 72px;
+  justify-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--b-ink, var(--color-text));
+  cursor: pointer;
+  user-select: none;
+  scroll-snap-align: start;
+}
+
+/* 체크칸은 보이지 않게 두고(키보드 · 화면 읽기는 그대로) 원으로 보여 줌 */
+.orb input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -214,43 +240,104 @@ small.trashTime {
   cursor: pointer;
 }
 
-.filter span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 13px;
-  border-radius: 999px;
-  /* 달력 막대와 같은 색(카테고리 색을 옅게) — 칩과 막대가 한눈에 이어 보이게 */
-  background: color-mix(in srgb, var(--c) 14%, #fff);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--b-ink, var(--color-text));
-  transition: background 0.12s, color 0.12s;
-}
-
-.filter span::before {
-  content: '';
-  width: 8px;
-  height: 8px;
+.orb i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--c);
+  box-shadow: 0 4px 10px -5px var(--c);
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  transition: background 0.18s, box-shadow 0.18s, transform 0.15s;
 }
 
-.filter input:not(:checked) + span {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--b-line, var(--color-line));
+.orb small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orb:active i {
+  transform: scale(0.92);
+}
+
+/* 필터: 켜면 체크, 끄면 빈 고리 + 흐린 이름 */
+.orb input:checked + i::after {
+  content: '✓';
+}
+
+.orb input:not(:checked) + i {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--b-line, var(--color-line));
+}
+
+.orb input:not(:checked) ~ small {
   color: var(--b-faint, var(--color-muted));
-  text-decoration: line-through;
 }
 
-.filter input:not(:checked) + span::before {
-  background: var(--b-line, #d1d6db);
-}
-
-.filter input:focus-visible + span {
+.orb input:focus-visible + i,
+.orb:focus-visible i {
   outline: 2px solid var(--b-blue, var(--color-primary));
   outline-offset: 2px;
+}
+
+.orb:focus-visible {
+  outline: none;
+}
+
+/* 일정 기록하기: 모든 원은 색으로 채우고, 고른 원만 체크 + 같은 색 테두리 */
+.orbPick.on i {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c);
+}
+
+.orbPick.on i::after {
+  content: '✓';
+}
+
+.orbPick.on small {
+  font-weight: 800;
+}
+
+/* 편집: 카테고리가 아니라 회색 버튼 원 */
+.orbEdit {
+  --c: var(--b-soft, #eef1f5);
+  flex: none;
+  width: 50px;
+}
+
+.orbEdit i {
+  box-shadow: inset 0 0 0 1.5px var(--b-line, var(--color-line));
+  font-size: 15px;
+  color: var(--b-sub, var(--color-muted));
+}
+
+.orbEdit.on i {
+  box-shadow: inset 0 0 0 2px var(--b-ink, var(--color-text));
+  color: var(--b-ink, var(--color-text));
+}
+
+/* 카테고리 원과 표시용 필터(기념일 · 쓰레기 배출) 사이 세로 구분선 */
+.orbDivider {
+  flex: none;
+  align-self: start;
+  width: 1px;
+  height: 30px;
+  margin: 4px 4px 0;
+  background: var(--b-line, var(--color-line));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb i {
+    transition: none;
+  }
 }
 
 .newBtn {
@@ -364,10 +451,6 @@ small.trashTime {
     order: 3;
   }
 
-  .filter span {
-    padding: 9px 14px;
-    font-size: 14px;
-  }
 }
 
 .toolbar {
@@ -679,62 +762,23 @@ small.trashTime {
 }
 
 /* 카테고리 탭: 달력 필터 칩과 같은 모양 · 색(카테고리 색을 옅게). 고른 탭은 같은 색 테두리로. 한 줄 가로 스크롤은 .filters 와 같이 씀 */
+/* 일정 기록하기 창의 카테고리 원 줄(가로 스크롤) + 오른쪽 편집 */
 .catsRow {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
   margin-bottom: 14px;
 }
 
-.catTab {
-  --c: #4a90e2;
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
-  border: 1.5px solid transparent;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--c) 14%, #fff);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--b-ink, var(--color-text));
-  user-select: none;
-  transition:
-  border-color 0.15s,
-  background 0.15s,
-  color 0.15s;
-}
-
-.catTab:hover {
-  background: color-mix(in srgb, var(--c) 22%, #fff);
-}
-
-.catTab.on {
-  border-color: var(--c);
-  background: color-mix(in srgb, var(--c) 22%, #fff);
-  font-weight: 800;
-}
-
-.catIco {
-  display: none;
-}
-
-.catTab:not(.catEdit)::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
+.catsRow > .orbRow {
+  flex: 1;
 }
 
 /* 골라 둔 항목이 들어 있는 카테고리 */
 .catDot {
   position: absolute;
-  top: 2px;
-  right: 4px;
+  top: 0;
+  right: calc(50% - 22px);
   width: 8px;
   height: 8px;
   border: 2px solid #fff;
@@ -812,20 +856,6 @@ small.trashTime {
   outline-offset: 3px;
 }
 
-/* 편집: 카테고리가 아니라 버튼이므로 색 없이 테두리만 */
-.catEdit,
-.catEdit:hover {
-  border-color: var(--b-line, var(--color-line));
-  background: #fff;
-  color: var(--b-sub, var(--color-muted));
-}
-
-.catEdit.on {
-  border-color: var(--b-ink, var(--color-text));
-  background: #fff;
-  color: var(--b-ink, var(--color-text));
-}
-
 /* ⚙ 편집 */
 .manager {
   display: grid;
@@ -855,6 +885,13 @@ small.trashTime {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 20px;
+}
+
+/* 좁은 화면: 두 칸이면 "에어컨 필터 청소"가 줄바꿈되고 좌우 높이가 어긋나서 한 칸 목록으로 */
+@media (max-width: 480px) {
+  .items {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .item {
@@ -1282,6 +1319,15 @@ small.trashTime {
   .recHead {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  /* 모바일은 탭 줄이 제목 아래 한 줄을 다 써서, 닫기(✕) 자리 여백은 제목 줄에만 (탭이 왼쪽으로 쏠리지 않게) */
+  .recordModal .recHead {
+    padding-right: 0;
+  }
+
+  .recordModal .recHead > :first-child {
+    padding-right: 32px;
   }
 
   .recTabs {

@@ -28,6 +28,8 @@
 }
 
 .tabs button {
+  flex: none;
+  white-space: nowrap;
   padding: 7px 16px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
@@ -516,7 +518,36 @@
     padding-right: 16px;
   }
 
+  /* 모바일 머리: 1줄 제목 | 이름 · 로그아웃, 2줄 메뉴 탭(한 줄, 옆으로 밀어서 봄), 3줄 안내 */
+  .top h1 {
+    flex: 1;
+  }
+
+  .me {
+    order: 1;
+  }
+
+  .top > button {
+    order: 2;
+  }
+
+  .tabs {
+    order: 3;
+    flex-basis: 100%;
+    min-width: 0;
+    margin: 0 -16px;
+    padding: 2px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
   .note {
+    order: 4;
+    flex-basis: 100%;
     margin-left: 0;
   }
 }
