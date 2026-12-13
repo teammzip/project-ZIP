@@ -435,13 +435,17 @@
     color: var(--color-muted);
   }
 
+  /* 한 줄에 4칸, 마지막 줄이 덜 차면 가운데로 (왼쪽 쏠림 없이) */
   .menuGrid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 14px 6px;
   }
 
   .menuTile {
+    flex: 0 0 calc((100% - 18px) / 4);
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -1,0 +1,35 @@
+/* 내 정보의 하위 화면(내가 쓴 글 · 내가 쓴 리뷰) 틀: 공지사항 · 고객센터와 같은 폭(가운데 860px)과 머리(제목 | 내 정보로) */
+.wrap {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.head h2 {
+  font-size: 20px;
+}
+
+.link {
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 화면 설명: 본문보다 작고 흐리게, 목록과 사이를 띄움 */
+.intro {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}

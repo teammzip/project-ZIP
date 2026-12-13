@@ -2034,3 +2034,7 @@
 ## [2026-12-13] record | 프론트 응답 타입 · 업로드 · 커뮤니티 응답 분리 · 가계부 메모 이동 정리
 
 - 공통 `uploadFile`, 커뮤니티 `serverResponses.ts` 분리, 인라인 응답 타입 이름 붙이기, 가계부 메모 주소 함수를 정리했습니다. CHANGELOG의 `Codex —` 항목은 moon 커밋 47개에서 새로 추가된 것이며 기존 이름을 바꾼 이력은 없습니다. [응답 정리](topics/application.md#후속-dto-후보) · [커뮤니티](topics/community-operations.md#게시글-응답-dto) · [가계부 메모](topics/ledger-memos.md)
+
+## [2026-12-13] record | 전체 화면 정렬 점검과 수정
+
+- 모의 API 26개 화면 × 2폭을 자동 검사 · 캡처 대조하고 관리자 탭 · 커뮤니티 인증 안내 · 내가 쓴 글/리뷰 · 전체 메뉴 정렬을 고쳤습니다. [기록](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
