@@ -102,6 +102,17 @@ apiClient.interceptors.response.use(
   },
 )
 
+/** POST /api/files 응답 (backend ProfileFileService.Uploaded). 프로필 사진 · 커뮤니티 · 장소 리뷰 사진이 같이 씀 */
+export type UploadedFile = { id: string; name: string; type: string; size: number; url: string }
+
+/** 사진 한 장을 올리고 서버가 준 파일 정보를 돌려줌 (multipart 필드 이름은 file). name 은 Blob 에 이름이 없을 때 */
+export async function uploadFile(file: Blob, name?: string): Promise<UploadedFile> {
+  const form = new FormData()
+  if (name) form.append('file', file, name)
+  else form.append('file', file)
+  return (await apiClient.post<UploadedFile>('/files', form)).data
+}
+
 /* 에러를 화면에 보여줄 한 줄 문장으로 바꿈.
  * 백엔드는 실패 응답을 { "message": "..." } 형태로 주기로 맞추면 그 문장이 그대로 보입니다. */
 export function getErrorMessage(error: unknown, fallback = '잠시 후 다시 시도해 주세요.'): string {

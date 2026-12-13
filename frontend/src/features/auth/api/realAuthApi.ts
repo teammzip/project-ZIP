@@ -1,6 +1,7 @@
 import { apiClient, publicAuthClient } from '@/lib/apiClient'
 import type {
-  AuthApi, AuthResponse, FindIdResponse, PasswordResetVerifyResponse, User, VerificationTokenResponse,
+  AuthApi, AuthResponse, EmailSendRequest, EmailVerifyRequest, FindIdResponse, PasswordResetVerifyResponse, User,
+  VerificationTokenResponse,
 } from '../types'
 
 /* 실제 백엔드 API. 주소(엔드포인트)는 백엔드와 정한 뒤 여기만 고치면 됩니다. */
@@ -16,11 +17,13 @@ export const realAuthApi: AuthApi = {
   },
 
   async sendEmailCode(email, purpose) {
-    await publicAuthClient.post('/auth/email/send', { email, purpose })
+    const body: EmailSendRequest = { email, purpose }
+    await publicAuthClient.post('/auth/email/send', body)
   },
 
   async verifyEmailCode(email, code, purpose) {
-    const { data } = await publicAuthClient.post<VerificationTokenResponse>('/auth/email/verify', { email, code, purpose })
+    const body: EmailVerifyRequest = { email, code, purpose }
+    const { data } = await publicAuthClient.post<VerificationTokenResponse>('/auth/email/verify', body)
     return data
   },
 

@@ -2,7 +2,7 @@ import { MemoBoard, useMemoStore, type Memo } from '@/features/memo'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
-import { ledgerMemoReturnUrl, prepareLedgerMemo, readMemoDraft, rememberLedgerMemoInput, writeMemoDraft } from '@/features/life/ledgerMemoNavigation'
+import { LEDGER_DRAFT_PARAM, isLedgerMemoEditorRoute, ledgerMemoReturnUrl, prepareLedgerMemo, readMemoDraft, rememberLedgerMemoInput, writeMemoDraft } from '@/features/life/ledgerMemoNavigation'
 import common from '@/styles/common.module.css'
 import { isMockApi } from '@/lib/apiMode'
 import { useSearchParams } from 'react-router-dom'
@@ -10,7 +10,7 @@ import { useSearchParams } from 'react-router-dom'
 export function MemoPage() {
   const owner = useAuthStore((state) => state.user?.id)
   const [params] = useSearchParams()
-  const draftKey = params.get('ledgerDraft')
+  const draftKey = params.get(LEDGER_DRAFT_PARAM)
   return <AccountMemoPage key={`${owner}:${draftKey ?? ''}`} owner={owner} draftKey={draftKey} />
 }
 
@@ -84,7 +84,7 @@ function AccountMemoPage({ owner, draftKey }: { owner?: string; draftKey: string
       const latest = readMemoDraft(draft.key, owner)
       if (!latest) return
       writeMemoDraft({ ...latest, memoInput: undefined, memoPending: false, memoTitle: saved.title.trim() || '제목 없는 메모' })
-      if (window.location.pathname === '/my/memo' && new URLSearchParams(window.location.search).get('ledgerDraft') === draft.key) {
+      if (isLedgerMemoEditorRoute(draft.key, window.location.pathname, window.location.search)) {
         window.location.assign(ledgerMemoReturnUrl(draft))
       }
     } catch {

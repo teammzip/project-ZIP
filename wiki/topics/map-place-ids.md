@@ -94,3 +94,7 @@ H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 문자열 키, 작�
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
 
 2026-12-06 확인: 백엔드 최적화 1단계로 이 주제의 서버 코드에서 Jackson 3 지원 중단 `asText()`를 같은 동작의 `asString()`으로 바꾸고 컴파일 경고 · 안 쓰는 import · 주석의 변경 이력을 정리했습니다. API · SQL 결과 · 동작은 그대로입니다(백엔드 테스트 468 통과). [변경 기록](../log.md)
+
+## 리뷰 사진 올리기
+
+2026-12-13부터 장소 리뷰의 새 사진은 공통 [`uploadFile`](../../frontend/src/lib/apiClient.ts)(`POST /api/files`, multipart `file`)로 올리고 받은 `id`를 `photoIds`에 넣습니다. 요청 모양과 실패 처리(하나라도 실패하면 저장하지 않음)는 그대로입니다. [리뷰 요청](../../frontend/src/features/map/reviews.ts) · [업로드 테스트](../../frontend/tests/api-client-upload.test.mjs)

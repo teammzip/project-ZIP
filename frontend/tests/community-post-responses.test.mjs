@@ -4,15 +4,25 @@ import { test } from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
 
-function apiWith(client) {
-  const source = readFileSync(new URL('../src/features/community/server.ts', import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
+function load(path, dependencies, globals = {}) {
+  const { outputText } = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   })
   const exports = {}
-  const dependencies = { '@/lib/apiClient': { apiClient: client }, './attachments': { PHOTO_TYPES: [] } }
-  vm.runInNewContext(outputText, { exports, require: (name) => dependencies[name] })
-  return exports.communityApi
+  vm.runInNewContext(outputText, { exports, require: (name) => dependencies[name], ...globals })
+  return exports
+}
+
+/** 응답 모양 → 화면 모양 변환 (서버 요청 없음) */
+const responses = load('../src/features/community/serverResponses.ts', {})
+
+function apiWith(client, uploads = []) {
+  const uploadFile = async (file) => {
+    uploads.push(file)
+    return { id: `up${uploads.length}`, name: file.name, type: file.type, size: file.size, url: `/api/files/content/up${uploads.length}` }
+  }
+  const dependencies = { '@/lib/apiClient': { apiClient: client, uploadFile }, './attachments': { PHOTO_TYPES: ['image/jpeg', 'image/png'] }, './serverResponses': responses }
+  return load('../src/features/community/server.ts', dependencies, { fetch, File }).communityApi
 }
 
 const summary = {
@@ -81,4 +91,37 @@ test('사진과 댓글이 없는 상세는 빈 배열로 변환한다', async ()
   assert.equal(post.thumbnail, undefined)
   assert.equal(post.attachments.length, 0)
   assert.equal(post.comments.length, 0)
+})
+
+test('새 사진은 공통 업로드로 먼저 올리고, 이미 올린 사진은 id 그대로 순서를 지켜 보낸다', async () => {
+  const writes = [], uploads = []
+  const api = apiWith({ post: async (path, body) => { writes.push(body); return { data: detail } } }, uploads)
+  const png = 'data:image/png;base64,iVBORw0KGgo='
+  await api.create({ cat: '자유', title: '사진', body: '본문', attachments: [
+    { id: '50', name: 'old.png', type: 'image/png', size: 1, data: '/api/files/content/50' },
+    { name: 'new.png', type: 'image/png', size: 8, data: png },
+  ] })
+  assert.equal(uploads.length, 1)
+  assert.equal(uploads[0].name, 'new.png')
+  assert.equal(uploads[0].type, 'image/png')
+  assert.deepEqual(JSON.parse(JSON.stringify(writes[0].attachmentIds)), ['50', 'up1'])
+  assert.equal(writes[0].category, 'FREE')
+})
+
+test('사진이 아닌 첨부는 올리기 전에 거절한다', async () => {
+  const uploads = []
+  const api = apiWith({ post: async () => assert.fail('저장 요청을 보내면 안 됨') }, uploads)
+  await assert.rejects(api.create({ cat: '자유', title: 't', body: 'b', attachments: [{ name: 'a.pdf', type: 'application/pdf', size: 1, data: 'data:application/pdf;base64,AA==' }] }), /사진\(JPEG · PNG\)만/)
+  assert.equal(uploads.length, 0)
+})
+
+test('응답 변환: 쪽 정보 보존 · 답글 부모 없음은 undefined · 모르는 분류 코드는 그대로', () => {
+  const page = responses.toPostPage({ items: [summary], hasNext: false, suggestedQuery: '사진' })
+  assert.equal(page.hasNext, false)
+  assert.equal(page.suggestedQuery, '사진')
+  assert.equal(page.items[0].cat, '꿀팁')
+  assert.equal(responses.toComment(detail.comments[0]).parentId, undefined)
+  assert.equal(responses.toComment({ ...detail.comments[0], parentId: '69', staff: true }).parentId, '69')
+  assert.equal(responses.categoryName('NOTICE'), 'NOTICE')
+  assert.equal(responses.CATEGORY_CODE['동네'], 'TOWN')
 })

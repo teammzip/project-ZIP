@@ -5,6 +5,7 @@ import { useAuthStore } from '@/features/auth'
 import { getErrorMessage } from '@/lib/apiClient'
 import common from '@/styles/common.module.css'
 import {
+  LEDGER_DRAFT_PARAM, MEMO_RETURN_PARAM,
   discardMemoDraft, isActiveLedgerMemoRoute, ledgerMemoDrafts, ledgerMemoPending,
   pauseInactiveLedgerMemoDrafts, resumeLedgerMemoDraft,
 } from '../ledgerMemoNavigation'
@@ -19,7 +20,7 @@ function ResumePrompt({ owner }: { owner?: string }) {
   const { pathname, search, state } = useLocation()
   const navigate = useNavigate()
   const params = new URLSearchParams(search)
-  const hasDraftLink = params.has('ledgerDraft') || params.has('memoReturn')
+  const hasDraftLink = params.has(LEDGER_DRAFT_PARAM) || params.has(MEMO_RETURN_PARAM)
   const draft = ledgerMemoDrafts(owner).find((entry) => {
     if (hasDraftLink) return entry.paused && isActiveLedgerMemoRoute(entry, pathname, search)
     if (pathname === '/my/memo') return !params.has('id') && !params.has('compose') && ledgerMemoPending(entry)
@@ -38,8 +39,8 @@ function ResumePrompt({ owner }: { owner?: string }) {
     setDismissed(true)
     if (hasDraftLink) {
       const clean = new URLSearchParams(search)
-      clean.delete('ledgerDraft')
-      clean.delete('memoReturn')
+      clean.delete(LEDGER_DRAFT_PARAM)
+      clean.delete(MEMO_RETURN_PARAM)
       if (pathname === '/my/memo') clean.delete('id')
       navigate({ pathname, search: clean.toString() }, { replace: true, state: { skipLedgerMemoPrompt: true } })
     }

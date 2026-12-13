@@ -128,6 +128,8 @@ flowchart TB
 
 #### 후속 DTO 후보
 
+2026-12-13 프론트 응답 타입과 요청 함수를 정리했습니다. 프로필 사진 · 커뮤니티 첨부 · 장소 리뷰 사진은 공통 `uploadFile`과 `UploadedFile`(`POST /api/files` 응답)을 쓰고, 알림 목록(`NotificationListResponse`) · AI 답변(`AiReplyResponse`) · 이메일 인증 요청(`EmailSendRequest` · `EmailVerifyRequest`)에 이름 붙은 타입을 붙였습니다. 커뮤니티 응답 처리는 [응답 변환 분리](community-operations.md#게시글-응답-dto), 가계부 메모 이동 주소는 [이동 주소 정리](ledger-memos.md)를 따릅니다. 확인: Node 369건, 타입 검사 · 린트 · 빌드, 브라우저 22건. [공통 업로드](../../frontend/src/lib/apiClient.ts) · [업로드 테스트](../../frontend/tests/api-client-upload.test.mjs)
+
 프로필 편집·회원 주소 변경·소셜 첫 동의는 [회원 정보 수정 요청 DTO](#회원-정보-수정-요청-dto)에 적용했습니다.
 
 [게시글 공감·취소 응답 DTO](community-operations.md#게시글-공감-응답-dto)는 PR #209에 반영됐습니다. [인기 검색어 기록 요청·목록 응답 DTO](community-operations.md#인기-검색어-요청응답-dto)는 2026-12-08 로컬 작업 트리에 적용했습니다.

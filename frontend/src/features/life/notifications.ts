@@ -13,6 +13,9 @@ import { useVisibleCalendarEvents } from './visibleCalendarEvents'
 /* 서버 알림은 id 앞에 's'를 붙이고 읽음 · 삭제를 서버에 저장해요.
  * 목업 모드의 일정 · 월세 알림은 브라우저에서 계산하고 읽음 · 삭제를 zip-life에 저장해요. */
 
+/** GET /notifications (unreadCount: 읽지 않은 알림 수, 빨간 점 기준) */
+type NotificationListResponse = { items: ServerNoti[]; unreadCount: number }
+
 type ServerNoti = {
   id: string
   /** TRASH: 2026-11-28 에 없앤 쓰레기 배출 알림. 그 전에 만들어진 알림이 알림함에 남아 있어 표시용으로 남김 */
@@ -62,7 +65,7 @@ function useServerNotis() {
   const userId = useAuthStore((s) => s.user?.id)
   return useQuery({
     queryKey: [...KEY, userId],
-    queryFn: async () => (await apiClient.get<{ items: ServerNoti[]; unreadCount: number }>('/notifications')).data,
+    queryFn: async () => (await apiClient.get<NotificationListResponse>('/notifications')).data,
     enabled: !isMockApi && !!userId,
     staleTime: 30_000,
     refetchInterval: 60_000, // 새 댓글 알림이 화면을 새로고침하지 않아도 들어오게

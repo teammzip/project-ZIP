@@ -2030,3 +2030,7 @@
 ## [2026-12-13] record | 일정 카테고리 색 고르기 (V24)
 
 - `event_categories.color`를 추가하고 카테고리 API가 색을 주고받게 했습니다. 편집 창에서 자동 · 10색을 고르면 바로 저장됩니다. 격리 MySQL 9.6 검사는 실행 파일이 없어 이 PC에서 실행하지 못했습니다. [V24](topics/database.md#일정-카테고리-색-v24) · [화면](topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
+
+## [2026-12-13] record | 프론트 응답 타입 · 업로드 · 커뮤니티 응답 분리 · 가계부 메모 이동 정리
+
+- 공통 `uploadFile`, 커뮤니티 `serverResponses.ts` 분리, 인라인 응답 타입 이름 붙이기, 가계부 메모 주소 함수를 정리했습니다. CHANGELOG의 `Codex —` 항목은 moon 커밋 47개에서 새로 추가된 것이며 기존 이름을 바꾼 이력은 없습니다. [응답 정리](topics/application.md#후속-dto-후보) · [커뮤니티](topics/community-operations.md#게시글-응답-dto) · [가계부 메모](topics/ledger-memos.md)

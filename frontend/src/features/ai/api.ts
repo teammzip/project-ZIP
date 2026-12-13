@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { isMockApi } from '@/features/auth/api'
 import type { RegisteredBill } from '@/features/documents/api'
-import { apiClient } from '@/lib/apiClient'
+import { apiClient, type ApiErrorBody } from '@/lib/apiClient'
 import type { ChatMsg, SavedSpendCard, SpendCard } from './store'
 import type { TopicSuggestion } from './topics'
 
@@ -13,6 +13,8 @@ export const AI_REPLY_TIMEOUT = 45_000
 export type EntryPoint = 'HOME_MODAL' | 'AI_PAGE'
 type CreateConversationRequest = { entryPoint: EntryPoint; topic?: string | null }
 type CreateConversationResponse = { id: string }
+/** POST 메시지 응답 중 화면이 쓰는 답변 글 (카드는 대화 다시 읽기로 받음) */
+type AiReplyResponse = { reply?: { text: string } }
 type ConversationListParams = { entryPoint?: EntryPoint }
 export type AiAnswer = { text: string; kind: 'reply' | 'gemini-quota' | 'unavailable' }
 
@@ -150,10 +152,10 @@ export async function askAi(conversationId: string | null, text: string, topic?:
       if (topic) body.append('topic', topic)
     }
     // Gemini 응답을 기다리는 서버보다 먼저 화면 요청이 끊기지 않도록 합니다.
-    const { data } = await apiClient.post<{ reply: { text: string } }>(path, body, { timeout: AI_REPLY_TIMEOUT })
+    const { data } = await apiClient.post<AiReplyResponse>(path, body, { timeout: AI_REPLY_TIMEOUT })
     return data.reply?.text ? { text: data.reply.text, kind: 'reply' } : AI_UNREACHABLE
   } catch (error) {
-    if (axios.isAxiosError<{ message?: string; code?: string }>(error)) {
+    if (axios.isAxiosError<Partial<ApiErrorBody>>(error)) {
       const status = error.response?.status
       const { message, code } = error.response?.data ?? {}
       if (photo && (status === 400 || status === 413) && message) return { text: message, kind: 'unavailable' }
