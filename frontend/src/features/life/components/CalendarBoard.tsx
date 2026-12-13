@@ -7,11 +7,12 @@ import { CalendarDateInput } from '@/components/CalendarDateInput'
 import { anniversaryDate, birthToSolar, calendarLabel, type CalendarDate } from '@/lib/birthCalendar'
 import { cx } from '@/lib/cx'
 import { DOW, fmt, monthDay, pad, todayStr } from '@/lib/date'
+import { useScrollFade } from '@/lib/useScrollFade'
 import { useToday } from '@/lib/useToday'
 import common from '@/styles/common.module.css'
 import { eventRecovery, retryEventDraft } from '../calendarSync'
 import { trashIco } from '../data/catalog'
-import { EV_COLOR_TRASH, UNCATEGORIZED, catColor, evColor, type CategoryColorSource } from '../data/presets'
+import { EV_COLOR_TRASH, UNCATEGORIZED, catColor, evColor, shortCategoryName, type CategoryColorSource } from '../data/presets'
 import { expandAnniversaries, isTrash, pendingEvents, sortEvents, trashEventsBetween, weekRange } from '../derive'
 import { useLifeStore } from '../store'
 import { useVisibleCalendarEvents } from '../visibleCalendarEvents'
@@ -129,6 +130,7 @@ export function CalendarBoard() {
     if (v === 'month') setView({ y: Number(selected.slice(0, 4)), m: Number(selected.slice(5, 7)) - 1 })
   }
 
+  const { ref: filterRowRef, left: filterFadeLeft, right: filterFadeRight } = useScrollFade<HTMLDivElement>()
   const names = categories.map((c) => c.name)
   const filters = [
     ...categories.map((c) => ({ key: c.name, color: catColor(c.name, categories) })),
@@ -174,14 +176,15 @@ export function CalendarBoard() {
                 placeholder="일정 검색"
                 aria-label="달력에서 일정 검색"
               />
-              <div className={cal.filters} role="group" aria-label="달력에 보일 종류">
-                {/* 앞쪽은 새 일정 창과 같은 카테고리 칩(같은 순서 · 색), 구분선 뒤는 기념일 · 쓰레기 배출 */}
+              {/* 색 원 한 줄: 앞쪽은 새 일정 창과 같은 카테고리 원(같은 순서 · 색), 구분선 뒤는 기념일 · 쓰레기 배출. 넘치면 옆으로 밀어서 봄 */}
+              <div ref={filterRowRef} className={cx(cal.filters, cal.orbRow, filterFadeLeft && cal.fadeL, filterFadeRight && cal.fadeR)} role="group" aria-label="달력에 보일 종류">
                 {filters.map((x, i) => (
                   <Fragment key={x.key}>
-                    {'extra' in x && !('extra' in filters[i - 1]) && <span className={cal.filterDivider} aria-hidden="true" />}
-                    <label className={cal.filter} style={{ '--c': x.color ?? '#8a93a6' } as CSSProperties}>
-                      <input type="checkbox" checked={!hidden.has(x.key)} onChange={() => toggleFilter(x.key)} />
-                      <span>{x.key}</span>
+                    {'extra' in x && i > 0 && !('extra' in filters[i - 1]) && <span className={cal.orbDivider} aria-hidden="true" />}
+                    <label className={cal.orb} style={{ '--c': x.color } as CSSProperties} title={x.key}>
+                      <input type="checkbox" checked={!hidden.has(x.key)} onChange={() => toggleFilter(x.key)} aria-label={x.key} />
+                      <i aria-hidden="true" />
+                      <small aria-hidden="true">{x.key === TRASH_KEY ? '배출' : shortCategoryName(x.key)}</small>
                     </label>
                   </Fragment>
                 ))}

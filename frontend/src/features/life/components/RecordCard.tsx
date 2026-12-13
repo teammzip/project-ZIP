@@ -6,8 +6,9 @@ import { CalendarDateInput } from '@/components/CalendarDateInput'
 import { birthToSolar, calendarLabel, type CalendarDate, type CalendarType, type CalendarFallback } from '@/lib/birthCalendar'
 import { useAuthStore } from '@/features/auth'
 import { cx } from '@/lib/cx'
+import { useScrollFade } from '@/lib/useScrollFade'
 import common from '@/styles/common.module.css'
-import { CATEGORY_PALETTE, UNCATEGORIZED, catColor } from '../data/presets'
+import { CATEGORY_PALETTE, UNCATEGORIZED, catColor, shortCategoryName } from '../data/presets'
 import { useLifeStore } from '../store'
 import type { CustomPreset } from '../types'
 import cal from './calendar.module.css'
@@ -55,6 +56,7 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
   }, [tab, hash])
   const [catName, setCatName] = useState(categories[0]?.name ?? UNCATEGORIZED)
   const [managing, setManaging] = useState(false)
+  const { ref: catRowRef, left: catFadeLeft, right: catFadeRight } = useScrollFade<HTMLDivElement>()
   const [form, setForm] = useState({ title: '', date, time: '', category: UNCATEGORIZED })
   const [editingId, setEditingId] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
@@ -169,28 +171,31 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
             </li>
           </ol>
 
-          {/* 카테고리 탭 + ⚙ 편집 */}
+          {/* 카테고리 색 원 한 줄(달력 필터와 같은 원 · 순서 · 색, 고른 것에 체크) + 편집. 넘치면 옆으로 밀어서 봄 */}
           <div className={cal.catsRow}>
-          <div className={cal.cats} role="tablist" aria-label="카테고리">
+          <div ref={catRowRef} className={cx(cal.orbRow, catFadeLeft && cal.fadeL, catFadeRight && cal.fadeR)} role="tablist" aria-label="카테고리">
             {groups.map((c) => (
               <button
                 key={c.name}
                 type="button"
                 role="tab"
                 aria-selected={current?.name === c.name}
-                className={cx(cal.catTab, current?.name === c.name && cal.on)}
+                className={cx(cal.orb, cal.orbPick, current?.name === c.name && cal.on)}
                 style={{ '--c': catColor(c.name, categories) } as CSSProperties}
                 onClick={() => setCatName(c.name)}
+                title={c.name}
+                aria-label={c.name}
               >
-                <span className={cal.catIco}>{c.ico}</span>
-                {c.name}
-                {hasPick(c.name) && <i className={cal.catDot} aria-label="골라 둔 항목 있음" />}
+                <i aria-hidden="true" />
+                <small aria-hidden="true">{shortCategoryName(c.name)}</small>
+                {hasPick(c.name) && <b className={cal.catDot} aria-label="골라 둔 항목 있음" />}
               </button>
             ))}
           </div>
           {/* 편집은 카테고리가 아니라서 가로 스크롤 밖 오른쪽에 고정 */}
-          <button type="button" className={cx(cal.catTab, cal.catEdit, managing && cal.on)} aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
-            편집
+          <button type="button" className={cx(cal.orb, cal.orbEdit, managing && cal.on)} aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
+            <i aria-hidden="true">✎</i>
+            <small>편집</small>
           </button>
           </div>
 

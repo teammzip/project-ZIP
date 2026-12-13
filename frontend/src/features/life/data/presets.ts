@@ -19,6 +19,9 @@ export const EV_COLOR_TRASH = '#3bb273'
 
 const CAT_COLORS = EV_PRESETS.map((p) => p.color)
 
+/** 색 원 아래 짧은 이름: "청소·빨래" → "청소"처럼 · 앞부분 (전체 이름은 title · aria-label 로) */
+export const shortCategoryName = (name: string) => name.split('·')[0].trim() || name
+
 /** 카테고리 편집에서 고를 수 있는 색 (기본 5색 + 5색). 서버는 #rrggbb 를 저장 */
 export const CATEGORY_PALETTE = [
   { color: CAT_COLORS[0], label: '주황' },
