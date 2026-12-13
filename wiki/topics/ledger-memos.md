@@ -140,6 +140,10 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 격리 WebKit과 모의 응답으로 360px·1024px·1280px 화면의 메뉴, 폴더 생성, 임시 메모 필터, 새로고침 후 휴지통 표시, 복원과 영구 삭제를 확인했습니다. H2와 격리 MySQL 8.0에서 휴지통 이동·복원과 만료 처리를 확인했고, 격리 MySQL 9.6에서 V17을 포함한 새 스키마·업그레이드 정합성 검사를 통과했습니다. [화면 테스트](../../frontend/e2e/memo-create-folder.spec.ts) · [메모 API 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [자동 정리 테스트](../../backend/src/test/java/com/zip/backend/maintenance/DataCleanupTests.java) · [MySQL API 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
+### 메모 편집기 도구 단추
+
+2026-12-13 작업 트리: 1100px 이하에서는 도구 단추의 글자를 숨기므로 "폴더로 이동"·"고정"·"체크리스트"·"삭제" 단추 모두 아이콘과 `aria-label`을 둡니다. 390·1000·1280px에서 모양을 캡처해 확인했습니다(가짜 응답 Playwright). [MemoBoard.tsx](../../frontend/src/features/memo/components/MemoBoard.tsx) · [Memo.module.css](../../frontend/src/features/memo/components/Memo.module.css)
+
 ### 메모 목록에서 새 폴더 만들기
 
 [메모 메뉴](#메모-메뉴와-휴지통)에서 **새 메모**와 **새 폴더**를 같은 크기로 나란히 표시합니다. **새 폴더**를 누르고 이름을 저장하면 그 폴더가 열립니다. 이어서 **새 메모**를 누르면 열린 폴더에 메모가 생성됩니다. 메뉴의 **폴더 관리**에서 폴더 이름을 바꾸거나 삭제할 수 있습니다. [폴더 저장](../../frontend/src/features/memo/folders.ts)

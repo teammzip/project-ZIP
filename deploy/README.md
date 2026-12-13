@@ -47,7 +47,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 5. 앱을 켜요: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build`
 6. 첫 관리자 계정은 [운영 DB 새로 만들기](../db/README.md#운영-db-새로-만들기-첫-배포--qa용-새-db)를 따라요. 소셜 로그인 콘솔에는 `https://도메인/login/oauth2/code/{google|naver|kakao}`를 등록해요.
 
-릴리스마다 `git pull` → 4번(마이그레이션) → 5번 순서예요. 기존 데이터가 있으면 4번 전에 `backup.sh`로 백업해요.
+릴리스마다 `git pull` → 4번(마이그레이션) → 5번 순서예요. 기존 데이터가 있으면 4번 전에 `backup.sh`로 백업해요. `backup.sh`는 덤프나 업로드 압축이 실패하거나 중단되면 0이 아닌 코드로 끝나고 이번 백업 파일을 지워요. 성공하면 마지막에 체크섬 두 줄이 보여요.
 
 ## 알아둘 점
 

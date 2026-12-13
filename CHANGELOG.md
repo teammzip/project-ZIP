@@ -32,6 +32,8 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-13
+- Claude — 메모 도구의 "고정"·"체크리스트" 단추가 좁은 화면(1100px 이하)에서 빈 모양으로 보이던 문제 수정: 아이콘과 접근성 이름을 넣고, 넓은 화면에서는 아이콘과 글자 사이를 띄움
+- Claude — `deploy/backup.sh`가 DB 덤프에 실패해도 성공으로 끝나던 문제 수정: 덤프 완료를 확인한 뒤 압축하고, 실패·중단 때는 덜 만들어진 백업 파일을 지움
 - moon — 장소 리뷰 신고 관리자 목록의 500건 상한을 없애고 리뷰 묶음 20개씩 받습니다(응답이 `{ items, hasNext }`로 바뀜, 건수는 `/counts`, 백엔드·프론트 함께 배포). [커뮤니티 운영](wiki/topics/community-operations.md#장소-리뷰-신고-목록의-묶음-페이지)
 - moon — 지도 저장 정보를 `GET /api/me/saved-places` 한 번으로 받습니다(요청 3회 → 1회, 백엔드 먼저 배포). [지도 저장 리스트](wiki/topics/map-place-ids.md#장소-검색과-저장-리스트)
 - moon — AI 고지서 최초 결정은 저장한 답변을 그대로 반환하고, AI 메시지 시각을 DB와 같은 초 단위로 저장합니다. [적용 내용](wiki/topics/application.md#dto와-별도로-검토할-최적화)
