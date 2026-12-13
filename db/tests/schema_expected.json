@@ -103,6 +103,9 @@
       "table": "post_likes"
     },
     {
+      "table": "post_views"
+    },
+    {
       "table": "comments"
     },
     {
@@ -3035,6 +3038,36 @@
       "collation": ""
     },
     {
+      "table": "post_views",
+      "column": "post_id",
+      "type": "bigint unsigned",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "post_views",
+      "column": "user_id",
+      "type": "bigint unsigned",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "post_views",
+      "column": "view_date",
+      "type": "date",
+      "nullable": "NO",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
       "table": "comments",
       "column": "id",
       "type": "bigint unsigned",
@@ -5492,6 +5525,11 @@
       "columns": "post_id,user_id"
     },
     {
+      "table": "post_views",
+      "name": "PRIMARY",
+      "columns": "post_id,user_id,view_date"
+    },
+    {
       "table": "comments",
       "name": "PRIMARY",
       "columns": "id"
@@ -6050,6 +6088,22 @@
     {
       "table": "post_likes",
       "name": "fk_post_likes_user_id",
+      "column": "user_id",
+      "target": "users",
+      "target_column": "id",
+      "delete_rule": "CASCADE"
+    },
+    {
+      "table": "post_views",
+      "name": "fk_post_views_post_id",
+      "column": "post_id",
+      "target": "posts",
+      "target_column": "id",
+      "delete_rule": "CASCADE"
+    },
+    {
+      "table": "post_views",
+      "name": "fk_post_views_user_id",
       "column": "user_id",
       "target": "users",
       "target_column": "id",
