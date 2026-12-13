@@ -7,16 +7,17 @@ services:
   nori-es:
     cpuset: "${ZIP_NORI_STUDY_CPUSET:-0,1}"
     environment:
-      ES_JAVA_OPTS: "-Xms512m -Xmx512m -XX:ActiveProcessorCount=2"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m -XX:ActiveProcessorCount=${ZIP_NORI_STUDY_PROCESSORS:-2}"
   nori-api:
     cpuset: "${ZIP_NORI_STUDY_CPUSET:-0,1}"
     environment:
       JAVA_TOOL_OPTIONS: >-
-        -Xmx512m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8
+        -Xmx512m -XX:ActiveProcessorCount=${ZIP_NORI_STUDY_PROCESSORS:-2} -Dfile.encoding=UTF-8
         -Dzip.search.comparison.url=http://nori-es:9200 -Dzip.search.comparison.budget-ms=300
         -Dzip.search.comparison.durable=true -Dzip.search.comparison.default-mode=nori-refined
         -Dzip.search.comparison.rules=/opt/zip-trial/db/tests/community-search/nori-refinement-rules-v1.json
         -Dzip.search.comparison.cpu-tuning=true -Dzip.search.comparison.missing-backoff-ms=250
+        -Dzip.search.comparison.gram-tuning=true
   trial:
     cpuset: "${ZIP_NORI_STUDY_CPUSET:-0,1}"
     environment:

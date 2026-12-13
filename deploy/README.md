@@ -54,7 +54,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 
 - **백엔드는 한 대만** 둬요. 요청 제한과 일부 예약 작업이 서버 메모리를 써요. Nginx는 `X-Forwarded-For`를 접속 IP로 덮어써서 IP별 제한이 우회되지 않게 해요.
 - 앱 계정은 `SELECT·INSERT·UPDATE·DELETE`만 가져요. 예약 작업이나 특정 기능에서 권한 오류가 나는지 스테이징에서 확인해요.
-- 컨테이너에는 상태 확인(healthcheck)이 없어요. 지표 수집기·경보는 [모니터링 초안](monitoring/README.md)으로 켤 수 있어요(관리 포트는 내부 네트워크에서만 열려요).
+- 상태 확인(healthcheck)은 `db`에만 있고(`backend`·`web`에는 없어요), `migrate`·`backend`는 DB가 준비된 뒤에 시작해요. 지표 수집기·경보는 [모니터링 초안](monitoring/README.md)으로 켤 수 있어요(관리 포트는 내부 네트워크에서만 열려요).
 - CSP 헤더는 카카오·OpenStreetMap·Open-Meteo 호출을 확인한 뒤 추가해요.
 - 서버 재시작·재배포 뒤 업로드 사진이 남는지(SHA-256 대조), 같은 도메인에서의 로그인 유지, 실제 SMTP·OAuth는 배포 후 확인해야 해요.
 
@@ -87,7 +87,7 @@ trial=(docker compose --env-file "$trial_env" -p zip-nori-trial-01 -f deploy/nor
 
 ### CPU 2개 제한 최적화 비교 (로컬 시험 전용)
 
-[CPU 시험용 Compose 오버라이드](nori-trial/compose.cpu-study.yml)는 API·MySQL·Elasticsearch·부하 실행기를 동일한 CPU 2개(`ZIP_NORI_STUDY_CPUSET`, 기본 `0,1`)에 둡니다. 새 시험 DB에만 [검색용 파생 칼럼·트리거](nori-trial/mysql-fallback-projection.sql)를 설치하고 API/Elasticsearch JVM의 가시 CPU를 2개로 맞춥니다. 기존 운영 스키마·API 배포에는 이 옵션을 적용하지 않습니다.
+[CPU 시험용 Compose 오버라이드](nori-trial/compose.cpu-study.yml)는 API·MySQL·Elasticsearch·부하 실행기를 동일한 CPU 2개(`ZIP_NORI_STUDY_CPUSET`, 기본 `0,1`)에 둡니다. 새 시험 DB에만 [검색용 파생 칼럼·후보 색인·트리거](nori-trial/mysql-fallback-projection.sql)를 설치하고 API/Elasticsearch JVM의 가시 CPU를 2개로 맞춥니다. 글의 원문·공개 상태 변경과 한 트랜잭션에서 정규화 문자열과 후보 색인을 갱신합니다. 기존 운영 스키마·API 배포에는 이 옵션을 적용하지 않습니다.
 
 위와 동일한 새 시험 환경 파일을 준비한 후 이전과 다른 프로젝트 이름을 사용합니다. 기존 볼륨을 재사용하면 초기화 SQL이 실행되지 않으므로 반드시 빈 전용 볼륨이어야 합니다. 로컬에 필요한 이미지가 이미 있다면 Elasticsearch 이미지는 `--pull never`로 재사용하고 API만 새 소스로 로컬 빌드할 수 있습니다.
 
@@ -100,7 +100,17 @@ trial=(docker compose --env-file "$trial_env" -p zip-nori-cpu-study-01 \
 "${trial[@]}" stop
 ```
 
-고정 부하와 기존 재구축·공개 범위 검증은 그대로 유지합니다. 개선 실행기는 이후 기존 MySQL `LIKE`와 개선 경로의 검색 페이지·순서·본문·추천어를 비교하고, 전체 게시글의 파생 문자열을 원본 SQL 식과 바이트 단위로 대조합니다. `X-Zip-Search-Fallback-Cached`는 확인된 색인 없음 응답의 짧은 재확인 대기만 뜻하며 검색 결과 캐시는 아닙니다. [로컬 CPU 분석·검증](../wiki/topics/community-operations.md#2026-12-13-로컬-격리-2-cpu-병목-개선-및-재시험)
+고정 부하와 기존 재구축·공개 범위 검증은 그대로 유지합니다. 한글 두 글자 후보 색인은 필수 부분 문자열이 있는 글만 먼저 찾는 보조 수단입니다. 일반 Unicode·크기 범위를 벗어난 글과 두 글자 한글을 포함하지 않는 검색어에는 보수적으로 기존 `LIKE`를 적용하고, 항상 원래 지역·카테고리·공개 상태·검색 일치·정렬 조건을 다시 확인합니다. 개선 실행기는 이후 기존 MySQL `LIKE`와 개선 경로의 검색 페이지·순서·본문·추천어를 비교하고, 전체 게시글의 파생 문자열과 후보 색인도 독립적으로 대조합니다. `X-Zip-Search-Fallback-Cached`는 확인된 색인 없음 응답의 짧은 재확인 대기만 뜻하며 검색 결과 캐시는 아닙니다. [로컬 CPU 분석·검증](../wiki/topics/community-operations.md#2026-12-14-로컬-격리-2-cpu-병목-개선-및-재시험)
+
+실제 외부 클라이언트처럼 부하 생성 CPU를 분리하려면 추가로 [CPU 분리 오버라이드](nori-trial/compose.cpu-study-split.yml)를 적용합니다. 기본 서버 CPU `0,1`에는 API·DB·Elasticsearch와 색인 작업자/스캐너를 모두 유지하고, 부하 생성기만 CPU `2`에서 동작합니다. 작업자는 시작 시 CPU 고정을 확인하고 실패하면 시험을 종료합니다. 이는 세 CPU를 쓰는 로컬 비교이므로 전체 시험이 두 CPU에 들어가는 Cloud Shell과 같은 구성은 아닙니다. 서버 CPU 4개 비교에는 `ZIP_NORI_STUDY_CPUSET=0,1,2,3`, `ZIP_NORI_STUDY_PROCESSORS=4`, `ZIP_NORI_STUDY_RUNNER_CPUSET=0,1,2,3,4`, `ZIP_NORI_STUDY_CLIENT_CPU=4`를 새 시험 환경 파일에 추가합니다.
+
+### 서버 CPU 3개 및 운영형 합성 부하 (로컬 시험 전용)
+
+서버 CPU 3개 비교는 새 환경 파일에 `ZIP_NORI_STUDY_CPUSET=0,1,2`, `ZIP_NORI_STUDY_PROCESSORS=3`, `ZIP_NORI_STUDY_RUNNER_CPUSET=0,1,2,3`, `ZIP_NORI_STUDY_CLIENT_CPU=3`을 추가합니다. 기준 재시험은 CPU 시험 및 분리 오버라이드만 사용하고, 두 번째 새 프로젝트·전용 빈 볼륨의 운영형 시험에는 [추가 오버라이드](nori-trial/compose.operational-study.yml)를 마지막에 겹칩니다. 추가 오버라이드는 실행기 컨테이너에만 운영형 계획·코드를 읽기 전용 마운트하고 API 이미지를 변경하지 않습니다. DB 1.5GiB, Elasticsearch 2GiB, API 1.25GiB, 실행기(색인 작업자 포함) 0.75GiB의 메모리 한도(합계 5.5GiB, 추가 스왑 없음)를 적용합니다.
+
+[고정 운영형 계획](../db/tests/community-search/nori-operational-workload-v1.json)은 기존 10,160건에 지역·카테고리가 다른 합성 글 10,000건을 더하고 목록·상세 조회를 추가합니다. 90초 평시, 120초 혼잡 구간, 180초 색인 유실/재구축 구간을 독립 도착률로 실행합니다. 검색·목록·상세의 p95 500ms, 쓰기 p95 1,000ms, 발송 지연 p95 50ms 이내 및 요청 누락·오류·공개 상태 위반 0건을 유지해야 합니다. 목록·상세의 수정 내용 및 삭제/숨김을 확인하고 기존 전체 색인 대조·검색 회귀 검증도 수행합니다. 실제 운영 요청률·전체 앱 트래픽은 확보되지 않았으므로 이 계획은 합성 대리 부하입니다.
+
+이미지와 JAR이 로컬에 준비되어 있고 별도 이미지 오버라이드에서 기존 캐시의 API/실행기·Elasticsearch 이미지를 지정했으면 `up -d --no-build --pull never --wait --wait-timeout 240 nori-api`, `run --no-deps --pull never --rm -T trial`로 실행해 다운로드 없이 비교할 수 있습니다. 기준·운영형 시험 각각의 프로젝트에 대해 `stop`을 실행합니다. [최소 사양 확인](../wiki/topics/community-operations.md#2026-12-14-서버-3-cpu와-운영형-합성-부하-검증)
 
 ## 로컬에서 확인한 범위 (2026-12-12)
 

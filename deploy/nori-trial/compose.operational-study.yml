@@ -1,0 +1,22 @@
+# Opt-in synthetic operating proxy. Stack after both CPU study overrides.
+# Bounds memory per container; leave additional memory for the host OS and disk cache.
+services:
+  nori-db:
+    mem_limit: 1536m
+    memswap_limit: 1536m
+  nori-es:
+    mem_limit: 2048m
+    memswap_limit: 2048m
+  nori-api:
+    mem_limit: 1280m
+    memswap_limit: 1280m
+  trial:
+    mem_limit: 768m
+    memswap_limit: 768m
+    environment:
+      ZIP_NORI_OPERATIONAL_TRIAL: "1"
+    # Run the new workload against the unchanged cached API image. No runtime code is replaced in nori-api.
+    volumes:
+      - ../../db/tests/community-search/compare-engines.cjs:/opt/zip-trial/db/tests/community-search/compare-engines.cjs:ro
+      - ../../db/tests/community-search/nori-operational-load.cjs:/opt/zip-trial/db/tests/community-search/nori-operational-load.cjs:ro
+      - ../../db/tests/community-search/nori-operational-workload-v1.json:/opt/zip-trial/db/tests/community-search/nori-operational-workload-v1.json:ro

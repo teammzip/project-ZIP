@@ -1,0 +1,9 @@
+# Keep server and actual index workers on the two server CPUs; isolate only the load client.
+# Stack after compose.cpu-study.yml. The runner needs both CPU sets in its cgroup.
+services:
+  trial:
+    cpuset: "${ZIP_NORI_STUDY_RUNNER_CPUSET:-0,1,2}"
+    entrypoint: ["taskset", "-c", "${ZIP_NORI_STUDY_CLIENT_CPU:-2}", "node", "db/tests/community-search/compare-engines.cjs", "--nori-staging-trial"]
+    environment:
+      ZIP_NORI_WORKER_CPUSET: "${ZIP_NORI_STUDY_CPUSET:-0,1}"
+      ZIP_NORI_CLIENT_CPU: "${ZIP_NORI_STUDY_CLIENT_CPU:-2}"
