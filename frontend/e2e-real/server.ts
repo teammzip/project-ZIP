@@ -95,7 +95,7 @@ export const test = base.extend<object, { spring: SpringServer; springSettings: 
           env: { ...process.env, SPRING_APPLICATION_JSON: '', SPRING_DATASOURCE_USERNAME: database, SPRING_DATASOURCE_PASSWORD: password,
             ZIP_AUTH_JWT_SECRET: jwtSecret, ZIP_MAIL_USERNAME: undefined, ZIP_MAIL_PASSWORD: undefined,
             MAIL_USERNAME: '', MAIL_PASSWORD: '', GOOGLE_CLIENT_ID: '', NAVER_CLIENT_ID: '',
-            KAKAO_LOGIN_CLIENT_ID: '', KAKAO_REST_KEY: '', GEMINI_API_KEY: '', OCR_SPACE_API_KEY: '', ZIP_UPLOAD_DIR: join(cwd, 'uploads'),
+            KAKAO_LOGIN_CLIENT_ID: '', KAKAO_REST_KEY: '', GEMINI_API_KEY: '', AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT: '', AZURE_DOCUMENT_INTELLIGENCE_KEY: '', ZIP_UPLOAD_DIR: join(cwd, 'uploads'),
             ZIP_MAIL_LOG_ONLY: 'true', ZIP_AUTH_COOKIE_SECURE: 'false', ...springSettings.env },
         })
         current = processHandle

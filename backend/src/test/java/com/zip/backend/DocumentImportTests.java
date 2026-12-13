@@ -3,7 +3,7 @@ package com.zip.backend;
 import com.zip.backend.ai.GeminiClient;
 import com.zip.backend.auth.AuthService;
 import com.zip.backend.common.ApiException;
-import com.zip.backend.documents.OcrSpaceClient;
+import com.zip.backend.documents.AzureOcrClient;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
@@ -40,7 +40,7 @@ class DocumentImportTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @MockitoBean GeminiClient gemini;
-    @MockitoBean OcrSpaceClient ocr;
+    @MockitoBean AzureOcrClient ocr;
     String token;
     String other;
     String month = YearMonth.now(ZoneOffset.UTC).toString();
@@ -80,6 +80,15 @@ class DocumentImportTests {
         billPreview(photo(0)).andExpect(status().isConflict());
         billPreview(photo(1)).andExpect(status().isConflict());
         verify(gemini, times(3)).utilityBill(any(), anyString());
+    }
+
+    @Test void billFieldsWithAnUnexpectedJsonShapeAreLeftBlank() throws Exception {
+        when(gemini.utilityBill(any(), anyString())).thenReturn("""
+            {"kind":"WATER","amount":42400,"dueDate":[],"issuer":{},"billingMonth":{},"billReference":"SAMPLE-SHAPE"}
+            """);
+        billPreview(photo(0)).andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(42400))
+            .andExpect(jsonPath("$.dueDate").isEmpty()).andExpect(jsonPath("$.issuer").isEmpty())
+            .andExpect(jsonPath("$.billingMonth").isEmpty());
     }
 
     @Test void explicitUnsupportedBillIsRejectedAndUnknownFieldsCanBeEntered() throws Exception {

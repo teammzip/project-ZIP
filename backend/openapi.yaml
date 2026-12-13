@@ -757,7 +757,7 @@ paths:
   /api/documents/reports/preview:
     post:
       tags: [AI]
-      summary: 수기 신고서 사진을 OCR.space Engine 3으로 판독
+      summary: 수기 신고서 사진을 Azure Document Intelligence로 판독
       requestBody:
         description: 1MB(1,000,000바이트) 이하의 JPG 또는 PNG 사진 한 장
         required: true
@@ -770,7 +770,7 @@ paths:
                 photo: { type: string, format: binary }
       responses:
         '200':
-          description: 검토할 OCR 본문 (텍스트 또는 Markdown 표)
+          description: 검토할 OCR 본문 (줄바꿈을 유지한 텍스트)
           content:
             application/json:
               schema:
@@ -781,9 +781,9 @@ paths:
                   text: { type: string }
         '400': { $ref: '#/components/responses/BadRequest' }
         '422': { description: 읽을 수 있는 글자가 없음 }
-        '429': { description: 회원의 일일 인식 한도(AI_LIMIT) 또는 OCR.space 제공자 한도(OCR_LIMIT)에 도달 }
-        '502': { description: OCR.space 처리 실패(OCR_FAILED) }
-        '503': { description: OCR.space API 키 설정 없음(OCR_DISABLED) }
+        '429': { description: 회원의 일일 인식 한도(AI_LIMIT) 또는 Azure 제공자 한도(OCR_LIMIT)에 도달 }
+        '502': { description: Azure 처리 실패(OCR_FAILED) }
+        '503': { description: Azure 엔드포인트·키 설정 없음(OCR_DISABLED) }
 
   /api/documents/reports/{id}/save:
     post:

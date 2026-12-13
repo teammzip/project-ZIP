@@ -18,7 +18,7 @@ Java 17 · Spring Boot 4 · JdbcTemplate · Spring Data JPA · MySQL · Spring S
    | `MAIL_HOST` · `MAIL_PORT` · `MAIL_USERNAME` · `MAIL_PASSWORD` | 이메일 인증(가입 · 계정 찾기). 개발 중 실제로 안 보내려면 `MAIL_LOG_ONLY=true` |
    | `KAKAO_REST_KEY` | 지도 장소 검색 · 동네 인증 |
    | `GEMINI_API_KEY` | AI 대화 · 고지서 사진 및 수입 증빙 인식 |
-   | `OCR_SPACE_API_KEY` | 가계부 고정 지출의 수기 신고서 문자 인식 |
+   | `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` · `AZURE_DOCUMENT_INTELLIGENCE_KEY` | 가계부 고정 지출의 수기 신고서 문자 인식 |
    | `GOOGLE_*` · `NAVER_*` · `KAKAO_LOGIN_*` | 소셜 로그인 (키가 있는 공급자만 켜짐, 루트 [README](../README.md#백엔드-실행-선택) 참고) |
 
    IntelliJ 실행 구성의 환경변수로 넣어도 되고, 환경변수가 이 파일보다 우선해요. `.env` 파일은 읽지 않아요.
@@ -59,13 +59,13 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 
 ### 수기 신고서 OCR 연결
 
-[OCR.space 무료 키 발급](https://ocr.space/ocrapi/freekey)에서 받은 키를 백엔드 환경변수 `OCR_SPACE_API_KEY`로 설정합니다. 로컬에서는 Git으로 추적하지 않는 `backend/application-local.properties`에 `zip.ocr-space.api-key`로 넣을 수도 있습니다. 키는 Spring 서버에서 사용하며, 신고서 JPG·PNG 한 장을 OCR.space Engine 3에 보냅니다. 무료 플랜은 사진당 1MB, Engine 3은 월 1,000회입니다. [OCR.space API](https://ocr.space/ocrapi)
+Azure에서 Document Intelligence 리소스를 만들고 엔드포인트와 키를 백엔드 환경변수 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` · `AZURE_DOCUMENT_INTELLIGENCE_KEY`로 설정합니다. 로컬에서는 Git으로 추적하지 않는 `backend/application-local.properties`에 `azure.document-intelligence.endpoint` · `azure.document-intelligence.key`로 넣을 수도 있습니다. 리소스는 개인정보 처리방침의 안내에 맞춰 **한국 중부(Korea Central)** 에 만듭니다. 서버는 신고서 JPG·PNG 한 장을 `prebuilt-read` 모델에 보내고 결과를 2초 간격으로 최대 15번 조회합니다. 무료 F0 등급은 파일당 4MB, 분석·조회 요청이 각각 초당 1건입니다. [서비스 한도](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/service-limits?view=doc-intel-4.0.0)
 
-키가 비어 있으면 `503 OCR_DISABLED`, OCR.space에서 요청을 제한하면 `429 OCR_LIMIT`를 반환합니다. 가계부 고지서는 별도의 `GEMINI_API_KEY` 설정을 사용합니다. 문서 분석은 기존 회원별 AI 일일 한도(`AI_DAILY_LIMIT`)를 공유합니다.
+엔드포인트나 키가 비어 있으면 `503 OCR_DISABLED`, Azure가 분석 요청을 제한하면 `429 OCR_LIMIT`를 반환합니다. 가계부 고지서는 별도의 `GEMINI_API_KEY` 설정을 사용합니다. 문서 분석은 기존 회원별 AI 일일 한도(`AI_DAILY_LIMIT`)를 공유합니다.
 
 인식 결과의 확인용 초안을 저장하려면 백엔드가 연결하는 DB에 `document_import_drafts`가 있어야 합니다. **글자 읽기**가 일반 서버 오류를 반환하고 서버 로그에 이 테이블이 없다고 나오면 같은 DB에서 Flyway `V5` 적용 상태를 확인합니다. [OCR 초안 테이블 누락 사례](../wiki/topics/service-integrations.md#수기-신고서-ocrspace-검증)
 
-실제 API를 점검하려면 환경변수 `OCR_SPACE_API_KEY`와 함께 `ZIP_LIVE_OCR_IMAGE`에 개인정보가 없는 수기 JPG·PNG 파일 경로, `ZIP_LIVE_OCR_EXPECTED`에 사진 속 한국어 문구를 설정합니다. `./gradlew test --tests '*OcrSpaceClientTests.readsHandwritingFromOcrSpace' --rerun-tasks`는 실제 API의 응답에서 해당 문구를 확인합니다. 브라우저에서는 **가계부 → 고정 지출**에서 등록된 고지서의 **수기 신고서 등록**을 열어 인식 결과를 편집하고 고지서 메모에 저장합니다. [신고서 화면](../wiki/topics/ledger-memos.md#수기-신고서-초안) · [신고서 API](../frontend/API.md#수기-신고서-초안-2026-11-29)
+실제 API를 점검하려면 위 환경변수 두 개와 함께 `ZIP_LIVE_OCR_IMAGE`에 개인정보가 없는 JPG·PNG 파일 경로, `ZIP_LIVE_OCR_EXPECTED`에 사진 속 문구를 설정합니다. `./gradlew test --tests '*AzureOcrClientTests.readsAPhotoFromAzure' --rerun-tasks`는 실제 API의 응답에서 해당 문구를 확인합니다. 브라우저에서는 **가계부 → 고정 지출**에서 등록된 고지서의 **수기 신고서 등록**을 열어 인식 결과를 편집하고 고지서 메모에 저장합니다. [신고서 화면](../wiki/topics/ledger-memos.md#수기-신고서-초안) · [신고서 API](../frontend/API.md#수기-신고서-초안-2026-11-29)
 
 **빌드와 실행**: `backend` 폴더에서 `./gradlew bootJar` 를 실행하면 `build/libs/backend-0.0.1-SNAPSHOT.jar` 하나가 만들어져요. 서버에서는 JDK 17 로 `java -jar backend-0.0.1-SNAPSHOT.jar` 를 실행해요. 설정은 **서버의 환경변수**로 넣는 걸 권장해요. 파일로 넣으려면 실행하는 폴더에 `application-local.properties` 를 두면 읽어요(Git · 배포 묶음에 넣지 말고 읽기 권한을 서버 계정만으로 제한).
 
@@ -87,7 +87,7 @@ IntelliJ 에서 `BackendApplication` 을 실행해요(작업 폴더는 `backend`
 | `MAIL_LOG_ONLY` | `false` (기본값 그대로) | ⚠️ `true` 면 메일을 보내지 않고 인증번호를 서버 로그에 남김 (개발 전용) |
 | `KAKAO_REST_KEY` | 카카오 로컬 REST 키 | 지도 검색은 DB 장소만 보이고, 동네 인증은 503 |
 | `GEMINI_API_KEY` | Gemini API 키 | AI 대화 · 고지서 및 수입 문서 인식은 503 |
-| `OCR_SPACE_API_KEY` | OCR.space API 키 | 수기 신고서 인식은 503 (`OCR_DISABLED`) |
+| `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` · `AZURE_DOCUMENT_INTELLIGENCE_KEY` | Azure Document Intelligence 리소스의 엔드포인트와 키. 개인정보 처리방침은 한국 중부 리전을 안내 | 수기 신고서 인식은 503 (`OCR_DISABLED`) |
 | `GOOGLE_*` · `NAVER_*` · `KAKAO_LOGIN_*` | 공급자별 클라이언트 id · secret. 각 개발자 콘솔에 `https://도메인/login/oauth2/code/google`(`naver` · `kakao`)를 돌아올 주소로 등록 | 키가 없는 공급자의 소셜 로그인은 꺼짐 |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | `native` (기본값 그대로) | 프록시 뒤에서 실제 IP · https 를 못 읽음 (위 표 참고) |
 

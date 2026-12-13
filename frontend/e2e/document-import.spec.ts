@@ -278,7 +278,7 @@ test('가계부에서 수기 신고서의 선택 항목만 저장하고 이전 A
   await expect(page.locator('#bill-43').getByRole('button', { name: /수기 신고서/ })).toHaveCount(0)
   await billRow.getByRole('button', { name: '수기 신고서 등록' }).click()
   const report = page.getByRole('dialog', { name: '수기 신고서', exact: true })
-  await expect(report.getByText(/사진을 OCR\.space/)).toBeVisible()
+  await expect(report.getByText(/사진을 Microsoft Azure/)).toBeVisible()
   await expect(page.getByLabel('조회 월')).toHaveValue(bill.month)
   expect(newConversations).toBe(0)
   expect(ocrCount).toBe(0)

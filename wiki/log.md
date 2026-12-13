@@ -1546,7 +1546,7 @@
 ## [2026-12-06] record | 미사용 경로와 기술 도입 후보 점검
 
 - `c35f50d`의 로컬 작업 트리에서 탭 변형의 호출처, 생활 설정 API와 홈 꿀팁 필드의 화면 사용 여부를 확인했습니다. 사진 뷰어와 위치 조회 공통화, OpenAPI 타입 생성, 스테이징 실행 구성은 도입 후보로 기록했습니다. 프로젝트 외부의 API 호출 여부와 운영 환경은 확인하지 않았습니다. [사용처 재확인](topics/application.md#2026-12-06-사용처-재확인) · [도입 후보](topics/application.md#공통화와-기술-도입-후보)
-- 사용자 요청으로 OCR.space를 Azure로 바꿀 계획을 기록했습니다. 현재 수기 신고서의 OCR.space 호출과 고지서·수입 증빙의 Gemini 호출을 대조했습니다. [전환 범위와 검증 항목](topics/service-integrations.md#수기-신고서-azure-전환-계획)
+- 사용자 요청으로 OCR.space를 Azure로 바꿀 계획을 기록했습니다. 현재 수기 신고서의 OCR.space 호출과 고지서·수입 증빙의 Gemini 호출을 대조했습니다. [전환 범위와 검증 항목](topics/service-integrations.md#수기-신고서-azure-전환)
 
 ## [2026-12-06] record | 월급 문서 확정 시 기존 수령일이 된 월 보존
 
@@ -1667,7 +1667,7 @@
 
 ## [2026-12-08] record | 스테이징·Azure OCR 초안 적합성 검토
 
-- 사용자 제공 초안의 GitHub 브랜치, Vercel과 Render 플랜, TiDB 연결과 Flyway, 로컬 Compose를 현재 저장소 및 공식 문서와 대조했습니다. 실제 서비스 배포, TiDB 마이그레이션 및 Azure 판독은 미확인입니다. [배포 초안 검토](topics/staging-rehearsal.md#vercelrendertidb-배포-초안-검토) · [수기 신고서 Azure 전환 계획](topics/service-integrations.md#수기-신고서-azure-전환-계획)
+- 사용자 제공 초안의 GitHub 브랜치, Vercel과 Render 플랜, TiDB 연결과 Flyway, 로컬 Compose를 현재 저장소 및 공식 문서와 대조했습니다. 실제 서비스 배포, TiDB 마이그레이션 및 Azure 판독은 미확인입니다. [배포 초안 검토](topics/staging-rehearsal.md#vercelrendertidb-배포-초안-검토) · [수기 신고서 Azure 전환 계획](topics/service-integrations.md#수기-신고서-azure-전환)
 
 ## [2026-12-08] record | 서울 무료 스테이징 권장 구성
 
@@ -2336,6 +2336,10 @@
 ## [2026-12-13] record | 로봇 그림 WebP 변환과 관리자 대기 신고 수
 
 - 로봇 그림을 WebP로 바꿔 256KB에서 29KB로 줄였고 참조 9곳을 함께 바꿨습니다. [application](topics/application.md)
+
+## [2026-12-13] record | Azure OCR 화면 시험과 줄바꿈 수정
+
+- `content` 대신 `pages[].lines`를 읽도록 고치고 임시 DB의 화면 읽기·저장 결과를 기록했습니다. [service-integrations](topics/service-integrations.md#수기-신고서-azure-전환)
 - 관리자 요약의 `처리 대기 신고`는 글·댓글 대상 수에 장소 리뷰 대기 건수를 더합니다. 리뷰 건수를 받기 전이나 조회에 실패하면 `—`를 보여 줍니다. 탭 배지는 각 탭의 대상만 셉니다. 앞서 기록한 후속 후보를 해소합니다. [관리자 화면](../frontend/src/features/admin/components/AdminConsole.tsx)
 - 프론트 Node 372건, 린트, 빌드, 관리자 브라우저 테스트 5건(합성 API)이 통과했습니다. 실제 서버와 배포 환경에서는 확인하지 않았습니다.
 
@@ -2404,3 +2408,36 @@
 ## [2026-12-13] record | 로컬 MySQL 계정 구성 확인
 
 - 로컬 MySQL에 별도 마이그레이션 계정이 없음을 기록했습니다. [project-status](topics/project-status.md)
+
+## [2026-12-13] record | 게시 커밋의 푸시 후 검증
+
+- `032a15b` 복사본의 백엔드 H2·프론트 테스트, 린트, 빌드가 통과했습니다. [project-status](topics/project-status.md)
+
+## [2026-12-13] record | 로컬 Azure OCR 설정 확인
+
+- Azure 키는 모델 목록 조회에 응답했지만 앱 코드는 아직 Azure 설정을 읽지 않습니다. [수기 신고서 Azure 전환 계획](topics/service-integrations.md#수기-신고서-azure-전환)
+
+## [2026-12-13] query | Gemini 판독 결과 DTO 후보 확인
+
+- 고지서 두 경로는 지시문과 응답 항목이 다르고(AI 대화 `billImage`, 가계부 `utilityBill`), 금액·날짜·문서 식별값 검증은 이미 `BillInput`·`BillDocumentIdentity`를 함께 씁니다. 수입 문서도 결과 타입(`IncomeReadResult`)이 있어, 내부 타입 추가는 JSON을 읽는 몇 줄을 옮기는 효과에 그쳐 보류를 권했습니다(코드·기존 테스트 확인, 테스트 실행 없음). 재검토 시점은 판독 항목이나 경로가 늘어날 때입니다. [AI 대화 고지서](../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [문서 가져오기](../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+
+## [2026-12-13] record | 로컬 DB Flyway 이력 확인
+
+- `zip_test`는 V23까지 적용됐고 V24 이후는 미적용입니다. [project-status](topics/project-status.md)
+
+## [2026-12-13] record | 로컬 DB V24~V27 적용
+
+- `zip_test`를 덤프한 뒤 V27까지 적용했습니다. 백엔드 기동과 공개 API 응답을 확인했고 덤프 복원은 확인하지 않았습니다. [project-status](topics/project-status.md)
+
+## [2026-12-13] record | 수기 신고서 OCR Azure 전환
+
+- OCR.space를 Azure Document Intelligence로 바꾸고 테스트·합성 이미지 판독 결과와 남은 확인을 기록했습니다. [service-integrations](topics/service-integrations.md#수기-신고서-azure-전환) · [database](topics/database.md) · [ledger-memos](topics/ledger-memos.md) · [application](topics/application.md)
+
+## [2026-12-13] query | Gemini 판독 후보 재확인과 고지서 판독의 500 응답
+
+- `85e6509`의 격리 복사본에 이상 응답을 넣었습니다. 가계부 고지서 미리보기(`POST /api/documents/bills/preview`)는 `issuer`·`dueDate`가 객체나 배열이면 `500`입니다(`billingMonth`도 같은 읽기 방식). 지시문의 응답 스키마가 문자열이라 실제 발생은 확인하지 못했습니다. 복사본에서 세 읽기를 `asString("")`로 바꾸면 `200`과 빈 칸이 되고 문서 가져오기 테스트가 통과했습니다. 같은 날 사용자 요청으로 저장소에 적용하고 회귀 테스트를 추가했습니다(커밋 전). [문서 가져오기](../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java)
+- DTO 후보 두 개의 보류 의견은 그대로입니다. 관련 테스트 70건이 통과했고 실제 Gemini 호출 시험 1건은 건너뛰었습니다.
+
+## [2026-12-13] record | 로컬 DB V28 적용
+
+- `zip_test`를 덤프한 뒤 V28을 적용했습니다. 덤프 복원은 확인하지 않았습니다. [project-status](topics/project-status.md)
