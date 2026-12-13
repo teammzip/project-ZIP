@@ -207,3 +207,7 @@ V19 이하 대상은 DB 백업과 접속 대상 확인 후 Flyway로 V20을 적�
 ## 내 생일 표시 V23
 
 [V23](../flyway/V23__profile_birthday_display.sql)은 개인 정보에 표시 기준과 연결한 기념일 ID를 추가합니다. 기존 설정의 기본값은 `off`이며 기존 일정은 그대로 보존합니다. 대상 확인·백업 후 `flywayMigrate`와 `flywayInfo`로 적용하고, 새 백엔드에서 내 정보 저장과 달력 조회를 확인합니다. V20 초안 적용 대상은 먼저 [V20 이력과 적용 절차](#생일-기념일-구분-v20)를 확인합니다. [저장과 표시 기준](../../wiki/topics/database.md#내-생일-표시-v23)
+
+## 일정 카테고리 색 V24
+
+[V24](../flyway/V24__event_category_color.sql)는 일정 카테고리에 사용자가 고른 색(`color`, 비어 있으면 자동)을 추가합니다. 기존 데이터는 바뀌지 않습니다. 대상 확인 · 백업 후 `flywayMigrate`와 `flywayInfo`로 적용하고, 새 백엔드에서 카테고리 편집의 색 저장을 확인합니다. [색 저장 기준](../../wiki/topics/database.md#일정-카테고리-색-v24)

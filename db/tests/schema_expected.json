@@ -1593,6 +1593,16 @@
     },
     {
       "table": "event_categories",
+      "column": "color",
+      "type": "char(7)",
+      "nullable": "YES",
+      "auto": 0,
+      "generated": 0,
+      "charset": "",
+      "collation": ""
+    },
+    {
+      "table": "event_categories",
       "column": "system_key",
       "type": "enum('uncategorized')",
       "nullable": "YES",
@@ -6426,6 +6436,10 @@
     {
       "table": "loan_interest_charges",
       "name": "ck_loan_interest_snapshot"
+    },
+    {
+      "table": "event_categories",
+      "name": "chk_event_categories_color"
     },
     {
       "table": "events",

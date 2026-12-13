@@ -178,17 +178,29 @@ small.trashTime {
   background: #fff;
 }
 
-.filters {
+/* 필터 칩: 한 줄로 두고 넘치면 옆으로 밀어서 봄 (오른쪽 끝을 흐리게 해 더 있다는 걸 알림) */
+.filters,
+.cats {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
   min-width: 0;
+  padding: 2px 24px 2px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+
+.filters::-webkit-scrollbar,
+.cats::-webkit-scrollbar {
+  display: none;
 }
 
 .filter {
   position: relative;
   display: inline-flex;
+  flex: none;
   cursor: pointer;
   user-select: none;
 }
@@ -206,19 +218,21 @@ small.trashTime {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 7px 13px;
   border-radius: 999px;
-  background: var(--b-soft, #f2f4f6);
+  /* 달력 막대와 같은 색(카테고리 색을 옅게) — 칩과 막대가 한눈에 이어 보이게 */
+  background: color-mix(in srgb, var(--c) 14%, #fff);
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--b-ink, var(--color-text));
   transition: background 0.12s, color 0.12s;
 }
 
 .filter span::before {
   content: '';
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--c);
 }
@@ -227,6 +241,7 @@ small.trashTime {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--b-line, var(--color-line));
   color: var(--b-faint, var(--color-muted));
+  text-decoration: line-through;
 }
 
 .filter input:not(:checked) + span::before {
@@ -330,21 +345,28 @@ small.trashTime {
     margin-left: 0;
   }
 
-  /* 필터 칩: 한 줄로 두고 옆으로 밀어서 봄 */
+  /* 모바일: 검색 · 새 일정이 첫 줄, 필터 칩은 둘째 줄 전체 폭. 누르기 쉽게 높이를 키움 */
+  .filterBar {
+    gap: 10px;
+  }
+
+  .calSearch {
+    padding: 12px 14px;
+    font-size: 14px;
+  }
+
+  .newBtn {
+    min-height: 44px;
+  }
+
   .filters {
     flex-basis: 100%;
-    flex-wrap: nowrap;
     order: 3;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
-  .filters::-webkit-scrollbar {
-    display: none;
-  }
-
-  .filter {
-    flex: none;
+  .filter span {
+    padding: 9px 14px;
+    font-size: 14px;
   }
 }
 
@@ -656,11 +678,11 @@ small.trashTime {
   color: var(--b-faint, var(--color-muted));
 }
 
-/* 카테고리 탭: 색 = 달력 막대 색. 좁으면 다음 줄로 */
-.cats {
+/* 카테고리 탭: 달력 필터 칩과 같은 모양 · 색(카테고리 색을 옅게). 고른 탭은 같은 색 테두리로. 한 줄 가로 스크롤은 .filters 와 같이 씀 */
+.catsRow {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
   margin-bottom: 14px;
 }
 
@@ -668,15 +690,18 @@ small.trashTime {
   --c: #4a90e2;
   position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 7px;
   padding: 7px 14px;
-  border: 1px solid var(--b-line, var(--color-line));
+  border: 1.5px solid transparent;
   border-radius: 999px;
-  background: #fff;
+  background: color-mix(in srgb, var(--c) 14%, #fff);
   font-size: 13px;
   font-weight: 600;
-  color: var(--b-sub, var(--color-muted));
+  white-space: nowrap;
+  color: var(--b-ink, var(--color-text));
+  user-select: none;
   transition:
   border-color 0.15s,
   background 0.15s,
@@ -684,14 +709,13 @@ small.trashTime {
 }
 
 .catTab:hover {
-  border-color: var(--b-ink, var(--color-text));
-  color: var(--b-ink, var(--color-text));
+  background: color-mix(in srgb, var(--c) 22%, #fff);
 }
 
 .catTab.on {
-  border-color: var(--b-ink, var(--color-text));
-  background: var(--b-ink, var(--color-text));
-  color: #fff;
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 22%, #fff);
+  font-weight: 800;
 }
 
 .catIco {
@@ -700,8 +724,8 @@ small.trashTime {
 
 .catTab:not(.catEdit)::before {
   content: '';
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--c);
 }
@@ -718,9 +742,88 @@ small.trashTime {
   background: var(--c);
 }
 
-.catEdit {
-  --c: var(--b-ink, var(--color-text));
-  border-style: dashed;
+/* 카테고리 편집 > 색 고르기: 동그란 색 칸, 고른 색은 두꺼운 테두리 + 체크 */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.swatchLabel {
+  margin-right: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--b-sub, var(--color-muted));
+}
+
+.swatch {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px transparent;
+  cursor: pointer;
+  transition: box-shadow 0.12s, transform 0.12s;
+}
+
+.swatch:hover {
+  transform: scale(1.08);
+}
+
+.swatchOn {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c);
+}
+
+.swatch.swatchOn::after {
+  content: '✓';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.swatchAuto {
+  height: 30px;
+  padding: 0 12px;
+  border: 1.5px dashed var(--c);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 12%, #fff);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--b-ink, var(--color-text));
+  cursor: pointer;
+}
+
+.swatchAuto.swatchOn {
+  border-style: solid;
+  box-shadow: none;
+}
+
+.swatch:focus-visible,
+.swatchAuto:focus-visible {
+  outline: 2px solid var(--b-blue, var(--color-primary));
+  outline-offset: 3px;
+}
+
+/* 편집: 카테고리가 아니라 버튼이므로 색 없이 테두리만 */
+.catEdit,
+.catEdit:hover {
+  border-color: var(--b-line, var(--color-line));
+  background: #fff;
+  color: var(--b-sub, var(--color-muted));
+}
+
+.catEdit.on {
+  border-color: var(--b-ink, var(--color-text));
+  background: #fff;
+  color: var(--b-ink, var(--color-text));
 }
 
 /* ⚙ 편집 */
@@ -975,6 +1078,31 @@ small.trashTime {
 /* 수정 · 삭제: 자리를 차지하지 않고 줄 오른쪽에 겹쳐 뜸 (짧은 제목이 두 줄로 꺾이지 않게) */
 .evRow {
   position: relative;
+  cursor: pointer;
+}
+
+/* 목록에서 눌러 달력에 보여 주는 중인 일정 (목록 줄 · 달력 막대를 같은 색 테두리로) */
+.evRowFocus {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--b-blue, #3182f6) 8%, #fff);
+}
+
+.cevFocus {
+  outline: 2px solid var(--c);
+  outline-offset: 1px;
+  animation: cev-focus 0.6s ease-out 2;
+}
+
+@keyframes cev-focus {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cevFocus {
+    animation: none;
+  }
 }
 
 .evActions {
@@ -1205,54 +1333,60 @@ small.trashTime {
     padding-inline: 10px;
   }
 
-  /* 모바일: 칸이 좁아 일정 글자 대신 날짜 아래 색 점 (누르면 아래 목록에 그날 일정) */
+  /* 모바일: 칸을 높여 날짜 아래 짧은 일정 막대(제목 앞부분)를 3개까지, 넘치면 "+N" */
   .day {
-    min-height: 58px;
-    padding: 4px 0;
-    border-radius: 12px;
+    min-height: 92px;
+    padding: 4px 2px;
+    border-radius: 10px;
   }
 
   .dn {
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     font-size: 14px;
   }
 
   .week .day {
-    min-height: 72px;
+    min-height: 140px;
   }
 
   .chips {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 3px;
-    margin-top: 4px;
+    gap: 2px;
+    margin-top: 3px;
   }
 
   .cev {
-    flex: none;
-    width: 5px;
-    height: 5px;
-    padding: 0;
-    border-radius: 50%;
-    background: var(--c);
-    font-size: 0;
+    padding: 1px 3px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.45;
+    text-overflow: clip;
   }
 
-  .cevDone {
-    background: var(--c);
-    opacity: 0.35;
+  .cev i {
+    display: none;
   }
 
-  .joinNext,
+  .joinNext {
+    margin-right: -2px;
+    border-radius: 4px 0 0 4px;
+  }
+
   .joinPrev {
-    margin: 0;
-    border-radius: 50%;
+    margin-left: -2px;
   }
 
-  .gap,
+  .joinPrev:not(.joinNext) {
+    border-radius: 0 4px 4px 0;
+  }
+
   .more {
+    padding-left: 3px;
+    font-size: 10px;
+  }
+
+  .moreWord {
     display: none;
   }
 

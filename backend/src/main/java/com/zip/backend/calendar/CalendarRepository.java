@@ -25,7 +25,8 @@ public class CalendarRepository {
 
     // ---------- 카테고리 ----------
 
-    public record CategoryRow(long id, String name, String ico, boolean system, int sortOrder) {}
+    /** color: 사용자가 고른 색(#rrggbb), 없으면 null (화면이 순서대로 정함) */
+    public record CategoryRow(long id, String name, String ico, String color, boolean system, int sortOrder) {}
 
     public boolean hasCategories(long userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
@@ -69,24 +70,24 @@ public class CalendarRepository {
     }
 
     private static CategoryRow category(ResultSet rs, int row) throws SQLException {
-        return new CategoryRow(rs.getLong("id"), rs.getString("name"), rs.getString("ico"), rs.getString("system_key") != null, rs.getInt("sort_order"));
+        return new CategoryRow(rs.getLong("id"), rs.getString("name"), rs.getString("ico"), rs.getString("color"), rs.getString("system_key") != null, rs.getInt("sort_order"));
     }
 
     /** 내 카테고리: 순서대로, 미분류는 늘 맨 끝 */
     public List<CategoryRow> categories(long userId) {
         return jdbc.query("""
-            SELECT id, name, ico, system_key, sort_order FROM event_categories WHERE user_id = ?
+            SELECT id, name, ico, color, system_key, sort_order FROM event_categories WHERE user_id = ?
             ORDER BY CASE WHEN system_key IS NULL THEN 0 ELSE 1 END, sort_order, id
             """, CalendarRepository::category, userId);
     }
 
     public Optional<CategoryRow> category(long userId, long id) {
-        return jdbc.query("SELECT id, name, ico, system_key, sort_order FROM event_categories WHERE user_id = ? AND id = ?",
+        return jdbc.query("SELECT id, name, ico, color, system_key, sort_order FROM event_categories WHERE user_id = ? AND id = ?",
             CalendarRepository::category, userId, id).stream().findFirst();
     }
 
     public Optional<CategoryRow> categoryByName(long userId, String name) {
-        return jdbc.query("SELECT id, name, ico, system_key, sort_order FROM event_categories WHERE user_id = ? AND name = ?",
+        return jdbc.query("SELECT id, name, ico, color, system_key, sort_order FROM event_categories WHERE user_id = ? AND name = ?",
             CalendarRepository::category, userId, name).stream().findFirst();
     }
 
@@ -101,6 +102,11 @@ public class CalendarRepository {
     /** 바뀐 줄 수 (같은 이름이 있으면 DuplicateKeyException) */
     public int renameCategory(long userId, long id, String name) {
         return jdbc.update("UPDATE event_categories SET name = ? WHERE user_id = ? AND id = ? AND system_key IS NULL", name, userId, id);
+    }
+
+    /** 색 바꾸기 (null 이면 자동 색으로 되돌림). 미분류도 색은 바꿀 수 있음 */
+    public int setCategoryColor(long userId, long id, String color) {
+        return jdbc.update("UPDATE event_categories SET color = ? WHERE user_id = ? AND id = ?", color, userId, id);
     }
 
     /** 카테고리 삭제: 그 일정은 미분류로, 직접 만든 항목 버튼은 미분류로 옮기되 미분류에 같은 이름이 있으면 기존 버튼을 남기고 이것은 지움 */

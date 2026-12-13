@@ -269,6 +269,7 @@ CREATE TABLE IF NOT EXISTS `event_categories` (
   `user_id` BIGINT UNSIGNED NOT NULL COMMENT '소유 사용자 번호',
   `name` VARCHAR(20) NOT NULL COMMENT '일정 카테고리 이름',
   `ico` VARCHAR(20) NOT NULL DEFAULT '📌' COMMENT '카테고리 그림',
+  `color` CHAR(7) NULL COMMENT '사용자가 고른 색 (#rrggbb) — NULL 이면 화면이 카테고리 순서대로 색을 정함',
   `system_key` ENUM('UNCATEGORIZED') NULL COMMENT '미분류 식별값 — 이름 변경 및 삭제 불가',
   `sort_order` INT NOT NULL DEFAULT 0 COMMENT '표시 순서',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록 일시',
@@ -276,7 +277,8 @@ CREATE TABLE IF NOT EXISTS `event_categories` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_event_categories_user_name` (`user_id`, `name`),
   UNIQUE KEY `uk_event_categories_user_system` (`user_id`, `system_key`),
-  CONSTRAINT `fk_event_categories_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_event_categories_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_event_categories_color` CHECK (`color` IS NULL OR `color` REGEXP '^#[0-9a-f]{6}$')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='사용자별 일정 카테고리';
 
 CREATE TABLE IF NOT EXISTS `event_presets` (

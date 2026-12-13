@@ -59,6 +59,8 @@ type LifeActions = {
   renameCategory: (from: string, to: string) => string | null
   /** 삭제한 카테고리의 항목 · 일정은 미분류로 */
   deleteCategory: (name: string) => string | null
+  /** 카테고리 색 고르기 (null 이면 순서대로 정하는 자동 색) */
+  setCategoryColor: (name: string, color: string | null) => void
   addPreset: (title: string, category: string) => void
   updatePreset: (id: string, title: string, category: string) => void
   removePreset: (id: string) => void
@@ -161,6 +163,10 @@ export const useLifeStore = create<LifeData & LifeActions>()(
         quietly(() => set((s) => moveCategory(s, name, UNCATEGORIZED, { categories: s.categories.filter((c) => c.name !== name) })))
         calendarHooks.onOp?.({ type: 'deleteCategory', name })
         return null
+      },
+      setCategoryColor: (name, color) => {
+        set((s) => ({ categories: s.categories.map((c) => (c.name === name ? { ...c, color: color ?? undefined } : c)) }))
+        calendarHooks.onOp?.({ type: 'categoryColor', name, color })
       },
       addPreset: (title, category) => {
         const id = crypto.randomUUID()

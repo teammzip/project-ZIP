@@ -32,7 +32,7 @@ type EventUpdateRequest = {
   calendarFallback?: CalendarDate['calendarFallback'] | null
 }
 type EventCreateRequest = EventUpdateRequest & { date: string; title: string; source?: 'USER' | 'RENT' | null }
-type ServerCategory = { id: string; name: string; ico: string; system: boolean; items: string[] }
+type ServerCategory = { id: string; name: string; ico: string; color: string | null; system: boolean; items: string[] }
 type ServerPreset = { id: string; title: string; category: string }
 
 const toEvent = (e: ServerEvent): CalEvent => ({
@@ -135,7 +135,7 @@ export function startCalendarSync(userId: string, setTimer: typeof setTimeout = 
         return
       }
       presetIds.clear()
-      const categories: EventCategory[] = cats.data.map((c) => ({ name: c.name, ico: c.ico, items: c.items }))
+      const categories: EventCategory[] = cats.data.map((c) => ({ name: c.name, ico: c.ico, items: c.items, ...(c.color ? { color: c.color } : {}) }))
       const customPresets: CustomPreset[] = presets.data.map((p) => ({ id: p.id, title: p.title, category: p.category }))
       useLifeStore.setState({ categories, customPresets })
     } catch {
@@ -203,6 +203,11 @@ export function startCalendarSync(userId: string, setTimer: typeof setTimeout = 
         await apiClient.patch(`/event-categories/${id}`, { name: op.to })
         categoryIds.delete(op.from)
         categoryIds.set(op.to, id)
+        return
+      }
+      case 'categoryColor': {
+        const id = await categoryId(op.name)
+        await apiClient.patch(`/event-categories/${id}`, { color: op.color ?? '' }) // 빈 문자열 = 자동 색
         return
       }
       case 'deleteCategory': {
