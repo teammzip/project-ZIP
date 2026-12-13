@@ -1,82 +1,20 @@
-import { apiClient } from '@/lib/apiClient'
+import { apiClient, uploadFile } from '@/lib/apiClient'
 import { PHOTO_TYPES } from './attachments'
 import type { NeighborRow, RegionRow } from './neighborExplorer'
 import type { PostSort } from './postSearch'
-import type { Attachment, Comment, Post, PostDraft } from './types'
+import {
+  CATEGORY_CODE, toPostDetail, toPostPage, toPostSummary,
+  type PopularSearchTermsResponse, type PostCountResponse, type PostLikeResponse, type PostList,
+  type SearchTermInput, type ServerPostDetail, type ServerPostSummary,
+} from './serverResponses'
+import type { Attachment, Post, PostDraft } from './types'
 
 /* 커뮤니티 서버 API (frontend/API.md 7장 · backend community). VITE_USE_MOCK=false 일 때만 씀.
- * 서버 모양 → 화면 모양(Post · Comment)으로 바꾸고, 첨부는 먼저 POST /api/files 로 올린 뒤 id 로 붙여요. */
+ * 응답 모양과 화면 모양 변환은 serverResponses.ts, 첨부는 먼저 POST /api/files 로 올린 뒤 id 로 붙여요. */
 
-/** 화면 주제 이름 ↔ 서버 분류 코드 */
-export const CATEGORY_CODE: Record<string, string> = { 자유: 'FREE', 꿀팁: 'TIP', 질문: 'QUESTION', 동네: 'TOWN' }
-const CATEGORY_NAME: Record<string, string> = Object.fromEntries(Object.entries(CATEGORY_CODE).map(([name, code]) => [code, name]))
-export const categoryName = (code: string) => CATEGORY_NAME[code] ?? code
-
-type ServerPerson = { id: string; nickname: string }
-export type ServerComment = { id: string; author: ServerPerson; body: string; mine: boolean; reported: boolean; staff?: boolean; parentId?: string | null; createdAt: string }
-export type ServerAttachment = { id: string; name: string; type: string; size: number; url: string }
-export type ServerPostSummary = {
-  id: string
-  region: { id: string; name: string }
-  category: string
-  title: string
-  body: string
-  author: ServerPerson
-  mine: boolean
-  createdAt: string
-  updatedAt: string
-  views: number
-  likes: number
-  liked: boolean
-  reported: boolean
-  homeTip: boolean
-  commentCount: number
-  /** 첫 사진 주소 (목록 요약 · 상세 모두, 사진이 없으면 null) */
-  thumbnail: string | null
-}
-
-export type ServerPostDetail = ServerPostSummary & {
-  attachments: ServerAttachment[]
-  /** 서버 상세 응답에는 항상 있지만, 댓글이 없는 응답(이전 서버 · 테스트 응답)도 빈 목록으로 다룸 */
-  comments?: ServerComment[]
-}
-
-type PostLikeResponse = Pick<ServerPostSummary, 'liked' | 'likes'>
-type SearchTermInput = { term: string }
-type PopularSearchTermsResponse = { terms: string[] }
-
-export const toComment = (c: ServerComment): Comment => ({ id: c.id, author: c.author.nickname, text: c.body, ownerId: c.author.id, reported: c.reported, staff: !!c.staff, parentId: c.parentId ?? undefined })
-
-export const toAttachment = (a: ServerAttachment): Attachment => ({ id: a.id, name: a.name, type: a.type, size: a.size, data: a.url })
-
-export const toPostSummary = (p: ServerPostSummary): Post => ({
-  id: Number(p.id),
-  region: p.region.name,
-  cat: categoryName(p.category),
-  title: p.title,
-  body: p.body,
-  author: p.author.nickname,
-  ownerId: p.author.id,
-  ts: Date.parse(p.createdAt),
-  views: p.views,
-  likes: p.likes,
-  liked: p.liked,
-  reported: p.reported,
-  homeTip: !!p.homeTip,
-  commentCount: p.commentCount,
-  comments: [],
-  attachments: [],
-  thumbnail: p.thumbnail ?? undefined,
-})
-
-const toPostDetail = (p: ServerPostDetail): Post => ({
-  ...toPostSummary(p),
-  comments: (p.comments ?? []).map(toComment),
-  attachments: p.attachments.map(toAttachment),
-})
+export { CATEGORY_CODE, categoryName } from './serverResponses'
 
 export type Scope = 'here' | 'near' | 'all'
-type PostList<T> = { items: T[]; hasNext: boolean; suggestedQuery?: string }
 export type PostPage = PostList<Post>
 /** "주변 동네" 탭 안내용 동네 이름 (sido: 시 · 도 이름, 시 · 도 자체면 null) */
 export type NeighborRegion = { id: string; name: string; sido: string | null }
@@ -91,9 +29,7 @@ const attachmentIds = (files: Attachment[]) =>
       if (f.id) return f.id
       if (!PHOTO_TYPES.includes(f.type)) throw new Error(`사진(JPEG · PNG)만 붙일 수 있어요: ${f.name}`)
       const blob = await (await fetch(f.data)).blob()
-      const form = new FormData()
-      form.append('file', new File([blob], f.name, { type: f.type }))
-      return (await apiClient.post<{ id: string }>('/files', form)).data.id
+      return (await uploadFile(new File([blob], f.name, { type: f.type }))).id
     }),
   )
 
@@ -117,15 +53,12 @@ export const communityApi = {
   /** regionId: 다른 동네 둘러보기 — 내 동네 대신 그 동네를 기준으로 거름 */
   posts: async (scope: Scope, cat: string, q: string, sort: PostSort, page: number, signal: AbortSignal, regionId?: string): Promise<PostPage> => {
     const params = { ...postFilters(scope, cat, q, regionId), sort, page }
-    const { items, ...pageInfo } = (await apiClient.get<PostList<ServerPostSummary>>('/posts', { params, signal })).data
-    return { ...pageInfo, items: items.map(toPostSummary) }
+    return toPostPage((await apiClient.get<PostList<ServerPostSummary>>('/posts', { params, signal })).data)
   },
-  myPostCount: async (signal: AbortSignal) => (await apiClient.get<{ count: number }>('/posts/my-count', { signal })).data.count,
+  myPostCount: async (signal: AbortSignal) => (await apiClient.get<PostCountResponse>('/posts/my-count', { signal })).data.count,
   /** 내가 쓴 글 (공개 글, 최신순, 20개씩) */
-  myPosts: async (page: number, signal: AbortSignal): Promise<PostPage> => {
-    const { items, ...pageInfo } = (await apiClient.get<PostList<ServerPostSummary>>('/posts/mine', { params: { page }, signal })).data
-    return { ...pageInfo, items: items.map(toPostSummary) }
-  },
+  myPosts: async (page: number, signal: AbortSignal): Promise<PostPage> =>
+    toPostPage((await apiClient.get<PostList<ServerPostSummary>>('/posts/mine', { params: { page }, signal })).data),
   /** 인기 검색어 (최근 7일 많이 검색한 순, 최대 8개) */
   searchTerms: async (signal: AbortSignal) => (await apiClient.get<PopularSearchTermsResponse>('/posts/search-terms', { signal })).data.terms,
   /** 확정한 검색어 한 번 세기 */

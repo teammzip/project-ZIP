@@ -10,7 +10,7 @@ import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
 import { won } from '@/lib/date'
 import { ledgerIncomeOptions, ledgerSpendOptions, monthlyBillsOptions } from '../ledgerQueries'
-import { readMemoDraft } from '../ledgerMemoNavigation'
+import { MEMO_RETURN_PARAM, readMemoDraft } from '../ledgerMemoNavigation'
 import { LedgerMonthContext, useLedgerMonth, type LedgerMonthValue } from '../ledgerMonth'
 import { billingClockReady, ledgerBriefing, ratioText, ledgerMonthSearch, monthTitle, resolveLedgerMonth, shiftMonth, summarizeLedgerMonth, type LedgerMonthSummary } from '../ledgerSummary'
 import { hideLedgerToast, useLedgerToast } from '../ledgerToast'
@@ -44,7 +44,7 @@ function MonthProvider({ clock, children }: { clock: Pick<LedgerMonthValue, 'tim
   const [search, setSearch] = useSearchParams()
   // 메모를 쓰고 돌아오면 그 기록의 달을 다시 보여 줌
   const [draftMonth, setDraftMonth] = useState(() => {
-    const draft = readMemoDraft(search.get('memoReturn'), owner)
+    const draft = readMemoDraft(search.get(MEMO_RETURN_PARAM), owner)
     return draft && !draft.paused ? draft.month : undefined
   })
   const month = resolveLedgerMonth(search.get('month'), draftMonth, clock.currentMonth)

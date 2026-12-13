@@ -15,10 +15,22 @@ export type LedgerMemoDraft = {
   updatedAt?: number
 }
 
+/** 가계부 ↔ 메모 이동에 쓰는 주소 값. 메모 화면은 ?ledgerDraft=키, 가계부로 돌아올 때는 ?memoReturn=키 */
+export const LEDGER_DRAFT_PARAM = 'ledgerDraft'
+export const MEMO_RETURN_PARAM = 'memoReturn'
+const MEMO_PATH = '/my/memo'
+
+/** 메모 화면에서 이 초안을 여는 주소 */
+export const ledgerMemoEditorPath = (key: string) => `${MEMO_PATH}?${LEDGER_DRAFT_PARAM}=${encodeURIComponent(key)}`
+
+/** 지금 주소가 이 초안을 편집 중인 메모 화면인지 */
+export const isLedgerMemoEditorRoute = (key: string, pathname: string, search: string) =>
+  pathname === MEMO_PATH && new URLSearchParams(search).get(LEDGER_DRAFT_PARAM) === key
+
 /** POST /api/memos/ledger-draft 응답 (LedgerMemoDraftResponse 백엔드 record, id 는 문자열 메모 ID) */
 export type LedgerMemoDraftResponse = { id: string }
 
-type LedgerMemoDraftRequest =Pick<LedgerMemoDraft, 'kind' | 'label'> & (
+type LedgerMemoDraftRequest = Pick<LedgerMemoDraft, 'kind' | 'label'> & (
   { memoId: string } | { key: string; incomeType?: LedgerMemoDraft['incomeType'] }
 )
 
@@ -39,7 +51,7 @@ export function readMemoDraft(key: string | null, owner: string | undefined): Le
 }
 export function returnedMemoDraft(owner: string | undefined, kind: LedgerMemoDraft['kind'], incomeType?: string) {
   if (typeof window === 'undefined') return
-  const draft = readMemoDraft(new URLSearchParams(window.location.search).get('memoReturn'), owner)
+  const draft = readMemoDraft(new URLSearchParams(window.location.search).get(MEMO_RETURN_PARAM), owner)
   return draft?.kind === kind && !draft.paused && (!incomeType || draft.incomeType === incomeType) ? draft : undefined
 }
 export function writeMemoDraft(draft: LedgerMemoDraft) {
@@ -61,13 +73,14 @@ export const ledgerMemoPending = (draft: LedgerMemoDraft) => draft.memoPending ?
 
 export function ledgerMemoReturnUrl(draft: LedgerMemoDraft) {
   const url = new URL(draft.returnTo, window.location.origin)
-  url.searchParams.set('memoReturn', draft.key)
+  url.searchParams.set(MEMO_RETURN_PARAM, draft.key)
   return url.pathname + url.search
 }
 
+/** 이어 쓰기: 메모를 아직 확정하지 않았으면 메모 화면, 확정했으면 원래 가계부 화면으로 */
 export function resumeLedgerMemoDraft(draft: LedgerMemoDraft) {
   writeMemoDraft({ ...draft, paused: false })
-  window.location.assign(ledgerMemoPending(draft) ? `/my/memo?ledgerDraft=${draft.key}` : ledgerMemoReturnUrl(draft))
+  window.location.assign(ledgerMemoPending(draft) ? ledgerMemoEditorPath(draft.key) : ledgerMemoReturnUrl(draft))
 }
 
 export function rememberLedgerMemoInput(draft: LedgerMemoDraft, changes: MemoChanges) {
@@ -92,7 +105,7 @@ export function clearMemoDraft(draft?: LedgerMemoDraft) {
 export function openLedgerMemo(input: Omit<LedgerMemoDraft, 'key' | 'returnTo'> & { key?: string }) {
   const key = input.key ?? crypto.randomUUID().replaceAll('-', '')
   const url = new URL(window.location.href)
-  url.searchParams.delete('memoReturn')
+  url.searchParams.delete(MEMO_RETURN_PARAM)
   const previous = readMemoDraft(key, input.owner)
   const draft = { ...previous, ...input, newMemo: previous?.newMemo ?? !input.memoId, key, returnTo: url.pathname + url.search, memoPending: true }
   resumeLedgerMemoDraft(draft)
@@ -112,9 +125,8 @@ export async function discardMemoDraft(draft: LedgerMemoDraft) {
 }
 
 export function isActiveLedgerMemoRoute(draft: LedgerMemoDraft, pathname: string, search: string) {
-  const params = new URLSearchParams(search)
-  return (pathname === '/my/memo' && params.get('ledgerDraft') === draft.key)
-    || (pathname === new URL(draft.returnTo, window.location.origin).pathname && params.get('memoReturn') === draft.key)
+  return isLedgerMemoEditorRoute(draft.key, pathname, search)
+    || (pathname === new URL(draft.returnTo, window.location.origin).pathname && new URLSearchParams(search).get(MEMO_RETURN_PARAM) === draft.key)
 }
 
 export function pauseInactiveLedgerMemoDrafts(owner: string | undefined, pathname: string, search: string) {

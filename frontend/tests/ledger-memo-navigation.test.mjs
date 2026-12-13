@@ -113,3 +113,16 @@ test('임시 입력을 명시적으로 지우면 해당 초안과 새로 만든 
   await s.api.discardMemoDraft(existingMemo)
   assert.deepEqual(s.removedMemos, [9])
 })
+
+test('메모 화면 · 가계부 돌아가기 주소는 한 곳에서 만들고 다른 초안 키와 섞지 않는다', () => {
+  const s = setup(), key = 'b'.repeat(32)
+  assert.equal(s.api.LEDGER_DRAFT_PARAM, 'ledgerDraft')
+  assert.equal(s.api.MEMO_RETURN_PARAM, 'memoReturn')
+  assert.equal(s.api.ledgerMemoEditorPath(key), `/my/memo?ledgerDraft=${key}`)
+  assert.equal(s.api.isLedgerMemoEditorRoute(key, '/my/memo', `?ledgerDraft=${key}&id=3`), true)
+  assert.equal(s.api.isLedgerMemoEditorRoute(key, '/my/memo', `?ledgerDraft=${'c'.repeat(32)}`), false)
+  assert.equal(s.api.isLedgerMemoEditorRoute(key, '/my/budget/expense/spend', `?ledgerDraft=${key}`), false)
+  const draft = { key, owner: '1', kind: 'spend', label: '기타 지출', values: {}, returnTo: '/my/budget/expense/spend?month=2026-12' }
+  assert.equal(s.api.isActiveLedgerMemoRoute(draft, '/my/budget/expense/spend', `?memoReturn=${key}`), true)
+  assert.equal(s.api.ledgerMemoReturnUrl(draft), `/my/budget/expense/spend?month=2026-12&memoReturn=${key}`)
+})
