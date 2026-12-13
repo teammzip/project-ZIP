@@ -103,6 +103,14 @@ GitHub `dev`의 `81c5bd1`은 PR #209를 병합했고, 해당 커밋의 Tests가 
 2. 앱의 `DB_URL`과 `ZIP_UPLOAD_DIR`을 복원 대상으로 지정합니다. 백업을 만든 것과 같은 릴리스로 시작합니다.
 3. `flywayInfo`와 `flyway_schema_history` 결과를 백업 기준과 대조합니다. 두 테스트 계정의 로그인, 가계부 금액·납부 상태, 메모 분리, 사진 URL과 SHA-256을 확인합니다. [프로젝트 복원 검증 기준](project-status.md#검증해야-될-부분)
 
+### 2026-12-13 로컬 복원 리허설
+
+Windows의 Docker 29.9.3, 커밋 `bdae23c`의 `deploy/` 구성과 합성 데이터로 [backup.sh](../../deploy/backup.sh)를 실제 `mysqldump`(MySQL 8.0)로 실행했습니다. 별도 Compose 프로젝트의 빈 볼륨에 복원해 모든 표의 행 수와 `CHECKSUM TABLE`, 외래 키·인덱스 수, 업로드 파일 4개(한글 파일명 포함)의 SHA-256이 원본과 같았습니다. 복원한 DB에서 백엔드가 뜨고 `GET /api/terms`가 `200`이었습니다. 실제 서버·실제 데이터·HTTPS 도메인에서의 복원은 확인하지 않았습니다(KAN-521).
+
+복원 순서: 체크섬 확인(`sha256sum -c`) → 빈 DB 컨테이너 기동 → `gzip -dc zip-*.sql.gz`를 `mysql -uroot`에 입력 → `backend` 이미지의 `tar xzf`로 `uploads-*.tar.gz`를 `/data/uploads`에 풀기 → 백엔드 기동.
+
+리허설 때는 `git archive`로 꺼낸 복사본이 `core.autocrlf=true` 설정 때문에 CRLF가 되어 LF로 바꿔 실행했습니다. 같은 설정의 Windows에서 새로 클론해도 `deploy/backup.sh`와 `deploy/mysql/01-accounts.sh`가 CRLF였습니다. 2026-12-13 [.gitattributes](../../.gitattributes)에 `*.sh text eol=lf`를 더한 뒤 새 클론이 LF인 것을 확인했습니다(커밋 전). Linux에서 클론하면 원래 LF입니다.
+
 ## 6. DB 장애와 복구 경보 확인
 
 내부 관리 포트에 수집기를 연결하고 `/actuator/prometheus`에서 월세 알림, 계약 자동 등록, 데이터 정리 지표를 확인합니다. 복원 환경에서 앱과 MySQL 사이의 연결을 잠시 끊었다가 되돌리고 아래 결과를 기록합니다. [관리 포트와 지표 설정](../../backend/README.md#백엔드-운영-감시)

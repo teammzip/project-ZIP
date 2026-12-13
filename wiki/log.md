@@ -2326,3 +2326,19 @@
 
 - 설문 요청이 원본 JSON을 검증해 월급 서비스에 초안·자동 등록·실수령액 기록 타입을 전달합니다. 공개 API와 DB 형식은 유지합니다. [설문 월급 저장 규칙](topics/fixed-expenses.md#월급-설정-저장-요청-dto)
 - 최종 작업 트리의 H2 통합 테스트 66건(설문 17, 월급 22, 수입 문서 27)이 통과했습니다. 초안 단독 저장, 수령일 도래 시 자동 거래 생성, 실수령액 방식에서 자동 거래 미생성, 계약 실패 시 세 방식 모두 롤백, 문서 저장 실패 후 재시도를 확인했습니다. [설문 통합 테스트](../backend/src/test/java/com/zip/backend/HousingOnboardingTests.java)
+
+## [2026-12-13] record | 로컬 백업·복원 리허설
+
+- 합성 데이터로 덤프·업로드 백업과 별도 Compose 복원을 확인했고 DB·파일이 원본과 같았습니다. 리허설 컨테이너·볼륨·이미지는 지웠습니다. [staging-rehearsal](topics/staging-rehearsal.md)
+
+## [2026-12-13] record | 로컬 경보 발생·해제 리허설
+
+- DB 차단과 수집 인증 실패에서 경보 발생·해제 알림이 임시 수신기에 도착했습니다. 리허설 컨테이너·볼륨·이미지는 지웠습니다. [경보 확인 범위](../deploy/monitoring/README.md#로컬에서-확인한-범위-2026-12-13)
+
+## [2026-12-13] record | 셸 스크립트 줄바꿈 지정
+
+- `core.autocrlf=true`인 새 클론에서 배포 셸 스크립트가 CRLF가 되는 것을 재현했고 `.gitattributes`의 `*.sh text eol=lf`로 LF가 되는 것을 확인했습니다. 이 PC의 기존 작업 파일은 원래 LF였습니다. [staging-rehearsal](topics/staging-rehearsal.md)
+
+## [2026-12-13] record | 로컬 MySQL 계정 구성 확인
+
+- 로컬 MySQL에 별도 마이그레이션 계정이 없음을 기록했습니다. [project-status](topics/project-status.md)
