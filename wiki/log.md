@@ -2635,3 +2635,7 @@
 ## [2026-12-14] record | 스테이징 일일 백업 예약
 
 - zip-staging에 매일 04:00 KST 백업 예약을 만들고 같은 명령의 시험 실행을 확인했습니다. 예약 시각의 실제 실행, 실패 알림, VM 밖 보관은 남아 있습니다. [결과](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)
+
+## [2026-12-14] record | KAN-524·525 완료 처리
+
+- 사용자 승인 후 두 티켓에 검증 결과와 확인하지 않은 범위를 댓글로 남기고 `완료`로 바꿨습니다. 근거는 [배포 DB 적용 확인](topics/database.md)과 [스테이징 배포 기록](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)입니다.
