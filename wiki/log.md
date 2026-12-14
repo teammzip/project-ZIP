@@ -2735,3 +2735,11 @@
 ## [2026-12-15] record | KAN-522 완료 처리
 
 - 사용자 승인으로 [KAN-522](https://teamzip1234.atlassian.net/browse/KAN-522?focusedCommentId=10105)에 경보 시험 결과 댓글을 남기고 완료로 바꿨습니다. `Watchdog` 하트비트 연결과 5xx·힙·연결 풀 경보의 실제 발생은 하지 않은 것으로 남겼습니다. [시험 기록](topics/staging-rehearsal.md#2026-12-15-kan-522-복원-환경의-db-장애수집-단절-경보)
+
+## [2026-12-15] record | KAN-521 복원 앱 로그인·화면 확인
+
+- 복원 환경에서 사용자가 로그인한 뒤 홈·메모·가계부·내 정보 화면과 사진 URL의 SHA-256을 확인했습니다. 확인 방식과 범위는 [기록](topics/staging-rehearsal.md#2026-12-15-kan-521-복원-앱-로그인화면-확인)에 있습니다.
+
+## [2026-12-15] record | KAN-521 댓글
+
+- 사용자 요청으로 [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521?focusedCommentId=10106)에 복원 대조·화면 확인 결과를 댓글로만 남겼습니다. 상태는 해야 할 일 그대로이고 VM 밖 백업 보관 등이 남았습니다. [기록](topics/staging-rehearsal.md#2026-12-15-kan-521-복원-앱-로그인화면-확인)
