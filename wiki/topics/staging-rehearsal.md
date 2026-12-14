@@ -113,7 +113,9 @@ GCP 콘솔과 브라우저 SSH에서 조회했습니다. 이 조회에서는 설
 - 남은 일: `backend`→`dev` PR은 사용자가 남은 작업과 함께 병합합니다. 서버 폴더는 분리 HEAD이므로 다음 재배포 때 `git checkout dev` 후 갱신합니다.
 - 되돌릴 때: `zip-backend:1c23cb2` 이미지를 `latest`로 다시 태그하고 위 두 Compose 파일로 `up -d`합니다. DB 복원은 필요 없습니다.
 
-**KAN-525 추가 배포(2026-12-14, 사용자 승인):** 같은 VM을 `59bd6da`(기능 커밋 `ec6885a`, 탈퇴 파일 삭제 7일 시한 경보)로 올렸습니다. 배포 전 같은 커밋의 별도 작업 트리에서 H2 587건(2건 제외, 실패 0)·MySQL 50건이 통과했습니다. 백업은 `zip-20261214-022758.sql.gz`, `uploads-20261214-022758.tar.gz`이고, 두 Compose 파일로 `up -d`한 뒤 `alerts.yml` 반영을 위해 Prometheus를 재시작했습니다. 확인 결과 컨테이너 6개 실행, 백엔드 재시작 0회, 오류 줄 0건, `ZipWithdrawalFileDeletionOverdue` 규칙 등록, `zip_withdrawal_file_deletions_overdue` 값 `0`, 경보는 `Watchdog`뿐이며 공개 주소 응답은 위와 같았습니다. 시한 초과를 만들어 경보가 전달되는지는 확인하지 않았습니다. 직전 이미지는 `zip-backend:5b8ffc8`입니다. 이후 커밋된 [백업 30일 보존 정리](../../deploy/backup.sh)(`db41ca8`)는 서버에 반영하지 않았습니다.
+**KAN-525 추가 배포(2026-12-14, 사용자 승인):** 같은 VM을 `59bd6da`(기능 커밋 `ec6885a`, 탈퇴 파일 삭제 7일 시한 경보)로 올렸습니다. 배포 전 같은 커밋의 별도 작업 트리에서 H2 587건(2건 제외, 실패 0)·MySQL 50건이 통과했습니다. 백업은 `zip-20261214-022758.sql.gz`, `uploads-20261214-022758.tar.gz`이고, 두 Compose 파일로 `up -d`한 뒤 `alerts.yml` 반영을 위해 Prometheus를 재시작했습니다. 확인 결과 컨테이너 6개 실행, 백엔드 재시작 0회, 오류 줄 0건, `ZipWithdrawalFileDeletionOverdue` 규칙 등록, `zip_withdrawal_file_deletions_overdue` 값 `0`, 경보는 `Watchdog`뿐이며 공개 주소 응답은 위와 같았습니다. 시한 초과를 만들어 경보가 전달되는지는 확인하지 않았습니다. 직전 이미지는 `zip-backend:5b8ffc8`입니다. 이후 커밋된 백업 30일 보존 정리(`db41ca8`)는 아래에서 반영했습니다.
+
+**백업 보존 정리 반영(2026-12-14, 사용자 요청):** 서버 폴더를 `0768ab7`로 올려 [백업 스크립트](../../deploy/backup.sh)를 갱신했습니다(컨테이너 재빌드·재시작 없음). 문법 검사를 통과했고, 임시 폴더의 가짜 파일로 정리 구문만 실행해 40일 지난 `zip-`·`uploads-`·`checksums-` 파일은 삭제되고 10일 된 파일과 다른 이름의 파일은 남는 것을 확인했습니다. 현재 `/var/backups/zip/`에는 30일이 지난 파일이 없어 삭제 대상이 없고, 실제 백업 실행은 하지 않았습니다. 확인한 cron·systemd 타이머에 ZIP 백업 예약은 없었습니다. 정리는 `backup.sh`가 성공할 때만 실행되므로, 30일 보존을 지키려면 정기 실행 예약이 필요합니다.
 
 ### Vercel·Render·TiDB 배포 초안 검토
 
