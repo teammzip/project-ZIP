@@ -2666,9 +2666,21 @@
 - OpenAPI에서 경로와 `SettingsSaveRequest`를 지워 줄 번호가 당겨졌으므로, 주제 문서의 `openapi.yaml#L…` 링크를 새 줄 번호로 옮겼습니다(작업 로그의 옛 링크는 그대로).
 - 스테이징 접근 기록으로 외부 호출이 없었는지는 확인하지 않았습니다.
 
+## [2026-12-14] record | 커밋에 섞인 다른 작업의 삭제 되돌림
+
+- KAN-520 기록 커밋 `08c134b`에 먼저 스테이징돼 있던 `SettingsRequest.java` 삭제가 함께 들어가 푸시됐고, `a3c4967`로 되살렸습니다. 커밋 전에는 `git diff --cached`로 스테이징 목록을 먼저 확인합니다.
+
 ## [2026-12-15] record | KAN-517 완료 조건 대조
 
 - SSH 제한(`0.0.0.0/0` 허용)만 남았습니다. Jira 상태는 바꾸지 않았습니다. [확인 결과](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-15] record | Nori 서울 격리 VM 3 CPU 병목 개선 및 반복 시험 정리
+
+- 사용자 승인 범위의 새 VM·전용 VPC에서 운영형 7회와 고정 부하 2회 완료, 최종 운영형 두 번 100% 처리·공개 범위 위반 0건이나 검색 p95 500ms 미달로 도입 보류를 유지했습니다. 시험 자원 0개, IAP 비활성 복원, 기존 스테이징 상태와 12월 14일까지 프로젝트 순청구액 0원을 확인했습니다. [시험 방법·판정](topics/community-operations.md#2026-12-14-별도-vm-3-cpu-목록-병목-개선-시험) · [별도 결과](../db/tests/community-search/nori-cloud-three-capacity-results-v1.json)
+
+## [2026-12-15] record | Nori 400ms 후보 고정 및 운영형 추가 반복
+
+- 새 1시간 제한 격리 VM에서 400ms 후보의 고정 시험 1회와 운영형 3회를 실행했습니다. 운영형 첫 실패 이후 2·3회 연속 합격, 고정 합격, 모든 실행 DB-ES·공개 범위 위반 0건을 확인했습니다. 관측 최소 합격을 3 논리 vCPU로 갱신했으나 변동성과 실제 운영 부하가 남아 운영 보류 및 4 vCPU 이상 권장을 유지했습니다. 자동 회수·시험 자원 삭제·기존 스테이징 정상 및 순청구액 0원 재확인. [추가 검증](topics/community-operations.md#2026-12-15-400ms-재구축-경합-조정의-추가-원격-검증) · [결과 파일](../db/tests/community-search/nori-cloud-three-paced400-results-v1.json)
 
 ## [2026-12-15] record | SSH를 IAP 대역으로 제한
 
@@ -2677,3 +2689,37 @@
 ## [2026-12-15] record | KAN-517 완료 처리
 
 - 사용자 승인 후 확인 결과를 댓글로 남기고 [KAN-517](https://teamzip1234.atlassian.net/browse/KAN-517?focusedCommentId=10104)을 `완료`로 바꿨습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-15] record | 첫 예약 백업 확인
+
+- `zip-staging`의 04:00 KST 예약 백업과 체크섬을 [스테이징 리허설](topics/staging-rehearsal.md)에 기록했습니다. 사진이 든 `20261214-030238` 백업도 체크섬이 맞아 KAN-521 복원 대조에 쓸 수 있습니다.
+
+## [2026-12-15] record | SSH가 IAP 경로만 허용됨
+
+- 콘솔 VPC 방화벽에서 `default-allow-ssh`의 원본 범위가 `35.235.240.0/20`(IAP)인 것을 확인했습니다. IAM에는 작업 계정의 IAP 보안 터널 사용자 역할이 있습니다. 2026-12-15 다른 작업 세션이 KAN-517 완료 처리와 함께 이 범위를 제한했다고 알려 왔습니다(변경 시각과 Jira 상태는 이 세션에서 확인하지 않음).
+- 콘솔 브라우저 SSH의 기본 주소(외부 IP 직접 접속)는 `zip-staging`과 KAN-521 임시 VM `zip-restore` 모두 22번 포트 연결 실패였습니다. 주소에 `useAdminProxy=true`를 붙이면 브라우저 SSH 승인 창까지 진행합니다. 승인 뒤 접속 성공은 아직 확인하지 않았습니다.
+- 같은 시각 스테이징 홈과 `/api/terms`는 200이었습니다. [스테이징 배포 연습](topics/staging-rehearsal.md)
+
+## [2026-12-15] record | KAN-521 복원 준비와 과금 확인
+
+- 임시 VM `zip-restore`에 Docker를 설치하고 커밋 `3568581`을 받아 새 임의 비밀값으로 백엔드 이미지를 빌드했으며 빈 `db` 컨테이너가 healthy가 됐습니다. 백업 복원은 `zip-staging` SSH 승인 뒤에 이어갑니다.
+- 브라우저 SSH의 승인(Authorize) 버튼은 `accounts.google.com` 팝업을 열어 사람이 직접 눌러야 합니다. 자동 클릭은 브라우저 패널이 팝업을 막습니다.
+- 결제 보고서(2026-12-01~14, 이 프로젝트): Compute Engine ₩2,841, Networking ₩169가 발생했고 "기타 절감"으로 같은 금액이 빠져 ₩0입니다. 크레딧 종류와 잔액은 작업 계정에 `billing.accounts.get` 권한이 없어 확인하지 못했습니다. `zip-restore` 사용분의 반영 여부도 확인하지 않았습니다.
+
+## [2026-12-15] record | zip-staging 브라우저 SSH 인증 실패
+
+- IAP 경로(`useAdminProxy=true`)로 `zip-staging`에 접속하면 승인 뒤 "SSH authentication has failed"가 반복됐습니다. 같은 방식의 `zip-restore` 접속은 성공했습니다.
+- 직렬 포트 1 로그에는 게스트 에이전트가 작업 계정의 임시 키를 추가·갱신하고 만료 뒤 제거한 기록이 있어 키 전달은 동작합니다. 같은 로그에 sshd 줄은 없어 실패 원인은 확인하지 못했습니다. 백업 파일 이동과 복원은 아직 하지 않았습니다.
+
+## [2026-12-15] record | KAN-521 복원·대조 결과
+
+- 백업 `20261214-030238`을 임시 VM에 복원해 Flyway 29건, 기존 계정 5개의 데이터, 탈퇴한 테스트 계정의 지출·메모·사진 SHA-256을 대조했습니다. 결과와 남은 확인·결정은 [스테이징 배포 연습](topics/staging-rehearsal.md#2026-12-15-kan-521-별도-vm-복원대조)에 있습니다.
+
+## [2026-12-15] record | KAN-521 임시 복원 VM 삭제
+
+- 사용자 요청으로 `zip-restore`와 부팅 디스크를 삭제하고 목록에서 확인했습니다. [복원·대조 기록](topics/staging-rehearsal.md#2026-12-15-kan-521-별도-vm-복원대조)
+
+## [2026-12-15] record | KAN-522 착수 보류
+
+- 사용자가 `zip-restore`를 KAN-522에 쓰기로 승인했지만 다른 작업 세션의 삭제가 먼저 끝나 VM이 없었습니다(`gcloud` 목록과 접속 오류로 확인). 알림 웹훅 파일 복사와 모니터링 기동은 실행되지 않았습니다.
+- KAN-522를 복원 환경에서 하려면 VM을 새로 만들고 `zip-staging`의 백업을 다시 복원해야 합니다. [복원·대조 기록](topics/staging-rehearsal.md#2026-12-15-kan-521-별도-vm-복원대조)
