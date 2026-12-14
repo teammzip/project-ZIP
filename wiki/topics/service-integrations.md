@@ -55,7 +55,7 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 2026-11-29에 대화 목록은 `AiConversationResponse`로, 메시지 목록과 질문·답변 저장 결과는 `AiMessageResponse`로 타입화했습니다. 목록의 ID와 수정 시각은 문자열이며, 값이 없는 `title`과 `topic`은 각각 `null`로 보냅니다. `entryPoint`도 목록에 포함됩니다. [대화 목록 DTO](../../backend/src/main/java/com/zip/backend/ai/AiConversationResponse.java) · [AI 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
-2026-12-12에 대화 생성 응답을 `AiConversationResponse.Created`로 정의했습니다. 생성은 `201`과 문자열 `{ id }`를 반환합니다. 목록은 선택 `entryPoint`로 홈 또는 AI 화면을 거를 수 있고 생략 시 두 위치를 함께 읽습니다. 최근 20개까지 수정 시각과 ID 내림차순으로 정렬합니다. 생성의 선택 `topic`, 목록의 `entryPoint`와 `title`·`topic`의 `null`을 OpenAPI와 프론트 타입에 맞췄습니다. 홈의 최근 대화와 AI 화면 목록이 같은 요청 함수와 목록 타입을 씁니다. [생성 구현](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L86) · [OpenAPI 경로](../../backend/openapi.yaml#L1378) · [생성 응답 스키마](../../backend/openapi.yaml#L3499) · [프론트 API](../../frontend/API.md#8-ai-)
+2026-12-12에 대화 생성 응답을 `AiConversationResponse.Created`로 정의했습니다. 생성은 `201`과 문자열 `{ id }`를 반환합니다. 목록은 선택 `entryPoint`로 홈 또는 AI 화면을 거를 수 있고 생략 시 두 위치를 함께 읽습니다. 최근 20개까지 수정 시각과 ID 내림차순으로 정렬합니다. 생성의 선택 `topic`, 목록의 `entryPoint`와 `title`·`topic`의 `null`을 OpenAPI와 프론트 타입에 맞췄습니다. 홈의 최근 대화와 AI 화면 목록이 같은 요청 함수와 목록 타입을 씁니다. [생성 구현](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L86) · [OpenAPI 경로](../../backend/openapi.yaml#L1360) · [생성 응답 스키마](../../backend/openapi.yaml#L3462) · [프론트 API](../../frontend/API.md#8-ai-)
 
 메시지의 문자열 ID·역할·본문·작성 시각과 `{ user, reply }` 구조를 유지합니다. 카드가 없으면 `card`를 생략합니다. 카드가 있으면 `type`과 `data`로 반환하고, 지출 요약과 여러 종류의 링크가 사용하는 `data`는 원래 JSON 구조를 보존합니다. 고지서 사진의 인식·등록·취소 응답도 같은 메시지 DTO를 `reply`에 사용합니다. [메시지 DTO](../../backend/src/main/java/com/zip/backend/ai/AiMessageResponse.java) · [대화 서비스](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [고지서 API](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
 
@@ -65,7 +65,7 @@ AI 질문 요청은 화면에서 45초를 기다립니다(`AI_REPLY_TIMEOUT`). 2
 
 DTO 적용 전후에 H2의 AI 대화·월별 고정 지출 통합 테스트 31개를 실행해 통과했습니다. 대화 목록의 `null` 필드, 카드 없는 메시지의 키 생략, 지출 요약과 고지서 등록 링크의 카드 구조를 HTTP 응답으로 확인했습니다. [AI 대화 통합 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java)
 
-OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1393) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
+OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`의 `null` 가능 여부가 빠져 있습니다. 현재 구현은 위 응답 테스트와 프론트의 `ConversationSummary` 타입에서 확인할 수 있습니다. [OpenAPI 대화 목록](../../backend/openapi.yaml#L1375) · [프론트 응답 타입](../../frontend/src/features/ai/api.ts)
 
 ## AI 대화 카드 저장 요청 DTO
 
@@ -77,11 +77,11 @@ OpenAPI의 대화 목록 정의에는 응답의 `entryPoint`와 `title`·`topic`
 
 PR #209 이후 로컬 작업 트리의 구현에서는 대화 조회와 답변 저장 응답의 `card: { type, data }` 형식을 유지합니다. 저장된 지출 요약과 링크 데이터는 응답 타입으로 읽고, 기존 JSON과 필드·값이 달라지는 경우에는 저장한 값을 돌려줍니다. 카드가 없거나 저장된 카드 JSON을 읽을 수 없으면 메시지에서 카드를 생략합니다. 브라우저는 해석할 수 없는 카드가 있으면 답변 텍스트를 표시합니다. [카드 응답 읽기](../../backend/src/main/java/com/zip/backend/ai/AiStoredCard.java) · [프론트 응답 처리](../../frontend/src/features/ai/api.ts) · [API 계약](../../frontend/API.md#8-ai-)
 
-예전 지출 요약의 `fixed`·`rows`·`top` 생략과 명시적 `top: null`을 각각 보존합니다. 등록된 고지서 링크는 `bill.id`와 `bill.month`가 모두 있어야 월별 신고서로 연결됩니다. 등록 월이 없는 예전 고지서 링크는 고정 지출 목록을 엽니다. 등록 직후 응답과 재시도·대화 조회의 카드 값을 대조했습니다. [카드 응답 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [프론트 복원 테스트](../../frontend/tests/ai-conversation-history.test.mjs) · [OpenAPI 카드 응답](../../backend/openapi.yaml#L3518)
+예전 지출 요약의 `fixed`·`rows`·`top` 생략과 명시적 `top: null`을 각각 보존합니다. 등록된 고지서 링크는 `bill.id`와 `bill.month`가 모두 있어야 월별 신고서로 연결됩니다. 등록 월이 없는 예전 고지서 링크는 고정 지출 목록을 엽니다. 등록 직후 응답과 재시도·대화 조회의 카드 값을 대조했습니다. [카드 응답 테스트](../../backend/src/test/java/com/zip/backend/AiChatTests.java) · [고지서 통합 테스트](../../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java) · [프론트 복원 테스트](../../frontend/tests/ai-conversation-history.test.mjs) · [OpenAPI 카드 응답](../../backend/openapi.yaml#L3481)
 
 ## AI 사진 대화
 
-2026-11-29에 AI 화면의 일반 사진을 글 없이도 보낼 수 있게 바꿨습니다. `POST /api/ai/conversations/{id}/messages`의 multipart는 2MB 이하 JPG·PNG `photo` 한 장과 선택 `text`·`topic`을 받습니다. Gemini에는 같은 대화방의 최근 메시지 최대 12개와 현재 사진을 보냅니다. 사진만 보냈을 때 관련 대화가 있으면 그 맥락을 참고하고, 새 대화라면 사진에서 확인할 수 있는 내용을 설명하도록 요청합니다. JSON 요청에는 기존대로 질문 텍스트가 필요합니다. [화면](../../frontend/src/features/ai/components/AiChat.tsx) · [사용 방법](../../frontend/src/features/ai/usageGuide.ts) · [프론트 요청](../../frontend/src/features/ai/api.ts) · [서버 요청](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [메시지 요청 OpenAPI](../../backend/openapi.yaml#L1441) · [Gemini 이미지 입력](https://aistudio.google.com/docs/image-understanding)
+2026-11-29에 AI 화면의 일반 사진을 글 없이도 보낼 수 있게 바꿨습니다. `POST /api/ai/conversations/{id}/messages`의 multipart는 2MB 이하 JPG·PNG `photo` 한 장과 선택 `text`·`topic`을 받습니다. Gemini에는 같은 대화방의 최근 메시지 최대 12개와 현재 사진을 보냅니다. 사진만 보냈을 때 관련 대화가 있으면 그 맥락을 참고하고, 새 대화라면 사진에서 확인할 수 있는 내용을 설명하도록 요청합니다. JSON 요청에는 기존대로 질문 텍스트가 필요합니다. [화면](../../frontend/src/features/ai/components/AiChat.tsx) · [사용 방법](../../frontend/src/features/ai/usageGuide.ts) · [프론트 요청](../../frontend/src/features/ai/api.ts) · [서버 요청](../../backend/src/main/java/com/zip/backend/ai/AiController.java) · [메시지 요청 OpenAPI](../../backend/openapi.yaml#L1423) · [Gemini 이미지 입력](https://aistudio.google.com/docs/image-understanding)
 
 ZIP 대화 기록에는 질문 문구와 답변만 남깁니다. 질문이 없으면 `사진을 첨부했어요.`를 기록하며, 나중에 대화방을 열면 이 문구와 답변을 볼 수 있습니다. 사진 요청은 기존 일일 AI 한도에 포함되고, Gemini 호출이 실패하면 횟수를 되돌립니다. 사진 업로드를 포함하는 브라우저 요청은 45초 제한을 사용합니다. [대화 기록과 한도](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [Gemini 요청](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [브라우저 검증](../../frontend/e2e/ai-message.spec.ts) · [서버 검증](../../backend/src/test/java/com/zip/backend/AiChatTests.java)
 
@@ -89,7 +89,7 @@ ZIP 대화 기록에는 질문 문구와 답변만 남깁니다. 질문이 없�
 
 ## Gemini 요청과 고지서 데이터
 
-2026-11-28 로컬 `b20bc2c` 기준으로 확인했습니다. 일반 상담과 고지서 사진 인식은 모두 Spring 서버에서 Google Gemini REST API의 `v1beta generateContent`를 호출합니다. 기본 모델은 `gemini-3.1-flash-lite`이며 `GEMINI_MODEL`로 바꿀 수 있습니다. `GEMINI_API_KEY`는 서버가 요청 헤더에 넣습니다. 일반 상담은 DB에서 읽은 최근 메시지 최대 12개와 새 질문을 보냅니다. 두 기능은 서울 시간 기준 회원별 하루 기본 30회의 한도를 공유합니다. 인식 성공 후 등록을 취소해도 분석에 사용한 횟수는 유지됩니다. [서버 설정](../../backend/src/main/resources/application.properties) · [Gemini 클라이언트](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [일일 한도](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [AI 고지서 OpenAPI](../../backend/openapi.yaml#L1521) · [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
+2026-11-28 로컬 `b20bc2c` 기준으로 확인했습니다. 일반 상담과 고지서 사진 인식은 모두 Spring 서버에서 Google Gemini REST API의 `v1beta generateContent`를 호출합니다. 기본 모델은 `gemini-3.1-flash-lite`이며 `GEMINI_MODEL`로 바꿀 수 있습니다. `GEMINI_API_KEY`는 서버가 요청 헤더에 넣습니다. 일반 상담은 DB에서 읽은 최근 메시지 최대 12개와 새 질문을 보냅니다. 두 기능은 서울 시간 기준 회원별 하루 기본 30회의 한도를 공유합니다. 인식 성공 후 등록을 취소해도 분석에 사용한 횟수는 유지됩니다. [서버 설정](../../backend/src/main/resources/application.properties) · [Gemini 클라이언트](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [일일 한도](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [AI 고지서 OpenAPI](../../backend/openapi.yaml#L1503) · [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
 
 2026-12-11 [서버 설정](../../backend/src/main/resources/application.properties)에 커뮤니티 쓰기 횟수 제한 값 `zip.community.*`를 추가했습니다. 모두 기본값이 있어 배포 때 새로 넣을 환경 변수는 없고, 바꿀 때만 `ZIP_COMMUNITY_*`로 덮어씁니다. 이 문서가 다루는 외부 서비스·배포 설정은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한) 같은 날 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)도 대조했으며 이 문서의 AI·외부 서비스 API 계약은 바뀌지 않았습니다.
 
@@ -103,7 +103,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 2026-12-13 로컬 `backend`에 적용했습니다. 서버는 필수 `month`·`timeZone`과 선택 `question`을 쿼리와 multipart 텍스트 필드에서 기존 방식대로 읽은 뒤 `BillPhotoRequest`로 묶습니다. 월 형식과 지정 시간대의 미래 월 제한, 질문 길이를 확인한 뒤 공통 사진 검사를 실행합니다. 질문을 생략하거나 빈 문자열을 보내면 기본 문구를 사용합니다. 공백뿐인 질문은 `400`입니다. [서버 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoRequest.java) · [사진 인식 API](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [공통 사진 검사](../../backend/src/main/java/com/zip/backend/documents/DocumentPhoto.java)
 
-프론트의 `readBillPhoto`는 타입 있는 요청을 받아 월·시간대를 쿼리로, 사진·질문을 multipart로 보냅니다. OpenAPI에 두 입력 위치와 필드별 필수 조건을 모두 표시합니다. 프론트 화면은 유효한 질문이 있어야 폼을 제출하며, 서버 기본 질문은 API를 직접 호출할 때 적용됩니다. [프론트 요청·응답 타입](../../frontend/src/features/ai/api.ts) · [OpenAPI](../../backend/openapi.yaml#L1521) · [API 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
+프론트의 `readBillPhoto`는 타입 있는 요청을 받아 월·시간대를 쿼리로, 사진·질문을 multipart로 보냅니다. OpenAPI에 두 입력 위치와 필드별 필수 조건을 모두 표시합니다. 프론트 화면은 유효한 질문이 있어야 폼을 제출하며, 서버 기본 질문은 API를 직접 호출할 때 적용됩니다. [프론트 요청·응답 타입](../../frontend/src/features/ai/api.ts) · [OpenAPI](../../backend/openapi.yaml#L1503) · [API 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
 ### AI 대화 고지서 응답 DTO
 
@@ -117,7 +117,7 @@ Google 공식 문서에서 `gemini-3.1-flash-lite`의 이미지 입력과 구조
 
 #### AI 고지서 등록·취소 요청 DTO
 
-2026-12-09 적용. `BillPhotoDecisionRequest`는 `{ "register": true }`를 등록, `{ "register": false }`를 취소로 읽습니다. 생략, `null`, 문자열·숫자처럼 JSON 불리언이 아닌 값은 `400`을 반환합니다. 추가 필드는 기존 호출 호환을 위해 무시합니다. 입력 검증이 통과해야 초안 처리 트랜잭션을 시작합니다. 유효하지 않은 입력은 가계부와 대화 기록을 바꾸지 않으며, 유효 시간 안에 같은 초안으로 올바른 결정을 보낼 수 있습니다. 이미 처리한 같은 결정은 저장된 답변을 돌려줍니다. [서버 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoDecisionRequest.java) · [검증과 결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [OpenAPI](../../backend/openapi.yaml#L1564) · [프론트 API 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
+2026-12-09 적용. `BillPhotoDecisionRequest`는 `{ "register": true }`를 등록, `{ "register": false }`를 취소로 읽습니다. 생략, `null`, 문자열·숫자처럼 JSON 불리언이 아닌 값은 `400`을 반환합니다. 추가 필드는 기존 호출 호환을 위해 무시합니다. 입력 검증이 통과해야 초안 처리 트랜잭션을 시작합니다. 유효하지 않은 입력은 가계부와 대화 기록을 바꾸지 않으며, 유효 시간 안에 같은 초안으로 올바른 결정을 보낼 수 있습니다. 이미 처리한 같은 결정은 저장된 답변을 돌려줍니다. [서버 요청 DTO](../../backend/src/main/java/com/zip/backend/bills/BillPhotoDecisionRequest.java) · [검증과 결정 처리](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java) · [OpenAPI](../../backend/openapi.yaml#L1546) · [프론트 API 계약](../../frontend/API.md#고지서-인식-후-확인-등록-기존-즉시-등록-흐름-대체)
 
 ### 문서 처리 자동화 적용 검토
 

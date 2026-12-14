@@ -2659,3 +2659,9 @@
 ## [2026-12-14] record | KAN-520 탈퇴 파일 삭제·재시도 확인
 
 - 스테이징에서 한 번 실패한 사진 삭제가 재시도로 지워진 것을 [스테이징 리허설](topics/staging-rehearsal.md#2026-12-14-kan-520-데이터-분리사진-기록-재배포-전)에 기록했습니다. 다른 계정 파일 보존은 확인하지 않았습니다.
+
+## [2026-12-14] record | KAN-503 범용 생활 설정 API 삭제
+
+- moon 결정(2026-12-14)으로 화면에서 쓰지 않던 `GET`·`PUT /api/me/settings`와 `SettingsRequest`를 없앴습니다. 읽기는 `GET /api/me/home-info`의 `settings`, 알림 저장은 `PATCH /api/me/settings/notifications`가 맡습니다. [삭제 내용](topics/home-info.md#생활-설정-전체-저장-요청-dto) · [API 목록](topics/application.md#2026-12-06-사용처-재확인)
+- OpenAPI에서 경로와 `SettingsSaveRequest`를 지워 줄 번호가 당겨졌으므로, 주제 문서의 `openapi.yaml#L…` 링크를 새 줄 번호로 옮겼습니다(작업 로그의 옛 링크는 그대로).
+- 스테이징 접근 기록으로 외부 호출이 없었는지는 확인하지 않았습니다.

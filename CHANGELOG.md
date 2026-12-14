@@ -32,6 +32,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-14
+- moon — 화면에서 쓰지 않던 범용 생활 설정 `GET`·`PUT /api/me/settings`를 없앴습니다(KAN-503). 설정 읽기는 `GET /api/me/home-info`의 `settings`, 알림 저장은 `PATCH /api/me/settings/notifications`를 그대로 씁니다. OpenAPI·`API.md`·Postman도 정리했습니다. DB 변화 없음. [삭제 내용](wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
 - moon — 같은 이메일 계정이 있어 소셜 로그인을 거절할 때, 기존 계정의 로그인 수단(아이디·이메일 또는 가입한 소셜)을 안내합니다. API 코드는 `EMAIL_EXISTS` 그대로입니다. [연결 조건](wiki/topics/application.md#같은-이메일-계정의-소셜-로그인-연결)
 - moon — `deploy/backup.sh`가 새 백업에 성공하면 같은 폴더에서 30일이 지난 백업(DB 덤프·업로드·체크섬)을 지웁니다. `BACKUP_KEEP_DAYS`로 바꾸고 0이면 지우지 않습니다. [D1 결정](wiki/topics/project-status.md#출시-전-결정-안건-kan-509)
 - moon — 탈퇴 파일 삭제에 7일 시한을 두고, 시한을 넘긴 대기 건 수를 지표로 내보내 경보를 보냅니다(KAN-525). API·DB 변화 없음. [시한과 경보](wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)

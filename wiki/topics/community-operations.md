@@ -45,7 +45,7 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 ### 인기 검색어 요청·응답 DTO
 
-2026-12-08 로컬 작업 트리에 적용. `POST /api/posts/search-terms`는 `SearchTermInput`으로 `term`을 받고, 서비스가 공백과 대소문자를 정리한 뒤 1~40자와 제어 문자를 검사합니다. 기록 성공, 같은 회원의 하루 중복, 일일 30개 한도는 본문 없이 `204`입니다. 본문·`term` 누락, `null`, 유효하지 않은 검색어는 기존 검색어 안내와 함께 `400`입니다. `GET`은 `PopularSearchTermsResponse`로 `{ "terms": [...] }`를 반환하며 검색어가 없으면 빈 배열입니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/community/CommunityController.java#L41) · [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PopularSearchTermsResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1192) · [프론트 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-)
+2026-12-08 로컬 작업 트리에 적용. `POST /api/posts/search-terms`는 `SearchTermInput`으로 `term`을 받고, 서비스가 공백과 대소문자를 정리한 뒤 1~40자와 제어 문자를 검사합니다. 기록 성공, 같은 회원의 하루 중복, 일일 30개 한도는 본문 없이 `204`입니다. 본문·`term` 누락, `null`, 유효하지 않은 검색어는 기존 검색어 안내와 함께 `400`입니다. `GET`은 `PopularSearchTermsResponse`로 `{ "terms": [...] }`를 반환하며 검색어가 없으면 빈 배열입니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/community/CommunityController.java#L41) · [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PopularSearchTermsResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1174) · [프론트 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-)
 
 프론트는 문자열 `term`을 보냅니다. 기존 호출과의 호환을 위해 JSON 변환 단계에서 숫자와 불리언은 문자열로 읽고, 문자열로 읽을 수 있는 추가 필드는 버립니다. 배열이나 객체가 필드 값으로 오면 기존 JSON 형식 오류 `400`입니다. 이 동작과 공백을 제거하면 40자가 되는 검색어, 중복 집계, 빈 목록을 통합 테스트에 고정했습니다. [프론트 호출](../../frontend/src/features/community/server.ts) · [호환성 통합 테스트](../../backend/src/test/java/com/zip/backend/community/PopularSearchTermsTests.java#L98)
 
@@ -63,7 +63,7 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 2026-12-13 적용. 일반·관리자 댓글 등록은 `CommunityRequests.CommentCreate`에 `body`와 선택 `parentId`를 받아 `201`을 반환합니다. `parentId`는 같은 글의 공개 댓글 ID입니다. 생략·`null`·공백은 일반 댓글로 처리하고, 답글을 지정하면 그 묶음의 맨 위 댓글에 연결합니다. 관리자 등록 응답의 `staff`는 `true`입니다.
 
-`PATCH /api/comments/{id}`는 댓글 작성자의 `CommentUpdate`에서 `body`만 받아 `200`을 반환합니다. 이전 수정 요청이 보낸 `parentId`는 무시하고 저장된 댓글 연결을 유지합니다. 두 요청은 양끝 공백 제거 뒤 1~200자의 본문 검증을 공유합니다. 응답은 `PostResponse.Comment`를 사용합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [댓글 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L227) · [OpenAPI](../../backend/openapi.yaml#L1289) · [프론트 요청 타입](../../frontend/src/features/community/server.ts) · [프론트 API](../../frontend/API.md#댓글-등록수정-요청)
+`PATCH /api/comments/{id}`는 댓글 작성자의 `CommentUpdate`에서 `body`만 받아 `200`을 반환합니다. 이전 수정 요청이 보낸 `parentId`는 무시하고 저장된 댓글 연결을 유지합니다. 두 요청은 양끝 공백 제거 뒤 1~200자의 본문 검증을 공유합니다. 응답은 `PostResponse.Comment`를 사용합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [댓글 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L227) · [OpenAPI](../../backend/openapi.yaml#L1271) · [프론트 요청 타입](../../frontend/src/features/community/server.ts) · [프론트 API](../../frontend/API.md#댓글-등록수정-요청)
 
 ### 글·댓글 쓰기 횟수 제한
 
@@ -108,7 +108,7 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 #### 게시글 공감 응답 DTO
 
-2026-12-08 적용. `PUT`·`DELETE /api/posts/{id}/like`는 `200`과 `PostResponse.Like`를 반환합니다. `liked`는 요청한 회원의 공감 상태이고 `likes`는 처리 후 게시글의 공감 합계입니다. 두 필드는 항상 포함하고 마지막 공감을 취소하면 `{ "liked": false, "likes": 0 }`을 반환합니다. 같은 회원의 등록과 취소를 반복해도 합계는 한 번만 바뀝니다. 서버는 두 요청에서 글의 공개 상태를 확인하고, 공감을 추가할 때 동네 인증도 확인합니다. 프론트는 서버가 반환한 두 값을 상세와 목록 캐시에 반영합니다. [응답 타입](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [서버 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L214) · [공감 OpenAPI](../../backend/openapi.yaml#L1281) · [화면 캐시](../../frontend/src/features/community/useCommunity.ts#L160)
+2026-12-08 적용. `PUT`·`DELETE /api/posts/{id}/like`는 `200`과 `PostResponse.Like`를 반환합니다. `liked`는 요청한 회원의 공감 상태이고 `likes`는 처리 후 게시글의 공감 합계입니다. 두 필드는 항상 포함하고 마지막 공감을 취소하면 `{ "liked": false, "likes": 0 }`을 반환합니다. 같은 회원의 등록과 취소를 반복해도 합계는 한 번만 바뀝니다. 서버는 두 요청에서 글의 공개 상태를 확인하고, 공감을 추가할 때 동네 인증도 확인합니다. 프론트는 서버가 반환한 두 값을 상세와 목록 캐시에 반영합니다. [응답 타입](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [서버 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L214) · [공감 OpenAPI](../../backend/openapi.yaml#L1263) · [화면 캐시](../../frontend/src/features/community/useCommunity.ts#L160)
 
 2026-12-02부터 목록 요약에 목록 사진용 `thumbnail`(붙인 순서로 첫 사진 첨부의 `/api/files/content/…` 주소, 없으면 `null`)이 있습니다. 그전에는 요약에 첨부가 없고 화면의 목록 한 줄은 data URL 사진만 썸네일로 보여 줘서, 서버 모드에서는 사진 글도 썸네일이 보이지 않았습니다. 서버는 목록 한 쪽·인기 글·월간 순위의 첫 사진을 `post_attachments`·`uploaded_files` 한 번의 조회로 읽고(`CommunityRepository.firstImages`), 일반 상세·쓰기 응답은 첨부 목록에서 같은 기준으로 고릅니다. 화면은 `thumbnail`을 쓰고, 없으면 첨부 중 첫 사진(data URL 또는 `/api/files/` 주소)을 씁니다. [요약 사진 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [목록 한 줄](../../frontend/src/features/community/components/CommunityBoard.tsx) · [사진 고르기](../../frontend/src/features/community/types.ts) · [서버 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [화면 테스트](../../frontend/tests/community-photo-viewer.test.mjs)
 
@@ -723,7 +723,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ### 관리자 게시글·댓글 신고 목록 응답 DTO
 
-2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L629) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3368) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
+2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L629) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3331) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
 
 DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. 게시글과 원글을 찾을 수 없는 댓글 신고의 전체 JSON을 비교했고, 관리자 권한, 상태 필터, 같은 시각의 ID 내림차순, 삭제 전후의 제목·삭제 사유를 확인했습니다. [관리자 커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
 
@@ -751,25 +751,25 @@ DTO 적용 전후에 H2의 문의·알림 통합 테스트 10개가 통과했습
 
 2026-11-29에 관리자 회원 목록은 `ModerationResponse.MemberPage`로 바꿨습니다. 50명씩 `items`·`hasNext`를 반환하고, 각 회원과 제재 등록·해제 결과는 같은 `Member`를 사용합니다. 문자열 ID·가입 방식과 아이디·가입일·정지 종료 시각이 없을 때의 명시적 `null`을 보존합니다. 검색·정렬·페이지 처리와 제재 저장 경로는 기존 서비스를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [관리자 화면 조회](../../frontend/src/features/moderation/adminModeration.ts)
 
-관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L2030) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
+관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L2012) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
 
 DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35개가 통과했습니다. 소셜 회원과 빈 페이지의 전체 JSON, 제재 이력의 `null`과 관리자·회원 본인별 응답 필드, 관리자 접근 제한을 확인했습니다. [회원 제재 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 관리자 회원 목록의 서버 페이지네이션
 
-관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1979)
+관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1961)
 
-첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 [관리자 요약 통계](#관리자-요약-통계-응답-dto)로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L2006) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 [관리자 요약 통계](#관리자-요약-통계-응답-dto)로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1988) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
 
 ### 관리자 요약 통계 응답 DTO
 
-2026-12-05 적용. `GET /api/admin/stats`는 관리자에게 `ModerationResponse.Stats`를 반환합니다. 집계 SQL의 열 별칭을 읽어 `members`, `suspended`, `totalBans`, `totalWarns`, `posts`, `comments` 여섯 정수에 연결합니다. 집계 SQL은 한 문장으로 실행하며 결과가 없는 항목의 수는 `0`입니다. [집계 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1978)
+2026-12-05 적용. `GET /api/admin/stats`는 관리자에게 `ModerationResponse.Stats`를 반환합니다. 집계 SQL의 열 별칭을 읽어 `members`, `suspended`, `totalBans`, `totalWarns`, `posts`, `comments` 여섯 정수에 연결합니다. 집계 SQL은 한 문장으로 실행하며 결과가 없는 항목의 수는 `0`입니다. [집계 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1960)
 
 회원 수에서 관리자 계정을 제외합니다. 현재 정지는 적용 중인 기간·영구 정지의 회원을 중복 없이 세고, 누적 정지는 만료·해제 기록도 셉니다. 누적 경고는 경고 기록 수입니다. 게시글과 댓글은 각 테이블에서 상태가 `VISIBLE`인 행을 셉니다. 화면은 처리 대기 신고를 신고 목록에서 따로 집계합니다. OpenAPI도 현재 응답의 여섯 필드로 맞췄습니다. [프론트 통계 타입](../../frontend/src/features/moderation/adminModeration.ts#L25) · [관리자 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 공지 응답 DTO
 
-2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 입력은 [공지 등록·수정 요청 DTO](#공지-등록수정-요청-dto)를 참고합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L2163)
+2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 입력은 [공지 등록·수정 요청 DTO](#공지-등록수정-요청-dto)를 참고합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L2145)
 
 DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과했습니다. 목록·상세·팝업의 JSON 전체를 비교했고 관리자 등록·수정의 본문, 권한과 알림도 확인했습니다. [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
 
@@ -789,7 +789,7 @@ H2 통합 테스트 7건과 프론트 팝업 테스트 3건이 통과했습니�
 
 ### 공지 등록·수정 요청 DTO
 
-2026-12-13 로컬 작업 트리에서 관리자 공지 등록(`POST /api/admin/notices`, `201`)과 수정(`PATCH /api/admin/notices/{id}`, `200`)의 요청을 각각 `NoticeRequest.Create`와 `NoticeRequest.Update`로 분리했습니다. 두 요청은 앞뒤 공백을 뺀 제목 1~100자와 본문 1~5,000자를 요구합니다. 제목이나 본문이 비거나 제한을 넘으면 `400`입니다. `pinned`·`popup`을 생략하거나 `null`로 보내면 수정에서도 `false`로 저장합니다. [서버 요청 타입](../../backend/src/main/java/com/zip/backend/notice/NoticeRequest.java) · [공통 검증](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [OpenAPI](../../backend/openapi.yaml#L2183)
+2026-12-13 로컬 작업 트리에서 관리자 공지 등록(`POST /api/admin/notices`, `201`)과 수정(`PATCH /api/admin/notices/{id}`, `200`)의 요청을 각각 `NoticeRequest.Create`와 `NoticeRequest.Update`로 분리했습니다. 두 요청은 앞뒤 공백을 뺀 제목 1~100자와 본문 1~5,000자를 요구합니다. 제목이나 본문이 비거나 제한을 넘으면 `400`입니다. `pinned`·`popup`을 생략하거나 `null`로 보내면 수정에서도 `false`로 저장합니다. [서버 요청 타입](../../backend/src/main/java/com/zip/backend/notice/NoticeRequest.java) · [공통 검증](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [OpenAPI](../../backend/openapi.yaml#L2165)
 
 등록의 `notify: true`는 전체 알림과 공지 알림을 켠 일반 회원에게 알림을 보냅니다. `false`·`null`·생략이면 알림을 생성하지 않습니다. 기존 수정 요청에 들어온 `notify`는 서버에서 무시하며, 현재 프론트는 수정 본문에 이 필드를 보내지 않습니다. [프론트 요청 타입](../../frontend/src/features/notice/api.ts) · [공지 API](../../frontend/API.md#14-공지사항-) · [알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)
 

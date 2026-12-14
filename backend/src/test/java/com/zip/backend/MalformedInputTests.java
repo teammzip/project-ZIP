@@ -69,9 +69,6 @@ class MalformedInputTests {
             "address", "agreeTerms", "agreePrivacy", "agreePolicy", "ageOver14", "termsVersion");
         probe("PATCH /api/me/profile-info", () -> patch("/api/me/profile-info"), Map.of("nickname", "닉네임둘", "birth", "2000-02-29"),
             "nickname", "birth");
-        probe("PUT /api/me/settings", () -> put("/api/me/settings"),
-            Map.of("rent", 55, "rentDay", 15, "moveIn", "2026-01", "contractEnd", "2027-01", "notiOn", true),
-            "rent", "rentDay", "moveIn", "contractEnd", "notiOn", "homeAddress", "regionId", "regionName", "lat", "lon");
         assertNoServerErrors();
     }
 
