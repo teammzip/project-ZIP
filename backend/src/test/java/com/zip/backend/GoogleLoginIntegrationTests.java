@@ -68,6 +68,19 @@ class GoogleLoginIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts", Integer.class));
     }
 
+    @Test void rejectionNamesTheWayTheExistingAccountSignsIn() {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, password_hash) VALUES ('tester01', 'a@gmail.com', '테스터', 'x')");
+        jdbc.update("INSERT INTO users (email, nickname, signup_provider) VALUES ('n@gmail.com', '네이버', 'NAVER')");
+        jdbc.update("INSERT INTO users (email, nickname, signup_provider) VALUES ('k@gmail.com', '카카오', 'KAKAO')");
+        jdbc.update("INSERT INTO users (email, nickname, signup_provider) VALUES ('g@gmail.com', '구글', 'GOOGLE')");
+        var expected = Map.of("a@gmail.com", "아이디(이메일)로", "n@gmail.com", "처음 가입한 네이버로",
+            "k@gmail.com", "처음 가입한 카카오로", "g@gmail.com", "처음 가입한 구글로");
+        expected.forEach((email, way) -> {
+            var error = assertThrows(ApiException.class, () -> auth.socialLogin("GOOGLE", "new-" + email, email, "x y"));
+            assertEquals("같은 이메일로 가입한 계정이 있어요. " + way + " 로그인해 주세요.", error.getMessage());
+        });
+    }
+
     @Test void googleLoginOpensTheAccountThatVerifiedTheSameEmail() throws Exception {
         jdbc.update("INSERT INTO users (login_id, email, nickname, email_verified_at) VALUES ('tester01', 'a@gmail.com', '테스터', CURRENT_TIMESTAMP)");
         var response = finish(Map.of("sub", "sub-9", "email", "A@gmail.com", "email_verified", true, "name", "김지기"));

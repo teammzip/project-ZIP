@@ -122,10 +122,20 @@ public class AuthService {
     private AuthRepository.Account link(String provider, String subject, String mail, boolean emailOwned) {
         var account = emailOwned ? repository.findByVerifiedEmail(mail).orElse(null) : null;
         if (account == null || repository.socialLinked(account.id(), provider)) {
-            throw new ApiException(409, "같은 이메일로 가입한 계정이 있어요. 아이디로 로그인해 주세요.", "EMAIL_EXISTS");
+            throw new ApiException(409, "같은 이메일로 가입한 계정이 있어요. " + howToSignIn(mail), "EMAIL_EXISTS");
         }
         repository.linkSocial(account.id(), provider, subject);
         return account;
+    }
+
+    /** A social-only account has no id or password, so it is pointed to the login it was made with. */
+    private String howToSignIn(String mail) {
+        return switch (repository.providerWithoutPassword(mail).orElse("")) {
+            case "GOOGLE" -> "처음 가입한 구글로 로그인해 주세요.";
+            case "KAKAO" -> "처음 가입한 카카오로 로그인해 주세요.";
+            case "NAVER" -> "처음 가입한 네이버로 로그인해 주세요.";
+            default -> "아이디(이메일)로 로그인해 주세요.";
+        };
     }
 
     // users.nickname is NOT NULL and 2-12 characters.

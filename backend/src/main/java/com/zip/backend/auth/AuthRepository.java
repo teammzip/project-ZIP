@@ -73,6 +73,12 @@ public class AuthRepository {
         return jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Long.class, email) > 0;
     }
 
+    /** Sign-up provider of the account with this email, only when it has no password to log in with. */
+    public Optional<String> providerWithoutPassword(String email) {
+        return jdbc.queryForList("SELECT signup_provider FROM users WHERE email = ? AND password_hash IS NULL",
+            String.class, email).stream().findFirst();
+    }
+
     /** Social sign-ups have no login id or password; terms and address are collected afterwards. */
     public long createSocialUser(String nickname, String email, String provider) {
         var keys = new GeneratedKeyHolder();
