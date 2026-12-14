@@ -2611,3 +2611,7 @@
 ## [2026-12-14] update | KAN-525 탈퇴 파일 삭제 7일 시한과 경보
 
 - D1 결정에 따라 탈퇴 후 7일이 지난 삭제 대기 건을 지표 `zip_withdrawal_file_deletions_overdue`로 내보내고 `ZipWithdrawalFileDeletionOverdue` 경보를 추가했습니다. 백엔드 전체 테스트 587건 중 경계 시각 테스트 1건이 실패해 경계를 1초 앞당겨 고쳤고, 해당 테스트는 3회 다시 실행해 통과했습니다. 스테이징의 경보 전달은 확인하지 않았습니다. [시한과 경보](topics/application.md#회원-탈퇴-파일-삭제와-재시도)
+
+## [2026-12-14] record | 스테이징 백엔드 재배포(5b8ffc8)
+
+- `dev` 병합 전에 `backend` `5b8ffc8`을 기존 zip-staging에 배포해 같은 이메일 소셜 로그인 연결을 적용했습니다. 감시용 Compose 파일을 빼고 띄워 경보 3건이 발생했고, 함께 지정해 다시 만든 뒤 해제됐습니다. 실제 로그인과 CI는 확인하지 않았습니다. [결과](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)

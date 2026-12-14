@@ -100,7 +100,18 @@ GCP 콘솔과 브라우저 SSH에서 조회했습니다. 이 조회에서는 설
 
 공개 스테이징 `https://project-zip-onstage.duckdns.org`에 로그인하지 않고 요청해 확인했습니다. 홈은 `200`이고, `/api/oauth2/authorization/{google|naver|kakao}`는 각 공급자로 `302` 이동하며 `client_id`가 설정돼 있고 `redirect_uri`가 `/login/oauth2/code/{공급자}`였습니다. 이어 따라간 화면은 세 곳 모두 오류 코드 없이 로그인 화면이었습니다. 실제 로그인, 콜백 처리, 새로고침 후 로그인 유지, 인증 메일 수신은 확인하지 않았습니다. 공급자에 따라 콜백 주소를 로그인 뒤에 검사할 수 있습니다. [KAN-519](https://teamzip1234.atlassian.net/browse/KAN-519)
 
-**실제 로그인 확인(2026-12-14, 사용자 보고):** 공개 스테이징에서 구글·네이버·카카오 로그인이 성공했고 인증 메일이 도착했습니다. 직접 화면을 대조하지 않은 사용자 보고이며, 이어 새로고침 후 로그인 유지도 확인됐다고 보고해 [KAN-519](https://teamzip1234.atlassian.net/browse/KAN-519?focusedCommentId=10084)를 `완료`로 바꿨습니다. 배포 버전은 `1c23cb2`라 [같은 이메일 계정의 소셜 로그인 연결](application.md#같은-이메일-계정의-소셜-로그인-연결)은 아직 적용되지 않았고, 기존 계정과 같은 이메일의 구글 로그인은 아이디 로그인 안내로 거절됐습니다.
+**실제 로그인 확인(2026-12-14, 사용자 보고):** 공개 스테이징에서 구글·네이버·카카오 로그인이 성공했고 인증 메일이 도착했습니다. 직접 화면을 대조하지 않은 사용자 보고이며, 이어 새로고침 후 로그인 유지도 확인됐다고 보고해 [KAN-519](https://teamzip1234.atlassian.net/browse/KAN-519?focusedCommentId=10084)를 `완료`로 바꿨습니다. 배포 버전은 `1c23cb2`라 [같은 이메일 계정의 소셜 로그인 연결](application.md#같은-이메일-계정의-소셜-로그인-연결)은 아직 적용되지 않았고, 기존 계정과 같은 이메일의 구글 로그인은 아이디 로그인 안내로 거절됐습니다. 이 기능은 [아래 백엔드 재배포](#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)에서 적용했습니다.
+
+### 2026-12-14 zip-staging 백엔드 재배포 (5b8ffc8)
+
+사용자 요청으로 `dev` 병합 전에 `backend` 커밋 `5b8ffc8`을 기존 `zip-staging` VM에 배포했습니다(새 VM 없음). 바뀐 실행 코드는 백엔드뿐이고 마이그레이션은 V29 그대로입니다. 순서는 기존 이미지에 `zip-backend:1c23cb2` 태그 → 서비스 폴더에서 `5b8ffc8`을 분리 HEAD로 checkout(서버의 `deploy/monitoring/alertmanager.yml` 수정은 유지) → 백엔드 이미지 빌드 → 백엔드 중지 → [백업](../../deploy/backup.sh) → `up -d`입니다.
+
+- 백업: `/var/backups/zip/`의 `zip-20261214-020525.sql.gz`, `uploads-20261214-020525.tar.gz`와 체크섬. 복원과 VM 밖 보관은 하지 않았습니다.
+- **실패와 조치:** 처음 `up -d`에 `-f deploy/docker-compose.yml`만 지정해 백엔드의 감시 설정이 빠졌고 `ZipReadinessFailing`·`ZipLivenessFailing`·`ZipMetricsScrapeFailing` 경보가 발생했습니다. [감시 설정 파일](../../deploy/docker-compose.monitoring.yml)을 함께 지정해 백엔드를 다시 만든 뒤 경보가 해제됐습니다. 이 VM의 재배포에는 `-f deploy/docker-compose.yml -f deploy/docker-compose.monitoring.yml`을 둘 다 지정합니다. [감시 실행 방법](../../deploy/monitoring/README.md)
+- 확인: 컨테이너 6개 실행(DB healthy), 백엔드 재시작 0회, 새 로그의 `ERROR`·`FATAL` 0건, 발생 중인 경보는 상시 `Watchdog`뿐, 공개 홈·`/terms`·`/api/terms` `200`, 미인증 `/api/posts`·`/api/notices` `401`, 소셜 로그인 3종 시작 `302`.
+- 검증 범위: 이 커밋의 로컬 테스트는 H2 584건(2건 제외, 실패 0)·MySQL 50건 통과입니다. `backend` 푸시에는 GitHub Actions가 실행되지 않아 CI는 거치지 않았습니다. 같은 이메일 계정의 실제 소셜 로그인은 배포 환경에서 확인하지 않았습니다.
+- 남은 일: `backend`→`dev` PR은 사용자가 남은 작업과 함께 병합합니다. 서버 폴더는 분리 HEAD이므로 다음 재배포 때 `git checkout dev` 후 갱신합니다.
+- 되돌릴 때: `zip-backend:1c23cb2` 이미지를 `latest`로 다시 태그하고 위 두 Compose 파일로 `up -d`합니다. DB 복원은 필요 없습니다.
 
 ### Vercel·Render·TiDB 배포 초안 검토
 
