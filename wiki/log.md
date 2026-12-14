@@ -2623,3 +2623,7 @@
 ## [2026-12-14] record | 배포 DB의 V26~V29 적용 확인
 
 - 사용자가 `zip-staging` VM의 Compose `db`에서 `flyway_schema_history`를 조회한 결과 V26·V27·V28·V29가 2026-12-13 18:23:27에 모두 `success = 1`로 적용되어 있었습니다. 앞선 기록의 "V28·V29 미확인"을 해소합니다. 팀 DB는 확인하지 않았습니다. [V29](topics/database.md#게시글-조회순인기순-인덱스-v29) · [V28 남은 확인](topics/service-integrations.md#수기-신고서-azure-전환)
+
+## [2026-12-14] record | KAN-525 스테이징 배포(59bd6da)
+
+- 탈퇴 파일 삭제 시한 경보를 zip-staging에 배포했습니다. 배포 전 H2·MySQL 테스트가 통과했고, 배포 후 경보 규칙 등록과 지표 값 0을 확인했습니다. 경보 전달 시험은 하지 않았습니다. [결과](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)

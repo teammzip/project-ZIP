@@ -113,6 +113,8 @@ GCP 콘솔과 브라우저 SSH에서 조회했습니다. 이 조회에서는 설
 - 남은 일: `backend`→`dev` PR은 사용자가 남은 작업과 함께 병합합니다. 서버 폴더는 분리 HEAD이므로 다음 재배포 때 `git checkout dev` 후 갱신합니다.
 - 되돌릴 때: `zip-backend:1c23cb2` 이미지를 `latest`로 다시 태그하고 위 두 Compose 파일로 `up -d`합니다. DB 복원은 필요 없습니다.
 
+**KAN-525 추가 배포(2026-12-14, 사용자 승인):** 같은 VM을 `59bd6da`(기능 커밋 `ec6885a`, 탈퇴 파일 삭제 7일 시한 경보)로 올렸습니다. 배포 전 같은 커밋의 별도 작업 트리에서 H2 587건(2건 제외, 실패 0)·MySQL 50건이 통과했습니다. 백업은 `zip-20261214-022758.sql.gz`, `uploads-20261214-022758.tar.gz`이고, 두 Compose 파일로 `up -d`한 뒤 `alerts.yml` 반영을 위해 Prometheus를 재시작했습니다. 확인 결과 컨테이너 6개 실행, 백엔드 재시작 0회, 오류 줄 0건, `ZipWithdrawalFileDeletionOverdue` 규칙 등록, `zip_withdrawal_file_deletions_overdue` 값 `0`, 경보는 `Watchdog`뿐이며 공개 주소 응답은 위와 같았습니다. 시한 초과를 만들어 경보가 전달되는지는 확인하지 않았습니다. 직전 이미지는 `zip-backend:5b8ffc8`입니다. 이후 커밋된 [백업 30일 보존 정리](../../deploy/backup.sh)(`db41ca8`)는 서버에 반영하지 않았습니다.
+
 ### Vercel·Render·TiDB 배포 초안 검토
 
 2026-12-08 사용자 제공 스테이징·Azure OCR 초안을 로컬 `backend` 작업 트리(`05da2e7`), 로컬 `origin/dev`(`8846a6e`), GitHub 저장소 정보와 서비스 공식 문서로 검토했습니다. [팀 저장소](https://github.com/teammzip/project-ZIP)의 기본 브랜치는 `dev`이며 저장소는 공개 GitHub Organization 소유입니다. 기존 리허설 환경의 사업자 선택과 실제 배포·복원 결과는 미확인입니다.
