@@ -2665,3 +2665,15 @@
 - moon 결정(2026-12-14)으로 화면에서 쓰지 않던 `GET`·`PUT /api/me/settings`와 `SettingsRequest`를 없앴습니다. 읽기는 `GET /api/me/home-info`의 `settings`, 알림 저장은 `PATCH /api/me/settings/notifications`가 맡습니다. [삭제 내용](topics/home-info.md#생활-설정-전체-저장-요청-dto) · [API 목록](topics/application.md#2026-12-06-사용처-재확인)
 - OpenAPI에서 경로와 `SettingsSaveRequest`를 지워 줄 번호가 당겨졌으므로, 주제 문서의 `openapi.yaml#L…` 링크를 새 줄 번호로 옮겼습니다(작업 로그의 옛 링크는 그대로).
 - 스테이징 접근 기록으로 외부 호출이 없었는지는 확인하지 않았습니다.
+
+## [2026-12-15] record | KAN-517 완료 조건 대조
+
+- SSH 제한(`0.0.0.0/0` 허용)만 남았습니다. Jira 상태는 바꾸지 않았습니다. [확인 결과](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-15] record | SSH를 IAP 대역으로 제한
+
+- `default-allow-ssh`를 `35.235.240.0/20`으로 바꾸고 IAP SSH 접속과 웹 응답을 확인했습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-15] record | KAN-517 완료 처리
+
+- 사용자 승인 후 확인 결과를 댓글로 남기고 [KAN-517](https://teamzip1234.atlassian.net/browse/KAN-517?focusedCommentId=10104)을 `완료`로 바꿨습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
