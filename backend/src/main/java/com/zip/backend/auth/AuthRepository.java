@@ -57,6 +57,18 @@ public class AuthRepository {
             """, this::account, provider, providerUserId).stream().findFirst();
     }
 
+    /** Verified by our own email code, or stored from a provider that only hands over verified addresses. */
+    public Optional<Account> findByVerifiedEmail(String email) {
+        return jdbc.query(ACCOUNT_SQL + """
+            WHERE u.email = ? AND (u.email_verified_at IS NOT NULL OR u.signup_provider IN ('GOOGLE', 'KAKAO'))
+            """, this::account, email).stream().findFirst();
+    }
+
+    public boolean socialLinked(long userId, String provider) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts WHERE user_id = ? AND provider = ?",
+            Long.class, userId, provider) > 0;
+    }
+
     public boolean emailTaken(String email) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Long.class, email) > 0;
     }

@@ -107,6 +107,15 @@ class KakaoLoginIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts", Integer.class));
     }
 
+    @Test void kakaoLoginOpensTheAccountThatVerifiedTheSameEmail() throws Exception {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, email_verified_at) VALUES ('tester01', 'a@kakao.com', '테스터', CURRENT_TIMESTAMP)");
+        var account = Map.<String, Object>of("email", "a@kakao.com", "is_email_valid", true, "is_email_verified", true);
+        var response = finish(user(9L, account));
+        assertTrue(response.getRedirectedUrl().contains("#token="), response.getRedirectedUrl());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM users", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts WHERE provider = 'KAKAO'", Integer.class));
+    }
+
     @Test void missingKakaoIdIsReportedAsError() throws Exception {
         var response = finish(Map.of("properties", Map.of("nickname", "x")));
         assertTrue(response.getRedirectedUrl().contains("error="), response.getRedirectedUrl());

@@ -360,6 +360,16 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 
 소셜 로그인은 `social_accounts`에서 제공자와 제공자 사용자 번호로 ZIP 회원을 찾습니다. 첫 로그인에는 `users.signup_provider`에 가입 제공자를 기록합니다. 회원 탈퇴로 `users` 행을 삭제하면 소셜 연결과 인증 세션도 외래 키로 삭제되며, 같은 소셜 계정으로 다시 로그인하면 새 ZIP 회원이 생성됩니다. 탈퇴 처리는 탈퇴 시각을 기록하고 영향을 받은 게시글의 공감·댓글 수를 갱신합니다. [소셜 로그인과 탈퇴 처리](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [회원과 소셜 연결·세션 스키마](../../db/schema.sql) · [탈퇴 API 계약](../../frontend/API.md#회원-탈퇴)
 
+### 같은 이메일 계정의 소셜 로그인 연결
+
+2026-12-14 적용. 처음 쓰는 소셜 계정의 이메일이 이미 가입된 이메일이면, 아래 조건을 모두 만족할 때 그 계정에 `social_accounts` 연결을 추가하고 바로 로그인합니다. 하나라도 아니면 `409 EMAIL_EXISTS`(아이디로 로그인 안내)입니다.
+
+- **공급자가 지금 이 이메일의 주인임을 보증:** 구글은 `email_verified`이고 `@gmail.com`이거나 Workspace(`hd`) 주소, 카카오는 `is_email_valid`·`is_email_verified`입니다. 구글이 보증하지 않는 다른 도메인은 주인이 바뀌었을 수 있어 연결하지 않습니다. 네이버는 확인 여부를 주지 않아 연결하지 않습니다. [Google 안내](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
+- **기존 계정도 그 이메일을 확인:** 이메일 인증 가입(`email_verified_at`) 또는 구글·카카오로 만든 계정입니다. 네이버로 만든 계정에는 연결하지 않습니다.
+- 그 계정에 같은 공급자의 다른 소셜 계정이 이미 연결돼 있지 않아야 하고, 정지 계정은 연결하지 않습니다.
+
+연결 뒤에도 아이디·비밀번호 로그인은 그대로입니다. [처리 코드](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [공급자별 판정](../../backend/src/main/java/com/zip/backend/auth/OAuthLoginHandler.java) · [구글 테스트](../../backend/src/test/java/com/zip/backend/GoogleLoginIntegrationTests.java) · [카카오 테스트](../../backend/src/test/java/com/zip/backend/KakaoLoginIntegrationTests.java)
+
 로그인·가입·소셜 인증 성공 시 서버가 재발급용 HttpOnly 쿠키를 발급합니다. 프론트는 액세스 토큰의 만료 시각을 읽을 수 있고 만료까지 5초 이하라면, 보호 API를 보내기 전에 `POST /api/auth/refresh`를 완료합니다. 전송 뒤 Bearer 인증 401을 받으면 원래 요청을 한 번 재시도합니다. 서버는 재발급 시 DB의 토큰 해시를 교체하며, 로그아웃이나 세션 만료 후에는 같은 세션의 재발급을 거부합니다. 프론트는 같은 세션의 동시 요청을 묶고, 지원 브라우저의 탭 간에는 Web Locks로 갱신을 조정합니다. 갱신 중 계정이 바뀌면 이전 요청을 전송하지 않습니다. 로그인 유지 선택 시 브라우저를 다시 열어도 세션 만료 전까지 복원할 수 있습니다. [인증 세션](../../backend/src/main/java/com/zip/backend/auth/AuthSessions.java) · [재발급 쿠키](../../backend/src/main/java/com/zip/backend/auth/RefreshCookie.java) · [인증 초기화](../../frontend/src/app/setupApi.ts) · [프론트 HTTP 처리](../../frontend/src/lib/apiClient.ts) · [회귀 테스트](../../frontend/tests/auth-refresh.test.mjs)
 
 만료됐거나 로그아웃한 지 하루 지난 세션(`auth_sessions`)과 요청한 지 하루 지난 이메일 인증(`email_verifications`)은 서버가 6시간마다 지웁니다. 세션 행이 없으면 그 토큰은 무효라 결과가 같고, 인증번호(3분) · 인증 완료 값(30분) · 요청 제한(1시간)보다 깁니다(2026-11-24). [오래된 데이터 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupService.java)

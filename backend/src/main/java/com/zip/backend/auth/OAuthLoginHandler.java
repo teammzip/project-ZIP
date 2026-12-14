@@ -43,6 +43,8 @@ public class OAuthLoginHandler implements AuthenticationSuccessHandler, Authenti
             String subject;
             String email;
             String name;
+            // Whether the provider vouches for the email enough to open an existing account with it.
+            boolean emailOwned = false;
             if ("NAVER".equals(provider)) {
                 // Naver nests the profile: {resultcode, message, response: {id, email, nickname, name}}.
                 Object nested = principal.getAttribute("response");
@@ -58,6 +60,7 @@ public class OAuthLoginHandler implements AuthenticationSuccessHandler, Authenti
                 Map<?, ?> kakao = account instanceof Map<?, ?> found ? found : Map.of();
                 email = Boolean.TRUE.equals(kakao.get("is_email_valid")) && Boolean.TRUE.equals(kakao.get("is_email_verified"))
                     ? text(kakao.get("email")) : null;
+                emailOwned = email != null;
                 name = kakao.get("profile") instanceof Map<?, ?> profile ? text(profile.get("nickname")) : null;
                 if (name == null && principal.getAttribute("properties") instanceof Map<?, ?> props) name = text(props.get("nickname"));
             } else {
@@ -66,9 +69,13 @@ public class OAuthLoginHandler implements AuthenticationSuccessHandler, Authenti
                 name = principal.getAttribute("name");
                 // Only trust an email Google says it has verified.
                 if (!Boolean.TRUE.equals(principal.getAttribute("email_verified"))) email = null;
+                // Google is authoritative only for Gmail and Workspace (hd) addresses; other domains may have
+                // changed hands since Google checked them.
+                emailOwned = email != null
+                    && (email.toLowerCase(Locale.ROOT).endsWith("@gmail.com") || text(principal.getAttribute("hd")) != null);
             }
             if (subject == null || subject.isBlank()) throw new ApiException(400, "소셜 계정 정보를 받지 못했어요.");
-            var session = auth.socialLogin(provider, subject, email, name);
+            var session = auth.socialLogin(provider, subject, email, name, emailOwned);
             cookie.write(request, response, session);
             redirect(request, response, "token", session.accessToken());
         } catch (ApiException error) {

@@ -96,6 +96,12 @@ GCP 콘솔과 브라우저 SSH에서 조회했습니다. 이 조회에서는 설
 
 **방화벽 조치(2026-12-14, 사용자 승인):** `default-allow-rdp`와 `default-allow-icmp`를 삭제하지 않고 사용 중지했습니다. 이후 새 브라우저 SSH 접속, 공개 홈·`/api/terms` `200`, HTTP→HTTPS `301`, 외부에서 22·80·443 연결 성공과 3389 차단을 확인했습니다. `default-allow-ssh`는 `0.0.0.0/0` 허용 그대로이므로 KAN-517의 SSH 제한 조건은 아직 충족하지 않습니다. 되돌릴 때는 콘솔에서 해당 규칙을 다시 사용 설정합니다.
 
+### 2026-12-14 KAN-519 사전 점검 (로그인 전 단계)
+
+공개 스테이징 `https://project-zip-onstage.duckdns.org`에 로그인하지 않고 요청해 확인했습니다. 홈은 `200`이고, `/api/oauth2/authorization/{google|naver|kakao}`는 각 공급자로 `302` 이동하며 `client_id`가 설정돼 있고 `redirect_uri`가 `/login/oauth2/code/{공급자}`였습니다. 이어 따라간 화면은 세 곳 모두 오류 코드 없이 로그인 화면이었습니다. 실제 로그인, 콜백 처리, 새로고침 후 로그인 유지, 인증 메일 수신은 확인하지 않았습니다. 공급자에 따라 콜백 주소를 로그인 뒤에 검사할 수 있습니다. [KAN-519](https://teamzip1234.atlassian.net/browse/KAN-519)
+
+**실제 로그인 확인(2026-12-14, 사용자 보고):** 공개 스테이징에서 구글·네이버·카카오 로그인이 성공했고 인증 메일이 도착했습니다. 직접 화면을 대조하지 않은 사용자 보고이며, 이어 새로고침 후 로그인 유지도 확인됐다고 보고해 [KAN-519](https://teamzip1234.atlassian.net/browse/KAN-519?focusedCommentId=10084)를 `완료`로 바꿨습니다. 배포 버전은 `1c23cb2`라 [같은 이메일 계정의 소셜 로그인 연결](application.md#같은-이메일-계정의-소셜-로그인-연결)은 아직 적용되지 않았고, 기존 계정과 같은 이메일의 구글 로그인은 아이디 로그인 안내로 거절됐습니다.
+
 ### Vercel·Render·TiDB 배포 초안 검토
 
 2026-12-08 사용자 제공 스테이징·Azure OCR 초안을 로컬 `backend` 작업 트리(`05da2e7`), 로컬 `origin/dev`(`8846a6e`), GitHub 저장소 정보와 서비스 공식 문서로 검토했습니다. [팀 저장소](https://github.com/teammzip/project-ZIP)의 기본 브랜치는 `dev`이며 저장소는 공개 GitHub Organization 소유입니다. 기존 리허설 환경의 사업자 선택과 실제 배포·복원 결과는 미확인입니다.
