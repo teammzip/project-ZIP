@@ -54,6 +54,15 @@ groups:
           summary: "1분 주기 예약 작업이 멈춤: {{ $labels.task }}"
           description: "{{ $labels.task }} 의 마지막 성공이 10분 넘게 지났어요."
 
+      # KAN-509 D1: 탈퇴 파일은 탈퇴 후 7일 안에 지워야 해요. 7일이 지나도 남으면 운영 담당이 처리해요.
+      - alert: ZipWithdrawalFileDeletionOverdue
+        expr: zip_withdrawal_file_deletions_overdue > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "탈퇴 파일 삭제가 7일 시한을 넘김"
+          description: "{{ $value }}개 파일이 탈퇴 후 7일이 지나도 지워지지 않았어요. 업로드 폴더 권한과 서버 로그를 확인해요."
+
       - alert: ZipCleanupJobStale
         expr: |
           (time() - zip_scheduled_job_last_success_timestamp_seconds{task="data_cleanup"} > 46800)

@@ -6,7 +6,7 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 |---|---|
 | [prometheus.yml](prometheus.yml) | 백엔드 지표(`/actuator/prometheus`)와 생존·준비 상태 프로브를 15초마다 수집 |
 | [blackbox.yml](blackbox.yml) | 관리 포트의 `liveness`·`readiness`를 수집기 계정으로 호출(200만 성공) |
-| [alerts.yml](alerts.yml) | 경보 규칙 11개 |
+| [alerts.yml](alerts.yml) | 경보 규칙 12개 (2026-12-14 탈퇴 파일 삭제 시한 경보 추가) |
 | [alertmanager.yml](alertmanager.yml) | Slack 호환 웹훅으로 발생·해제 알림(Discord는 주소 끝에 `/slack`) |
 | [../docker-compose.monitoring.yml](../docker-compose.monitoring.yml) | 위 3개 서비스를 켜고 백엔드의 관리 포트를 Compose 내부 네트워크에서만 열어요 |
 
@@ -34,6 +34,7 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 | `ZipMetricsScrapeFailing` · `ZipMetricsMissing` | 지표 수집 실패 2분 · 수집 대상 없음 5분 | critical |
 | `ZipScheduledJobFailed` | 최근 5분 안에 예약 작업 실패 | warning |
 | `ZipFrequentJobStale` | 1분 주기 작업(`rent_reminder`·`contract_expense`·`withdrawal_file_deletion`)의 마지막 성공이 10분 초과 | warning |
+| `ZipWithdrawalFileDeletionOverdue` | 탈퇴 후 7일이 지나도 남은 탈퇴 파일 삭제 대기 건(`zip_withdrawal_file_deletions_overdue`)이 10분 넘게 1건 이상 | warning |
 | `ZipCleanupJobStale` | `data_cleanup`의 마지막 성공이 13시간 초과 | warning |
 | `ZipHttp5xxRateHigh` · `ZipDbPoolWaiting` · `ZipHeapHigh` | 5xx 5% 초과 · DB 연결 대기 · 힙 90% 초과(각 5~10분) | warning |
 | `Watchdog` | 항상 발생. 외부 하트비트(예: healthchecks.io)에 연결하면 Prometheus·Alertmanager 자체 장애를 알 수 있어요 | none |

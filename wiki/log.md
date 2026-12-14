@@ -2607,3 +2607,7 @@
 ## [2026-12-14] record | KAN-519 완료 처리
 
 - 사용자 승인 후 로그인 3종·인증 메일·로그인 유지 결과를 댓글로 남기고 `완료`로 바꿨습니다. [결과](topics/staging-rehearsal.md)
+
+## [2026-12-14] update | KAN-525 탈퇴 파일 삭제 7일 시한과 경보
+
+- D1 결정에 따라 탈퇴 후 7일이 지난 삭제 대기 건을 지표 `zip_withdrawal_file_deletions_overdue`로 내보내고 `ZipWithdrawalFileDeletionOverdue` 경보를 추가했습니다. 백엔드 전체 테스트 587건 중 경계 시각 테스트 1건이 실패해 경계를 1초 앞당겨 고쳤고, 해당 테스트는 3회 다시 실행해 통과했습니다. 스테이징의 경보 전달은 확인하지 않았습니다. [시한과 경보](topics/application.md#회원-탈퇴-파일-삭제와-재시도)
