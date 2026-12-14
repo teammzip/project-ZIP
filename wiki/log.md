@@ -2619,3 +2619,7 @@
 ## [2026-12-14] update | 백업 30일 보존 정리
 
 - D1 결정에 따라 [백업 스크립트](../deploy/backup.sh)가 새 백업 성공 후 같은 폴더에서 30일 지난 백업 세트만 지웁니다(`BACKUP_KEEP_DAYS`, 0이면 끔). 가짜 docker로 31일·29일 묶음을 만들어 31일 묶음만 지워지고, 0일 때와 백업 실패 때는 지우지 않는 것을 확인했습니다. VM에서는 실행하지 않았습니다. `deploy/README.md`는 다른 작업자가 편집 중이라 고치지 않았습니다. [D1](topics/project-status.md#출시-전-결정-안건-kan-509)
+
+## [2026-12-14] record | 배포 DB의 V26~V29 적용 확인
+
+- 사용자가 `zip-staging` VM의 Compose `db`에서 `flyway_schema_history`를 조회한 결과 V26·V27·V28·V29가 2026-12-13 18:23:27에 모두 `success = 1`로 적용되어 있었습니다. 앞선 기록의 "V28·V29 미확인"을 해소합니다. 팀 DB는 확인하지 않았습니다. [V29](topics/database.md#게시글-조회순인기순-인덱스-v29) · [V28 남은 확인](topics/service-integrations.md#수기-신고서-azure-전환)

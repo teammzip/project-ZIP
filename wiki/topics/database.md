@@ -198,7 +198,7 @@ Java 21로 올릴 계획이 있고 검색·집계 SQL의 변경이 늘면, 게�
 
 ## 게시글 조회순·인기순 인덱스 (V29)
 
-2026-12-14 Flyway [V29](../../db/flyway/V29__post_sort_indexes.sql)와 [스키마](../../db/schema.sql)에 `posts` 인덱스 두 개를 추가하고 [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)를 바꿨습니다. 조회순·인기순(이달의 인기글 포함)은 글 ID를 먼저 정렬해 고른 뒤 그 글들만 상세를 읽습니다. 최신순·관련도순과 API 계약·화면은 그대로입니다. 2026-12-14 로컬 `zip_test`(MySQL 9.6)에 `flywayMigrate`로 적용해 `flywayInfo`에서 V29 `Success`를 확인했습니다. 팀 DB와 배포 DB에는 적용하지 않았습니다.
+2026-12-14 Flyway [V29](../../db/flyway/V29__post_sort_indexes.sql)와 [스키마](../../db/schema.sql)에 `posts` 인덱스 두 개를 추가하고 [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java)를 바꿨습니다. 조회순·인기순(이달의 인기글 포함)은 글 ID를 먼저 정렬해 고른 뒤 그 글들만 상세를 읽습니다. 최신순·관련도순과 API 계약·화면은 그대로입니다. 2026-12-14 로컬 `zip_test`(MySQL 9.6)에 `flywayMigrate`로 적용해 `flywayInfo`에서 V29 `Success`를 확인했습니다. 배포 DB(`zip-staging` VM의 Compose `db`)에는 2026-12-13 18:23:27에 V26~V29가 함께 적용되어 모두 `success = 1`인 것을 2026-12-14 `flyway_schema_history` 조회로 확인했습니다. 팀 DB의 적용은 확인하지 않았습니다.
 
 | 인덱스 | 쓰는 정렬 |
 | --- | --- |
