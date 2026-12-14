@@ -55,6 +55,47 @@ GitHub `dev`의 `81c5bd1`은 PR #209를 병합했고, 해당 커밋의 Tests가 
 - 미완료: 조회에 사용한 팀원 계정의 프로젝트 역할은 뷰어라서 VM·방화벽·고정 IP를 만들 수 없습니다. 프로젝트 소유자가 VM 생성 담당자에게 `Compute 관리자`와 `서비스 계정 사용자` 역할을 부여해야 하며, IAP로 SSH에 접속하면 `IAP 보안 터널 사용자` 역할도 필요합니다. 역할 부여 뒤 다시 확인합니다.
 - 미확인: 무료 체험 자격·잔액·만료일(결제 계정 조회 권한 없음), 예산 알림 수신자, Compute Engine API 사용 설정, 다른 팀원의 권한.
 
+### 2026-12-14 zip-staging 격리 업그레이드 리허설
+
+기존 `zip-staging`(`e2-medium`)에서 브라우저 SSH로 확인한 배포 기준은 커밋 `f7918f8`, Flyway V23(성공)이고 컨테이너 6개가 실행 중이었습니다. 이 VM에 별도 Compose 프로젝트 `zip-iso`(`~/zip-iso`, 전용 볼륨·네트워크, 게시 포트 없음, 새 임시 비밀값, 메일·외부 API 키 없음, DB 640MB·백엔드 768MB 제한)를 만들어 `dev` `1c23cb2`를 시험했습니다.
+
+- 스테이징 DB를 `mysqldump --single-transaction`으로 읽어 격리 DB에 바로 복사한 뒤 V24~V29 6개가 오류 없이 적용됐습니다(경고: `BINARY expr` 사용 중단 예고).
+- 새 백엔드는 앱 계정으로 기동했고 `GET /api/terms` `200`, 미인증 `/api/posts`·`/api/notices` `401`이었습니다. 백엔드·웹 이미지 빌드도 통과했습니다.
+- 재배포 후 사용자 승인을 받아 `zip-iso`의 컨테이너·볼륨(복사한 데이터 포함)·네트워크·이미지와 `~/zip-iso`를 삭제했습니다. 기존 공개 주소의 홈·`/terms`·`/api/terms` `200`, 미인증 `/api/posts` `401`을 확인했습니다.
+- 확인하지 않은 것: 웹 컨테이너 기동·HTTPS, 로그인 등 기능 시나리오, 업로드, 메일·OCR 실연동, 실제 서비스 재배포.
+- Azure OCR 설정: 2026-12-14 후속 작업에서 서버 `deploy/.env`의 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`·`_KEY`가 설정된 것을 값 없이 확인했습니다. 처음에는 Spring 속성 이름(`azure.document-intelligence.*`)으로 적혀 있어 이름을 바꿨습니다. Compose는 대문자 환경변수 이름을 사용합니다. 실제 호출은 확인하지 않았습니다. [수기 신고서 Azure OCR](service-integrations.md#수기-신고서-azure-전환)
+- 같은 파일에서 `OCR_SPACE_API_KEY` 줄은 없어졌습니다. 배포 중인 `f7918f8`은 이 값을 쓰므로, 새 버전 재배포 전에 기존 백엔드 컨테이너를 다시 만들면 수기 인식이 꺼집니다.
+- 재배포 전에 할 일: [백업](../../deploy/backup.sh)을 만듭니다.
+
+### 2026-12-14 zip-staging 재배포
+
+사용자 승인 후 공개 스테이징을 `f7918f8`/V23에서 `dev` `1c23cb2`/V29로 올렸습니다. 순서는 기존 이미지에 `f7918f8` 태그 → 서비스 폴더 fast-forward(서버에서만 고친 `deploy/monitoring/alertmanager.yml`은 유지) → 이미지 빌드 → 백엔드 중지 → [백업](../../deploy/backup.sh) → 마이그레이션 → `up -d`입니다.
+
+- 백업: VM의 `/var/backups/zip/`에 `zip-20261213-182240.sql.gz`, `uploads-20261213-182240.tar.gz`와 체크섬이 있습니다. 체크섬·압축 무결성 검사를 통과했습니다. 별도 복원과 VM 밖 보관은 하지 않았습니다. 백업 폴더 소유자는 컨테이너 사용자(UID 10001)로 만들어야 업로드 압축을 쓸 수 있습니다.
+- 확인: 컨테이너 6개 실행(DB healthy), 공개 홈·`/terms`·`/api/terms` `200`, 미인증 `/api/posts`·`/api/notices` `401`, 새 로그의 오류 줄 0건, 백엔드에 Azure 환경변수 2개 전달, 발생 중인 경보는 상시 `Watchdog`뿐입니다.
+- 확인하지 않은 것: 로그인·업로드 등 기능 시나리오, 메일, Azure OCR 실제 호출.
+- 되돌릴 때: 이전 이미지는 `zip-backend:f7918f8`·`zip-web:f7918f8`·`zip-migrate:f7918f8`입니다. DB는 V29가 적용됐으므로 이전 상태가 필요하면 위 백업을 복원합니다.
+
+### 2026-12-14 KAN-517·518 남은 항목 확인
+
+GCP 콘솔과 브라우저 SSH에서 조회했습니다. 설정·방화벽·IP·Jira 상태는 바꾸지 않았습니다. [KAN-517](https://teamzip1234.atlassian.net/browse/KAN-517) · [KAN-518](https://teamzip1234.atlassian.net/browse/KAN-518)
+
+| 항목 | 결과 |
+| --- | --- |
+| 고정 외부 IP | 충족. `zip-staging-ip` `34.158.210.157`, 유형 고정, `zip-staging`에 연결 |
+| 인터넷 공개 포트 | 미충족. VPC 규칙에 `tcp:80`·`tcp:443` 외에 `default-allow-ssh`(22)와 `default-allow-rdp`(3389)가 `0.0.0.0/0` 허용, `default-allow-icmp`도 전체 허용. 조직 상속 방화벽 정책은 권한이 없어 확인하지 못함 |
+| 3306·8080·8081·9090·9093 | 비공개. 허용 규칙이 없고, 호스트 수신 포트는 22·80·443과 루프백의 9090·9093 |
+| 메모리 여유 | 총 3,908MB 중 가용 2,270MB, 스왑 사용 7MB. 컨테이너: 백엔드 450MiB, DB 426MiB, Prometheus 34MiB, 나머지 각 15MiB 이하(부하 없는 시점) |
+| `certbot renew --dry-run` | 실패. 갱신 방식이 `standalone`이라 Nginx가 쓰는 80 포트에 바인딩하지 못함. 갱신 훅은 없음 |
+
+현재 인증서는 2027-03-12 23:56 GMT에 만료됩니다.
+
+**후속 조치(2026-12-14, 사용자 승인):** `certbot reconfigure`로 갱신 방식을 `webroot`(`/var/www/certbot`)로 바꾸고 배포 훅 `docker exec zip-web-1 nginx -s reload`를 등록했습니다. 이후 `certbot renew --dry-run`이 성공했고, 훅의 리로드 실행과 공개 홈·`/api/terms` `200`을 확인했습니다. 이전 설정은 VM의 `/root/`에 `.conf.bak`으로 보관했습니다. 위 표의 갱신 시험 실패는 이 조치 전 결과입니다. 실제 갱신은 아직 일어나지 않았습니다. SSH·RDP 공개 규칙은 그대로이며 변경 승인이 필요합니다.
+
+**방화벽 변경 전 확인(2026-12-14, 조회만):** 프로젝트의 VM은 `zip-staging` 한 대입니다. IAM 화면에서 소유자 1명과, 뷰어·편집자 역할 구성원을 확인했고 `IAP 보안 터널 사용자` 역할을 따로 받은 구성원은 조회한 화면 범위에서 보이지 않았습니다. SSH를 IAP 대역으로 제한하기 전에 접속할 팀원에게 소유자가 해당 역할을 부여하고 IAP 접속을 확인해야 합니다. 방화벽 규칙은 사용자 승인 전이라 바꾸지 않았습니다. [IAP TCP 전달](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding)
+
+**방화벽 조치(2026-12-14, 사용자 승인):** `default-allow-rdp`와 `default-allow-icmp`를 삭제하지 않고 사용 중지했습니다. 이후 새 브라우저 SSH 접속, 공개 홈·`/api/terms` `200`, HTTP→HTTPS `301`, 외부에서 22·80·443 연결 성공과 3389 차단을 확인했습니다. `default-allow-ssh`는 `0.0.0.0/0` 허용 그대로이므로 KAN-517의 SSH 제한 조건은 아직 충족하지 않습니다. 되돌릴 때는 콘솔에서 해당 규칙을 다시 사용 설정합니다.
+
 ### Vercel·Render·TiDB 배포 초안 검토
 
 2026-12-08 사용자 제공 스테이징·Azure OCR 초안을 로컬 `backend` 작업 트리(`05da2e7`), 로컬 `origin/dev`(`8846a6e`), GitHub 저장소 정보와 서비스 공식 문서로 검토했습니다. [팀 저장소](https://github.com/teammzip/project-ZIP)의 기본 브랜치는 `dev`이며 저장소는 공개 GitHub Organization 소유입니다. 기존 리허설 환경의 사업자 선택과 실제 배포·복원 결과는 미확인입니다.

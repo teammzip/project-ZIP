@@ -2557,3 +2557,27 @@
 - 아직 확인하지 못한 것: `dev`로 가는 PR 생성(`gh` 미설치, 비교 링크 `https://github.com/teammzip/project-ZIP/compare/dev...backend`로 직접 열어야 함), Discord 게시(웹훅 URL 또는 플러그인 연결 필요), `dev` 병합(`origin/dev`에 `backend`에 없는 병합 커밋이 있음).
 - 실 Azure OCR 테스트(`AzureOcrClientTests.readsAPhotoFromAzure`)는 `ZIP_LIVE_OCR_IMAGE`와 Azure 키가 있어야 실행되며 이번 검증에서는 건너뛰었습니다. 배포 전에 한 번 실행해야 합니다.
 - 프론트 e2e 중 `admin-members`, `moderated-content` 실패는 커밋 `7630ed2`에서도 재현되어 이번 변경과 무관한 기존 실패로 기록합니다. `community-photo` 실패는 작업 트리의 미커밋 `server.ts` 변경이 원인이었습니다.
+
+## [2026-12-14] record | zip-staging 격리 업그레이드 리허설
+
+- 배포 중인 `f7918f8`/V23의 데이터 복사본에 `dev` `1c23cb2`의 V24~V29를 적용하고 백엔드 기동·빌드를 확인했습니다. 실제 서비스는 재배포하지 않았으며 Azure OCR 설정 추가와 백업이 남았습니다. [격리 리허설](topics/staging-rehearsal.md#2026-12-14-zip-staging-격리-업그레이드-리허설)
+
+## [2026-12-14] record | zip-staging 재배포(V29)
+
+- 백업 후 공개 스테이징을 `1c23cb2`/V29로 재배포하고 HTTP 응답·로그·경보를 확인했습니다. 기능 시나리오·Azure 실제 호출·백업 복원은 남았습니다. [재배포 기록](topics/staging-rehearsal.md#2026-12-14-zip-staging-재배포)
+
+## [2026-12-14] record | KAN-517·518 남은 항목 확인
+
+- 고정 IP와 내부 포트 비공개는 확인했고, SSH·RDP가 인터넷 전체에 열려 있으며 인증서 갱신 시험이 실패합니다. 변경은 하지 않았습니다. [확인 결과](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-14] record | 인증서 갱신 방식 webroot 전환
+
+- 갱신 방식을 webroot로 바꾸고 Nginx 리로드 훅을 등록한 뒤 `certbot renew --dry-run` 성공을 확인했습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-14] record | KAN-518 완료 처리
+
+- 사용자 승인 후 재배포·HTTPS 응답·`certbot renew --dry-run` 통과를 댓글로 남기고 [KAN-518](https://teamzip1234.atlassian.net/browse/KAN-518?focusedCommentId=10082)을 `완료`로 바꿨습니다. KAN-517은 SSH·RDP 공개 제한이 남아 상태를 바꾸지 않았습니다. [리허설 기록](topics/staging-rehearsal.md)
+
+## [2026-12-14] record | RDP·ICMP 방화벽 규칙 사용 중지
+
+- 두 규칙을 사용 중지하고 SSH·웹 접속을 확인했습니다. SSH 전체 공개는 남아 있습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
