@@ -2639,3 +2639,7 @@
 ## [2026-12-14] record | KAN-524·525 완료 처리
 
 - 사용자 승인 후 두 티켓에 검증 결과와 확인하지 않은 범위를 댓글로 남기고 `완료`로 바꿨습니다. 근거는 [배포 DB 적용 확인](topics/database.md)과 [스테이징 배포 기록](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)입니다.
+
+## [2026-12-14] record | KAN-525 스테이징 경보 전달 확인
+
+- `zip-staging`에서 백엔드를 새 이미지로 다시 만든 뒤 `zip_withdrawal_file_deletions_overdue`가 0으로 수집됐고, 시험 행을 넣자 `[FIRING] ZipWithdrawalFileDeletionOverdue`가 팀 채팅 채널에 도착했습니다(사용자 확인). 처음에는 컨테이너가 이전 이미지로 돌아 지표가 없었고 `--force-recreate`로 해결했습니다. 시험 행을 지운 뒤 `[RESOLVED]`도 도착했습니다(사용자 확인). [시한과 경보](topics/application.md#회원-탈퇴-파일-삭제와-재시도)
