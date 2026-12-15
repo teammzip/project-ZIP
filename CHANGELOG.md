@@ -314,6 +314,9 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-15
+- moon — 백업 복원 뒤, 백업 이후에 탈퇴한 회원을 다시 삭제하는 `deploy/export-withdrawals.sql`·`reapply-withdrawals.sql`을 추가했습니다. 표 구조 변화 없음. 로컬 MySQL 8.0(합성 데이터)과 격리한 복원 VM(실제 스테이징 백업)에서 확인했습니다. [재적용 절차](wiki/topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
+
 ### 2026-12-14
 - moon — `V29__post_sort_indexes.sql`과 `schema.sql`에 게시글 조회순·인기순 인덱스 2개를 추가했습니다(데이터 변경 없음, 팀 DB·배포 DB 미적용). [V29 적용](db/migrations/README.md#게시글-정렬-인덱스-v29)
 

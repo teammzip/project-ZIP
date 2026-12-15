@@ -2743,3 +2743,39 @@
 ## [2026-12-15] record | KAN-521 댓글
 
 - 사용자 요청으로 [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521?focusedCommentId=10106)에 복원 대조·화면 확인 결과를 댓글로만 남겼습니다. 상태는 해야 할 일 그대로이고 VM 밖 백업 보관 등이 남았습니다. [기록](topics/staging-rehearsal.md#2026-12-15-kan-521-복원-앱-로그인화면-확인)
+
+## [2026-12-15] record | 두 번째 복원 VM 삭제
+
+- 사용자 요청으로 `zip-restore`와 부팅 디스크를 삭제하고 VM·디스크 목록에 없는 것을 확인했습니다. [기록](topics/staging-rehearsal.md#2026-12-15-kan-521-복원-앱-로그인화면-확인)
+
+## [2026-12-15] query | 남은 GCP 과금 대상 확인
+
+- 콘솔에서 VM·디스크·외부 IP는 `zip-staging`의 것(e2-medium 1대, 균형 영구 디스크 30GB, 고정 IP 1개)만 있고 스냅샷이 없는 것을 확인했습니다. 실제 청구액, 커스텀 이미지와 Cloud Storage는 확인하지 않았습니다.
+
+## [2026-12-15] record | KAN-523 리허설 결과 정리
+
+- 완료 판정 4개를 근거와 대조해 표시하고 배포 SHA·백업 ID·소요 시간·경보 시각을 한 표로 모았습니다. 남은 VM 유지 문장은 삭제 사실에 맞게 고쳤습니다. KAN-171 댓글은 남기기 전입니다. [결과 기록](topics/staging-rehearsal.md#7-결과-기록과-완료-판정)
+
+## [2026-12-15] record | KAN-521 백업 VM 밖 보관은 회의 후 결정
+
+- 사용자가 보관 방법을 팀 회의에서 정하기로 했습니다. 설정은 바꾸지 않았습니다. [비교와 정할 것](topics/staging-rehearsal.md#2026-12-15-kan-521-백업의-vm-밖-보관--팀-회의에서-결정)
+
+## [2026-12-15] record | KAN-523 완료
+
+- 사용자 승인으로 [KAN-171](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10107)에 리허설 결과를 댓글로 남기고 KAN-523을 완료로 바꿨습니다. 위키 변경은 커밋 전입니다. [결과 기록](topics/staging-rehearsal.md#7-결과-기록과-완료-판정)
+
+## [2026-12-15] record | KAN-523 완료 확인
+
+- Jira에서 [KAN-171 결과 댓글](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10107)과 KAN-523 완료 상태를 확인했습니다. [구현·검증 현황](topics/project-status.md)에는 이미 반영돼 있었습니다. KAN-521은 해야 할 일로 남아 있습니다.
+
+## [2026-12-15] record | 복원 뒤 탈퇴 재적용 절차
+
+- 내보내기·재적용 SQL과 절차를 만들고 로컬 MySQL 8.0 컨테이너에서 확인한 뒤 컨테이너를 정지했습니다. 첫 실행은 임시 표를 한 쿼리에서 두 번 읽어 실패(`ERROR 1137`)했고 쿼리를 나눠 통과했습니다. [절차](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
+
+## [2026-12-15] record | 복원 VM에서 탈퇴 재적용 확인
+
+- 외부 IP를 제거한 `zip-restore`에서 실제 백업에 재적용 절차를 실행해 탈퇴 계정 1개만 삭제되고 backend가 사진 파일까지 지우는 것을 확인했습니다. VM과 디스크는 삭제했습니다. [결과](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
+
+## [2026-12-15] record | KAN-521에 탈퇴 재적용 시험 결과 댓글
+
+- 사용자 승인으로 [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521?focusedCommentId=10108)에 재적용 절차와 복원 VM 시험 결과를 댓글로 남겼습니다. 상태는 바꾸지 않았고, 남은 것은 VM 밖 보관 결정입니다. [절차·결과](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
