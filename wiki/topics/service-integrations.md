@@ -244,6 +244,8 @@ PaddleOCR-VL은 한국어와 표를 지원하고, 공식 호스팅 API는 Baidu 
 
 2026-12-05 확인: 홈 날씨 카드는 색 바탕 그라데이션 대신 옅은 파랑 바탕 · 구름 아이콘 칸 · 같은 글자 크기(지역 · 최저 · 최고 · 강수 13px, 출처 11px, 모바일은 한 줄 말줄임)로 바꿨습니다. Open-Meteo · OpenStreetMap 요청 · 위치 선택 순서 · 출처 표시는 그대로입니다. [날씨 카드](../../frontend/src/features/weather/WeatherCard.tsx)
 
+2026-12-15 배포 Nginx 설정에 화면이 부를 수 있는 외부 주소 목록(CSP)을 추가했습니다(기록 모드, 스테이징 미배포). 날씨(Open-Meteo)나 주소 검색(Nominatim) 주소를 바꾸면 [CSP 허용 목록](application.md#보안-정책csp과-검색공유-정보)도 함께 고칩니다. 날씨 응답 검사는 `zod` 대신 [lib/zod.ts](../../frontend/src/lib/zod.ts)를 거치며, 요청 주소와 검사 규칙은 그대로입니다. [날씨 요청](../../frontend/src/features/weather/api.ts)
+
 2026-12-06 확인: 모바일 AI 화면은 머리의 인사 줄을 숨기고 대화 칸 높이를 `100dvh - 하단 메뉴 - 64px - 32px`로 맞춰 입력줄이 하단 메뉴 · 홈 단추에 가리지 않게 했습니다(`AiChat.module.css` · `AiAssistant.module.css`). AI 요청 · 응답 · 사진 첨부와 Gemini 연동은 그대로입니다. [앱 구조](application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 
 ## 외부 API의 운영 조건

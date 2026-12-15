@@ -2798,3 +2798,7 @@
 - 사용자가 확인한 [`a3949df` 배포 상태](topics/staging-rehearsal.md#2026-12-15-zip-staging-a3949df-배포-확인)(13:53~13:56 KST 실행, 실행자 미확인, 백업·서비스 6개·오류 0건, `web` 재시작)와 [네이버 로그인 검수 요청](topics/staging-rehearsal.md#2026-12-15-네이버-로그인-검수-요청)을 기록했습니다.
 - 변경 기록 DB 영역의 V26~V29 "배포 DB 미적용" 항목에 2026-12-14 스테이징 재배포 기록 링크를 붙였습니다.
 - 공개 저장소라 `staging-rehearsal.md`·`project-status.md`·`community-operations.md`에 적힌 스테이징 전체 주소 5곳을 지웠습니다. 이전 커밋 기록에는 남아 있습니다.
+
+## [2026-12-16] record | CSP 변경의 관련 문서 보완
+
+- 외부 주소를 바꿀 때 CSP도 고쳐야 한다는 점을 [홈 날씨 위치](topics/service-integrations.md#홈-날씨-위치)에, 스테이징에서 남은 확인을 [구현·검증 현황](topics/project-status.md#검증해야-될-부분)에 적었습니다.
