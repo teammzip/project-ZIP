@@ -31,6 +31,10 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-15
+- jgkim7848-lab — 네이버 로그인 검수를 요청했습니다(제공 정보 이메일·닉네임, 신규 회원 가입 적용, 서비스 URL을 스테이징 주소로 변경, 국외 이전 미등록). 검수 전에는 앱 관리자·테스터 아이디만 네이버로 로그인됩니다. 코드 변화 없음. [검수 요청 내용](wiki/topics/staging-rehearsal.md#2026-12-15-네이버-로그인-검수-요청) (검증: 같은 날 스테이징에서 소셜 로그인 3종 성공 — 앱 관리자 계정, 결과 메일 대기)
+- jgkim7848-lab — 스테이징이 `dev` `a3949df`(PR #223)로 이미 배포된 것을 확인하고 `web`을 재시작했습니다(backend만 새로 만들어진 뒤의 502 예방). 배포 실행자는 접속 기록에 없어 미확인입니다. [확인 기록](wiki/topics/staging-rehearsal.md#2026-12-15-zip-staging-a3949df-배포-확인) (검증: 서비스 6개 Up·DB healthy, 배포 전 백업 `20261215-045434`, 백엔드 최근 로그 ERROR·FATAL 0건, DB V29 그대로)
+
 ### 2026-12-14
 - moon — 화면에서 쓰지 않던 범용 생활 설정 `GET`·`PUT /api/me/settings`를 없앴습니다(KAN-503). 설정 읽기는 `GET /api/me/home-info`의 `settings`, 알림 저장은 `PATCH /api/me/settings/notifications`를 그대로 씁니다. OpenAPI·`API.md`·Postman도 정리했습니다. DB 변화 없음. [삭제 내용](wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
 - moon — 같은 이메일 계정이 있어 소셜 로그인을 거절할 때, 기존 계정의 로그인 수단(아이디·이메일 또는 가입한 소셜)을 안내합니다. API 코드는 `EMAIL_EXISTS` 그대로입니다. [연결 조건](wiki/topics/application.md#같은-이메일-계정의-소셜-로그인-연결)
@@ -42,6 +46,9 @@
 - moon — 지도 설정의 분류·검색어를 SQL 한 번으로 읽습니다(저장값이 있으면 4회→1회). API 계약 변화 없음. [지도 설정](wiki/topics/map-place-ids.md#지도-응답-dto)
 
 ### 2026-12-13
+- jgkim7848-lab — 팀 스테이징 첫 배포: GCP 서울 VM(e2-medium · Ubuntu 24.04 · 고정 IP)에 dev `f7918f8`을 `deploy/` Compose로 올리고 Let's Encrypt 인증서를 발급했습니다. `.env`의 DB·JWT 값은 서버에서 새로 만들었고, 빈 DB에 Flyway V1~V23을 적용했습니다. [배포 초안](deploy/README.md) · [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: HTTP→HTTPS 301, 화면·`/api/terms`·`/api/regions` 200, `/api/notices` 401, `/actuator`와 내부 포트(8080·8081·3306·9090·9093) 외부 차단, HSTS 등 보안 헤더, 소셜 로그인 3종 시작 302, 실제 SMTP 인증 메일로 이메일 가입 성공)
+- jgkim7848-lab — 스테이징에 감시 덧붙임(Prometheus·Blackbox·Alertmanager)을 켜고 경보를 Discord로 연결했습니다. Discord가 Slack 호환(`/slack`) 전송을 400으로 거절해서 VM의 `alertmanager.yml`만 `discord_configs`로 바꿨고, 저장소 파일은 그대로입니다. [모니터링 초안](deploy/monitoring/README.md) · [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 컨테이너 6개, Prometheus 대상 4개 up, 시험 경보 Discord 수신)
+- jgkim7848-lab — 스테이징 `/api/**` 502 원인 확인과 복구: backend 컨테이너만 다시 만들어지면 Nginx가 시작할 때 찾은 옛 내부 IP로 계속 보냅니다(`proxy_pass http://backend:8080`, `resolver` 없음). backend가 running일 때 `web`을 재시작해 복구했습니다. 근본 해결(Docker DNS `resolver` + 변수 `proxy_pass`)은 저장소 수정이라 팀 결정이 필요합니다. [Nginx 템플릿](deploy/nginx/zip.conf.template) · [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 복구 뒤 `/api/terms`·`/api/regions` 200, `/api/notices`·`/api/auth/me` 401)
 - moon — 가계부 고지서 판독에서 납부 기한·발행처·청구 연월이 객체나 배열로 오면 `500`이 나던 문제를 고쳐, 그 칸만 비운 미리보기를 돌려줍니다. [고지서 등록](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
 - moon — 수기 신고서 Azure 판독 결과를 하나로 이어진 `content` 대신 인쇄된 줄(`pages[].lines`) 단위로 읽어 줄바꿈을 유지합니다. 요금 항목이 금액과 같은 줄로 묶입니다. [Azure 전환](wiki/topics/service-integrations.md#수기-신고서-azure-전환)
 - moon — 수기 신고서 OCR을 OCR.space에서 Azure Document Intelligence로 바꿨습니다. 설정은 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`·`_KEY`이고 처리방침은 `V28__azure_ocr_privacy.sql`로 갱신합니다(검증: H2 574건·1건 건너뜀, MySQL 통합 48건, 합성 이미지 실제 판독). → [Azure 전환](wiki/topics/service-integrations.md#수기-신고서-azure-전환)
@@ -318,13 +325,14 @@
 - moon — 백업 복원 뒤, 백업 이후에 탈퇴한 회원을 다시 삭제하는 `deploy/export-withdrawals.sql`·`reapply-withdrawals.sql`을 추가했습니다. 표 구조 변화 없음. 로컬 MySQL 8.0(합성 데이터)과 격리한 복원 VM(실제 스테이징 백업)에서 확인했습니다. [재적용 절차](wiki/topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
 
 ### 2026-12-14
-- moon — `V29__post_sort_indexes.sql`과 `schema.sql`에 게시글 조회순·인기순 인덱스 2개를 추가했습니다(데이터 변경 없음, 팀 DB·배포 DB 미적용). [V29 적용](db/migrations/README.md#게시글-정렬-인덱스-v29)
+- jgkim7848-lab — 로컬 개발 DB에 V26~V29를 적용했습니다(백업 뒤 `gradlew flywayMigrate`). 다른 팀원 DB는 각자 적용합니다. (검증: 저장소 감사 SQL M01~M07 통과 — 표 65·칸 505·외래 키 93·검사 36·뷰 2, 인덱스·약관 본문이 저장소와 같음)
+- moon — `V29__post_sort_indexes.sql`과 `schema.sql`에 게시글 조회순·인기순 인덱스 2개를 추가했습니다(데이터 변경 없음, 팀 DB·배포 DB 미적용). [V29 적용](db/migrations/README.md#게시글-정렬-인덱스-v29) → 배포 DB에는 [2026-12-14 스테이징 재배포](wiki/topics/staging-rehearsal.md#2026-12-14-zip-staging-재배포)에서 적용
 
 ### 2026-12-13
-- moon — `V28__azure_ocr_privacy.sql`로 개인정보 처리방침의 수기 신고서 문자 인식 업체를 OCR.space에서 Azure(한국 중부 리전)로 바꿉니다. 약관 버전·동의 기록은 그대로입니다. (팀 DB·배포 DB 미적용) [V28](db/migrations/README.md#수기-신고서-ocr-업체-v28)
+- moon — `V28__azure_ocr_privacy.sql`로 개인정보 처리방침의 수기 신고서 문자 인식 업체를 OCR.space에서 Azure(한국 중부 리전)로 바꿉니다. 약관 버전·동의 기록은 그대로입니다. (팀 DB·배포 DB 미적용) [V28](db/migrations/README.md#수기-신고서-ocr-업체-v28) → 배포 DB에는 [2026-12-14 스테이징 재배포](wiki/topics/staging-rehearsal.md#2026-12-14-zip-staging-재배포)에서 적용
 - moon — Nori 재구축·장애 대체 시험용 Compose(`deploy/nori-trial/`)와 검증 스크립트·결과(`db/tests/community-search/`)를 추가했습니다. 운영 스키마·API 배포에는 적용하지 않습니다. [시험 환경](deploy/README.md#nori-재구축-시험-환경)
-- moon — `V27__post_views.sql`로 글 조회 기록 표를 추가하고 `schema.sql`에 반영했습니다. (팀 DB·배포 DB 미적용)
-- moon — `V26__privacy_collection_items.sql`과 `schema.sql` 기본 약관을 화면 처리방침과 맞췄습니다(동의 기록 유지). 이후 약관 마이그레이션까지 비교하도록 약관 MySQL 테스트를 고쳤습니다. (검증: 백엔드 567건 · MySQL 통합 47건 통과, 배포 DB 미적용)
+- moon — `V27__post_views.sql`로 글 조회 기록 표를 추가하고 `schema.sql`에 반영했습니다. (팀 DB·배포 DB 미적용) → 배포 DB에는 [2026-12-14 스테이징 재배포](wiki/topics/staging-rehearsal.md#2026-12-14-zip-staging-재배포)에서 적용
+- moon — `V26__privacy_collection_items.sql`과 `schema.sql` 기본 약관을 화면 처리방침과 맞췄습니다(동의 기록 유지). 이후 약관 마이그레이션까지 비교하도록 약관 MySQL 테스트를 고쳤습니다. (검증: 백엔드 567건 · MySQL 통합 47건 통과, 배포 DB 미적용) → 배포 DB에는 [2026-12-14 스테이징 재배포](wiki/topics/staging-rehearsal.md#2026-12-14-zip-staging-재배포)에서 적용
 - moon — `V25__calendar_list_versions.sql`로 회원별 일정 목록 변경 값 표를 추가하고 `schema.sql`·스키마 검사 기대값을 맞췄습니다. Flyway 적용 뒤 새 백엔드를 배포합니다. [V25 적용](db/migrations/README.md#일정-목록-버전-v25) (검증본: 격리 MySQL 8.0.46에서 V23→V24→V25 이관·기존 데이터 보존 통과)
 - 곽성미 — `V24__event_category_color.sql`로 `event_categories.color`(NULL = 자동, `#rrggbb` CHECK)를 추가하고 `schema.sql`·감사 자료를 갱신했습니다. 정적 검사 8건 통과, 격리 MySQL 9.6 검사는 이 PC에서 미실행. [V24](wiki/topics/database.md#일정-카테고리-색-v24)
 
