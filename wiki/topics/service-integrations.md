@@ -244,13 +244,13 @@ PaddleOCR-VL은 한국어와 표를 지원하고, 공식 호스팅 API는 Baidu 
 
 2026-12-05 확인: 홈 날씨 카드는 색 바탕 그라데이션 대신 옅은 파랑 바탕 · 구름 아이콘 칸 · 같은 글자 크기(지역 · 최저 · 최고 · 강수 13px, 출처 11px, 모바일은 한 줄 말줄임)로 바꿨습니다. Open-Meteo · OpenStreetMap 요청 · 위치 선택 순서 · 출처 표시는 그대로입니다. [날씨 카드](../../frontend/src/features/weather/WeatherCard.tsx)
 
-2026-12-15 배포 Nginx 설정에 화면이 부를 수 있는 외부 주소 목록(CSP)을 추가했습니다(기록 모드, 스테이징 미배포). 날씨(Open-Meteo)나 주소 검색(Nominatim) 주소를 바꾸면 [CSP 허용 목록](application.md#보안-정책csp과-검색공유-정보)도 함께 고칩니다. 날씨 응답 검사는 `zod` 대신 [lib/zod.ts](../../frontend/src/lib/zod.ts)를 거치며, 요청 주소와 검사 규칙은 그대로입니다. [날씨 요청](../../frontend/src/features/weather/api.ts)
+2026-12-15 배포 Nginx 설정에 화면이 부를 수 있는 외부 주소 목록(CSP)을 추가했습니다(기록 모드, 스테이징 미배포). 날씨(Open-Meteo) 주소를 바꾸면 [CSP 허용 목록](application.md#보안-정책csp과-검색공유-정보)도 함께 고칩니다. 날씨 응답 검사는 `zod` 대신 [lib/zod.ts](../../frontend/src/lib/zod.ts)를 거치며, 요청 주소와 검사 규칙은 그대로입니다. [날씨 요청](../../frontend/src/features/weather/api.ts)
 
 2026-12-06 확인: 모바일 AI 화면은 머리의 인사 줄을 숨기고 대화 칸 높이를 `100dvh - 하단 메뉴 - 64px - 32px`로 맞춰 입력줄이 하단 메뉴 · 홈 단추에 가리지 않게 했습니다(`AiChat.module.css` · `AiAssistant.module.css`). AI 요청 · 응답 · 사진 첨부와 Gemini 연동은 그대로입니다. [앱 구조](application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 
 ## 외부 API의 운영 조건
 
-2026-11-28 정적 확인. 공개 Nominatim은 ZIP 전체 사용자의 요청을 합쳐 초당 최대 1회로 제한합니다. 설문 검색과 홈 날씨 위치 조회의 캐시와 호출 간격은 각각 브라우저에서 관리하므로 전체 요청량을 제어할 수 없습니다. 운영에서 공개 API를 사용하려면 전체 호출 제한과 캐시를 적용할 수 있는 경로 및 제공자 교체 방법을 마련해야 합니다. Open-Meteo 무료 API는 비상업적 이용 조건이 적용됩니다. 실제 배포 설정과 요청량은 확인하지 않았습니다. [설문 동네 검색](../../frontend/src/features/onboarding/AddressSearch.tsx) · [홈 날씨 요청](../../frontend/src/features/weather/api.ts) · [Nominatim 정책](https://operations.osmfoundation.org/policies/nominatim/) · [Open-Meteo 이용 조건](https://open-meteo.com/en/terms)
+2026-11-28 정적 확인. 공개 Nominatim은 ZIP 전체 사용자의 요청을 합쳐 초당 최대 1회로 제한합니다. 당시에는 브라우저마다 호출 간격을 관리해 전체 요청량을 제어할 수 없었고, 2026-12-16에 [서버를 거치게](#주소-찾기-서버-경유) 바꿨습니다. Open-Meteo 무료 API는 비상업적 이용 조건이 적용됩니다. 실제 배포 설정과 요청량은 확인하지 않았습니다. [설문 동네 검색](../../frontend/src/features/onboarding/AddressSearch.tsx) · [홈 날씨 요청](../../frontend/src/features/weather/api.ts) · [Nominatim 정책](https://operations.osmfoundation.org/policies/nominatim/) · [Open-Meteo 이용 조건](https://open-meteo.com/en/terms)
 
 ## 검증 범위
 
@@ -284,3 +284,16 @@ PaddleOCR-VL은 한국어와 표를 지원하고, 공식 호스팅 API는 Baidu 
 2026-12-06 확인: 프론트 정리(쓰지 않는 파일 · 내보내기 · CSS 규칙 삭제, 주석의 날짜 · "예전에는" 같은 변경 이력 표시 제거)로 이 주제의 화면 코드 주석 · 스타일 파일이 바뀌었지만 동작 · API · 화면은 그대로입니다. [변경 기록](../log.md)
 
 2026-12-06 확인: 백엔드 최적화 1단계로 이 주제의 서버 코드에서 Jackson 3 지원 중단 `asText()`를 같은 동작의 `asString()`으로 바꾸고 컴파일 경고 · 안 쓰는 import · 주석의 변경 이력을 정리했습니다. API · SQL 결과 · 동작은 그대로입니다(백엔드 테스트 468 통과). [변경 기록](../log.md)
+
+## 주소 찾기 서버 경유
+
+2026-12-16 구현(스테이징 미배포). 서버 모드의 동네 검색·날씨와 지도의 동네 위치·해외 주소 시간대는 `POST /api/geocode`로 Nominatim을 조회합니다. 가짜 API 모드는 백엔드가 없어 브라우저에서 직접 부릅니다. [서버](../../backend/src/main/java/com/zip/backend/region/GeocodeService.java) · [화면 공통 호출](../../frontend/src/lib/geocode.ts) · [API](../../frontend/API.md#설정)
+
+- **전체 제한**: 한 번에 하나씩, 1.1초 간격으로 부릅니다. 대기는 10건·5초까지이고 넘으면 `503`입니다. Nominatim이 429·403으로 거절하면 1분 동안 부르지 않습니다.
+- **캐시**: 서버 메모리에 2,000건(결과 30일, 빈 결과 1일)이며 재시작하면 비워집니다.
+- **회원 제한**: 1분 20회·하루 300회입니다. 캐시로 답한 요청은 세지 않습니다.
+- **개인정보**: 주소는 URL 대신 요청 본문으로 받고 서버 로그에 남기지 않습니다. Nominatim에는 검색어와 서버 IP가 전송되고 사용자 IP는 전송되지 않습니다. 앱 식별용 User-Agent 기본값에는 서비스 주소가 들어갑니다(`NOMINATIM_USER_AGENT`).
+- **한계**: 간격·캐시는 백엔드 프로세스마다 따로라 여러 대로 늘리면 공통 제한이 필요합니다. 제공자는 같은 응답 형식이면 `NOMINATIM_URL`로 바꿉니다.
+- **남은 결정**: 처리방침 5번은 브라우저가 Nominatim에 직접 보내고 접속 IP도 전송된다고 안내해 주소 찾기 부분이 실제와 다릅니다. 약관 새 버전이 필요한 변경이라 법률 검토(KAN-533)에서 함께 정합니다. [처리방침 화면](../../frontend/src/features/legal/content.ts)
+
+검증: 로컬 가짜 Nominatim으로 간격·캐시·한도·거절 처리를 시험했습니다. 실제 Nominatim 호출과 스테이징은 확인하지 않았습니다. [서버 테스트](../../backend/src/test/java/com/zip/backend/region/GeocodeServiceTests.java) · [화면 테스트](../../frontend/tests/geocode.test.mjs)

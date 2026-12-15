@@ -1,9 +1,8 @@
 import { getCurrentMapPosition, readMapPoint } from '@/features/map/location'
+import { geocode } from '@/lib/geocode'
 import { validTimeZone, type BillingAddress } from './billingTimeZone'
 
 const zoneCache = new Map<string, { zone: string; expires: number }>()
-let geocodeQueue: Promise<unknown> = Promise.resolve()
-let nextGeocodeAt = 0
 
 function cached(key: string) {
   const value = zoneCache.get(key)
@@ -46,24 +45,14 @@ export async function addressTimeZone(address: BillingAddress, signal: AbortSign
   const key = `address:${address.label.trim()}`, saved = cached(key)
   if (saved) return saved
   if (address.point) return remember(key, await coordinateTimeZone(address.point, signal))
-  const request = geocodeQueue.catch(() => undefined).then(async () => {
-    const wait = nextGeocodeAt - Date.now()
-    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
-    signal.throwIfAborted()
-    nextGeocodeAt = Date.now() + 1100
-    const url = new URL('https://nominatim.openstreetmap.org/search')
-    url.search = new URLSearchParams({ q: address.label, format: 'jsonv2', limit: '2' }).toString()
-    const result = await json(url, signal)
-    if (!Array.isArray(result) || !result.length) throw new Error('등록 주소를 확인하지 못했어요.')
-    const points = result.slice(0, 2).map((item) => item && typeof item.lat === 'string' && item.lat.trim() && typeof item.lon === 'string' && item.lon.trim()
-      ? readMapPoint({ lat: Number(item.lat), lon: Number(item.lon) }) : null)
-    if (points.some((point) => !point)) throw new Error('주소 좌표를 확인하지 못했어요.')
-    const zones = new Set(await Promise.all(points.map((point) => coordinateTimeZone(point!, signal))))
-    if (zones.size !== 1) throw new Error('주소의 시간대가 모호해요.')
-    return remember(key, [...zones][0])
-  })
-  geocodeQueue = request
-  return request
+  const result = await geocode('WORLD', address.label.trim(), signal)
+  if (!Array.isArray(result) || !result.length) throw new Error('등록 주소를 확인하지 못했어요.')
+  const points = result.slice(0, 2).map((item) => item && typeof item.lat === 'string' && item.lat.trim() && typeof item.lon === 'string' && item.lon.trim()
+    ? readMapPoint({ lat: Number(item.lat), lon: Number(item.lon) }) : null)
+  if (points.some((point) => !point)) throw new Error('주소 좌표를 확인하지 못했어요.')
+  const zones = new Set(await Promise.all(points.map((point) => coordinateTimeZone(point!, signal))))
+  if (zones.size !== 1) throw new Error('주소의 시간대가 모호해요.')
+  return remember(key, [...zones][0])
 }
 
 export async function locationTimeZone(signal: AbortSignal) {

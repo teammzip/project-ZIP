@@ -205,6 +205,7 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 | GET | `/api/regions` | — | `[{ id, name, parentId, level }]`. ID는 문자열이며 시 · 도의 `parentId`는 `null` |
 | GET | `/api/regions/{id}/neighbors` | — | `[{ id, name }]`. 이웃이 없으면 `[]`, 지역 ID가 잘못됐거나 없으면 `404` |
 | POST | `/api/me/region-verify` | `{ lat, lon }` | `{ region: { id, name, fullName }, dong, verifiedAt, expiresAt }`. 행정동을 찾지 못하면 `dong: ""` |
+| POST | `/api/geocode` | `{ purpose: "REGION" \| "PLACE" \| "WORLD", query }` | `[{ name, lat, lon, display_name, addresstype, address }]`. 없으면 `[]`. 한도 초과 `429 GEOCODE_LIMIT`, 이용 불가 `503 GEOCODE_UNAVAILABLE`. 화면은 `lib/geocode.ts`로 불러요 |
 
 내 집 정보 응답의 `settings` 예시와 필드예요.
 
@@ -709,7 +710,7 @@ API의 `body`는 양끝 공백을 제거한 뒤 1~200자입니다. 회원·관�
 - **조건 칩**(24시간 · 저렴한 · 조용한)은 지금 설명 글자로 걸러요. 서버는 `openHours` · 태그로 걸러 주면 더 정확해요 (`GET /api/places?…&filter=24h|cheap|quiet`).
 - **길찾기 · 큰 지도**는 카카오맵 링크를 새 창으로 열어요 (서버 필요 없음). 길찾기는 `map.kakao.com/link/to/…`(출발지는 카카오맵에서 현재 위치 등으로), 카카오 장소의 상세 버튼은 "영업시간 · 사진"으로 `place.map.kakao.com/{id}`(영업시간 · 사진 · 후기)를 열고, DB 장소는 `map.kakao.com/link/map/이름,lat,lon`을 열어요.
 - **홈 "내 주변 지도" 카드**: 저장한 동네 위치를 기준으로 표시하며, **현 위치** 버튼은 동네 인증을 열어요. 좌표를 찾는 중이거나 찾지 못하면 안내를 표시해요. 동네 지도와 같은 조회를 사용해 서버 모드에는 서버 장소를, 모의 모드에는 예시 장소를 표시해요. [홈 날씨와 지도 위치](../wiki/topics/service-integrations.md#홈-날씨-위치)
-- **홈 날씨 카드**: 프론트가 Open-Meteo(날씨) · Nominatim(주소 → 좌표)을 직접 불러요. 서버 API 없음.
+- **홈 날씨 카드**: 날씨는 프론트가 Open-Meteo를 직접 불러요. 주소 → 좌표는 `POST /api/geocode`를 써요([설정](#설정)).
 - **즐겨찾기 식별자**: 서버 모드는 응답의 장소 ID를, 모의 모드는 `"종류:이름"`을 사용해요. [지도 장소 식별자](../wiki/topics/map-place-ids.md)
 - 프론트 대응: `Place { n: name, d: description, lat, lon }` (`features/map/data/places.ts`), 지도 설정 저장 `zip-map` (`features/map/store.ts`)
 

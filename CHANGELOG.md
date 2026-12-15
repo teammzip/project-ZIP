@@ -33,6 +33,7 @@
 
 ### 2026-12-16
 - moon — backend 컨테이너만 다시 만들면 `/api/**`가 502가 되던 문제를 고쳤습니다. Nginx가 Docker DNS로 backend 주소를 다시 찾습니다. 스테이징 배포 전입니다. [원인과 수정](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 로컬 격리 컨테이너에서 backend IP 변경 시 수정 전 502, 수정 후 200)
+- moon — 주소 찾기(Nominatim)를 서버 `POST /api/geocode`로 옮겨 전체 초당 1회 제한·캐시·회원 한도를 넣었습니다. 화면의 직접 호출과 `VITE_WEATHER_GEOCODING_URL`, CSP의 Nominatim 주소는 없앴습니다. DB 변화 없음, 스테이징 배포 전입니다. [주소 찾기](wiki/topics/service-integrations.md#주소-찾기-서버-경유) (검증: 백엔드 H2 587건 중 2건 건너뜀·실패 0건, 프론트 380건·린트·빌드)
 
 ### 2026-12-15
 - jgkim7848-lab — 네이버 로그인 검수를 요청했습니다(제공 정보 이메일·닉네임, 신규 회원 가입 적용, 서비스 URL을 스테이징 주소로 변경, 국외 이전 미등록). 검수 전에는 앱 관리자·테스터 아이디만 네이버로 로그인됩니다. 코드 변화 없음. [검수 요청 내용](wiki/topics/staging-rehearsal.md#2026-12-15-네이버-로그인-검수-요청) (검증: 같은 날 스테이징에서 소셜 로그인 3종 성공 — 앱 관리자 계정, 결과 메일 대기)

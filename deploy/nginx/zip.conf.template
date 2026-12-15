@@ -34,7 +34,7 @@ server {
     # CSP 는 아직 막지 않고 브라우저 콘솔에 위반만 남겨요. 스테이징에서 주요 화면을 확인한 뒤 이름에서 -Report-Only 를 빼요.
     # connect-src 의 data: 는 커뮤니티·프로필 사진을 올릴 때 fetch(data:...) 로 바꿔 보내는 데 필요해요.
     # 화면에서 새 외부 주소를 부르면 여기에도 추가해요.
-    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' data: blob: https://nominatim.openstreetmap.org https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' data: blob: https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
     # 사진 업로드는 요청 3MB 까지(spring.servlet.multipart.max-request-size)
     client_max_body_size 4m;

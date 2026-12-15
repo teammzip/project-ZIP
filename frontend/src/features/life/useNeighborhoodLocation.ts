@@ -24,7 +24,8 @@ export function useNeighborhoodLocation() {
         try {
           return await resolveWeatherPlace(query, signal)
         } catch (error) {
-          if (signal.aborted) throw error
+          // 서비스에 닿지 못한 것이면 다른 주소로 바꿔 찾아도 같으므로 멈춤 (호출 아끼기)
+          if (signal.aborted || (error instanceof Error && error.name === 'GeocodeError')) throw error
           lastError = error
         }
       }

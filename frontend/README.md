@@ -35,7 +35,7 @@ npm run build    # 타입 검사 + dist/ 생성
 |---|---|
 | `VITE_USE_MOCK` (빌드는 `false`) | 모의 API 모드. 운영 빌드에는 넣지 않아요 |
 | `VITE_API_BASE_URL` (`/api`) | API 주소. 같은 도메인 구성이면 그대로 |
-| `VITE_WEATHER_FORECAST_URL` (Open-Meteo) · `VITE_WEATHER_GEOCODING_URL` (Nominatim) | 홈 날씨 카드가 쓰는 주소. Open-Meteo 공개 API는 비상업용이라 상업 운영 때는 서버 프록시 주소로 바꿀 수 있어요. 주소 검색 · 동네 인증 · 납부 시간대 확인은 이 값과 상관없이 공개 Nominatim · Open-Meteo를 직접 써요 |
+| `VITE_WEATHER_FORECAST_URL` (Open-Meteo) | 홈 날씨 카드가 쓰는 주소. Open-Meteo 공개 API는 비상업용이라 상업 운영 때는 서버 프록시 주소로 바꿀 수 있어요. 납부 시간대 확인은 이 값과 상관없이 공개 Open-Meteo를 써요. 주소 찾기는 백엔드 `POST /api/geocode`를 거치고, 가짜 API 모드만 공개 Nominatim을 직접 불러요 |
 | `VITE_PROXY_TARGET` (`http://localhost:8080`) | 개발 서버(`npm run dev`) 전용. 빌드에는 쓰이지 않아요 |
 
 ## 변경 검증

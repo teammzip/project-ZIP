@@ -50,10 +50,11 @@ function provider() {
     exports, URL, URLSearchParams, AbortSignal, Date, setTimeout,
     fetch: async (url) => {
       calls.push(url)
-      if (url.hostname.includes('nominatim')) return { ok: true, json: async () => [{ lat: '40.7128', lon: '-74.006' }] }
       return { ok: true, json: async () => ({ timezone: 'America/New_York' }) }
     },
-    require: (name) => name === './billingTimeZone' ? policy : { readMapPoint, getCurrentMapPosition: async () => { positions++; return { lat: 40.7128, lon: -74.006 } } },
+    require: (name) => name === './billingTimeZone' ? policy : name === '@/lib/geocode' ? {
+      geocode: async (...request) => { calls.push(request); return [{ lat: '40.7128', lon: '-74.006' }] },
+    } : { readMapPoint, getCurrentMapPosition: async () => { positions++; return { lat: 40.7128, lon: -74.006 } } },
   })
   return { ...exports, calls, positions: () => positions }
 }
@@ -68,6 +69,7 @@ test('해외 주소와 GPS 좌표는 자동 시간대를 조회하고 성공 결
   const p = provider(), signal = new AbortController().signal
   assert.equal(await p.addressTimeZone({ label: 'New York, USA' }, signal), 'America/New_York')
   assert.equal(p.calls.length, 2)
+  assert.equal(p.calls[0][0], 'WORLD'); assert.equal(p.calls[0][1], 'New York, USA')
   assert.equal(p.calls[1].searchParams.get('timezone'), 'auto')
   assert.equal(await p.addressTimeZone({ label: 'New York, USA' }, signal), 'America/New_York')
   assert.equal(p.calls.length, 2)
