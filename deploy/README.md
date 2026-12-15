@@ -53,6 +53,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 ## 알아둘 점
 
 - **백엔드는 한 대만** 둬요. 요청 제한과 일부 예약 작업이 서버 메모리를 써요. Nginx는 `X-Forwarded-For`를 접속 IP로 덮어써서 IP별 제한이 우회되지 않게 해요.
+- Nginx는 backend 주소를 Docker DNS로 10초마다 다시 찾아요. backend만 다시 만들어도 `web`을 재시작할 필요가 없어요. 이 설정이 담긴 `web` 이미지를 배포한 서버부터 적용돼요. [502 원인과 확인 결과](../wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502)
 - 앱 계정은 `SELECT·INSERT·UPDATE·DELETE`만 가져요. 예약 작업이나 특정 기능에서 권한 오류가 나는지 스테이징에서 확인해요.
 - 상태 확인(healthcheck)은 `db`에만 있고(`backend`·`web`에는 없어요), `migrate`·`backend`는 DB가 준비된 뒤에 시작해요. 지표 수집기·경보는 [모니터링 초안](monitoring/README.md)으로 켤 수 있어요(관리 포트는 내부 네트워크에서만 열려요).
 - CSP 헤더는 카카오·OpenStreetMap·Open-Meteo 호출을 확인한 뒤 추가해요.

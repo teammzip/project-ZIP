@@ -62,13 +62,18 @@ GitHub `dev`의 `81c5bd1`은 PR #209를 병합했고, 해당 커밋의 Tests가 
 - 배포: Let's Encrypt 인증서를 발급했고, `deploy/.env`의 DB·JWT 값은 서버에서 새로 만들었습니다(값은 기록하지 않음). 빈 DB에 Flyway V1~V23을 적용했습니다. 새 DB에는 관리자 계정이 없습니다.
 - 확인: HTTP→HTTPS `301`, 화면·`/api/terms`·`/api/regions` `200`, 미인증 `/api/notices` `401`, `/actuator`와 내부 포트(8080·8081·3306·9090·9093) 외부 차단, HSTS 등 보안 헤더, 소셜 로그인 3종 시작 `302`, 실제 SMTP 인증 메일로 이메일 가입 성공.
 - 감시: [감시 구성](../../deploy/monitoring/README.md)을 켜고 경보를 Discord로 보냅니다. Discord가 Slack 호환(`/slack`) 전송을 `400`으로 거절해서 VM의 `deploy/monitoring/alertmanager.yml`만 `discord_configs`로 바꿨고 저장소 파일은 그대로입니다. 그래서 서버에서 `git status`를 보면 이 파일이 수정됨으로 나오며, 이후 갱신 때도 유지합니다. 컨테이너 6개, Prometheus 대상 4개 `up`, 시험 경보의 Discord 수신을 확인했습니다.
-- **`/api` 502:** backend 컨테이너만 다시 만들어지면 Nginx가 시작할 때 찾아 둔 backend의 옛 내부 IP로 계속 보내 모든 `/api/**`가 `502`가 됩니다([Nginx 템플릿](../../deploy/nginx/zip.conf.template)의 `proxy_pass http://backend:8080`, `resolver` 없음). backend가 실행 중인 것을 확인하고 `web`을 재시작해 복구했습니다(복구 뒤 `/api/terms`·`/api/regions` `200`, `/api/notices`·`/api/auth/me` `401`). 그 뒤로 backend를 다시 만드는 배포에서는 다음을 함께 실행합니다.
+- **`/api` 502:** backend 컨테이너만 다시 만들어지면 Nginx가 시작할 때 찾아 둔 backend의 옛 내부 IP로 계속 보내 모든 `/api/**`가 `502`가 됩니다([Nginx 템플릿](../../deploy/nginx/zip.conf.template)의 당시 설정 `proxy_pass http://backend:8080`, `resolver` 없음). backend가 실행 중인 것을 확인하고 `web`을 재시작해 복구했습니다(복구 뒤 `/api/terms`·`/api/regions` `200`, `/api/notices`·`/api/auth/me` `401`). 아래 2026-12-16 수정이 담긴 `web` 이미지를 배포하기 전까지는, backend를 다시 만드는 배포에서 다음을 함께 실행합니다.
 
 ```bash
 if zdc ps --status running --services | grep -qx backend; then zdc restart web; else zdc logs --tail=20 backend; fi
 ```
 
-`zdc`는 서버의 `~/.bashrc`에 둔 별칭으로, 두 Compose 파일과 `deploy/.env`를 지정합니다([두 파일을 함께 쓰는 이유](#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)). 근본 해결은 Nginx에 Docker DNS `resolver`와 변수 `proxy_pass`를 넣는 저장소 수정이라 팀 결정이 필요합니다.
+`zdc`는 서버의 `~/.bashrc`에 둔 별칭으로, 두 Compose 파일과 `deploy/.env`를 지정합니다([두 파일을 함께 쓰는 이유](#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)). 
+
+**502 근본 수정(2026-12-16, 사용자 요청):** [Nginx 템플릿](../../deploy/nginx/zip.conf.template)이 Docker DNS(`resolver 127.0.0.11 valid=10s`)와 변수 `proxy_pass`로 backend 주소를 다시 찾게 했습니다. **스테이징에는 아직 배포하지 않았습니다.** `web` 이미지를 다시 빌드해 한 번 배포하면, 그 뒤로는 backend만 다시 만들어도 `web` 재시작이 필요 없습니다.
+
+- 확인: 로컬의 격리 네트워크에서 `nginx:1.27-alpine`과 가짜 backend로 backend의 내부 IP를 바꿨습니다. 수정 전 템플릿은 11초 뒤에도 `502`였고, 수정 후에는 1초 뒤 첫 요청부터 `200`이었습니다. `/api/**`와 `/login/oauth2/code/**`의 경로·쿼리(한글 인코딩, `%2F`)와 `Host`·`X-Forwarded-*` 헤더는 수정 전과 같았습니다.
+- 확인하지 않은 것: 실제 Spring backend와 스테이징에서의 재배포. backend가 꺼져 있는 동안에는 그대로 `502`이고, 주소를 최대 10초 기억하므로 바뀐 직후 잠깐 실패할 수 있습니다.
 
 ### 2026-12-14 zip-staging 격리 업그레이드 리허설
 

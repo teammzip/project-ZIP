@@ -2802,3 +2802,7 @@
 ## [2026-12-16] record | CSP 변경의 관련 문서 보완
 
 - 외부 주소를 바꿀 때 CSP도 고쳐야 한다는 점을 [홈 날씨 위치](topics/service-integrations.md#홈-날씨-위치)에, 스테이징에서 남은 확인을 [구현·검증 현황](topics/project-status.md#검증해야-될-부분)에 적었습니다.
+
+## [2026-12-16] record | 재배포 뒤 `/api` 502 근본 수정
+
+- Nginx가 backend 주소를 다시 찾도록 고치고 로컬 격리 컨테이너에서 수정 전후를 비교했습니다. 스테이징 `web` 배포는 남았습니다. [원인과 수정](topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502)

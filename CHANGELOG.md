@@ -31,6 +31,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-16
+- moon — backend 컨테이너만 다시 만들면 `/api/**`가 502가 되던 문제를 고쳤습니다. Nginx가 Docker DNS로 backend 주소를 다시 찾습니다. 스테이징 배포 전입니다. [원인과 수정](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 로컬 격리 컨테이너에서 backend IP 변경 시 수정 전 502, 수정 후 200)
+
 ### 2026-12-15
 - jgkim7848-lab — 네이버 로그인 검수를 요청했습니다(제공 정보 이메일·닉네임, 신규 회원 가입 적용, 서비스 URL을 스테이징 주소로 변경, 국외 이전 미등록). 검수 전에는 앱 관리자·테스터 아이디만 네이버로 로그인됩니다. 코드 변화 없음. [검수 요청 내용](wiki/topics/staging-rehearsal.md#2026-12-15-네이버-로그인-검수-요청) (검증: 같은 날 스테이징에서 소셜 로그인 3종 성공 — 앱 관리자 계정, 결과 메일 대기)
 - jgkim7848-lab — 스테이징이 `dev` `a3949df`(PR #223)로 이미 배포된 것을 확인하고 `web`을 재시작했습니다(backend만 새로 만들어진 뒤의 502 예방). 배포 실행자는 접속 기록에 없어 미확인입니다. [확인 기록](wiki/topics/staging-rehearsal.md#2026-12-15-zip-staging-a3949df-배포-확인) (검증: 서비스 6개 Up·DB healthy, 배포 전 백업 `20261215-045434`, 백엔드 최근 로그 ERROR·FATAL 0건, DB V29 그대로)
