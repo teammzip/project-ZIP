@@ -48,7 +48,7 @@ flowchart TB
     Backend --> DB[("MySQL 8 · 공유 DB<br/>JdbcTemplate · 일부 JPA · Flyway")]
     Backend --> Files[("업로드 디스크 · Java ImageIO<br/>프로필 · 글 · 리뷰 사진")]
     Backend --> ServerAPIs["서버 외부 연동<br/>Gemini · Azure OCR · 카카오 로컬<br/>SMTP · Google/Naver/Kakao OAuth"]
-    Browser --> BrowserAPIs["브라우저 직접 연동<br/>OpenStreetMap · Nominatim · Open-Meteo"]
+    Browser --> BrowserAPIs["브라우저 직접 연동<br/>OpenStreetMap 타일 · Open-Meteo"]
 ```
 
 ### 기능별 사용 기술
@@ -63,7 +63,7 @@ flowchart TB
 | 가계부·메모 | TanStack Query로 월별 가계부를 캐싱하고 MySQL SQL로 수입을 집계합니다. 가계부·메모 저장에 JdbcTemplate을 쓰고 메모 폴더에 Spring Data JPA를 사용합니다. [가계부 캐시](../../frontend/src/features/life/ledgerQueries.ts) · [수입 집계](../../backend/src/main/java/com/zip/backend/ledger/LedgerService.java) · [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoFolderRepository.java) |
 | 일정·알림 | React 일정 화면과 JdbcTemplate 기반 일정·알림 저장을 연결합니다. Spring `@Scheduled`로 월세 알림 생성 조건을 확인합니다. [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx) · [일정 저장](../../backend/src/main/java/com/zip/backend/calendar/CalendarRepository.java) · [월세 알림](../../backend/src/main/java/com/zip/backend/notification/RentReminderScheduler.java) |
 | 커뮤니티·동네 인증 | TanStack Query로 게시글 목록을 조회하고 JdbcTemplate으로 저장합니다. 브라우저 Geolocation으로 위치를 읽고 백엔드의 동네 인증 API에 전달합니다. [게시글 조회](../../frontend/src/features/community/useCommunity.ts) · [게시글 저장](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [위치 조회](../../frontend/src/features/life/locateRegion.ts) |
-| 지도·날씨·배출표 | Leaflet이 OpenStreetMap 타일을 그리며 카카오 로컬 API는 서버에서 장소를 검색합니다. Nominatim·Open-Meteo는 브라우저의 위치·날씨 조회에 사용하고, 배출표는 적재한 공공데이터를 MySQL에서 조회합니다. [지도](../../frontend/src/features/map/components/LeafletMap.tsx) · [카카오 로컬](../../backend/src/main/java/com/zip/backend/map/KakaoLocalClient.java) · [날씨](../../frontend/src/features/weather/api.ts) · [배출표](trash-schedules.md) |
+| 지도·날씨·배출표 | Leaflet이 OpenStreetMap 타일을 그리며 카카오 로컬 API는 서버에서 장소를 검색합니다. 주소 → 좌표는 서버가 [Nominatim을 거쳐](service-integrations.md#주소-찾기-서버-경유) 찾고 날씨는 브라우저가 Open-Meteo에서 조회하며, 배출표는 적재한 공공데이터를 MySQL에서 조회합니다. [지도](../../frontend/src/features/map/components/LeafletMap.tsx) · [카카오 로컬](../../backend/src/main/java/com/zip/backend/map/KakaoLocalClient.java) · [날씨](../../frontend/src/features/weather/api.ts) · [배출표](trash-schedules.md) |
 | AI·문서 인식 | Gemini는 대화와 고지서·수입 증빙 인식, Azure Document Intelligence는 수기 신고서 인식에 사용합니다. ZXing은 고지서 QR을 읽습니다. [AI 요청](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [문서 인식](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [QR 판독](../../backend/src/main/java/com/zip/backend/bills/BillQrReader.java) |
 | 저장소·운영 감시·검증 | MySQL·Flyway로 데이터와 스키마를 관리하고 Java ImageIO로 사진을 처리해 업로드 디스크에 둡니다. Actuator·Micrometer가 상태와 지표를 제공하며, GitHub Actions에서 JUnit·H2, Testcontainers·MySQL, Playwright 등으로 검사합니다. [DB와 마이그레이션](database.md) · [사진 처리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java) · [운영 감시](../../backend/README.md#백엔드-운영-감시) · [CI](../../.github/workflows/test.yml) |
 
@@ -291,7 +291,7 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 | `PATCH /api/me/place-lists/{listId}` | 화면에서 저장 리스트를 생성·삭제하고 장소를 넣을 수 있습니다. 기존 리스트의 이름·색상 편집을 추가할 때 활용할 수 있습니다. [지도 컨트롤러](../../backend/src/main/java/com/zip/backend/map/MapController.java#L79) · [저장 화면](../../frontend/src/features/map/components/SaveSheet.tsx) |
 | `DELETE /api/ai/conversations/{id}` | 설정의 데이터 초기화는 전체 대화를 지웁니다. 사용자가 대화 한 건을 골라 삭제하는 기능에 활용할 수 있습니다. [AI 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L70) · [설정 화면](../../frontend/src/pages/my/SettingsPage.tsx) |
 | `GET /api/events/search` | 현재 화면은 받은 일정에서 제목을 검색합니다. 일정 전체를 한 번에 받지 않고 기간별로 조회하는 구조로 전환할 때 서버 검색을 검토할 수 있습니다. 현재 서버 검색은 최대 100건을 반환합니다. [일정 검색 서비스](https://github.com/teammzip/project-ZIP/blob/5574d0a8e21ca30774cab35b618c849b89bec63b/backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L67) · [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx#L464) |
-| `GET /api/regions` | 로그인 없이 시·도와 시·군·구의 ID, 이름, 상위 지역 ID를 조회합니다. 첫 주거 설문의 검색은 브라우저에서 Nominatim을 사용합니다. 서버 ID를 선택하는 행정구역 목록에 활용할 수 있고 동·읍·면이나 상세주소 검색에는 별도 경로가 필요합니다. [지역 목록](../../backend/src/main/java/com/zip/backend/region/RegionController.java#L22) · [설문 주소 검색](../../frontend/src/features/onboarding/AddressSearch.tsx#L30) |
+| `GET /api/regions` | 로그인 없이 시·도와 시·군·구의 ID, 이름, 상위 지역 ID를 조회합니다. 첫 주거 설문의 검색은 [`POST /api/geocode`](service-integrations.md#주소-찾기-서버-경유)를 사용합니다. 서버 ID를 선택하는 행정구역 목록에 활용할 수 있고 동·읍·면이나 상세주소 검색에는 별도 경로가 필요합니다. [지역 목록](../../backend/src/main/java/com/zip/backend/region/RegionController.java#L22) · [설문 주소 검색](../../frontend/src/features/onboarding/AddressSearch.tsx#L30) |
 | `GET /api/regions/{id}/neighbors` | 로그인 없이 지정한 지역의 인접 지역을 조회합니다. 현재 ‘주변 동네’ 탭은 로그인 회원의 동네와 이웃을 함께 반환하는 `GET /api/posts/neighbors`를 호출합니다. 사용자가 임의의 지역을 골라 주변을 살펴보는 기능에 활용할 수 있습니다. [인접 지역](../../backend/src/main/java/com/zip/backend/region/RegionController.java#L32) · [커뮤니티 요청](../../frontend/src/features/community/server.ts#L76) |
 | `GET /api/trash-schedules?regionId=…` | 임의 지역의 배출표를 조회합니다. 다른 지역을 찾아보는 기능이나 지역별 자료 점검에 활용할 수 있습니다. 현재 일정의 배출표는 회원 주소 기준의 `GET /api/trash-schedules/me`를 호출합니다. [배출표 컨트롤러](https://github.com/teammzip/project-ZIP/blob/5574d0a8e21ca30774cab35b618c849b89bec63b/backend/src/main/java/com/zip/backend/calendar/CalendarController.java#L88) · [일정 배출표](../../frontend/src/features/life/components/TrashScheduleDisclosure.tsx#L36) |
 | `POST /api/admin/sanctions/bulk` | 관리자 화면에 일괄 정지 버튼이 있고 대상마다 개별 API를 호출합니다. 서버 일괄 API에 연결하면 최대 100명의 조치를 한 트랜잭션에서 처리하므로 일부만 적용되는 상황을 피할 수 있습니다. [관리자 일괄 정지](../../frontend/src/features/admin/components/AdminConsole.tsx#L289) · [일괄 제재 서비스](https://github.com/teammzip/project-ZIP/blob/5574d0a8e21ca30774cab35b618c849b89bec63b/backend/src/main/java/com/zip/backend/moderation/ModerationService.java#L88) |
@@ -343,7 +343,7 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 ### 공통화와 기술 도입 후보
 
 - 커뮤니티 글과 지도 리뷰는 사진 확대를 별도로 구현합니다. 공통 사진 뷰어에서 이전·다음 이동, 키보드·터치 조작과 닫기 동작을 공유하는 후보입니다. [커뮤니티 뷰어](../../frontend/src/features/community/components/PhotoLightbox.tsx) · [지도 리뷰 뷰어](../../frontend/src/features/map/components/PlaceReviews.tsx)
-- 주소 검색·날씨 위치·납부 시간대에서 Nominatim을 각각 호출합니다. 주소 정규화와 좌표 조회·캐시를 공통화하는 후보입니다. 현재 위치 권한은 기능별 진입점에서 처리하고, 카카오 좌표 확인을 사용하는 동네 인증의 판단 규칙은 유지합니다. [주소 검색](../../frontend/src/features/onboarding/AddressSearch.tsx) · [날씨 위치](../../frontend/src/features/weather/api.ts) · [납부 시간대](../../frontend/src/features/life/billingTimeZoneApi.ts) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java)
+- 주소 검색·날씨 위치·납부 시간대의 Nominatim 호출과 서버 캐시는 2026-12-16에 [한 곳으로 모았습니다](service-integrations.md#주소-찾기-서버-경유). 주소 정규화는 아직 기능별로 있습니다. 현재 위치 권한은 기능별 진입점에서 처리하고, 카카오 좌표 확인을 사용하는 동네 인증의 판단 규칙은 유지합니다. [주소 검색](../../frontend/src/features/onboarding/AddressSearch.tsx) · [날씨 위치](../../frontend/src/features/weather/api.ts) · [납부 시간대](../../frontend/src/features/life/billingTimeZoneApi.ts) · [동네 인증](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java)
 - 백엔드 DTO, OpenAPI, 프론트 요청 타입을 따로 수정하는 비용을 줄이기 위해 `openapi-typescript`를 회원 정보 수정이나 알림 설정부터 검토합니다. 기존 Axios의 인증·재시도는 유지하고 실제 HTTP 응답이 OpenAPI와 맞는지 CI에서 별도로 검사하는 방식입니다. [OpenAPI](../../backend/openapi.yaml) · [회원 요청 타입](../../frontend/src/features/auth/types.ts) · [타입 생성 문서](https://openapi-ts.dev/introduction)
 - 팀의 단일 VM 스테이징을 선택하면 Docker Compose로 실행 구성을 재현하고 기존 Actuator·Micrometer 지표와 복원 절차를 먼저 검증하는 후보입니다. 2026-12-12에 [컨테이너 배포 초안](../../deploy/README.md)(Nginx + certbot, Compose)과 [지표 수집기·경보 초안](../../deploy/monitoring/README.md)을 추가했고 실제 스테이징 배포는 미검증입니다. 팀이 HTTPS를 직접 운영할 때 Caddy를 프록시 후보로 비교합니다. [스테이징 배포와 복원 기준](staging-rehearsal.md) · [Compose](https://docs.docker.com/compose/intro/compose-application-model/) · [Caddy HTTPS](https://caddyserver.com/docs/automatic-https)
 
@@ -472,6 +472,19 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 2026-12-06 사용자 요청으로 **모바일 머리**를 다시 정리했습니다. 첫 줄은 [☰ 전체 메뉴 | 가운데 로고 | 메모 · 알림] 3칸 격자(양옆 `1fr`)라 로고가 화면 정가운데에 오고, ☰ 메뉴 패널도 왼쪽에서 열립니다. 메모 · 알림 단추는 홈의 메모 판 · 알림 판(`MemoWidget` · `HomeNotiCard`)을 창으로 열고(메모 수 파란 배지 · 안 읽은 알림 빨간 배지), 모바일 홈의 "N월 현황" 옆 동그라미는 숨깁니다. 프로필 사진 단추는 머리에서 빼고 ☰ 메뉴 아래 계정 칸(사진 · 이름)을 누르면 프로필 메뉴가 열립니다. 둘째 줄 날짜 · 인사와 마이페이지 제목 · 탭 사이 간격을 넓혔고, AI 화면(`/ai`)은 인사 줄을 숨겨 대화 칸 높이 계산(머리 64px + 하단 메뉴 + 32px)이 맞도록 해 입력줄이 하단 메뉴 위로 26px 솟은 홈 단추에 가리지 않습니다. 커뮤니티 동네 범위 단추는 좁은 화면에서 제목 아래 한 줄을 꽉 채운 토글(14px, 위아래 10px)이고, PC는 제목 오른쪽 그대로 조금 키웠습니다. PC 화면은 그대로입니다. [앱 머리](../../frontend/src/components/layout/AppLayout.tsx) · [AI 채팅 높이](../../frontend/src/features/ai/components/AiChat.module.css) · [커뮤니티 머리](../../frontend/src/features/community/components/Community.module.css) 확인: 모의 모드 Chromium 360 · 390 · 420 · 1280px 캡처.
 
 2026-12-08부터 모바일 상단 메모 버튼은 [모바일 홈 메모 목록](ledger-memos.md#모바일-홈-메모-목록)을 엽니다. 홈의 **이번 주 일정** 카드는 [주간 일정](calendar-notifications.md#홈에서-이번-주-일정-열기)으로 연결됩니다.
+
+## 보안 정책(CSP)과 검색·공유 정보
+
+2026-12-15 [Nginx 설정](../../deploy/nginx/zip.conf.template)과 [index.html](../../frontend/index.html)에 추가했습니다. 스테이징에는 아직 배포하지 않았습니다.
+
+- **CSP는 기록만 합니다.** `Content-Security-Policy-Report-Only`라 위반을 막지 않고 브라우저 콘솔에 남깁니다. 허용한 외부 주소는 글꼴(jsDelivr), 지도 타일(OpenStreetMap), 날씨(Open-Meteo)입니다. 주소 검색은 2026-12-16부터 서버를 거쳐 목록에서 뺐습니다. 화면에서 새 외부 주소를 부르거나 `VITE_WEATHER_*`를 다른 도메인으로 바꾸면 정책에도 추가합니다.
+- `connect-src`의 `data:`·`blob:`은 [커뮤니티](../../frontend/src/features/community/server.ts)·[프로필](../../frontend/src/features/profile/api.ts) 사진을 `fetch(data:…)`로 바꿔 올리는 데 필요합니다. 빼면 차단 모드에서 사진 업로드가 실패합니다.
+- **zod의 `eval` 기록은 설정으로 없앴습니다.** zod가 `Function('')` 사용 가능 여부를 시험해 위반으로 남던 것을 [lib/zod.ts](../../frontend/src/lib/zod.ts)의 `jitless`로 껐습니다. 화면 코드는 `zod` 대신 `@/lib/zod`에서 `z`를 가져옵니다. 이 파일이 [package.json](../../frontend/package.json)의 `sideEffects` 목록에서 빠지면 빌드 때 설정이 지워지며, [테스트](../../frontend/tests/zod-csp.test.mjs)가 두 가지를 확인합니다. `unsafe-eval`은 추가하지 않습니다.
+- **차단으로 바꾸는 순서:** 스테이징에서 소셜 로그인, 사진 업로드, 지도, 홈 날씨, 주소 검색, AI 화면을 열어 콘솔에 CSP 위반이 없는지 확인하고, 헤더 이름에서 `-Report-Only`를 뺍니다.
+- **검색·공유:** `/robots.txt`와 `/sitemap.xml`은 `DOMAIN` 값으로 Nginx가 만듭니다. sitemap에는 로그인 없이 열리는 `/start`·`/signup`·`/terms`·`/privacy`만 넣습니다. 공유 미리보기의 `og:image`는 절대 주소가 필요해 Nginx가 도메인을 붙입니다. 모든 주소가 같은 제목·설명을 씁니다.
+- **확인(2026-12-15):** `nginx:1.27-alpine`과 자체 서명 인증서로 설정 검사와 응답을 확인했습니다. 차단 모드로 바꾼 사본에서 모의 API 빌드를 Chromium·WebKit으로 열어 로그인과 화면 17개가 열렸고, 앱이 만든 위반은 zod의 `eval`뿐이었습니다. 설정 뒤에는 같은 검사에서 위반이 0건이었고 로그인과 빈 입력 안내가 정상이었습니다. 프론트 테스트 375건과 린트·빌드가 통과했습니다.
+- **차단 모드 실제 구성 확인(2026-12-15):** `deploy/docker-compose.yml`의 Nginx·Spring·MySQL을 별도 프로젝트로 로컬에 띄우고 헤더를 `Content-Security-Policy`로 바꾼 사본을 썼습니다. 가입(인증번호는 로그로 확인), 프로필·커뮤니티 사진 업로드와 표시, AI·고지서 사진 미리보기, 지도 타일, 날씨, 주소 검색, 주요 화면을 Chromium과 WebKit으로 확인했고 앱이 만든 CSP 위반은 없었습니다. 막아야 하는 외부 주소 요청은 차단됐습니다. 구글·네이버·카카오 버튼은 Chromium에서 각 공급자로 이동했습니다. WebKit의 소셜 이동은 CSP 헤더를 뺀 서버에서도 똑같이 멈춰 이 시험으로는 확인하지 못했습니다. 동네 인증은 카카오 키가 없어 DB에 직접 넣었습니다. 시험 컨테이너·볼륨·이미지는 지웠습니다.
+- **확인하지 않은 것:** 소셜 로그인 완료 후 복귀, Gemini·카카오·Azure를 호출하는 기능, 관리자 화면, 휴대폰 실기기, 스테이징 배포, 카카오톡 등의 실제 미리보기.
 
 ## 화면 접근과 공통 모달
 

@@ -1,4 +1,5 @@
-import { z } from 'zod'
+import { geocode } from '@/lib/geocode'
+import { z } from '@/lib/zod'
 import { normRegion, sameRegion } from '@/features/life/locateRegion'
 import { readJSON, writeJSON } from '@/lib/storage'
 
@@ -54,9 +55,9 @@ export function osmQueries(normalized: string): string[] {
   return [normalized.replace('전남광주', '전남광주통합특별시'), normalized.replace('전남광주', GWANGJU_GU.includes(sigungu) ? '광주광역시' : '전라남도')]
 }
 
-// Nominatim은 자동완성 없이 저장한 동네만 검색. 결과를 캐시하고 요청을 직렬화한다.
+// 자동완성 없이 저장한 동네만 검색. 결과는 이 브라우저에 캐시하고, 같은 동네를 동시에 찾지 않게 한 번에 하나씩 처리한다.
+// 호출 간격(전체 사용자 합산 초당 1회)은 lib/geocode 와 서버가 지킨다.
 let geoQueue: Promise<unknown> = Promise.resolve()
-let nextGeoAt = 0
 export async function resolveWeatherPlace(region: string, signal: AbortSignal): Promise<WeatherPlace> {
   const normalized = normRegion(region)
   if (!normalized) throw new Error('날씨를 볼 동네를 입력해 주세요.')
@@ -64,15 +65,12 @@ export async function resolveWeatherPlace(region: string, signal: AbortSignal): 
   const cached = cacheSchema.safeParse(readJSON(key))
   if (cached.success && cached.data.expires > Date.now()) return cached.data.place
   const request = geoQueue.catch(() => undefined).then(async () => {
+    const saved = cacheSchema.safeParse(readJSON(key)) // 기다리는 동안 앞 요청이 같은 동네를 찾았을 수 있음
+    if (saved.success && saved.data.expires > Date.now()) return saved.data.place
     let matches: { lat: string; lon: string; display_name: string }[] = []
     for (const query of osmQueries(normalized)) {
-      const delay = nextGeoAt - Date.now()
-      if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
       signal.throwIfAborted()
-      nextGeoAt = Date.now() + 1100 // 이용 정책: 초당 1회 이하 (다시 찾을 때도 지킴)
-      const url = new URL(import.meta.env.VITE_WEATHER_GEOCODING_URL || 'https://nominatim.openstreetmap.org/search', window.location.origin)
-      url.search = new URLSearchParams({ q: query, format: 'jsonv2', countrycodes: 'kr', limit: '5', layer: 'address', 'accept-language': 'ko' }).toString()
-      const result = z.array(z.object({ lat: z.string(), lon: z.string(), display_name: z.string() })).parse(await fetchJSON(url.toString(), signal))
+      const result = z.array(z.object({ lat: z.string(), lon: z.string(), display_name: z.string() })).parse(await geocode('PLACE', query, signal))
       matches = result.filter((r) => sameRegion(normalized, r.display_name.replaceAll(',', ' ')))
       if (matches.length) break
     }

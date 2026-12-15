@@ -95,3 +95,17 @@ test('인증 직후 회원 상태에 전체 동네 이름을 보존한다', asyn
   assert.equal(serverRegionName(user.region), '부산 중구')
   assert.equal(selectedRegion, '부산 중구 중앙동')
 })
+
+test('내 정보 동네 인증 칸: 인증이 아니거나 만료됐으면 남은 날을 보여 주지 않고, 7일 안이면 D-N 으로 강조한다', () => {
+  const { verifyExpiry, VERIFY_WARN_DAYS } = exports
+  assert.equal(verifyExpiry(false, 20), null)
+  assert.equal(verifyExpiry(true, 0), null)
+  assert.deepEqual({ ...verifyExpiry(true, 30) }, { label: 'D-30', soon: false })
+  assert.deepEqual({ ...verifyExpiry(true, VERIFY_WARN_DAYS + 1) }, { label: 'D-8', soon: false })
+  assert.deepEqual({ ...verifyExpiry(true, VERIFY_WARN_DAYS) }, { label: 'D-7', soon: true })
+  assert.deepEqual({ ...verifyExpiry(true, 3) }, { label: 'D-3', soon: true })
+  // 인증 후 27일 + 1시간이 지난 시점은 남은 날이 3일(올림)이라 D-3
+  const result = serverRegionVerification('', '중구', at, 'member-a', Date.parse(at) + 27 * 86400000 + 3600000)
+  assert.equal(result.left, 3)
+  assert.equal(verifyExpiry(result.verified, result.left).label, 'D-3')
+})

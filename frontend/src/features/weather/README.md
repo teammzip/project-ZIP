@@ -11,11 +11,11 @@
 - 주소로 좌표를 찾을 때 지번 번지('합정동 123-4')가 있으면 OpenStreetMap 이 못 찾아서, 주소 그대로 → 번지 · 호수를 뺀 주소 → 시·도 + 시·군·구 순서로 다시 찾는다(`addressCandidates`, 지도 · 날씨 공통).
 - 날씨는 Open-Meteo의 현재 기온·WMO 날씨 코드, 일 최저/최고 기온·최대 강수확률, 시간별 예보를 이용한다. 한국 시간 기준으로 2일을 받아 현재 시각부터 12시간을 표시한다.
 - React Query 캐시는 10분, 활성 화면의 자동 갱신은 15분이다. 지역 변경 시 이전 지역 정보를 표시하지 않으며 갱신 실패 시 마지막 정보임을 표시한다. 누락된 수치는 0으로 바꾸지 않는다.
-- `VITE_WEATHER_GEOCODING_URL`, `VITE_WEATHER_FORECAST_URL`로 동일 응답 형식의 서버 프록시로 교체할 수 있다. 키가 필요한 경우 서버에서 관리하며 프론트 환경변수에 비밀 키를 넣지 않는다.
+- 위치는 백엔드 `POST /api/geocode`로 찾는다(가짜 API 모드만 Nominatim 직접 호출). 예보는 `VITE_WEATHER_FORECAST_URL`로 동일 응답 형식의 서버 프록시로 교체할 수 있다. 키가 필요한 경우 서버에서 관리하며 프론트 환경변수에 비밀 키를 넣지 않는다.
 
 ## 운영 연결
 
-현재 공개 API 연결은 소규모 비상업 개발용이다. Open-Meteo의 상업용 서비스에는 해당 플랜이 필요하다. Nominatim의 초당 1회 제한은 사용자 전체의 합계이므로 공개 운영 전 서버 캐시·호출 제한을 적용하거나 적합한 지오코딩 서비스로 교체해야 한다. 출처 표시는 카드와 상세 모달에 포함되어 있다.
+현재 공개 API 연결은 소규모 비상업 개발용이다. Open-Meteo의 상업용 서비스에는 해당 플랜이 필요하다. Nominatim의 사용자 전체 합산 초당 1회 제한과 캐시는 [백엔드](../../../../wiki/topics/service-integrations.md#주소-찾기-서버-경유)가 맡는다. 출처 표시는 카드와 상세 모달에 포함되어 있다.
 
 - [Open-Meteo 예보 API](https://open-meteo.com/en/docs)
 - [Nominatim 검색 API](https://nominatim.org/release-docs/latest/api/Search/)

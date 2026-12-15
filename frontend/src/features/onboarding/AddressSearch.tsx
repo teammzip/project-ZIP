@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui'
+import { geocode, GeocodeError } from '@/lib/geocode'
 import styles from './SurveyPage.module.css'
 import { addressOption, type AddressOption, type RegionResult } from './addressResult'
 
 const cache = new Map<string, AddressOption[]>()
-let nextSearchAt = 0
 
 export function AddressSearch({ onSelect }: { onSelect: (address: string, point: AddressOption['point']) => void }) {
   const [query, setQuery] = useState('')
@@ -21,23 +21,16 @@ export function AddressSearch({ onSelect }: { onSelect: (address: string, point:
     setResults(null)
     if (keyword.length < 2) { setError('동네 이름을 두 글자 이상 입력해 주세요.'); return }
     if (cache.has(keyword)) { setResults(cache.get(keyword)!); return }
-    if (Date.now() < nextSearchAt) { setError('잠시 후 다시 검색해 주세요.'); return }
-    nextSearchAt = Date.now() + 1100
     const controller = new AbortController()
     request.current = controller
     setLoading(true)
     try {
-      const url = new URL('https://nominatim.openstreetmap.org/search')
-      url.search = new URLSearchParams({ q: keyword, format: 'jsonv2', countrycodes: 'kr',
-        featureType: 'settlement', addressdetails: '1', limit: '20', 'accept-language': 'ko' }).toString()
-      const response = await fetch(url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]) })
-      if (!response.ok) throw new Error('검색 실패')
-      const data: RegionResult[] = await response.json()
+      const data = await geocode('REGION', keyword, controller.signal) as RegionResult[]
       const options = data.map(addressOption).filter((option): option is AddressOption => !!option)
       const addresses = [...new Map(options.map((option) => [option.address, option])).values()]
       if (!controller.signal.aborted) { cache.set(keyword, addresses); setResults(addresses) }
-    } catch {
-      if (!controller.signal.aborted) setError('동네를 검색하지 못했어요. 인터넷 연결을 확인하고 다시 검색해 주세요.')
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error instanceof GeocodeError ? error.message : '동네를 검색하지 못했어요. 잠시 후 다시 검색해 주세요.')
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }

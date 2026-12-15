@@ -12,12 +12,13 @@ const compile = (path) => ts.transpileModule(readFileSync(new URL(path, import.m
 const regionExports = {}
 vm.runInNewContext(compile('../src/features/life/locateRegion.ts'), { exports: regionExports })
 const code = compile('../src/features/weather/api.ts')
-function setup(fetcher = async () => { throw new Error('Unexpected request') }) {
+const unexpected = async () => { throw new Error('Unexpected request') }
+function setup(fetcher = unexpected, search = unexpected) {
   const cache = new Map()
   const exports = {}
   vm.runInNewContext(code, {
-    exports, URL, URLSearchParams, AbortSignal, setTimeout, fetch: fetcher, window: { location: { origin: 'http://localhost:3000' } },
-    require: (name) => name === '@/features/life/locateRegion' ? regionExports : name === '@/lib/storage'
+    exports, URL, URLSearchParams, AbortSignal, fetch: fetcher, window: { location: { origin: 'http://localhost:3000' } },
+    require: (name) => name === '@/lib/geocode' ? { geocode: search } : name === '@/features/life/locateRegion' ? regionExports : name === '@/lib/zod' ? require('zod') : name === '@/lib/storage'
       ? { readJSON: (key) => cache.get(key), writeJSON: (key, value) => cache.set(key, value) } : require(name),
   })
   return exports
@@ -54,11 +55,13 @@ test('시간별 예보는 한국 현재 시각부터 자정을 넘어 12개를 �
 
 test('전체 지역명을 확인하고 좌표를 캐시해 중복 조회하지 않는다', async () => {
   let count = 0
-  const api = setup(async (url) => {
+  const api = setup(undefined, async (purpose, query) => {
     count++
-    assert.equal(new URL(url).searchParams.get('q'), '서울 마포구')
-    return ok([{ lat: '37.56', lon: '126.90', display_name: '마포구, 서울특별시, 대한민국' }])
+    assert.equal(purpose, 'PLACE'); assert.equal(query, '서울 마포구')
+    return [{ lat: '37.56', lon: '126.90', display_name: '마포구, 서울특별시, 대한민국' }]
   })
+  // 홈의 날씨와 지도가 같은 동네를 동시에 찾아도 한 번만 부름
+  await Promise.all([api.resolveWeatherPlace('서울 마포구', signal()), api.resolveWeatherPlace('서울 마포구', signal())])
   const place = await api.resolveWeatherPlace('서울특별시 마포구', signal())
   assert.equal(place.latitude, 37.56)
   assert.equal((await api.resolveWeatherPlace('서울 마포구', signal())).name, '서울 마포구')
@@ -66,12 +69,12 @@ test('전체 지역명을 확인하고 좌표를 캐시해 중복 조회하지 �
 })
 
 test('일치하지 않는 지역과 중복 지역을 임의로 선택하지 않는다', async () => {
-  const missing = setup(async () => ok([{ lat: '35', lon: '129', display_name: '해운대구, 부산광역시, 대한민국' }]))
+  const missing = setup(undefined, async () => [{ lat: '35', lon: '129', display_name: '해운대구, 부산광역시, 대한민국' }])
   await assert.rejects(missing.resolveWeatherPlace('서울 마포구', signal()), /동네를 찾기/)
-  const ambiguous = setup(async () => ok([
+  const ambiguous = setup(undefined, async () => [
     { lat: '37', lon: '126', display_name: '중구, 서울특별시, 대한민국' },
     { lat: '35', lon: '129', display_name: '중구, 부산광역시, 대한민국' },
-  ]))
+  ])
   await assert.rejects(ambiguous.resolveWeatherPlace('중구', signal()), /시·군·구/)
 })
 

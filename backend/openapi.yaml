@@ -421,6 +421,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { description: 회원당 한 시간 인증 시도 한도 초과, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: 동네 인증 서비스 이용 불가, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /api/geocode:
+    post:
+      tags: [설정 · 동네]
+      summary: 주소 · 동네 이름으로 좌표 찾기 (OpenStreetMap Nominatim)
+      description: |
+        서버가 전체 사용자를 합쳐 초당 1회 이하로 부르고 결과를 캐시합니다. 집 주소가 접속 기록의 URL에 남지 않도록 POST로 받습니다.
+        REGION은 국내 동네 검색, PLACE는 날씨·지도의 국내 위치, WORLD는 국내로 판별되지 않은 주소의 시간대 확인에 씁니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, query]
+              properties:
+                purpose: { type: string, enum: [REGION, PLACE, WORLD] }
+                query: { type: string, example: 합정동 }
+      responses:
+        '200':
+          description: 찾은 곳 목록 (없으면 빈 배열)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: { type: string, nullable: true }
+                    lat: { type: string, example: '37.5496' }
+                    lon: { type: string, example: '126.9139' }
+                    display_name: { type: string }
+                    addresstype: { type: string, nullable: true }
+                    address: { type: object, nullable: true, additionalProperties: { type: string } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: 회원당 주소 찾기 한도 초과 (GEOCODE_LIMIT), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: 대기가 길거나 주소 찾기 서비스 이용 불가 (GEOCODE_UNAVAILABLE), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ───────────────────────── 3. 일정 · 쓰레기 배출 ─────────────────────────
   /api/events:

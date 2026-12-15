@@ -5,7 +5,8 @@
   "type": "module",
   "sideEffects": [
     "*.css",
-    "./src/app/setupApi.ts"
+    "./src/app/setupApi.ts",
+    "./src/lib/zod.ts"
   ],
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

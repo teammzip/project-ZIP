@@ -21,7 +21,7 @@ const { addressWeatherRegion } = evaluate('../src/features/weather/addressRegion
   '@/features/auth/data/regions': regions, '@/features/life/locateRegion': locate,
 })
 const { osmQueries } = evaluate('../src/features/weather/api.ts', {
-  '@/features/life/locateRegion': locate, '@/lib/storage': { readJSON: () => undefined, writeJSON: () => {} },
+  '@/features/life/locateRegion': locate, '@/lib/storage': { readJSON: () => undefined, writeJSON: () => {} }, '@/lib/zod': require('zod'), '@/lib/geocode': {},
 }, { URL, URLSearchParams, AbortSignal, setTimeout, window: { location: { origin: 'http://localhost:3000' } } })
 
 test('주소에서 시 · 도 + 시 · 군 · 구만 뽑음 (도로명 · 호수는 버림)', () => {

@@ -31,6 +31,10 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-16
+- moon — backend 컨테이너만 다시 만들면 `/api/**`가 502가 되던 문제를 고쳤습니다. Nginx가 Docker DNS로 backend 주소를 다시 찾습니다. 스테이징 배포 전입니다. [원인과 수정](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 로컬 격리 컨테이너에서 backend IP 변경 시 수정 전 502, 수정 후 200)
+- moon — 주소 찾기(Nominatim)를 서버 `POST /api/geocode`로 옮겨 전체 초당 1회 제한·캐시·회원 한도를 넣었습니다. 화면의 직접 호출과 `VITE_WEATHER_GEOCODING_URL`, CSP의 Nominatim 주소는 없앴습니다. DB 변화 없음, 스테이징 배포 전입니다. [주소 찾기](wiki/topics/service-integrations.md#주소-찾기-서버-경유) (검증: 백엔드 H2 587건 중 2건 건너뜀·실패 0건, 프론트 380건·린트·빌드)
+
 ### 2026-12-15
 - jgkim7848-lab — 네이버 로그인 검수를 요청했습니다(제공 정보 이메일·닉네임, 신규 회원 가입 적용, 서비스 URL을 스테이징 주소로 변경, 국외 이전 미등록). 검수 전에는 앱 관리자·테스터 아이디만 네이버로 로그인됩니다. 코드 변화 없음. [검수 요청 내용](wiki/topics/staging-rehearsal.md#2026-12-15-네이버-로그인-검수-요청) (검증: 같은 날 스테이징에서 소셜 로그인 3종 성공 — 앱 관리자 계정, 결과 메일 대기)
 - jgkim7848-lab — 스테이징이 `dev` `a3949df`(PR #223)로 이미 배포된 것을 확인하고 `web`을 재시작했습니다(backend만 새로 만들어진 뒤의 502 예방). 배포 실행자는 접속 기록에 없어 미확인입니다. [확인 기록](wiki/topics/staging-rehearsal.md#2026-12-15-zip-staging-a3949df-배포-확인) (검증: 서비스 6개 Up·DB healthy, 배포 전 백업 `20261215-045434`, 백엔드 최근 로그 ERROR·FATAL 0건, DB V29 그대로)
@@ -464,6 +468,12 @@
 ## 프론트엔드
 
 `frontend/` — React 앱
+
+### 2026-12-16
+- moon — 내 정보 동네 인증 칸에 만료 7일 전부터 `만료 D-3`처럼 남은 날을 강조 표시 (KAN-532 · 검증: 프론트 테스트·린트·빌드 타입 검사, 가짜 API 모드 Chromium · [현황](wiki/topics/project-status.md))
+
+### 2026-12-15
+- moon — 페이지 설명·링크 공유 미리보기(OG 태그, `og-image.jpg`)를 넣고, 배포 Nginx에 `robots.txt`·`sitemap.xml`과 차단하지 않고 기록만 하는 CSP를 추가했습니다. zod의 `eval` 시험은 `lib/zod.ts`에서 껐습니다(검증: 프론트 375건·린트·빌드, 로컬 Nginx에서 Chromium·WebKit 화면 확인, 스테이징 미배포). [보안 정책과 검색·공유 정보](wiki/topics/application.md#보안-정책csp과-검색공유-정보)
 
 ### 2026-12-13
 - moon — 조회 수가 실제로 올랐을 때만 조회순 목록을 다시 받습니다. [조회 수 규칙](wiki/topics/community-operations.md)
