@@ -2557,3 +2557,225 @@
 - 아직 확인하지 못한 것: `dev`로 가는 PR 생성(`gh` 미설치, 비교 링크 `https://github.com/teammzip/project-ZIP/compare/dev...backend`로 직접 열어야 함), Discord 게시(웹훅 URL 또는 플러그인 연결 필요), `dev` 병합(`origin/dev`에 `backend`에 없는 병합 커밋이 있음).
 - 실 Azure OCR 테스트(`AzureOcrClientTests.readsAPhotoFromAzure`)는 `ZIP_LIVE_OCR_IMAGE`와 Azure 키가 있어야 실행되며 이번 검증에서는 건너뛰었습니다. 배포 전에 한 번 실행해야 합니다.
 - 프론트 e2e 중 `admin-members`, `moderated-content` 실패는 커밋 `7630ed2`에서도 재현되어 이번 변경과 무관한 기존 실패로 기록합니다. `community-photo` 실패는 작업 트리의 미커밋 `server.ts` 변경이 원인이었습니다.
+
+## [2026-12-14] record | zip-staging 격리 업그레이드 리허설
+
+- 배포 중인 `f7918f8`/V23의 데이터 복사본에 `dev` `1c23cb2`의 V24~V29를 적용하고 백엔드 기동·빌드를 확인했습니다. 실제 서비스는 재배포하지 않았으며 Azure OCR 설정 추가와 백업이 남았습니다. [격리 리허설](topics/staging-rehearsal.md#2026-12-14-zip-staging-격리-업그레이드-리허설)
+
+## [2026-12-14] record | zip-staging 재배포(V29)
+
+- 백업 후 공개 스테이징을 `1c23cb2`/V29로 재배포하고 HTTP 응답·로그·경보를 확인했습니다. 기능 시나리오·Azure 실제 호출·백업 복원은 남았습니다. [재배포 기록](topics/staging-rehearsal.md#2026-12-14-zip-staging-재배포)
+
+## [2026-12-14] record | KAN-517·518 남은 항목 확인
+
+- 고정 IP와 내부 포트 비공개는 확인했고, SSH·RDP가 인터넷 전체에 열려 있으며 인증서 갱신 시험이 실패합니다. 변경은 하지 않았습니다. [확인 결과](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-14] record | 인증서 갱신 방식 webroot 전환
+
+- 갱신 방식을 webroot로 바꾸고 Nginx 리로드 훅을 등록한 뒤 `certbot renew --dry-run` 성공을 확인했습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-14] record | KAN-518 완료 처리
+
+- 사용자 승인 후 재배포·HTTPS 응답·`certbot renew --dry-run` 통과를 댓글로 남기고 [KAN-518](https://teamzip1234.atlassian.net/browse/KAN-518?focusedCommentId=10082)을 `완료`로 바꿨습니다. KAN-517은 SSH·RDP 공개 제한이 남아 상태를 바꾸지 않았습니다. [리허설 기록](topics/staging-rehearsal.md)
+
+## [2026-12-14] record | RDP·ICMP 방화벽 규칙 사용 중지
+
+- 두 규칙을 사용 중지하고 SSH·웹 접속을 확인했습니다. SSH 전체 공개는 남아 있습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-14] record | 조회수 중복 증가 항목 상태 정정
+
+- 조회수 중복 증가는 2026-12-13에 회원·글마다 하루 한 번으로 고쳐졌는데, [구현·검증 현황](topics/project-status.md)의 2026-11-28 확인 문장만 "남음"으로 남아 있어 "2026-12-13 해결"로 정정했습니다. 배포 DB의 V27 적용은 `flyway_schema_history`에서 2026-12-13 18:23:27 `success = 1`로 확인했습니다(KAN-524 댓글 참고).
+- 확인하지 않은 것: 배포 DB의 V28·V29 적용. 예약 작업 실패 로그가 메시지까지 남기는지는 [구현·검증 현황](topics/project-status.md)의 설명과 코드가 달라서 아직 정하지 않았습니다.
+
+## [2026-12-14] record | KAN-519 소셜 로그인 연결 사전 점검
+
+- 공개 스테이징의 소셜 로그인 3종이 오류 없이 공급자 로그인 화면까지 이동했습니다. 실제 로그인과 메일은 남았습니다. [결과](topics/staging-rehearsal.md#2026-12-14-kan-519-사전-점검-로그인-전-단계)
+
+## [2026-12-14] update | 같은 이메일 계정의 소셜 로그인 연결
+
+- 스테이징에서 구글 로그인이 기존 이메일 계정 때문에 거절된 것을 사용자 요청으로 바꿨습니다. 구글(Gmail·Workspace)·카카오만 확인된 계정에 연결합니다. 작업 트리 변경이며 커밋·배포 전입니다. [연결 조건](topics/application.md#같은-이메일-계정의-소셜-로그인-연결)
+
+## [2026-12-14] record | KAN-509 출시 전 결정 안건 기록
+
+- moon이 Claude 추천안으로 D1~D7을 결정했습니다(팀 회의 확인 전). Gemini는 결제가 연결되지 않은 프로젝트의 무료 등급 키만 쓰고, 한도를 넘으면 비용 없이 거절합니다. [결정 표](topics/project-status.md#출시-전-결정-안건-kan-509)
+- 남은 일: [백업 스크립트](../deploy/backup.sh)의 30일 보존 정리, Gemini 키 프로젝트의 결제 미연결 확인.
+
+## [2026-12-14] record | KAN-519 실제 로그인 확인
+
+- 사용자 보고: 소셜 로그인 3종 성공, 인증 메일 도착. Jira 상태는 아직 바꾸지 않았습니다. [결과](topics/staging-rehearsal.md)
+
+## [2026-12-14] record | KAN-519 완료 처리
+
+- 사용자 승인 후 로그인 3종·인증 메일·로그인 유지 결과를 댓글로 남기고 `완료`로 바꿨습니다. [결과](topics/staging-rehearsal.md)
+
+## [2026-12-14] update | KAN-525 탈퇴 파일 삭제 7일 시한과 경보
+
+- D1 결정에 따라 탈퇴 후 7일이 지난 삭제 대기 건을 지표 `zip_withdrawal_file_deletions_overdue`로 내보내고 `ZipWithdrawalFileDeletionOverdue` 경보를 추가했습니다. 백엔드 전체 테스트 587건 중 경계 시각 테스트 1건이 실패해 경계를 1초 앞당겨 고쳤고, 해당 테스트는 3회 다시 실행해 통과했습니다. 스테이징의 경보 전달은 확인하지 않았습니다. [시한과 경보](topics/application.md#회원-탈퇴-파일-삭제와-재시도)
+
+## [2026-12-14] record | 스테이징 백엔드 재배포(5b8ffc8)
+
+- `dev` 병합 전에 `backend` `5b8ffc8`을 기존 zip-staging에 배포해 같은 이메일 소셜 로그인 연결을 적용했습니다. 감시용 Compose 파일을 빼고 띄워 경보 3건이 발생했고, 함께 지정해 다시 만든 뒤 해제됐습니다. 실제 로그인과 CI는 확인하지 않았습니다. [결과](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)
+
+## [2026-12-14] update | 백업 30일 보존 정리
+
+- D1 결정에 따라 [백업 스크립트](../deploy/backup.sh)가 새 백업 성공 후 같은 폴더에서 30일 지난 백업 세트만 지웁니다(`BACKUP_KEEP_DAYS`, 0이면 끔). 가짜 docker로 31일·29일 묶음을 만들어 31일 묶음만 지워지고, 0일 때와 백업 실패 때는 지우지 않는 것을 확인했습니다. VM에서는 실행하지 않았습니다. `deploy/README.md`는 다른 작업자가 편집 중이라 고치지 않았습니다. [D1](topics/project-status.md#출시-전-결정-안건-kan-509)
+
+## [2026-12-14] record | 배포 DB의 V26~V29 적용 확인
+
+- 사용자가 `zip-staging` VM의 Compose `db`에서 `flyway_schema_history`를 조회한 결과 V26·V27·V28·V29가 2026-12-13 18:23:27에 모두 `success = 1`로 적용되어 있었습니다. 앞선 기록의 "V28·V29 미확인"을 해소합니다. 팀 DB는 확인하지 않았습니다. [V29](topics/database.md#게시글-조회순인기순-인덱스-v29) · [V28 남은 확인](topics/service-integrations.md#수기-신고서-azure-전환)
+
+## [2026-12-14] record | KAN-525 스테이징 배포(59bd6da)
+
+- 탈퇴 파일 삭제 시한 경보를 zip-staging에 배포했습니다. 배포 전 H2·MySQL 테스트가 통과했고, 배포 후 경보 규칙 등록과 지표 값 0을 확인했습니다. 경보 전달 시험은 하지 않았습니다. [결과](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)
+
+## [2026-12-14] record | 스테이징에 백업 보존 정리 반영
+
+- zip-staging의 백업 스크립트를 `0768ab7`로 갱신하고 정리 구문을 임시 파일로 확인했습니다. 서버에 백업 예약이 없어 정리는 백업을 직접 실행할 때만 동작합니다. [결과](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)
+
+## [2026-12-14] record | 스테이징 일일 백업 예약
+
+- zip-staging에 매일 04:00 KST 백업 예약을 만들고 같은 명령의 시험 실행을 확인했습니다. 예약 시각의 실제 실행, 실패 알림, VM 밖 보관은 남아 있습니다. [결과](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)
+
+## [2026-12-14] record | KAN-524·525 완료 처리
+
+- 사용자 승인 후 두 티켓에 검증 결과와 확인하지 않은 범위를 댓글로 남기고 `완료`로 바꿨습니다. 근거는 [배포 DB 적용 확인](topics/database.md)과 [스테이징 배포 기록](topics/staging-rehearsal.md#2026-12-14-zip-staging-백엔드-재배포-5b8ffc8)입니다.
+
+## [2026-12-14] record | KAN-525 스테이징 경보 전달 확인
+
+- `zip-staging`에서 백엔드를 새 이미지로 다시 만든 뒤 `zip_withdrawal_file_deletions_overdue`가 0으로 수집됐고, 시험 행을 넣자 `[FIRING] ZipWithdrawalFileDeletionOverdue`가 팀 채팅 채널에 도착했습니다(사용자 확인). 처음에는 컨테이너가 이전 이미지로 돌아 지표가 없었고 `--force-recreate`로 해결했습니다. 시험 행을 지운 뒤 `[RESOLVED]`도 도착했습니다(사용자 확인). [시한과 경보](topics/application.md#회원-탈퇴-파일-삭제와-재시도)
+
+## [2026-12-14] record | 소셜 로그인 거절 안내를 기존 로그인 수단에 맞춤
+
+- 비밀번호가 없는 소셜 계정에도 "아이디로 로그인"이 나가던 문구를 고쳤습니다. 백엔드 H2 588건(2건 제외, 실패 0)·MySQL 50건 통과. 커밋·배포 전입니다. [연결 조건](topics/application.md#같은-이메일-계정의-소셜-로그인-연결)
+
+## [2026-12-14] record | KAN-520 재배포 전 데이터·사진 기록
+
+- 테스트 계정 두 개의 값과 사진 SHA-256을 [스테이징 리허설](topics/staging-rehearsal.md#2026-12-14-kan-520-데이터-분리사진-기록-재배포-전)에 기록했습니다. 재배포와 탈퇴 확인은 남았습니다.
+
+## [2026-12-14] record | KAN-520 재배포 후 사진 보존 확인
+
+- `3568581`을 스테이징에 배포한 뒤 사진 SHA-256이 같은 것을 [스테이징 리허설](topics/staging-rehearsal.md#2026-12-14-kan-520-데이터-분리사진-기록-재배포-전)에 기록했습니다. 탈퇴 확인은 남았습니다.
+
+## [2026-12-14] record | KAN-520 탈퇴 파일 삭제·재시도 확인
+
+- 스테이징에서 한 번 실패한 사진 삭제가 재시도로 지워진 것을 [스테이징 리허설](topics/staging-rehearsal.md#2026-12-14-kan-520-데이터-분리사진-기록-재배포-전)에 기록했습니다. 다른 계정 파일 보존은 확인하지 않았습니다.
+
+## [2026-12-14] record | KAN-503 범용 생활 설정 API 삭제
+
+- moon 결정(2026-12-14)으로 화면에서 쓰지 않던 `GET`·`PUT /api/me/settings`와 `SettingsRequest`를 없앴습니다. 읽기는 `GET /api/me/home-info`의 `settings`, 알림 저장은 `PATCH /api/me/settings/notifications`가 맡습니다. [삭제 내용](topics/home-info.md#생활-설정-전체-저장-요청-dto) · [API 목록](topics/application.md#2026-12-06-사용처-재확인)
+- OpenAPI에서 경로와 `SettingsSaveRequest`를 지워 줄 번호가 당겨졌으므로, 주제 문서의 `openapi.yaml#L…` 링크를 새 줄 번호로 옮겼습니다(작업 로그의 옛 링크는 그대로).
+- 스테이징 접근 기록으로 외부 호출이 없었는지는 확인하지 않았습니다.
+
+## [2026-12-14] record | 커밋에 섞인 다른 작업의 삭제 되돌림
+
+- KAN-520 기록 커밋 `08c134b`에 먼저 스테이징돼 있던 `SettingsRequest.java` 삭제가 함께 들어가 푸시됐고, `a3c4967`로 되살렸습니다. 커밋 전에는 `git diff --cached`로 스테이징 목록을 먼저 확인합니다.
+
+## [2026-12-15] record | KAN-517 완료 조건 대조
+
+- SSH 제한(`0.0.0.0/0` 허용)만 남았습니다. Jira 상태는 바꾸지 않았습니다. [확인 결과](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-15] record | Nori 서울 격리 VM 3 CPU 병목 개선 및 반복 시험 정리
+
+- 사용자 승인 범위의 새 VM·전용 VPC에서 운영형 7회와 고정 부하 2회 완료, 최종 운영형 두 번 100% 처리·공개 범위 위반 0건이나 검색 p95 500ms 미달로 도입 보류를 유지했습니다. 시험 자원 0개, IAP 비활성 복원, 기존 스테이징 상태와 12월 14일까지 프로젝트 순청구액 0원을 확인했습니다. [시험 방법·판정](topics/community-operations.md#2026-12-14-별도-vm-3-cpu-목록-병목-개선-시험) · [별도 결과](../db/tests/community-search/nori-cloud-three-capacity-results-v1.json)
+
+## [2026-12-15] record | Nori 400ms 후보 고정 및 운영형 추가 반복
+
+- 새 1시간 제한 격리 VM에서 400ms 후보의 고정 시험 1회와 운영형 3회를 실행했습니다. 운영형 첫 실패 이후 2·3회 연속 합격, 고정 합격, 모든 실행 DB-ES·공개 범위 위반 0건을 확인했습니다. 관측 최소 합격을 3 논리 vCPU로 갱신했으나 변동성과 실제 운영 부하가 남아 운영 보류 및 4 vCPU 이상 권장을 유지했습니다. 자동 회수·시험 자원 삭제·기존 스테이징 정상 및 순청구액 0원 재확인. [추가 검증](topics/community-operations.md#2026-12-15-400ms-재구축-경합-조정의-추가-원격-검증) · [결과 파일](../db/tests/community-search/nori-cloud-three-paced400-results-v1.json)
+
+## [2026-12-15] record | SSH를 IAP 대역으로 제한
+
+- `default-allow-ssh`를 `35.235.240.0/20`으로 바꾸고 IAP SSH 접속과 웹 응답을 확인했습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-15] record | KAN-517 완료 처리
+
+- 사용자 승인 후 확인 결과를 댓글로 남기고 [KAN-517](https://teamzip1234.atlassian.net/browse/KAN-517?focusedCommentId=10104)을 `완료`로 바꿨습니다. [조치 기록](topics/staging-rehearsal.md#2026-12-14-kan-517518-남은-항목-확인)
+
+## [2026-12-15] record | 첫 예약 백업 확인
+
+- `zip-staging`의 04:00 KST 예약 백업과 체크섬을 [스테이징 리허설](topics/staging-rehearsal.md)에 기록했습니다. 사진이 든 `20261214-030238` 백업도 체크섬이 맞아 KAN-521 복원 대조에 쓸 수 있습니다.
+
+## [2026-12-15] record | SSH가 IAP 경로만 허용됨
+
+- 콘솔 VPC 방화벽에서 `default-allow-ssh`의 원본 범위가 `35.235.240.0/20`(IAP)인 것을 확인했습니다. IAM에는 작업 계정의 IAP 보안 터널 사용자 역할이 있습니다. 2026-12-15 다른 작업 세션이 KAN-517 완료 처리와 함께 이 범위를 제한했다고 알려 왔습니다(변경 시각과 Jira 상태는 이 세션에서 확인하지 않음).
+- 콘솔 브라우저 SSH의 기본 주소(외부 IP 직접 접속)는 `zip-staging`과 KAN-521 임시 VM `zip-restore` 모두 22번 포트 연결 실패였습니다. 주소에 `useAdminProxy=true`를 붙이면 브라우저 SSH 승인 창까지 진행합니다. 승인 뒤 접속 성공은 아직 확인하지 않았습니다.
+- 같은 시각 스테이징 홈과 `/api/terms`는 200이었습니다. [스테이징 배포 연습](topics/staging-rehearsal.md)
+
+## [2026-12-15] record | KAN-521 복원 준비와 과금 확인
+
+- 임시 VM `zip-restore`에 Docker를 설치하고 커밋 `3568581`을 받아 새 임의 비밀값으로 백엔드 이미지를 빌드했으며 빈 `db` 컨테이너가 healthy가 됐습니다. 백업 복원은 `zip-staging` SSH 승인 뒤에 이어갑니다.
+- 브라우저 SSH의 승인(Authorize) 버튼은 `accounts.google.com` 팝업을 열어 사람이 직접 눌러야 합니다. 자동 클릭은 브라우저 패널이 팝업을 막습니다.
+- 결제 보고서(2026-12-01~14, 이 프로젝트): Compute Engine ₩2,841, Networking ₩169가 발생했고 "기타 절감"으로 같은 금액이 빠져 ₩0입니다. 크레딧 종류와 잔액은 작업 계정에 `billing.accounts.get` 권한이 없어 확인하지 못했습니다. `zip-restore` 사용분의 반영 여부도 확인하지 않았습니다.
+
+## [2026-12-15] record | zip-staging 브라우저 SSH 인증 실패
+
+- IAP 경로(`useAdminProxy=true`)로 `zip-staging`에 접속하면 승인 뒤 "SSH authentication has failed"가 반복됐습니다. 같은 방식의 `zip-restore` 접속은 성공했습니다.
+- 직렬 포트 1 로그에는 게스트 에이전트가 작업 계정의 임시 키를 추가·갱신하고 만료 뒤 제거한 기록이 있어 키 전달은 동작합니다. 같은 로그에 sshd 줄은 없어 실패 원인은 확인하지 못했습니다. 백업 파일 이동과 복원은 아직 하지 않았습니다.
+
+## [2026-12-15] record | KAN-521 복원·대조 결과
+
+- 백업 `20261214-030238`을 임시 VM에 복원해 Flyway 29건, 기존 계정 5개의 데이터, 탈퇴한 테스트 계정의 지출·메모·사진 SHA-256을 대조했습니다. 결과와 남은 확인·결정은 [스테이징 배포 연습](topics/staging-rehearsal.md#2026-12-15-kan-521-별도-vm-복원대조)에 있습니다.
+
+## [2026-12-15] record | KAN-521 임시 복원 VM 삭제
+
+- 사용자 요청으로 `zip-restore`와 부팅 디스크를 삭제하고 목록에서 확인했습니다. [복원·대조 기록](topics/staging-rehearsal.md#2026-12-15-kan-521-별도-vm-복원대조)
+
+## [2026-12-15] record | KAN-522 착수 보류
+
+- 사용자가 `zip-restore`를 KAN-522에 쓰기로 승인했지만 다른 작업 세션의 삭제가 먼저 끝나 VM이 없었습니다(`gcloud` 목록과 접속 오류로 확인). 알림 웹훅 파일 복사와 모니터링 기동은 실행되지 않았습니다.
+- KAN-522를 복원 환경에서 하려면 VM을 새로 만들고 `zip-staging`의 백업을 다시 복원해야 합니다. [복원·대조 기록](topics/staging-rehearsal.md#2026-12-15-kan-521-별도-vm-복원대조)
+
+## [2026-12-15] record | KAN-522 경보 시험
+
+- 새로 만든 `zip-restore`에 복원한 뒤 DB 중지·복구와 지표 수집 단절 경보를 팀 알림 채널로 시험했습니다. 시각과 확인하지 않은 범위는 [스테이징 배포 연습](topics/staging-rehearsal.md#2026-12-15-kan-522-복원-환경의-db-장애수집-단절-경보)에 있습니다.
+
+## [2026-12-15] record | KAN-522 알림 도착 확인
+
+- 팀 채널에 `[복원 리허설]` 경보 알림이 도착한 것을 사용자가 확인했습니다. [경보 시험 기록](topics/staging-rehearsal.md#2026-12-15-kan-522-복원-환경의-db-장애수집-단절-경보)
+
+## [2026-12-15] record | KAN-522 완료 처리
+
+- 사용자 승인으로 [KAN-522](https://teamzip1234.atlassian.net/browse/KAN-522?focusedCommentId=10105)에 경보 시험 결과 댓글을 남기고 완료로 바꿨습니다. `Watchdog` 하트비트 연결과 5xx·힙·연결 풀 경보의 실제 발생은 하지 않은 것으로 남겼습니다. [시험 기록](topics/staging-rehearsal.md#2026-12-15-kan-522-복원-환경의-db-장애수집-단절-경보)
+
+## [2026-12-15] record | KAN-521 복원 앱 로그인·화면 확인
+
+- 복원 환경에서 사용자가 로그인한 뒤 홈·메모·가계부·내 정보 화면과 사진 URL의 SHA-256을 확인했습니다. 확인 방식과 범위는 [기록](topics/staging-rehearsal.md#2026-12-15-kan-521-복원-앱-로그인화면-확인)에 있습니다.
+
+## [2026-12-15] record | KAN-521 댓글
+
+- 사용자 요청으로 [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521?focusedCommentId=10106)에 복원 대조·화면 확인 결과를 댓글로만 남겼습니다. 상태는 해야 할 일 그대로이고 VM 밖 백업 보관 등이 남았습니다. [기록](topics/staging-rehearsal.md#2026-12-15-kan-521-복원-앱-로그인화면-확인)
+
+## [2026-12-15] record | 두 번째 복원 VM 삭제
+
+- 사용자 요청으로 `zip-restore`와 부팅 디스크를 삭제하고 VM·디스크 목록에 없는 것을 확인했습니다. [기록](topics/staging-rehearsal.md#2026-12-15-kan-521-복원-앱-로그인화면-확인)
+
+## [2026-12-15] query | 남은 GCP 과금 대상 확인
+
+- 콘솔에서 VM·디스크·외부 IP는 `zip-staging`의 것(e2-medium 1대, 균형 영구 디스크 30GB, 고정 IP 1개)만 있고 스냅샷이 없는 것을 확인했습니다. 실제 청구액, 커스텀 이미지와 Cloud Storage는 확인하지 않았습니다.
+
+## [2026-12-15] record | KAN-523 리허설 결과 정리
+
+- 완료 판정 4개를 근거와 대조해 표시하고 배포 SHA·백업 ID·소요 시간·경보 시각을 한 표로 모았습니다. 남은 VM 유지 문장은 삭제 사실에 맞게 고쳤습니다. KAN-171 댓글은 남기기 전입니다. [결과 기록](topics/staging-rehearsal.md#7-결과-기록과-완료-판정)
+
+## [2026-12-15] record | KAN-521 백업 VM 밖 보관은 회의 후 결정
+
+- 사용자가 보관 방법을 팀 회의에서 정하기로 했습니다. 설정은 바꾸지 않았습니다. [비교와 정할 것](topics/staging-rehearsal.md#2026-12-15-kan-521-백업의-vm-밖-보관--팀-회의에서-결정)
+
+## [2026-12-15] record | KAN-523 완료
+
+- 사용자 승인으로 [KAN-171](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10107)에 리허설 결과를 댓글로 남기고 KAN-523을 완료로 바꿨습니다. 위키 변경은 커밋 전입니다. [결과 기록](topics/staging-rehearsal.md#7-결과-기록과-완료-판정)
+
+## [2026-12-15] record | KAN-523 완료 확인
+
+- Jira에서 [KAN-171 결과 댓글](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10107)과 KAN-523 완료 상태를 확인했습니다. [구현·검증 현황](topics/project-status.md)에는 이미 반영돼 있었습니다. KAN-521은 해야 할 일로 남아 있습니다.
+
+## [2026-12-15] record | 복원 뒤 탈퇴 재적용 절차
+
+- 내보내기·재적용 SQL과 절차를 만들고 로컬 MySQL 8.0 컨테이너에서 확인한 뒤 컨테이너를 정지했습니다. 첫 실행은 임시 표를 한 쿼리에서 두 번 읽어 실패(`ERROR 1137`)했고 쿼리를 나눠 통과했습니다. [절차](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
+
+## [2026-12-15] record | 복원 VM에서 탈퇴 재적용 확인
+
+- 외부 IP를 제거한 `zip-restore`에서 실제 백업에 재적용 절차를 실행해 탈퇴 계정 1개만 삭제되고 backend가 사진 파일까지 지우는 것을 확인했습니다. VM과 디스크는 삭제했습니다. [결과](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
+
+## [2026-12-15] record | KAN-521에 탈퇴 재적용 시험 결과 댓글
+
+- 사용자 승인으로 [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521?focusedCommentId=10108)에 재적용 절차와 복원 VM 시험 결과를 댓글로 남겼습니다. 상태는 바꾸지 않았고, 남은 것은 VM 밖 보관 결정입니다. [절차·결과](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)

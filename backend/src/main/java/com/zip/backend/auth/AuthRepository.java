@@ -57,8 +57,26 @@ public class AuthRepository {
             """, this::account, provider, providerUserId).stream().findFirst();
     }
 
+    /** Verified by our own email code, or stored from a provider that only hands over verified addresses. */
+    public Optional<Account> findByVerifiedEmail(String email) {
+        return jdbc.query(ACCOUNT_SQL + """
+            WHERE u.email = ? AND (u.email_verified_at IS NOT NULL OR u.signup_provider IN ('GOOGLE', 'KAKAO'))
+            """, this::account, email).stream().findFirst();
+    }
+
+    public boolean socialLinked(long userId, String provider) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts WHERE user_id = ? AND provider = ?",
+            Long.class, userId, provider) > 0;
+    }
+
     public boolean emailTaken(String email) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Long.class, email) > 0;
+    }
+
+    /** Sign-up provider of the account with this email, only when it has no password to log in with. */
+    public Optional<String> providerWithoutPassword(String email) {
+        return jdbc.queryForList("SELECT signup_provider FROM users WHERE email = ? AND password_hash IS NULL",
+            String.class, email).stream().findFirst();
     }
 
     /** Social sign-ups have no login id or password; terms and address are collected afterwards. */

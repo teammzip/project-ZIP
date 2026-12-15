@@ -32,6 +32,11 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-14
+- moon — 화면에서 쓰지 않던 범용 생활 설정 `GET`·`PUT /api/me/settings`를 없앴습니다(KAN-503). 설정 읽기는 `GET /api/me/home-info`의 `settings`, 알림 저장은 `PATCH /api/me/settings/notifications`를 그대로 씁니다. OpenAPI·`API.md`·Postman도 정리했습니다. DB 변화 없음. [삭제 내용](wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
+- moon — 같은 이메일 계정이 있어 소셜 로그인을 거절할 때, 기존 계정의 로그인 수단(아이디·이메일 또는 가입한 소셜)을 안내합니다. API 코드는 `EMAIL_EXISTS` 그대로입니다. [연결 조건](wiki/topics/application.md#같은-이메일-계정의-소셜-로그인-연결)
+- moon — `deploy/backup.sh`가 새 백업에 성공하면 같은 폴더에서 30일이 지난 백업(DB 덤프·업로드·체크섬)을 지웁니다. `BACKUP_KEEP_DAYS`로 바꾸고 0이면 지우지 않습니다. [D1 결정](wiki/topics/project-status.md#출시-전-결정-안건-kan-509)
+- moon — 탈퇴 파일 삭제에 7일 시한을 두고, 시한을 넘긴 대기 건 수를 지표로 내보내 경보를 보냅니다(KAN-525). API·DB 변화 없음. [시한과 경보](wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도)
+- moon — 구글·카카오 로그인의 이메일이 확인된 기존 계정과 같으면 그 계정에 소셜 로그인을 연결해 바로 로그인합니다(이전에는 거절). 네이버는 그대로 거절합니다. [연결 조건](wiki/topics/application.md#같은-이메일-계정의-소셜-로그인-연결)
 - moon — 게시글 조회순·인기순(이달의 인기글 포함)은 글 ID를 먼저 골라 상세를 읽습니다. 응답과 API 계약 변화 없음. DB `V29`를 함께 적용합니다. [측정과 검증](wiki/topics/database.md#게시글-조회순인기순-인덱스-v29)
 - moon — 수입 문서 확정의 저장 값(분류·금액·수령일)을 내부 타입 하나로 넘깁니다. 동작·API 변화 없음. [수입 문서](wiki/topics/application.md#후속-dto-후보)
 - moon — 지도 설정의 분류·검색어를 SQL 한 번으로 읽습니다(저장값이 있으면 4회→1회). API 계약 변화 없음. [지도 설정](wiki/topics/map-place-ids.md#지도-응답-dto)
@@ -308,6 +313,9 @@
 ## DB
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
+
+### 2026-12-15
+- moon — 백업 복원 뒤, 백업 이후에 탈퇴한 회원을 다시 삭제하는 `deploy/export-withdrawals.sql`·`reapply-withdrawals.sql`을 추가했습니다. 표 구조 변화 없음. 로컬 MySQL 8.0(합성 데이터)과 격리한 복원 VM(실제 스테이징 백업)에서 확인했습니다. [재적용 절차](wiki/topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
 
 ### 2026-12-14
 - moon — `V29__post_sort_indexes.sql`과 `schema.sql`에 게시글 조회순·인기순 인덱스 2개를 추가했습니다(데이터 변경 없음, 팀 DB·배포 DB 미적용). [V29 적용](db/migrations/README.md#게시글-정렬-인덱스-v29)

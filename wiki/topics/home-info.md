@@ -2,7 +2,7 @@
 
 2026-11-24 코드 및 계약 확인 · [수집 기준](../raw/index.md#2026-11-24--api-계약-변경-반영) · [위키 색인](../index.md)
 
-서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L348) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
+서버 모드에서 내 집 정보 폼, 고정 지출의 전세 대출 카드, 납부 시간대 계산은 `useHomeInfo`를 통해 `GET /api/me/home-info` 조회를 공유합니다. 조회 캐시는 회원 ID와 로그인 세션으로 구분됩니다. 서버는 JWT의 회원 ID로 조회·저장 대상을 정합니다. [API 계약](../../frontend/API.md#내-집-정보-서버-연결-2026-11-15) · [조회·저장 OpenAPI](../../backend/openapi.yaml#L330) · [프론트 공통 조회](../../frontend/src/features/life/homeApi.ts) · [서버 컨트롤러](../../backend/src/main/java/com/zip/backend/settings/HomeInfoController.java)
 
 2026-12-11 [공용 API 문서](../../frontend/API.md#글--댓글-쓰기-횟수-제한)에 커뮤니티 글·댓글 쓰기 횟수 제한(429)을 추가하며 이 문서가 다루는 API 절을 대조했습니다. 이 문서의 API 계약은 바뀌지 않았습니다. [쓰기 횟수 제한](community-operations.md#글댓글-쓰기-횟수-제한)
 
@@ -88,13 +88,11 @@
 | 계약 전체 저장의 `loan` | 전세 대출의 이자 자동 기록을 중지합니다. | `null`도 중지합니다. 대출 조건 객체는 전세 계약에 저장할 수 있습니다. |
 | 대출 전용 저장의 `loan` | `400`을 반환합니다. | 네 조건이 있는 객체는 전세 대출을 설정하고 `null`은 중지합니다. |
 
-같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 조회·저장 OpenAPI](../../backend/openapi.yaml#L348) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
+같은 JSON 계약으로 마이페이지와 가계부의 계약 관리비 편집, 전세 대출 카드를 연결합니다. [내 집 정보 조회·저장 OpenAPI](../../backend/openapi.yaml#L330) · [프론트 요청 타입](../../frontend/src/features/life/homeApi.ts) · [저장 계약 테스트](../../backend/src/test/java/com/zip/backend/HomeInfoTests.java)
 
 ## 생활 설정 전체 저장 요청 DTO
 
-2026-12-04부터 `PUT /api/me/settings`는 `SettingsRequest`로 필수 항목, 원래 JSON 자료형, 선택 필드 생략 여부를 검증하고 서비스에 `SettingsInput`을 전달합니다. 월세는 만원 단위 숫자, 납부일은 정수값, 계약월 두 개는 연월 또는 빈 문자열, 알림 받기는 불리언입니다. 좌표를 보내면 위도·경도를 한 쌍으로 보내며 소수점은 최대 6자리입니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/settings/SettingsRequest.java) · [서비스 입력](../../backend/src/main/java/com/zip/backend/settings/SettingsInput.java) · [OpenAPI](../../backend/openapi.yaml#L316)
-
-주소·동네를 생략하면 이전 설정을 읽어 사용합니다. `homeAddress: null`은 집 주소를 비우고 `regionLocation: null`만 보내면 동네 선택을 해제합니다. 저장 서비스는 회원 잠금 안에서 요청한 지역 ID와 이름이 일치하는지, `verified` 위치가 기존 위치·ID와 같은지 검사합니다. `notiTypes`를 담은 GET 응답도 그대로 PUT할 수 있으며, 종류별 변경은 전용 PATCH에서 저장합니다. [저장 서비스](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L38) · [생활 설정 API](../../frontend/API.md#설정) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
+2026-12-14 [KAN-503](https://teamzip1234.atlassian.net/browse/KAN-503)에서 범용 `GET/PUT /api/me/settings`와 요청 DTO `SettingsRequest`를 없앴습니다. 2026-12-04부터 있던 전체 저장(월세·납부일·계약월·알림·집 주소·동네를 한 번에 저장)은 화면에서 쓰지 않았고, 화면은 주거 정보(`PUT /api/me/home-info`), 동네 인증(`POST /api/me/region-verify`), 알림 받기(`PATCH /api/me/settings/notifications`)를 따로 저장합니다. 생활 설정 읽기는 `GET /api/me/home-info`의 `settings`가 맡으며, 서버 읽기 기능 `SettingsService.get`은 그대로입니다. `SettingsInput`은 설정 계열 요청 DTO가 함께 쓰는 검증 도우미로만 남았습니다. 없앤 동작은 [이전 요청 DTO](https://github.com/teammzip/project-ZIP/blob/5f86093/backend/src/main/java/com/zip/backend/settings/SettingsRequest.java)와 [이전 저장 서비스](https://github.com/teammzip/project-ZIP/blob/5f86093/backend/src/main/java/com/zip/backend/settings/SettingsService.java#L38)에서 볼 수 있습니다. [생활 설정 API](../../frontend/API.md#설정) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장) · [검증 도우미](../../backend/src/main/java/com/zip/backend/settings/SettingsInput.java)
 
 ## 주소와 회원 설정
 

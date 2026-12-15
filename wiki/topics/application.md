@@ -125,7 +125,7 @@ flowchart TB
 
 로그인·가입·일정·일반 메모와 가계부 분류 요청은 기존 `record`를 활용할 수 있습니다. 약관 응답도 이미 타입이 있습니다. 회원 게시글 수처럼 작은 고정 응답과 월별 수입 합계처럼 월이 키인 `Map<String, Long>`은 현재 표현으로 충분합니다. 내부 JDBC 행과 서비스 값은 공개 응답에서 의미나 필드가 달라질 때 분리합니다. 프로필 PATCH는 필드 생략과 명시적 `null`을 구별하는 현재 파서를 유지하는 것이 적합합니다. [일반 메모 입력](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [가계부 분류](../../backend/src/main/java/com/zip/backend/ledger/LedgerCategoryService.java) · [약관 응답](../../backend/src/main/java/com/zip/backend/legal/TermsController.java) · [프로필 PATCH](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java)
 
-생활 설정 전체 저장은 `SettingsRequest`에서 검증한 `SettingsInput`을 서비스에 넘깁니다. 생활 설정과 내 집 정보의 설정 응답은 `SettingsResponse`를 공유합니다. [생활 설정 전체 저장 요청 DTO](home-info.md#생활-설정-전체-저장-요청-dto) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
+범용 생활 설정 전체 저장과 `SettingsRequest`는 2026-12-14에 없앴습니다(KAN-503). 내 집 정보의 설정 응답은 `SettingsResponse`를 씁니다. [생활 설정 전체 저장 요청 DTO](home-info.md#생활-설정-전체-저장-요청-dto) · [알림 받기 저장](calendar-notifications.md#알림-받기-저장)
 
 홈에 표시할 메모의 조회·저장은 [홈 메모 설정 응답 DTO](ledger-memos.md#홈-메모-설정-응답-dto)를 공유합니다.
 
@@ -185,7 +185,7 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 
 #### 회원 정보 수정 요청 DTO
 
-2026-12-06 적용. `PATCH /api/auth/me`의 `MemberUpdateRequest`가 키의 조합과 실제 JSON 자료형을 확인한 뒤 프로필 수정 또는 주소·동의 입력을 서비스에 넘깁니다. 프론트 타입과 OpenAPI는 프로필 편집, 회원 주소 변경, 소셜 첫 동의를 각각 표현합니다. 프로필 꾸미기 필드를 주소나 약관과 섞으면 `400`입니다. 닉네임은 세 요청에서 사용할 수 있고 성공하면 공통 `UserResponse`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/auth/MemberUpdateRequest.java) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts) · [OpenAPI](../../backend/openapi.yaml#L2674) · [프론트 API](../../frontend/API.md#1-인증--내-정보-)
+2026-12-06 적용. `PATCH /api/auth/me`의 `MemberUpdateRequest`가 키의 조합과 실제 JSON 자료형을 확인한 뒤 프로필 수정 또는 주소·동의 입력을 서비스에 넘깁니다. 프론트 타입과 OpenAPI는 프로필 편집, 회원 주소 변경, 소셜 첫 동의를 각각 표현합니다. 프로필 꾸미기 필드를 주소나 약관과 섞으면 `400`입니다. 닉네임은 세 요청에서 사용할 수 있고 성공하면 공통 `UserResponse`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/auth/MemberUpdateRequest.java) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts) · [OpenAPI](../../backend/openapi.yaml#L2656) · [프론트 API](../../frontend/API.md#1-인증--내-정보-)
 
 - **프로필 편집**은 생략한 필드를 유지합니다. 소개에 `null`을 보내면 빈 문자열, 사진·캐릭터·배경색에 `null`을 보내면 연결 해제를 저장합니다. 캐릭터와 배경색의 빈 문자열도 값을 지웁니다. 다른 회원의 사진을 보냈을 때는 닉네임 변경도 롤백합니다. [필드 검증](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java) · [사진 및 롤백 검사](../../backend/src/test/java/com/zip/backend/AuthIntegrationTests.java)
 - **회원 주소 변경**은 동의한 회원이 비어 있지 않은 주소로 요청합니다. 같은 구에서는 동네 인증을 유지하고 구가 바뀌면 초기화합니다. **소셜 첫 동의**는 약관 네 항목을 모두 `true`로 보내고 현재 버전을 지정하며 주소는 선택입니다. 기존 요청의 주소나 동의 키에 명시적 `null`이 오면 그 값으로는 주소 변경이나 동의를 실행하지 않습니다. [회원 저장 서비스](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L129) · [동의·주소 통합 테스트](../../backend/src/test/java/com/zip/backend/ConsentAndProfileTests.java)
@@ -310,8 +310,7 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 | `PATCH /api/bills/{id}` | 항목 이름·분류·기본 금액을 수정합니다. 금액을 바꾸면 조건에 맞는 미납 기록에도 반영합니다. 화면의 월별 수정은 선택 월의 금액·납부 기한·메모를 다뤄 이름·분류 변경을 직접 대체할 수 있는지 확인해야 합니다. [이전 수정](https://github.com/teammzip/project-ZIP/blob/0a25818ccdef3162ecfaa77deaaeb1974567124b/backend/src/main/java/com/zip/backend/bills/BillService.java#L297) · [월별 수정](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L249) |
 | `PUT /api/bills/{id}/payments/{month}` | 납부 여부와 금액을 처리하며 조건에 맞으면 미등록 월 기록도 만들 수 있습니다. 화면의 월별 납부 API는 등록된 기록의 `paid`만 바꿉니다. 예전 금액 정정·미등록 월 처리 절차를 월별 등록·수정으로 옮길 수 있는지 확인해야 합니다. [이전 납부](https://github.com/teammzip/project-ZIP/blob/0a25818ccdef3162ecfaa77deaaeb1974567124b/backend/src/main/java/com/zip/backend/bills/BillService.java#L327) · [월별 납부](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L35) |
 | `DELETE /api/bills/{id}` | 당월 기록을 확정한 뒤 반복 항목을 비활성화합니다. 화면에는 선택 월 기록 삭제와 날짜를 지정하는 항목 해지가 각각 있습니다. 이전 경로의 의도는 해지에 가까우므로 호출을 이전할 때 적용일과 미납 예정분의 처리 차이를 확인해야 합니다. [이전 해지](https://github.com/teammzip/project-ZIP/blob/0a25818ccdef3162ecfaa77deaaeb1974567124b/backend/src/main/java/com/zip/backend/bills/BillService.java#L354) · [적용일 해지](../../backend/src/main/java/com/zip/backend/bills/BillSettlementService.java#L81) · [이전 경로의 Postman 예제](https://github.com/teammzip/project-ZIP/blob/0a25818ccdef3162ecfaa77deaaeb1974567124b/backend/postman/fixed-bills.postman_collection.json) |
-| `GET /api/me/settings` | 월세·계약 기간·알림 설정·집 주소·동네를 반환합니다. 내 집 화면은 `GET /api/me/home-info`의 `settings`를 통해 같은 서버 읽기 로직을 사용합니다. HTTP 경로를 통합해도 이 내부 읽기 기능은 내 집 정보에 필요합니다. [생활 설정 읽기](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L24) · [내 집 정보의 공통 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L190) |
-| `PUT /api/me/settings` | 월세·납부일·계약월·`notiOn`과 선택한 주소·동네를 함께 저장할 수 있습니다. 현재 화면에서는 주거 정보, 동네 인증, 알림 받기에 각각 전용 API를 사용합니다. 전체 저장은 [요청 DTO와 호환 규칙](home-info.md#생활-설정-전체-저장-요청-dto)을 따릅니다. [Postman](../../backend/postman/life-settings.postman_collection.json) |
+| `GET`·`PUT /api/me/settings` | **2026-12-14 삭제(KAN-503).** 화면 호출이 없어 HTTP 경로를 없앴습니다. 읽기는 `GET /api/me/home-info`의 `settings`가 같은 서버 읽기 기능으로 맡고, 저장은 주거 정보·동네 인증·알림 받기 전용 API가 맡습니다. [생활 설정 읽기](../../backend/src/main/java/com/zip/backend/settings/SettingsService.java#L24) · [내 집 정보의 공통 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L190) · [삭제 내용](home-info.md#생활-설정-전체-저장-요청-dto) |
 
 `GET /api/files/content/{key}`는 응답에 담긴 URL로 브라우저가 사진을 불러올 때 사용합니다. OAuth 로그인 시작과 `/login/oauth2/code/{provider}` 콜백은 Spring Security에서 처리합니다. [파일 URL 생성](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java#L135) · [리뷰 사진 표시](../../frontend/src/features/map/components/PlaceReviews.tsx#L233) · [OAuth 설정](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java#L109) · [소셜 콜백 배포 안내](../../backend/README.md#운영-배포-설정)
 
@@ -324,7 +323,7 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 ### 2026-12-06 사용처 재확인
 
 - `TabNav`를 렌더링하는 곳은 마이페이지 레이아웃 한 곳이며 기본 밑줄 스타일을 사용합니다. 호출처가 없는 `pill`·`chip` 변형과 연결된 CSS 변수가 정리 후보입니다. [공통 탭](../../frontend/src/components/ui/TabNav.tsx) · [호출 화면](../../frontend/src/pages/my/MyLayout.tsx) · [스타일 변수](../../frontend/src/styles/surface.module.css)
-- 생활 설정의 전체 GET·PUT은 현재 프론트 호출이 없으며 OpenAPI·Postman·백엔드 테스트에서 확인됩니다. 외부 호출이 없는지 확인한 뒤 정리할 후보입니다. 내 집 정보의 내부 조회와 현재 화면이 호출하는 `PATCH /api/me/settings/notifications`는 사용 중입니다. [생활 설정 API](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [내 집 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [알림 화면 요청](../../frontend/src/features/life/settingsApi.ts)
+- 생활 설정의 전체 GET·PUT은 프론트 호출이 없어 2026-12-14에 없앴습니다(KAN-503). OpenAPI·`API.md`·Postman·백엔드 테스트도 함께 정리했습니다. 스테이징 접근 기록으로 외부 호출이 없었는지는 확인하지 않았습니다. 내 집 정보의 내부 조회와 현재 화면이 호출하는 `PATCH /api/me/settings/notifications`는 그대로 사용합니다. [생활 설정 API](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [내 집 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [알림 화면 요청](../../frontend/src/features/life/settingsApi.ts)
 - 커뮤니티의 `homeTip`은 응답과 프론트 변환에 남아 있지만 화면에서는 읽지 않습니다. `posts.is_home_tip`과 인덱스에 연결되므로 API 호환과 기존 데이터 확인이 필요한 후속 정리입니다. 공개 지역 목록과 이웃 목록은 다른 동네 탐색에서 사용합니다. [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [커뮤니티 요청](../../frontend/src/features/community/server.ts)
 
 #### 2026-12-13 작업 트리에서 재확인한 후보
@@ -360,6 +359,16 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 
 소셜 로그인은 `social_accounts`에서 제공자와 제공자 사용자 번호로 ZIP 회원을 찾습니다. 첫 로그인에는 `users.signup_provider`에 가입 제공자를 기록합니다. 회원 탈퇴로 `users` 행을 삭제하면 소셜 연결과 인증 세션도 외래 키로 삭제되며, 같은 소셜 계정으로 다시 로그인하면 새 ZIP 회원이 생성됩니다. 탈퇴 처리는 탈퇴 시각을 기록하고 영향을 받은 게시글의 공감·댓글 수를 갱신합니다. [소셜 로그인과 탈퇴 처리](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [회원과 소셜 연결·세션 스키마](../../db/schema.sql) · [탈퇴 API 계약](../../frontend/API.md#회원-탈퇴)
 
+### 같은 이메일 계정의 소셜 로그인 연결
+
+2026-12-14 적용. 처음 쓰는 소셜 계정의 이메일이 이미 가입된 이메일이면, 아래 조건을 모두 만족할 때 그 계정에 `social_accounts` 연결을 추가하고 바로 로그인합니다. 하나라도 아니면 `409 EMAIL_EXISTS`입니다. 안내는 기존 계정의 로그인 수단을 따릅니다. 비밀번호가 있으면 "아이디(이메일)로 로그인", 없으면 가입할 때 쓴 구글·카카오·네이버 로그인을 안내합니다(2026-12-14).
+
+- **공급자가 지금 이 이메일의 주인임을 보증:** 구글은 `email_verified`이고 `@gmail.com`이거나 Workspace(`hd`) 주소, 카카오는 `is_email_valid`·`is_email_verified`입니다. 구글이 보증하지 않는 다른 도메인은 주인이 바뀌었을 수 있어 연결하지 않습니다. 네이버는 확인 여부를 주지 않아 연결하지 않습니다. [Google 안내](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
+- **기존 계정도 그 이메일을 확인:** 이메일 인증 가입(`email_verified_at`) 또는 구글·카카오로 만든 계정입니다. 네이버로 만든 계정에는 연결하지 않습니다.
+- 그 계정에 같은 공급자의 다른 소셜 계정이 이미 연결돼 있지 않아야 하고, 정지 계정은 연결하지 않습니다.
+
+연결 뒤에도 아이디·비밀번호 로그인은 그대로입니다. [처리 코드](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [공급자별 판정](../../backend/src/main/java/com/zip/backend/auth/OAuthLoginHandler.java) · [구글 테스트](../../backend/src/test/java/com/zip/backend/GoogleLoginIntegrationTests.java) · [카카오 테스트](../../backend/src/test/java/com/zip/backend/KakaoLoginIntegrationTests.java)
+
 로그인·가입·소셜 인증 성공 시 서버가 재발급용 HttpOnly 쿠키를 발급합니다. 프론트는 액세스 토큰의 만료 시각을 읽을 수 있고 만료까지 5초 이하라면, 보호 API를 보내기 전에 `POST /api/auth/refresh`를 완료합니다. 전송 뒤 Bearer 인증 401을 받으면 원래 요청을 한 번 재시도합니다. 서버는 재발급 시 DB의 토큰 해시를 교체하며, 로그아웃이나 세션 만료 후에는 같은 세션의 재발급을 거부합니다. 프론트는 같은 세션의 동시 요청을 묶고, 지원 브라우저의 탭 간에는 Web Locks로 갱신을 조정합니다. 갱신 중 계정이 바뀌면 이전 요청을 전송하지 않습니다. 로그인 유지 선택 시 브라우저를 다시 열어도 세션 만료 전까지 복원할 수 있습니다. [인증 세션](../../backend/src/main/java/com/zip/backend/auth/AuthSessions.java) · [재발급 쿠키](../../backend/src/main/java/com/zip/backend/auth/RefreshCookie.java) · [인증 초기화](../../frontend/src/app/setupApi.ts) · [프론트 HTTP 처리](../../frontend/src/lib/apiClient.ts) · [회귀 테스트](../../frontend/tests/auth-refresh.test.mjs)
 
 만료됐거나 로그아웃한 지 하루 지난 세션(`auth_sessions`)과 요청한 지 하루 지난 이메일 인증(`email_verifications`)은 서버가 6시간마다 지웁니다. 세션 행이 없으면 그 토큰은 무효라 결과가 같고, 인증번호(3분) · 인증 완료 값(30분) · 요청 제한(1시간)보다 깁니다(2026-11-24). [오래된 데이터 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupService.java)
@@ -376,6 +385,7 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 - 커밋 직후 최대 100건의 삭제를 시도합니다. 예약 작업은 서버 시작 1분 뒤부터 매 실행 완료 후 1분마다 최대 100건씩 확인합니다. 저장소 오류가 발생한 파일은 5분 뒤부터 재시도할 수 있습니다. 파일이 삭제됐거나 정상 저장소에서 이미 없으면 작업을 제거합니다. 실패한 작업은 DB에 남습니다. [삭제 작업](../../backend/src/main/java/com/zip/backend/files/WithdrawalFileDeletion.java) · [예약 실행](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java)
 - 삭제 작업을 개별 행으로 잠가 중복 실행을 조정합니다. 같은 키를 다른 활성 업로드에서 사용 중인 경우 파일을 남기고, 남은 계정의 탈퇴 시 키를 다시 등록합니다. 업로드 폴더가 없거나 파일 자리에 일반 파일 이외의 항목이 있으면 작업을 보존합니다. [파일 처리](../../backend/src/main/java/com/zip/backend/files/ProfileFileService.java)
 - 운영에서 `DATA_CLEANUP_ENABLED=true`와 기존 영구 `ZIP_UPLOAD_DIR` 연결을 확인합니다. 실패 시 서버 로그와 관리 포트의 `task="withdrawal_file_deletion"` 실행 지표를 보고, 대기열의 가장 오래된 `queued_at`으로 지연을 확인할 수 있습니다. 이관 이전에 탈퇴한 회원의 기존 잔존 파일을 찾으려면 별도의 저장소 대조가 필요합니다. [V22 배포 순서](../../db/migrations/README.md#탈퇴-파일-삭제-대기열-v22) · [팀 검증 절차](staging-rehearsal.md#3-배포-확인과-복원-대조용-데이터-준비)
+- 2026-12-14 작업 트리 기준으로 삭제 완료 시한은 탈퇴(`queued_at`) 후 7일입니다([KAN-509 D1](project-status.md#출시-전-결정-안건-kan-509)). 7일이 지난 대기 건 수를 관리 포트 지표 `zip_withdrawal_file_deletions_overdue`로 내보내고, 1건 이상이 10분 넘게 이어지면 `ZipWithdrawalFileDeletionOverdue` 경보가 운영 담당에게 갑니다. 시한이 지난 건의 재시도 실패는 서버 로그에 ERROR로 남습니다. 시한이 지나도 재시도는 계속합니다. 2026-12-14 `zip-staging`에서 지표 값 0을 확인한 뒤, 실제 파일과 연결되지 않은 시험 행(`kan525-alert-test`, 8일 전 등록, 다음 시도 하루 뒤)을 넣어 `[FIRING] ZipWithdrawalFileDeletionOverdue`가 팀 채팅 채널에 도착한 것을 확인했습니다. 시험 행을 지운 뒤 `[RESOLVED]`도 같은 채널에 도착했습니다. [삭제 작업](../../backend/src/main/java/com/zip/backend/files/WithdrawalFileDeletion.java) · [지표](../../backend/src/main/java/com/zip/backend/files/WithdrawalFileDeletionMetrics.java) · [경보 규칙](../../deploy/monitoring/alerts.yml) · [테스트](../../backend/src/test/java/com/zip/backend/WithdrawalFileDeadlineTests.java)
 
 ### 요청과 파일 접근 경계
 

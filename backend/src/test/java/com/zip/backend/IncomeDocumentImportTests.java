@@ -181,6 +181,9 @@ class IncomeDocumentImportTests {
     @ParameterizedTest
     @ValueSource(strings = {"upstream", "empty", "invalid-json", "invalid-kind"})
     void failedRecognitionAfterDeletionDoesNotBlockSameFileRetry(String failure) throws Exception {
+        // 월급일(15일)이 지난 날에 실행해도 이번 달 월급이 자동 등록되지 않게 문서와 같은 달로 고정한다.
+        doReturn(Clock.fixed(Instant.parse("2026-01-20T12:00:00Z"), ZoneOffset.UTC))
+            .when(clock).withZone(ZoneId.of("UTC"));
         String recognized = "{\"kind\":\"SALARY\",\"amount\":2300000,\"receivedDate\":\"2026-01-15\"}";
         when(gemini.fixedIncomeDocument(any(), eq("image/png"))).thenReturn(recognized);
         var photo = file("image/png", PNG);

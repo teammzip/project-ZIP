@@ -16,8 +16,6 @@
 | GET `/api/terms` | 비로그인 조회, 시행일이 지난 최신 문서 종류별 1개 |
 | 지도 9개 (`/api/places/**`, `/api/me/place-favorites/**`, `/api/me/map-settings`) | 아래 [지도](#지도) 참고 |
 | 커뮤니티 (`/api/posts/**`, `/api/comments/**`, `/api/reports`) | 아래 [커뮤니티](#커뮤니티) 참고 |
-| GET `/api/me/settings` | 로그인 회원의 생활 설정 조회, 행이 없으면 기본값 |
-| PUT `/api/me/settings` | 월세·납부일·연월·알림·집 주소·동네 저장 |
 | PATCH `/api/me/settings/notifications` | 로그인 회원의 알림 받기(전체 `notiOn` · 종류별 `notiTypes`)만 저장 |
 | `/api/bills/monthly/**` | 월별 고정 지출 조회·등록·수정·납부·해지·삭제 ([frontend/API.md 4-1](../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)) |
 
@@ -74,15 +72,13 @@ AI 대화에서 고지서 사진을 인식할 때는 쿼리·multipart 입력을
 
 ## 생활 설정 API 확인
 
-GET·PUT `/api/me/settings`는 Bearer Token이 필요하며 토큰 회원의 `user_settings`를 조회·저장합니다. 설정 행이 없을 때 GET은 행을 만들지 않고 `rent=0`, `rentDay=15`, `notiOn=true`와 미설정 주소·연월에 빈 문자열을 반환합니다. 첫 저장 시 행을 생성합니다.
+2026-12-14부터 범용 GET·PUT `/api/me/settings`는 없습니다(KAN-503). 화면에서 쓰지 않았고, 생활 설정 읽기는 `GET /api/me/home-info`의 `settings`가 맡습니다. 설정 행이 없으면 행을 만들지 않고 `rent=0`, `rentDay=15`, `notiOn=true`와 미설정 주소·연월에 빈 문자열을 반환합니다. 주거 정보·동네·알림은 각각 내 집 정보, 동네 인증, 아래 알림 받기 API로 저장합니다.
 
-PUT은 [`SettingsRequest`](src/main/java/com/zip/backend/settings/SettingsRequest.java)에서 필수 항목과 JSON 자료형, 주소·동네 필드의 생략 여부를 검증합니다. 저장 서비스는 회원 잠금 안에서 기존 설정, 동네 ID와 이름의 일치 여부, 인증 위치를 확인합니다. [생활 설정 저장 규칙](../wiki/topics/home-info.md#생활-설정-전체-저장-요청-dto)
-
-`PATCH /api/me/settings/notifications`는 같은 회원의 알림 받기만 저장합니다. 본문은 `notiOn`(전체)과 `notiTypes`(종류별, 보낸 종류만 · 2026-12-03 V12) 중 하나 이상이고, 성공하면 `200`과 `{ notiOn, notiTypes }`(종류별은 여섯 가지 전체)를 반환합니다. 설정 행이 없으면 다른 항목을 DB 기본값으로 초기화하며, 기존 행에서는 `noti_on`과 보낸 종류의 `noti_*` 칸만 수정합니다. 종류와 칸 이름은 [`NotificationKind`](src/main/java/com/zip/backend/notification/NotificationKind.java)에 모여 있고, 알림을 만드는 곳마다 전체와 그 종류가 모두 켜져 있을 때만 만듭니다. GET 응답과 내 집 정보 응답의 `settings`에도 `notiTypes`가 있으며, PUT `/api/me/settings`에 그대로 돌려보내도 무시합니다. [프론트 설정 계약](../frontend/API.md#설정)
+`PATCH /api/me/settings/notifications`는 같은 회원의 알림 받기만 저장합니다. 본문은 `notiOn`(전체)과 `notiTypes`(종류별, 보낸 종류만 · 2026-12-03 V12) 중 하나 이상이고, 성공하면 `200`과 `{ notiOn, notiTypes }`(종류별은 여섯 가지 전체)를 반환합니다. 설정 행이 없으면 다른 항목을 DB 기본값으로 초기화하며, 기존 행에서는 `noti_on`과 보낸 종류의 `noti_*` 칸만 수정합니다. 종류와 칸 이름은 [`NotificationKind`](src/main/java/com/zip/backend/notification/NotificationKind.java)에 모여 있고, 알림을 만드는 곳마다 전체와 그 종류가 모두 켜져 있을 때만 만듭니다. 내 집 정보 응답의 `settings`에도 `notiTypes`가 있습니다. [프론트 설정 계약](../frontend/API.md#설정)
 
 [`NotificationPreferenceRequest`](src/main/java/com/zip/backend/settings/NotificationPreferenceRequest.java)는 생략 여부와 원래 JSON 자료형을 보존한 뒤 허용된 키와 불리언을 확인합니다. 컨트롤러는 전체 스위치의 변경값과 `NotificationKind`로 검증한 종류별 변경분을 저장 서비스에 전달합니다.
 
-백엔드를 재시작한 뒤 [Postman 컬렉션](postman/life-settings.postman_collection.json)을 Import하세요. 컬렉션 Variables에서 baseUrl/loginId/password를 설정하고 1~6번을 순서대로 실행하면 로그인 토큰 자동 저장 → 조회 → 저장 → 재조회 → 잘못된 입력 거절 → 기존 값 보존을 확인할 수 있습니다. 3번은 실제 계정의 설정을 샘플 값으로 변경합니다. 비밀번호/토큰을 포함해 저장한 컬렉션은 공유하지 마세요.
+백엔드를 재시작한 뒤 [Postman 컬렉션](postman/life-settings.postman_collection.json)을 Import하세요. 컬렉션 Variables에서 baseUrl/loginId/password를 설정하고 1~6번을 순서대로 실행하면 로그인 토큰 자동 저장 → 내 집 정보의 설정 조회 → 알림 끄기 → 잘못된 입력 거절 → 기존 값 보존 → 알림 다시 켜기를 확인할 수 있습니다. 3번과 6번은 실제 계정의 알림 설정을 바꿉니다. 비밀번호/토큰을 포함해 저장한 컬렉션은 공유하지 마세요.
 
 직접 요청하려면 PUT의 Body → raw → JSON에 다음을 넣습니다.
 

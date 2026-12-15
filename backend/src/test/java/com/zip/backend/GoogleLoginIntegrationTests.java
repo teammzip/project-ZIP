@@ -68,6 +68,56 @@ class GoogleLoginIntegrationTests {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts", Integer.class));
     }
 
+    @Test void rejectionNamesTheWayTheExistingAccountSignsIn() {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, password_hash) VALUES ('tester01', 'a@gmail.com', '테스터', 'x')");
+        jdbc.update("INSERT INTO users (email, nickname, signup_provider) VALUES ('n@gmail.com', '네이버', 'NAVER')");
+        jdbc.update("INSERT INTO users (email, nickname, signup_provider) VALUES ('k@gmail.com', '카카오', 'KAKAO')");
+        jdbc.update("INSERT INTO users (email, nickname, signup_provider) VALUES ('g@gmail.com', '구글', 'GOOGLE')");
+        var expected = Map.of("a@gmail.com", "아이디(이메일)로", "n@gmail.com", "처음 가입한 네이버로",
+            "k@gmail.com", "처음 가입한 카카오로", "g@gmail.com", "처음 가입한 구글로");
+        expected.forEach((email, way) -> {
+            var error = assertThrows(ApiException.class, () -> auth.socialLogin("GOOGLE", "new-" + email, email, "x y"));
+            assertEquals("같은 이메일로 가입한 계정이 있어요. " + way + " 로그인해 주세요.", error.getMessage());
+        });
+    }
+
+    @Test void googleLoginOpensTheAccountThatVerifiedTheSameEmail() throws Exception {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, email_verified_at) VALUES ('tester01', 'a@gmail.com', '테스터', CURRENT_TIMESTAMP)");
+        var response = finish(Map.of("sub", "sub-9", "email", "A@gmail.com", "email_verified", true, "name", "김지기"));
+        assertTrue(response.getRedirectedUrl().contains("#token="), response.getRedirectedUrl());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM users", Integer.class));
+        assertEquals("tester01", jdbc.queryForObject(
+            "SELECT u.login_id FROM social_accounts s JOIN users u ON u.id = s.user_id WHERE s.provider_user_id = 'sub-9'", String.class));
+    }
+
+    @Test void workspaceAddressAlsoOpensTheAccount() throws Exception {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, email_verified_at) VALUES ('tester01', 'a@team.co', '테스터', CURRENT_TIMESTAMP)");
+        var response = finish(Map.of("sub", "sub-9", "email", "a@team.co", "email_verified", true, "hd", "team.co", "name", "김지기"));
+        assertTrue(response.getRedirectedUrl().contains("#token="), response.getRedirectedUrl());
+    }
+
+    @Test void addressGoogleIsNotAuthoritativeForDoesNotOpenTheAccount() throws Exception {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, email_verified_at) VALUES ('tester01', 'a@team.co', '테스터', CURRENT_TIMESTAMP)");
+        var response = finish(Map.of("sub", "sub-9", "email", "a@team.co", "email_verified", true, "name", "김지기"));
+        assertFalse(response.getRedirectedUrl().contains("token="));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts", Integer.class));
+    }
+
+    @Test void secondGoogleAccountCannotReplaceTheLinkedOne() throws Exception {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, email_verified_at) VALUES ('tester01', 'a@gmail.com', '테스터', CURRENT_TIMESTAMP)");
+        finish(Map.of("sub", "sub-1", "email", "a@gmail.com", "email_verified", true, "name", "김지기"));
+        var response = finish(Map.of("sub", "sub-2", "email", "a@gmail.com", "email_verified", true, "name", "김지기"));
+        assertFalse(response.getRedirectedUrl().contains("token="));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts", Integer.class));
+    }
+
+    @Test void suspendedAccountIsNotLinked() {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, email_verified_at, status) VALUES ('tester01', 'a@gmail.com', '테스터', CURRENT_TIMESTAMP, 'SUSPENDED')");
+        var error = assertThrows(ApiException.class, () -> auth.socialLogin("GOOGLE", "sub-9", "a@gmail.com", "x y", true));
+        assertEquals("SUSPENDED", error.code());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts", Integer.class));
+    }
+
     @Test void suspendedGoogleUserIsRejected() {
         auth.socialLogin("GOOGLE", "sub-1", "a@gmail.com", "김지기");
         jdbc.update("UPDATE users SET status = 'SUSPENDED'");

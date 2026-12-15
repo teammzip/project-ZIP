@@ -1464,8 +1464,8 @@ class MySqlIntegrationTests {
             .andExpect(jsonPath("$.settings.rentDay").value(21)).andExpect(jsonPath("$.settings.homeAddress").value("상세주소"));
         call(owner, patch("/api/me/settings/notifications"), "{\"notiOn\":true}")
             .andExpect(status().isOk()).andExpect(jsonPath("$.notiOn").value(true));
-        call(owner, get("/api/me/settings"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.notiOn").value(true)).andExpect(jsonPath("$.rent").value(55.0001));
+        call(owner, get("/api/me/home-info"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.settings.notiOn").value(true)).andExpect(jsonPath("$.settings.rent").value(55.0001));
     }
 
     @Test

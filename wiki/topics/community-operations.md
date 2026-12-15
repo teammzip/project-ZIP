@@ -45,7 +45,7 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 ### 인기 검색어 요청·응답 DTO
 
-2026-12-08 로컬 작업 트리에 적용. `POST /api/posts/search-terms`는 `SearchTermInput`으로 `term`을 받고, 서비스가 공백과 대소문자를 정리한 뒤 1~40자와 제어 문자를 검사합니다. 기록 성공, 같은 회원의 하루 중복, 일일 30개 한도는 본문 없이 `204`입니다. 본문·`term` 누락, `null`, 유효하지 않은 검색어는 기존 검색어 안내와 함께 `400`입니다. `GET`은 `PopularSearchTermsResponse`로 `{ "terms": [...] }`를 반환하며 검색어가 없으면 빈 배열입니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/community/CommunityController.java#L41) · [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PopularSearchTermsResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1192) · [프론트 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-)
+2026-12-08 로컬 작업 트리에 적용. `POST /api/posts/search-terms`는 `SearchTermInput`으로 `term`을 받고, 서비스가 공백과 대소문자를 정리한 뒤 1~40자와 제어 문자를 검사합니다. 기록 성공, 같은 회원의 하루 중복, 일일 30개 한도는 본문 없이 `204`입니다. 본문·`term` 누락, `null`, 유효하지 않은 검색어는 기존 검색어 안내와 함께 `400`입니다. `GET`은 `PopularSearchTermsResponse`로 `{ "terms": [...] }`를 반환하며 검색어가 없으면 빈 배열입니다. [컨트롤러](../../backend/src/main/java/com/zip/backend/community/CommunityController.java#L41) · [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [목록 DTO](../../backend/src/main/java/com/zip/backend/community/PopularSearchTermsResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1174) · [프론트 API 계약](../../frontend/API.md#7-커뮤니티--첨부--신고-)
 
 프론트는 문자열 `term`을 보냅니다. 기존 호출과의 호환을 위해 JSON 변환 단계에서 숫자와 불리언은 문자열로 읽고, 문자열로 읽을 수 있는 추가 필드는 버립니다. 배열이나 객체가 필드 값으로 오면 기존 JSON 형식 오류 `400`입니다. 이 동작과 공백을 제거하면 40자가 되는 검색어, 중복 집계, 빈 목록을 통합 테스트에 고정했습니다. [프론트 호출](../../frontend/src/features/community/server.ts) · [호환성 통합 테스트](../../backend/src/test/java/com/zip/backend/community/PopularSearchTermsTests.java#L98)
 
@@ -63,7 +63,7 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 2026-12-13 적용. 일반·관리자 댓글 등록은 `CommunityRequests.CommentCreate`에 `body`와 선택 `parentId`를 받아 `201`을 반환합니다. `parentId`는 같은 글의 공개 댓글 ID입니다. 생략·`null`·공백은 일반 댓글로 처리하고, 답글을 지정하면 그 묶음의 맨 위 댓글에 연결합니다. 관리자 등록 응답의 `staff`는 `true`입니다.
 
-`PATCH /api/comments/{id}`는 댓글 작성자의 `CommentUpdate`에서 `body`만 받아 `200`을 반환합니다. 이전 수정 요청이 보낸 `parentId`는 무시하고 저장된 댓글 연결을 유지합니다. 두 요청은 양끝 공백 제거 뒤 1~200자의 본문 검증을 공유합니다. 응답은 `PostResponse.Comment`를 사용합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [댓글 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L227) · [OpenAPI](../../backend/openapi.yaml#L1289) · [프론트 요청 타입](../../frontend/src/features/community/server.ts) · [프론트 API](../../frontend/API.md#댓글-등록수정-요청)
+`PATCH /api/comments/{id}`는 댓글 작성자의 `CommentUpdate`에서 `body`만 받아 `200`을 반환합니다. 이전 수정 요청이 보낸 `parentId`는 무시하고 저장된 댓글 연결을 유지합니다. 두 요청은 양끝 공백 제거 뒤 1~200자의 본문 검증을 공유합니다. 응답은 `PostResponse.Comment`를 사용합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/community/CommunityRequests.java) · [댓글 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L227) · [OpenAPI](../../backend/openapi.yaml#L1271) · [프론트 요청 타입](../../frontend/src/features/community/server.ts) · [프론트 API](../../frontend/API.md#댓글-등록수정-요청)
 
 ### 글·댓글 쓰기 횟수 제한
 
@@ -108,7 +108,7 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 
 #### 게시글 공감 응답 DTO
 
-2026-12-08 적용. `PUT`·`DELETE /api/posts/{id}/like`는 `200`과 `PostResponse.Like`를 반환합니다. `liked`는 요청한 회원의 공감 상태이고 `likes`는 처리 후 게시글의 공감 합계입니다. 두 필드는 항상 포함하고 마지막 공감을 취소하면 `{ "liked": false, "likes": 0 }`을 반환합니다. 같은 회원의 등록과 취소를 반복해도 합계는 한 번만 바뀝니다. 서버는 두 요청에서 글의 공개 상태를 확인하고, 공감을 추가할 때 동네 인증도 확인합니다. 프론트는 서버가 반환한 두 값을 상세와 목록 캐시에 반영합니다. [응답 타입](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [서버 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L214) · [공감 OpenAPI](../../backend/openapi.yaml#L1281) · [화면 캐시](../../frontend/src/features/community/useCommunity.ts#L160)
+2026-12-08 적용. `PUT`·`DELETE /api/posts/{id}/like`는 `200`과 `PostResponse.Like`를 반환합니다. `liked`는 요청한 회원의 공감 상태이고 `likes`는 처리 후 게시글의 공감 합계입니다. 두 필드는 항상 포함하고 마지막 공감을 취소하면 `{ "liked": false, "likes": 0 }`을 반환합니다. 같은 회원의 등록과 취소를 반복해도 합계는 한 번만 바뀝니다. 서버는 두 요청에서 글의 공개 상태를 확인하고, 공감을 추가할 때 동네 인증도 확인합니다. 프론트는 서버가 반환한 두 값을 상세와 목록 캐시에 반영합니다. [응답 타입](../../backend/src/main/java/com/zip/backend/community/PostResponse.java) · [서버 처리](../../backend/src/main/java/com/zip/backend/community/CommunityService.java#L214) · [공감 OpenAPI](../../backend/openapi.yaml#L1263) · [화면 캐시](../../frontend/src/features/community/useCommunity.ts#L160)
 
 2026-12-02부터 목록 요약에 목록 사진용 `thumbnail`(붙인 순서로 첫 사진 첨부의 `/api/files/content/…` 주소, 없으면 `null`)이 있습니다. 그전에는 요약에 첨부가 없고 화면의 목록 한 줄은 data URL 사진만 썸네일로 보여 줘서, 서버 모드에서는 사진 글도 썸네일이 보이지 않았습니다. 서버는 목록 한 쪽·인기 글·월간 순위의 첫 사진을 `post_attachments`·`uploaded_files` 한 번의 조회로 읽고(`CommunityRepository.firstImages`), 일반 상세·쓰기 응답은 첨부 목록에서 같은 기준으로 고릅니다. 화면은 `thumbnail`을 쓰고, 없으면 첨부 중 첫 사진(data URL 또는 `/api/files/` 주소)을 씁니다. [요약 사진 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [목록 한 줄](../../frontend/src/features/community/components/CommunityBoard.tsx) · [사진 고르기](../../frontend/src/features/community/types.ts) · [서버 테스트](../../backend/src/test/java/com/zip/backend/community/CommunityIntegrationTests.java) · [화면 테스트](../../frontend/tests/community-photo-viewer.test.mjs)
 
@@ -533,6 +533,51 @@ Cloud Shell은 Google 관리 임시 VM으로서 서비스 자체는 무료이나
 
 이번 로컬 시험 6개 프로젝트는 모두 중지했고 합성 데이터 전용 볼륨만 보존했습니다. 기존 `zip-staging` 및 Google Cloud에는 접속하지 않았고 유료 리소스·이미지 다운로드·운영 코드/DB 변경은 없었습니다. 기존 서버 2 vCPU 사전 점검·Cloud Shell의 실패와 실제 운영 피크 미확보를 반영하여 **운영 도입 보류**를 유지하며, 실제 운영 자원과 최종 검색·쓰기 경로를 포함해 별도 검증을 통과하기 전에는 기존 서비스에 적용하지 않습니다.
 
+#### 2026-12-14 별도 VM 3 CPU 목록 병목 개선 시험
+
+기존 3 CPU 운영형 2회 실패의 SQL 누적 시간에서 일반 목록을 포함한 `other` 질의가 가장 큰 비중을 차지했으나, 이 분류만으로는 목록 SQL이 전부라고 단정할 수 없습니다. 후속 후보는 시험 전용 [목록 인덱스](../../deploy/nori-trial/mysql-list-order.sql) 6개, [옵트인 목록 ID 우선 조회](../../db/tests/community-search/engine-comparison-repository.java.txt), 상위 MySQL digest 및 [기존 방식과 450개 목록 페이지 비교](../../db/tests/community-search/nori-fallback-equivalence.cjs)를 추가합니다. 공개 상태·지역·카테고리를 먼저 적용하고 정렬된 ID에 원문을 한 SQL에서 결합합니다. 기존 운영 코드·마이그레이션에는 이 후보를 설치하지 않았으며 고정·운영형 부하 입력과 합격 기준은 유지합니다. [시험 실행기](../../deploy/nori-trial/run-cpu-three-study.sh)
+
+사용자가 유료 전환하지 않은 무료 체험 계정임을 확인했습니다. 12월 13일까지 콘솔 프로젝트 순청구액은 0원이나, 결제 계정 잔액과 이번 시도의 크레딧 소비는 독립적으로 확인하지 못했습니다. 첫 별도 `e2-standard-4` 시험 시도는 IAP 터널 오류 `4033: not authorized`로 실행 전 중단했고 해당 VM·디스크·네트워크·방화벽·주소·서브넷을 모두 정리했습니다. IAP API는 사용자 승인 후 활성화했으나 현재 계정에 정책 조회·설정·접속 권한이 없었습니다. 이어 사용자가 새 시험 VPC에만 Cloud Shell 현재 IPv4 한 개(/32)·TCP 22·일회용 키를 사용하는 접근을 승인했습니다. 기존 VM의 IAM·방화벽·공개 주소는 변경하지 않았습니다. [첫 접근 시도 결과](../../db/tests/community-search/nori-cloud-three-access-attempt-v1.json)
+
+후속 VM은 실제 `e2-standard-4`(4 vCPU, 실측 RAM 15,985MiB, 30GB 디스크)로 생성했습니다. CPU `0,1,2`에 API·MySQL·Elasticsearch 및 색인 작업자를 고정하고 CPU `3`에 부하 생성기만 고정했습니다. 게스트 CPU 토폴로지는 코어 번호 `0,1,0,1`로 두 코어의 논리 CPU 4개로 표시되었습니다. 기존 로컬 CPU와 동일한 물리 코어 처리량을 뜻하지 않습니다. 새 VPC, 전용 볼륨, 내부 Docker 네트워크, 호스트 공개 포트 0 및 서비스 계정 없음 조건을 확인했습니다. Cloud Assist의 Gemini 실행 환경이 아니라 사용자가 별도 승인한 Google Cloud 시험 VM입니다.
+
+**병목 분석 및 변경:** 기준 실행의 지역별 일반 최신순 SQL 두 종류가 각각 누적 607.38초/16,616,841행, 244.75초/6,680,376행으로 확인되었습니다. 목록 개선 뒤 혼잡 구간은 두 번 모두 통과했으나 최고 구간의 MySQL 대체 검색이 남았습니다. `gram-prefilter-like`+`projected-like`의 누적 SQL 시간은 기준 706.34초, 목록 개선 1차 678.18초, 추가 후보 1차 395.01초입니다(시드 포함 누적 SQL 대기 시간, 서버 CPU 시간 아님). 추가 후보는 [단일 문자 후보 인덱스](../../deploy/nori-trial/mysql-fallback-token.sql)로 한 글자·기호 검색의 불필요한 전체 검사를 줄이고, 원래 관련도 값을 한 SQL의 후보 페이지에서 한 번만 계산합니다. 원문 조건과 기존 순서는 유지하며, 안전 범위 밖 Unicode는 후보를 우회합니다. [버퍼 풀 설정](../../deploy/nori-trial/compose.token-study.yml)은 128→512MiB(실측 536,870,912바이트), 기존 MySQL 1.5GiB 제한은 그대로입니다. 마지막 [경합 조정](../../deploy/nori-trial/compose.paced-study.yml)은 JDBC 서버 준비문 캐시, Hikari 최대 8·최소 유휴 2, Tomcat 최대 64, 스캐너 배치 간 200ms·색인 작업자 폴링 250ms를 적용했습니다. 제공 부하와 합격 기준은 바꾸지 않았습니다. 준비문 적용 후 기존 SQL digest 분류에서 일부 API SQL이 잡히지 않아 이전 집계와 직접 비교하지 않습니다.
+
+| 운영형 20,160건·최고 159요청/s | 전체 성공/41,670 | 누락/오류 | 최고 검색/목록/상세 p95(ms) | 판정 |
+| --- | ---: | ---: | ---: | --- |
+| 기존 원격 기준 | 32,955 | 8,711 / 4 | 4,570.31 / 4,566.04 / 4,263.17 | 실패 |
+| 목록 후보 1 / 2 | 40,145 / 40,270 | 1,525 / 0 · 1,400 / 0 | 3,003.92 / 2,601.81 / 2,686.37 · 2,945.48 / 2,683.68 / 2,677.97 | 실패 |
+| 문자·관련도·버퍼 후보 1 / 2 | 41,182 / 41,062 | 488 / 0 · 608 / 0 | 2,191.77 / 2,018.88 / 1,977.80 · 2,479.70 / 2,420.88 / 2,319.40 | 실패 |
+| 경합 조정 1 | 41,670 | 0 / 0 | 528.57 / 474.45 / 497.71 | 검색 p95 초과 |
+| 경합 조정 2 | 41,670 | 0 / 0 | 516.31 / 477.99 / 442.06 | 검색 p95 초과 |
+
+고정 부하(10,160건·180초)는 목록 후보에서 8,280/8,280건을 성공했으나 최고 검색 p95 1,457.98ms와 쓰기 p95 기준으로 실패했습니다. 문자·관련도·버퍼 개선 적용 뒤에는 같은 8,280건 성공, 오류·누락 0, 최고 검색 p95 **77.49ms**, 등록/수정/삭제 p95 125.72/130.95/61.24ms로 통과했습니다. 최고 검색 3,600건 모두 MySQL 대체를 성공했습니다. 경합 조정 버전의 독립 고정 시험은 VM 2시간 안전 상한을 지키기 위해 실시하지 않았습니다.
+
+**최종 반복 복구·정합성:** 두 운영형 실행에서 최고 검색 10,800/10,800건씩 모두 색인 없음 MySQL 대체 성공, 발송 지연 p95 최고 3.61/3.22ms, 등록/수정/삭제 p95 579.01/452.80/373.71ms 및 600.26/583.19/324.98ms입니다. 스캐너를 2,560건에서 중단해 5.92/5.76초 뒤 같은 시험 색인 ID 0부터 재시작했고 재스캔 39.68/43.41초, 스캔 완료 53.52/57.29초, 별칭 확인 187.11/186.54초(180초 부하 종료 대기 포함)였습니다. 각 실행에서 전체 20,922건(공개 20,167·삭제/숨김 표식 755) 일치, 대기·불일치·공개 범위·수정 전 내용 노출 0, 지연된 이전 버전 쓰기 5건 거절, Nori 31페이지 복원, MySQL 검색 278페이지·목록 450페이지·후보 인벤토리 940,663행 일치, 검색 항목 173,579개·목록 항목 315,000개·정상 상세 7,129건(수정 상세 791건 포함)·숨김/삭제 상세 404 791건을 각각 확인했습니다. 9개 완료 실행 모두 데이터 불일치·공개 범위 위반·미처리 대기 0건 및 Compose 잔존 리소스 0개였습니다. 추가 후보 시작 전 파일 권한 실패 2회는 측정으로 세지 않았습니다. 최종 두 실행의 결합 Docker working set 최대 2,182.6/2,194.4MiB입니다. [9개 원격 결과 및 해시](../../db/tests/community-search/nori-cloud-three-capacity-results-v1.json)
+
+**판정과 정리(2026-12-15 확인):** 고정 부하는 3 논리 CPU로 통과, 운영형은 최종 두 번 모두 처리율 100%지만 검색 p95 500ms를 28.57/16.31ms 초과해 **엄격 기준 유지를 전제로 운영 도입 보류**입니다. 로컬의 최소 통과 4개 논리 CPU 판정을 유지하며, 서울 VM의 운영형 최소 4 vCPU 자체는 독립 부하 생성 코어를 포함한 별도 환경에서 재검증해야 합니다. RAM 8GiB·스택 여유 디스크 20GiB는 보수적 로컬 권장값이지 이 VM에서 축소 검증한 절대 최소값은 아닙니다. 이후에는 준비문을 포함한 개별 SQL·연결 풀 대기 및 CPU 경합을 다시 측정해 마지막 검색 지연을 줄이고 동일 부하 두 번의 합격을 확인합니다. 실제 운영 피크 자료가 없으므로 합성 시험은 운영 보증이 아닙니다.
+
+시험 VM과 부팅 디스크는 2시간 자동 삭제 설정으로 종료됐고, 남은 전용 방화벽·서브넷·VPC를 제거했습니다. VM·디스크·네트워크·방화벽·주소·서브넷 이름 접두사 조회 결과 0개, 사용자 승인으로 활성화했던 IAP API도 원래 비활성 상태로 복원했습니다. 임시 SSH 키와 업로드 묶음을 삭제했습니다. `zip-staging`의 인스턴스 ID·RUNNING·머신 유형·마지막 시작 시간은 사전·사후 동일했고 공개 HTTPS `/`·`/api/terms` 200, 인증 필요 `/api/notices` 401로 확인했습니다. 12월 1~14일 프로젝트 결제 보고서는 순청구액 0원, 표시 절감액 3,007원입니다. 시험만의 비용·결제 계정 잔여 크레딧은 권한 제한으로 분리 확인하지 못했습니다. 원본 9개 JSON·측정 로그는 Cloud Shell 홈의 개인 결과 압축 파일로 보존했고 로컬 요약 파일의 각 원본 SHA-256과 압축 파일 SHA-256에 연결했습니다. 기존 배포·IAM·방화벽·사용자 데이터·운영 코드에는 변경을 적용하지 않았습니다.
+
+#### 2026-12-15 400ms 재구축 경합 조정의 추가 원격 검증
+
+위 200ms 스캐너 후보의 운영형 두 번은 처리율을 모두 채웠으나 검색 p95가 500ms를 근소하게 초과했습니다. 마지막 비교로 사용자가 승인한 무료 체험의 새 격리 `e2-standard-4`를 1시간 자동 삭제 조건으로 다시 마련했습니다. 동일 JAR·동일 부하·CPU 고정·메모리 제한·후보 SQL·서버 준비문·연결 풀과 색인 작업자 250ms 폴링을 유지하고 스캐너 배치 간격만 **400ms**로 지정했습니다. 새 VM CPU는 AMD EPYC 7B12, 4 vCPU(두 코어 각 두 스레드), 서버 3 vCPU·독립 생성기 1 vCPU입니다. 서로 다른 VM에서 200ms와 400ms를 실험했으므로 간격 차이의 인과적 성능 효과로 해석하지 않습니다. 같은 새 VM에서 400ms 후보를 세 번 반복했습니다. [동일 부하 추가 결과](../../db/tests/community-search/nori-cloud-three-paced400-results-v1.json)
+
+| 400ms 후보 | 성공/예정 | 누락/오류 | 최고 검색/목록/상세 p95(ms) | 판정 |
+| --- | ---: | ---: | ---: | --- |
+| 운영형 1 | 40,886/41,670 | 784 / 0 | 2,089.44 / 1,955.47 / 1,950.83 | 실패 |
+| 운영형 2 | 41,670/41,670 | 0 / 0 | 33.89 / 17.76 / 16.26 | 통과 |
+| 고정 | 8,280/8,280 | 0 / 0 | 29.07 / - / - | 통과 |
+| 운영형 3 | 41,670/41,670 | 0 / 0 | 35.90 / 18.73 / 16.42 | 통과 |
+
+고정 최고 구간 등록/수정/삭제 p95 50.37/44.72/24.51ms입니다. 운영형 2·3회 최고 등록/수정/삭제 p95는 40.27/56.01/35.04ms, 42.49/60.51/38.78ms, 전체 발송 지연 p95 최대 2.19/1.89ms였습니다. 각 최고 검색 10,800/10,800건이 MySQL 대체로 성공했습니다. 동일 설정의 첫 운영형 실패는 동시 진행 256개에 도달한 반면 다음 두 운영형 성공의 최고 동시 진행은 20·23개입니다. 첫 실패의 정확한 변동 원인은 통제·확인하지 못했습니다. 세 번째 운영형 최고 구간의 호스트 `vmstat` 1초 표본 세 개에서 CPU steal 0%, idle 39/38/45%, I/O wait 1/1/2%를 보았으나, 성공 구간 표본으로 실패 원인을 배제할 수는 없습니다.
+
+**데이터 및 재구축:** 운영형 성공 2·3차 각각 전체 20,922건 일치(공개 20,167, 비공개 표식 755), 대기·불일치·공개 범위/수정 전 내용 위반 0건. 중단 4.17/2.02초, 같은 색인 ID 0부터 재시작 후 스캔 44.45/44.84초, 스캔 완료 54.82/52.98초, 별칭 확인 185.27/185.99초였습니다. 직접 검색 결과 173,579개 항목·목록 315,000개 항목·정상 상세 7,129건·수정 상세 791건·숨김/삭제 상세 404 791건을 각 회차에서 검사했습니다. 고정 부하 10,532건 및 첫 운영형 실패 후 20,895건도 불일치·대기·위반 0건이었습니다. 네 실행 모두 기존 MySQL 검색 278페이지·목록 450페이지, Nori 31페이지, 문자 후보 전체 검사를 통과했습니다. 운영형 통과 두 번의 후보 인벤토리는 940,663행, 최대 Docker working set 2,143.8/2,163MiB였습니다.
+
+**최소 사양과 도입 판단 갱신:** 위 12월 14일 원격 실패·로컬 4 CPU 최소 통과 기록은 당시 구성의 결과로 보존합니다. 400ms 후보에서 고정 시험과 운영형 연속 두 회를 통과해 **현 시험 범위에서 관측한 최소 합격 서버 구성은 3 논리 vCPU**로 갱신합니다(별도 부하 생성기에는 1 vCPU, 총 4 vCPU 시험 VM). 그러나 같은 구성의 첫 운영형 실행은 실패했으므로 모든 반복의 안정적 최저 성능은 미확정이며, 실제 운영을 위한 안전한 출발 사양은 서버 논리 vCPU 4개 이상으로 유지합니다. Cloud VM의 호스트 RAM 8GiB·디스크 20GiB 축소 및 실제 생산 부하도 별도로 확인해야 합니다. 운영 도입은 변동 원인과 실제 피크·전체 서비스·배포 환경 검증이 남아 보류합니다. 즉, 3 vCPU는 합성 부하 통과 후보이지 무조건적 SLA 보장 사양이 아닙니다.
+
+**정리 및 비용:** 1시간 제한 안에 시험 VM을 명시적으로 삭제하고 부팅 디스크·전용 방화벽·서브넷·VPC·주소가 없는 것을 조회했습니다. 임시 SSH 키와 업로드 파일을 삭제했고 IAP API는 계속 비활성입니다. 기존 `zip-staging`의 ID·RUNNING·머신 유형·시작 시각은 동일하고 공개 HTTPS `/`·`/api/terms` 200, `/api/notices` 401을 확인했습니다. 추가 시험 뒤 새로 고친 12월 1~14일 프로젝트 보고서 순청구액은 0원(표시 절감액 3,011원)이며, 추가 시험 사용량 반영 지연과 결제 계정의 잔여 크레딧은 독립 확인하지 못했습니다. 두 날짜 총 13개 완료 실행의 모든 데이터 정합성·공개 범위 결과는 0건 위반이고, 운영 코드·서비스에 후보를 적용하지 않았습니다.
+
 ### 최신순과 제목 일치 우선 정렬 비교
 
 2026-11-26 로컬 실행 · `8f2c998` 작업 트리 · 격리 MySQL 9.6.0과 Spring HTTP API. 두 방식 모두 기존 제목·본문 `LIKE`와 공개 상태·지역·카테고리 조건을 사용했습니다. 시제품은 검색어가 제목에 연속으로 포함된 글을 먼저 배치하고, 각 그룹에서 작성 시각과 ID 내림차순을 유지했습니다. [현행 검색 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L124) · [LIKE 검색어 이스케이프](../../backend/src/main/java/com/zip/backend/common/Sql.java#L29)
@@ -723,7 +768,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 
 ### 관리자 게시글·댓글 신고 목록 응답 DTO
 
-2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L629) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3368) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
+2026-11-29에 `GET /api/admin/reports`가 `AdminReportResponse` 배열을 반환하도록 바꿨습니다. 게시글은 `target.title`, 댓글은 `target.text`를 보냅니다. `target.author`와 제목·내용은 신고 당시의 값입니다. 삭제하거나 숨긴 대상은 `target.deleted`가 `true`이며, 사유가 없으면 `target.deleteReason`은 `null`입니다. 댓글이 없으면 `postId`도 `null`입니다. 신고자 `reporter`는 문자열 `id`와 `nickname`을 담은 객체입니다. OpenAPI와 프론트 API 설명을 기존 화면의 응답 형식에 맞췄습니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/community/AdminReportResponse.java) · [신고 목록 쿼리](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L629) · [OpenAPI Report 스키마](../../backend/openapi.yaml#L3331) · [프론트 응답 타입](../../frontend/src/features/community/useAdminCommunity.ts)
 
 DTO 적용 전후에 H2의 커뮤니티 테스트 26개가 통과했습니다. 게시글과 원글을 찾을 수 없는 댓글 신고의 전체 JSON을 비교했고, 관리자 권한, 상태 필터, 같은 시각의 ID 내림차순, 삭제 전후의 제목·삭제 사유를 확인했습니다. [관리자 커뮤니티 통합 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
 
@@ -751,25 +796,25 @@ DTO 적용 전후에 H2의 문의·알림 통합 테스트 10개가 통과했습
 
 2026-11-29에 관리자 회원 목록은 `ModerationResponse.MemberPage`로 바꿨습니다. 50명씩 `items`·`hasNext`를 반환하고, 각 회원과 제재 등록·해제 결과는 같은 `Member`를 사용합니다. 문자열 ID·가입 방식과 아이디·가입일·정지 종료 시각이 없을 때의 명시적 `null`을 보존합니다. 검색·정렬·페이지 처리와 제재 저장 경로는 기존 서비스를 사용합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/moderation/ModerationController.java) · [관리자 화면 조회](../../frontend/src/features/moderation/adminModeration.ts)
 
-관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L2030) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
+관리자가 보는 이력은 `AdminSanction`으로 시작·종료·해제 시각과 해제 사유, 조치한 운영자의 닉네임을 보냅니다. 회원 본인 이력은 `PersonalSanction`으로 조치 시각 `at`과 해제 여부 `revoked`를 보냅니다. 두 이력 모두 경고·영구 정지의 일수는 `null`입니다. OpenAPI의 누락 필드·`null` 규칙과 `joined` 정렬을 실제 동작에 맞췄습니다. [제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [OpenAPI](../../backend/openapi.yaml#L2012) · [프론트 API](../../frontend/API.md#11-관리자--이용-정지-)
 
 DTO 적용 전후에 같은 H2 회원 제재·인증·알림 통합 테스트 35개가 통과했습니다. 소셜 회원과 빈 페이지의 전체 JSON, 제재 이력의 `null`과 관리자·회원 본인별 응답 필드, 관리자 접근 제한을 확인했습니다. [회원 제재 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 관리자 회원 목록의 서버 페이지네이션
 
-관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1979)
+관리자 회원 탭은 `GET /api/admin/members`로 현재 페이지의 회원을 최대 50명 조회합니다. 검색은 닉네임·아이디 일부를 사용하고 입력이 멈춘 뒤 300ms에 요청합니다. 상태와 최소 제재 횟수, 정렬은 서버에서 페이지를 나누기 전에 적용합니다. 기간 정지와 영구 정지가 동시에 활성인 회원은 영구 정지 조건에 해당합니다. 이전·다음은 0부터 시작하는 `page`와 `hasNext`를 사용합니다. 조건이나 페이지가 바뀌면 현재 회원 선택과 펼친 이력을 초기화합니다. [프론트 회원 조회](../../frontend/src/features/moderation/adminModeration.ts) · [회원 관리 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [목록 API](../../backend/openapi.yaml#L1961)
 
-첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 [관리자 요약 통계](#관리자-요약-통계-응답-dto)로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L2006) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
+첫 회원 목록 요청은 한 번이며 전체 회원 수와 제재 건수는 [관리자 요약 통계](#관리자-요약-통계-응답-dto)로 조회합니다. 회원 조회 캐시는 관리자 로그인 세션과 페이지·조건별로 구성합니다. 게시글·신고 탭은 화면 데이터에 포함된 작성자 닉네임을 100개씩 묶어 `POST /api/admin/members/lookup`으로 조회합니다. 회원 관리와 글·댓글 작성자 경고는 서버가 제공한 회원 ID를 사용합니다. [작성자 조회 API](../../backend/openapi.yaml#L1988) · [신고 관리 화면](../../frontend/src/features/admin/components/AdminReports.tsx) · [관리자 API 계약](../../frontend/API.md#11-관리자--이용-정지-)
 
 ### 관리자 요약 통계 응답 DTO
 
-2026-12-05 적용. `GET /api/admin/stats`는 관리자에게 `ModerationResponse.Stats`를 반환합니다. 집계 SQL의 열 별칭을 읽어 `members`, `suspended`, `totalBans`, `totalWarns`, `posts`, `comments` 여섯 정수에 연결합니다. 집계 SQL은 한 문장으로 실행하며 결과가 없는 항목의 수는 `0`입니다. [집계 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1978)
+2026-12-05 적용. `GET /api/admin/stats`는 관리자에게 `ModerationResponse.Stats`를 반환합니다. 집계 SQL의 열 별칭을 읽어 `members`, `suspended`, `totalBans`, `totalWarns`, `posts`, `comments` 여섯 정수에 연결합니다. 집계 SQL은 한 문장으로 실행하며 결과가 없는 항목의 수는 `0`입니다. [집계 쿼리](../../backend/src/main/java/com/zip/backend/moderation/ModerationRepository.java) · [응답 DTO](../../backend/src/main/java/com/zip/backend/moderation/ModerationResponse.java) · [OpenAPI](../../backend/openapi.yaml#L1960)
 
 회원 수에서 관리자 계정을 제외합니다. 현재 정지는 적용 중인 기간·영구 정지의 회원을 중복 없이 세고, 누적 정지는 만료·해제 기록도 셉니다. 누적 경고는 경고 기록 수입니다. 게시글과 댓글은 각 테이블에서 상태가 `VISIBLE`인 행을 셉니다. 화면은 처리 대기 신고를 신고 목록에서 따로 집계합니다. OpenAPI도 현재 응답의 여섯 필드로 맞췄습니다. [프론트 통계 타입](../../frontend/src/features/moderation/adminModeration.ts#L25) · [관리자 화면](../../frontend/src/features/admin/components/AdminConsole.tsx) · [응답 통합 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java)
 
 ### 공지 응답 DTO
 
-2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 입력은 [공지 등록·수정 요청 DTO](#공지-등록수정-요청-dto)를 참고합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L2163)
+2026-11-29에 공지 조회와 관리자 등록·수정 응답을 공통 `NoticeResponse`로 바꿨습니다. 목록은 `body` 키를 생략하며, 상세·팝업·관리자 등록 및 수정의 반환값에는 본문이 있습니다. ID와 UTC ISO 8601 시각은 문자열이며, 작성자를 조회할 수 없으면 `author`는 `운영자`입니다. 관리자 입력은 [공지 등록·수정 요청 DTO](#공지-등록수정-요청-dto)를 참고합니다. [응답 DTO](../../backend/src/main/java/com/zip/backend/notice/NoticeResponse.java) · [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [프론트 공지 조회](../../frontend/src/features/notice/api.ts) · [OpenAPI 공지 계약](../../backend/openapi.yaml#L2145)
 
 DTO 적용 전후에 공지 통합 테스트 6개를 H2에서 실행해 통과했습니다. 목록·상세·팝업의 JSON 전체를 비교했고 관리자 등록·수정의 본문, 권한과 알림도 확인했습니다. [공지 통합 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)
 
@@ -789,7 +834,7 @@ H2 통합 테스트 7건과 프론트 팝업 테스트 3건이 통과했습니�
 
 ### 공지 등록·수정 요청 DTO
 
-2026-12-13 로컬 작업 트리에서 관리자 공지 등록(`POST /api/admin/notices`, `201`)과 수정(`PATCH /api/admin/notices/{id}`, `200`)의 요청을 각각 `NoticeRequest.Create`와 `NoticeRequest.Update`로 분리했습니다. 두 요청은 앞뒤 공백을 뺀 제목 1~100자와 본문 1~5,000자를 요구합니다. 제목이나 본문이 비거나 제한을 넘으면 `400`입니다. `pinned`·`popup`을 생략하거나 `null`로 보내면 수정에서도 `false`로 저장합니다. [서버 요청 타입](../../backend/src/main/java/com/zip/backend/notice/NoticeRequest.java) · [공통 검증](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [OpenAPI](../../backend/openapi.yaml#L2183)
+2026-12-13 로컬 작업 트리에서 관리자 공지 등록(`POST /api/admin/notices`, `201`)과 수정(`PATCH /api/admin/notices/{id}`, `200`)의 요청을 각각 `NoticeRequest.Create`와 `NoticeRequest.Update`로 분리했습니다. 두 요청은 앞뒤 공백을 뺀 제목 1~100자와 본문 1~5,000자를 요구합니다. 제목이나 본문이 비거나 제한을 넘으면 `400`입니다. `pinned`·`popup`을 생략하거나 `null`로 보내면 수정에서도 `false`로 저장합니다. [서버 요청 타입](../../backend/src/main/java/com/zip/backend/notice/NoticeRequest.java) · [공통 검증](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [OpenAPI](../../backend/openapi.yaml#L2165)
 
 등록의 `notify: true`는 전체 알림과 공지 알림을 켠 일반 회원에게 알림을 보냅니다. `false`·`null`·생략이면 알림을 생성하지 않습니다. 기존 수정 요청에 들어온 `notify`는 서버에서 무시하며, 현재 프론트는 수정 본문에 이 필드를 보내지 않습니다. [프론트 요청 타입](../../frontend/src/features/notice/api.ts) · [공지 API](../../frontend/API.md#14-공지사항-) · [알림 종류별 받기](calendar-notifications.md#알림-종류별-받기)
 

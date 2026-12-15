@@ -195,18 +195,18 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 
 ### 설정
 
-생활 설정 전체 저장의 PUT은 `rent`·`rentDay`·`moveIn`·`contractEnd`·`notiOn`이 필수이고, 선택 주소·동네 필드는 생략하면 유지해요. 월세는 만원 단위 소수점 4자리까지 지원해요. [설정 API 안내](../backend/IMPLEMENTATION.md#생활-설정-api-확인)
+범용 생활 설정 GET·PUT `/api/me/settings`는 2026-12-14에 없앴어요(KAN-503). 생활 설정은 `GET /api/me/home-info` 응답의 `settings`로 읽고, 주거 정보는 내 집 정보, 동네는 동네 인증, 알림은 아래 PATCH로 저장해요. 월세는 만원 단위 소수점 4자리까지 지원해요. [설정 API 안내](../backend/IMPLEMENTATION.md#생활-설정-api-확인)
 
 **알림 받기**는 로그인 회원의 알림 설정만 PATCH 한 번으로 저장해요. 본문은 `notiOn`(전체 켜기 · 끄기)과 `notiTypes`(종류별, 2026-12-03 V12) 중 하나 이상이에요. `notiTypes`에는 바꿀 종류만 `{"notiTypes":{"comment":false}}`처럼 보내고, 생략한 설정과 종류는 그대로예요. 종류는 `event`(일정 · 기념일) · `rent`(월세 납부) · `comment`(댓글 · 답글) · `notice`(새 공지) · `support`(문의 답변) · `moderation`(경고 · 운영자 삭제 · 숨김)이에요. 두 필드를 모두 생략하거나 명시적 `null` · 문자열 · 빈 `notiTypes` · 모르는 종류 · 추가 필드를 보내면 `400`이고, 요청 전체를 저장하지 않아요. 성공하면 `200`과 저장된 `notiOn` · 전체 `notiTypes`를 받고 알림 목록과 배지를 갱신해요. 저장에 실패하면 스위치를 되돌려요. 앱을 열 때는 내 집 정보 응답의 `settings.notiOn` · `settings.notiTypes`로 복원해요. `notiOn`이 `false`면 종류별 값과 관계없이 아무 알림도 만들지 않아요. 화면은 내 정보 › 알림 받기 줄을 누르면 종류별 스위치와 언제 오는지를 펼쳐 보여 줘요(`features/life/notiTypes.ts`).
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
-| GET | `/api/me/settings` | — | `settings` |
-| PUT | `/api/me/settings` | `SettingsSaveRequest` (아래 예시와 규칙 참고) | `settings` |
 | PATCH | `/api/me/settings/notifications` | `{ notiOn?: boolean, notiTypes?: { event?, rent?, comment?, notice?, support?, moderation?: boolean } }` (하나 이상) | `{ notiOn: boolean, notiTypes: { event, rent, comment, notice, support, moderation } }` |
 | GET | `/api/regions` | — | `[{ id, name, parentId, level }]`. ID는 문자열이며 시 · 도의 `parentId`는 `null` |
 | GET | `/api/regions/{id}/neighbors` | — | `[{ id, name }]`. 이웃이 없으면 `[]`, 지역 ID가 잘못됐거나 없으면 `404` |
 | POST | `/api/me/region-verify` | `{ lat, lon }` | `{ region: { id, name, fullName }, dong, verifiedAt, expiresAt }`. 행정동을 찾지 못하면 `dong: ""` |
+
+내 집 정보 응답의 `settings` 예시와 필드예요.
 
 ```json
 { "regionId": "2", "regionName": "서울 마포구", "homeAddress": "서울 마포구 합정동 123-4",
@@ -222,16 +222,13 @@ PATCH `/api/auth/me`는 [프로필 꾸미기](#프로필-꾸미기-사진--한-�
 | `rentDay` | `rent_day` (1~31) | `rentDay` |
 | `moveIn` · `contractEnd` | `move_in_ym` · `contract_end_ym` | 같음 |
 | `notiOn` | `noti_on` | 같음 |
-| `notiTypes` | `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation` | 응답 값. GET 응답을 그대로 PUT할 수 있으며, 종류별 변경은 전용 `PATCH /api/me/settings/notifications`로 저장해요 |
+| `notiTypes` | `noti_event` · `noti_rent` · `noti_comment` · `noti_notice` · `noti_support` · `noti_moderation` | 응답 값. 종류별 변경은 전용 `PATCH /api/me/settings/notifications`로 저장해요 |
 
-- PUT 필수 항목은 `rent`, `rentDay`, `moveIn`, `contractEnd`, `notiOn`이에요. 월세·납부일·좌표는 JSON 숫자, 알림 받기는 불리언으로 보내요. 알 수 없는 요청 키는 `400`이에요.
-- 주소·동네 입력을 생략하면 저장된 값을 사용해요. `homeAddress: null`이나 빈 문자열은 주소를 비워요. `regionLocation: null`만 보내면 동네 선택을 해제하고, 유효한 동네 ID나 이름을 함께 보내면 그 동네를 수동 설정으로 저장할 수 있어요.
-- DB NULL은 응답의 `homeAddress`에 빈 문자열, `regionLocation`에 `null`로 줘요. OpenAPI에서 요청은 `SettingsSaveRequest`, 응답은 `Settings`예요.
-- 프론트 저장 모델로 변환할 때 regionLocation과 point의 null은 생략으로 바꾸고, regionLocation에 로그인 회원의 userId를 붙여요. 서버 요청에는 userId와 다른 회원의 homeAddresses를 보내지 않아요.
-- `verified` 출처는 저장된 위치와 동네 ID가 같은 경우에 유지할 수 있어요. 동네 식별자와 표시명이 다른 동네를 가리키면 `400`으로 거절해요. 좌표를 보내면 `lat`과 `lon`을 한 쌍으로 넣어요. 소수점은 6자리까지 허용해요.
+- DB NULL은 응답의 `homeAddress`에 빈 문자열, `regionLocation`에 `null`로 줘요. OpenAPI 스키마는 `Settings`예요.
+- 프론트 저장 모델로 변환할 때 regionLocation과 point의 null은 생략으로 바꾸고, regionLocation에 로그인 회원의 userId를 붙여요.
 - 회원 주소 `users.address`, 실제 집 주소 `home_address`, 현재 동네 `region_name`, 설문 주소 스냅샷은 용도가 달라요. GPS 인증 좌표는 집 좌표로 덮어쓰지 않아요.
 - 닉네임은 설정이 아니라 `PATCH /api/auth/me`로 바꿔요.
-- 설정 행이 없는 회원은 기본값으로 조회해요. 첫 알림 저장 때는 다른 항목의 DB 기본값과 함께 설정 행을 만들어요.
+- 설정 행이 없는 회원은 내 집 정보에서 기본값으로 조회해요. 첫 알림 저장 때는 다른 항목의 DB 기본값과 함께 설정 행을 만들어요.
 
 ### 동네 인증
 

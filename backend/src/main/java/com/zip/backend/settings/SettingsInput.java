@@ -4,11 +4,9 @@ import com.zip.backend.common.ApiException;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 
-public record SettingsInput(BigDecimal rent, int rentDay, String moveIn, String contractEnd,
-    boolean notiOn, String homeAddress, RegionChange region) {
-    // Null homeAddress or name means omitted. ID and location can also be explicitly null.
-    public record RegionChange(String name, boolean idProvided, String id,
-        boolean locationProvided, SettingsRepository.Location location) {}
+/** 설정 계열 요청 DTO가 함께 쓰는 입력 검증 도우미예요. */
+final class SettingsInput {
+    private SettingsInput() {}
 
     static String text(Object raw, String key, int max, boolean nullable) {
         if (raw == null && nullable) return "";

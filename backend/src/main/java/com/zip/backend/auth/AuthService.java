@@ -86,25 +86,56 @@ public class AuthService {
      * Finishes a social login (provider is the DB enum name, e.g. GOOGLE) and returns an access token.
      * A first-time social user is created without password or terms agreement, so /api/auth/me reports
      * agreedAt = null and the frontend shows its consent screen. An email already used by another
-     * account is rejected instead of silently merged.
+     * account is rejected unless both sides proved ownership of it (see {@link #link}).
      */
     @Transactional
     public AuthSessions.Issued socialLogin(String provider, String subject, String email, String name) {
+        return socialLogin(provider, subject, email, name, false);
+    }
+
+    /** emailOwned: the provider vouches that this person owns the email right now. */
+    @Transactional
+    public AuthSessions.Issued socialLogin(String provider, String subject, String email, String name, boolean emailOwned) {
         var now = clock.instant();
         var user = repository.findBySocial(provider, subject).orElse(null);
         if (user == null) {
             String mail = email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
             if (mail != null && repository.emailTaken(mail)) {
-                throw new ApiException(409, "같은 이메일로 가입한 계정이 있어요. 아이디로 로그인해 주세요.", "EMAIL_EXISTS");
+                user = link(provider, subject, mail, emailOwned);
+            } else {
+                long id = repository.createSocialUser(nickname(name), mail, provider);
+                repository.linkSocial(id, provider, subject);
+                user = repository.findById(id).orElseThrow(() -> new ApiException(500, "계정을 만들지 못했어요."));
             }
-            long id = repository.createSocialUser(nickname(name), mail, provider);
-            repository.linkSocial(id, provider, subject);
-            user = repository.findById(id).orElseThrow(() -> new ApiException(500, "계정을 만들지 못했어요."));
         }
         if (repository.suspended(user, now)) throw suspendedError(user.id(), now);
         var session = sessions.create(user.id(), true, now);
         repository.recordLogin(user.id(), now);
         return session;
+    }
+
+    /**
+     * Adds this social login to the account that already has the email. Only when the provider vouches for
+     * the email and the account proved it too, so nobody can reach an account through an unchecked address.
+     * An account that already has another login of the same provider is left alone.
+     */
+    private AuthRepository.Account link(String provider, String subject, String mail, boolean emailOwned) {
+        var account = emailOwned ? repository.findByVerifiedEmail(mail).orElse(null) : null;
+        if (account == null || repository.socialLinked(account.id(), provider)) {
+            throw new ApiException(409, "같은 이메일로 가입한 계정이 있어요. " + howToSignIn(mail), "EMAIL_EXISTS");
+        }
+        repository.linkSocial(account.id(), provider, subject);
+        return account;
+    }
+
+    /** A social-only account has no id or password, so it is pointed to the login it was made with. */
+    private String howToSignIn(String mail) {
+        return switch (repository.providerWithoutPassword(mail).orElse("")) {
+            case "GOOGLE" -> "처음 가입한 구글로 로그인해 주세요.";
+            case "KAKAO" -> "처음 가입한 카카오로 로그인해 주세요.";
+            case "NAVER" -> "처음 가입한 네이버로 로그인해 주세요.";
+            default -> "아이디(이메일)로 로그인해 주세요.";
+        };
     }
 
     // users.nickname is NOT NULL and 2-12 characters.

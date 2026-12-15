@@ -22,6 +22,8 @@ public class WithdrawalFileDeletion {
     private static final Logger log = LoggerFactory.getLogger(WithdrawalFileDeletion.class);
     private static final int BATCH_SIZE = 100;
     private static final Duration RETRY_DELAY = Duration.ofMinutes(5);
+    /** KAN-509 D1: a withdrawn member's files must be gone within seven days of withdrawal. */
+    public static final Duration DEADLINE = Duration.ofDays(7);
 
     private final JdbcTemplate jdbc;
     private final ProfileFileService files;
@@ -80,6 +82,13 @@ public class WithdrawalFileDeletion {
         return delete(keys);
     }
 
+    /** Jobs still waiting after {@link #DEADLINE}; operators are alerted while this is above zero. */
+    public long overdueCount() {
+        Long overdue = jdbc.queryForObject("SELECT COUNT(*) FROM withdrawal_file_deletions WHERE queued_at <= ?",
+            Long.class, Timestamp.from(clock.instant().minus(DEADLINE)));
+        return overdue == null ? 0 : overdue;
+    }
+
     private boolean delete(List<String> keys) {
         boolean successful = true;
         for (String key : keys) {
@@ -96,10 +105,11 @@ public class WithdrawalFileDeletion {
 
     private boolean deleteIfDue(String key) {
         var due = jdbc.queryForList("""
-            SELECT storage_key FROM withdrawal_file_deletions
+            SELECT queued_at FROM withdrawal_file_deletions
             WHERE storage_key = ? AND next_attempt_at <= ? FOR UPDATE
-            """, String.class, key, Timestamp.from(clock.instant()));
+            """, Timestamp.class, key, Timestamp.from(clock.instant()));
         if (due.isEmpty()) return true; // Another worker already processed or rescheduled it.
+        boolean overdue = !due.get(0).toInstant().plus(DEADLINE).isAfter(clock.instant());
 
         // A legacy duplicate may still belong to another account. Its withdrawal will enqueue the key again.
         boolean inUse = Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -110,7 +120,12 @@ public class WithdrawalFileDeletion {
         } catch (IOException | SecurityException error) {
             jdbc.update("UPDATE withdrawal_file_deletions SET next_attempt_at = ? WHERE storage_key = ?",
                 Timestamp.from(clock.instant().plus(RETRY_DELAY)), key);
-            log.warn("Withdrawal upload deletion failed; retry scheduled ({})", error.getClass().getSimpleName());
+            if (overdue) {
+                log.error("Withdrawal upload deletion is past the {}-day deadline; retry scheduled ({})",
+                    DEADLINE.toDays(), error.getClass().getSimpleName());
+            } else {
+                log.warn("Withdrawal upload deletion failed; retry scheduled ({})", error.getClass().getSimpleName());
+            }
             return false;
         }
         jdbc.update("DELETE FROM withdrawal_file_deletions WHERE storage_key = ?", key);
