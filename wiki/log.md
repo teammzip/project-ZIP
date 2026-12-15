@@ -2807,6 +2807,10 @@
 
 - Nginx가 backend 주소를 다시 찾도록 고치고 로컬 격리 컨테이너에서 수정 전후를 비교했습니다. 스테이징 `web` 배포는 남았습니다. [원인과 수정](topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502)
 
+## [2026-12-16] record | KAN-532 동네 인증 만료 D-N 표시
+
+- 내 정보 동네 인증 칸이 만료 7일 안이면 `만료 D-N`을 강조합니다. 계산 테스트 추가, 가짜 API 모드 Chromium 확인. [현황](topics/project-status.md)
+
 ## [2026-12-16] record | 주소 찾기 서버 경유와 전체 호출 제한
 
 - Nominatim 호출을 서버로 모으고 간격·캐시·회원 한도를 기록했습니다. 처리방침 문구 차이와 스테이징 배포가 남았습니다. [주소 찾기](topics/service-integrations.md#주소-찾기-서버-경유)

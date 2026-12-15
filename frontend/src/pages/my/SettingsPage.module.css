@@ -110,6 +110,17 @@
   color: #fff;
 }
 
+/* 동네 인증 만료가 7일 안으로 다가왔을 때 */
+.warnTag {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #fff1e0;
+  color: #b85c00;
+}
+
 .ico {
   display: grid;
   place-items: center;

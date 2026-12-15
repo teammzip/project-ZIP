@@ -5,7 +5,7 @@ import { deleteAllConversations, useChatStore } from '@/features/ai'
 import { LoginBadge, LoginMethod, PasswordChangeForm, useAuthStore, useLogout, useUpdateMe, useWithdraw } from '@/features/auth'
 import { useCommunityStore, useMyPostCount, useReportStore } from '@/features/community'
 import { LegalLinks } from '@/features/legal'
-import { BudgetSummaryCard, LifeInfoForm, LifeStats, NotiSwitch, NotiTypeSettings, PersonalInfoCard, RegionVerifyDialog, SalaryInfo, useLifeStore, useLifeSummary, useSalarySummary, useRegionVerify, withoutCalendarSync } from '@/features/life'
+import { BudgetSummaryCard, LifeInfoForm, LifeStats, NotiSwitch, NotiTypeSettings, PersonalInfoCard, RegionVerifyDialog, SalaryInfo, useLifeStore, useLifeSummary, useSalarySummary, useRegionVerify, verifyExpiry, withoutCalendarSync } from '@/features/life'
 import { useMapStore } from '@/features/map'
 import { useMemoStore, withoutMemoSync } from '@/features/memo'
 import { SanctionHistoryDialog, useMySanctions } from '@/features/moderation'
@@ -48,6 +48,7 @@ export function SettingsPage() {
   const { isMonthly } = useHousingContract()
   const user = useAuthStore((s) => s.user)
   const { region, verified, left } = useRegionVerify()
+  const expiry = verifyExpiry(verified, left)
   const postCount = useMyPostCount()
   const lifeSummary = useLifeSummary()
   const salarySummary = useSalarySummary()
@@ -175,7 +176,7 @@ export function SettingsPage() {
               <button type="button" className={styles.row} onClick={() => setSheet('verify')}>
                 <span className={styles.ico}>📍</span>
                 <span className={styles.grow}>동네 인증<small>{region || '우리 동네를 먼저 정해 주세요'} · {verified ? `인증 유효기간 ${left}일 남음` : '인증하면 동네생활에 글을 쓸 수 있어요'}</small></span>
-                {verified ? <span className={styles.okTag}>인증 완료</span> : <span className={styles.needTag}>인증하기</span>}
+                {expiry?.soon ? <span className={styles.warnTag}>만료 {expiry.label}</span> : verified ? <span className={styles.okTag}>인증 완료</span> : <span className={styles.needTag}>인증하기</span>}
               </button>
             </li>
             <li>

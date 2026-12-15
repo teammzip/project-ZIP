@@ -3,6 +3,15 @@ import type { RegionVerify } from './types'
 
 export const VERIFY_DAYS = 30
 
+/** 만료가 이 날수 안으로 다가오면 내 정보 동네 인증 칸에 "만료 D-3"처럼 강조해 보여 줌 */
+export const VERIFY_WARN_DAYS = 7
+
+/** 인증 칸의 남은 날 표시. 인증이 아니면 null, 만료가 가까우면 soon (left 는 `regionVerification` 이 올림한 남은 일수) */
+export function verifyExpiry(verified: boolean, left: number) {
+  if (!verified || left < 1) return null
+  return { label: `D-${left}`, soon: left <= VERIFY_WARN_DAYS }
+}
+
 export type RegionVerificationResponse = {
   region: { id: string; name: string; fullName: string }
   dong: string

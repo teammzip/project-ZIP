@@ -13,6 +13,7 @@ export { BudgetSummaryCard, LifeInfoForm, LifeStats, NotiSwitch, NotiTypeSetting
 export { RegionVerifyDialog } from './components/RegionVerify'
 export { RegionAccessGate } from './components/RegionAccessGate'
 export { spendBreakdown, useLifeSummary, useRegionVerify } from './derive'
+export { verifyExpiry } from './regionVerification'
 export { loadMonthlyBudget } from './monthlyBudget'
 export { useNotis } from './notifications'
 export { useCalendarServerSync, withoutCalendarSync } from './calendarSync'

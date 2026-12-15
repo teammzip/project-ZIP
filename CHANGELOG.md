@@ -469,6 +469,9 @@
 
 `frontend/` — React 앱
 
+### 2026-12-16
+- moon — 내 정보 동네 인증 칸에 만료 7일 전부터 `만료 D-3`처럼 남은 날을 강조 표시 (KAN-532 · 검증: 프론트 테스트·린트·빌드 타입 검사, 가짜 API 모드 Chromium · [현황](wiki/topics/project-status.md))
+
 ### 2026-12-15
 - moon — 페이지 설명·링크 공유 미리보기(OG 태그, `og-image.jpg`)를 넣고, 배포 Nginx에 `robots.txt`·`sitemap.xml`과 차단하지 않고 기록만 하는 CSP를 추가했습니다. zod의 `eval` 시험은 `lib/zod.ts`에서 껐습니다(검증: 프론트 375건·린트·빌드, 로컬 Nginx에서 Chromium·WebKit 화면 확인, 스테이징 미배포). [보안 정책과 검색·공유 정보](wiki/topics/application.md#보안-정책csp과-검색공유-정보)
 
