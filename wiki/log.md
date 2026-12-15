@@ -2779,3 +2779,10 @@
 ## [2026-12-15] record | KAN-521에 탈퇴 재적용 시험 결과 댓글
 
 - 사용자 승인으로 [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521?focusedCommentId=10108)에 재적용 절차와 복원 VM 시험 결과를 댓글로 남겼습니다. 상태는 바꾸지 않았고, 남은 것은 VM 밖 보관 결정입니다. [절차·결과](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
+
+## [2026-12-15] record | 스테이징 첫 배포·502 기록 보강과 12-15 배포 확인
+
+- 변경 기록의 2026-12-13 스테이징 항목이 일반 절차(2장)만 가리키고 있어, 첫 배포·Discord 경보·`/api` 502 원인과 `web` 재시작 절차를 [첫 배포 기록](topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502)에 남기고 변경 기록 링크를 옮겼습니다.
+- 사용자가 확인한 [`a3949df` 배포 상태](topics/staging-rehearsal.md#2026-12-15-zip-staging-a3949df-배포-확인)(13:53~13:56 KST 실행, 실행자 미확인, 백업·서비스 6개·오류 0건, `web` 재시작)와 [네이버 로그인 검수 요청](topics/staging-rehearsal.md#2026-12-15-네이버-로그인-검수-요청)을 기록했습니다.
+- 변경 기록 DB 영역의 V26~V29 "배포 DB 미적용" 항목에 2026-12-14 스테이징 재배포 기록 링크를 붙였습니다.
+- 공개 저장소라 `staging-rehearsal.md`·`project-status.md`·`community-operations.md`에 적힌 스테이징 전체 주소 5곳을 지웠습니다. 이전 커밋 기록에는 남아 있습니다.
