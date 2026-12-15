@@ -17,7 +17,7 @@ function setup(fetcher = async () => { throw new Error('Unexpected request') }) 
   const exports = {}
   vm.runInNewContext(code, {
     exports, URL, URLSearchParams, AbortSignal, setTimeout, fetch: fetcher, window: { location: { origin: 'http://localhost:3000' } },
-    require: (name) => name === '@/features/life/locateRegion' ? regionExports : name === '@/lib/storage'
+    require: (name) => name === '@/features/life/locateRegion' ? regionExports : name === '@/lib/zod' ? require('zod') : name === '@/lib/storage'
       ? { readJSON: (key) => cache.get(key), writeJSON: (key, value) => cache.set(key, value) } : require(name),
   })
   return exports

@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 /* 로그인·회원가입·계정 찾기 입력 검사 규칙.
  * 백엔드도 같은 규칙으로 검사하도록 맞춰 주세요. */

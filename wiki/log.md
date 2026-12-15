@@ -2780,6 +2780,18 @@
 
 - 사용자 승인으로 [KAN-521](https://teamzip1234.atlassian.net/browse/KAN-521?focusedCommentId=10108)에 재적용 절차와 복원 VM 시험 결과를 댓글로 남겼습니다. 상태는 바꾸지 않았고, 남은 것은 VM 밖 보관 결정입니다. [절차·결과](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
 
+## [2026-12-15] record | CSP 기록 모드와 검색·공유 정보 추가
+
+- 운영 전 체크리스트를 대조해 빠져 있던 CSP·robots·sitemap·OG 태그를 추가하고 로컬 Nginx에서 확인했습니다. zod의 `eval` 위반 기록은 설정으로 없앴습니다. 스테이징 배포와 차단 모드 전환은 남았습니다. [설정과 확인 범위](topics/application.md#보안-정책csp과-검색공유-정보)
+
+## [2026-12-15] record | 스테이징 백엔드를 a3949df로 재배포
+
+- 사용자 승인으로 백업 후 `zip-staging` 백엔드를 `dev` `a3949df`로 올리고 공개 응답과 경보를 확인했습니다. 중단 약 2분. 파이프로 넘긴 스크립트가 백업 뒤에서 끊겨 `up -d`를 따로 실행했습니다. [재배포 기록](topics/staging-rehearsal.md#2026-12-15-zip-staging-백엔드-재배포-a3949df)
+
+## [2026-12-15] record | CSP 차단 모드 로컬 실제 구성 확인
+
+- Nginx·Spring·MySQL 구성에서 CSP를 차단 모드로 걸고 가입·사진·지도·날씨·주소 검색을 확인했습니다. 앱이 만든 위반은 없었습니다. 저장소의 헤더는 기록 모드 그대로입니다. [범위](topics/application.md#보안-정책csp과-검색공유-정보)
+
 ## [2026-12-15] record | 스테이징 첫 배포·502 기록 보강과 12-15 배포 확인
 
 - 변경 기록의 2026-12-13 스테이징 항목이 일반 절차(2장)만 가리키고 있어, 첫 배포·Discord 경보·`/api` 502 원인과 `web` 재시작 절차를 [첫 배포 기록](topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502)에 남기고 변경 기록 링크를 옮겼습니다.

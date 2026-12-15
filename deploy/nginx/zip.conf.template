@@ -26,7 +26,10 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    # CSP 는 카카오·OpenStreetMap·Open-Meteo 호출을 확인한 뒤에 추가해요.
+    # CSP 는 아직 막지 않고 브라우저 콘솔에 위반만 남겨요. 스테이징에서 주요 화면을 확인한 뒤 이름에서 -Report-Only 를 빼요.
+    # connect-src 의 data: 는 커뮤니티·프로필 사진을 올릴 때 fetch(data:...) 로 바꿔 보내는 데 필요해요.
+    # 화면에서 새 외부 주소를 부르면 여기에도 추가해요.
+    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' data: blob: https://nominatim.openstreetmap.org https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
     # 사진 업로드는 요청 3MB 까지(spring.servlet.multipart.max-request-size)
     client_max_body_size 4m;
@@ -66,9 +69,28 @@ server {
         try_files $uri =404;
     }
 
+    # 검색 엔진 안내. 도메인이 들어가서 정적 파일 대신 여기서 만들어요. 로그인 없이 열리는 화면만 sitemap 에 넣어요.
+    location = /robots.txt {
+        default_type text/plain;
+        return 200 "User-agent: *\nDisallow: /api/\nDisallow: /admin\nDisallow: /oauth/\n\nSitemap: https://${DOMAIN}/sitemap.xml\n";
+    }
+    location = /sitemap.xml {
+        default_type application/xml;
+        return 200 '<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://${DOMAIN}/start</loc></url>
+  <url><loc>https://${DOMAIN}/signup</loc></url>
+  <url><loc>https://${DOMAIN}/terms</loc></url>
+  <url><loc>https://${DOMAIN}/privacy</loc></url>
+</urlset>
+';
+    }
+
     # 화면(SPA). index.html 은 배포 직후 새 파일을 받도록 캐시하지 않아요.
     location / {
         expires -1;
+        # 공유 미리보기 사진은 절대 주소여야 해요(카카오톡·슬랙 등).
+        sub_filter 'content="/og-image.jpg"' 'content="https://${DOMAIN}/og-image.jpg"';
         try_files $uri /index.html;
     }
 }

@@ -146,6 +146,16 @@ GCP 콘솔과 브라우저 SSH에서 조회했습니다. 이 조회에서는 설
 
 **백업 예약(2026-12-14, 사용자 승인):** `zip-staging`의 `/etc/cron.d/zip-backup`에 매일 19:00 UTC(04:00 KST) `backup.sh /var/backups/zip`를 root로 실행하는 예약을 만들었고 출력은 `/var/log/zip-backup.log`에 쌓입니다. 터미널이 없는 최소 환경에서 같은 명령을 한 번 실행해 `zip-20261214-023618.sql.gz`, `uploads-20261214-023618.tar.gz`와 체크섬 검증을 확인했습니다. 첫 예약 실행(2026-12-15 04:00 KST)은 `zip-20261214-190001.sql.gz`(덤프 완료 표시 있음), `uploads-20261214-190001.tar.gz`를 만들었고 체크섬 검증이 통과했습니다. 업로드 파일이 없는 시점이라 업로드 묶음은 비어 있습니다. 백엔드를 멈추지 않고 백업하므로 그 순간의 업로드는 DB와 어긋날 수 있습니다. 실패 알림과 VM 밖 보관은 없습니다. 끄려면 예약 파일을 지웁니다.
 
+### 2026-12-15 zip-staging 백엔드 재배포 (a3949df)
+
+사용자 승인 후 `3568581`에서 [PR #223](https://github.com/teammzip/project-ZIP/pull/223)까지 병합된 `dev` `a3949df`로 올렸습니다. 바뀐 실행 코드는 [범용 생활 설정 GET·PUT 삭제](../../backend/IMPLEMENTATION.md)(KAN-503)뿐이고 마이그레이션·환경변수·Compose 설정 변경은 없어 백엔드 이미지만 다시 빌드했습니다. 서버 폴더는 `dev` 브랜치로 되돌렸고 `deploy/monitoring/alertmanager.yml` 수정은 유지했습니다.
+
+- 백업: `zip-20261215-045434.sql.gz`, `uploads-20261215-045434.tar.gz`, 체크섬 검증 통과. 직전 이미지는 `zip-backend:3568581`입니다.
+- 중단 시간: 백엔드 컨테이너 정지 13:54:34 KST, 시작 13:56:31 KST(약 2분).
+- **실패와 조치:** 배포 스크립트를 `echo … | base64 -d | sudo bash`로 넘겼더니 백업 뒤에서 끝나 `up -d`가 실행되지 않았습니다. [backup.sh](../../deploy/backup.sh)의 `docker compose run`이 표준 입력(남은 스크립트)을 읽은 것이 원인으로 보입니다. 바로 `up -d`를 실행했습니다. 스크립트는 파일로 저장해 `sudo bash 파일 </dev/null`로 실행합니다.
+- 확인: 컨테이너 6개 실행(DB healthy), 백엔드 재시작 0회, `ERROR`·`FATAL` 0건, 홈·`/terms`·`/api/terms` `200`, 미인증 `/api/posts`·`/api/notices` `401`, 경보는 `Watchdog`뿐.
+- 확인하지 않은 것: 로그인·업로드 등 기능 시나리오.
+
 ### 2026-12-15 zip-staging `a3949df` 배포 확인
 
 사용자가 `dev` `a3949df`(PR #223)로 올리려고 2026-12-15 19:37 KST에 브라우저 SSH로 접속했을 때, 이미 배포가 끝나 있었습니다. 접속 기록과 Git·Docker 기록으로 확인한 내용입니다.

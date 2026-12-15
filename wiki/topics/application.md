@@ -473,6 +473,19 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 
 2026-12-08부터 모바일 상단 메모 버튼은 [모바일 홈 메모 목록](ledger-memos.md#모바일-홈-메모-목록)을 엽니다. 홈의 **이번 주 일정** 카드는 [주간 일정](calendar-notifications.md#홈에서-이번-주-일정-열기)으로 연결됩니다.
 
+## 보안 정책(CSP)과 검색·공유 정보
+
+2026-12-15 [Nginx 설정](../../deploy/nginx/zip.conf.template)과 [index.html](../../frontend/index.html)에 추가했습니다. 스테이징에는 아직 배포하지 않았습니다.
+
+- **CSP는 기록만 합니다.** `Content-Security-Policy-Report-Only`라 위반을 막지 않고 브라우저 콘솔에 남깁니다. 허용한 외부 주소는 글꼴(jsDelivr), 지도 타일(OpenStreetMap), 주소 검색(Nominatim), 날씨(Open-Meteo)입니다. 화면에서 새 외부 주소를 부르거나 `VITE_WEATHER_*`를 다른 도메인으로 바꾸면 정책에도 추가합니다.
+- `connect-src`의 `data:`·`blob:`은 [커뮤니티](../../frontend/src/features/community/server.ts)·[프로필](../../frontend/src/features/profile/api.ts) 사진을 `fetch(data:…)`로 바꿔 올리는 데 필요합니다. 빼면 차단 모드에서 사진 업로드가 실패합니다.
+- **zod의 `eval` 기록은 설정으로 없앴습니다.** zod가 `Function('')` 사용 가능 여부를 시험해 위반으로 남던 것을 [lib/zod.ts](../../frontend/src/lib/zod.ts)의 `jitless`로 껐습니다. 화면 코드는 `zod` 대신 `@/lib/zod`에서 `z`를 가져옵니다. 이 파일이 [package.json](../../frontend/package.json)의 `sideEffects` 목록에서 빠지면 빌드 때 설정이 지워지며, [테스트](../../frontend/tests/zod-csp.test.mjs)가 두 가지를 확인합니다. `unsafe-eval`은 추가하지 않습니다.
+- **차단으로 바꾸는 순서:** 스테이징에서 소셜 로그인, 사진 업로드, 지도, 홈 날씨, 주소 검색, AI 화면을 열어 콘솔에 CSP 위반이 없는지 확인하고, 헤더 이름에서 `-Report-Only`를 뺍니다.
+- **검색·공유:** `/robots.txt`와 `/sitemap.xml`은 `DOMAIN` 값으로 Nginx가 만듭니다. sitemap에는 로그인 없이 열리는 `/start`·`/signup`·`/terms`·`/privacy`만 넣습니다. 공유 미리보기의 `og:image`는 절대 주소가 필요해 Nginx가 도메인을 붙입니다. 모든 주소가 같은 제목·설명을 씁니다.
+- **확인(2026-12-15):** `nginx:1.27-alpine`과 자체 서명 인증서로 설정 검사와 응답을 확인했습니다. 차단 모드로 바꾼 사본에서 모의 API 빌드를 Chromium·WebKit으로 열어 로그인과 화면 17개가 열렸고, 앱이 만든 위반은 zod의 `eval`뿐이었습니다. 설정 뒤에는 같은 검사에서 위반이 0건이었고 로그인과 빈 입력 안내가 정상이었습니다. 프론트 테스트 375건과 린트·빌드가 통과했습니다.
+- **차단 모드 실제 구성 확인(2026-12-15):** `deploy/docker-compose.yml`의 Nginx·Spring·MySQL을 별도 프로젝트로 로컬에 띄우고 헤더를 `Content-Security-Policy`로 바꾼 사본을 썼습니다. 가입(인증번호는 로그로 확인), 프로필·커뮤니티 사진 업로드와 표시, AI·고지서 사진 미리보기, 지도 타일, 날씨, 주소 검색, 주요 화면을 Chromium과 WebKit으로 확인했고 앱이 만든 CSP 위반은 없었습니다. 막아야 하는 외부 주소 요청은 차단됐습니다. 구글·네이버·카카오 버튼은 Chromium에서 각 공급자로 이동했습니다. WebKit의 소셜 이동은 CSP 헤더를 뺀 서버에서도 똑같이 멈춰 이 시험으로는 확인하지 못했습니다. 동네 인증은 카카오 키가 없어 DB에 직접 넣었습니다. 시험 컨테이너·볼륨·이미지는 지웠습니다.
+- **확인하지 않은 것:** 소셜 로그인 완료 후 복귀, Gemini·카카오·Azure를 호출하는 기능, 관리자 화면, 휴대폰 실기기, 스테이징 배포, 카카오톡 등의 실제 미리보기.
+
 ## 화면 접근과 공통 모달
 
 라우터는 홈·지도·관리자 화면 등을 주소에 처음 접근할 때 불러옵니다. 공개 약관과 동네 목록(`GET /api/regions`, `GET /api/regions/{id}/neighbors`, 2026-11-24)은 로그인 전에도 열 수 있고, 서버는 관리자 API에서 관리자 역할을 검사합니다. [동네 목록 API](../../backend/src/main/java/com/zip/backend/region/RegionController.java) 공통 모달은 열릴 때 내부로 포커스를 옮기고, `Tab`과 `Shift+Tab`을 내부에서 순환시킵니다. 닫으면 기존 조작 요소로 포커스를 돌립니다. [라우터](../../frontend/src/app/router.tsx) · [공통 모달](../../frontend/src/components/ui/Modal.tsx) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java)

@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { normRegion, sameRegion } from '@/features/life/locateRegion'
 import { readJSON, writeJSON } from '@/lib/storage'
 
