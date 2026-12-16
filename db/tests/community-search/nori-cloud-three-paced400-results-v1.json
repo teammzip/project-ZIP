@@ -1,0 +1,1131 @@
+{
+  "version": "nori-cloud-three-paced400-results-v1",
+  "trialDateKst": "2026-12-15",
+  "comparison": "nori-cloud-three-capacity-results-v1.json",
+  "source": "Structured summary recovered from Cloud Shell raw results and automatic collector",
+  "rawArchive": {
+    "cloudShellHomeRelativePath": "zip-nori-cloud-paced400-results-2026-12-15.tar.gz",
+    "sha256": "e60f8d448ab5eb42b07fca75ddee71219cea21d8eb4d814e872b78de58453c49",
+    "localRawArchiveDownloaded": false
+  },
+  "bundleSha256": "83ea2fd2422c790ba2a3f79787dbf77b5e1807949570b73dd56cbf57e1ce39e6",
+  "host": {
+    "machineType": "e2-standard-4",
+    "zone": "asia-northeast3-a",
+    "cpuModel": "AMD EPYC 7B12",
+    "guestVcpu": 4,
+    "observedCpuCoreMap": [
+      0,
+      1,
+      0,
+      1
+    ],
+    "serverCpuSet": [
+      0,
+      1,
+      2
+    ],
+    "loadClientCpu": 3,
+    "measuredRamMiB": 15985,
+    "initialDiskFreeGiB": 26,
+    "bootDiskGb": 30,
+    "containerMemoryLimitMiB": 5632,
+    "additionalSwap": false,
+    "privateDockerNetwork": true,
+    "publishedHostPorts": 0,
+    "separateVpc": true,
+    "serviceAccountAttached": false,
+    "automaticDeletionMaxMinutes": 60
+  },
+  "configuration": {
+    "listAndLiteralCandidateTuning": true,
+    "serverPreparedStatementCache": true,
+    "mysqlBufferPoolMiB": 512,
+    "hikariMaxPool": 8,
+    "hikariMinIdle": 2,
+    "tomcatMaxThreads": 64,
+    "scanPauseMs": 400,
+    "workerPollMs": 250
+  },
+  "workload": {
+    "sameAsComparison": true,
+    "operationalWorkloadSha256": "dbe066d5c53bcfe347ccf925e973c8033404a910c3e3e6074add7c298086fa26",
+    "jarSha256": "d660949b37e79752c4e5f438e0e58a22ed05e2d16f39fbcef28ace20c1329298",
+    "thresholds": {
+      "readP95Ms": 500,
+      "writeP95Ms": 1000,
+      "dispatchP95Ms": 50,
+      "dropped": 0,
+      "errors": 0,
+      "privacyOrStaleViolations": 0
+    }
+  },
+  "fieldOrder": {
+    "operation": [
+      "name",
+      "scheduled",
+      "successful",
+      "dropped",
+      "errors",
+      "scheduledToResponseP95Ms",
+      "dispatchP95Ms",
+      "mysqlFallbackResponses"
+    ],
+    "rebuild": [
+      "finalTotal",
+      "visible",
+      "tombstones",
+      "dbIndexMismatches",
+      "pending",
+      "privacyOrStaleViolations",
+      "partialRows",
+      "stoppedMs",
+      "searchesWhileStopped",
+      "replayScanMs",
+      "scanCompletedMs",
+      "aliasConfirmationMs",
+      "exactNoriPagesRestored",
+      "olderWritesRejected"
+    ],
+    "equivalence": [
+      "legacyFallbackPages",
+      "fallbackMismatches",
+      "indexedCandidates",
+      "candidateMismatches",
+      "legacyListPages",
+      "listMismatches"
+    ],
+    "readChecks": [
+      "searchItems",
+      "listItems",
+      "positiveDetails",
+      "negativeDetails",
+      "editedDetails"
+    ]
+  },
+  "runs": [
+    {
+      "name": "pace400a",
+      "rawResultSha256": "b130870b903c943c92505c6264625b679b0f37b0a2ca58d7d5fe3d2ca91f4c6d",
+      "initialPosts": 20160,
+      "passed": false,
+      "integrityPassed": true,
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "passed": true,
+          "maxInFlight": 8,
+          "operations": [
+            [
+              "search",
+              1350,
+              1350,
+              0,
+              0,
+              36.85,
+              1.68,
+              0
+            ],
+            [
+              "list",
+              1350,
+              1350,
+              0,
+              0,
+              19.24,
+              1.25,
+              0
+            ],
+            [
+              "detail",
+              720,
+              720,
+              0,
+              0,
+              13.71,
+              1.28,
+              0
+            ],
+            [
+              "create",
+              90,
+              90,
+              0,
+              0,
+              36.93,
+              1.53,
+              0
+            ],
+            [
+              "edit",
+              90,
+              90,
+              0,
+              0,
+              35.11,
+              2,
+              0
+            ],
+            [
+              "delete",
+              90,
+              90,
+              0,
+              0,
+              18.23,
+              1.16,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "busy-mixed",
+          "passed": true,
+          "maxInFlight": 4,
+          "operations": [
+            [
+              "search",
+              3600,
+              3600,
+              0,
+              0,
+              17.77,
+              1.15,
+              0
+            ],
+            [
+              "list",
+              3600,
+              3600,
+              0,
+              0,
+              9.89,
+              1.16,
+              0
+            ],
+            [
+              "detail",
+              1800,
+              1800,
+              0,
+              0,
+              6.93,
+              1.15,
+              0
+            ],
+            [
+              "create",
+              120,
+              120,
+              0,
+              0,
+              26.79,
+              1.3,
+              0
+            ],
+            [
+              "edit",
+              120,
+              120,
+              0,
+              0,
+              25.05,
+              1.25,
+              0
+            ],
+            [
+              "delete",
+              120,
+              120,
+              0,
+              0,
+              12.99,
+              1.14,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "passed": false,
+          "maxInFlight": 256,
+          "operations": [
+            [
+              "search",
+              10800,
+              10582,
+              218,
+              0,
+              2089.44,
+              2.13,
+              10582
+            ],
+            [
+              "list",
+              10800,
+              10415,
+              385,
+              0,
+              1955.47,
+              2.36,
+              0
+            ],
+            [
+              "detail",
+              5400,
+              5281,
+              119,
+              0,
+              1950.83,
+              2.06,
+              0
+            ],
+            [
+              "create",
+              540,
+              513,
+              27,
+              0,
+              1848.18,
+              1.8,
+              0
+            ],
+            [
+              "edit",
+              540,
+              519,
+              21,
+              0,
+              1992.15,
+              2.48,
+              0
+            ],
+            [
+              "delete",
+              540,
+              526,
+              14,
+              0,
+              1802.84,
+              3.5,
+              0
+            ]
+          ]
+        }
+      ],
+      "totals": {
+        "scheduled": 41670,
+        "successful": 40886,
+        "dropped": 784,
+        "errors": 0,
+        "mysqlFallbackResponses": 10582
+      },
+      "rebuild": [
+        20895,
+        20154,
+        741,
+        0,
+        0,
+        0,
+        2560,
+        23631.18,
+        1285,
+        44258.37,
+        77990.32,
+        185102.65,
+        31,
+        5
+      ],
+      "replayedFromId": "0",
+      "equivalence": [
+        278,
+        0,
+        941318,
+        0,
+        450,
+        0
+      ],
+      "operationalReadChecks": [
+        171207,
+        307300,
+        7023,
+        778,
+        777
+      ],
+      "explicitVisibilityProbes": {
+        "fallback": 19,
+        "restored": 18,
+        "violations": 0
+      },
+      "peakCombinedDockerWorkingSetMiB": 2200,
+      "composeResourcesRemaining": 0
+    },
+    {
+      "name": "pace400b",
+      "rawResultSha256": "4b5cee6623ad1c4e0923b7c9d7edbb4efbef22ced7a8c11fe419c11f63c4f8ce",
+      "initialPosts": 20160,
+      "passed": true,
+      "integrityPassed": true,
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "passed": true,
+          "maxInFlight": 5,
+          "operations": [
+            [
+              "search",
+              1350,
+              1350,
+              0,
+              0,
+              45.48,
+              1.35,
+              0
+            ],
+            [
+              "list",
+              1350,
+              1350,
+              0,
+              0,
+              23.31,
+              1.29,
+              0
+            ],
+            [
+              "detail",
+              720,
+              720,
+              0,
+              0,
+              19.72,
+              1.38,
+              0
+            ],
+            [
+              "create",
+              90,
+              90,
+              0,
+              0,
+              37.66,
+              2.19,
+              0
+            ],
+            [
+              "edit",
+              90,
+              90,
+              0,
+              0,
+              43.62,
+              2.17,
+              0
+            ],
+            [
+              "delete",
+              90,
+              90,
+              0,
+              0,
+              20.94,
+              1.38,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "busy-mixed",
+          "passed": true,
+          "maxInFlight": 6,
+          "operations": [
+            [
+              "search",
+              3600,
+              3600,
+              0,
+              0,
+              21.3,
+              1.82,
+              0
+            ],
+            [
+              "list",
+              3600,
+              3600,
+              0,
+              0,
+              11.24,
+              1.21,
+              0
+            ],
+            [
+              "detail",
+              1800,
+              1800,
+              0,
+              0,
+              8.49,
+              1.75,
+              0
+            ],
+            [
+              "create",
+              120,
+              120,
+              0,
+              0,
+              34.17,
+              1.65,
+              0
+            ],
+            [
+              "edit",
+              120,
+              120,
+              0,
+              0,
+              26.68,
+              1.17,
+              0
+            ],
+            [
+              "delete",
+              120,
+              120,
+              0,
+              0,
+              15.09,
+              1.23,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "passed": true,
+          "maxInFlight": 20,
+          "operations": [
+            [
+              "search",
+              10800,
+              10800,
+              0,
+              0,
+              33.89,
+              1.48,
+              10800
+            ],
+            [
+              "list",
+              10800,
+              10800,
+              0,
+              0,
+              17.76,
+              1.34,
+              0
+            ],
+            [
+              "detail",
+              5400,
+              5400,
+              0,
+              0,
+              16.26,
+              1.33,
+              0
+            ],
+            [
+              "create",
+              540,
+              540,
+              0,
+              0,
+              40.27,
+              1.55,
+              0
+            ],
+            [
+              "edit",
+              540,
+              540,
+              0,
+              0,
+              56.01,
+              1.66,
+              0
+            ],
+            [
+              "delete",
+              540,
+              540,
+              0,
+              0,
+              35.04,
+              1.74,
+              0
+            ]
+          ]
+        }
+      ],
+      "totals": {
+        "scheduled": 41670,
+        "successful": 41670,
+        "dropped": 0,
+        "errors": 0,
+        "mysqlFallbackResponses": 10800
+      },
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        4174.72,
+        250,
+        44445.71,
+        54817.82,
+        185271.87,
+        31,
+        5
+      ],
+      "replayedFromId": "0",
+      "equivalence": [
+        278,
+        0,
+        940663,
+        0,
+        450,
+        0
+      ],
+      "operationalReadChecks": [
+        173579,
+        315000,
+        7129,
+        791,
+        791
+      ],
+      "explicitVisibilityProbes": {
+        "fallback": 19,
+        "restored": 18,
+        "violations": 0
+      },
+      "peakCombinedDockerWorkingSetMiB": 2143.8,
+      "composeResourcesRemaining": 0
+    },
+    {
+      "name": "pace400fixed",
+      "rawResultSha256": "2469e63777426a2e7968de17ca1271d3d1f76126217bc30faddb0bf77e90ea9c",
+      "initialPosts": 10160,
+      "passed": true,
+      "integrityPassed": true,
+      "stages": [
+        {
+          "name": "search-20",
+          "passed": true,
+          "maxInFlight": 5,
+          "operations": [
+            [
+              "search",
+              1200,
+              1200,
+              0,
+              0,
+              48.91,
+              1.33,
+              0
+            ],
+            [
+              "create",
+              60,
+              60,
+              0,
+              0,
+              58.73,
+              1.36,
+              0
+            ],
+            [
+              "edit",
+              60,
+              60,
+              0,
+              0,
+              56.95,
+              1.38,
+              0
+            ],
+            [
+              "delete",
+              60,
+              60,
+              0,
+              0,
+              26.92,
+              1.37,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "search-40",
+          "passed": true,
+          "maxInFlight": 3,
+          "operations": [
+            [
+              "search",
+              2400,
+              2400,
+              0,
+              0,
+              21.86,
+              1.25,
+              0
+            ],
+            [
+              "create",
+              120,
+              120,
+              0,
+              0,
+              33.11,
+              1.27,
+              0
+            ],
+            [
+              "edit",
+              120,
+              120,
+              0,
+              0,
+              35.29,
+              1.4,
+              0
+            ],
+            [
+              "delete",
+              120,
+              120,
+              0,
+              0,
+              19.07,
+              1.19,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "search-60",
+          "passed": true,
+          "maxInFlight": 10,
+          "operations": [
+            [
+              "search",
+              3600,
+              3600,
+              0,
+              0,
+              29.07,
+              1.28,
+              3600
+            ],
+            [
+              "create",
+              180,
+              180,
+              0,
+              0,
+              50.37,
+              1.24,
+              0
+            ],
+            [
+              "edit",
+              180,
+              180,
+              0,
+              0,
+              44.72,
+              1.34,
+              0
+            ],
+            [
+              "delete",
+              180,
+              180,
+              0,
+              0,
+              24.51,
+              1.39,
+              0
+            ]
+          ]
+        }
+      ],
+      "totals": {
+        "scheduled": 8280,
+        "successful": 8280,
+        "dropped": 0,
+        "errors": 0,
+        "mysqlFallbackResponses": 3600
+      },
+      "rebuild": [
+        10532,
+        10167,
+        365,
+        0,
+        0,
+        0,
+        2560,
+        2014.6,
+        120,
+        22819.84,
+        30695.89,
+        62994.47,
+        31,
+        5
+      ],
+      "replayedFromId": "0",
+      "equivalence": [
+        278,
+        0,
+        476676,
+        0,
+        450,
+        0
+      ],
+      "operationalReadChecks": null,
+      "explicitVisibilityProbes": {
+        "fallback": 19,
+        "restored": 18,
+        "violations": 0
+      },
+      "peakCombinedDockerWorkingSetMiB": 1996.5,
+      "composeResourcesRemaining": 0
+    },
+    {
+      "name": "pace400c",
+      "rawResultSha256": "e372ff3e7d4f2fe0b32cdd1c423f62632d7053aca1de99e01bdb5a8ebd32981b",
+      "initialPosts": 20160,
+      "passed": true,
+      "integrityPassed": true,
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "passed": true,
+          "maxInFlight": 6,
+          "operations": [
+            [
+              "search",
+              1350,
+              1350,
+              0,
+              0,
+              40.84,
+              1.24,
+              0
+            ],
+            [
+              "list",
+              1350,
+              1350,
+              0,
+              0,
+              21.05,
+              1.29,
+              0
+            ],
+            [
+              "detail",
+              720,
+              720,
+              0,
+              0,
+              17.26,
+              1.32,
+              0
+            ],
+            [
+              "create",
+              90,
+              90,
+              0,
+              0,
+              44.97,
+              1.33,
+              0
+            ],
+            [
+              "edit",
+              90,
+              90,
+              0,
+              0,
+              37.38,
+              1.35,
+              0
+            ],
+            [
+              "delete",
+              90,
+              90,
+              0,
+              0,
+              23.34,
+              1.2,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "busy-mixed",
+          "passed": true,
+          "maxInFlight": 4,
+          "operations": [
+            [
+              "search",
+              3600,
+              3600,
+              0,
+              0,
+              20.76,
+              1.23,
+              0
+            ],
+            [
+              "list",
+              3600,
+              3600,
+              0,
+              0,
+              11.35,
+              1.19,
+              0
+            ],
+            [
+              "detail",
+              1800,
+              1800,
+              0,
+              0,
+              8.33,
+              1.42,
+              0
+            ],
+            [
+              "create",
+              120,
+              120,
+              0,
+              0,
+              30.41,
+              1.39,
+              0
+            ],
+            [
+              "edit",
+              120,
+              120,
+              0,
+              0,
+              25.36,
+              1.26,
+              0
+            ],
+            [
+              "delete",
+              120,
+              120,
+              0,
+              0,
+              16.52,
+              1.21,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "passed": true,
+          "maxInFlight": 23,
+          "operations": [
+            [
+              "search",
+              10800,
+              10800,
+              0,
+              0,
+              35.9,
+              1.54,
+              10800
+            ],
+            [
+              "list",
+              10800,
+              10800,
+              0,
+              0,
+              18.73,
+              1.45,
+              0
+            ],
+            [
+              "detail",
+              5400,
+              5400,
+              0,
+              0,
+              16.42,
+              1.45,
+              0
+            ],
+            [
+              "create",
+              540,
+              540,
+              0,
+              0,
+              42.49,
+              1.4,
+              0
+            ],
+            [
+              "edit",
+              540,
+              540,
+              0,
+              0,
+              60.51,
+              1.89,
+              0
+            ],
+            [
+              "delete",
+              540,
+              540,
+              0,
+              0,
+              38.78,
+              1.81,
+              0
+            ]
+          ]
+        }
+      ],
+      "totals": {
+        "scheduled": 41670,
+        "successful": 41670,
+        "dropped": 0,
+        "errors": 0,
+        "mysqlFallbackResponses": 10800
+      },
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        2021.92,
+        120,
+        44843.9,
+        52983.42,
+        185986.23,
+        31,
+        5
+      ],
+      "replayedFromId": "0",
+      "equivalence": [
+        278,
+        0,
+        940663,
+        0,
+        450,
+        0
+      ],
+      "operationalReadChecks": [
+        173579,
+        315000,
+        7129,
+        791,
+        791
+      ],
+      "explicitVisibilityProbes": {
+        "fallback": 19,
+        "restored": 18,
+        "violations": 0
+      },
+      "peakCombinedDockerWorkingSetMiB": 2163,
+      "composeResourcesRemaining": 0
+    }
+  ],
+  "variability": {
+    "sameHostAndConfiguration": true,
+    "firstOperationalFailed": true,
+    "nextTwoOperationalPassed": true,
+    "firstPeakSearchP95Ms": 2089.44,
+    "nextPeakSearchP95Ms": [
+      33.89,
+      35.9
+    ],
+    "causeNotEstablished": true,
+    "thirdPeakVmstatOneSecondSamples": {
+      "stealPercent": [
+        0,
+        0,
+        0
+      ],
+      "idlePercent": [
+        39,
+        38,
+        45
+      ],
+      "ioWaitPercent": [
+        1,
+        1,
+        2
+      ]
+    },
+    "warning": "The successful run samples do not establish the cause of the first run's queue saturation. Do not interpret the performance difference as a controlled 200ms-versus-400ms tuning effect across hosts."
+  },
+  "billing": {
+    "userConfirmedFreeTrialNotUpgraded": true,
+    "projectReportThrough": "2026-12-14",
+    "reportedNetKrw": 0,
+    "reportedComputeEngineUsageKrw": 2841,
+    "reportedNetworkingUsageKrw": 169,
+    "reportedSavingsKrw": 3011,
+    "creditBalanceIndependentlyVerified": false,
+    "exactAdditionalTrialUsageMayLag": true
+  },
+  "cleanup": {
+    "automaticCollectorDeletedVmAndNetwork": true,
+    "remainingTrialVmDiskVPCSubnetFirewallAddressCount": 0,
+    "temporarySshKeysRemoved": true,
+    "uploadedTestBundleRemoved": true,
+    "iapApiRemainsDisabled": true,
+    "existingStagingInstanceMetadataUnchanged": true,
+    "existingPublicHttp": {
+      "/": 200,
+      "/api/terms": 200,
+      "/api/notices": 401
+    },
+    "retainedEvidence": "Cloud Shell raw archive and summary"
+  },
+  "decision": {
+    "fixedPassed": true,
+    "operationalConsecutivePasses": 2,
+    "operationalPassesOutOf3": 2,
+    "allDataIntegrityPassed": true,
+    "publicScopeViolations": 0,
+    "minimumObservedPassingServerVcpu": 3,
+    "minimumOperationalHostRamMiBNotEstablished": true,
+    "recommendedServerVcpu": 4,
+    "productionAdoption": "hold until variability explained, real traffic checked and production-like capacity independently repeated",
+    "reason": "3 server vCPU can pass both synthetic workloads, but first identical operating run failed, so stable worst-case capacity is not established."
+  }
+}

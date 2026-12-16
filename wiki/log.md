@@ -2072,7 +2072,7 @@
 ## [2026-12-13] record | 메모 체크리스트 적용 후 DTO와 조회 개선 후보 확인
 
 - 로컬 `backend`의 `a79aaa4`와 작업 트리에서 [메모 체크리스트 응답](topics/ledger-memos.md#메모-응답-dto)과 [게시글 목록 미리보기](topics/community-operations.md#게시글-응답-dto)를 확인했습니다. 등록·수정 요청을 분리할 실익이 있는 후보는 등록에서만 쓰는 `notify`가 있는 [공지 저장](../backend/src/main/java/com/zip/backend/notice/NoticeService.java#L45)과 카카오 장소 등록에서만 필요한 `name`이 있는 [리뷰 저장](../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java#L99)입니다. 리뷰 수정에서 사진 목록의 생략과 `null`은 빈 목록으로 처리됩니다.
-- [조회 개선 후보](topics/application.md#dto와-별도로-검토할-최적화)를 다시 확인했습니다. 신고 페이지와 건수는 [서버·OpenAPI](../backend/openapi.yaml#L2133)에 반영됐으며, 조회 훅은 여전히 회원 탭에서 목록을 요청합니다. 대조한 [프론트 API 문서](../frontend/API.md#L768)는 목록을 이전 배열 형식으로 설명합니다. AI 고지서 최초 결정의 답변 재조회와 인기 검색어 갱신의 후보별 조회도 남아 있습니다. 일정 `304`는 현재 로컬 버전의 검증 항목으로 봅니다. 실행 테스트와 운영 응답 시간은 이번에 측정하지 않았습니다.
+- [조회 개선 후보](topics/application.md#dto와-별도로-검토할-최적화)를 다시 확인했습니다. 신고 페이지와 건수는 [서버·OpenAPI](../backend/openapi.yaml#L2133)에 반영됐으며, 조회 훅은 여전히 회원 탭에서 목록을 요청합니다. 대조한 [프론트 API 문서](../frontend/API.md)는 목록을 이전 배열 형식으로 설명합니다. AI 고지서 최초 결정의 답변 재조회와 인기 검색어 갱신의 후보별 조회도 남아 있습니다. 일정 `304`는 현재 로컬 버전의 검증 항목으로 봅니다. 실행 테스트와 운영 응답 시간은 이번에 측정하지 않았습니다.
 
 ## [2026-12-13] record | 관리자 공지 등록·수정 요청 DTO 분리
 
@@ -2768,6 +2768,10 @@
 
 - Jira에서 [KAN-171 결과 댓글](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10107)과 KAN-523 완료 상태를 확인했습니다. [구현·검증 현황](topics/project-status.md)에는 이미 반영돼 있었습니다. KAN-521은 해야 할 일로 남아 있습니다.
 
+## [2026-12-15] record | Nori CPU 포화 원인 및 독립 첫 실행 재발
+
+- 기존 원본과 새 전용 VM 두 대의 8회 결과를 비교해 CPU 경합·요청 큐 포화를 확인했습니다. 800ms 후보 4/5 운영형 통과와 1회 고정 통과, 독립 첫 실행 시간 초과 및 전체 정합성 미검증을 구분했습니다. 시험 자원 0개, 스테이징 정상, 당시 보고 순청구액 0원. [분석·근거](topics/community-operations.md#2026-12-15-cpu-압력-측정과-콜드-스타트-재발-시험)
+
 ## [2026-12-15] record | 복원 뒤 탈퇴 재적용 절차
 
 - 내보내기·재적용 SQL과 절차를 만들고 로컬 MySQL 8.0 컨테이너에서 확인한 뒤 컨테이너를 정지했습니다. 첫 실행은 임시 표를 한 쿼리에서 두 번 읽어 실패(`ERROR 1137`)했고 쿼리를 나눠 통과했습니다. [절차](topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
@@ -2874,6 +2878,16 @@
 ## [2026-12-17] lint | 푸시 전 코드와 문서 대조
 
 - `origin/dev`(`f538b1a`)와 `e0de9c9`를 비교해 문서 동기화 검사가 고른 주제 8개를 확인했습니다. 로그인 제한과 지표 변경은 [앱 문서](topics/application.md#인증과-토큰-재발급)에 이미 반영돼 있었고, [구현·검증 현황](topics/project-status.md)의 예약 작업 이름에서 빠진 `withdrawal_file_deletion`만 보완했습니다. `origin/dev`를 합칠 때 `CHANGELOG.md`와 이 로그에서 충돌이 나므로 양쪽 항목을 모두 남겨야 합니다.
+
+## [2026-12-17] lint | Nori 3 CPU 시험과 미병합 커밋의 문서 대조
+
+- `origin/dev`(`f538b1a`)에 없는 `backend` 커밋 7개와 커밋 전 Nori 시험 변경을 문서와 대조했습니다. 로그인 제한·지표·백업 경보·날씨 출처·CSP 배포는 이미 맞았고, 원격 시험 결과 파일 4개의 수치도 [커뮤니티 운영](topics/community-operations.md)과 같았습니다.
+- [변경 기록](../CHANGELOG.md)에 빠진 Nori 시험 항목을 추가했습니다. [배포 안내](../deploy/README.md)의 "GCP에서 실행하지 않음" 설명을 현재 상태로 바꾸고 백업 경보를 연결했으며, [구현·검증 현황](topics/project-status.md)의 끝난 할 일 두 곳에 완료 근거를 붙였습니다.
+- 먼저 푸시된 문서가 링크하던 Nori 시험 파일 9개가 저장소에 없어, 시험 파일을 문서와 함께 커밋했습니다.
+
+## [2026-12-17] record | Nori 후속 시험 결과와 자원 정리 확인
+
+- 작업 도구의 사용 한도로 확인이 끊겼던 12-15 시험을 Cloud Shell에서 조회했습니다. 9회 중 8회 통과, 4 vCPU VM의 첫 실행은 다시 실패했고 남은 시험 자원은 0개입니다. 실패 지점은 재구축 전 혼잡 구간이었습니다. 조회 명령만 실행했습니다. [결과와 판단](topics/community-operations.md#2026-12-15-cpu-압력-측정과-콜드-스타트-재발-시험)
 
 ## [2026-12-17] record | 날씨 카드 출처 넘침으로 실패한 CI 수정
 

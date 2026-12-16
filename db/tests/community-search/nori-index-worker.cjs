@@ -13,6 +13,16 @@ function pinTrialWorker(label) {
     // fork() inherits the external client CPU. Re-pin each worker thread to the server CPUs.
     execFileSync('taskset', ['-apc', cpuset, String(process.pid)], { encoding: 'utf8', timeout: 5000 });
     assert.equal(require('node:os').availableParallelism(), new Set(cpuset.split(',')).size);
+    if (process.env.ZIP_NORI_WORKER_NICE !== undefined) {
+        const priority = Number(process.env.ZIP_NORI_WORKER_NICE);
+        assert(Number.isInteger(priority) && priority >= 0 && priority <= 10);
+        // Apply nice to every existing thread, not only the main JavaScript thread.
+        for (const id of require('node:fs').readdirSync('/proc/self/task')) {
+            require('node:os').setPriority(Number(id), priority);
+            assert.equal(require('node:os').getPriority(Number(id)), priority);
+        }
+        console.error(`${label} nice: ${priority}`);
+    }
     console.error(`${label} CPU affinity: ${cpuset}`);
 }
 
@@ -74,13 +84,18 @@ async function writeBatch(url, changes, target = index) {
     const accepted = [];
     let conflicts = 0;
     let failed = 0;
+    let retryableFailures = 0;
     for (const [i, { index: item }] of items.entries()) {
         assert.equal(item._id, String(changes[i].id));
         if (item.status === 409 && item.error?.type === 'version_conflict_engine_exception') conflicts++;
-        else if (![200, 201].includes(item.status)) { failed++; continue; }
+        else if (![200, 201].includes(item.status)) {
+            failed++;
+            if ([429, 502, 503, 504].includes(item.status)) retryableFailures++;
+            continue;
+        }
         accepted.push(changes[i]);
     }
-    return { accepted, conflicts, failed };
+    return { accepted, conflicts, failed, retryableFailures };
 }
 
 function acknowledge(mysql, changes) {
@@ -98,6 +113,8 @@ async function main() {
     const dbHost = trialMysqlHost(url);
     const batchSize = rows === undefined ? defaultBatchSize : Number(rows);
     assert(Number.isInteger(batchSize) && batchSize >= 1 && batchSize <= 256);
+    const pollMs = Number(process.env.ZIP_NORI_WORKER_POLL_MS ?? 100);
+    assert(Number.isInteger(pollMs) && pollMs >= 100 && pollMs <= 1000);
     const mysql = input => execFileSync(client, mysqlClientOptions(dbHost, port),
         { input, encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim();
     process.once('disconnect', () => process.exit());
@@ -122,7 +139,7 @@ async function main() {
         } catch (error) {
             process.send({ stage: 'retry', reason: error.message.split('\n')[0] });
         }
-        await delay(100);
+        await delay(pollMs);
     }
 }
 

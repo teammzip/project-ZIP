@@ -5,7 +5,6 @@
 ## 작성 기준
 
 - `이름`에는 작업한 사람의 Git 사용자 이름(`git config user.name`)을 적어요. Codex·Claude 같은 도구로 작업했어도 도구 이름이 아니라 그 작업을 맡긴 사람의 이름을 써요.
-
 - PR을 올릴 때 이 파일의 해당 영역과 날짜 아래에 변경을 한 줄 추가해요. 날짜가 없으면 해당 영역의 맨 위에 새로 만들어요. DB 파일을 추가했으면 파일 이름을, 검증했으면 결과를 짧게 남겨요.
 - 현재 동작의 조건과 예외, 결정 이유, 상세 검증 결과는 [Second Brain](wiki/index.md)의 관련 주제 문서에 갱신하고 변경 항목에서 링크해요. [위키 작업 로그](wiki/log.md)에는 어떤 문서를 확인하거나 갱신했는지와 관련 링크를 남겨요.
 - 정책이 바뀌면 이전 항목을 당시 이력으로 보존하고, 현행 규칙으로 읽힐 수 있는 이전 항목에는 이후 정책으로 연결되는 링크를 붙여요. 문서의 내용이 다르면 [기존 문서 갱신 규칙](AGENTS.md#기존-문서-갱신)을 따라 확인해요.
@@ -334,6 +333,7 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-15
+- moon — Nori 검색 시험에 서버 3 CPU용 Compose 5개·실행기·시험 전용 SQL 2개(`deploy/nori-trial/`)와 원격 시험 결과 4개, 스캐너 전송 재시도(`db/tests/community-search/`)를 추가했습니다. 운영 코드·스키마에는 적용하지 않았고, 4 vCPU VM의 첫 실행이 반복해서 실패해 운영 도입은 보류합니다. [실행 방법](deploy/README.md#별도-linux-시험-호스트의-3-cpu-목록-개선-후보) · [결과](wiki/topics/community-operations.md#2026-12-15-cpu-압력-측정과-콜드-스타트-재발-시험) (검증: 재시도 테스트 3건 통과, 재시도를 켠 원격 시험 9회 중 8회 통과)
 - moon — 백업 복원 뒤, 백업 이후에 탈퇴한 회원을 다시 삭제하는 `deploy/export-withdrawals.sql`·`reapply-withdrawals.sql`을 추가했습니다. 표 구조 변화 없음. 로컬 MySQL 8.0(합성 데이터)과 격리한 복원 VM(실제 스테이징 백업)에서 확인했습니다. [재적용 절차](wiki/topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
 
 ### 2026-12-14

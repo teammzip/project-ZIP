@@ -1,0 +1,13 @@
+# Opt-in scheduling isolation: prefer foreground API/MySQL when CPUs are contended.
+# Relative cgroup weights do not cap unused capacity and do not alter result visibility.
+services:
+  nori-api:
+    cpu_shares: 1024
+  nori-db:
+    cpu_shares: 1024
+  nori-es:
+    cpu_shares: 256
+  trial:
+    cpu_shares: 512
+    environment:
+      ZIP_NORI_WORKER_NICE: "5"

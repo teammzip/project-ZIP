@@ -17,18 +17,20 @@ function backendClasspath(root, work, jar, javaHome) {
     const source = path.join(work, 'CommunityRepository.java');
     const matchEntry = '        String column = body ? SEARCH_BODY : "p.title";';
     assert(repository.includes(matchEntry), 'Repository LIKE match entry changed');
-    const postsEntry = '        PostSort sort, int limit, int offset, YearMonth month) {\n        var sql = new StringBuilder(POST_SQL);';
     const normalizedRepository = repository.replaceAll('\r\n', '\n');
-    assert(normalizedRepository.includes(postsEntry), 'Repository page query entry changed');
+    const postsEntry = '        PostSort sort, int limit, int offset, YearMonth month) {';
+    assert(normalizedRepository.split(postsEntry).length === 2, 'Repository page query entry changed');
     const existsEntry = '        appendPostFilters(sql, args, regions, category, searchTerms(keyword));';
     assert(normalizedRepository.includes(existsEntry), 'Repository suggestion query entry changed');
     const withProjection = normalizedRepository.replace(existsEntry, `        var terms = searchTerms(keyword);
         sql.append(comparisonGramJoin(comparisonCandidateGram(terms), args));
-        appendPostFilters(sql, args, regions, category, terms);`).replace(postsEntry, `        PostSort sort, int limit, int offset, YearMonth month) {
+        appendPostFilters(sql, args, regions, category, terms);`).replace(postsEntry, `${postsEntry}
+        if (month == null && terms.isEmpty() && comparisonListTuning()) {
+            return comparisonListPage(viewerId, regions, category, sort, limit, offset);
+        }
         if (month == null && sort == PostSort.RELEVANCE && !terms.isEmpty() && comparisonProjection()) {
             return comparisonLikePage(viewerId, regions, category, terms, phrase, compactSingleQuery, limit, offset);
-        }
-        var sql = new StringBuilder(POST_SQL);`).replace(matchEntry, `        if (comparisonProjection()) {
+        }`).replace(matchEntry, `        if (comparisonProjection()) {
             String column = body ? (ignoreSpaces ? "p.trial_body_compact" : "p.trial_body_plain")
                 : (ignoreSpaces ? "p.trial_title_compact" : "p.title");
             sql.append(column).append(" LIKE ? ESCAPE '!'");

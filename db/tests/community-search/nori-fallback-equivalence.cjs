@@ -22,9 +22,40 @@ function summarizeMysqlDigests(mysql) {
     }));
 }
 
-function expectedGrams(title, body) {
+function topMysqlDigests(mysql) {
+    const rows = mysql(`SELECT JSON_OBJECT('query', DIGEST_TEXT, 'statements', COUNT_STAR,
+        'cumulativeSeconds', ROUND(SUM_TIMER_WAIT/1e12,3), 'examinedRows', SUM_ROWS_EXAMINED,
+        'sortRows', SUM_SORT_ROWS, 'sortScan', SUM_SORT_SCAN, 'diskTempTables', SUM_CREATED_TMP_DISK_TABLES)
+        FROM performance_schema.events_statements_summary_by_digest
+        WHERE SCHEMA_NAME='zip' AND DIGEST_TEXT IS NOT NULL ORDER BY SUM_TIMER_WAIT DESC LIMIT 30;`);
+    return rows ? rows.split(/\r?\n/).map(line => JSON.parse(line)) : [];
+}
+
+async function verifyListPages({ app, member, neighbor, regions, report }) {
+    const result = report.listEquivalence = { passed: false, comparedPages: 0, mismatchedPages: 0 };
+    const ranges = [{ scope: 'all' }, { scope: 'here' }, { scope: 'near' },
+        { scope: 'here', regionId: regions.other }, { scope: 'near', regionId: regions.other }];
+    for (const token of [member, neighbor]) for (const range of ranges) for (const sort of ['latest','views','popular']) {
+        for (const category of [null,'FREE','TIP','QUESTION','TOWN']) for (const page of [0,1,3]) {
+            const params = new URLSearchParams({ ...range, sort, page });
+            if (category) params.set('category', category);
+            const route = `/api/posts?${params}`;
+            const legacy = await app(route, { token, mode: 'like-legacy' });
+            const optimized = await app(route, { token, mode: 'like' });
+            try { assert.deepEqual(optimized, legacy); }
+            catch (error) { result.mismatchedPages++; result.firstMismatch = { ...range, sort, category, page }; throw error; }
+            result.comparedPages++;
+        }
+    }
+    result.passed = true;
+}
+
+function expectedGrams(title, body, tokenTuning) {
     const grams = new Set();
     for (const text of [title, body, title.replaceAll(' ', ''), body.replaceAll(' ', '')]) {
+        if (tokenTuning) for (const ch of text) {
+            if (ch !== '|' && /^[가-힣!-~]$/u.test(ch)) grams.add(ch.toLowerCase());
+        }
         for (let i = 1; i < text.length; i++) {
             const gram = text.slice(i - 1, i + 1);
             if (/^[가-힣]{2}$/u.test(gram)) grams.add(gram);
@@ -33,7 +64,7 @@ function expectedGrams(title, body) {
     return [...grams].sort();
 }
 
-function verifyGramInventory(mysql, result) {
+function verifyGramInventory(mysql, result, tokenTuning) {
     const inventory = result.gramInventory = { rows: 0, safeRows: 0, bypassRows: 0, indexedGrams: 0, mismatches: 0 };
     let after = '0';
     while (true) {
@@ -44,7 +75,7 @@ function verifyGramInventory(mysql, result) {
         for (const line of raw.split(/\r?\n/)) {
             const row = JSON.parse(line);
             const safe = !/[^가-힣 -~\r\n\t]/u.test(row.title + row.body) && [...row.body].length <= 2000;
-            const expected = safe && row.status === 'VISIBLE' ? expectedGrams(row.title, row.body) : [];
+            const expected = safe && row.status === 'VISIBLE' ? expectedGrams(row.title, row.body, tokenTuning) : [];
             const actual = (row.grams ?? []).sort();
             try {
                 assert.equal(Boolean(row.safe), safe);
@@ -62,7 +93,7 @@ function verifyGramInventory(mysql, result) {
     assert.equal(inventory.mismatches, 0);
 }
 
-function verifyGramEdges(mysql, result) {
+function verifyGramEdges(mysql, result, tokenTuning) {
     const sqlText = text => `CONVERT(X'${Buffer.from(text).toString('hex')}' USING utf8mb4)`;
     const markerBody = '[빨강 · 인용]\n가 나 다\n[/빨강 · 인용]';
     const edge = mysql(`USE zip; START TRANSACTION;
@@ -82,6 +113,19 @@ function verifyGramEdges(mysql, result) {
         ROLLBACK;`).split(/\r?\n/);
     assert.deepEqual(edge, ['1\t1\t0','0\t1','0','0\t0','1']);
     result.gramEdgeCases = { markerAndSpacing: true, editRemovesOldGram: true, hiddenRemovesGrams: true, unusualUnicodeBypasses: true, rolledBack: true };
+    if (tokenTuning) {
+        const literal = mysql(`USE zip; START TRANSACTION;
+            INSERT INTO posts(user_id,region_id,category,title,body) VALUES(100002,100002,'FREE',${sqlText('Q_4% C++ 가 나')},${sqlText('가 나')});
+            SET @id=LAST_INSERT_ID();
+            SELECT SUM(gram=${sqlText('q')}),SUM(gram=${sqlText('_')}),SUM(gram=${sqlText('%')}),SUM(gram=${sqlText('+')}),SUM(gram=${sqlText('가')}),SUM(gram=${sqlText('|')}) FROM trial_search_gram WHERE post_id=@id;
+            UPDATE posts SET title=${sqlText('Z-2 다')},body=${sqlText('다')} WHERE id=@id;
+            SELECT SUM(gram=${sqlText('q')}),SUM(gram=${sqlText('z')}),SUM(gram=${sqlText('가')}),SUM(gram=${sqlText('다')}) FROM trial_search_gram WHERE post_id=@id;
+            UPDATE posts SET status='HIDDEN' WHERE id=@id;
+            SELECT COUNT(*) FROM trial_search_gram WHERE post_id=@id;
+            ROLLBACK;`).split(/\r?\n/);
+        assert.deepEqual(literal, ['1\t1\t1\t1\t1\t0','0\t1\t0\t1','0']);
+        result.gramEdgeCases.singleLiteralAndEscapes = true;
+    }
 }
 
 async function verifyFallback({ app, mysql, member, cases, common, rebuildPlan, restartPlan, comparisonLoad, report }) {
@@ -92,8 +136,9 @@ async function verifyFallback({ app, mysql, member, cases, common, rebuildPlan, 
     result.projectionRows = rows;
     result.projectionMismatches = mismatches;
     assert(rows > 0 && mismatches === 0, 'MySQL fallback projection differs from original text');
-    verifyGramInventory(mysql, result);
-    verifyGramEdges(mysql, result);
+    const tokenTuning = report.cpuTuning?.tokenTuning === true;
+    verifyGramInventory(mysql, result, tokenTuning);
+    verifyGramEdges(mysql, result, tokenTuning);
 
     const probes = cases.flatMap(({ query, scope, category }) => [0, 1].map(page => ({ query, scope, category, page })));
     const crossScopeQueries = [...new Set([...common, ...comparisonLoad.rare, ...comparisonLoad.empty,
@@ -118,4 +163,4 @@ async function verifyFallback({ app, mysql, member, cases, common, rebuildPlan, 
     return result;
 }
 
-module.exports = { verifyFallback, summarizeMysqlDigests };
+module.exports = { verifyFallback, summarizeMysqlDigests, topMysqlDigests, verifyListPages };

@@ -1,0 +1,7 @@
+# Opt-in only: preserve a logical 256-row scanner batch and version checks,
+# but send smaller bulk requests and retry bounded transient failures.
+services:
+  trial:
+    environment:
+      ZIP_NORI_SCAN_BULK_CHUNK: "64"
+      ZIP_NORI_SCAN_BULK_RETRIES: "2"
