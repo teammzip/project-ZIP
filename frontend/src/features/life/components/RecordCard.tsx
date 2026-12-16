@@ -187,7 +187,10 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
                 aria-label={c.name}
               >
                 <i aria-hidden="true" />
-                <small aria-hidden="true">{shortCategoryName(c.name)}</small>
+                <small aria-hidden="true">
+                  <span className={cal.nameShort}>{shortCategoryName(c.name)}</span>
+                  <span className={cal.nameFull}>{c.name}</span>
+                </small>
                 {hasPick(c.name) && <b className={cal.catDot} aria-label="골라 둔 항목 있음" />}
               </button>
             ))}
