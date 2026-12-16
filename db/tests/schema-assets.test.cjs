@@ -150,3 +150,81 @@ test('latest normal and rejection fixtures use schema columns and explicit test 
   const rejects = read('db/tests/23_latest_requirements_negative.sql')
   for (const match of rejects.matchAll(/-- W\d+:.*?\/ ((?:uk|ck)_\w+)/g)) assert(schema.includes(`\`${match[1]}\``))
 })
+
+// db/README.md 가 schema.sql 과 어긋나면 실패. 일반 인덱스와 설명 문장은 대조하지 않는다.
+test('db/README.md documents every table, column, key and foreign key of schema.sql', () => {
+  const readme = read('db/README.md')
+  const part = (from, to) => {
+    const start = readme.indexOf(`\n## ${from}. `), end = readme.indexOf(`\n## ${to}. `)
+    assert(start >= 0 && end > start, `db/README.md: ## ${from}. / ## ${to}. 제목이 필요합니다`)
+    return readme.slice(start, end)
+  }
+  const overview = part(4, 5), details = part(5, 6)
+  const sections = new Map(details.split(/\n(?=#{1,3} )/)
+    .map(block => [block.match(/^### `(\w+)`/)?.[1], block]).filter(([name]) => name))
+  const comparable = value => value.replace(/[`'\\\s]/g, '').toUpperCase().replace(/^FALSE$/, '0').replace(/^TRUE$/, '1')
+  const names = list => [...list.matchAll(/`(\w+)`/g)].map(match => match[1]).join(',')
+  const problems = [...sections.keys()].filter(name => !current.has(name)).map(name => `${name}: schema.sql 에 없는 표 설명`)
+  const relations = new Set()
+
+  for (const [table, body] of current) {
+    for (const [, column, target] of body.matchAll(/FOREIGN KEY \(`(\w+)`\) REFERENCES `(\w+)`/g)) {
+      relations.add(`${target} → ${table}.${column}`)
+    }
+    if (!new RegExp(`^\\|[^|\\n]*\`${table}\``, 'm').test(overview)) problems.push(`${table}: 4장 표 목록에 없음`)
+    const section = sections.get(table)
+    if (!section) { problems.push(`${table}: 5장 컬럼 설명에 없음`); continue }
+
+    const rows = new Map([...section.matchAll(/^\| `(\w+)` \| (.*?) \| (필수|허용) \| (.*?) \|/gm)]
+      .map(([, column, type, required, fallback]) => [column, { type, required, fallback }]))
+    const actual = columns(body)
+    for (const column of rows.keys()) if (!actual.has(column)) problems.push(`${table}.${column}: schema.sql 에 없는 컬럼`)
+    for (const [column, definition] of actual) {
+      const row = rows.get(column)
+      if (!row) { problems.push(`${table}.${column}: 컬럼 설명 없음`); continue }
+      const type = definition.match(/^\w+(?:\((?:[^()']|'[^']*')*\))?(?: UNSIGNED)?/)[0]
+      const fallback = definition.match(/ DEFAULT (\([^)]*\)+|'[^']*'|[\w().]+)/)?.[1]
+      const expected = { type, required: definition.includes('NOT NULL') ? '필수' : '허용',
+        fallback: fallback && fallback !== 'NULL' ? fallback : '—' }
+      for (const key of ['type', 'required', 'fallback']) {
+        if (comparable(row[key]) !== comparable(expected[key])) {
+          problems.push(`${table}.${column}: ${key} 문서 ${row[key]} / schema ${expected[key]}`)
+        }
+      }
+    }
+
+    const primary = body.match(/PRIMARY KEY \(([^)]*)\)/)?.[1]
+    const documented = section.match(/^- 기본키: (.*)$/m)?.[1]
+    if (primary && names(primary) !== names(documented || '')) problems.push(`${table}: 기본키`)
+
+    const constraints = [...body.matchAll(/^\s*(?:UNIQUE KEY|CONSTRAINT) `(\w+)` ([^\n]*)/gm)]
+    for (const [, name, definition] of constraints) {
+      const line = section.split('\n').find(text => text.startsWith('- ') && text.includes(`\`${name}\``))
+      if (!line) { problems.push(`${table}: 제약 ${name} 설명 없음`); continue }
+      const reference = definition.match(/^FOREIGN KEY .*REFERENCES `(\w+)`.*?(?:ON DELETE (CASCADE|SET NULL|RESTRICT))?,?$/)
+      if (reference && (!line.includes(`\`${reference[1]}\``) || line.match(/ON DELETE (CASCADE|SET NULL|RESTRICT)/)?.[1] !== reference[2])) {
+        problems.push(`${table}: 외래키 ${name} 대상 또는 ON DELETE`)
+      }
+    }
+    for (const [, name] of section.matchAll(/^- (?:외래키|UNIQUE|CHECK(?:: CONSTRAINT)?) `(\w+)`/gm)) {
+      if (!constraints.some(match => match[1] === name)) problems.push(`${table}: schema.sql 에 없는 제약 ${name}`)
+    }
+  }
+
+  const drawn = new Set([...overview.matchAll(/^\s*(\w+) \S+--\S+ (\w+) : "(\w+)"/gm)]
+    .map(([, target, table, column]) => `${target} → ${table}.${column}`))
+  for (const relation of relations) if (!drawn.has(relation)) problems.push(`관계도에 없음: ${relation}`)
+  for (const relation of drawn) if (!relations.has(relation)) problems.push(`schema.sql 에 없는 관계: ${relation}`)
+
+  for (const [file, pattern, expected] of [
+    ['db/README.md', /테이블 \*\*(\d+)개\*\*/g, current.size],
+    ['db/README.md', /\*\*(\d+)테이블 · VIEW/g, current.size],
+    ['db/README.md', /외래키 (\d+)개/g, relations.size],
+    ['frontend/API.md', /(\d+)테이블 \+ VIEW/g, current.size],
+  ]) {
+    const found = [...read(file).matchAll(pattern)].map(match => Number(match[1]))
+    if (!found.length || found.some(count => count !== expected)) problems.push(`${file}: ${pattern.source} 문서 ${found} / schema ${expected}`)
+  }
+
+  assert.deepEqual(problems, [], `schema.sql 에 맞춰 문서를 고쳐 주세요:\n${problems.join('\n')}`)
+})

@@ -31,6 +31,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-17
+- moon — 화면이 부르지 않는 API 5개(저장 장소 개별 조회 3개·페이지 없는 AI 메시지 조회·삭제한 월급 재등록)와 게시글 응답의 `homeTip`을 삭제했습니다. 저장 장소는 `GET /api/me/saved-places`, AI 메시지는 `/messages/page`를 씁니다. DB 변화 없음. [정리 내용](wiki/topics/application.md#2026-12-17-미사용-코드-정리) (검증: H2 592건 중 590건 통과·2건 건너뜀, MySQL 8.0.46 49건 통과)
 - moon — 예약 백업이 실패하거나 26시간 넘게 성공하지 않으면 알리는 경보 3개를 추가했습니다. `backup.sh`가 결과를 상태 파일로 남깁니다. DB 변화 없음, 스테이징 배포 전입니다. [적용 순서와 시험 결과](deploy/monitoring/README.md#백업-경보) (검증: 실제 MySQL 덤프로 실패·복구 알림, 실패 유형 5가지, 규칙 시험)
 
 ### 2026-12-16
@@ -332,6 +333,11 @@
 
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
+### 2026-12-17
+- moon — `schema.sql`과 `db/README.md`가 어긋나면 PR 검사가 실패하는 [정적 검사](db/tests/README.md)를 추가했습니다. 이 검사가 찾은 `trash_schedules` 시각 컬럼 3개의 NULL 표기도 바로잡았습니다. 검증: DB 정적 검사 9건 통과, 복사본을 9가지로 어긋나게 해 모두 실패 확인.
+- moon — `db/README.md`를 현재 스키마에 맞췄습니다. 빠졌던 컬럼과 제약, 표 7개의 설명, 관계도 외래키 9개를 채우고 표 수(54→65)와 기본 데이터 설명을 바로잡았습니다. 스키마와 마이그레이션 변화 없음.
+- moon — 2026-11-15 적용 확인용 일회성 SQL `db/verify_20261115.sql`을 삭제했습니다. 스키마와 마이그레이션 변화 없음.
+
 ### 2026-12-15
 - moon — Nori 검색 시험에 서버 3 CPU용 Compose 5개·실행기·시험 전용 SQL 2개(`deploy/nori-trial/`)와 원격 시험 결과 4개, 스캐너 전송 재시도(`db/tests/community-search/`)를 추가했습니다. 운영 코드·스키마에는 적용하지 않았고, 4 vCPU VM의 첫 실행이 반복해서 실패해 운영 도입은 보류합니다. [실행 방법](deploy/README.md#별도-linux-시험-호스트의-3-cpu-목록-개선-후보) · [결과](wiki/topics/community-operations.md#2026-12-15-cpu-압력-측정과-콜드-스타트-재발-시험) (검증: 재시도 테스트 3건 통과, 재시도를 켠 원격 시험 9회 중 8회 통과)
 - moon — 백업 복원 뒤, 백업 이후에 탈퇴한 회원을 다시 삭제하는 `deploy/export-withdrawals.sql`·`reapply-withdrawals.sql`을 추가했습니다. 표 구조 변화 없음. 로컬 MySQL 8.0(합성 데이터)과 격리한 복원 VM(실제 스테이징 백업)에서 확인했습니다. [재적용 절차](wiki/topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
@@ -479,6 +485,7 @@
 
 ### 2026-12-17
 - moon — `vite`를 8.3.4에서 8.3.7로 올려 개발 서버의 critical 보안 취약점(GHSA-p4f5-76q4-ffq7)을 해결했습니다(`package.json`·`package-lock.json`). 화면 동작 변화 없음. [영향 범위](wiki/topics/project-status.md#구현해야-될-부분) (검증: `npm audit` 0건, 린트·빌드·Node 테스트 380건·화면 테스트 55건)
+- moon — 호출처가 없는 코드(`locateRegion()`·지도 `CAT_ICON`·`toggleFav`·`.prefix` 스타일·`TabNav`의 `pill`·`chip` 모양)와 `homeTip` 변환을 삭제했습니다. 화면 동작 변화 없음. [정리 내용](wiki/topics/application.md#2026-12-17-미사용-코드-정리) (검증: 빌드·린트·Node 테스트 380건·브라우저 테스트 55건)
 
 ### 2026-12-16
 - moon — 홈 날씨 카드의 출처를 링크로 바꾸고 상세 창에 CC BY 4.0 라이선스 링크와 변경 안내를 넣었습니다. 폭 389px 이하에서는 출처가 카드 밖으로 나가지 않게 두 줄로 나눕니다(12-17). 스테이징 배포 전입니다. [이용 조건](wiki/topics/service-integrations.md#open-meteo-이용-조건) (검증: 프론트 380건·린트·빌드, Chromium 360·390·1280px 화면 시험 3건)
@@ -492,7 +499,7 @@
 - moon — 조회 수가 실제로 올랐을 때만 조회순 목록을 다시 받습니다. [조회 수 규칙](wiki/topics/community-operations.md)
 - moon — 개인정보 처리방침 1·2번에 실제 수집 항목과 처리 목적을 보완하고 5번에 서버·데이터 보관 업체(Google Cloud 서울 리전)를 적었습니다. 약관 버전은 그대로입니다. [약관 현황](wiki/topics/service-integrations.md)
 - 곽성미 — 일정 필터와 일정 기록하기 카테고리를 색 원 한 줄(시안 A)로 바꿨습니다. 짧은 이름 표시, 넘치면 가로 스크롤(넘칠 때만 끝 흐림), 기록 창은 고른 원 체크·편집 원 고정. 카테고리가 비어 있을 때 필터 구분선 계산으로 일정 화면이 멈추던 버그 수정. Node 373건·브라우저 9건 통과. [색 원 필터](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)
-- 곽성미 — 프론트 미사용 코드 점검: 안 쓰는 CSS 클래스·불러오지 않는 파일은 0건(URL·동적 클래스·지도 라이브러리 클래스 오탐 제외), 어디서도 부르지 않는 `restoreSalaryMonth`(월급 달 복원 요청)를 지웠습니다. 서버 `POST /api/me/salary/months/{month}/restore`는 그대로입니다. 첫 화면 JS 410kB 유지. Node 373건 통과.
+- 곽성미 — 프론트 미사용 코드 점검: 안 쓰는 CSS 클래스·불러오지 않는 파일은 0건(URL·동적 클래스·지도 라이브러리 클래스 오탐 제외), 어디서도 부르지 않는 `restoreSalaryMonth`(월급 달 복원 요청)를 지웠습니다. 서버 `POST /api/me/salary/months/{month}/restore`는 그대로입니다([2026-12-17에 삭제](wiki/topics/application.md#2026-12-17-미사용-코드-정리)). 첫 화면 JS 410kB 유지. Node 373건 통과.
 - 곽성미 — 달력 필터 칩과 일정 기록하기 카테고리 칩을 같은 부품 모양으로 통일했습니다(여백·글꼴·줄 높이·테두리 두께·점 크기). 고른 칩은 색 테두리, 끈 필터는 회색 테두리·취소선. 빌드·브라우저 확인.
 - 곽성미 — 디자인 담당 결정으로 #218의 디자인 변경 두 곳(전세 대출 카드 숫자 줄의 카드 폭 기준 배치 `Loan.module.css`, 메모 편집기 위 안내 줄 여백 `Memo.module.css`)을 되돌렸습니다. 대출 카드 숫자 겹침은 기존 `common.sumRow` 모바일 배치가 처리합니다. 빌드 확인. [합계 줄 모바일 배치](wiki/topics/application.md#브랜드-표면-마이페이지-일정--메모--가계부)
 - 곽성미 — 새 일정 창과 달력 필터의 카테고리 칩 구성을 맞췄습니다: 새 일정 창에도 미분류를 늘 보이고, 달력 필터는 카테고리 칩 뒤 구분선(모바일은 줄바꿈) 다음에 기념일·쓰레기 배출을 따로 둡니다. Node 373건·브라우저 7건 통과. [필터와 창](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)

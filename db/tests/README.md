@@ -3,10 +3,12 @@
 DB 를 바꿨으면 저장소 최상위에서 자동 검사를 돌려요. 결과는 루트 [CHANGELOG.md](../../CHANGELOG.md#db) DB 항목에 한 줄로 남겨요.
 
 ```powershell
-node --test --test-reporter=spec db/tests/schema-assets.test.cjs   # 빠른 정적 검사: 마이그레이션 빠짐 · 새 DB 와 업그레이드 DB 구조 차이
+node --test --test-reporter=spec db/tests/schema-assets.test.cjs   # 빠른 정적 검사: 마이그레이션 빠짐 · 새 DB 와 업그레이드 DB 구조 차이 · 설명서 차이
 node db/tests/generate-schema-audit.cjs                            # schema.sql 을 바꾼 뒤 비교 자료(schema_expected.json · 15/20번) 갱신
 node db/tests/run-isolated-mysql.cjs                               # 격리 MySQL 9.6 에서 아래 SQL 전부 + 새 설치 · 업그레이드 · 데이터 보존
 ```
+
+정적 검사는 PR 검사에서도 실행돼요. `schema.sql` 과 [DB 설계 문서](../README.md)를 대조해 표·컬럼(타입·NULL·기본값)·기본키·UNIQUE·외래키·CHECK 이름·관계도·표 수([API.md](../../frontend/API.md) 포함)가 다르면 실패하고, 고칠 항목을 모두 출력해요. 일반 인덱스, CHECK 조건식, 설명 문장은 대조하지 않으니 직접 확인해 주세요.
 
 격리 검사는 지금 켜진 MySQL 에 접속하지 않아요(`db/private` 에 임시 DB 를 만들고 끝나면 끔). 마이그레이션을 새로 만들 때 할 일은 [마이그레이션 안내](../migrations/README.md#마이그레이션을-새로-만들-때)에 있어요.
 

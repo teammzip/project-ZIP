@@ -143,7 +143,7 @@
 ## [2026-11-25] record | Elasticsearch 도입 근거 검토
 
 - `c3ed411`의 게시글 검색 경로와 인덱스를 확인하고 [게시글 검색과 Elasticsearch 도입 검토](topics/community-operations.md#게시글-검색과-elasticsearch-도입-검토)에 현재 동작, MySQL `ngram` 대안, 운영 도입 판단 기준을 기록했습니다. 운영 검색 지표는 측정하지 않았습니다.
-- 같은 커밋의 [OpenAPI 게시글 목록](../backend/openapi.yaml#L1150)은 읽기에 동네 인증이 필요하고 `scope` 생략값은 `here`라고 설명합니다. [서버 조회 경로](../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78)는 `all`을 기본값으로 사용하며 목록 조회에 30일 동네 인증을 검사하지 않습니다. 권한과 기본값의 계약은 별도 확인이 필요합니다.
+- 같은 커밋의 [OpenAPI 게시글 목록](../backend/openapi.yaml#L1138)은 읽기에 동네 인증이 필요하고 `scope` 생략값은 `here`라고 설명합니다. [서버 조회 경로](../backend/src/main/java/com/zip/backend/community/CommunityService.java#L78)는 `all`을 기본값으로 사용하며 목록 조회에 30일 동네 인증을 검사하지 않습니다. 권한과 기본값의 계약은 별도 확인이 필요합니다.
 
 ## [2026-11-25] record | JDBC 유지와 데이터 접근 기술 도입 검토
 
@@ -1081,7 +1081,7 @@
 
 ## [2026-12-03] record | DTO 호환성 검사 범위 재확인
 
-- `39508f9` 기준 작업 트리에서 월별 고정 지출 메모와 내 집 주소·대출, 월급 수령일의 생략·`null` 규칙을 검증하는 HTTP 통합 테스트를 대조했습니다. 입력 조합을 순회하는 `MalformedInputTests`는 정상 요청의 성공과 변경 입력의 `5xx` 부재를 확인합니다. 특정 입력의 `400`, 오류 메시지, 저장값 보존은 기능별 테스트에서 확인해야 합니다. [입력 조합 검사](../backend/src/test/java/com/zip/backend/MalformedInputTests.java#L128) · [고정 지출 메모](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java#L247) · [내 집 정보](../backend/src/test/java/com/zip/backend/HomeInfoTests.java#L174) · [월급 설정](../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L211)
+- `39508f9` 기준 작업 트리에서 월별 고정 지출 메모와 내 집 주소·대출, 월급 수령일의 생략·`null` 규칙을 검증하는 HTTP 통합 테스트를 대조했습니다. 입력 조합을 순회하는 `MalformedInputTests`는 정상 요청의 성공과 변경 입력의 `5xx` 부재를 확인합니다. 특정 입력의 `400`, 오류 메시지, 저장값 보존은 기능별 테스트에서 확인해야 합니다. [입력 조합 검사](../backend/src/test/java/com/zip/backend/MalformedInputTests.java#L128) · [고정 지출 메모](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java#L247) · [내 집 정보](../backend/src/test/java/com/zip/backend/HomeInfoTests.java#L174) · [월급 설정](../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L181)
 - `dev` PR 워크플로는 백엔드·프론트·격리 MySQL·브라우저 검사를 실행합니다. OpenAPI를 전체 HTTP 계약과 자동 비교하는 작업은 현재 워크플로에 없습니다. 기존 기록의 댓글 `reported`·`parentId` 및 AI 대화 생성 `200`·`201` 차이를 현재 코드와 문서에서 다시 확인했습니다. [자동 테스트 설정](../.github/workflows/test.yml) · [API 계약 대조 기록](topics/application.md#dto와-별도로-검토할-최적화)
 - 로컬 전체 백엔드 테스트 415개 중 414개와 프론트 테스트 284개가 통과했습니다. 외부 OCR 테스트 1개는 건너뛰었습니다. 프론트 타입 검사·빌드가 통과했고 린트는 기존 `SalaryInfo.tsx` 경고 1개를 출력했습니다. 이번 재실행 범위는 백엔드 `test`와 프론트 단위 테스트·빌드·린트입니다. [구현·검증 현황](topics/project-status.md#검증된-부분)
 
@@ -1551,7 +1551,7 @@
 ## [2026-12-06] record | 월급 문서 확정 시 기존 수령일이 된 월 보존
 
 - 최신 월급 문서를 확정할 때 기존 설정의 누락 기록을 채우는 기준을 지난달 말에서 요청 시간대의 오늘로 바꿨습니다. 문서의 수령 월은 확정값을 저장하고, 나머지 달은 기존 수령일이 도래했는지에 따라 기존 금액 또는 새 설정을 적용합니다. [문서 월급 확정](topics/fixed-expenses.md#고정-수입-문서-가져오기)
-- 변경 전에는 기존 수령일이 오늘인 경우 이번 달 누락 기록이 보충되지 않는 것을 H2에서 재현했습니다. 변경 후 기존 수령일 당일과 그 전, 삭제한 달 보존, 문서 연결 실패 시 롤백과 재시도를 포함한 관련 H2 55건이 통과했습니다. 격리 MySQL 8.0.46 테스트 24건에서 지난달 거래의 문서 갱신과 이번 달 기존 금액 보존, 같은 월 중복 차단을 확인했습니다. [H2 회귀 테스트](../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java#L322) · [MySQL 회귀 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L1015)
+- 변경 전에는 기존 수령일이 오늘인 경우 이번 달 누락 기록이 보충되지 않는 것을 H2에서 재현했습니다. 변경 후 기존 수령일 당일과 그 전, 삭제한 달 보존, 문서 연결 실패 시 롤백과 재시도를 포함한 관련 H2 55건이 통과했습니다. 격리 MySQL 8.0.46 테스트 24건에서 지난달 거래의 문서 갱신과 이번 달 기존 금액 보존, 같은 월 중복 차단을 확인했습니다. [H2 회귀 테스트](../backend/src/test/java/com/zip/backend/IncomeDocumentImportTests.java#L322) · [MySQL 회귀 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L992)
 
 ## [2026-12-06] record | 수입 문서 등록 결과 단건 조회
 
@@ -1752,7 +1752,7 @@
 
 - 로컬 `backend`의 `ac8bd97` 기준 작업 트리에서 인기 검색어와 오타 교정 후보의 확인을 `SELECT EXISTS`로 바꿨습니다. 게시글 목록과 같은 노출·검색 조건을 적용하며 후보 확인에서는 글 조인·정렬·매핑을 생략합니다. [후보 확인과 검색 조건](topics/community-operations.md#인기-검색어-후보의-공개-글-확인)
 - 적용 전후 H2 커뮤니티 테스트 각각 32건과 프론트 27건이 통과했습니다. 검색어 순위와 상위 8개, 숨김·삭제 글, 서식 줄과 특수문자, 오타 교정의 동네·분류 조건을 확인했습니다. [인기 검색어 테스트](../backend/src/test/java/com/zip/backend/community/PopularSearchTermsTests.java) · [오타 교정 테스트](../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java)
-- 격리 MySQL 8.0.46 회귀 1건이 통과했습니다. 공개 글의 서식 줄 제외와 한글 복합어 공백 규칙을 인기 검색어 API에서 확인했습니다. [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L1504)
+- 격리 MySQL 8.0.46 회귀 1건이 통과했습니다. 공개 글의 서식 줄 제외와 한글 복합어 공백 규칙을 인기 검색어 API에서 확인했습니다. [MySQL 테스트](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L1481)
 
 ## [2026-12-08] record | Elasticsearch 인덱스 유실 뒤 MySQL 전체 재구축
 
@@ -1805,7 +1805,7 @@
 ## [2026-12-09] record | AI 고지서 등록·취소 요청 DTO 적용
 
 - `register`가 JSON 불리언인지 확인한 후 등록·취소를 처리합니다. 서버 DTO, 프론트 요청 타입과 OpenAPI의 `400` 응답을 맞췄습니다. 잘못된 요청 뒤 같은 초안으로 등록하는 경로와 취소를 재전송해 같은 답변을 받는 경로를 통합 테스트에 추가했습니다. [결정 요청 계약](topics/service-integrations.md#ai-고지서-등록취소-요청-dto) · [가계부·AI 통합 테스트](../backend/src/test/java/com/zip/backend/BillMonthlyWriteTests.java#L370)
-- 관련 H2 통합 테스트 89건, 프론트 테스트 18건, 프론트 타입 검사·관련 파일 린트와 OpenAPI 요청 검사에 통과했습니다. 메모 서비스 시그니처가 바뀐 작업 트리에서 기존 MySQL 테스트 파일의 컴파일 오류가 발생해, 이번 H2 실행은 임시 Gradle 설정으로 그 파일을 제외했습니다. [메모 테스트의 호출 위치](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L1295)
+- 관련 H2 통합 테스트 89건, 프론트 테스트 18건, 프론트 타입 검사·관련 파일 린트와 OpenAPI 요청 검사에 통과했습니다. 메모 서비스 시그니처가 바뀐 작업 트리에서 기존 MySQL 테스트 파일의 컴파일 오류가 발생해, 이번 H2 실행은 임시 Gradle 설정으로 그 파일을 제외했습니다. [메모 테스트의 호출 위치](../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java#L1272)
 
 ## [2026-12-09] record | 사진 고지서 등록 후 저장 월만 갱신
 
@@ -2072,7 +2072,7 @@
 ## [2026-12-13] record | 메모 체크리스트 적용 후 DTO와 조회 개선 후보 확인
 
 - 로컬 `backend`의 `a79aaa4`와 작업 트리에서 [메모 체크리스트 응답](topics/ledger-memos.md#메모-응답-dto)과 [게시글 목록 미리보기](topics/community-operations.md#게시글-응답-dto)를 확인했습니다. 등록·수정 요청을 분리할 실익이 있는 후보는 등록에서만 쓰는 `notify`가 있는 [공지 저장](../backend/src/main/java/com/zip/backend/notice/NoticeService.java#L45)과 카카오 장소 등록에서만 필요한 `name`이 있는 [리뷰 저장](../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java#L99)입니다. 리뷰 수정에서 사진 목록의 생략과 `null`은 빈 목록으로 처리됩니다.
-- [조회 개선 후보](topics/application.md#dto와-별도로-검토할-최적화)를 다시 확인했습니다. 신고 페이지와 건수는 [서버·OpenAPI](../backend/openapi.yaml#L2133)에 반영됐으며, 조회 훅은 여전히 회원 탭에서 목록을 요청합니다. 대조한 [프론트 API 문서](../frontend/API.md)는 목록을 이전 배열 형식으로 설명합니다. AI 고지서 최초 결정의 답변 재조회와 인기 검색어 갱신의 후보별 조회도 남아 있습니다. 일정 `304`는 현재 로컬 버전의 검증 항목으로 봅니다. 실행 테스트와 운영 응답 시간은 이번에 측정하지 않았습니다.
+- [조회 개선 후보](topics/application.md#dto와-별도로-검토할-최적화)를 다시 확인했습니다. 신고 페이지와 건수는 [서버·OpenAPI](../backend/openapi.yaml#L2091)에 반영됐으며, 조회 훅은 여전히 회원 탭에서 목록을 요청합니다. 대조한 [프론트 API 문서](../frontend/API.md)는 목록을 이전 배열 형식으로 설명합니다. AI 고지서 최초 결정의 답변 재조회와 인기 검색어 갱신의 후보별 조회도 남아 있습니다. 일정 `304`는 현재 로컬 버전의 검증 항목으로 봅니다. 실행 테스트와 운영 응답 시간은 이번에 측정하지 않았습니다.
 
 ## [2026-12-13] record | 관리자 공지 등록·수정 요청 DTO 분리
 
@@ -2896,3 +2896,19 @@
 ## [2026-12-17] record | Vite 개발 서버 취약점 확인과 해결
 
 - GitHub Dependabot 알림과 `npm audit`로 `vite` 8.3.4의 critical 취약점 1건을 확인했습니다. 저장소 설정은 개발 서버를 네트워크에 공개하지 않아 영향 조건에 해당하지 않았고, 같은 날 8.3.7로 올려 `npm audit` 0건과 프론트 테스트 통과를 확인했습니다. [구현해야 될 부분](topics/project-status.md#구현해야-될-부분)
+
+## [2026-12-17] record | 미사용 API·코드 삭제와 문서 동기화
+
+- 사용자 요청으로 화면이 부르지 않는 API 5개, 게시글 `homeTip`, 호출처 없는 프론트 코드와 일회성 SQL을 삭제하고 OpenAPI·`API.md`·구현 문서·위키를 맞췄습니다. 근거와 남긴 항목은 [미사용 코드 정리](topics/application.md#2026-12-17-미사용-코드-정리)에 있습니다.
+- DB `posts.is_home_tip`과 인덱스는 마이그레이션이 필요해 남겼습니다. 저장소 밖 클라이언트의 호출은 확인하지 않았습니다.
+
+## [2026-12-17] lint | DB 설명서·API 문서와 코드 대조
+
+- 서버 경로와 API 문서를 대조해 `POST /api/places/nearby`가 `frontend/API.md`·`backend/IMPLEMENTATION.md`·[지도 장소 문서](topics/map-place-ids.md)에 빠진 것을 채웠습니다.
+- [DB 설계 문서](../db/README.md)를 `db/schema.sql`과 대조해 빠진 컬럼·제약·표 7개 절·관계도 관계 9개를 채우고, 표 수(54→65)·외래키 수(84→93)·기본 데이터 설명을 바로잡았습니다. 대조 뒤 표 65개·컬럼 505개·외래키 93개가 문서에 있습니다.
+- 확인하지 않은 범위: 일반 인덱스의 전체 나열, 줄 번호 링크가 가리키는 내용, 경로·스키마 외 서술 문장 전체.
+
+## [2026-12-17] record | DB 설명서 자동 대조 검사
+
+- 사용자 요청으로 `db/schema.sql`과 [DB 설계 문서](../db/README.md)의 차이를 실패 처리하는 [정적 검사](../db/tests/schema-assets.test.cjs)를 추가했습니다. 기존 `Tests` 워크플로의 `db` 작업이 실행합니다. 대조 범위는 [DB 검사 안내](../db/tests/README.md)에 있습니다.
+- 기존 [PR 문서 동기화 검사](CLAUDE.md#pr-문서-동기화)는 파일 단위 비교라서 설명 내용의 누락은 잡지 못했습니다. 로컬에서 정적 검사 9건이 통과했고, 복사본을 9가지로 어긋나게 해 모두 실패하는 것을 확인했습니다. GitHub Actions 실행은 확인하지 않았습니다.

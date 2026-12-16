@@ -2,11 +2,11 @@
 
 실제 사용자 데이터·DB 백업·인증정보는 저장소에 포함하지 않습니다.
 
-[schema.sql](schema.sql)은 현재 프로젝트의 React 데이터 모델과 [백엔드 API 약속](../frontend/API.md)을 반영한 MySQL **8.0.16 이상** 설계입니다. 테이블 **54개**, 집계 VIEW **2개**입니다.
+[schema.sql](schema.sql)은 현재 프로젝트의 React 데이터 모델과 [백엔드 API 약속](../frontend/API.md)을 반영한 MySQL **8.0.16 이상** 설계입니다. 테이블 **65개**, 집계 VIEW **2개**입니다.
 
 ## 1. 기능별 DB 위치
 
-현재 기준은 **54테이블 · VIEW 2개**예요(세부 수치는 `tests/schema_expected.json`). 언제 누가 무엇을 바꿨는지는 루트 [CHANGELOG.md](../CHANGELOG.md#db)에 있어요.
+현재 기준은 **65테이블 · VIEW 2개**예요(세부 수치는 `tests/schema_expected.json`). 언제 누가 무엇을 바꿨는지는 루트 [CHANGELOG.md](../CHANGELOG.md#db)에 있어요.
 
 | 기능 | DB 반영 |
 |---|---|
@@ -160,7 +160,7 @@ OpenStreetMap 행정구역 경계(© OpenStreetMap contributors, ODbL)에서 `py
 
 ### 관계도 (ERD)
 
-[schema.sql](schema.sql)의 외래키 84개를 기능별로 나눠 그렸어요. 회원(`users`)처럼 여러 기능에 걸친 표는 그림마다 다시 나와요. 선 위 글자는 외래키 칸, 기호는 `||` 반드시 하나 · `|o` 없거나 하나 · `o{` 여러 개 · `o|` 많아야 하나(1:1)예요. 칸 · 키의 자세한 내용은 [5장](#5-전체-컬럼과-제약조건)을 봐요.
+[schema.sql](schema.sql)의 외래키 93개를 기능별로 나눠 그렸어요. 회원(`users`)처럼 여러 기능에 걸친 표는 그림마다 다시 나와요. 선 위 글자는 외래키 칸, 기호는 `||` 반드시 하나 · `|o` 없거나 하나 · `o{` 여러 개 · `o|` 많아야 하나(1:1)예요. 칸 · 키의 자세한 내용은 [5장](#5-전체-컬럼과-제약조건)을 봐요.
 
 #### 회원 · 인증 · 약관
 
@@ -178,9 +178,13 @@ erDiagram
     users ||--o| user_profiles : "user_id"
     uploaded_files |o--o{ user_profiles : "avatar_file_id"
     users ||--o| user_personal_info : "user_id"
+    events |o--o{ user_personal_info : "birthday_event_id"
     users ||--o{ uploaded_files : "user_id"
     withdrawal_logs {
         bigint id PK
+    }
+    withdrawal_file_deletions {
+        varchar storage_key PK
     }
 ```
 
@@ -210,6 +214,9 @@ erDiagram
     users ||--o| salary_settings : "user_id"
     users ||--o{ salary_records : "user_id"
     incomes |o--o| salary_records : "income_id"
+    users ||--o{ document_import_drafts : "user_id"
+    users ||--o{ income_document_imports : "user_id"
+    incomes ||--o| income_document_imports : "income_id"
 ```
 
 #### 일정 · 메모 · 알림 · 배출표
@@ -228,6 +235,8 @@ erDiagram
     memo_folders |o--o{ memos : "folder_id"
     users ||--o{ notifications : "user_id"
     regions ||--o{ trash_schedules : "region_id"
+    users ||--o| memo_list_versions : "user_id"
+    users ||--o| calendar_list_versions : "user_id"
 ```
 
 #### 동네 · 커뮤니티 · 운영
@@ -259,6 +268,12 @@ erDiagram
     users ||--o{ support_inquiries : "user_id"
     users |o--o{ support_inquiries : "answered_by"
     users |o--o{ notices : "created_by"
+    posts ||--o{ post_views : "post_id"
+    users ||--o{ post_views : "user_id"
+    post_search_terms {
+        varchar term PK
+        date searched_on PK
+    }
 ```
 
 #### 지도 · 장소 · 리뷰
@@ -280,6 +295,7 @@ erDiagram
     uploaded_files ||--o| place_review_photos : "file_id"
     users ||--o{ place_review_reports : "reporter_id"
     users |o--o{ place_review_reports : "handled_by"
+    users |o--o{ place_review_reports : "target_user_id"
     users ||--o{ uploaded_files : "user_id"
 ```
 
@@ -362,8 +378,6 @@ erDiagram
 | `calendar_list_versions` | 일정 목록 조건부 조회의 회원별 변경 값 |
 | `post_views` | 글 조회 기록(회원·글·날짜당 한 번, 30일 뒤 정리) |
 
-> 2026-11-15 이후 추가된 위 15줄(표 18개)과 일부 칸(`users.housing_survey_status` 등, 고정 지출의 `due_date` · `memo` · `deleted_at` 등)은 아래 5장 컬럼 설명에 아직 없어요. 정확한 칸은 [`schema.sql`](schema.sql)을 보세요.
-
 ## 5. 전체 컬럼과 제약조건
 
 필수는 NOT NULL, 허용은 NULL입니다. 타입·기본값·키는 현재 SQL 정의를 기준으로 정리했습니다. 복합 UNIQUE는 열 조합의 중복을 제한하며 NULL의 의미는 MySQL 규칙을 따릅니다.
@@ -441,9 +455,18 @@ erDiagram
 |---|---|---|---|---|
 | `user_id` | BIGINT UNSIGNED | 필수 | — | — |
 | `birth_date` | DATE | 허용 | — | — |
+| `birth_calendar` | VARCHAR(5) | 필수 | solar | 생일 역법 — 양력(solar)/음력(lunar) |
+| `birth_original` | VARCHAR(10) | 허용 | — | 음력 생일 원본 날짜 — 음력일 때만 채움 |
+| `birth_leap_month` | TINYINT(1) | 필수 | 0 | 음력 생일의 윤달 여부 |
+| `birthday_display` | VARCHAR(5) | 필수 | off | 내 생일 달력 표시 — 안 함(off)/양력/음력 |
+| `birthday_event_id` | BIGINT UNSIGNED | 허용 | — | 달력에 만든 내 생일 일정 아이디 |
 
 - 기본키: `user_id`
 - 외래키 `fk_user_personal_info_user`: `user_id` → `users` (`id`), ON DELETE CASCADE
+- 외래키 `fk_personal_birthday_event`: `birthday_event_id` → `events` (`id`), ON DELETE SET NULL
+- CHECK: CONSTRAINT `chk_birth_calendar` CHECK (`birth_calendar` IN ('solar','lunar'))
+- CHECK: CONSTRAINT `chk_birth_lunar` CHECK ((`birth_calendar`='solar' AND `birth_original` IS NULL AND `birth_leap_month`=FALSE) OR (`birth_calendar`='lunar' AND `birth_original` IS NOT NULL AND `birth_date` IS NOT NULL))
+- CHECK: CONSTRAINT `chk_birthday_display` CHECK (`birthday_display` IN ('off','solar','lunar') AND (`birthday_display` = 'off' OR `birth_date` IS NOT NULL))
 
 ### `social_accounts` — 소셜 계정
 
@@ -581,6 +604,12 @@ erDiagram
 | `move_in_ym` | CHAR(7) | 허용 | — | 입주한 달 — 오른쪽 패널의 "거주 N개월" 계산 (예: 2026-02) |
 | `contract_end_ym` | CHAR(7) | 허용 | — | 계약 끝나는 달 — "계약 N개월 남음" 계산 |
 | `noti_on` | TINYINT(1) | 필수 | 1 | 알림 수신 여부 — 끄면 빨간 점·알림을 숨김 |
+| `noti_event` | TINYINT(1) | 필수 | 1 | 일정·기념일 알림 |
+| `noti_rent` | TINYINT(1) | 필수 | 1 | 월세 납부 알림 |
+| `noti_comment` | TINYINT(1) | 필수 | 1 | 내 글 댓글·답글 알림 |
+| `noti_notice` | TINYINT(1) | 필수 | 1 | 새 공지 알림 |
+| `noti_support` | TINYINT(1) | 필수 | 1 | 문의 답변 알림 |
+| `noti_moderation` | TINYINT(1) | 필수 | 1 | 경고·운영자 삭제·숨김 알림 |
 | `updated_at` | DATETIME | 필수 | CURRENT_TIMESTAMP | 설정 수정 일시 / 수정 시 자동 갱신 |
 | `home_memo_ids` | JSON | 허용 | — | 홈 메모 ID 문자열 배열 — NULL은 자동, 최대 3개, 배열 순서로 표시 |
 | `map_categories` | JSON | 허용 | — | 지도에 표시할 장소 분류 이름 배열 — NULL은 기본 4개 |
@@ -753,12 +782,20 @@ erDiagram
 | `is_done` | TINYINT(1) | 필수 | 0 | 할 일 완료 여부 |
 | `done_at` | DATETIME | 허용 | — | 완료 일시 — 완료 해제 시 NULL |
 | `is_anniversary` | TINYINT(1) | 필수 | 0 | 기념일 여부 — API anniv, 할 일 완료 및 남은 일 집계에서 제외 |
+| `calendar_type` | VARCHAR(5) | 필수 | solar | 역법 — 양력(solar)/음력(lunar) |
+| `original_date` | VARCHAR(10) | 허용 | — | 음력 원본 날짜 — event_date에는 변환한 양력 날짜를 저장 |
+| `leap_month` | TINYINT(1) | 필수 | 0 | 음력 윤달 여부 |
+| `calendar_fallback` | VARCHAR(7) | 필수 | lastDay | 그해에 음력 날짜가 없을 때 — 그 음력 달 말일(lastDay)/처음 등록한 양력 월일(solar) |
+| `is_birthday` | TINYINT(1) | 필수 | 0 | 생일 여부 — 기념일에만 설정 |
 | `repeat_yearly` | TINYINT(1) | 필수 | 0 | 매년 반복 여부 — API yearly, 기념일 원본 한 행만 저장 |
 
 - 기본키: `id`
 - 외래키 `fk_events_category_id`: `category_id` → `event_categories` (`id`), ON DELETE SET NULL
 - 외래키 `fk_events_user_id`: `user_id` → `users` (`id`), ON DELETE CASCADE
 - CHECK: CONSTRAINT `ck_events_anniversary_flags` CHECK (`is_anniversary` IN (0,1) AND `repeat_yearly` IN (0,1) AND (`repeat_yearly` = 0 OR `is_anniversary` = 1))
+- CHECK: CONSTRAINT `chk_event_calendar` CHECK (`calendar_type` IN ('solar','lunar') AND `calendar_fallback` IN ('lastDay','solar'))
+- CHECK: CONSTRAINT `chk_event_birthday` CHECK (`is_birthday` IN (0,1) AND (`is_birthday` = FALSE OR `is_anniversary` = TRUE))
+- CHECK: CONSTRAINT `chk_event_lunar` CHECK ((`calendar_type` = 'solar' AND `original_date` IS NULL AND `leap_month` = FALSE) OR (`calendar_type` = 'lunar' AND `original_date` IS NOT NULL AND `is_anniversary` = TRUE))
 
 ### `memos` — 메모와 체크리스트
 
@@ -780,6 +817,7 @@ erDiagram
 | `items` | JSON | 필수 | (JSON_ARRAY()) | 체크 항목 배열 — 각 항목은 text와 done, text 최대 100자 |
 | `created_at` | DATETIME | 필수 | CURRENT_TIMESTAMP | 등록 일시 |
 | `updated_at` | DATETIME | 필수 | CURRENT_TIMESTAMP | 수정 일시 / 수정 시 자동 갱신 |
+| `trashed_at` | DATETIME | 허용 | — | 휴지통으로 이동한 시각 |
 
 - 기본키: `id`
 - UNIQUE `uk_memos_ledger_source`: `user_id`, `ledger_source`, `ledger_key`
@@ -956,6 +994,7 @@ erDiagram
 | `created_at` | DATETIME | 필수 | CURRENT_TIMESTAMP | 기록 일시 |
 | `updated_at` | DATETIME | 필수 | CURRENT_TIMESTAMP | 수정 일시 / 수정 시 자동 갱신 |
 | `income_type` | ENUM('FIXED','OTHER') | 필수 | 'OTHER' | 고정 수입 또는 기타 수입 — API incomeType의 fixed/other와 변환 |
+| `registration_source` | ENUM('direct','salary-settings','document','unknown') | 필수 | unknown | 등록 경로: 직접 입력, 수입 정보 자동 등록, 문서 등록, 이전 경로 미확인 |
 
 - 기본키: `id`
 - 외래키 `fk_incomes_user_id`: `user_id` → `users` (`id`), ON DELETE CASCADE
@@ -991,6 +1030,7 @@ erDiagram
 | `income_period` | ENUM('monthly','annual') | 필수 | 'monthly' | — |
 | `payment_day` | TINYINT UNSIGNED | 필수 | 25 | — |
 | `start_month` | CHAR(7) | 필수 | — | — |
+| `auto_register` | TINYINT(1) | 필수 | 1 | 수령일 기준 월급 자동 등록 여부 |
 
 - 기본키: `user_id`
 - 외래키 `fk_salary_settings_user`: `user_id` → `users` (`id`), ON DELETE CASCADE
@@ -1027,7 +1067,7 @@ erDiagram
 | `like_count` | INT UNSIGNED | 필수 | 0 | 좋아요 수 |
 | `view_count` | BIGINT UNSIGNED | 필수 | 0 | 조회 수 |
 | `comment_count` | INT UNSIGNED | 필수 | 0 | 댓글 수 |
-| `is_home_tip` | TINYINT(1) | 필수 | 0 | 홈 꿀팁 노출 — 켜면 홈에 보임 |
+| `is_home_tip` | TINYINT(1) | 필수 | 0 | 사용하지 않음 — 지정 API를 2026-11-28에 지웠고 서버가 읽지 않음 |
 | `status` | ENUM('VISIBLE','HIDDEN','DELETED') | 필수 | 'VISIBLE' | 글 상태 — 신고로 숨김 / 삭제 |
 | `created_at` | DATETIME | 필수 | CURRENT_TIMESTAMP | 작성 일시 |
 | `updated_at` | DATETIME | 필수 | CURRENT_TIMESTAMP | 수정 일시 / 수정 시 자동 갱신 |
@@ -1296,11 +1336,11 @@ AI 하루 사용량: 사용자별로 하루에 AI에게 몇 번 질문했는지 
 | `region_id` | BIGINT UNSIGNED | 필수 | — | 동네 아이디 — 시군구 |
 | `place` | VARCHAR(100) | 필수 | — | 배출장소 — 예: 내 집 혹은 내 점포 앞 |
 | `general_days` | SET('일','월','화','수','목','금','토') | 필수 | '' | 생활쓰레기 배출 요일 — 예: 월,수,금 (없으면 빈 값) |
-| `general_time` | TIME | 선택 | NULL | 생활쓰레기 배출 시작 시각 — 배출 요일이 없으면 비움 |
+| `general_time` | TIME | 허용 | — | 생활쓰레기 배출 시작 시각 — 배출 요일이 없으면 비움 |
 | `food_days` | SET('일','월','화','수','목','금','토') | 필수 | '' | 음식물쓰레기 배출 요일 |
-| `food_time` | TIME | 선택 | NULL | 음식물쓰레기 배출 시작 시각 |
+| `food_time` | TIME | 허용 | — | 음식물쓰레기 배출 시작 시각 |
 | `recycle_days` | SET('일','월','화','수','목','금','토') | 필수 | '' | 재활용품 배출 요일 |
-| `recycle_time` | TIME | 선택 | NULL | 재활용품 배출 시작 시각 |
+| `recycle_time` | TIME | 허용 | — | 재활용품 배출 시작 시각 |
 
 - 기본키: `id`
 - 인덱스 `idx_trash_schedules_region_id`: `region_id`
@@ -1448,6 +1488,7 @@ AI 하루 사용량: 사용자별로 하루에 AI에게 몇 번 질문했는지 
 | `reporter_id` | BIGINT UNSIGNED | 필수 | — | 신고한 사용자 아이디 |
 | `review_kind` | ENUM('PLACE','KAKAO') | 필수 | — | 리뷰 표 — PLACE: place_reviews / KAKAO: kakao_place_reviews |
 | `review_id` | BIGINT UNSIGNED | 필수 | — | 신고한 리뷰 아이디 (review_kind 표의 id) |
+| `target_user_id` | BIGINT UNSIGNED | 허용 | — | 신고 당시 리뷰를 쓴 회원 아이디 |
 | `place_key` | VARCHAR(60) | 필수 | — | 장소 — DB 장소 번호 또는 "kakao:카카오장소id" |
 | `place_name_snapshot` | VARCHAR(60) | 필수 | — | 신고 당시 장소 이름 |
 | `reason` | ENUM('ABUSE','FALSE_INFO','PRIVACY','AD_ILLEGAL','COPYRIGHT','OTHER') | 필수 | — | 신고 사유 — 커뮤니티 신고(reports.reason)와 같음 |
@@ -1465,6 +1506,7 @@ AI 하루 사용량: 사용자별로 하루에 AI에게 몇 번 질문했는지 
 - 외래키 `fk_place_review_reports_reporter_id`: `reporter_id` → `users` (`id`), ON DELETE CASCADE
 - 외래키 `fk_place_review_reports_handled_by`: `handled_by` → `users` (`id`), ON DELETE SET NULL
 - CHECK: CONSTRAINT `chk_place_review_reports_place_key` CHECK (`place_key` REGEXP '^([1-9][0-9]{0,18}|kakao:[0-9]{1,50})$')
+- 외래키 `fk_place_review_reports_target_user_id`: `target_user_id` → `users` (`id`), ON DELETE SET NULL
 
 ### `place_lists` — 지도 저장 리스트
 
@@ -1499,6 +1541,106 @@ AI 하루 사용량: 사용자별로 하루에 AI에게 몇 번 질문했는지 
 - 외래키 `fk_place_list_items_list_id`: `list_id` → `place_lists` (`id`), ON DELETE CASCADE
 - CHECK: CONSTRAINT `chk_place_list_items_key` CHECK (`place_key` REGEXP '^([1-9][0-9]{0,18}|kakao:[0-9]{1,50})$')
 
+### `memo_list_versions` — 메모 목록 버전
+
+메모 목록 버전: 회원별 메모 목록의 조건부 조회 변경 값.
+
+| 컬럼 | SQL 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `user_id` | BIGINT UNSIGNED | 필수 | — | 사용자 아이디 |
+| `version` | CHAR(36) | 필수 | — | 메모 목록 변경 값 |
+
+- 기본키: `user_id`
+- 외래키 `fk_memo_list_versions_user`: `user_id` → `users` (`id`), ON DELETE CASCADE
+
+### `calendar_list_versions` — 일정 목록 버전
+
+일정 목록 버전: 회원별 일정 목록의 조건부 조회 변경 값.
+
+| 컬럼 | SQL 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `user_id` | BIGINT UNSIGNED | 필수 | — | 사용자 아이디 |
+| `version` | CHAR(36) | 필수 | — | 일정 목록 변경 값 |
+
+- 기본키: `user_id`
+- 외래키 `fk_calendar_list_versions_user`: `user_id` → `users` (`id`), ON DELETE CASCADE
+
+### `post_views` — 글 조회 기록
+
+글 조회 기록: 회원·글·날짜마다 한 번만 조회 수에 더하고 30일 뒤 정리.
+
+| 컬럼 | SQL 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `post_id` | BIGINT UNSIGNED | 필수 | — | 조회한 글 아이디 |
+| `user_id` | BIGINT UNSIGNED | 필수 | — | 조회한 사용자 아이디 |
+| `view_date` | DATE | 필수 | — | 조회한 날짜(한국 시간) |
+
+- 기본키: `post_id`, `user_id`, `view_date`
+- 인덱스 `idx_post_views_date`: `view_date`
+- 외래키 `fk_post_views_post_id`: `post_id` → `posts` (`id`), ON DELETE CASCADE
+- 외래키 `fk_post_views_user_id`: `user_id` → `users` (`id`), ON DELETE CASCADE
+
+### `withdrawal_file_deletions` — 탈퇴 파일 삭제 대기열
+
+탈퇴 파일 삭제 대기열: 탈퇴한 회원의 업로드 파일을 지우기 위한 대기 목록.
+
+| 컬럼 | SQL 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `storage_key` | VARCHAR(40) | 필수 | — | 서버가 생성한 업로드 파일 키 |
+| `queued_at` | DATETIME(3) | 필수 | — | 탈퇴로 삭제를 등록한 시각 |
+| `next_attempt_at` | DATETIME(3) | 필수 | — | 파일 삭제를 다시 시도할 수 있는 시각 |
+
+- 기본키: `storage_key`
+- 인덱스 `idx_withdrawal_files_due`: `next_attempt_at`, `storage_key`
+
+### `post_search_terms` — 인기 검색어 집계
+
+인기 검색어 집계: 확정한 검색어를 날짜별로 세고 검색한 회원은 저장하지 않음. 30일 지난 행은 서버가 삭제.
+
+| 컬럼 | SQL 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `term` | VARCHAR(40) | 필수 | — | 정리한 검색어 — 앞뒤 공백 제거 · 연속 공백 하나 · 영문 소문자 |
+| `searched_on` | DATE | 필수 | — | 검색한 날 (한국 시간) |
+| `search_count` | INT UNSIGNED | 필수 | 0 | 그날 센 횟수 — 같은 회원의 같은 검색어는 하루 한 번 |
+
+- 기본키: `term`, `searched_on`
+- 인덱스 `ix_post_search_terms_searched_on`: `searched_on`
+
+### `document_import_drafts` — 문서 인식 초안
+
+문서 인식 초안: 사진에서 읽은 결과를 확인해 등록하기 전까지의 초안. 만든 지 30분 뒤 만료.
+
+| 컬럼 | SQL 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `id` | CHAR(36) | 필수 | — | 초안 아이디 |
+| `user_id` | BIGINT UNSIGNED | 필수 | — | 사용자 아이디 |
+| `kind` | VARCHAR(12) | 필수 | — | 문서 종류 — BILL/REPORT/INCOME |
+| `time_zone` | VARCHAR(64) | 허용 | — | 시간대 |
+| `photo_hash` | CHAR(64) | 허용 | — | 사진 파일 해시 |
+| `document_hash` | CHAR(64) | 허용 | — | 문서 식별 해시 |
+| `expires_at` | DATETIME | 필수 | — | 만료 일시 |
+| `result_id` | VARCHAR(20) | 허용 | — | 확인 후 저장한 기록 아이디 |
+| `result_month` | CHAR(7) | 허용 | — | 저장한 기록의 월(YYYY-MM) |
+
+- 기본키: `id`
+- 인덱스 `ix_document_import_owner_expiry`: `user_id`, `expires_at`
+- 외래키 `fk_document_import_user`: `user_id` → `users` (`id`), ON DELETE CASCADE
+
+### `income_document_imports` — 수입 문서 등록 기록
+
+수입 문서 등록 기록: 같은 수입 문서를 두 번 등록하지 않도록 남기는 기록.
+
+| 컬럼 | SQL 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `user_id` | BIGINT UNSIGNED | 필수 | — | 사용자 아이디 |
+| `file_hash` | CHAR(64) | 필수 | — | 문서 파일 해시 |
+| `income_id` | BIGINT UNSIGNED | 필수 | — | 등록한 수입 아이디 |
+
+- 기본키: `user_id`, `file_hash`
+- UNIQUE `uq_income_document_record`: `income_id`
+- 외래키 `fk_income_document_user`: `user_id` → `users` (`id`), ON DELETE CASCADE
+- 외래키 `fk_income_document_record`: `income_id` → `incomes` (`id`), ON DELETE CASCADE
+
 ## 6. VIEW와 기본 데이터
 
 | VIEW | 반환값 | 의미 |
@@ -1508,7 +1650,7 @@ AI 하루 사용량: 사용자별로 하루에 AI에게 몇 번 질문했는지 
 
 두 VIEW는 기존 API 모양을 유지합니다. SUM의 실제 타입은 MySQL 식에서 결정됩니다. 월별 월세·고정 지출 행은 서버가 생성해야 하며 같은 월의 중복은 UNIQUE 키로 막습니다. expenses에 월세·고정 지출을 중복 저장하지 않습니다.
 
-기본 데이터는 동네 12개, 일부 이웃 관계, 수입 분류 10개·지출 분류 6개, AI 주제 10개, 장소 분류 15개, 예시 배출 일정 6개, 약관 3종입니다. 약관 버전은 2026-10-18을 유지합니다. 지역·배출표는 예시이며 실제 운영 지역 데이터와 구분합니다.
+`schema.sql`의 기본 데이터는 동네 12개, 일부 이웃 관계, 수입 분류 10개·지출 분류 6개, AI 주제 10개, 장소 분류 16개('기타' 포함), 약관 3종입니다. 약관 버전은 2026-10-18을 유지합니다. 동네·이웃 관계는 예시이고 배출표는 넣지 않습니다. 전국 데이터는 [전국 지역 · 쓰레기 배출표 · 주변 동네](#전국-지역--쓰레기-배출표--주변-동네)를 따릅니다.
 
 INSERT IGNORE는 기존 고유 키의 행을 갱신하지 않습니다. 장소 아이콘은 명시적 UPDATE로 보완합니다. 개인별 일정 기본 카테고리와 항목은 별도 초기 데이터 파일을 사용합니다.
 
