@@ -1,0 +1,87 @@
+# 용량 경보 3개(5xx 비율 · DB 연결 대기 · 힙)의 발생 · 해제 · 미발생 시험
+# 실행 방법은 README.md 의 "규칙 시험" 을 따라요.
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # 5xx 10%: 10분 유지되면 발생하고, 5xx 가 멈추면 해제
+  - interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="zip-backend", instance="backend:8081", status="200", uri="/api/terms"}'
+        values: '0+9x160'
+      - series: 'http_server_requests_seconds_count{job="zip-backend", instance="backend:8081", status="500", uri="/api/terms"}'
+        values: '0+1x80 80x80'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ZipHttp5xxRateHigh
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ZipHttp5xxRateHigh
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "서버 오류(5xx) 비율 5% 초과"
+              description: "최근 5분 요청 중 5xx 비율이 높아요. 서버 로그를 확인해요."
+      - eval_time: 30m
+        alertname: ZipHttp5xxRateHigh
+        exp_alerts: []
+
+  # 5xx 4%: 기준 아래라 발생하지 않음
+  - interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="zip-backend", instance="backend:8081", status="200", uri="/api/terms"}'
+        values: '0+96x120'
+      - series: 'http_server_requests_seconds_count{job="zip-backend", instance="backend:8081", status="500", uri="/api/terms"}'
+        values: '0+4x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ZipHttp5xxRateHigh
+        exp_alerts: []
+
+  # 연결 대기: 5분 이어지면 발생하고 대기가 없어지면 해제
+  - interval: 15s
+    input_series:
+      - series: 'hikaricp_connections_pending{job="zip-backend", instance="backend:8081", pool="HikariPool-1"}'
+        values: '3x40 0x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ZipDbPoolWaiting
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ZipDbPoolWaiting
+        exp_alerts:
+          - exp_labels: { severity: warning, job: zip-backend, instance: "backend:8081", pool: HikariPool-1 }
+            exp_annotations:
+              summary: "DB 연결 풀 대기 발생"
+              description: "연결을 기다리는 요청이 5분 넘게 있어요."
+      - eval_time: 11m
+        alertname: ZipDbPoolWaiting
+        exp_alerts: []
+
+  # 힙 95%: 10분 유지되면 발생. G1 은 Eden · Survivor 의 최대값을 -1 로 알려 줌
+  - interval: 15s
+    input_series:
+      - series: 'jvm_memory_used_bytes{job="zip-backend", instance="backend:8081", area="heap", id="G1 Old Gen"}'
+        values: '950000000x60 500000000x20'
+      - series: 'jvm_memory_max_bytes{job="zip-backend", instance="backend:8081", area="heap", id="G1 Old Gen"}'
+        values: '1000000000x80'
+      - series: 'jvm_memory_max_bytes{job="zip-backend", instance="backend:8081", area="heap", id="G1 Eden Space"}'
+        values: '-1x80'
+      - series: 'jvm_memory_max_bytes{job="zip-backend", instance="backend:8081", area="heap", id="G1 Survivor Space"}'
+        values: '-1x80'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ZipHeapHigh
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: ZipHeapHigh
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "JVM 힙 사용률 90% 초과"
+              description: "메모리 부족 가능성이 있어요. VM 사양과 -XX:MaxRAMPercentage 를 확인해요."
+      - eval_time: 17m
+        alertname: ZipHeapHigh
+        exp_alerts: []

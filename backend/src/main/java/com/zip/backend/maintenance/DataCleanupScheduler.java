@@ -1,6 +1,7 @@
 package com.zip.backend.maintenance;
 
 import com.zip.backend.files.WithdrawalFileDeletion;
+import com.zip.backend.files.WithdrawalFileDeletionMetrics;
 import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,14 +20,16 @@ public class DataCleanupScheduler {
     private final Clock clock;
     private final ScheduledJobMetrics.Job job;
     private final WithdrawalFileDeletion withdrawalFiles;
+    private final WithdrawalFileDeletionMetrics withdrawalFileMetrics;
     private final ScheduledJobMetrics.Job withdrawalFilesJob;
 
     public DataCleanupScheduler(DataCleanupService service, Clock clock, ScheduledJobMetrics metrics,
-        WithdrawalFileDeletion withdrawalFiles) {
+        WithdrawalFileDeletion withdrawalFiles, WithdrawalFileDeletionMetrics withdrawalFileMetrics) {
         this.service = service;
         this.clock = clock;
         this.job = metrics.register("data_cleanup");
         this.withdrawalFiles = withdrawalFiles;
+        this.withdrawalFileMetrics = withdrawalFileMetrics;
         this.withdrawalFilesJob = metrics.register("withdrawal_file_deletion");
     }
 
@@ -37,7 +40,11 @@ public class DataCleanupScheduler {
 
     @Scheduled(initialDelayString = "60000", fixedDelayString = "60000")
     public void retryWithdrawalFiles() {
-        withdrawalFilesJob.record(withdrawalFiles::retryDue);
+        withdrawalFilesJob.record(() -> {
+            boolean successful = withdrawalFiles.retryDue();
+            withdrawalFileMetrics.refresh(); // 지표 수집 때는 DB를 조회하지 않으므로 여기서 건수를 갱신
+            return successful;
+        });
     }
 
     private boolean cleanupExpiredData() {

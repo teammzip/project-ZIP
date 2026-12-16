@@ -7,6 +7,7 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 | [prometheus.yml](prometheus.yml) | 백엔드 지표(`/actuator/prometheus`)와 생존·준비 상태 프로브를 15초마다 수집 |
 | [blackbox.yml](blackbox.yml) | 관리 포트의 `liveness`·`readiness`를 수집기 계정으로 호출(200만 성공) |
 | [alerts.yml](alerts.yml) | 경보 규칙 12개 (2026-12-14 탈퇴 파일 삭제 시한 경보 추가) |
+| [alerts.test.yml](alerts.test.yml) | 용량 경보 3개(5xx·DB 연결 대기·힙)의 [규칙 시험](#규칙-시험) |
 | [alertmanager.yml](alertmanager.yml) | Slack 호환 웹훅으로 발생·해제 알림(Discord는 주소 끝에 `/slack`) |
 | [../docker-compose.monitoring.yml](../docker-compose.monitoring.yml) | 위 3개 서비스를 켜고 백엔드의 관리 포트를 Compose 내부 네트워크에서만 열어요 |
 
@@ -41,6 +42,16 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 
 재시작하면 마지막 성공 시각이 0이라서 정체 판정 규칙은 가동 15분(정리 작업은 14시간) 뒤부터 적용돼요. 임계값은 리허설 결과를 보고 조정해요.
 
+**지표를 읽을 때 DB를 조회하지 않아요.** DB 연결이 부족하면 조회가 최대 30초 기다려 수집 제한 10초를 넘기고, 5xx·연결 대기 경보까지 함께 멈춰요. DB 값이 필요한 지표는 예약 작업에서 미리 구해 둬요([탈퇴 파일 지표](../../backend/src/main/java/com/zip/backend/files/WithdrawalFileDeletionMetrics.java)).
+
+### 규칙 시험
+
+`alerts.yml`의 용량 경보를 바꾸면 저장소 루트에서 실행해요.
+
+```bash
+docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/rules:ro" -w /rules prom/prometheus:v3.5.0 test rules alerts.test.yml
+```
+
 ## 리허설 6단계 확인 순서
 
 1. `docker compose ... stop db`로 DB를 끊고 시각을 기록해요. 약 1분 뒤 `ZipReadinessFailing`이 발생하고 채널로 알림이 와야 해요. 생존 상태는 계속 200이에요.
@@ -63,3 +74,16 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 - 수집기 비밀번호를 틀리게 바꾸고 Prometheus를 다시 시작하면 약 2분 40초 뒤 `ZipMetricsScrapeFailing`이 도착했어요. Blackbox도 같은 비밀번호 파일을 써서 `ZipReadinessFailing`·`ZipLivenessFailing`이 함께 발생해요. 위 6단계 3번에서 세 경보를 앱 장애로 오해하지 않게 주의해요.
 - 비밀번호를 되돌리면 지표 수집은 바로 `up`이 되고, `ZipMetricsScrapeFailing`의 `[RESOLVED]`는 약 4분 뒤 도착했어요.
 - 확인하지 않은 것: 실제 Slack·Discord 채널 전달, 5xx 비율·힙·연결 풀 규칙, Watchdog 하트비트 연결, 스테이징 서버.
+
+## 로컬에서 확인한 범위 (2026-12-16)
+
+합성 환경(MySQL 8.0, 실제 백엔드, 임시 알림 수신기)에서 용량 경보 3개의 발생과 `[RESOLVED]`를 확인했어요. 외부 채널로는 보내지 않았어요.
+
+| 경보 | 일으킨 방법 | 발생 | 해제 |
+|---|---|---|---|
+| `ZipDbPoolWaiting` | 표 하나를 15분 잠그고 30개씩 동시에 요청 | 약 5분 30초 뒤 | 잠금을 푼 뒤 약 1분 안 |
+| `ZipHttp5xxRateHigh` | 위와 같은 상황에서 연결을 얻지 못한 요청이 5xx로 끝남 | 약 11분 뒤 | 잠금을 푼 뒤 약 4~5분 |
+| `ZipHeapHigh` | 최대 힙을 36MB로 낮춰 사용률 약 91% 유지 | 약 12분 뒤 | 원래 크기로 재시작하고 약 2~3분 뒤 |
+
+- 처음 시험에서는 같은 장애를 13분 넘게 이어도 5xx·연결 대기 경보가 오지 않았어요. 탈퇴 파일 지표가 수집 때마다 DB를 조회해 지표 수집 전체가 시간 초과됐기 때문이에요. 이때는 `ZipReadinessFailing`과 `ZipMetricsScrapeFailing`만 왔어요. 지표를 고친 뒤 위 결과를 얻었어요.
+- 확인하지 않은 것: 고친 버전의 스테이징 동작, Watchdog 하트비트 연결.

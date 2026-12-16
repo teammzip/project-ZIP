@@ -3,6 +3,7 @@ package com.zip.backend;
 import com.zip.backend.files.WithdrawalFileDeletion;
 import com.zip.backend.files.WithdrawalFileDeletionMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -11,10 +12,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /** KAN-525: deletion jobs older than the seven-day deadline are counted and exposed for the operator alert. */
 @SpringBootTest
@@ -25,6 +29,7 @@ class WithdrawalFileDeadlineTests {
     @Autowired Clock clock;
     @Autowired WithdrawalFileDeletion deletions;
     @Autowired MeterRegistry registry;
+    @Autowired WithdrawalFileDeletionMetrics metrics;
 
     @AfterEach void clear() {
         jdbc.update("DELETE FROM withdrawal_file_deletions");
@@ -45,9 +50,25 @@ class WithdrawalFileDeadlineTests {
     }
 
     @Test void overdueGaugeReportsTheCountForTheAlert() {
+        metrics.refresh();
         assertEquals(0.0, gauge());
         queue("eeeeeeee", clock.instant().minus(Duration.ofDays(10)));
+        assertEquals(0.0, gauge(), "reading the gauge must not query the database");
+        metrics.refresh();
         assertEquals(1.0, gauge());
+    }
+
+    @Test void gaugeKeepsTheLastValueWhenTheRefreshFails() {
+        var failing = mock(WithdrawalFileDeletion.class);
+        when(failing.overdueCount()).thenReturn(2L).thenThrow(new DataAccessResourceFailureException("pool exhausted"));
+        var local = new SimpleMeterRegistry();
+        var failingMetrics = new WithdrawalFileDeletionMetrics(local, failing);
+        var value = local.get(WithdrawalFileDeletionMetrics.OVERDUE).gauge();
+
+        assertTrue(Double.isNaN(value.value()));
+        failingMetrics.refresh();
+        assertThrows(DataAccessResourceFailureException.class, failingMetrics::refresh);
+        assertEquals(2.0, value.value());
     }
 
     private double gauge() {
