@@ -1,0 +1,19 @@
+# Opt-in trial only, after compose.list-study.yml. Keep the same memory cap.
+services:
+  nori-db:
+    command: ["--innodb-buffer-pool-size=512M", "--skip-log-bin", "--mysqlx=OFF", "--secure-file-priv=NULL"]
+    volumes:
+      - ./mysql-fallback-token.sql:/docker-entrypoint-initdb.d/05-trial-search-token.sql:ro
+  nori-api:
+    environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx512m -XX:ActiveProcessorCount=${ZIP_NORI_STUDY_PROCESSORS:-3} -Dfile.encoding=UTF-8
+        -Dzip.search.comparison.url=http://nori-es:9200 -Dzip.search.comparison.budget-ms=300
+        -Dzip.search.comparison.durable=true -Dzip.search.comparison.default-mode=nori-refined
+        -Dzip.search.comparison.rules=/opt/zip-trial/db/tests/community-search/nori-refinement-rules-v1.json
+        -Dzip.search.comparison.cpu-tuning=true -Dzip.search.comparison.missing-backoff-ms=250
+        -Dzip.search.comparison.gram-tuning=true -Dzip.search.comparison.list-tuning=true
+        -Dzip.search.comparison.token-tuning=true
+  trial:
+    environment:
+      ZIP_NORI_TOKEN_TUNING: "1"

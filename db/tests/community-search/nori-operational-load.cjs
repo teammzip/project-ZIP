@@ -147,6 +147,7 @@ function operationalLoad({ plan, report, app, posts, cases, scopeRegions, region
         console.log(`Operational stage ${stage.name}: ${stage.seconds}s, ${JSON.stringify(Object.fromEntries(operations.map(op => [op, stage[op]])))}`);
         const jobs = operations.flatMap((op, i) => Array.from({ length: stage.seconds * stage[op] }, (_, sequence) =>
             ({ op, sequence, due: (sequence + (i + 1) / 7) * 1000 / stage[op] }))).sort((a, b) => a.due - b.due);
+        console.log(`Operational stage timestamp ${stage.name} ${new Date().toISOString()}`);
         const start = performance.now() + 50;
         const requests = new Set();
         for (const { op, sequence, due } of jobs) {

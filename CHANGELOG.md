@@ -5,7 +5,6 @@
 ## 작성 기준
 
 - `이름`에는 작업한 사람의 Git 사용자 이름(`git config user.name`)을 적어요. Codex·Claude 같은 도구로 작업했어도 도구 이름이 아니라 그 작업을 맡긴 사람의 이름을 써요.
-
 - PR을 올릴 때 이 파일의 해당 영역과 날짜 아래에 변경을 한 줄 추가해요. 날짜가 없으면 해당 영역의 맨 위에 새로 만들어요. DB 파일을 추가했으면 파일 이름을, 검증했으면 결과를 짧게 남겨요.
 - 현재 동작의 조건과 예외, 결정 이유, 상세 검증 결과는 [Second Brain](wiki/index.md)의 관련 주제 문서에 갱신하고 변경 항목에서 링크해요. [위키 작업 로그](wiki/log.md)에는 어떤 문서를 확인하거나 갱신했는지와 관련 링크를 남겨요.
 - 정책이 바뀌면 이전 항목을 당시 이력으로 보존하고, 현행 규칙으로 읽힐 수 있는 이전 항목에는 이후 정책으로 연결되는 링크를 붙여요. 문서의 내용이 다르면 [기존 문서 갱신 규칙](AGENTS.md#기존-문서-갱신)을 따라 확인해요.
@@ -31,7 +30,13 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-17
+- moon — 예약 백업이 실패하거나 26시간 넘게 성공하지 않으면 알리는 경보 3개를 추가했습니다. `backup.sh`가 결과를 상태 파일로 남깁니다. DB 변화 없음, 스테이징 배포 전입니다. [적용 순서와 시험 결과](deploy/monitoring/README.md#백업-경보) (검증: 실제 MySQL 덤프로 실패·복구 알림, 실패 유형 5가지, 규칙 시험)
+
 ### 2026-12-16
+- moon — DB 연결이 부족할 때 지표 수집이 멈춰 5xx·연결 대기 경보가 울리지 않던 문제를 고쳤습니다. 탈퇴 파일 지표는 1분 주기 작업이 갱신합니다. 용량 경보 규칙 시험(`alerts.test.yml`)도 추가했습니다. DB 변화 없음, 스테이징 배포 전입니다. [시험 결과](deploy/monitoring/README.md#로컬에서-확인한-범위-2026-12-16) (검증: 백엔드 H2 594건, 2건 건너뜀, 실패 0, 합성 환경에서 경보 3개 발생·해제)
+- moon — 같은 IP에서 비밀번호 로그인 실패가 10분 30번 또는 24시간 300번이면 `429 LOGIN_IP_LIMIT`으로 막습니다. 성공한 로그인은 세지 않고 소셜 로그인은 막지 않습니다. DB 변화 없음, 스테이징 배포 전입니다. [기준과 한계](wiki/topics/application.md#인증과-토큰-재발급) (검증: 백엔드 H2 592건, 2건 건너뜀, 실패 0)
+- moon — 스테이징 web을 `dev` `ce22cbd`(PR #226)로 배포해 CSP 차단 모드를 적용했습니다. backend·DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-16-zip-staging-web-재배포와-csp-차단-모드-ce22cbd) (검증: 헤더 적용, 일반 회원·관리자 화면 위반 0건, 목록에 없는 주소 차단, 소셜 로그인 완료와 프로필 사진 저장 정상)
 - moon — 배포 Nginx의 CSP를 기록 모드에서 차단 모드로 바꿨습니다. 목록에 없는 외부 주소와 `eval`을 막습니다. DB 변화 없음, 스테이징 배포 전입니다. [전환 근거와 되돌리기](wiki/topics/application.md#보안-정책csp과-검색공유-정보) (검증: 스테이징 일반·관리자 화면 위반 0건, Nginx 문법 검사, 로컬 Chromium에서 허용·차단 동작 확인)
 - moon — 스테이징 backend·web을 `dev` `2b2b441`(PR #225)로 배포했습니다. 아래 502 수정과 주소 찾기가 함께 반영됐습니다. DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-16-zip-staging-backendweb-재배포-2b2b441) (검증: backend IP가 바뀌어도 `web` 재시작 없이 200, 오류 로그 0건, 로그인 뒤 동네 검색·홈 날씨 정상, 주요 화면 CSP 위반 0건)
 - moon — backend 컨테이너만 다시 만들면 `/api/**`가 502가 되던 문제를 고쳤습니다. Nginx가 Docker DNS로 backend 주소를 다시 찾습니다. 스테이징 배포 전입니다. [원인과 수정](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 로컬 격리 컨테이너에서 backend IP 변경 시 수정 전 502, 수정 후 200)
@@ -328,6 +333,7 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-15
+- moon — Nori 검색 시험에 서버 3 CPU용 Compose 5개·실행기·시험 전용 SQL 2개(`deploy/nori-trial/`)와 원격 시험 결과 4개, 스캐너 전송 재시도(`db/tests/community-search/`)를 추가했습니다. 운영 코드·스키마에는 적용하지 않았고, 4 vCPU VM의 첫 실행이 반복해서 실패해 운영 도입은 보류합니다. [실행 방법](deploy/README.md#별도-linux-시험-호스트의-3-cpu-목록-개선-후보) · [결과](wiki/topics/community-operations.md#2026-12-15-cpu-압력-측정과-콜드-스타트-재발-시험) (검증: 재시도 테스트 3건 통과, 재시도를 켠 원격 시험 9회 중 8회 통과)
 - moon — 백업 복원 뒤, 백업 이후에 탈퇴한 회원을 다시 삭제하는 `deploy/export-withdrawals.sql`·`reapply-withdrawals.sql`을 추가했습니다. 표 구조 변화 없음. 로컬 MySQL 8.0(합성 데이터)과 격리한 복원 VM(실제 스테이징 백업)에서 확인했습니다. [재적용 절차](wiki/topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
 
 ### 2026-12-14
@@ -472,6 +478,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-16
+- moon — 홈 날씨 카드의 출처를 링크로 바꾸고 상세 창에 CC BY 4.0 라이선스 링크와 변경 안내를 넣었습니다. 폭 389px 이하에서는 출처가 카드 밖으로 나가지 않게 두 줄로 나눕니다(12-17). 스테이징 배포 전입니다. [이용 조건](wiki/topics/service-integrations.md#open-meteo-이용-조건) (검증: 프론트 380건·린트·빌드, Chromium 360·390·1280px 화면 시험 3건)
 - 곽성미 — PC(901px 이상)의 일정 필터와 일정 기록하기 카테고리를 "색 점 + 전체 이름" 알약 칩으로 바꿨습니다. 필터는 검색·새 일정 아래 한 줄 전체 폭에 두고, 넘치면 다음 줄로 넘깁니다. 기록 창에서 고른 칩은 카테고리 색으로 채웁니다. 모바일 색 원은 그대로입니다. [PC 칩](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)
 - moon — 내 정보 동네 인증 칸에 만료 7일 전부터 `만료 D-3`처럼 남은 날을 강조 표시 (KAN-532 · 검증: 프론트 테스트·린트·빌드 타입 검사, 가짜 API 모드 Chromium · [현황](wiki/topics/project-status.md))
 

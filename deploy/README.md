@@ -16,7 +16,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 
 ## Google Cloud 서울 VM 준비
 
-2026-12-12 팀이 **Google Cloud 서울 VM 한 대에 Docker Compose로 올리기로** 정했어요(후보 비교: [서울 무료 스테이징 권장 구성](../wiki/topics/staging-rehearsal.md#서울-무료-스테이징-권장-구성)). 아래는 이 구성에 맞춘 준비 항목이며, 실제 GCP에서의 실행은 아직 하지 않았어요.
+2026-12-12 팀이 **Google Cloud 서울 VM 한 대에 Docker Compose로 올리기로** 정했어요(후보 비교: [서울 무료 스테이징 권장 구성](../wiki/topics/staging-rehearsal.md#서울-무료-스테이징-권장-구성)). 아래는 이 구성에 맞춘 준비 항목이에요. 2026-12-13부터 `zip-staging`에서 운영하며, 실제 배포 결과는 [스테이징 기록](../wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502)에 있어요.
 
 1. **VM:** 리전 `asia-northeast3`(서울), Ubuntu LTS, `e2-medium`(4GB), 부팅 디스크 30GB 이상. 앱·MySQL·업로드·Prometheus가 한 VM에 같이 올라가므로 메모리 여유를 `docker stats`로 확인해요(백엔드 JVM은 호스트 메모리의 60%까지 써요).
 2. **고정 IP:** 외부 IP를 **고정 주소로 예약**한 뒤 도메인 A 레코드를 연결해요. 임시 IP는 VM을 다시 켜면 바뀌어 인증서·OAuth 설정이 깨져요.
@@ -48,7 +48,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 5. 앱을 켜요: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build`
 6. 첫 관리자 계정은 [운영 DB 새로 만들기](../db/README.md#운영-db-새로-만들기-첫-배포--qa용-새-db)를 따라요. 소셜 로그인 콘솔에는 `https://도메인/login/oauth2/code/{google|naver|kakao}`를 등록해요.
 
-릴리스마다 `git pull` → 4번(마이그레이션) → 5번 순서예요. 기존 데이터가 있으면 4번 전에 `backup.sh`로 백업해요. `backup.sh`는 덤프나 업로드 압축이 실패하거나 중단되면 0이 아닌 코드로 끝나고 이번 백업 파일을 지워요. 성공하면 마지막에 체크섬 두 줄이 보여요.
+릴리스마다 `git pull` → 4번(마이그레이션) → 5번 순서예요. 기존 데이터가 있으면 4번 전에 `backup.sh`로 백업해요. `backup.sh`는 덤프나 업로드 압축이 실패하거나 중단되면 0이 아닌 코드로 끝나고 이번 백업 파일을 지워요. 성공하면 마지막에 체크섬 두 줄이 보여요. 결과는 상태 파일에도 남아 [백업 경보](monitoring/README.md#백업-경보)에 쓰여요.
 
 ## 알아둘 점
 
@@ -112,6 +112,22 @@ trial=(docker compose --env-file "$trial_env" -p zip-nori-cpu-study-01 \
 [고정 운영형 계획](../db/tests/community-search/nori-operational-workload-v1.json)은 기존 10,160건에 지역·카테고리가 다른 합성 글 10,000건을 더하고 목록·상세 조회를 추가합니다. 90초 평시, 120초 혼잡 구간, 180초 색인 유실/재구축 구간을 독립 도착률로 실행합니다. 검색·목록·상세의 p95 500ms, 쓰기 p95 1,000ms, 발송 지연 p95 50ms 이내 및 요청 누락·오류·공개 상태 위반 0건을 유지해야 합니다. 목록·상세의 수정 내용 및 삭제/숨김을 확인하고 기존 전체 색인 대조·검색 회귀 검증도 수행합니다. 실제 운영 요청률·전체 앱 트래픽은 확보되지 않았으므로 이 계획은 합성 대리 부하입니다.
 
 이미지와 JAR이 로컬에 준비되어 있고 별도 이미지 오버라이드에서 기존 캐시의 API/실행기·Elasticsearch 이미지를 지정했으면 `up -d --no-build --pull never --wait --wait-timeout 240 nori-api`, `run --no-deps --pull never --rm -T trial`로 실행해 다운로드 없이 비교할 수 있습니다. 기준·운영형 시험 각각의 프로젝트에 대해 `stop`을 실행합니다. [최소 사양 확인](../wiki/topics/community-operations.md#2026-12-14-서버-3-cpu와-운영형-합성-부하-검증)
+
+### 별도 Linux 시험 호스트의 3 CPU 목록 개선 후보
+
+4개 이상 vCPU가 있고 Docker Compose v2를 지원하는 **폐기용 시험 호스트**에서만 [전용 실행기](nori-trial/run-cpu-three-study.sh)를 사용합니다. 캐시된 동일 API·Elasticsearch 시험 이미지를 `zip-nori-three-study-api:local`, `zip-nori-three-study-es:local`로 준비합니다. 서버 및 색인 작업자는 CPU `0,1,2`, 독립 부하 생성기는 CPU `3`을 사용합니다. `baseline`은 기존 운영형, `operational`은 [목록 정렬 인덱스 개선](nori-trial/compose.list-study.yml) 적용 운영형, `fixed`는 개선 적용 기존 고정 부하입니다. 실행마다 다른 `zip-nori-3-*` Compose 프로젝트와 출력 디렉터리를 사용하며, 결과 기록 뒤 전용 컨테이너·네트워크·볼륨을 자동으로 정리합니다. 시험 API·DB·Elasticsearch에는 공개 포트나 외부 컨테이너 네트워크를 사용하지 않습니다. 후보는 장시간 반복 시험과 검색·목록 동등성 검증을 통과하기 전 운영에 적용하지 않습니다.
+
+추가 후보 `token`/`token-fixed`는 별도 `zip-nori-three-study-token-api:local` 이미지와 [단일 문자 후보·정렬 재사용·DB 메모리 설정](nori-trial/compose.token-study.yml)을 사용합니다. 시험 DB의 기존 1.5GiB 제한은 유지하고 버퍼 풀만 128→512MiB로 설정합니다. 압축 묶음은 전용 상위 디렉터리에서 읽기 파일 0644·하위 디렉터리 0755로 풀어야 컨테이너 비루트 사용자가 코드·규칙·SQL을 읽을 수 있습니다. 시험용 비밀번호 파일은 실행기가 별도로 0600으로 만듭니다.
+
+`paced`/`paced-fixed`는 토큰 후보 위에 [경합 조정 오버라이드](nori-trial/compose.paced-study.yml)를 추가하고 `zip-nori-three-study-paced-api:local` 이미지를 사용합니다. 제공 요청률은 유지하며 DB 연결·준비문 캐시와 색인 작업 속도를 조정합니다. 2026-12-14 서울 별도 VM에서 고정 부하의 토큰 후보는 합격했지만 경합 조정 운영형 두 반복은 100% 처리에도 검색 p95가 500ms를 넘었습니다. 따라서 운영 적용이나 3 CPU 용량 합격을 선언하지 않습니다. [원격 시험 결과](../wiki/topics/community-operations.md#2026-12-14-별도-vm-3-cpu-목록-병목-개선-시험)
+
+스캐너 지연과 작업자 폴링 기본값은 200/250ms입니다. 2026-12-15 추가 시험은 같은 구성에서 `ZIP_NORI_STUDY_SCAN_PAUSE_MS=400 ZIP_NORI_STUDY_WORKER_POLL_MS=250 bash deploy/nori-trial/run-cpu-three-study.sh paced zip-nori-3-paced400 /절대/출력/경로`를 사용했습니다(새 시험마다 이름 변경). 400ms 후보에서 고정 부하와 운영형 연속 두 회가 합격했으나 첫 운영형 시험은 실패했습니다. 따라서 합성 부하의 3 vCPU 최소 합격 후보로만 기록하고 운영 사양·SLA는 보류합니다. [추가 결과](../wiki/topics/community-operations.md#2026-12-15-400ms-재구축-경합-조정의-추가-원격-검증)
+
+변동 원인 조사에서는 같은 폐기용 호스트에서 `paced`를 대조군으로, `stable`을 CPU 경합 완화 후보로 실행합니다. [stable Compose](nori-trial/compose.stable-study.yml)는 API·MySQL에 상대 CPU 가중치 1024, Elasticsearch 256, 실행기 512를 부여하고 스캐너·색인 작업자 스레드의 nice를 5로 낮춥니다(여유 CPU를 강제로 제한하지 않음). 동일한 운영형 부하와 DB/색인 공개 범위 검증은 변경하지 않았습니다. `ZIP_NORI_STUDY_SCAN_PAUSE_MS=800 ZIP_NORI_STUDY_WORKER_POLL_MS=250 bash deploy/nori-trial/run-cpu-three-study.sh stable zip-nori-3-stable800 /절대/출력/경로`로 더 완만한 재구축 후보를 시험하고 `stable-fixed`로 기존 고정 부하를 시험합니다. 실행기는 1초 간격 호스트·CPU별 `/proc/stat`, CPU·I/O·메모리 PSI, Docker 자원, SQL 요약과 단계별 타임스탬프를 전용 출력에 남깁니다. [요약 도구](nori-trial/summarize-stability.py)는 원본 결과 디렉터리에서 구간별 CPU 압력과 정합성 지표를 추출합니다. 상대 가중치는 고정 보장 CPU가 아니며, 설정은 실제 배포에 자동 적용하지 않습니다.
+
+독립 첫 실행의 스캐너 전송 시간 초과를 재검증할 때는 [resilient Compose](nori-trial/compose.resilient-study.yml)를 적용하는 `resilient`와 `resilient-fixed`를 사용합니다. 스캐너의 논리적 256행 배치·10개 배치 뒤 중단·같은 버전 재실행 조건은 유지하고 ES 전송만 최대 64행으로 분할합니다. 일시적인 시간 초과, 429/502/503/504 또는 네트워크 전송 오류에 한해 같은 외부 버전의 묶음을 최대 두 번 재시도하며 250/500ms 간격을 둡니다. 오류가 영구적이거나 한도를 넘으면 실패 처리하며 모든 전송이 확인되기 전에는 스캔 커서를 이동하지 않습니다. [단위 시험](../db/tests/community-search/nori-rebuild-scan-retry.test.cjs)은 동일 묶음 재전송, 실패 유형, 횟수 한도를 검증합니다. 실제 Elasticsearch 전송 오류가 재발하지 않으면 실부하 경로의 재시도 성공 자체는 관측되지 않은 것으로 기록합니다.
+
+CPU 배치를 비교하는 폐기용 호스트에서는 `ZIP_NORI_STUDY_SERVER_CPUS`와 `ZIP_NORI_STUDY_CLIENT_CPU_OVERRIDE`로 3개 또는 4개 서버 논리 CPU와 별도 부하 생성 CPU를 명시할 수 있습니다. 기본값은 각각 `0,1,2` 및 `3`입니다. 실제 CPU 존재·중복 여부와 컨테이너의 CPU 고정·공개 포트 없음 조건을 확인합니다. `lscpu -e=CPU,CORE,SOCKET,NODE`의 게스트 코어 배치를 결과에 함께 보존하여 SMT 스레드를 공유하는 사례와 코어가 분리된 사례를 구분합니다. 시험 호스트의 미할당 CPU 및 RAM은 운영 최소 사양의 증거로 간주하지 않습니다.
 
 ## 로컬에서 확인한 범위 (2026-12-12)
 

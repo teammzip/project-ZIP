@@ -38,6 +38,12 @@ scrape_configs:
       - target_label: __address__
         replacement: blackbox:9115
 
+  # 예약 백업 결과. backup.sh 가 끝날 때마다 상태 파일을 새로 써요.
+  - job_name: zip-backup
+    metrics_path: /zip-backup.prom
+    static_configs:
+      - targets: ["backup-status:80"]
+
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]

@@ -17,7 +17,7 @@ services:
     logging: *logging
     image: prom/prometheus:v3.5.0
     restart: unless-stopped
-    depends_on: [backend, blackbox, alertmanager]
+    depends_on: [backend, blackbox, alertmanager, backup-status]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=30d
@@ -37,6 +37,15 @@ services:
     volumes:
       - ./monitoring/blackbox.yml:/etc/blackbox/blackbox.yml:ro
       - ./monitoring/secrets/zip-monitor-password:/run/secrets/zip_monitor_password:ro
+
+  # 백업 폴더(덤프)가 아니라 결과 숫자만 담긴 상태 폴더를 읽기 전용으로 연결해요.
+  backup-status:
+    logging: *logging
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/backup-status.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./monitoring/status:/status:ro
 
   alertmanager:
     logging: *logging

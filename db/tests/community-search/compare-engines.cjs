@@ -19,7 +19,14 @@ const capacity = process.argv[2] === '--nori-outage-capacity';
 const stagingTrial = process.argv[2] === '--nori-staging-trial';
 const cpuTuning = stagingTrial && process.env.ZIP_NORI_CPU_TUNING === '1';
 const operationalTrial = stagingTrial && process.env.ZIP_NORI_OPERATIONAL_TRIAL === '1';
+const listTuning = stagingTrial && process.env.ZIP_NORI_LIST_TUNING === '1';
+const tokenTuning = stagingTrial && process.env.ZIP_NORI_TOKEN_TUNING === '1';
+const pacedTuning = stagingTrial && process.env.ZIP_NORI_PACED_TUNING === '1';
+const listDiagnostics = listTuning || (stagingTrial && process.env.ZIP_NORI_LIST_DIAGNOSTICS === '1');
 assert(!operationalTrial || cpuTuning, 'The operational trial requires the isolated CPU study configuration');
+assert(!listTuning || cpuTuning, 'The list study requires isolated CPU tuning');
+assert(!tokenTuning || listTuning, 'The token study requires isolated list tuning');
+assert(!pacedTuning || tokenTuning, 'The paced study requires isolated token tuning');
 const rebuildRestart = process.argv[2] === '--nori-rebuild-restart' || stagingTrial;
 const rebuild = process.argv[2] === '--nori-rebuild' || rebuildRestart;
 const versioned = durable || durableMixed || capacity || rebuild;
@@ -270,6 +277,20 @@ async function main() {
             assert.equal(mysql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='zip' AND ((table_name='posts' AND column_name IN ('title','body','trial_title_compact','trial_body_plain','trial_body_compact')) OR (table_name='trial_search_gram' AND column_name='gram')) AND collation_name='utf8mb4_0900_ai_ci';"), '6');
             report.cpuTuning = { enabled: true, gramPrefilter: true, missingIndexBackoffMs: 250, cachedMissingIndexFallbackResponses: 0,
                 probeSha256: sha256(fs.readFileSync(path.join(__dirname, 'nori-fallback-equivalence.cjs'), 'utf8').replaceAll('\r\n', '\n')) };
+            if (listTuning) {
+                assert.equal(mysql("SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.statistics WHERE table_schema='zip' AND table_name='posts' AND INDEX_NAME LIKE 'trial_list_%';"), '6');
+                report.cpuTuning.listTuning = true;
+            }
+            if (tokenTuning) report.cpuTuning.tokenTuning = true;
+            if (pacedTuning) report.cpuTuning.pacedTuning = {
+                scanPauseMs: Number(process.env.ZIP_NORI_SCAN_PAUSE_MS),
+                workerPollMs: Number(process.env.ZIP_NORI_WORKER_POLL_MS),
+                ...(process.env.ZIP_NORI_WORKER_NICE === undefined ? {} : { workerNice: Number(process.env.ZIP_NORI_WORKER_NICE) }),
+                ...(process.env.ZIP_NORI_SCAN_BULK_CHUNK === undefined ? {} : {
+                    scanBulkChunk: Number(process.env.ZIP_NORI_SCAN_BULK_CHUNK),
+                    scanBulkRetries: Number(process.env.ZIP_NORI_SCAN_BULK_RETRIES),
+                }),
+            };
             if (process.env.ZIP_NORI_WORKER_CPUSET) {
                 const clientCpu = process.env.ZIP_NORI_CLIENT_CPU;
                 const serverCpus = process.env.ZIP_NORI_WORKER_CPUSET.split(',');
@@ -305,7 +326,8 @@ async function main() {
             GRANT SELECT, INSERT, UPDATE, DELETE ON zip.* TO 'zip_eval'@'127.0.0.1';`);
     }
     const [version, , tokenSize, stopwordEnabled] = settings;
-    Object.assign(report.environment, { mysql: version, tokenSize: Number(tokenSize), stopwordEnabled: stopwordEnabled === '1', mysqlBufferPoolMiB: 128 });
+    Object.assign(report.environment, { mysql: version, tokenSize: Number(tokenSize), stopwordEnabled: stopwordEnabled === '1',
+        mysqlBufferPoolMiB: Number(mysql('SELECT @@innodb_buffer_pool_size;')) / 1024 / 1024 });
     const java = path.join(javaHome, 'bin', stagingTrial ? 'java' : 'java.exe');
     const hash = execute(java, ['-cp', classpath, 'com.zip.backend.tools.PasswordHash'], { input: `${loginPassword}\n` });
     mysql(`USE zip;
@@ -414,8 +436,10 @@ async function main() {
                 if (cpuTuning && report.rebuild?.integrityPassed) {
                     const verification = require('./nori-fallback-equivalence.cjs');
                     report.cpuTuning.timedWorkloadSqlDigests = verification.summarizeMysqlDigests(mysql);
+                    if (listDiagnostics) report.cpuTuning.topMysqlDigests = verification.topMysqlDigests(mysql);
                     await verification.verifyFallback({ app, mysql, member, cases, common: comparison.load.common,
                         rebuildPlan, restartPlan, comparisonLoad: comparison.load, report });
+                    if (listTuning) await verification.verifyListPages({ app, member, neighbor, regions, report });
                 }
                 if (workloadFailure) throw workloadFailure;
             } finally {

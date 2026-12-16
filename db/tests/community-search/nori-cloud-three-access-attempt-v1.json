@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-14",
+  "purpose": "Three-server-CPU isolated Google Cloud trial",
+  "status": "first-attempt-blocked-before-load",
+  "archiveSha256": "c52293a9695ce1e6caf2cff121e02c785b580d81aa35faf2d451ba45ca4db33d",
+  "archiveIntegrityVerifiedInCloudShell": true,
+  "billing": {
+    "freeTrialNotUpgraded": "user-confirmed",
+    "remainingCreditIndependentlyVerified": false,
+    "projectNetChargesThrough2026-12-13KRW": 0,
+    "trialCreditConsumptionVerified": false
+  },
+  "firstIsolatedVm": {
+    "machineType": "e2-standard-4",
+    "vcpu": 4,
+    "memoryMiB": 16384,
+    "bootDiskGiB": 30,
+    "plannedServerCpuSet": "0,1,2",
+    "plannedLoadClientCpu": 3,
+    "separateVpcAndSubnet": true,
+    "serviceAccountAttached": false,
+    "projectSshKeysBlocked": true,
+    "maximumRuntimeHours": 2,
+    "terminationAction": "DELETE",
+    "inboundRule": "IAP TCP 22 only on the test network",
+    "accessError": "IAP 4033: not authorized"
+  },
+  "measurements": null,
+  "integrityAndVisibilityChecks": null,
+  "cleanup": {
+    "vm": "deleted",
+    "bootDisk": "no matching resource",
+    "firewall": "deleted",
+    "subnet": "deleted",
+    "vpc": "deleted",
+    "addresses": "no matching resource",
+    "temporarySshKey": "removed",
+    "remainingMatchingResources": 0,
+    "stagingInstanceIdStatusMachineTypeLastStartTimestampUnchanged": true,
+    "existingApplicationHealthAfterAttemptVerified": false
+  },
+  "subsequentAccessChecks": {
+    "iapApiInitiallyDisabled": true,
+    "iapApiEnabledWithUserApproval": true,
+    "iapPolicyReadWriteAndTunnelPermissionsAbsent": true,
+    "privateBucketObjectWriteAndIamPermissionsAbsent": true,
+    "nextAttempt": "User approved temporary SSH only from the current Cloud Shell IPv4/32 on a newly isolated VPC; no project or existing VM IAM/firewall binding was changed."
+  }
+}

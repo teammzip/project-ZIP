@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.jayway.jsonpath.JsonPath;
 import com.zip.backend.files.WithdrawalFileDeletion;
+import com.zip.backend.files.WithdrawalFileDeletionMetrics;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -18,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -81,6 +84,23 @@ class OperationsMonitoringIntegrationTests {
         assertHealth("readiness", 200, "UP");
     }
 
+    /** A query during a scrape would wait for the exhausted pool and take every other metric down with it. */
+    @Test
+    void readingMetricsDoesNotUseADatabaseConnection() throws Exception {
+        var connections = new AtomicInteger();
+        doAnswer(call -> {
+            if (Thread.currentThread().getName().startsWith("http-nio")) connections.incrementAndGet();
+            return call.callRealMethod();
+        }).when(dataSource).getConnection();
+
+        assertHealth("readiness", 200, "UP");
+        assertThat(connections.getAndSet(0)).as("readiness proves the counter works").isPositive();
+        var scrape = get(managementPort, METRICS, collectorAuthorization());
+        assertThat(scrape.statusCode()).isEqualTo(200);
+        assertThat(scrape.body()).contains("hikaricp_connections_pending", "zip_withdrawal_file_deletions_overdue");
+        assertThat(connections).hasValue(0);
+    }
+
     @Test
     @Sql("/auth-fixture.sql")
     void onlyTheCollectorCanReadTheAllowlistedEndpointsOnTheManagementPort() throws Exception {
@@ -102,9 +122,11 @@ class OperationsMonitoringIntegrationTests {
         when(cleanup.cleanup(any())).thenReturn(new DataCleanupService.Result(0, 0, 0, 0, 0));
         var withdrawalFiles = mock(WithdrawalFileDeletion.class);
         when(withdrawalFiles.retryDue()).thenReturn(true);
-        var scheduler = new DataCleanupScheduler(cleanup, clock, jobMetrics, withdrawalFiles);
+        var withdrawalFileMetrics = mock(WithdrawalFileDeletionMetrics.class);
+        var scheduler = new DataCleanupScheduler(cleanup, clock, jobMetrics, withdrawalFiles, withdrawalFileMetrics);
         scheduler.cleanup();
         scheduler.retryWithdrawalFiles();
+        verify(withdrawalFileMetrics).refresh();
         var scrape = get(managementPort, METRICS, collector);
         assertThat(scrape.statusCode()).isEqualTo(200);
         assertThat(scrape.body()).contains("zip_scheduled_job_duration_seconds_count{result=\"success\",task=\"data_cleanup\"} 1",

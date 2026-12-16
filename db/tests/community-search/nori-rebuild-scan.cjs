@@ -41,6 +41,43 @@ async function scan({ fetchRows, writeRows, beforeWrite, afterWrite }) {
     }
 }
 
+// An uncertain bulk response can have written some or all documents. Replaying
+// the exact snapshot is safe because every action uses strict external revisions.
+// Retain the logical batch and do not advance its cursor until every chunk succeeds.
+function transientBulkError(error) {
+    return ['TimeoutError', 'AbortError'].includes(error?.name) ||
+        /^Elasticsearch bulk HTTP (429|502|503|504)$/.test(error?.message ?? '') ||
+        (error instanceof TypeError && error.message === 'fetch failed');
+}
+
+async function writeScanBatch(rows, writeRows, { chunkSize = 256, retries = 0, wait = delay, onRetry = () => {} } = {}) {
+    assert(Number.isInteger(chunkSize) && chunkSize >= 1 && chunkSize <= 256);
+    assert(Number.isInteger(retries) && retries >= 0 && retries <= 3);
+    let conflicts = 0;
+    for (let start = 0; start < rows.length; start += chunkSize) {
+        const chunk = rows.slice(start, start + chunkSize);
+        for (let attempt = 0; ; attempt++) {
+            let retry = false;
+            try {
+                const result = await writeRows(chunk);
+                if (result.failed === 0) {
+                    conflicts += result.conflicts;
+                    break;
+                }
+                retry = result.failed === result.retryableFailures;
+                if (!retry || attempt >= retries) throw new Error('Rebuild bulk item failure');
+            } catch (error) {
+                if (!transientBulkError(error) || attempt >= retries) throw error;
+                retry = true;
+            }
+            assert(retry);
+            onRetry();
+            await wait(250 * 2 ** attempt);
+        }
+    }
+    return { failed: 0, conflicts };
+}
+
 async function scanInProcess({ client, port, url, target, highWater, batchRows, stopAfter = 0, hookId = 0, env, beforeWrite, timeout }) {
     const child = fork(__filename, [client, String(port), url, target, highWater, String(batchRows), String(stopAfter), String(hookId)],
         { env, stdio: ['ignore', 'ignore', 'inherit', 'ipc'], windowsHide: true });
@@ -74,11 +111,15 @@ async function main() {
     pinTrialWorker('Rebuild scanner');
     const [client, port, url, target, highWater, pageSize, stopAfter, hookId] = process.argv.slice(2);
     assert(process.send && /^\d+$/.test(port));
+    const pauseMs = Number(process.env.ZIP_NORI_SCAN_PAUSE_MS ?? 0);
+    assert(Number.isInteger(pauseMs) && pauseMs >= 0 && pauseMs <= 1000);
     const dbHost = trialMysqlHost(url);
     const execute = promisify(execFile);
     const readSql = async sql => (await execute(client, [...mysqlClientOptions(dbHost, port), `--execute=${sql}`],
     { encoding: 'utf8', windowsHide: true, timeout: 5000 })).stdout.trim();
-    let retries = 0;
+    let retries = 0, bulkRetries = 0;
+    const chunkSize = Number(process.env.ZIP_NORI_SCAN_BULK_CHUNK ?? 256);
+    const maxBulkRetries = Number(process.env.ZIP_NORI_SCAN_BULK_RETRIES ?? 0);
     async function pause(event) {
         const continuation = once(process, 'message');
         process.send(event);
@@ -87,17 +128,20 @@ async function main() {
     }
     const progress = await scan({
         fetchRows: after => readRevisions(sql => readComplete(readSql, sql, () => retries++), after, highWater, Number(pageSize)),
-        writeRows: rows => writeBatch(url, rows, target),
+        writeRows: rows => writeScanBatch(rows, chunk => writeBatch(url, chunk, target), {
+            chunkSize, retries: maxBulkRetries, onRetry: () => { bulkRetries++; },
+        }),
         beforeWrite: async batch => {
             if (batch.some(row => row.id === hookId)) await pause({ stage: 'captured', batch });
         },
         afterWrite: async current => {
-            if (current.batches === Number(stopAfter)) await pause({ stage: 'paused', progress: { ...current, retries } });
+            if (current.batches === Number(stopAfter)) await pause({ stage: 'paused', progress: { ...current, retries, bulkRetries } });
+            if (pauseMs) await delay(pauseMs);
         },
     });
-    process.send({ stage: 'finished', progress: { ...progress, retries } }, () => process.disconnect());
+    process.send({ stage: 'finished', progress: { ...progress, retries, bulkRetries } }, () => process.disconnect());
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; process.disconnect(); });
 
-module.exports = { readComplete, readRevisions, scan, scanInProcess };
+module.exports = { readComplete, readRevisions, scan, scanInProcess, writeScanBatch };

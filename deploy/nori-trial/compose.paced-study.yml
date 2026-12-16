@@ -1,0 +1,16 @@
+# Third isolated candidate, after compose.token-study.yml.
+# Bound concurrent DB work, reuse server prepared statements and pace background indexing.
+services:
+  nori-api:
+    environment:
+      DB_URL: >-
+        jdbc:mysql://nori-db:3306/zip?characterEncoding=UTF-8&connectionTimeZone=UTC&useServerPrepStmts=true&cachePrepStmts=true&prepStmtCacheSize=256&prepStmtCacheSqlLimit=8192
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "8"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
+      SERVER_TOMCAT_THREADS_MAX: "64"
+      SERVER_TOMCAT_THREADS_MIN_SPARE: "8"
+  trial:
+    environment:
+      ZIP_NORI_PACED_TUNING: "1"
+      ZIP_NORI_SCAN_PAUSE_MS: "${ZIP_NORI_STUDY_SCAN_PAUSE_MS:-200}"
+      ZIP_NORI_WORKER_POLL_MS: "${ZIP_NORI_STUDY_WORKER_POLL_MS:-250}"

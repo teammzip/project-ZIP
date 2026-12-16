@@ -6,6 +6,8 @@
     private static final boolean COMPARISON_DURABLE = Boolean.getBoolean("zip.search.comparison.durable");
     private static final boolean COMPARISON_CPU_TUNING = Boolean.getBoolean("zip.search.comparison.cpu-tuning");
     private static final boolean COMPARISON_GRAM_TUNING = Boolean.getBoolean("zip.search.comparison.gram-tuning");
+    private static final boolean COMPARISON_LIST_TUNING = Boolean.getBoolean("zip.search.comparison.list-tuning");
+    private static final boolean COMPARISON_TOKEN_TUNING = Boolean.getBoolean("zip.search.comparison.token-tuning");
     private static final Pattern COMPARISON_HANGUL_RUN = Pattern.compile("[가-힣]{2,}");
     private static final long COMPARISON_MISSING_BACKOFF_MS = Long.getLong("zip.search.comparison.missing-backoff-ms", 0);
     private static volatile long comparisonMissingUntil = Long.MIN_VALUE;
@@ -21,6 +23,34 @@
         return COMPARISON_CPU_TUNING && !"like-legacy".equals(comparisonMode());
     }
 
+    private static boolean comparisonListTuning() {
+        return COMPARISON_LIST_TUNING && comparisonProjection();
+    }
+
+    // The list has no text predicates. Read a narrow, ordered status/category index until
+    // limit+offset matches, and hydrate the page in the same statement/snapshot. For near
+    // and explicit region filters, region_id is still checked before the LIMIT.
+    private List<PostRow> comparisonListPage(long viewerId, List<Long> regions, String category,
+        PostSort sort, int limit, int offset) {
+        String suffix = sort == PostSort.VIEWS ? "views" : sort == PostSort.POPULAR ? "popular" : "latest";
+        String index = "trial_list_" + (category == null ? "all_" : "category_") + suffix;
+        String order = switch (sort) {
+            case VIEWS -> "p.view_count DESC, ";
+            case POPULAR -> "(p.like_count + 2 * p.comment_count) DESC, ";
+            default -> "";
+        } + "p.created_at DESC, p.id DESC";
+        var candidates = new StringBuilder("SELECT p.id FROM posts p FORCE INDEX (").append(index).append(")");
+        var candidateArgs = new ArrayList<Object>();
+        appendPostFilters(candidates, candidateArgs, regions, category, List.of());
+        candidates.append(" ORDER BY ").append(order).append(" LIMIT ? OFFSET ?");
+        candidateArgs.addAll(List.of(limit, offset));
+        var sql = new StringBuilder(POST_SQL).append(" JOIN (").append(candidates)
+            .append(") trial_list_page ON trial_list_page.id = p.id ORDER BY ").append(order);
+        var args = new ArrayList<Object>(List.of(viewerId, viewerId));
+        args.addAll(candidateArgs);
+        return jdbc.query(sql.toString(), CommunityRepository::post, args.toArray());
+    }
+
     private static String comparisonCandidateGram(List<SearchTerm> terms) {
         if (!COMPARISON_GRAM_TUNING || !comparisonProjection()) return null;
         String longest = "";
@@ -28,7 +58,24 @@
             var match = COMPARISON_HANGUL_RUN.matcher(term.pattern());
             while (match.find()) if (match.group().length() > longest.length()) longest = match.group();
         }
-        return longest.isEmpty() ? null : longest.substring(0, 2);
+        if (!longest.isEmpty()) return longest.substring(0, 2);
+        if (!COMPARISON_TOKEN_TUNING) return null;
+        // Sql.likeContains wraps the literal with % and escapes !, % and _ using !.
+        // A selected literal code point is mandatory, not a wildcard. Only index
+        // characters covered by the safe-row alphabet, never the trigger separator.
+        String symbol = null, digit = null, other = null;
+        for (var term : terms) {
+            String pattern = term.pattern();
+            for (int i = 1; i < pattern.length() - 1; i++) {
+                char ch = pattern.charAt(i);
+                if (ch == '!' && i + 1 < pattern.length() - 1) ch = pattern.charAt(++i);
+                if (ch == '|' || !(ch >= '가' && ch <= '힣' || ch >= '!' && ch <= '~')) continue;
+                if (ch >= '0' && ch <= '9') digit = String.valueOf(ch);
+                else if (ch >= '!' && ch <= '~' && !Character.isLetter(ch)) symbol = String.valueOf(ch);
+                else other = String.valueOf(ch);
+            }
+        }
+        return symbol != null ? symbol : digit != null ? digit : other;
     }
 
     private static String comparisonGramJoin(String gram, List<Object> args) {
@@ -42,6 +89,7 @@
 
     private List<PostRow> comparisonLikePage(long viewerId, List<Long> regions, String category, List<SearchTerm> terms,
         String phrase, boolean compactSingleQuery, int limit, int offset) {
+        if (COMPARISON_TOKEN_TUNING) return comparisonRankedLikePage(viewerId, regions, category, terms, phrase, compactSingleQuery, limit, offset);
         var candidateArgs = new ArrayList<Object>();
         String gram = comparisonCandidateGram(terms);
         var candidates = new StringBuilder("SELECT p.id FROM posts p");
@@ -60,6 +108,61 @@
         args.addAll(candidateArgs);
         // Derived-table order is not guaranteed: explicitly repeat the exact ordering on the selected page.
         comparisonLikeOrder(sql, args, terms, phrase, compactSingleQuery);
+        return jdbc.query(sql.toString(), CommunityRepository::post, args.toArray());
+    }
+
+    // Compute the original relevance expressions only once. The materialized
+    // page carries the rank columns and exact tie breakers into the hydration join.
+    private List<PostRow> comparisonRankedLikePage(long viewerId, List<Long> regions, String category,
+        List<SearchTerm> terms, String phrase, boolean compactSingleQuery, int limit, int offset) {
+        var candidateArgs = new ArrayList<Object>();
+        var candidates = new StringBuilder("SELECT p.id, p.created_at");
+        var rank = new ArrayList<String>();
+        if (terms.size() > 1) {
+            candidates.append(", (");
+            appendMatch(candidates, candidateArgs, false, false, phrase);
+            candidates.append(" OR ");
+            appendMatch(candidates, candidateArgs, true, false, phrase);
+            candidates.append(") AS phrase_rank");
+            rank.add("phrase_rank");
+        }
+        candidates.append(", (");
+        for (int i = 0; i < terms.size(); i++) {
+            if (i > 0) candidates.append(" AND ");
+            appendMatch(candidates, candidateArgs, false, compactSingleQuery, terms.get(i).pattern());
+            candidates.append(" AND ");
+            appendMatch(candidates, candidateArgs, true, compactSingleQuery, terms.get(i).pattern());
+        }
+        candidates.append(") AS both_rank");
+        rank.add("both_rank");
+        if (compactSingleQuery) {
+            candidates.append(", (");
+            appendMatch(candidates, candidateArgs, false, true, terms.get(0).pattern());
+            candidates.append(") AS compact_title_rank");
+            rank.add("compact_title_rank");
+        }
+        String gram = comparisonCandidateGram(terms);
+        if (gram == null) {
+            candidates.append(" FROM posts p");
+        } else {
+            // The candidate relation is a disjoint union of indexed visible safe
+            // rows and all bypass rows. Drive primary-key lookups from it.
+            candidates.append(" FROM (SELECT post_id AS id FROM trial_search_gram WHERE gram = ?"
+                + " UNION ALL SELECT id FROM posts WHERE trial_gram_safe = FALSE) trial_gram"
+                + " STRAIGHT_JOIN posts p ON p.id=trial_gram.id");
+            candidateArgs.add(gram);
+        }
+        appendPostFilters(candidates, candidateArgs, regions, category, terms);
+        candidates.append(" ORDER BY ");
+        for (String column : rank) candidates.append(column).append(" DESC, ");
+        candidates.append("p.created_at DESC, p.id DESC LIMIT ? OFFSET ?");
+        candidateArgs.addAll(List.of(limit, offset));
+        var sql = new StringBuilder(POST_SQL).append(" JOIN (").append(candidates)
+            .append(") trial_ranked_page ON trial_ranked_page.id=p.id ORDER BY ");
+        for (String column : rank) sql.append("trial_ranked_page.").append(column).append(" DESC, ");
+        sql.append("trial_ranked_page.created_at DESC, trial_ranked_page.id DESC");
+        var args = new ArrayList<Object>(List.of(viewerId, viewerId));
+        args.addAll(candidateArgs);
         return jdbc.query(sql.toString(), CommunityRepository::post, args.toArray());
     }
 
