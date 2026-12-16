@@ -184,7 +184,10 @@ export function CalendarBoard() {
                     <label className={cal.orb} style={{ '--c': x.color } as CSSProperties} title={x.key}>
                       <input type="checkbox" checked={!hidden.has(x.key)} onChange={() => toggleFilter(x.key)} aria-label={x.key} />
                       <i aria-hidden="true" />
-                      <small aria-hidden="true">{x.key === TRASH_KEY ? '배출' : shortCategoryName(x.key)}</small>
+                      <small aria-hidden="true">
+                        <span className={cal.nameShort}>{x.key === TRASH_KEY ? '배출' : shortCategoryName(x.key)}</span>
+                        <span className={cal.nameFull}>{x.key}</span>
+                      </small>
                     </label>
                   </Fragment>
                 ))}
