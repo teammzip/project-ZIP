@@ -1,4 +1,4 @@
-# 용량 경보 3개(5xx 비율 · DB 연결 대기 · 힙)의 발생 · 해제 · 미발생 시험
+# 용량 경보 3개(5xx 비율 · DB 연결 대기 · 힙)와 백업 경보 3개의 발생 · 해제 · 미발생 시험
 # 실행 방법은 README.md 의 "규칙 시험" 을 따라요.
 rule_files:
   - alerts.yml
@@ -85,3 +85,58 @@ tests:
       - eval_time: 17m
         alertname: ZipHeapHigh
         exp_alerts: []
+
+  # 0시에 성공, 24시 예약은 실패, 30시에 다시 성공 (시험 시각은 1970-01-01 부터 흐름)
+  - interval: 5m
+    input_series:
+      - series: 'zip_backup_last_run_success{job="zip-backup", instance="backup-status:80"}'
+        values: '1x287 0x71 1x60'
+      - series: 'zip_backup_last_success_timestamp_seconds{job="zip-backup", instance="backup-status:80"}'
+        values: '0x359 108000x60'
+    alert_rule_test:
+      - eval_time: 23h
+        alertname: ZipBackupFailed
+        exp_alerts: []
+      - eval_time: 24h10m
+        alertname: ZipBackupFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, job: zip-backup, instance: "backup-status:80" }
+            exp_annotations:
+              summary: "백업 실패"
+              description: "마지막 백업이 실패했어요. 서버의 /var/log/zip-backup.log 와 디스크 여유 공간을 확인하고 다시 실행해요."
+      - eval_time: 25h55m
+        alertname: ZipBackupStale
+        exp_alerts: []
+      - eval_time: 26h15m
+        alertname: ZipBackupStale
+        exp_alerts:
+          - exp_labels: { severity: critical, job: zip-backup, instance: "backup-status:80" }
+            exp_annotations:
+              summary: "26시간 넘게 성공한 백업이 없어요"
+              description: "/etc/cron.d/zip-backup 예약과 /var/log/zip-backup.log 를 확인해요."
+      - eval_time: 30h10m
+        alertname: ZipBackupFailed
+        exp_alerts: []
+      - eval_time: 30h10m
+        alertname: ZipBackupStale
+        exp_alerts: []
+      - eval_time: 30h10m
+        alertname: ZipBackupStatusMissing
+        exp_alerts: []
+
+  # 상태 파일이 없음
+  - interval: 1m
+    input_series:
+      - series: 'up{job="zip-backup", instance="backup-status:80"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: ZipBackupStatusMissing
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: ZipBackupStatusMissing
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "백업 상태를 읽을 수 없어요"
+              description: "deploy/monitoring/status/zip-backup.prom 파일과 backup-status 컨테이너를 확인해요. 이 상태에서는 백업 경보가 동작하지 않아요."

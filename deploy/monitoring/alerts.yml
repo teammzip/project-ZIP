@@ -72,6 +72,32 @@ groups:
           summary: "데이터 정리 작업이 멈춤"
           description: "6시간 주기 작업의 마지막 성공이 13시간 넘게 지났어요."
 
+  - name: zip-backup
+    rules:
+      - alert: ZipBackupFailed
+        expr: zip_backup_last_run_success == 0
+        labels: { severity: critical }
+        annotations:
+          summary: "백업 실패"
+          description: "마지막 백업이 실패했어요. 서버의 /var/log/zip-backup.log 와 디스크 여유 공간을 확인하고 다시 실행해요."
+
+      # 매일 한 번 도는 백업 기준이에요. 예약이 아예 실행되지 않은 경우도 여기서 잡아요.
+      - alert: ZipBackupStale
+        expr: time() - zip_backup_last_success_timestamp_seconds > 93600
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "26시간 넘게 성공한 백업이 없어요"
+          description: "/etc/cron.d/zip-backup 예약과 /var/log/zip-backup.log 를 확인해요."
+
+      - alert: ZipBackupStatusMissing
+        expr: absent(zip_backup_last_success_timestamp_seconds)
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "백업 상태를 읽을 수 없어요"
+          description: "deploy/monitoring/status/zip-backup.prom 파일과 backup-status 컨테이너를 확인해요. 이 상태에서는 백업 경보가 동작하지 않아요."
+
   - name: zip-capacity
     rules:
       - alert: ZipHttp5xxRateHigh

@@ -4,12 +4,13 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 
 | 파일 | 역할 |
 |---|---|
-| [prometheus.yml](prometheus.yml) | 백엔드 지표(`/actuator/prometheus`)와 생존·준비 상태 프로브를 15초마다 수집 |
+| [prometheus.yml](prometheus.yml) | 백엔드 지표(`/actuator/prometheus`)와 생존·준비 상태 프로브, 백업 결과를 15초마다 수집 |
 | [blackbox.yml](blackbox.yml) | 관리 포트의 `liveness`·`readiness`를 수집기 계정으로 호출(200만 성공) |
-| [alerts.yml](alerts.yml) | 경보 규칙 12개 (2026-12-14 탈퇴 파일 삭제 시한 경보 추가) |
-| [alerts.test.yml](alerts.test.yml) | 용량 경보 3개(5xx·DB 연결 대기·힙)의 [규칙 시험](#규칙-시험) |
+| [alerts.yml](alerts.yml) | 경보 규칙 15개 (2026-12-17 [백업 경보](#백업-경보) 3개 추가) |
+| [alerts.test.yml](alerts.test.yml) | 용량 경보 3개(5xx·DB 연결 대기·힙)와 백업 경보 3개의 [규칙 시험](#규칙-시험) |
 | [alertmanager.yml](alertmanager.yml) | Slack 호환 웹훅으로 발생·해제 알림(Discord는 주소 끝에 `/slack`) |
-| [../docker-compose.monitoring.yml](../docker-compose.monitoring.yml) | 위 3개 서비스를 켜고 백엔드의 관리 포트를 Compose 내부 네트워크에서만 열어요 |
+| [backup-status.conf](backup-status.conf) | 백업 상태 파일 하나만 Prometheus에 보여 주는 내부 Nginx 설정 |
+| [../docker-compose.monitoring.yml](../docker-compose.monitoring.yml) | 위 서비스를 켜고 백엔드의 관리 포트를 Compose 내부 네트워크에서만 열어요 |
 
 ## 준비
 
@@ -38,15 +39,27 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 | `ZipWithdrawalFileDeletionOverdue` | 탈퇴 후 7일이 지나도 남은 탈퇴 파일 삭제 대기 건(`zip_withdrawal_file_deletions_overdue`)이 10분 넘게 1건 이상 | warning |
 | `ZipCleanupJobStale` | `data_cleanup`의 마지막 성공이 13시간 초과 | warning |
 | `ZipHttp5xxRateHigh` · `ZipDbPoolWaiting` · `ZipHeapHigh` | 5xx 5% 초과 · DB 연결 대기 · 힙 90% 초과(각 5~10분) | warning |
+| `ZipBackupFailed` | 마지막 백업이 실패 | critical |
+| `ZipBackupStale` | 마지막 백업 성공이 26시간 초과(예약이 실행되지 않은 경우 포함) | critical |
+| `ZipBackupStatusMissing` | 백업 상태를 15분 동안 읽지 못함 | warning |
 | `Watchdog` | 항상 발생. 외부 하트비트(예: healthchecks.io)에 연결하면 Prometheus·Alertmanager 자체 장애를 알 수 있어요 | none |
 
 재시작하면 마지막 성공 시각이 0이라서 정체 판정 규칙은 가동 15분(정리 작업은 14시간) 뒤부터 적용돼요. 임계값은 리허설 결과를 보고 조정해요.
 
 **지표를 읽을 때 DB를 조회하지 않아요.** DB 연결이 부족하면 조회가 최대 30초 기다려 수집 제한 10초를 넘기고, 5xx·연결 대기 경보까지 함께 멈춰요. DB 값이 필요한 지표는 예약 작업에서 미리 구해 둬요([탈퇴 파일 지표](../../backend/src/main/java/com/zip/backend/files/WithdrawalFileDeletionMetrics.java)).
 
+### 백업 경보
+
+[backup.sh](../backup.sh)는 끝날 때마다 결과와 마지막 성공 시각을 `deploy/monitoring/status/zip-backup.prom`에 써요. 실패하면 이전 성공 시각을 그대로 둬요. 덤프가 있는 백업 폴더는 감시 컨테이너에 연결하지 않고, 상태 파일도 호스트 포트로 열지 않아요.
+
+- 손으로 실행한 백업도 같은 파일에 기록돼요. 26시간 기준은 하루 한 번 예약에 맞춘 값이에요.
+- 처음 적용하는 순서: 코드 갱신 → `backup.sh` 한 번 실행(상태 파일 생성) → 두 Compose 파일로 `up -d` → `prometheus` 재시작(설정 파일 반영). 상태 파일이 없으면 15분 뒤 `ZipBackupStatusMissing`이 와요.
+- 예약은 저장소 루트에서 실행해야 상태 파일이 맞는 위치에 남아요. 다른 위치를 쓰면 `BACKUP_STATUS_FILE`로 지정해요.
+- 백업이 만들어졌는지만 봐요. 복원이 되는지와 VM 밖 보관은 확인하지 않아요.
+
 ### 규칙 시험
 
-`alerts.yml`의 용량 경보를 바꾸면 저장소 루트에서 실행해요.
+`alerts.yml`의 용량·백업 경보를 바꾸면 저장소 루트에서 실행해요.
 
 ```bash
 docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/rules:ro" -w /rules prom/prometheus:v3.5.0 test rules alerts.test.yml
@@ -87,3 +100,12 @@ docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/rules:ro" -w /
 
 - 처음 시험에서는 같은 장애를 13분 넘게 이어도 5xx·연결 대기 경보가 오지 않았어요. 탈퇴 파일 지표가 수집 때마다 DB를 조회해 지표 수집 전체가 시간 초과됐기 때문이에요. 이때는 `ZipReadinessFailing`과 `ZipMetricsScrapeFailing`만 왔어요. 지표를 고친 뒤 위 결과를 얻었어요.
 - 확인하지 않은 것: 고친 버전의 스테이징 동작, Watchdog 하트비트 연결.
+
+## 로컬에서 확인한 범위 (2026-12-17)
+
+합성 환경의 실제 MySQL 8.0 덤프와 임시 알림 수신기로 백업 경보를 확인했어요. 외부 채널로는 보내지 않았어요.
+
+- 백업이 성공하면 상태가 `1`로 수집됐고, DB를 끈 채 백업하면 `ZipBackupFailed`가 왔어요. DB를 켜고 다시 백업하면 `[RESOLVED]`가 왔어요.
+- 가짜 `docker`로 덤프 실패·잘린 덤프·업로드 압축 실패·중단·백업 폴더 오류를 시험했어요. 모두 실패로 기록되고 마지막 성공 시각은 유지됐어요. 상태 파일을 쓰지 못해도 백업은 성공으로 끝나요.
+- `ZipBackupStale`의 26시간과 `ZipBackupStatusMissing`의 15분 조건은 규칙 시험으로만 확인했어요.
+- 확인하지 않은 것: 스테이징의 예약 실행과 팀 채널 알림.
