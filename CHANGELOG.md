@@ -32,6 +32,8 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-16
+- moon — 배포 Nginx의 CSP를 기록 모드에서 차단 모드로 바꿨습니다. 목록에 없는 외부 주소와 `eval`을 막습니다. DB 변화 없음, 스테이징 배포 전입니다. [전환 근거와 되돌리기](wiki/topics/application.md#보안-정책csp과-검색공유-정보) (검증: 스테이징 일반·관리자 화면 위반 0건, Nginx 문법 검사, 로컬 Chromium에서 허용·차단 동작 확인)
+- moon — 스테이징 backend·web을 `dev` `2b2b441`(PR #225)로 배포했습니다. 아래 502 수정과 주소 찾기가 함께 반영됐습니다. DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-16-zip-staging-backendweb-재배포-2b2b441) (검증: backend IP가 바뀌어도 `web` 재시작 없이 200, 오류 로그 0건, 로그인 뒤 동네 검색·홈 날씨 정상, 주요 화면 CSP 위반 0건)
 - moon — backend 컨테이너만 다시 만들면 `/api/**`가 502가 되던 문제를 고쳤습니다. Nginx가 Docker DNS로 backend 주소를 다시 찾습니다. 스테이징 배포 전입니다. [원인과 수정](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 로컬 격리 컨테이너에서 backend IP 변경 시 수정 전 502, 수정 후 200)
 - moon — 주소 찾기(Nominatim)를 서버 `POST /api/geocode`로 옮겨 전체 초당 1회 제한·캐시·회원 한도를 넣었습니다. 화면의 직접 호출과 `VITE_WEATHER_GEOCODING_URL`, CSP의 Nominatim 주소는 없앴습니다. DB 변화 없음, 스테이징 배포 전입니다. [주소 찾기](wiki/topics/service-integrations.md#주소-찾기-서버-경유) (검증: 백엔드 H2 587건 중 2건 건너뜀·실패 0건, 프론트 380건·린트·빌드)
 
