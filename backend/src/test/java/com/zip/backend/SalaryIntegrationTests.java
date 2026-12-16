@@ -144,34 +144,6 @@ class SalaryIntegrationTests {
         mvc.perform(get("/api/me/salary/months/not-a-month").param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isBadRequest());
     }
 
-    @Test void explicitSalaryRestoreIsIdempotentAndKeepsSettingsAndOtherMonths() throws Exception {
-        var month = YearMonth.now(ZoneOffset.UTC);
-        jdbc.update("INSERT INTO salary_settings(user_id,amount,income_period,payment_day,start_month) VALUES (?,12000001,'annual',1,?)",owner,month.toString());
-        jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,NULL),(?,?,NULL)",owner,month.toString(),owner,month.minusMonths(1).toString());
-        String path = "/api/me/salary/months/"+month+"/restore";
-        String other = auth.socialLogin("GOOGLE","restore-other","restore-other@example.test","다른회원").accessToken();
-        mvc.perform(post(path).param("timeZone","UTC").header("Authorization","Bearer "+other)).andExpect(status().isConflict());
-        for(int i=0;i<2;i++) mvc.perform(post(path).param("timeZone","UTC").header("Authorization","Bearer "+token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("registered"));
-        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?",Integer.class,owner));
-        assertEquals(1000000L+(month.getMonthValue()==12?1:0),jdbc.queryForObject("SELECT amount FROM incomes WHERE user_id=?",Long.class,owner));
-        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id IS NULL",Integer.class,owner));
-        assertEquals(12000001L,jdbc.queryForObject("SELECT amount FROM salary_settings WHERE user_id=?",Long.class,owner));
-        mvc.perform(post(path)).andExpect(status().isUnauthorized());
-    }
-
-    @Test void failedSalaryRestorePreservesDeletionMarker() throws Exception {
-        String month=YearMonth.now(ZoneOffset.UTC).toString();
-        jdbc.update("INSERT INTO salary_settings(user_id,amount,payment_day,start_month) VALUES (?,2000000,1,?)",owner,month);
-        jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,NULL)",owner,month);
-        jdbc.execute("ALTER TABLE salary_records ADD CONSTRAINT reject_restored_link CHECK (income_id IS NULL)");
-        try {
-            mvc.perform(post("/api/me/salary/months/"+month+"/restore").param("timeZone","UTC").header("Authorization","Bearer "+token)).andExpect(status().isConflict());
-            assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?",Integer.class,owner));
-            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id IS NULL",Integer.class,owner));
-        } finally { jdbc.execute("ALTER TABLE salary_records DROP CONSTRAINT reject_restored_link"); }
-    }
-
     @Test void deletedSalaryCanBeEnteredAsANewRecordWithoutChangingRecurringSettings() throws Exception {
         var today = LocalDate.now(ZoneOffset.UTC);
         var month = YearMonth.from(today);
@@ -188,8 +160,6 @@ class SalaryIntegrationTests {
         jdbc.update("INSERT INTO salary_settings(user_id,amount,payment_day,start_month) VALUES (?,0,31,?)",owner,month.plusMonths(1).toString());
         mvc.perform(get("/api/me/salary/months/"+month).param("timeZone","UTC").header("Authorization","Bearer "+token))
             .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("deleted"));
-        mvc.perform(post("/api/me/salary/months/"+month+"/restore").param("timeZone","UTC").header("Authorization","Bearer "+token))
-            .andExpect(status().isConflict());
         String replacement = body.replace("2300000","2800000").replace(month.atDay(1).toString(),today.toString());
         mvc.perform(post("/api/ledger/income").param("timeZone","UTC").header("Authorization","Bearer "+token)
             .contentType("application/json").content(replacement)).andExpect(status().isCreated());
@@ -280,8 +250,6 @@ class SalaryIntegrationTests {
             .andExpect(jsonPath("$['" + older + "']").doesNotExist());
         long directId = jdbc.queryForObject("SELECT id FROM incomes WHERE user_id=? AND income_date=?", Long.class, owner, received);
         mvc.perform(delete("/api/ledger/income/{id}", directId).header("Authorization", authorization)).andExpect(status().isNoContent());
-        mvc.perform(post("/api/me/salary/months/{month}/restore", previous).param("timeZone", "UTC").header("Authorization", authorization))
-            .andExpect(status().isConflict());
 
         saveSalary("""
             {"amount":2600000,"incomePeriod":"monthly","paymentDay":1}

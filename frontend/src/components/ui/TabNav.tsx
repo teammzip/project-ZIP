@@ -13,14 +13,12 @@ export type TabItem = {
 type Props = {
   items: TabItem[]
   label: string
-  /** underline: 마이페이지 1단계 / pill: 2단계(이번 주 할 일 | 쓰레기 배출, 수입 | 지출) / chip: 3단계(고정 | 기타 지출) */
-  variant?: 'underline' | 'pill' | 'chip'
 }
 
-/** 주소(URL)로 바뀌는 탭. 마이페이지 1단계 탭, 가계부 수입|지출 탭 등에 같이 씁니다. */
-export function TabNav({ items, label, variant = 'underline' }: Props) {
+/** 주소(URL)로 바뀌는 밑줄 탭 (마이페이지 메뉴) */
+export function TabNav({ items, label }: Props) {
   return (
-    <nav className={cx(styles.tabs, styles[variant])} aria-label={label}>
+    <nav className={cx(styles.tabs, styles.underline)} aria-label={label}>
       {items.map((t) => (
         <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cx(styles.tab, isActive && styles.on)}>
           {t.label}

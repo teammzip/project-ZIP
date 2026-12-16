@@ -73,8 +73,8 @@ class MapResponseContractTests {
         assertEquals("{color:s,id:s,name:s,placeIds:[]}",
             shape(call(post("/api/me/place-lists"), one, "{\"name\":\"맛집\",\"color\":\"#ff0000\"}", 201)));
         call(put("/api/me/place-favorites/kakao:777"), one, "{\"name\":\"카페\",\"category\":\"편의점\"}", 204);
-        assertEquals("[{color:s,id:s,name:s,placeIds:[s]}]", shape(call(get("/api/me/place-lists"), one, null, 200)));
-        assertEquals("[{category:s,id:s,name:s}]", shape(call(get("/api/me/place-favorites/kakao"), one, null, 200)));
+        assertEquals("{favorites:[s],kakaoFavorites:[{category:s,id:s,name:s}],lists:[{color:s,id:s,name:s,placeIds:[s]}]}",
+            shape(call(get("/api/me/saved-places"), one, null, 200)));
     }
 
     @Test

@@ -49,7 +49,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 ### 일정 응답 DTO
 
-2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L426) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2956) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
+2026-11-28에 `5574d0a`를 기준으로 `CalendarEventResponse`를 적용했습니다. `GET /api/events`는 `Event` 배열을, `POST /api/events`는 `201`과 등록한 `Event`를, `PATCH /api/events/{id}`는 `200`과 수정한 `Event`를 반환합니다. [일정 응답 DTO](../../backend/src/main/java/com/zip/backend/calendar/CalendarEventResponse.java) · [OpenAPI 일정 조회·등록](../../backend/openapi.yaml#L426) · [OpenAPI Event 스키마](../../backend/openapi.yaml#L2904) · [프론트 연동](../../frontend/src/features/life/calendarSync.ts)
 
 응답은 `id`, `date`, `time`, `title`, `category`, `done`, `source`, `anniv`, `yearly`를 항상 포함합니다. ID는 문자열, 날짜는 `YYYY-MM-DD`, 시간은 `HH:MM`이고 종일이면 빈 문자열입니다. 분류를 지정하지 않은 일정은 `category`에 `null`을 보냅니다. 직접 입력과 월세 출처는 각각 `USER`와 `RENT`이고, [자동 생일 표시](#내-생일-표시-v23)는 `PROFILE_BIRTHDAY`입니다. [일정 서비스](../../backend/src/main/java/com/zip/backend/calendar/CalendarService.java) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java#L267)
 
@@ -168,7 +168,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 2026-11-28에 `6c6079e`를 기준으로 `GET /api/notifications`의 `Map` 응답을 `NotificationListResponse`와 내부의 `Item` 레코드로 바꿨습니다. 프론트는 기존 `ServerNoti` 구조로 각 항목을 읽습니다. 읽음 처리 요청은 `ReadInput` 레코드를 사용하고 읽음·삭제는 `204`로 응답합니다. [목록 응답 DTO](../../backend/src/main/java/com/zip/backend/notification/NotificationListResponse.java) · [알림 컨트롤러](../../backend/src/main/java/com/zip/backend/notification/NotificationController.java) · [프론트 타입](../../frontend/src/features/life/notifications.ts#L19)
 
-- 문자열 `id`와 `refId`, ISO 형식 `notifyAt`, `body`·`link`·`refId`의 명시적 `null`을 보존합니다. OpenAPI의 목록 스키마와 항목의 `nullable`을 실제 응답에 맞췄습니다. 배출일 알림 제거 전에 저장된 항목은 `TRASH`로 조회될 수 있습니다. [알림 목록 스키마](../../backend/openapi.yaml#L3301) · [프론트 이동 규칙](../../frontend/src/features/life/notifications.ts#L37)
+- 문자열 `id`와 `refId`, ISO 형식 `notifyAt`, `body`·`link`·`refId`의 명시적 `null`을 보존합니다. OpenAPI의 목록 스키마와 항목의 `nullable`을 실제 응답에 맞췄습니다. 배출일 알림 제거 전에 저장된 항목은 `TRASH`로 조회될 수 있습니다. [알림 목록 스키마](../../backend/openapi.yaml#L3249) · [프론트 이동 규칙](../../frontend/src/features/life/notifications.ts#L37)
 - `items`는 필터에 맞는 최신 100건까지, `unreadCount`는 필터 및 목록 상한과 무관하게 회원의 표시 가능한 미읽음 전체 건수를 반환합니다. 통합 테스트가 응답 필드 전체와 100건을 넘어도 유지되는 미읽음 수를 확인합니다. [목록·건수 조회](../../backend/src/main/java/com/zip/backend/notification/NotificationRepository.java#L40) · [응답 계약 통합 테스트](../../backend/src/test/java/com/zip/backend/notification/NotificationIntegrationTests.java#L71) · [기존 배출일 알림 테스트](../../backend/src/test/java/com/zip/backend/notification/LifeNotificationIntegrationTests.java#L245)
 
 2026-12-03 되돌림 확인: 같은 날 [API 문서](../../frontend/API.md) 변경은 가계부 수입 목록의 월급 "입금 예정" 문장을 지운 것뿐이라 이 문서의 기능 · 계약에는 영향이 없습니다. [월급 자동 등록](fixed-expenses.md#월급-자동-등록)

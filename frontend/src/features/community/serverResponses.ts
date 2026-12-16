@@ -26,7 +26,6 @@ export type ServerPostSummary = {
   likes: number
   liked: boolean
   reported: boolean
-  homeTip: boolean
   commentCount: number
   /** 첫 사진 주소 (목록 요약 · 상세 모두, 사진이 없으면 null) */
   thumbnail: string | null
@@ -67,7 +66,6 @@ export const toPostSummary = (p: ServerPostSummary): Post => ({
   likes: p.likes,
   liked: p.liked,
   reported: p.reported,
-  homeTip: !!p.homeTip,
   commentCount: p.commentCount,
   comments: [],
   attachments: [],

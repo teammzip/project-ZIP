@@ -45,8 +45,6 @@ export type Post = {
   commentCount?: number
   /** 내가 신고한 글인지 (서버 모드) */
   reported?: boolean
-  /** 홈 "자취 꿀팁"에 보이는 글 (서버 모드, 관리자가 지정) */
-  homeTip?: boolean
   attachments?: Attachment[]
   /** 목록 사진 주소 (서버 목록 요약은 첨부 대신 첫 사진 주소만 줘요). 없으면 첨부 중 첫 사진 */
   thumbnail?: string

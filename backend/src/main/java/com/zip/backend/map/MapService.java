@@ -217,7 +217,7 @@ public class MapService {
     }
 
     /** 저장한 장소 id. DB 장소는 번호, 카카오 장소는 "kakao:카카오장소id" */
-    public List<String> favorites(long userId) {
+    private List<String> favorites(long userId) {
         return favoriteKeys(repository.favorites(userId), repository.kakaoFavorites(userId));
     }
 
@@ -226,11 +226,6 @@ public class MapService {
         places.forEach(id -> ids.add(Long.toString(id)));
         kakao.forEach(f -> ids.add(KakaoPlaceId.toKey(f.kakaoPlaceId())));
         return ids;
-    }
-
-    /** 저장한 카카오 장소 (저장 목록에 보일 이름 · 종류). 지도 핀용 좌표는 없음 */
-    public List<PlaceResponse.KakaoFavorite> kakaoFavorites(long userId) {
-        return kakaoResponses(repository.kakaoFavorites(userId));
     }
 
     private static List<PlaceResponse.KakaoFavorite> kakaoResponses(List<MapRepository.KakaoFavorite> rows) {
@@ -294,10 +289,7 @@ public class MapService {
     static final int LIST_MAX = 20;
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
-    /** 리스트 목록 + 각 리스트의 장소 키. 리스트가 하나도 없으면 "내 장소"를 만들고, 리스트에 안 든 저장 장소는 첫 리스트에 넣음 */
-    public List<PlaceResponse.PlaceList> placeLists(long userId) { return savedPlaces(userId).lists(); }
-
-    /** 저장한 장소 키 · 카카오 장소 · 저장 리스트를 같은 시점의 값으로. 리스트 준비 규칙은 placeLists 와 같음 */
+    /** 저장한 장소 키 · 카카오 장소 · 저장 리스트를 같은 시점의 값으로. 리스트가 하나도 없으면 "내 장소"를 만들고, 리스트에 안 든 저장 장소는 첫 리스트에 넣음 */
     public PlaceResponse.SavedPlaces savedPlaces(long userId) {
         var existing = readOnly.execute(status -> loadSavedPlaces(userId, false));
         if (existing != null) return existing;

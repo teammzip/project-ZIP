@@ -89,8 +89,3 @@ export async function locateNeighborhood() {
   if (!region) throw new Error('이 위치의 동네 이름을 찾지 못했어요.')
   return { region, point: { lat: coords.latitude, lon: coords.longitude } }
 }
-
-/** 동네 이름만 필요한 기존 호출과 호환. */
-export async function locateRegion() {
-  return (await locateNeighborhood()).region
-}

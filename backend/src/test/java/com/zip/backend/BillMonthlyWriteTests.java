@@ -412,9 +412,9 @@ class BillMonthlyWriteTests {
         var reply = mapper.readTree(registered).path("reply");
         var storedReply = ai.reply(user, conversationId, reply.path("id").asLong());
         org.junit.jupiter.api.Assertions.assertInstanceOf(com.zip.backend.ai.AiCardData.RegisteredBillLink.class, storedReply.card().data());
-        var messages = mvc.perform(get("/api/ai/conversations/"+conversationId+"/messages").header("Authorization","Bearer "+token))
+        var messages = mvc.perform(get("/api/ai/conversations/"+conversationId+"/messages/page").header("Authorization","Bearer "+token))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertEquals(reply, mapper.readTree(messages).get(3));
+        assertEquals(reply, mapper.readTree(messages).path("messages").get(3));
         decide(id,false).andExpect(status().isConflict());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM bill_payments",Integer.class));
         assertEquals(4,jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?",Integer.class,conversationId));
