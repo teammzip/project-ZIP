@@ -475,18 +475,18 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 
 ## 보안 정책(CSP)과 검색·공유 정보
 
-2026-12-15 [Nginx 설정](../../deploy/nginx/zip.conf.template)과 [index.html](../../frontend/index.html)에 추가했고, 기록 모드로 2026-12-16 스테이징에 배포했습니다. 같은 날 저장소 설정을 차단 모드로 바꿨으며, 차단 모드는 아직 배포하지 않았습니다.
+2026-12-15 [Nginx 설정](../../deploy/nginx/zip.conf.template)과 [index.html](../../frontend/index.html)에 추가했고, 기록 모드로 2026-12-16 스테이징에 배포했습니다. 같은 날 차단 모드로 바꿔 [다시 배포했습니다](staging-rehearsal.md#2026-12-16-zip-staging-web-재배포와-csp-차단-모드-ce22cbd).
 
 - **CSP는 목록에 없는 주소를 막습니다.** 헤더 이름은 `Content-Security-Policy`이고 위반은 브라우저 콘솔에도 남습니다. 허용한 외부 주소는 글꼴(jsDelivr), 지도 타일(OpenStreetMap), 날씨(Open-Meteo)입니다. 주소 검색은 2026-12-16부터 서버를 거쳐 목록에서 뺐습니다. 화면에서 새 외부 주소를 부르거나 `VITE_WEATHER_*`를 다른 도메인으로 바꾸면 정책에도 추가합니다.
 - `connect-src`의 `data:`·`blob:`은 [커뮤니티](../../frontend/src/features/community/server.ts)·[프로필](../../frontend/src/features/profile/api.ts) 사진을 `fetch(data:…)`로 바꿔 올리는 데 필요합니다. 빼면 차단 모드에서 사진 업로드가 실패합니다.
 - **zod의 `eval` 기록은 설정으로 없앴습니다.** zod가 `Function('')` 사용 가능 여부를 시험해 위반으로 남던 것을 [lib/zod.ts](../../frontend/src/lib/zod.ts)의 `jitless`로 껐습니다. 화면 코드는 `zod` 대신 `@/lib/zod`에서 `z`를 가져옵니다. 이 파일이 [package.json](../../frontend/package.json)의 `sideEffects` 목록에서 빠지면 빌드 때 설정이 지워지며, [테스트](../../frontend/tests/zod-csp.test.mjs)가 두 가지를 확인합니다. `unsafe-eval`은 추가하지 않습니다.
 - **차단 전환 근거(2026-12-16):** 스테이징 기록 모드에서 일반 회원과 관리자 화면을 열어 위반이 없었습니다([확인한 화면](staging-rehearsal.md#2026-12-16-zip-staging-backendweb-재배포-2b2b441)). 바꾼 설정은 `nginx:1.27-alpine`의 문법 검사를 통과했고, 로컬 Chromium에서 날씨·지도 타일·`data:` 요청은 되고 목록에 없는 주소와 `eval`은 막혔습니다.
-- **배포 직후 확인:** 소셜 로그인 완료, 사진 저장과 표시, 지도, 홈 날씨를 한 번씩 해 봅니다.
+- **배포 직후 확인:** 소셜 로그인 완료, 사진 저장과 표시, 지도, 홈 날씨를 한 번씩 해 봅니다. 2026-12-16 배포 뒤 소셜 로그인 완료(제공자 한 곳), 프로필 사진 저장과 표시, 지도, 홈 날씨가 정상임을 확인했습니다.
 - **되돌리기:** 화면이 막히면 헤더 이름을 `Content-Security-Policy-Report-Only`로 바꾸고 web만 다시 배포합니다.
 - **검색·공유:** `/robots.txt`와 `/sitemap.xml`은 `DOMAIN` 값으로 Nginx가 만듭니다. sitemap에는 로그인 없이 열리는 `/start`·`/signup`·`/terms`·`/privacy`만 넣습니다. 공유 미리보기의 `og:image`는 절대 주소가 필요해 Nginx가 도메인을 붙입니다. 모든 주소가 같은 제목·설명을 씁니다.
 - **확인(2026-12-15):** `nginx:1.27-alpine`과 자체 서명 인증서로 설정 검사와 응답을 확인했습니다. 차단 모드로 바꾼 사본에서 모의 API 빌드를 Chromium·WebKit으로 열어 로그인과 화면 17개가 열렸고, 앱이 만든 위반은 zod의 `eval`뿐이었습니다. 설정 뒤에는 같은 검사에서 위반이 0건이었고 로그인과 빈 입력 안내가 정상이었습니다. 프론트 테스트 375건과 린트·빌드가 통과했습니다.
 - **차단 모드 실제 구성 확인(2026-12-15):** `deploy/docker-compose.yml`의 Nginx·Spring·MySQL을 별도 프로젝트로 로컬에 띄우고 헤더를 `Content-Security-Policy`로 바꾼 사본을 썼습니다. 가입(인증번호는 로그로 확인), 프로필·커뮤니티 사진 업로드와 표시, AI·고지서 사진 미리보기, 지도 타일, 날씨, 주소 검색, 주요 화면을 Chromium과 WebKit으로 확인했고 앱이 만든 CSP 위반은 없었습니다. 막아야 하는 외부 주소 요청은 차단됐습니다. 구글·네이버·카카오 버튼은 Chromium에서 각 공급자로 이동했습니다. WebKit의 소셜 이동은 CSP 헤더를 뺀 서버에서도 똑같이 멈춰 이 시험으로는 확인하지 못했습니다. 동네 인증은 카카오 키가 없어 DB에 직접 넣었습니다. 시험 컨테이너·볼륨·이미지는 지웠습니다.
-- **확인하지 않은 것:** 소셜 로그인 완료 후 복귀, Azure를 호출하는 기능, 휴대폰 실기기, 차단 모드의 스테이징 배포, 카카오톡 등의 실제 미리보기.
+- **확인하지 않은 것:** 스테이징의 커뮤니티·리뷰 사진 저장, 나머지 소셜 제공자의 로그인 완료, Azure를 호출하는 기능, 휴대폰 실기기, 카카오톡 등의 실제 미리보기.
 
 ## 화면 접근과 공통 모달
 
