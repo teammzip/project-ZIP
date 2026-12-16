@@ -32,6 +32,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-16
+- moon — 같은 IP에서 비밀번호 로그인 실패가 10분 30번 또는 24시간 300번이면 `429 LOGIN_IP_LIMIT`으로 막습니다. 성공한 로그인은 세지 않고 소셜 로그인은 막지 않습니다. DB 변화 없음, 스테이징 배포 전입니다. [기준과 한계](wiki/topics/application.md#인증과-토큰-재발급) (검증: 백엔드 H2 592건, 2건 건너뜀, 실패 0)
 - moon — 스테이징 web을 `dev` `ce22cbd`(PR #226)로 배포해 CSP 차단 모드를 적용했습니다. backend·DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-16-zip-staging-web-재배포와-csp-차단-모드-ce22cbd) (검증: 헤더 적용, 일반 회원·관리자 화면 위반 0건, 목록에 없는 주소 차단, 소셜 로그인 완료와 프로필 사진 저장 정상)
 - moon — 배포 Nginx의 CSP를 기록 모드에서 차단 모드로 바꿨습니다. 목록에 없는 외부 주소와 `eval`을 막습니다. DB 변화 없음, 스테이징 배포 전입니다. [전환 근거와 되돌리기](wiki/topics/application.md#보안-정책csp과-검색공유-정보) (검증: 스테이징 일반·관리자 화면 위반 0건, Nginx 문법 검사, 로컬 Chromium에서 허용·차단 동작 확인)
 - moon — 스테이징 backend·web을 `dev` `2b2b441`(PR #225)로 배포했습니다. 아래 502 수정과 주소 찾기가 함께 반영됐습니다. DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-16-zip-staging-backendweb-재배포-2b2b441) (검증: backend IP가 바뀌어도 `web` 재시작 없이 200, 오류 로그 0건, 로그인 뒤 동네 검색·홈 날씨 정상, 주요 화면 CSP 위반 0건)

@@ -14,13 +14,15 @@ import com.zip.backend.files.WithdrawalFileDeletion;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final AuthService auth;
+    private final LoginIpLimit loginLimit;
     private final AuthSessions sessions;
     private final RefreshCookie cookie;
     private final Validator validator;
     private final WithdrawalFileDeletion withdrawalFiles;
-    public AuthController(AuthService auth, AuthSessions sessions, RefreshCookie cookie, Validator validator,
+    public AuthController(AuthService auth, LoginIpLimit loginLimit, AuthSessions sessions, RefreshCookie cookie, Validator validator,
         WithdrawalFileDeletion withdrawalFiles) {
         this.auth = auth;
+        this.loginLimit = loginLimit;
         this.sessions = sessions;
         this.cookie = cookie;
         this.validator = validator;
@@ -30,7 +32,7 @@ public class AuthController {
     @PostMapping("/login")
     public AuthSessions.LoginResponse login(@Valid @RequestBody AuthRequests.Login request,
         HttpServletRequest servlet, HttpServletResponse response) {
-        var result = auth.login(request);
+        var result = loginLimit.run(servlet.getRemoteAddr(), () -> auth.login(request));
         cookie.write(servlet, response, result.session());
         return result.body();
     }
