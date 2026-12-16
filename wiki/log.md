@@ -2870,3 +2870,7 @@
 ## [2026-12-17] lint | 푸시 전 코드와 문서 대조
 
 - `origin/dev`(`f538b1a`)와 `e0de9c9`를 비교해 문서 동기화 검사가 고른 주제 8개를 확인했습니다. 로그인 제한과 지표 변경은 [앱 문서](topics/application.md#인증과-토큰-재발급)에 이미 반영돼 있었고, [구현·검증 현황](topics/project-status.md)의 예약 작업 이름에서 빠진 `withdrawal_file_deletion`만 보완했습니다. `origin/dev`를 합칠 때 `CHANGELOG.md`와 이 로그에서 충돌이 나므로 양쪽 항목을 모두 남겨야 합니다.
+
+## [2026-12-17] record | 날씨 카드 출처 넘침으로 실패한 CI 수정
+
+- PR #228의 브라우저 테스트가 CI(Linux 글꼴)의 360px에서만 실패했습니다. 출처 글자가 카드보다 7px 넓어진 것이 원인이라 좁은 폭에서 두 줄로 나누고, 로컬에서 글꼴 5개·폭 5개로 확인했습니다. [출처 표시](topics/service-integrations.md#open-meteo-이용-조건)
