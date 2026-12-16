@@ -15,10 +15,10 @@
 
 ## 운영 연결
 
-현재 공개 API 연결은 소규모 비상업 개발용이다. Open-Meteo의 상업용 서비스에는 해당 플랜이 필요하다. Nominatim의 사용자 전체 합산 초당 1회 제한과 캐시는 [백엔드](../../../../wiki/topics/service-integrations.md#주소-찾기-서버-경유)가 맡는다. 출처 표시는 카드와 상세 모달에 포함되어 있다.
+현재 공개 API 연결은 소규모 비상업 개발용이다. Open-Meteo의 상업용 서비스에는 해당 플랜이 필요하다([이용 조건과 출처 표시 기준](../../../../wiki/topics/service-integrations.md#open-meteo-이용-조건)). Nominatim의 사용자 전체 합산 초당 1회 제한과 캐시는 [백엔드](../../../../wiki/topics/service-integrations.md#주소-찾기-서버-경유)가 맡는다. 출처 링크는 카드와 상세 모달에 모두 있어야 하며, 카드는 버튼이라 링크를 버튼 밖에 겹쳐 놓는다.
 
 - [Open-Meteo 예보 API](https://open-meteo.com/en/docs)
 - [Nominatim 검색 API](https://nominatim.org/release-docs/latest/api/Search/)
 - [Nominatim 이용 정책](https://operations.osmfoundation.org/policies/nominatim/)
 
-검증: `node --test tests/weather.test.mjs tests/weather-address-region.test.mjs tests/neighborhood-location.test.mjs`
+검증: `node --test tests/weather.test.mjs tests/weather-address-region.test.mjs tests/neighborhood-location.test.mjs`, 출처 링크는 `npx playwright test weather-attribution`

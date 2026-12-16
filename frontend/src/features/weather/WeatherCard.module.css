@@ -1,7 +1,10 @@
-.card { --tone: #5b8def; }
+.wrap { position: relative; display: grid; min-width: 0; }
+.wrap .card { --tone: #5b8def; min-width: 0; padding-bottom: 36px; }
 .region { margin-top: 8px; font-size: 13px; color: var(--b-sub, var(--color-muted)); overflow-wrap: anywhere; }
 .summary { margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--b-faint, var(--color-muted)); }
-.source { margin-top: auto; padding-top: 6px; font-size: 11px; color: var(--b-faint, var(--color-muted)); opacity: .8; }
+.source { position: absolute; bottom: 12px; left: 20px; font-size: 11px; line-height: 1.4; color: var(--b-faint, var(--color-muted)); transition: transform 0.12s; }
+.source a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.wrap:hover .card, .wrap:hover .source { transform: translateY(-2px); }
 .dialog { width: min(620px, 100%); }
 .detail { display: grid; gap: 16px; }
 .detail header h3 { font-size: 22px; }
@@ -25,5 +28,6 @@
   .region { margin-top: 2px; }
   .region { font-size: 12px; }
   .summary { margin-top: 2px; max-width: 100%; overflow: hidden; font-size: 12px; line-height: 1.4; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
-  .source { padding-top: 4px; max-width: 100%; overflow: hidden; font-size: 10px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .wrap .card { padding-bottom: 28px; }
+  .source { bottom: 10px; left: 14px; font-size: 10px; line-height: 1.2; white-space: nowrap; }
 }

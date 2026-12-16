@@ -43,6 +43,7 @@ export function WeatherCard() {
   const close = () => { setOpen(false); trigger.current?.focus() }
 
   return <>
+    <div className={styles.wrap}>
     <button ref={trigger} type="button" className={cx(home.stat, styles.card)} onClick={() => setOpen(true)} aria-label="오늘 날씨 자세히 보기" aria-haspopup="dialog">
       <span className={home.statLabel}><StatIcon name="weather" />오늘 날씨</span>
       {region && data ? <>
@@ -54,8 +55,10 @@ export function WeatherCard() {
         <span className={cx(home.statValue, home.valueSm)}>{!region ? '동네를 설정해 주세요' : error ? '날씨를 불러오지 못했어요' : '날씨를 불러오는 중…'}</span>
         <span className={styles.summary}>{!region ? '눌러서 우리 동네 설정' : error ? '눌러서 다시 시도' : region}</span>
       </>}
-      <span className={styles.source}>Open-Meteo · OpenStreetMap</span>
     </button>
+    {/* 출처 링크는 라이선스 조건(CC BY 4.0). 버튼 안에는 링크를 넣을 수 없어 버튼 밖에서 카드 아래쪽에 겹쳐 놓음 */}
+    <p className={styles.source}><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>
+    </div>
     <Modal open={open && !verifyOpen} onClose={close} title="오늘 날씨" className={styles.dialog}>
       <div className={styles.detail}>
         <header><h3>오늘 날씨</h3><p>{day.replaceAll('-', '.')} · 한국 시간</p></header>
@@ -100,7 +103,7 @@ export function WeatherCard() {
         </>}
         {region && <Button variant="line" onClick={retry} disabled={loading}>{loading ? '불러오는 중…' : error ? '다시 시도' : '새로고침'}</Button>}
         <p className={styles.updated}>{fromSurvey ? '설문 주소 중심' : location.source === 'verified' ? '인증한 위치' : '선택한 동네 중심'}의 예보이며 실제 날씨와 다를 수 있어요.</p>
-        <footer className={styles.attribution}>날씨: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · 지역: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap 기여자</a></footer>
+        <footer className={styles.attribution}>날씨: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noreferrer">CC BY 4.0</a>, 수치는 반올림하고 날씨 이름은 우리말로 바꿔 표시) · 지역: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap 기여자</a></footer>
       </div>
     </Modal>
     <RegionVerifyDialog open={verifyOpen} onClose={() => setVerifyOpen(false)} />

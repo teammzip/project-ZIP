@@ -474,6 +474,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-16
+- moon — 홈 날씨 카드의 출처를 링크로 바꾸고 상세 창에 CC BY 4.0 라이선스 링크와 변경 안내를 넣었습니다. 스테이징 배포 전입니다. [이용 조건](wiki/topics/service-integrations.md#open-meteo-이용-조건) (검증: 프론트 380건·린트·빌드, Chromium 360·390·1280px 화면 시험 3건)
 - moon — 내 정보 동네 인증 칸에 만료 7일 전부터 `만료 D-3`처럼 남은 날을 강조 표시 (KAN-532 · 검증: 프론트 테스트·린트·빌드 타입 검사, 가짜 API 모드 Chromium · [현황](wiki/topics/project-status.md))
 
 ### 2026-12-15
