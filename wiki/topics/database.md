@@ -10,7 +10,7 @@
 | MySQL 검증 | 실제 MySQL의 스키마·데이터 검증 방법은 [DB 검증 안내](../../db/tests/README.md)를 참고합니다. 고정 지출 검증 작업은 [백엔드 안내](../../backend/README.md)에 있습니다. |
 | 운영 DB 연결 상태 | 관리 포트의 Actuator 준비 상태에서 MySQL 연결을 확인합니다. 스키마 버전과 적용 이력은 [Flyway 이력](#마이그레이션-정합성-점검)에서 확인합니다. [운영 감시](project-status.md#백엔드-운영-감시-적용-순서) |
 
-서버 모드의 관리자 등록 여부는 해당 환경의 `users.role = 'ADMIN'`으로 조회합니다. 2026-12-03 로컬 MySQL `zip_test`에서 등록된 관리자는 0명이었습니다. 관리자 데모 계정은 `VITE_USE_MOCK=true`인 프론트 모의 모드에서 사용할 수 있습니다. [관리자 생성 절차](../../db/README.md#운영-db-새로-만들기-첫-배포--qa용-새-db) · [모의 모드 적용 코드](../../frontend/src/features/auth/api/index.ts)
+서버 모드의 관리자 등록 여부는 해당 환경의 `users.role = 'ADMIN'`으로 조회합니다. 2026-12-16 로컬 MySQL `zip_test`에 등록된 관리자는 1명(`id=96`)입니다. 생성 절차의 예시 값이 그대로 저장돼 로그인할 수 없던 `id=93`은 같은 날 사용자 요청으로 삭제했습니다. 관리자 데모 계정은 `VITE_USE_MOCK=true`인 프론트 모의 모드에서 사용할 수 있습니다. [관리자 생성 절차](../../db/README.md#운영-db-새로-만들기-첫-배포--qa용-새-db) · [모의 모드 적용 코드](../../frontend/src/features/auth/api/index.ts)
 
 ## 백엔드 데이터 접근 방식 검토
 
