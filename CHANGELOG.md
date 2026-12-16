@@ -477,6 +477,9 @@
 
 `frontend/` — React 앱
 
+### 2026-12-17
+- moon — `vite`를 8.3.4에서 8.3.7로 올려 개발 서버의 critical 보안 취약점(GHSA-p4f5-76q4-ffq7)을 해결했습니다(`package.json`·`package-lock.json`). 화면 동작 변화 없음. [영향 범위](wiki/topics/project-status.md#구현해야-될-부분) (검증: `npm audit` 0건, 린트·빌드·Node 테스트 380건·화면 테스트 55건)
+
 ### 2026-12-16
 - moon — 홈 날씨 카드의 출처를 링크로 바꾸고 상세 창에 CC BY 4.0 라이선스 링크와 변경 안내를 넣었습니다. 폭 389px 이하에서는 출처가 카드 밖으로 나가지 않게 두 줄로 나눕니다(12-17). 스테이징 배포 전입니다. [이용 조건](wiki/topics/service-integrations.md#open-meteo-이용-조건) (검증: 프론트 380건·린트·빌드, Chromium 360·390·1280px 화면 시험 3건)
 - 곽성미 — PC(901px 이상)의 일정 필터와 일정 기록하기 카테고리를 "색 점 + 전체 이름" 알약 칩으로 바꿨습니다. 필터는 검색·새 일정 아래 한 줄 전체 폭에 두고, 넘치면 다음 줄로 넘깁니다. 기록 창에서 고른 칩은 카테고리 색으로 채웁니다. 모바일 색 원은 그대로입니다. [PC 칩](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)

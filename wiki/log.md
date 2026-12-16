@@ -2892,3 +2892,7 @@
 ## [2026-12-17] record | 날씨 카드 출처 넘침으로 실패한 CI 수정
 
 - PR #228의 브라우저 테스트가 CI(Linux 글꼴)의 360px에서만 실패했습니다. 출처 글자가 카드보다 7px 넓어진 것이 원인이라 좁은 폭에서 두 줄로 나누고, 로컬에서 글꼴 5개·폭 5개로 확인했습니다. [출처 표시](topics/service-integrations.md#open-meteo-이용-조건)
+
+## [2026-12-17] record | Vite 개발 서버 취약점 확인과 해결
+
+- GitHub Dependabot 알림과 `npm audit`로 `vite` 8.3.4의 critical 취약점 1건을 확인했습니다. 저장소 설정은 개발 서버를 네트워크에 공개하지 않아 영향 조건에 해당하지 않았고, 같은 날 8.3.7로 올려 `npm audit` 0건과 프론트 테스트 통과를 확인했습니다. [구현해야 될 부분](topics/project-status.md#구현해야-될-부분)

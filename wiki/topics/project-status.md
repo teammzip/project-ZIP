@@ -49,6 +49,7 @@ PR #137에 해당하는 11월 24일 변경 기록은 `51cfc1a`로 `backend`에 �
 ## 구현해야 될 부분
 
 - 출시 전 남은 일의 담당자·기한은 Jira 에픽 KAN-508(스테이징 리허설·출시 준비, 하위 작업 KAN-509~534)에서 관리합니다(2026-12-12 생성, 기한은 제안값이며 팀 확정 전).
+- **Vite 개발 서버 취약점**(2026-12-17 확인 · 같은 날 해결): [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)(critical)은 개발 서버를 네트워크에 공개했을 때 원격 코드 실행이 가능한 문제입니다. [잠금 파일](../../frontend/package-lock.json)의 `vite`를 8.3.4에서 8.3.7로 올렸고 `npm audit`는 0건입니다. `b55da3d`에 버전 변경만 더한 복사본에서 Node 테스트 380건, 린트, 빌드, 화면 테스트 55건이 통과했습니다. [Vite 설정](../../frontend/vite.config.ts)에 `server.host`가 없고 [배포 이미지](../../deploy/web.Dockerfile)는 빌드 결과만 Nginx로 제공해 이전 구성도 영향 조건에는 해당하지 않았습니다. 팀원은 변경을 받은 뒤 `npm ci`로 설치 버전을 맞춥니다.
 - 처리방침 5번의 서버·데이터 보관 업체와 국가는 2026-12-13에 적었습니다(Google Cloud 서울 리전). 법률 검토와 [V26 본문 보완의 공지·재동의 결정](service-integrations.md)이 남았습니다.
 - 2026-11-25 코드 점검에서 출시 전에 보완할 항목을 확인했습니다(구현 변경 없음).
   - **화면 오류 처리**: 같은 날 해결했습니다. 최상위 경로의 `errorElement`가 화면 오류를 안내 화면(새로고침 · 홈으로)으로 바꾸고, 배포 뒤 옛 화면 파일을 받지 못한 오류는 10초에 한 번까지 자동으로 새로고침합니다. [라우터](../../frontend/src/app/router.tsx) · [오류 화면](../../frontend/src/pages/RouteErrorPage.tsx) · [옛 파일 판별](../../frontend/src/lib/staleChunk.ts)
