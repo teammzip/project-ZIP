@@ -554,7 +554,7 @@ public class CommunityService {
             row.category(), row.title(), preview(row.body()), new PostResponse.Author(Long.toString(row.userId()), row.nickname()),
             row.userId() == viewerId, row.createdAt().toString(),
             row.updatedAt() == null ? row.createdAt().toString() : row.updatedAt().toString(),
-            row.likes(), row.liked(), row.reported(), row.comments(), row.views(), row.homeTip(), thumbnails.get(row.id())))
+            row.likes(), row.liked(), row.reported(), row.comments(), row.views(), thumbnails.get(row.id())))
             .toList();
     }
 
@@ -571,7 +571,7 @@ public class CommunityService {
         var commentResponses = comments.stream().map(c -> comment(c, viewerId)).toList();
         return new PostResponse(Long.toString(row.id()), region, row.category(), row.title(), row.body(), author,
             row.userId() == viewerId, createdAt, updatedAt, row.likes(), row.liked(), row.reported(), row.comments(),
-            row.views(), row.homeTip(), thumbnail, attachmentResponses, commentResponses);
+            row.views(), thumbnail, attachmentResponses, commentResponses);
     }
 
     private static PostResponse.Attachment attachment(CommunityRepository.AttachmentRow row) {

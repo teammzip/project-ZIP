@@ -14,7 +14,7 @@
 | POST `/api/auth/logout` | 현재 DB 세션 해제, 해당 토큰 즉시 차단 |
 | PATCH `/api/auth/me/password` | 현재 비밀번호 확인, 새 비밀번호 검증, 모든 DB 세션 해제 |
 | GET `/api/terms` | 비로그인 조회, 시행일이 지난 최신 문서 종류별 1개 |
-| 지도 9개 (`/api/places/**`, `/api/me/place-favorites/**`, `/api/me/map-settings`) | 아래 [지도](#지도) 참고 |
+| 지도 (`/api/places/**`, `/api/me/place-favorites/**`, `/api/me/place-lists/**`, `/api/me/saved-places`, `/api/me/map-settings`) | 아래 [지도](#지도) 참고 |
 | 커뮤니티 (`/api/posts/**`, `/api/comments/**`, `/api/reports`) | 아래 [커뮤니티](#커뮤니티) 참고 |
 | PATCH `/api/me/settings/notifications` | 로그인 회원의 알림 받기(전체 `notiOn` · 종류별 `notiTypes`)만 저장 |
 | `/api/bills/monthly/**` | 월별 고정 지출 조회·등록·수정·납부·해지·삭제 ([frontend/API.md 4-1](../frontend/API.md#4-1-월별-고정-지출-현재-화면이-쓰는-api)) |
@@ -189,7 +189,7 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 - **답글**: 댓글 `{ body, parentId }` → `comments.parent_id`. 한 단계만(답글에 단 답글은 맨 위 댓글로), 다른 글의 댓글 400, 없는 · 지운 댓글 404. 맨 위 댓글을 지워도 답글은 남고 화면이 "삭제된 댓글" 아래로 묶어요.
 - **삭제 기록**: `posts` · `comments`의 `deleted_by` · `delete_reason` (`db/migrations/20261115_04_community_admin.sql`). 본인 삭제는 본인 · 사유 없음, 운영자 삭제는 운영자 · 사유, 신고로 숨기면 "신고 처리로 숨김". 신고 목록 `target.deleteReason`.
 - **아직 없음**: 문서 첨부.
-- **검증**: `CommunityIntegrationTests` 7개, `AdminCommunityIntegrationTests` 5개 (권한 · 운영자 댓글 · 삭제와 신고 처리 · 신고 숨김/기각 · 홈 꿀팁).
+- **검증**: `CommunityIntegrationTests` 7개, `AdminCommunityIntegrationTests` 5개 (권한 · 운영자 댓글 · 삭제와 신고 처리 · 신고 숨김/기각).
 
 ## 회원 관리 · 경고 · 정지
 
@@ -353,10 +353,10 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | GET `/api/places/categories` | `place_categories` 15개를 `sort_order` 순서로 |
 | GET `/api/places?regionId=&category=&q=&filter=` | 동네 장소. `category`는 종류 이름, `q`는 이름·설명·종류에 포함된 글자(최대 40자), `filter`는 `24h`·`cheap`·`quiet`. 가까운 순 |
 | POST `/api/places/ai-search` | 프론트 `features/map/aiFind.ts`와 같은 키워드 규칙으로 최대 5곳 + `reasons` (실제 AI 미연결) |
-| GET · PUT · DELETE `/api/me/place-favorites` | `place_favorites`. 없는 장소는 404, 두 번 저장해도 204. 카카오 장소(`kakao:id`)는 PUT 본문 `{ name, category }`로 `kakao_place_favorites`에 id · 이름 · 종류만 저장(주소 · 좌표 없음, 한 사람당 200곳, 이름 60자 · 없는 종류는 400) |
-| GET `/api/me/place-favorites/kakao` | 저장한 카카오 장소 `[{ id, name, category }]` (저장 목록용) |
-| GET `/api/me/saved-places` | 저장한 장소 키·카카오 장소 이름과 종류·저장 리스트를 `{ favorites, kakaoFavorites, lists }` 한 번에 반환. 리스트 준비 규칙은 `/api/me/place-lists`와 같음. [지도 저장 리스트](../wiki/topics/map-place-ids.md#장소-검색과-저장-리스트) |
-| GET · POST · PATCH · DELETE `/api/me/place-lists` | 저장 리스트 `place_lists` · `place_list_items` (`db/migrations/20261115_03_place_lists.sql`). GET에서 리스트가 없으면 "내 장소"를 만들고 미분류 즐겨찾기는 첫 리스트에 넣음. 이름 20자 · 회원 안 중복 409 · 20개까지 · 색 `#RRGGBB`. 삭제 시 이 리스트에만 있던 장소는 저장 해제. [조회 트랜잭션](../wiki/topics/map-place-ids.md#저장-리스트-조회의-회원-잠금) |
+| POST `/api/places/nearby` | AI 근처 탐색. `{ q, lat, lon }` 위치의 카카오 검색 결과를 반경 1km · 가까운 순 · 최대 15곳으로 반환. DB 장소 대체 없음(카카오 사용 불가 503, 한도 429). [근처 탐색](../wiki/topics/map-place-ids.md#장소-검색과-저장-리스트) |
+| PUT · DELETE `/api/me/place-favorites/{placeId}` | `place_favorites`. 없는 장소는 404, 두 번 저장해도 204. 카카오 장소(`kakao:id`)는 PUT 본문 `{ name, category }`로 `kakao_place_favorites`에 id · 이름 · 종류만 저장(주소 · 좌표 없음, 한 사람당 200곳, 이름 60자 · 없는 종류는 400) |
+| GET `/api/me/saved-places` | 저장한 장소 키·카카오 장소 이름과 종류·저장 리스트를 `{ favorites, kakaoFavorites, lists }` 한 번에 반환. 리스트가 없으면 "내 장소"를 만들고 미분류 즐겨찾기는 첫 리스트에 넣음. [조회 트랜잭션](../wiki/topics/map-place-ids.md#저장-리스트-조회의-회원-잠금) · [지도 저장 리스트](../wiki/topics/map-place-ids.md#장소-검색과-저장-리스트) |
+| POST · PATCH · DELETE `/api/me/place-lists` | 저장 리스트 `place_lists` · `place_list_items` (`db/migrations/20261115_03_place_lists.sql`). 이름 20자 · 회원 안 중복 409 · 20개까지 · 색 `#RRGGBB`. 삭제 시 이 리스트에만 있던 장소는 저장 해제 |
 | PUT `/api/me/place-favorites/{placeId}/lists` | `{ listIds, name?, category? }` 로 리스트 소속을 통째로 바꿈. 비우면 저장 해제, 다른 회원 리스트는 404 |
 | GET · PUT `/api/me/map-settings` | `user_settings.map_categories · map_keywords`. NULL이면 정렬 순서 앞 4종류 · 빈 검색어. 없는 종류, 종류와 같은 검색어(12자 이내)는 400 |
 | GET · POST `/api/places/{id}/reviews` | 등록은 `PlaceReviewRequest.Create`를 사용해요. DB 장소는 `place_reviews`(저장 · 고치기 · 지우기 후 `places.rating_avg · review_count` 갱신), 카카오 장소(`kakao:…`)는 `kakao_place_reviews`(id · 이름 + 리뷰, `name` 필수)에 저장해요. 한 사람당 한 장소 하나(두 번이면 409). 우리 서버에만 저장해요. |

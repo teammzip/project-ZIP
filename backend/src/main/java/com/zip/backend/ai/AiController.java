@@ -36,11 +36,6 @@ public class AiController {
         return ai.create(userId(jwt), request.entryPoint(), request.topic());
     }
 
-    @GetMapping("/api/ai/conversations/{id}/messages")
-    public List<AiMessageResponse> messages(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
-        return ai.messages(userId(jwt), id);
-    }
-
     @GetMapping("/api/ai/conversations/{id}/messages/page")
     public AiMessageResponse.Page messagePage(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
         @RequestParam(defaultValue = "40") int limit, @RequestParam(required = false) Long beforeId) {

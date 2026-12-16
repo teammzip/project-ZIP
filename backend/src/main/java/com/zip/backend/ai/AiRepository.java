@@ -74,11 +74,6 @@ public class AiRepository {
             this::conversation, userId, entryPoint, limit);
     }
 
-    public List<Message> messages(long conversationId) {
-        return jdbc.query("SELECT id, role, content, card_type, card_data, created_at FROM ai_messages WHERE conversation_id = ? ORDER BY id",
-            this::message, conversationId);
-    }
-
     Optional<Message> reply(long userId, long conversationId, long replyId) {
         return jdbc.query("""
             SELECT m.id, m.role, m.content, m.card_type, m.card_data, m.created_at

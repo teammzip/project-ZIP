@@ -91,10 +91,6 @@
   color: var(--color-muted);
 }
 
-.prefix {
-  font-size: 15px;
-}
-
 /* 입력칸 안 작은 버튼 (인증 · 확인) */
 .lineBtn {
   flex: none;

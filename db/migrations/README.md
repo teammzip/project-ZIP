@@ -183,12 +183,12 @@ WHERE TABLE_SCHEMA = DATABASE()
 ## 마이그레이션을 새로 만들 때
 
 1. [`db/flyway/`](../flyway)에 가장 높은 버전보다 1 큰 정수 버전의 SQL을 추가합니다. 최신 파일이 `V8`이면 예를 들어 `V9__add_example.sql`로 만듭니다. 설명에 소문자 영문·숫자·밑줄을 사용합니다. JDBC URL이 고른 DB에서 실행되도록 `USE`와 DB 자체를 만드는 SQL은 빼세요. 기존 버전 파일의 내용과 이름은 유지합니다.
-2. 구조를 바꾸면 최신 스키마 스냅샷 `db/schema.sql`에 같은 구조를 반영합니다. 약관 본문 동기화도 현재 다음 버전을 지정해 저장소 루트에서 실행합니다. 다음 버전이 `V9`이면 명령은 `node db/tools/terms-sync.cjs V9__terms_sync.sql`입니다. 전국 데이터가 바뀌면 변환 도구를 별도 체크아웃에서 실행해 새 SQL을 만들고 결과를 다음 Flyway 버전으로 반영합니다.
+2. 구조를 바꾸면 최신 스키마 스냅샷 `db/schema.sql`에 같은 구조를 반영합니다. 표·컬럼·제약을 바꾸면 [DB 설계 문서](../README.md)의 표 목록·관계도·컬럼 설명·표 수도 함께 고칩니다. 빠지면 3번의 정적 검사가 실패합니다. 약관 본문 동기화도 현재 다음 버전을 지정해 저장소 루트에서 실행합니다. 다음 버전이 `V9`이면 명령은 `node db/tools/terms-sync.cjs V9__terms_sync.sql`입니다. 전국 데이터가 바뀌면 변환 도구를 별도 체크아웃에서 실행해 새 SQL을 만들고 결과를 다음 Flyway 버전으로 반영합니다.
 3. 저장소 최상위에서 비교 자료를 갱신하고 검사합니다. 새 버전 파일은 검사 경로에 자동 포함됩니다. 새 DB와 `V4` 등록 DB에서 `flywayMigrate`와 `flywayInfo` 결과를 확인합니다.
 
 ```powershell
 node db/tests/generate-schema-audit.cjs                                   # schema_expected.json · 15/20번 감사 SQL 갱신
-node --test --test-reporter=spec db/tests/schema-assets.test.cjs          # 빠진 파일 · 새 DB 와 업그레이드 DB 구조 비교
+node --test --test-reporter=spec db/tests/schema-assets.test.cjs          # 빠진 파일 · 새 DB 와 업그레이드 DB 구조 비교 · db/README.md 대조
 node db/tests/run-isolated-mysql.cjs                                      # 격리 MySQL 9.6 에서 전체 실행 검증
 ```
 

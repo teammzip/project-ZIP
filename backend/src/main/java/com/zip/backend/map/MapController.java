@@ -42,9 +42,6 @@ public class MapController {
         return map.aiSearch(userId(jwt), request);
     }
 
-    @GetMapping("/api/me/place-favorites")
-    public List<String> favorites(@AuthenticationPrincipal Jwt jwt) { return map.favorites(userId(jwt)); }
-
     @PutMapping("/api/me/place-favorites/{placeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void addFavorite(@AuthenticationPrincipal Jwt jwt, @PathVariable String placeId,
@@ -61,11 +58,7 @@ public class MapController {
         map.setPlaceLists(userId(jwt), placeId, input);
     }
 
-    /** 저장 리스트: [{ id, name, color, placeIds }] (처음이면 "내 장소"를 만들어 줌) */
-    @GetMapping("/api/me/place-lists")
-    public List<PlaceResponse.PlaceList> placeLists(@AuthenticationPrincipal Jwt jwt) { return map.placeLists(userId(jwt)); }
-
-    /** 저장한 장소 · 카카오 장소 이름 · 저장 리스트를 한 번에 (리스트 준비는 /api/me/place-lists 와 같음) */
+    /** 저장한 장소 · 카카오 장소 이름 · 저장 리스트를 한 번에 (리스트가 없으면 "내 장소"를 만들어 줌) */
     @GetMapping("/api/me/saved-places")
     public PlaceResponse.SavedPlaces savedPlaces(@AuthenticationPrincipal Jwt jwt) { return map.savedPlaces(userId(jwt)); }
 
@@ -85,10 +78,6 @@ public class MapController {
     @DeleteMapping("/api/me/place-lists/{listId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deletePlaceList(@AuthenticationPrincipal Jwt jwt, @PathVariable String listId) { map.deletePlaceList(userId(jwt), listId); }
-
-    /** 저장한 카카오 장소의 이름 · 종류 (저장 목록용) */
-    @GetMapping("/api/me/place-favorites/kakao")
-    public List<PlaceResponse.KakaoFavorite> kakaoFavorites(@AuthenticationPrincipal Jwt jwt) { return map.kakaoFavorites(userId(jwt)); }
 
     @DeleteMapping("/api/me/place-favorites/{placeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

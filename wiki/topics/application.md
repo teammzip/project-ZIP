@@ -149,7 +149,7 @@ AI 사진 고지서 결정의 `LockedDraft`는 내부 DB 조회 모델입니다.
 
 [게시글 공감·취소 응답 DTO](community-operations.md#게시글-공감-응답-dto)는 PR #209에 반영됐습니다. [인기 검색어 기록 요청·목록 응답 DTO](community-operations.md#인기-검색어-요청응답-dto)는 2026-12-08 로컬 작업 트리에 적용했습니다.
 
-PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 DTO](service-integrations.md#저장된-ai-메시지의-카드-응답-dto)를 적용했습니다. 카드별 필수·선택 필드를 OpenAPI와 프론트에 명시하고, 이전 기록의 생략 필드와 원래 JSON을 보존합니다. [메시지 응답](../../backend/src/main/java/com/zip/backend/ai/AiMessageResponse.java) · [저장 데이터 읽기](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L216) · [카드 복원](../../frontend/src/features/ai/api.ts#L21)
+PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 DTO](service-integrations.md#저장된-ai-메시지의-카드-응답-dto)를 적용했습니다. 카드별 필수·선택 필드를 OpenAPI와 프론트에 명시하고, 이전 기록의 생략 필드와 원래 JSON을 보존합니다. [메시지 응답](../../backend/src/main/java/com/zip/backend/ai/AiMessageResponse.java) · [저장 데이터 읽기](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L211) · [카드 복원](../../frontend/src/features/ai/api.ts#L21)
 
 가계부와 AI 사진 고지서의 [공통 저장 입력 DTO](fixed-expenses.md#사진-고지서의-공통-저장-입력)는 2026-12-07에 적용했습니다. 수입 문서 미리보기는 신규 인식과 기존 등록 결과를 `IncomeReadResult`의 두 응답 타입으로 구분합니다. [문서 DTO](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L46)
 
@@ -166,7 +166,7 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 
 메모 폴더 목록과 등록·이름 변경은 `{ id, name }` 레코드 하나를 공유합니다. 관련 계약을 변경할 때 타입의 위치를 정리할 수 있습니다. [메모 폴더](../../backend/src/main/java/com/zip/backend/memo/MemoController.java#L22)
 
-2026-12-10 로컬 `backend`(`2366257`) 작업 트리 재검토. 화면별 응답을 나눠 관리자 게시글에는 [목록·상세 분리](community-operations.md#관리자-게시글-목록상세-응답-dto), 장소 리뷰에는 [목록·개수·수정 조회](map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)를 적용했습니다. 댓글 응답의 `reported`와 `parentId`는 관리자 상세에서도 쓰는 공통 OpenAPI 스키마에 추가했습니다. [댓글 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L41)
+2026-12-10 로컬 `backend`(`2366257`) 작업 트리 재검토. 화면별 응답을 나눠 관리자 게시글에는 [목록·상세 분리](community-operations.md#관리자-게시글-목록상세-응답-dto), 장소 리뷰에는 [목록·개수·수정 조회](map-place-ids.md#내가-쓴-장소-리뷰-응답-dto)를 적용했습니다. 댓글 응답의 `reported`와 `parentId`는 관리자 상세에서도 쓰는 공통 OpenAPI 스키마에 추가했습니다. [댓글 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L40)
 
 2026-12-12 로컬 `backend`(`155b542`) 작업 트리에서 [AI 대화 생성·목록 계약 정리](service-integrations.md#ai-대화-응답-dto)와 [일정 등록·수정 요청 분리](calendar-notifications.md#일정-등록수정-요청-dto)를 적용했습니다. 일정은 등록의 필수값과 수정에서 생략한 값을 유지하는 규칙을 각각 요청 타입에 표현하며 음력 생일과 V20에서 이관한 기존 음력 기념일에 같은 검증을 사용합니다.
 
@@ -185,7 +185,7 @@ PR #209 병합 뒤 로컬 작업에서 [저장된 AI 메시지의 카드 응답 
 
 #### 회원 정보 수정 요청 DTO
 
-2026-12-06 적용. `PATCH /api/auth/me`의 `MemberUpdateRequest`가 키의 조합과 실제 JSON 자료형을 확인한 뒤 프로필 수정 또는 주소·동의 입력을 서비스에 넘깁니다. 프론트 타입과 OpenAPI는 프로필 편집, 회원 주소 변경, 소셜 첫 동의를 각각 표현합니다. 프로필 꾸미기 필드를 주소나 약관과 섞으면 `400`입니다. 닉네임은 세 요청에서 사용할 수 있고 성공하면 공통 `UserResponse`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/auth/MemberUpdateRequest.java) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts) · [OpenAPI](../../backend/openapi.yaml#L2656) · [프론트 API](../../frontend/API.md#1-인증--내-정보-)
+2026-12-06 적용. `PATCH /api/auth/me`의 `MemberUpdateRequest`가 키의 조합과 실제 JSON 자료형을 확인한 뒤 프로필 수정 또는 주소·동의 입력을 서비스에 넘깁니다. 프론트 타입과 OpenAPI는 프로필 편집, 회원 주소 변경, 소셜 첫 동의를 각각 표현합니다. 프로필 꾸미기 필드를 주소나 약관과 섞으면 `400`입니다. 닉네임은 세 요청에서 사용할 수 있고 성공하면 공통 `UserResponse`를 반환합니다. [요청 DTO](../../backend/src/main/java/com/zip/backend/auth/MemberUpdateRequest.java) · [프론트 요청 타입](../../frontend/src/features/auth/types.ts) · [OpenAPI](../../backend/openapi.yaml#L2604) · [프론트 API](../../frontend/API.md#1-인증--내-정보-)
 
 - **프로필 편집**은 생략한 필드를 유지합니다. 소개에 `null`을 보내면 빈 문자열, 사진·캐릭터·배경색에 `null`을 보내면 연결 해제를 저장합니다. 캐릭터와 배경색의 빈 문자열도 값을 지웁니다. 다른 회원의 사진을 보냈을 때는 닉네임 변경도 롤백합니다. [필드 검증](../../backend/src/main/java/com/zip/backend/auth/ProfilePatch.java) · [사진 및 롤백 검사](../../backend/src/test/java/com/zip/backend/AuthIntegrationTests.java)
 - **회원 주소 변경**은 동의한 회원이 비어 있지 않은 주소로 요청합니다. 같은 구에서는 동네 인증을 유지하고 구가 바뀌면 초기화합니다. **소셜 첫 동의**는 약관 네 항목을 모두 `true`로 보내고 현재 버전을 지정하며 주소는 선택입니다. 기존 요청의 주소나 동의 키에 명시적 `null`이 오면 그 값으로는 주소 변경이나 동의를 실행하지 않습니다. [회원 저장 서비스](../../backend/src/main/java/com/zip/backend/auth/AuthService.java#L129) · [동의·주소 통합 테스트](../../backend/src/test/java/com/zip/backend/ConsentAndProfileTests.java)
@@ -255,7 +255,7 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 - 인기 검색어와 오타 교정 후보에 [공개 글 존재 확인](community-operations.md#인기-검색어-후보의-공개-글-확인)을 적용했습니다.
 - 내 집 정보의 [대출 설정 조회](home-info.md#대출-설정-조회와-정산)를 2회에서 1회로 줄였습니다. 저장에서도 변경 전·후의 대출 설정을 각각 재사용합니다.
 - AI 화면과 홈 AI 창은 최근 메시지 한 페이지를 요청합니다. AI 화면에서는 메시지 ID를 기준으로 이전 페이지를 열 수 있습니다. [대화 메시지 나눠 읽기](service-integrations.md#대화-메시지-나눠-읽기)
-- OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 12월 7일 점검에서 찾은 댓글 필드, 일정 조회와 AI 대화 생성·목록 계약 차이도 각 작업에서 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L39) · [AI 대화 계약](service-integrations.md#ai-대화-응답-dto)
+- OpenAPI 스키마와 실제 HTTP 응답을 CI에서 비교하면 필드·자료형·생략·`null` 규칙의 누락을 발견할 수 있습니다. 11월 27일의 [API 계약 점검](#api-데이터-계약과-dto)에서 `User`의 `birth`·`banCount`, `Post`의 `reported`·`homeTip`, `Bill`의 `homeManaged`가 보완됐습니다. 12월 7일 점검에서 찾은 댓글 필드, 일정 조회와 AI 대화 생성·목록 계약 차이도 각 작업에서 갱신했습니다. [일정 조회 계약](calendar-notifications.md#일정-응답-dto) · [댓글 응답 DTO](../../backend/src/main/java/com/zip/backend/community/PostResponse.java#L38) · [AI 대화 계약](service-integrations.md#ai-대화-응답-dto)
 
 #### 2026-12-09 후속 조회·캐시 후보
 
@@ -288,8 +288,8 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 
 | API | 현재 상태와 활용 조건 |
 | --- | --- |
-| `PATCH /api/me/place-lists/{listId}` | 화면에서 저장 리스트를 생성·삭제하고 장소를 넣을 수 있습니다. 기존 리스트의 이름·색상 편집을 추가할 때 활용할 수 있습니다. [지도 컨트롤러](../../backend/src/main/java/com/zip/backend/map/MapController.java#L79) · [저장 화면](../../frontend/src/features/map/components/SaveSheet.tsx) |
-| `DELETE /api/ai/conversations/{id}` | 설정의 데이터 초기화는 전체 대화를 지웁니다. 사용자가 대화 한 건을 골라 삭제하는 기능에 활용할 수 있습니다. [AI 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L70) · [설정 화면](../../frontend/src/pages/my/SettingsPage.tsx) |
+| `PATCH /api/me/place-lists/{listId}` | 화면에서 저장 리스트를 생성·삭제하고 장소를 넣을 수 있습니다. 기존 리스트의 이름·색상 편집을 추가할 때 활용할 수 있습니다. [지도 컨트롤러](../../backend/src/main/java/com/zip/backend/map/MapController.java#L72) · [저장 화면](../../frontend/src/features/map/components/SaveSheet.tsx) |
+| `DELETE /api/ai/conversations/{id}` | 설정의 데이터 초기화는 전체 대화를 지웁니다. 사용자가 대화 한 건을 골라 삭제하는 기능에 활용할 수 있습니다. [AI 컨트롤러](../../backend/src/main/java/com/zip/backend/ai/AiController.java#L65) · [설정 화면](../../frontend/src/pages/my/SettingsPage.tsx) |
 | `GET /api/events/search` | 현재 화면은 받은 일정에서 제목을 검색합니다. 일정 전체를 한 번에 받지 않고 기간별로 조회하는 구조로 전환할 때 서버 검색을 검토할 수 있습니다. 현재 서버 검색은 최대 100건을 반환합니다. [일정 검색 서비스](https://github.com/teammzip/project-ZIP/blob/5574d0a8e21ca30774cab35b618c849b89bec63b/backend/src/main/java/com/zip/backend/calendar/CalendarService.java#L67) · [일정 화면](../../frontend/src/features/life/components/CalendarBoard.tsx#L464) |
 | `GET /api/regions` | 로그인 없이 시·도와 시·군·구의 ID, 이름, 상위 지역 ID를 조회합니다. 첫 주거 설문의 검색은 [`POST /api/geocode`](service-integrations.md#주소-찾기-서버-경유)를 사용합니다. 서버 ID를 선택하는 행정구역 목록에 활용할 수 있고 동·읍·면이나 상세주소 검색에는 별도 경로가 필요합니다. [지역 목록](../../backend/src/main/java/com/zip/backend/region/RegionController.java#L22) · [설문 주소 검색](../../frontend/src/features/onboarding/AddressSearch.tsx#L30) |
 | `GET /api/regions/{id}/neighbors` | 로그인 없이 지정한 지역의 인접 지역을 조회합니다. 현재 ‘주변 동네’ 탭은 로그인 회원의 동네와 이웃을 함께 반환하는 `GET /api/posts/neighbors`를 호출합니다. 사용자가 임의의 지역을 골라 주변을 살펴보는 기능에 활용할 수 있습니다. [인접 지역](../../backend/src/main/java/com/zip/backend/region/RegionController.java#L32) · [커뮤니티 요청](../../frontend/src/features/community/server.ts#L76) |
@@ -322,23 +322,34 @@ V23의 내 정보 수정과 설문 저장은 `birthdayDisplay`를 선택 항목�
 
 ### 2026-12-06 사용처 재확인
 
-- `TabNav`를 렌더링하는 곳은 마이페이지 레이아웃 한 곳이며 기본 밑줄 스타일을 사용합니다. 호출처가 없는 `pill`·`chip` 변형과 연결된 CSS 변수가 정리 후보입니다. [공통 탭](../../frontend/src/components/ui/TabNav.tsx) · [호출 화면](../../frontend/src/pages/my/MyLayout.tsx) · [스타일 변수](../../frontend/src/styles/surface.module.css)
+- (2026-12-17 삭제) `TabNav`를 렌더링하는 곳은 마이페이지 레이아웃 한 곳이며 기본 밑줄 스타일을 사용합니다. 호출처가 없는 `pill`·`chip` 변형과 연결된 CSS 변수가 정리 후보입니다. [공통 탭](../../frontend/src/components/ui/TabNav.tsx) · [호출 화면](../../frontend/src/pages/my/MyLayout.tsx) · [스타일 변수](../../frontend/src/styles/surface.module.css)
 - 생활 설정의 전체 GET·PUT은 프론트 호출이 없어 2026-12-14에 없앴습니다(KAN-503). OpenAPI·`API.md`·Postman·백엔드 테스트도 함께 정리했습니다. 스테이징 접근 기록으로 외부 호출이 없었는지는 확인하지 않았습니다. 내 집 정보의 내부 조회와 현재 화면이 호출하는 `PATCH /api/me/settings/notifications`는 그대로 사용합니다. [생활 설정 API](../../backend/src/main/java/com/zip/backend/settings/SettingsController.java) · [내 집 조회](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [알림 화면 요청](../../frontend/src/features/life/settingsApi.ts)
-- 커뮤니티의 `homeTip`은 응답과 프론트 변환에 남아 있지만 화면에서는 읽지 않습니다. `posts.is_home_tip`과 인덱스에 연결되므로 API 호환과 기존 데이터 확인이 필요한 후속 정리입니다. 공개 지역 목록과 이웃 목록은 다른 동네 탐색에서 사용합니다. [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [커뮤니티 요청](../../frontend/src/features/community/server.ts)
+- (2026-12-17에 응답·프론트·서버 조회에서 삭제) 커뮤니티의 `homeTip`은 응답과 프론트 변환에 남아 있지만 화면에서는 읽지 않습니다. `posts.is_home_tip`과 인덱스에 연결되므로 API 호환과 기존 데이터 확인이 필요한 후속 정리입니다. 공개 지역 목록과 이웃 목록은 다른 동네 탐색에서 사용합니다. [게시글 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [커뮤니티 요청](../../frontend/src/features/community/server.ts)
 
 #### 2026-12-13 작업 트리에서 재확인한 후보
 
 코드 읽기로 확인했고 실행 시간은 재지 않았습니다. `(같은 날 적용)`으로 표시한 항목만 적용했습니다.
 
-- (같은 날 적용, 커밋 전) [내 집 정보 저장 전 계약 조회 통합](home-info.md#내-집-정보대출-저장-요청-dto)과 지도 찜 저장·리스트 배정의 장소별 존재 확인을 작업 트리에서 확인했습니다. [찜 존재 확인](../../backend/src/main/java/com/zip/backend/map/MapService.java#L250)
-- **AI 고지서 인식 전 대화 조회 — 보류 (2026-12-14 사용자 결정, 줄어드는 조회 1회에 비해 뒤이은 AI 호출이 훨씬 길어 효과가 작음).** 대화 소유권·주제 확인과 메시지 수 제한 검사에서 같은 대화를 두 번 읽습니다. 사전 확인의 대화 조회 1회를 줄일 수 있습니다. 외부 인식이 끝나고 저장하기 직전의 세션·대화 확인과 메시지 수 제한은 보존합니다. [인식 진입점](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L49) · [AI 대화 검증](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L207)
+- (같은 날 적용, 커밋 전) [내 집 정보 저장 전 계약 조회 통합](home-info.md#내-집-정보대출-저장-요청-dto)과 지도 찜 저장·리스트 배정의 장소별 존재 확인을 작업 트리에서 확인했습니다. [찜 존재 확인](../../backend/src/main/java/com/zip/backend/map/MapService.java#L245)
+- **AI 고지서 인식 전 대화 조회 — 보류 (2026-12-14 사용자 결정, 줄어드는 조회 1회에 비해 뒤이은 AI 호출이 훨씬 길어 효과가 작음).** 대화 소유권·주제 확인과 메시지 수 제한 검사에서 같은 대화를 두 번 읽습니다. 사전 확인의 대화 조회 1회를 줄일 수 있습니다. 외부 인식이 끝나고 저장하기 직전의 세션·대화 확인과 메시지 수 제한은 보존합니다. [인식 진입점](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L49) · [AI 대화 검증](../../backend/src/main/java/com/zip/backend/ai/AiService.java#L202)
 - **첫 주거 설문의 내 집 정보 응답 조립.** 설문은 조회 응답에서 계약·생활 설정·대출값만 참조하고, 저장에서 반환한 내 집 정보 응답은 사용하지 않습니다. 설문에 필요한 조회와 응답 조립을 분리하면 대출 초안·이자 이력·관리비 응답용 조회를 줄일 수 있습니다. 회원 잠금, 변경 전 이자 정산, 관리비 갱신, 설문 롤백을 확인한 뒤 적용합니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java#L84) · [응답 조립](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java#L189)
 - **지도 설정의 분류·검색어 조회 통합 — 2026-12-14 적용.** 두 열을 SQL 한 번으로 읽고 JSON 배열은 Java에서 해석합니다. 저장값이 있으면 SQL 4회에서 1회, 없으면 3회에서 2회(기본 분류 조회 포함)로 줄었습니다. [지도 설정 조회](map-place-ids.md#지도-응답-dto)
 
 - (같은 날 적용) 장소 리뷰 신고 관리자 목록의 최신 500행 상한을 없애고 리뷰 묶음 페이지와 건수 조회로 바꿨습니다. [적용 내용](community-operations.md#장소-리뷰-신고-목록의-묶음-페이지). [저장소 조회](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRepository.java) · [관리자 화면](../../frontend/src/features/admin/components/AdminReviewReports.tsx)
 - (같은 날 적용) 설문의 집 정보 저장은 `Map`을 다시 읽지 않고 [설문 답변과 기존 계약 합치기](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingHomeInput.java)에서 저장 입력을 바로 만듭니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java)
-- 화면이 [저장 정보 일괄 조회](map-place-ids.md)와 AI 메시지 페이지 조회로 옮겨 가면서 찜·목록의 개별 `GET` 세 개와 페이지 없는 AI 메시지 `GET`은 현재 프론트 호출이 없습니다. 외부 호출을 확인한 뒤 정리할 후보입니다.
+- 화면이 [저장 정보 일괄 조회](map-place-ids.md)와 AI 메시지 페이지 조회로 옮겨 가면서 찜·목록의 개별 `GET` 세 개와 페이지 없는 AI 메시지 `GET`은 현재 프론트 호출이 없습니다. (2026-12-17 삭제 — [정리 내용](#2026-12-17-미사용-코드-정리))
 - (같은 날 적용) 시작·로그인 화면 등의 [로봇 그림](../../frontend/src/assets/images/robot-cut.webp)을 473×498 PNG 256KB에서 같은 크기의 WebP(품질 0.9) 29KB로 바꿨습니다. 투명도는 원본과 같고 색 차이는 PSNR 39.9dB였습니다.
+
+### 2026-12-17 미사용 코드 정리
+
+사용자 요청으로 `backend`의 `bdcc2dc` 기준 코드를 다시 조사해 지웠습니다. 컨트롤러 매핑 169개를 `frontend/src`의 요청과 메서드·경로로 대조했습니다. 스테이징에 배포한 web(`ce22cbd`)의 코드에도 지운 API 호출이 없습니다. 접근 기록은 보지 않아 저장소 밖 클라이언트의 호출은 확인하지 않았습니다.
+
+- **API 5개:** `GET /api/me/place-favorites`, `GET /api/me/place-favorites/kakao`, `GET /api/me/place-lists`(화면은 [`GET /api/me/saved-places`](map-place-ids.md#장소-검색과-저장-리스트) 하나로 읽음), 페이지 없는 `GET /api/ai/conversations/{id}/messages`(화면은 `/messages/page`), [`POST /api/me/salary/months/{month}/restore`](fixed-expenses.md#월급-미반영-사유와-명시적-재등록). OpenAPI·`API.md`·HTTP 예제와 백엔드 테스트를 함께 고쳤습니다.
+- **응답 필드:** 게시글의 `homeTip`. DB `posts.is_home_tip`과 인덱스는 [마이그레이션이 필요해](database.md) 남겼습니다.
+- **화면 코드:** 호출처가 없던 `locateRegion()`, 지도 `CAT_ICON`, `toggleFav`, 계정 화면의 `.prefix` 스타일, `TabNav`의 `pill`·`chip` 모양과 변수.
+- **도구:** 2026-11-15 적용 확인용 일회성 SQL `db/verify_20261115.sql`.
+- **남긴 것:** 테스트와 검증 스크립트만 쓰는 `BillInput.monthlyCreate`·`monthlyUpdate`, 수동 확인용 `backend/http/map.http`, Postman 컬렉션, 고정 지출 MySQL 재검증 스크립트.
+- **검증:** H2 백엔드 592건(590건 통과·2건 건너뜀), MySQL 8.0.46 통합 49건, 프론트 빌드·린트·Node 테스트 380건, 모의 응답을 쓰는 브라우저 테스트 55건이 통과했습니다. 실제 서버를 띄우는 브라우저 테스트(`test:e2e:real`)는 실행하지 않았습니다.
 
 ### 공통화와 기술 도입 후보
 

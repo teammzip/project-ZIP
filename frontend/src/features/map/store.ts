@@ -25,8 +25,6 @@ type MapState = {
   resetCats: () => void
   /** 저장한 카카오 장소의 이름 · 종류 (id → { n, cat }). 저장 목록에 보이려고 둠. 주소 · 좌표는 없음 */
   favNames: Record<string, FavName>
-  /** 카카오 장소는 meta(이름 · 종류)를 같이 넘겨요 — 서버에 id · 이름만 저장 */
-  toggleFav: (id: string, meta?: FavName) => void
   /** 저장 리스트 (서버 모드는 서버 값, 가짜 API 모드는 이 브라우저) */
   lists: PlaceList[]
   /** 가짜 API 모드: 리스트가 없으면 "내 장소"를 만들고, 리스트에 안 든 저장 장소를 첫 리스트에 넣음 */
@@ -112,14 +110,6 @@ export const useMapStore = create<MapState>()(
       removeCustom: (kw) => set((s) => ({ custom: s.custom.filter((x) => x !== kw) })),
       resetCats: () => set({ on: DEFAULT_CATS, custom: [] }),
       resetAll: () => set({ on: DEFAULT_CATS, custom: [], favs: [], favNames: {}, lists: [] }),
-      toggleFav: (id, meta) =>
-        set((s) => {
-          if (s.favs.includes(id)) {
-            const { [id]: _removed, ...favNames } = s.favNames
-            return { favs: s.favs.filter((x) => x !== id), favNames }
-          }
-          return { favs: [...s.favs, id], favNames: meta ? { ...s.favNames, [id]: meta } : s.favNames }
-        }),
     }),
     { name: 'zip-map', storage: createJSONStorage(() => localStorage), version: 1 },
   ),

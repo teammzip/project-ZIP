@@ -76,24 +76,6 @@ export const PLACES: Record<string, Place[]> = {
 /** 처음 지도 칩에 보이는 종류 (나머지는 "카테고리 편집"에서 켬) */
 export const DEFAULT_CATS = ['세탁방', '편의점', '약국', '마트']
 
-/** 칩 앞에 붙는 그림 */
-export const CAT_ICON: Record<string, string> = {
-  세탁방: '🧺',
-  편의점: '🏪',
-  약국: '💊',
-  마트: '🛒',
-  카페: '☕',
-  병원: '🏥',
-  헬스장: '🏋️',
-  은행: '🏦',
-  미용실: '💇',
-  다이소: '🧴',
-  공원: '🌳',
-  식당: '🍚',
-  반찬가게: '🥘',
-  세탁소: '👔',
-  주민센터: '🏛️',
-}
 
 export const PLACE_KINDS = Object.keys(PLACES)
 

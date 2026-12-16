@@ -14,7 +14,7 @@ ZIP은 앱에서 카카오 장소를 `kakao:<장소ID>`로 식별합니다. 접�
 
 ### 내가 쓴 장소 리뷰 응답 DTO
 
-2026-12-10 로컬 `backend`(`2366257`) 작업 트리에서 화면별 조회를 분리했습니다. 세 API 모두 인증된 회원 ID로 범위를 정합니다. [내 리뷰 목록](../../backend/openapi.yaml#L1636) · [개수](../../backend/openapi.yaml#L1651) · [수정용 단건](../../backend/openapi.yaml#L1712) · [프론트 API 계약](../../frontend/API.md#9-지도-) · [장소 리뷰 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java)
+2026-12-10 로컬 `backend`(`2366257`) 작업 트리에서 화면별 조회를 분리했습니다. 세 API 모두 인증된 회원 ID로 범위를 정합니다. [내 리뷰 목록](../../backend/openapi.yaml#L1618) · [개수](../../backend/openapi.yaml#L1633) · [수정용 단건](../../backend/openapi.yaml#L1694) · [프론트 API 계약](../../frontend/API.md#9-지도-) · [장소 리뷰 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewResponse.java) · [컨트롤러](../../backend/src/main/java/com/zip/backend/map/PlaceReviewController.java)
 
 | 화면 | 조회 | 응답 |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 문자열 키, 작�
 
 ### 장소 리뷰 등록·수정 요청 DTO
 
-2026-12-13 로컬 작업 트리에서 `POST /api/places/{id}/reviews`의 등록과 `PUT /api/places/{id}/reviews/mine`의 수정을 각각 `PlaceReviewRequest.Create`와 `PlaceReviewRequest.Update`로 분리했습니다. 두 요청은 성공 시 본문 없이 `204`를 반환하며, `rating`(1~5)은 필수입니다. 본문은 앞뒤 공백을 제거해 최대 300자이고, 생략하거나 비우면 본문 없이 저장합니다. 카카오 장소 등록에만 `name`(1~60자)이 필수입니다. 이전 수정 호출에 들어온 `name`은 무시합니다. [서버 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRequest.java) · [OpenAPI](../../backend/openapi.yaml#L1663) · [프론트 요청 타입](../../frontend/src/features/map/reviews.ts)
+2026-12-13 로컬 작업 트리에서 `POST /api/places/{id}/reviews`의 등록과 `PUT /api/places/{id}/reviews/mine`의 수정을 각각 `PlaceReviewRequest.Create`와 `PlaceReviewRequest.Update`로 분리했습니다. 두 요청은 성공 시 본문 없이 `204`를 반환하며, `rating`(1~5)은 필수입니다. 본문은 앞뒤 공백을 제거해 최대 300자이고, 생략하거나 비우면 본문 없이 저장합니다. 카카오 장소 등록에만 `name`(1~60자)이 필수입니다. 이전 수정 호출에 들어온 `name`은 무시합니다. [서버 DTO](../../backend/src/main/java/com/zip/backend/map/PlaceReviewRequest.java) · [OpenAPI](../../backend/openapi.yaml#L1645) · [프론트 요청 타입](../../frontend/src/features/map/reviews.ts)
 
 `photoIds`는 수정 시 남길 기존 사진과 새 사진의 최종 목록이며 최대 5개입니다. 서버는 첨부 순서를 보존하고 빠진 사진을 삭제 대상으로 표시합니다. 생략·`null`·`[]`는 기존 첨부를 모두 제거합니다. 화면은 수정용 단건 API로 기존 사진을 읽어 편집 목록에 채운 뒤 저장합니다. [첨부 검증과 정리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [프론트 API 안내](../../frontend/API.md#9-지도-)
 
@@ -40,7 +40,7 @@ H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 문자열 키, 작�
 
 회원 주소를 바꿀 때의 동네 인증 유지·초기화 규칙은 [회원 주소 변경 요청 DTO](application.md#회원-정보-수정-요청-dto)를 참고하세요.
 
-2026-11-28부터 저장 창에서 리스트의 이름과 색을 바꿀 수 있습니다(`PATCH /api/me/place-lists/{listId}`). 담긴 장소는 그대로입니다. 빈 이름과 다른 리스트와 같은 이름은 화면에서 먼저 막고, 서버의 409도 같은 안내를 보여 줍니다. 다른 기기에서 먼저 지운 리스트(404)는 안내한 뒤 목록을 다시 불러옵니다. [저장 창](../../frontend/src/features/map/components/SaveSheet.tsx) · [저장 리스트 OpenAPI](../../backend/openapi.yaml#L1896) · [검증](../../frontend/tests/map-place-list-edit.test.mjs)
+2026-11-28부터 저장 창에서 리스트의 이름과 색을 바꿀 수 있습니다(`PATCH /api/me/place-lists/{listId}`). 담긴 장소는 그대로입니다. 빈 이름과 다른 리스트와 같은 이름은 화면에서 먼저 막고, 서버의 409도 같은 안내를 보여 줍니다. 다른 기기에서 먼저 지운 리스트(404)는 안내한 뒤 목록을 다시 불러옵니다. [저장 창](../../frontend/src/features/map/components/SaveSheet.tsx) · [저장 리스트 OpenAPI](../../backend/openapi.yaml#L1859) · [검증](../../frontend/tests/map-place-list-edit.test.mjs)
 
 장소 검색은 지도 중심이나 저장된 집 좌표를 사용하며 종류·검색어·조건을 적용합니다. 카카오 검색이 사용할 수 없는 경우 일반 지도 목록은 ZIP DB의 장소로 대체합니다. 사용량 제한·오류는 `X-Place-Notice`로 전달하며, 카카오 검색 응답 자체는 이력으로 영구 저장하지 않습니다. 즐겨찾기에는 필요한 장소 ID·이름·분류를 저장합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [카카오 사용량 처리](../../backend/src/main/java/com/zip/backend/map/KakaoQuota.java)
 
@@ -50,17 +50,19 @@ H2 13건과 모의 API를 사용한 격리 WebKit 1건에서 문자열 키, 작�
 
 장소를 여러 저장 리스트에 넣을 수 있습니다. 해당 장소를 유일하게 담은 리스트를 삭제하거나 소속 리스트를 모두 해제하면 즐겨찾기에서 빠집니다. 카카오 리뷰는 ZIP에 저장되며, 회원당 같은 장소에 하나만 작성할 수 있습니다. [지도 저장 처리](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [리뷰 처리](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java)
 
-2026-12-13부터 지도 화면과 저장 창은 `GET /api/me/saved-places` 한 번으로 저장 장소 키·카카오 장소 이름·저장 리스트를 받습니다. 요청 3회가 1회가 됐고 세 값은 같은 조회 시점의 것입니다. 리스트 생성과 미분류 장소 배정은 아래 리스트 조회와 같은 코드를 씁니다. 기존 조회 경로 3개는 남겨 두었고, 새 프론트보다 백엔드를 먼저 배포해야 합니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [프론트 동기화](../../frontend/src/features/map/useMapData.ts) · [리스트 통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceListIntegrationTests.java)
+2026-12-13부터 지도 화면과 저장 창은 `GET /api/me/saved-places` 한 번으로 저장 장소 키·카카오 장소 이름·저장 리스트를 받습니다. 요청 3회가 1회가 됐고 세 값은 같은 조회 시점의 것입니다. 리스트 생성과 미분류 장소 배정은 아래 조회 규칙을 따릅니다. 새 프론트보다 백엔드를 먼저 배포해야 합니다. 화면 호출이 없어진 기존 조회 경로 3개(`GET /api/me/place-favorites`·`/place-favorites/kakao`·`/place-lists`)는 2026-12-17에 지웠습니다. [지도 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [프론트 동기화](../../frontend/src/features/map/useMapData.ts) · [리스트 통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceListIntegrationTests.java)
+
+AI 화면과 홈 AI 창의 **근처 탐색**은 사용자가 **현재 위치** 또는 **등록한 동네**를 고르면 `POST /api/places/nearby`를 호출합니다. 카카오 검색 결과만 반경 1km 안에서 가까운 순으로 최대 15곳 받으며, 카카오를 쓸 수 없으면 DB 장소로 대체하지 않고 오류를 안내합니다. 검색 기준점과 결과는 지도에서 보기로 넘길 때도 브라우저 탭의 메모리에만 둡니다. 2026-12-17 코드 확인. [근처 탐색 요청](../../frontend/src/features/ai/nearbySearch.ts) · [지도로 넘기기](../../frontend/src/features/map/nearbyMap.ts) · [서버 검색](../../backend/src/main/java/com/zip/backend/map/MapService.java)
 
 ### 저장 리스트 조회의 회원 잠금
 
-2026-12-10 `backend`의 `2366257` 기준 작업 트리에서 `GET /api/me/place-lists`의 일반 조회와 보정을 분리했습니다. 일반 조회는 회원 행을 잠그지 않고 하나의 읽기 전용 `REPEATABLE READ` 트랜잭션에서 리스트·장소·즐겨찾기의 같은 시점 데이터를 읽습니다. 다른 기기의 변경이 진행 중이면 마지막으로 커밋된 상태를 반환합니다. [저장 리스트 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [저장 리스트 SQL](../../backend/src/main/java/com/zip/backend/map/MapRepository.java)
+2026-12-10 `backend`의 `2366257` 기준 작업 트리에서 저장 리스트 조회(당시 `GET /api/me/place-lists`, 지금은 `GET /api/me/saved-places`)의 일반 조회와 보정을 분리했습니다. 일반 조회는 회원 행을 잠그지 않고 하나의 읽기 전용 `REPEATABLE READ` 트랜잭션에서 리스트·장소·즐겨찾기의 같은 시점 데이터를 읽습니다. 다른 기기의 변경이 진행 중이면 마지막으로 커밋된 상태를 반환합니다. [저장 리스트 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [저장 리스트 SQL](../../backend/src/main/java/com/zip/backend/map/MapRepository.java)
 
 리스트가 없거나 어느 리스트에도 들지 않은 즐겨찾기가 있으면 별도 트랜잭션에서 회원 행을 잠근 뒤 다시 읽습니다. 여전히 리스트가 없으면 `내 장소`를 하나 만들고, 미분류 즐겨찾기는 정렬상 첫 리스트에 넣습니다. 리스트 생성·이름과 색 수정·삭제, 즐겨찾기 저장·해제·배정도 같은 회원 행을 먼저 잠급니다. 최초·보정 조회에는 읽기가 추가될 수 있고, 같은 회원의 쓰기는 순서대로 처리됩니다. [서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java) · [동시성 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 
 리스트를 지울 때는 삭제된 리스트에 들어 있었고 다른 리스트에는 없는 장소만 저장 해제합니다. 삭제한 리스트에 속한 적이 없는 미분류 즐겨찾기는 보존하고 다음 목록 조회에서 배정합니다. 응답은 기존 `{ id, name, color, placeIds }`를 사용합니다. [저장 리스트 통합 테스트](../../backend/src/test/java/com/zip/backend/map/PlaceListIntegrationTests.java) · [지도 API](../../frontend/API.md#9-지도-)
 
-2026-12-14 코드 점검에서 리스트 삭제가 회원의 모든 리스트 항목과 즐겨찾기를 읽고, 해제 대상마다 `DELETE`를 실행하는 것을 확인했습니다. 삭제할 리스트에서 다른 리스트에 남지 않는 장소 키만 조회하고 일반·카카오 즐겨찾기를 각각 일괄 해제하는 후보가 남아 있습니다. 회원 잠금, 다른 리스트에 남은 장소와 삭제 전 미분류 즐겨찾기 보존을 확인한 뒤 비교합니다. 운영 빈도와 실행 시간은 미측정입니다. [삭제 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java#L366) · [리스트 항목 조회](../../backend/src/main/java/com/zip/backend/map/MapRepository.java#L145)
+2026-12-14 코드 점검에서 리스트 삭제가 회원의 모든 리스트 항목과 즐겨찾기를 읽고, 해제 대상마다 `DELETE`를 실행하는 것을 확인했습니다. 삭제할 리스트에서 다른 리스트에 남지 않는 장소 키만 조회하고 일반·카카오 즐겨찾기를 각각 일괄 해제하는 후보가 남아 있습니다. 회원 잠금, 다른 리스트에 남은 장소와 삭제 전 미분류 즐겨찾기 보존을 확인한 뒤 비교합니다. 운영 빈도와 실행 시간은 미측정입니다. [삭제 서비스](../../backend/src/main/java/com/zip/backend/map/MapService.java#L358) · [리스트 항목 조회](../../backend/src/main/java/com/zip/backend/map/MapRepository.java#L145)
 
 지도 백엔드 테스트 36건과 격리 MySQL 8.0 동시성 테스트 3건이 통과했습니다. MySQL에서 즐겨찾기 삭제가 커밋되기 전에도 일반 조회가 먼저 끝나는 것, 동시 첫 조회가 기본 리스트와 장소 배정을 하나씩 만드는 것, 보정 대기 중 해제된 즐겨찾기가 다시 배정되지 않는 것을 확인했습니다. 운영 응답 시간은 미측정입니다. [동시성 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 

@@ -29,7 +29,7 @@ const summary = {
   id: '10', region: { id: '2', name: '서울특별시 마포구' }, category: 'TIP', title: '사진 글',
   preview: '본문 전체를 보존해요', author: { id: '1', nickname: '마포주민' },
   mine: true, createdAt: '2026-12-12T01:00:00Z', updatedAt: '2026-12-12T02:00:00Z',
-  views: 12, likes: 3, liked: true, reported: false, homeTip: false, commentCount: 1,
+  views: 12, likes: 3, liked: true, reported: false, commentCount: 1,
   thumbnail: '/api/files/content/photo',
 }
 const detail = {

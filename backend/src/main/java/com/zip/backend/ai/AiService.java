@@ -96,11 +96,6 @@ public class AiService {
         return new AiConversationResponse.Created(Long.toString(id));
     }
 
-    public List<AiMessageResponse> messages(long userId, long conversationId) {
-        owned(userId, conversationId);
-        return repository.messages(conversationId).stream().map(this::view).toList();
-    }
-
     public AiMessageResponse.Page messagePage(long userId, long conversationId, Long beforeId, int limit) {
         if (limit < 1 || limit > MAX_PAGE_SIZE) throw new ApiException(400, "메시지 조회 개수는 1개부터 40개까지예요.");
         if (beforeId != null && beforeId <= 0) throw new ApiException(400, "이전 메시지 기준을 확인해 주세요.");

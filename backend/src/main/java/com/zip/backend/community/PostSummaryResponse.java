@@ -21,6 +21,5 @@ public record PostSummaryResponse(
     boolean reported,
     int commentCount,
     long views,
-    boolean homeTip,
     @JsonInclude(JsonInclude.Include.ALWAYS) String thumbnail
 ) {}

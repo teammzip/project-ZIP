@@ -588,7 +588,7 @@ class MySqlIntegrationTests {
         long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'mapready'", Long.class);
         call(token, put("/api/me/place-favorites/kakao:101"), "{\"name\":\"가게\",\"category\":\"카페\"}")
             .andExpect(status().isNoContent());
-        call(token, get("/api/me/place-lists"), null).andExpect(status().isOk());
+        call(token, get("/api/me/saved-places"), null).andExpect(status().isOk());
 
         var removed = new CountDownLatch(1);
         var commit = new CountDownLatch(1);
@@ -600,11 +600,11 @@ class MySqlIntegrationTests {
                 awaitLatch(commit);
             }));
             awaitLatch(removed);
-            pool.submit(() -> call(token, get("/api/me/place-lists"), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].placeIds[0]").value("kakao:101"))).get(5, TimeUnit.SECONDS);
+            pool.submit(() -> call(token, get("/api/me/saved-places"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lists[0].placeIds[0]").value("kakao:101"))).get(5, TimeUnit.SECONDS);
             commit.countDown();
             write.get(5, TimeUnit.SECONDS);
-            call(token, get("/api/me/place-lists"), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].placeIds").isEmpty());
+            call(token, get("/api/me/saved-places"), null).andExpect(status().isOk()).andExpect(jsonPath("$.lists[0].placeIds").isEmpty());
         } finally {
             commit.countDown();
             pool.shutdownNow();
@@ -617,9 +617,9 @@ class MySqlIntegrationTests {
         long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'mapfirst'", Long.class);
         call(token, put("/api/me/place-favorites/kakao:102"), "{\"name\":\"가게\",\"category\":\"카페\"}")
             .andExpect(status().isNoContent());
-        Callable<ResultActions> read = () -> call(token, get("/api/me/place-lists"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("내 장소"))
-            .andExpect(jsonPath("$[0].placeIds.length()").value(1)).andExpect(jsonPath("$[0].placeIds[0]").value("kakao:102"));
+        Callable<ResultActions> read = () -> call(token, get("/api/me/saved-places"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.lists.length()").value(1)).andExpect(jsonPath("$.lists[0].name").value("내 장소"))
+            .andExpect(jsonPath("$.lists[0].placeIds.length()").value(1)).andExpect(jsonPath("$.lists[0].placeIds[0]").value("kakao:102"));
 
         var pool = Executors.newFixedThreadPool(2);
         try (var connection = jdbc.getDataSource().getConnection(); var lock = connection.prepareStatement(Sql.LOCK_USER)) {
@@ -663,9 +663,9 @@ class MySqlIntegrationTests {
                 awaitLatch(commit);
             }));
             awaitLatch(removed);
-            var read = pool.submit(() -> call(token, get("/api/me/place-lists"), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("산책"))
-                .andExpect(jsonPath("$[0].placeIds").isEmpty()));
+            var read = pool.submit(() -> call(token, get("/api/me/saved-places"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lists.length()").value(1)).andExpect(jsonPath("$.lists[0].name").value("산책"))
+                .andExpect(jsonPath("$.lists[0].placeIds").isEmpty()));
             awaitMemberLockWaiters(user, 1);
             commit.countDown();
             write.get(5, TimeUnit.SECONDS);
@@ -817,29 +817,6 @@ class MySqlIntegrationTests {
             .andExpect(jsonPath("$[0].registrationSource").value("direct"));
         call(token,get("/api/ledger/income-summary").param("timeZone","UTC"),null)
             .andExpect(status().isOk()).andExpect(jsonPath("$['"+month+"']").value(2900000));
-    }
-
-    @Test
-    void deletedSalaryRestoresOnceUnderConcurrentRequests() throws Exception {
-        String token = login("mysalrestore");
-        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id='mysalrestore'",Long.class);
-        String month = YearMonth.now(ZoneOffset.UTC).toString();
-        jdbc.update("INSERT INTO salary_settings(user_id,amount,payment_day,start_month) VALUES (?,2700000,1,?)",user,month);
-        jdbc.update("INSERT INTO salary_records(user_id,period_ym,income_id) VALUES (?,?,NULL)",user,month);
-        call(token,get("/api/ledger/income").param("month",month).param("timeZone","UTC"),null)
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
-        call(token,get("/api/me/salary/months/"+month).param("timeZone","UTC"),null)
-            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("deleted"));
-        var pool=Executors.newFixedThreadPool(2);
-        try {
-            var first=pool.submit(() -> call(token,post("/api/me/salary/months/"+month+"/restore").param("timeZone","UTC"),null).andExpect(status().isOk()));
-            var second=pool.submit(() -> call(token,post("/api/me/salary/months/"+month+"/restore").param("timeZone","UTC"),null).andExpect(status().isOk()));
-            first.get(15,TimeUnit.SECONDS); second.get(15,TimeUnit.SECONDS);
-        } finally { pool.shutdownNow(); }
-        call(token,get("/api/ledger/income").param("month",month).param("timeZone","UTC"),null)
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].amount").value(2700000));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM salary_records WHERE user_id=? AND income_id IS NOT NULL",Integer.class,user)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM incomes WHERE user_id=?",Integer.class,user)).isEqualTo(1);
     }
 
     @Test

@@ -19,7 +19,6 @@ public record PostResponse(
     boolean reported,
     int commentCount,
     long views,
-    boolean homeTip,
     /** 첫 사진 첨부의 주소 (목록 사진용, 사진이 없으면 null) */
     @JsonInclude(JsonInclude.Include.ALWAYS) String thumbnail,
     List<Attachment> attachments,

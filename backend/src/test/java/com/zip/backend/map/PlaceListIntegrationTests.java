@@ -54,11 +54,11 @@ class PlaceListIntegrationTests {
     @Test void firstLoadCreatesDefaultListAndMovesExistingFavoritesIntoIt() throws Exception {
         jdbc.update("INSERT INTO place_favorites (user_id, place_id) VALUES (1, 10)");
         jdbc.update("INSERT INTO kakao_place_favorites (user_id, kakao_place_id, name, category) VALUES (1, '555', '다이소', '다이소')");
-        call(get("/api/me/place-lists"), null).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("내 장소"))
-            .andExpect(jsonPath("$[0].color").value("#03c75a")).andExpect(jsonPath("$[0].placeIds.length()").value(2));
+        call(get("/api/me/saved-places"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.lists.length()").value(1)).andExpect(jsonPath("$.lists[0].name").value("내 장소"))
+            .andExpect(jsonPath("$.lists[0].color").value("#03c75a")).andExpect(jsonPath("$.lists[0].placeIds.length()").value(2));
         // 두 번 불러도 리스트가 또 생기지 않음
-        call(get("/api/me/place-lists"), null).andExpect(jsonPath("$.length()").value(1));
+        call(get("/api/me/saved-places"), null).andExpect(jsonPath("$.lists.length()").value(1));
     }
 
     @Test void savedPlacesReturnsTheThreeViewsAtOnceAndPreparesTheDefaultList() throws Exception {
@@ -81,26 +81,26 @@ class PlaceListIntegrationTests {
     }
 
     @Test void placeCanBeInSeveralListsAndUncheckingAllUnsavesIt() throws Exception {
-        call(get("/api/me/place-lists"), null).andExpect(status().isOk());
+        call(get("/api/me/saved-places"), null).andExpect(status().isOk());
         String mine = jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM place_lists WHERE user_id = 1", String.class);
         String food = createList("맛집", "#ff5a7e");
         String body = "{\"listIds\":[\"" + mine + "\",\"" + food + "\"],\"name\":\"그린컴퓨터크리닝\",\"category\":\"편의점\"}";
         call(put("/api/me/place-favorites/{id}/lists", "kakao:8806003"), body).andExpect(status().isNoContent());
-        call(get("/api/me/place-favorites"), null).andExpect(jsonPath("$[0]").value("kakao:8806003"));
-        call(get("/api/me/place-lists"), null)
-            .andExpect(jsonPath("$[0].placeIds[0]").value("kakao:8806003")).andExpect(jsonPath("$[1].name").value("맛집"))
-            .andExpect(jsonPath("$[1].placeIds[0]").value("kakao:8806003"));
+        call(get("/api/me/saved-places"), null).andExpect(jsonPath("$.favorites[0]").value("kakao:8806003"));
+        call(get("/api/me/saved-places"), null)
+            .andExpect(jsonPath("$.lists[0].placeIds[0]").value("kakao:8806003")).andExpect(jsonPath("$.lists[1].name").value("맛집"))
+            .andExpect(jsonPath("$.lists[1].placeIds[0]").value("kakao:8806003"));
         // 맛집에서만 빼기
         call(put("/api/me/place-favorites/{id}/lists", "kakao:8806003"), "{\"listIds\":[\"" + mine + "\"]}").andExpect(status().isNoContent());
-        call(get("/api/me/place-lists"), null).andExpect(jsonPath("$[1].placeIds.length()").value(0));
+        call(get("/api/me/saved-places"), null).andExpect(jsonPath("$.lists[1].placeIds.length()").value(0));
         // 다 빼면 저장이 풀림
         call(put("/api/me/place-favorites/{id}/lists", "kakao:8806003"), "{\"listIds\":[]}").andExpect(status().isNoContent());
-        call(get("/api/me/place-favorites"), null).andExpect(jsonPath("$.length()").value(0));
+        call(get("/api/me/saved-places"), null).andExpect(jsonPath("$.favorites.length()").value(0));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM place_list_items", Integer.class));
     }
 
     @Test void onlyTheMembersOwnSavedPlaceCanChangeListsWithoutNameAndCategory() throws Exception {
-        call(get("/api/me/place-lists"), null).andExpect(status().isOk());
+        call(get("/api/me/saved-places"), null).andExpect(status().isOk());
         String mine = jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM place_lists WHERE user_id = 1", String.class);
         String lists = "{\"listIds\":[\"" + mine + "\"]}";
         jdbc.update("INSERT INTO kakao_place_favorites (user_id, kakao_place_id, name, category) VALUES (2, '555', '다이소', '편의점')");
@@ -128,16 +128,16 @@ class PlaceListIntegrationTests {
             """.formatted(second)).andExpect(status().isNoContent());
 
         for (int read = 0; read < 2; read++) {
-            call(get("/api/me/place-lists"), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].id").value(first)).andExpect(jsonPath("$[0].placeIds[0]").value("10"))
-                .andExpect(jsonPath("$[1].id").value(second)).andExpect(jsonPath("$[1].placeIds[0]").value("kakao:5"));
+            call(get("/api/me/saved-places"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lists.length()").value(2))
+                .andExpect(jsonPath("$.lists[0].id").value(first)).andExpect(jsonPath("$.lists[0].placeIds[0]").value("10"))
+                .andExpect(jsonPath("$.lists[1].id").value(second)).andExpect(jsonPath("$.lists[1].placeIds[0]").value("kakao:5"));
         }
         assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM place_list_items", Integer.class));
     }
 
     @Test void deletingAListUnsavesPlacesThatAreInNoOtherList() throws Exception {
-        call(get("/api/me/place-lists"), null);
+        call(get("/api/me/saved-places"), null);
         String mine = jdbc.queryForObject("SELECT CAST(id AS VARCHAR) FROM place_lists WHERE user_id = 1", String.class);
         String trip = createList("제주", "#ff9500");
         call(put("/api/me/place-favorites/{id}/lists", "10"), "{\"listIds\":[\"" + trip + "\"]}").andExpect(status().isNoContent());
@@ -147,9 +147,9 @@ class PlaceListIntegrationTests {
             .andExpect(status().isNoContent());
         call(delete("/api/me/place-lists/{id}", trip), null).andExpect(status().isNoContent());
         // 10은 제주에만 있었고, kakao:2는 지우는 리스트에 속한 적이 없음.
-        call(get("/api/me/place-favorites"), null).andExpect(content().json("[\"kakao:1\",\"kakao:2\"]"));
-        call(get("/api/me/place-lists"), null).andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].placeIds").value(org.hamcrest.Matchers.containsInAnyOrder("kakao:1", "kakao:2")));
+        call(get("/api/me/saved-places"), null).andExpect(jsonPath("$.favorites").value(org.hamcrest.Matchers.contains("kakao:1", "kakao:2")));
+        call(get("/api/me/saved-places"), null).andExpect(jsonPath("$.lists.length()").value(1))
+            .andExpect(jsonPath("$.lists[0].placeIds").value(org.hamcrest.Matchers.containsInAnyOrder("kakao:1", "kakao:2")));
     }
 
     @Test void listRulesAndOwnership() throws Exception {

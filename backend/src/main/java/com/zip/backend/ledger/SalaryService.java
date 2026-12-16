@@ -76,26 +76,6 @@ public class SalaryService {
         return new SalaryMonthResponse(month.toString(), status, date.toString(), monthlyAmount(settings, month));
     }
 
-    /** 자동 동기화는 삭제한 달을 보존하고, 사용자의 명시적 재등록만 허용한다. */
-    @Transactional
-    public SalaryMonthResponse restoreMonth(long user, long session, String month, String zone) {
-        var now = today(zone);
-        var selected = com.zip.backend.bills.BillInput.month(month);
-        auth.lockUser(user);
-        if (!auth.sessionActive(session,user,clock.instant())) throw new ApiException(401,"다시 로그인해 주세요.");
-        var settings = loadSettings(user);
-        var state = monthStatus(user, selected, now, settings);
-        if (state.status().equals("registered")) return state;
-        if (!settings.autoRegister()) throw new ApiException(409,"받은 월급은 가계부에서 직접 입력하거나 급여명세서로 등록해 주세요.");
-        if (!state.status().equals("deleted") || settings.amount() == 0 || settings.startMonth().isEmpty()
-                || selected.isBefore(YearMonth.parse(settings.startMonth())) || payday(selected, settings.paymentDay()).isAfter(now)) {
-            throw new ApiException(409,"삭제한 월급만 다시 등록할 수 있어요. 수입 설정과 수령일을 확인해 주세요.");
-        }
-        jdbc.update("DELETE FROM salary_records WHERE user_id=? AND period_ym=? AND income_id IS NULL", user, month);
-        registerMissingPaydays(user, now, settings);
-        return monthStatus(user, selected, now, settings);
-    }
-
     private static long monthlyAmount(SalarySettingsResponse settings, YearMonth month) {
         return settings.incomePeriod().equals("annual")
             ? settings.amount() / 12 + (month.getMonthValue() == 12 ? settings.amount() % 12 : 0)

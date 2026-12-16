@@ -51,8 +51,8 @@ Content-Type: application/json
 PUT http://localhost:8080/api/me/place-favorites/{{placeId}}
 Authorization: Bearer {{token}}
 
-### 즐겨찾기 목록
-GET http://localhost:8080/api/me/place-favorites
+### 저장한 장소 · 저장 리스트
+GET http://localhost:8080/api/me/saved-places
 Authorization: Bearer {{token}}
 
 ### 즐겨찾기 풀기

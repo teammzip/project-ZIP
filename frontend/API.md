@@ -443,7 +443,6 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 | GET | `/api/me/salary` | — | 월급 설정, `autoRegister`, 선택 초안 |
 | PUT | `/api/me/salary?timeZone=Asia/Seoul` | 자동 등록 `{ amount, incomePeriod, paymentDay }` 또는 실제 수령액 기록 `{ "autoRegister": false }` | 저장한 월급 설정 |
 | GET | `/api/me/salary/months/{YYYY-MM}?timeZone=Asia/Seoul` | — | 선택 월 월급의 반영 상태·수령일·현재 설정 금액 |
-| POST | `/api/me/salary/months/{YYYY-MM}/restore?timeZone=Asia/Seoul` | — | 삭제한 월급의 명시적 재등록 후 상태 |
 
 `autoRegister: false`를 저장하면 그전에 기록한 거래와 저장된 반복 설정값을 보존하고 자동 등록을 중단합니다. 이후 기록은 **수입 기록하기**나 급여명세서로 월마다 확정합니다. 자동 등록 형식으로 다시 저장하면 새 설정을 저장한 달부터 적용합니다. [변동 월급 기록 방식](../wiki/topics/fixed-expenses.md#매달-실제-수령액-기록)
 
@@ -451,7 +450,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 자동 등록 요청에는 `autoRegister: true`를 명시하거나 생략할 수 있습니다. 가입 설문과 수입 정보는 같은 회원별 설정을 사용합니다. 이미 기록한 월급은 조회 시간대의 해당 월이 끝나기 전까지 금액·메모를 수정할 수 있으며, 지난 월의 수정과 문서를 통한 덮어쓰기는 `409`입니다. 같은 달 월급의 중복 등록도 `409`로 차단합니다. 반복 설정과 이미 기록한 월급은 별도로 관리합니다.
 
-월급 반영 상태는 `{month, status, paymentDate, amount}`입니다. `status`는 `registered`(기록 있음), `manual`(수동 방식에서 미기록), `unconfigured`(수령일 포함 설정 없음), `stopped`(0원 중단), `not-started`(설정 시작 전 월), `not-due`(수령일 전), `deleted`(해당 월 삭제 이력), `missing`(보충 조회 필요)입니다. 실제 월급 기록, 삭제 이력을 설정 상태보다 우선 판정합니다. 수동 기록이면 `paymentDate: null`, `amount: 0`이며 `unconfigured`·`stopped` 응답의 `paymentDate`도 `null`입니다. 자동 등록의 날짜·금액은 현재 설정 기준 참고 값입니다. 자동 조회는 삭제한 월을 재생성하지 않습니다. 별도 재등록 버튼 없이 기존 **수입 기록하기**에서 `POST /api/ledger/income`으로 새 거래를 생성하거나 기존 문서 등록을 이용합니다. 직접 입력은 같은 달 월급이 있으면 `409`이며 반복 설정은 유지합니다. 문서 등록은 삭제한 월급의 같은 파일을 다시 읽어 등록할 수 있고, 삭제 전 확정 초안을 재사용하면 `410`입니다. 문서의 반복 설정·기존 월급 갱신·중복 규칙은 수입 문서 계약을 따릅니다. 호환용 `restore` API는 자동 등록 방식에서 현재 설정 기간과 수령일이 된 삭제 월에만 허용하며 나머지는 `409`입니다. 이 API에서 이미 월급이 있는 달은 중복 생성 없이 성공합니다. [동작과 검증](../wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
+월급 반영 상태는 `{month, status, paymentDate, amount}`입니다. `status`는 `registered`(기록 있음), `manual`(수동 방식에서 미기록), `unconfigured`(수령일 포함 설정 없음), `stopped`(0원 중단), `not-started`(설정 시작 전 월), `not-due`(수령일 전), `deleted`(해당 월 삭제 이력), `missing`(보충 조회 필요)입니다. 실제 월급 기록, 삭제 이력을 설정 상태보다 우선 판정합니다. 수동 기록이면 `paymentDate: null`, `amount: 0`이며 `unconfigured`·`stopped` 응답의 `paymentDate`도 `null`입니다. 자동 등록의 날짜·금액은 현재 설정 기준 참고 값입니다. 자동 조회는 삭제한 월을 재생성하지 않습니다. 별도 재등록 버튼 없이 기존 **수입 기록하기**에서 `POST /api/ledger/income`으로 새 거래를 생성하거나 기존 문서 등록을 이용합니다. 직접 입력은 같은 달 월급이 있으면 `409`이며 반복 설정은 유지합니다. 문서 등록은 삭제한 월급의 같은 파일을 다시 읽어 등록할 수 있고, 삭제 전 확정 초안을 재사용하면 `410`입니다. 문서의 반복 설정·기존 월급 갱신·중복 규칙은 수입 문서 계약을 따릅니다. [동작과 검증](../wiki/topics/fixed-expenses.md#월급-미반영-사유와-명시적-재등록)
 
 저장 본문은 `date`, `cat`, `amount`와 선택 `memo`, `memoId`를 받습니다. `incomeType`은 수입 저장에 필수이며 `fixed` 또는 `other`입니다. 수입 조회에서 생략하면 `fixed`를 사용합니다. 금액은 원 단위 양의 정수이며 `memo`는 최대 100자입니다.
 
@@ -575,7 +574,7 @@ API의 `body`는 양끝 공백을 제거한 뒤 1~200자입니다. 회원·관�
 { "id": "10", "region": { "id": "2", "name": "마포구" }, "category": "TIP",
   "title": "곰팡이 제거 꿀팁", "body": "…", "author": { "id": "3", "nickname": "청소고수" }, "mine": false,
   "createdAt": "2026-10-20T21:10:00+09:00", "updatedAt": "2026-10-20T21:10:00+09:00",
-  "likes": 12, "liked": true, "reported": false, "homeTip": false, "commentCount": 1, "views": 24, "thumbnail": "/api/files/content/…",
+  "likes": 12, "liked": true, "reported": false, "commentCount": 1, "views": 24, "thumbnail": "/api/files/content/…",
   "attachments": [{ "id": "40", "name": "before.jpg", "type": "image/jpeg", "size": 183000, "url": "https://…" }],
   "comments": [{ "id": "8", "author": { "id": "1", "nickname": "지기" }, "body": "감사해요!", "mine": true, "createdAt": "…" }] }
 ```
@@ -616,7 +615,6 @@ API의 `body`는 양끝 공백을 제거한 뒤 1~200자입니다. 회원·관�
 | GET | `/api/ai/conversations` | 선택 query `entryPoint` | `200`과 `[{ id, title, topic, entryPoint, updatedAt }]` |
 | POST | `/api/ai/conversations` | `{ entryPoint, topic? }` | `201`과 `{ id: string }` |
 | GET | `/api/ai/conversations/{id}/messages/page` | query `beforeId?`, `limit?` | `{ messages: [message], nextBeforeId: string \| null }` |
-| GET | `/api/ai/conversations/{id}/messages` | — | 기존 호환용 전체 `[message]` |
 | POST | `/api/ai/conversations/{id}/messages` | JSON `{ text, topic? }` 또는 multipart `{ photo, text?, topic? }` | `{ user: message, reply: message }` |
 | DELETE | `/api/ai/conversations/{id}` | — | — |
 > ✅ **AI 대화는 서버에 구현돼 있어요** (Gemini, DB `ai_conversations` · `ai_messages` · `ai_usage_daily`). 아래 주소가 동작해요.
@@ -674,6 +672,7 @@ API의 `body`는 양끝 공백을 제거한 뒤 1~200자입니다. 회원·관�
 | GET | `/api/places?regionId=2&category=세탁방&lat=37.5496&lon=126.9137` | — | `[place]` (가까운 순. `lat` · `lon` = 지도 중심, 생략하면 우리 집) |
 | GET | `/api/places?regionId=2&q=빵집` | — | `[place]` (직접 추가한 검색어 칩: 이름 · 설명 · 종류에 글자 포함. 검색창은 `&wide=true` — 가게 이름 · 유명한 곳까지, 이름이 맞는 곳부터) |
 | POST | `/api/places/ai-search` | `{ q: "밤에 갈 수 있는 약국", regionId }` | `[{ place, reasons: ["약국", "24시간·심야 운영"], walkMin }]` (최대 5곳) |
+| POST | `/api/places/nearby` | `{ q: "약국", lat, lon }` (`q` 40자) | `[{ id, name, address, distanceMeters, lat, lon, category }]` AI 근처 탐색용. 카카오 검색만 써서 반경 1km 안을 가까운 순으로 최대 15곳. `id`는 `kakao:` 접두사 없는 카카오 장소 ID. 잘못된 입력 400, 검색 한도 429, 카카오를 쓸 수 없으면 503(DB 장소로 대체하지 않음) |
 | GET | `/api/places/reviews/mine` | — | `[{ id, placeId, placeName, rating, body, createdAt }]` 내가 쓴 리뷰 페이지의 DB·카카오 통합 목록. 최신순이며 내용이 없으면 `body: ""` |
 | GET | `/api/places/reviews/mine/count` | — | `{ count }` 내 정보에 표시하는 로그인 회원의 DB·카카오 장소 리뷰 개수 합계 |
 | GET | `/api/places/{id}/reviews` | — | `[{ id, rating, body, photos: [{ id, url }], author: { id, nickname, avatarUrl, avatarEmoji, avatarColor, reviewCount, ratingAvg }, createdAt, reportedByMe }]` 최신순 (장소 상세 아래 리뷰). id = DB 장소 `12` 또는 카카오 장소 `kakao:123` |
@@ -686,11 +685,8 @@ API의 `body`는 양끝 공백을 제거한 뒤 1~200자입니다. 회원·관�
 | GET | `/api/admin/place-review-reports?status&page&size` | — | 관리자 리뷰 신고 한 쪽 `{ items: [{ id, reviewKind, reviewId, placeId, placeName, review: { author, text, rating, deleted }, reason, detail, reporter, status, createdAt }], hasNext }`. `size`(1~50, 기본 20)는 리뷰 묶음 수. `status`: RECEIVED · DONE · HIDDEN · DISMISSED |
 | GET | `/api/admin/place-review-reports/counts` | — | `{ pending, done }` 처리 대기 · 처리 완료 리뷰 수 |
 | PATCH | `/api/admin/place-review-reports/{id}` | `{ status: HIDDEN \| DISMISSED }` | — HIDDEN = 리뷰 삭제 + 쓴 사람 알림, DISMISSED = 문제없음 (그 리뷰의 접수 중 신고 전부) |
-| GET | `/api/me/place-favorites` | — | `[placeId]` (DB 장소는 숫자 문자열, 카카오 장소는 `"kakao:카카오장소id"`) |
 | PUT · DELETE | `/api/me/place-favorites/{placeId}` | 카카오 장소만 `{ name, category }` | — (★ 누르기 · 풀기) |
-| GET | `/api/me/place-favorites/kakao` | — | `[{ id: "kakao:…", name, category }]` (저장 목록에 보일 이름 · 종류) |
-| GET | `/api/me/saved-places` | — | `{ favorites: [장소 키], kakaoFavorites: [{ id, name, category }], lists: [{ id, name, color, placeIds }] }` (지도 화면 · 저장 창이 한 번에 읽음. 리스트 준비는 `/me/place-lists`와 같음) |
-| GET | `/api/me/place-lists` | — | `[{ id, name, color, placeIds }]` (★ 저장 창의 내 리스트. 처음이면 "내 장소"를 만들고 리스트에 안 든 저장 장소를 넣어 줌) |
+| GET | `/api/me/saved-places` | — | `{ favorites: [장소 키], kakaoFavorites: [{ id, name, category }], lists: [{ id, name, color, placeIds }] }` (지도 화면 · 저장 창이 한 번에 읽음. 장소 키는 DB 장소가 숫자 문자열, 카카오 장소가 `"kakao:카카오장소id"`. 처음이면 "내 장소" 리스트를 만들고 리스트에 안 든 저장 장소를 넣어 줌) |
 | POST | `/api/me/place-lists` | `{ name, color }` (20자 · `#RRGGBB`) | `{ id, name, color, placeIds: [] }` (같은 이름 409, 20개까지) |
 | PATCH · DELETE | `/api/me/place-lists/{id}` | `{ name, color }` | — (삭제하면 이 리스트에만 있던 장소는 저장도 풀림) |
 | PUT | `/api/me/place-favorites/{placeId}/lists` | `{ listIds, name?, category? }` | — (★ 저장 창의 [저장]: 고른 리스트들에 넣음, 비우면 저장 풂. 처음 저장하는 카카오 장소는 name · category 필요) |
@@ -920,7 +916,7 @@ DB 저장 공간은 다음과 같이 반영되어 있어요. 실제 API 구현�
 
 - 본인 확인은 이메일 인증만 써요(`password_resets.method = EMAIL`). 휴대전화 인증은 없앴어요.
 - 서버는 [커뮤니티 첨부](#7-커뮤니티--첨부--신고-)와 [공용 사진](#공용-사진-api)의 한도·형식·소유권, JSON 내부 원소, 관리자 역할, 동네 인증 유효기간을 검사해요.
-- DB 구조 감사는 54테이블 + VIEW 2개 (세부 수치는 `db/tests/schema_expected.json`) 기준이에요. API 구현이나 권한 테스트 통과를 뜻하지 않아요.
+- DB 구조 감사는 65테이블 + VIEW 2개 (세부 수치는 `db/tests/schema_expected.json`) 기준이에요. API 구현이나 권한 테스트 통과를 뜻하지 않아요.
 
 ## 브라우저 저장 (localStorage)
 

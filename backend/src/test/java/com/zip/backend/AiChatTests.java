@@ -115,10 +115,10 @@ class AiChatTests {
             .andExpect(jsonPath("$.reply.card").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.reply.text").value("식초와 베이킹소다를 써 보세요."));
 
-        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
-            .andExpect(jsonPath("$[0].text").value("곰팡이 어떻게 지워요?")).andExpect(jsonPath("$[1].role").value("ASSISTANT"))
-            .andExpect(jsonPath("$[0].card").doesNotHaveJsonPath()).andExpect(jsonPath("$[1].card").doesNotHaveJsonPath());
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages/page").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.messages.length()").value(2))
+            .andExpect(jsonPath("$.messages[0].text").value("곰팡이 어떻게 지워요?")).andExpect(jsonPath("$.messages[1].role").value("ASSISTANT"))
+            .andExpect(jsonPath("$.messages[0].card").doesNotHaveJsonPath()).andExpect(jsonPath("$.messages[1].card").doesNotHaveJsonPath());
         mvc.perform(get("/api/ai/conversations?entryPoint=AI_PAGE").header("Authorization", token))
             .andExpect(jsonPath("$[0].title").value("곰팡이 어떻게 지워요?")).andExpect(jsonPath("$[0].topic").value("qna"));
         assertEquals(1, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily WHERE user_id = 1", Integer.class));
@@ -142,8 +142,8 @@ class AiChatTests {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
         }
 
-        mvc.perform(get(conversation + "/messages").header("Authorization", token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(conversation + "/messages/page").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.messages").isEmpty());
         verifyNoInteractions(gemini);
     }
 
@@ -178,8 +178,6 @@ class AiChatTests {
             .andExpect(jsonPath("$.messages.length()").value(1))
             .andExpect(jsonPath("$.messages[0].id").value("2"))
             .andExpect(jsonPath("$.nextBeforeId").value(org.hamcrest.Matchers.nullValue()));
-        mvc.perform(get(path).header("Authorization", token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(82));
         verifyNoInteractions(gemini);
     }
 
@@ -248,8 +246,8 @@ class AiChatTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.user.text").value("사진을 첨부했어요."))
             .andExpect(jsonPath("$.reply.text").value("사진만으로는 물건의 재질을 확인하기 어려워요."));
 
-        mvc.perform(get(path + "/messages").header("Authorization", token))
-            .andExpect(jsonPath("$.length()").value(4)).andExpect(jsonPath("$[2].text").value("사진을 첨부했어요."));
+        mvc.perform(get(path + "/messages/page").header("Authorization", token))
+            .andExpect(jsonPath("$.messages.length()").value(4)).andExpect(jsonPath("$.messages[2].text").value("사진을 첨부했어요."));
         assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE attachment_id IS NOT NULL", Long.class));
         assertEquals(1, jdbc.queryForObject("SELECT question_count FROM ai_usage_daily WHERE user_id = 1", Integer.class));
     }
@@ -292,9 +290,9 @@ class AiChatTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.user.text").value("치킨 뼈"))
             .andExpect(jsonPath("$.reply.text").value("치킨 뼈는 일반쓰레기로 버려 주세요."));
-        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages/page").header("Authorization", token))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].text").value("치킨 뼈"));
+            .andExpect(jsonPath("$.messages[0].text").value("치킨 뼈"));
     }
 
     @Test void anExchangeTheAppAnsweredItselfIsSavedWithItsCard() throws Exception {
@@ -311,9 +309,9 @@ class AiChatTests {
             .andExpect(jsonPath("$.reply.card").value(org.hamcrest.Matchers.aMapWithSize(2)))
             .andExpect(jsonPath("$.reply.card.data.prevTotal").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.reply.card.data.top[1]").value(20000));
-        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
-            .andExpect(jsonPath("$[1].card.data.rows[0][0]").value("월세"))
-            .andExpect(jsonPath("$[1].card.data.income").value(150000));
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages/page").header("Authorization", token))
+            .andExpect(jsonPath("$.messages[1].card.data.rows[0][0]").value("월세"))
+            .andExpect(jsonPath("$.messages[1].card.data.income").value(150000));
         record(token, id, """
             {"type":"SPEND_SUMMARY","data":{"month":12,"total":0,"fixed":0,"prevTotal":120000,"rows":[],"top":null}}
             """)
@@ -340,15 +338,15 @@ class AiChatTests {
         record(token, id, """
             {"type":"LINK","data":{"to":"/my/budget/expense","label":"가계부"}}
             """).andExpect(status().isOk());
-        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
-            .andExpect(jsonPath("$[3].card.data.to").value("/ai"))
-            .andExpect(jsonPath("$[3].card.data.topicId").value("clean"))
-            .andExpect(jsonPath("$[3].card.data.keyword").value("곰팡이"))
-            .andExpect(jsonPath("$[5].card.data.to").value("/map"))
-            .andExpect(jsonPath("$[5].card.data.nearbyKeyword").value("세탁소"))
-            .andExpect(jsonPath("$[7].card.data.to").value("/my/budget/expense"))
-            .andExpect(jsonPath("$[7].card.data.label").value("가계부"))
-            .andExpect(jsonPath("$[7].card.data.bill").doesNotHaveJsonPath());
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages/page").header("Authorization", token))
+            .andExpect(jsonPath("$.messages[3].card.data.to").value("/ai"))
+            .andExpect(jsonPath("$.messages[3].card.data.topicId").value("clean"))
+            .andExpect(jsonPath("$.messages[3].card.data.keyword").value("곰팡이"))
+            .andExpect(jsonPath("$.messages[5].card.data.to").value("/map"))
+            .andExpect(jsonPath("$.messages[5].card.data.nearbyKeyword").value("세탁소"))
+            .andExpect(jsonPath("$.messages[7].card.data.to").value("/my/budget/expense"))
+            .andExpect(jsonPath("$.messages[7].card.data.label").value("가계부"))
+            .andExpect(jsonPath("$.messages[7].card.data.bill").doesNotHaveJsonPath());
     }
 
     @Test void invalidCardsWriteNeitherMessageNorConversationTitle() throws Exception {
@@ -389,20 +387,20 @@ class AiChatTests {
             Long.parseLong(id), "이전 링크", "{\"to\":\"/my/calendar\",\"label\":null,\"legacy\":true}");
         jdbc.update("INSERT INTO ai_messages (conversation_id, role, content, card_type, card_data) VALUES (?, 'ASSISTANT', ?, 'OTHER', ?)",
             Long.parseLong(id), "알 수 없는 카드", "[\"원래 값\",null]");
-        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages/page").header("Authorization", token))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].text").value("이전에 저장한 답변"))
-            .andExpect(jsonPath("$[0].card.data.total").value(120000))
-            .andExpect(jsonPath("$[0].card.data.fixed").doesNotHaveJsonPath())
-            .andExpect(jsonPath("$[0].card.data.top").doesNotHaveJsonPath())
-            .andExpect(jsonPath("$[1].card.data.bill.id").value("42"))
-            .andExpect(jsonPath("$[1].card.data.bill.month").doesNotHaveJsonPath())
-            .andExpect(jsonPath("$[2].card.data.label").hasJsonPath())
-            .andExpect(jsonPath("$[2].card.data.legacy").value(true))
-            .andExpect(jsonPath("$[3].text").value("알 수 없는 카드"))
-            .andExpect(jsonPath("$[3].card.type").value("OTHER"))
-            .andExpect(jsonPath("$[3].card.data[0]").value("원래 값"))
-            .andExpect(jsonPath("$[3].card.data[1]").hasJsonPath());
+            .andExpect(jsonPath("$.messages[0].text").value("이전에 저장한 답변"))
+            .andExpect(jsonPath("$.messages[0].card.data.total").value(120000))
+            .andExpect(jsonPath("$.messages[0].card.data.fixed").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.messages[0].card.data.top").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.messages[1].card.data.bill.id").value("42"))
+            .andExpect(jsonPath("$.messages[1].card.data.bill.month").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.messages[2].card.data.label").hasJsonPath())
+            .andExpect(jsonPath("$.messages[2].card.data.legacy").value(true))
+            .andExpect(jsonPath("$.messages[3].text").value("알 수 없는 카드"))
+            .andExpect(jsonPath("$.messages[3].card.type").value("OTHER"))
+            .andExpect(jsonPath("$.messages[3].card.data[0]").value("원래 값"))
+            .andExpect(jsonPath("$.messages[3].card.data[1]").hasJsonPath());
     }
 
     @Test void unreadableStoredCardDoesNotHideTheConversation() throws Exception {
@@ -412,11 +410,11 @@ class AiChatTests {
         jdbc.update("INSERT INTO ai_messages (conversation_id, role, content, card_type, card_data) VALUES (?, 'ASSISTANT', ?, 'LINK', ?)",
             Long.parseLong(id), "카드 없이 읽을 수 있는 답변", "{invalid");
         record(token, id, "null").andExpect(status().isOk());
-        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
-            .andExpect(jsonPath("$[0].text").value("카드 없이 읽을 수 있는 답변"))
-            .andExpect(jsonPath("$[0].card").doesNotHaveJsonPath())
-            .andExpect(jsonPath("$[2].text").value("답"));
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages/page").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.messages.length()").value(3))
+            .andExpect(jsonPath("$.messages[0].text").value("카드 없이 읽을 수 있는 답변"))
+            .andExpect(jsonPath("$.messages[0].card").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.messages[2].text").value("답"));
     }
 
     @Test void nobodyElseCanSeeUseOrDeleteAConversation() throws Exception {
@@ -426,12 +424,12 @@ class AiChatTests {
         String other = login("tester02");
         when(gemini.enabled()).thenReturn(true);
         String id = newConversation(owner, "HOME_MODAL", null);
-        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", other)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages/page").header("Authorization", other)).andExpect(status().isNotFound());
         mvc.perform(post("/api/ai/conversations/" + id + "/messages").header("Authorization", other).contentType("application/json").content(ask("안녕"))).andExpect(status().isNotFound());
         record(other, id, "{\"type\":\"LINK\",\"data\":{\"to\":\"/map\"}}").andExpect(status().isNotFound());
         mvc.perform(delete("/api/ai/conversations/" + id).header("Authorization", other)).andExpect(status().isNotFound());
         mvc.perform(get("/api/ai/conversations").header("Authorization", other)).andExpect(jsonPath("$.length()").value(0));
-        mvc.perform(get("/api/ai/conversations/" + id + "/messages").header("Authorization", owner)).andExpect(status().isOk());
+        mvc.perform(get("/api/ai/conversations/" + id + "/messages/page").header("Authorization", owner)).andExpect(status().isOk());
     }
 
     @Test void requiresLogin() throws Exception {

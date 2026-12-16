@@ -1116,18 +1116,6 @@ paths:
       responses:
         '200': { description: 월급 반영 상태, content: { application/json: { schema: { $ref: '#/components/schemas/SalaryMonth' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
-  /api/me/salary/months/{month}/restore:
-    post:
-      tags: [가계부]
-      summary: 삭제한 월급을 현재 수입 설정으로 명시적 재등록
-      description: 자동 등록 방식에서 수령일이 도래했고 현재 자동 등록 기간에 해당하는 삭제 월만 허용합니다. 수동 기록 방식은 직접 입력이나 급여명세서로 다시 기록합니다. 이미 월급이 있으면 중복 생성 없이 성공합니다. 회원 잠금 안에서 검사·재등록하며 실패 시 삭제 이력도 보존합니다.
-      parameters:
-        - { name: month, in: path, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
-        - { $ref: '#/components/parameters/TimeZone' }
-      responses:
-        '200': { description: 재등록된 월급 상태, content: { application/json: { schema: { $ref: '#/components/schemas/SalaryMonth' } } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '409': { $ref: '#/components/responses/Conflict' }
 
   # ───────────────────────── 6. 알림 ─────────────────────────
   /api/notifications:
@@ -1460,12 +1448,6 @@ paths:
       responses:
         '204': { description: 삭제 완료 }
   /api/ai/conversations/{id}/messages:
-    get:
-      tags: [AI]
-      summary: 대화 내용
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses:
-        '200': { description: 메시지, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AiMessage' } } } } }
     post:
       tags: [AI]
       summary: 텍스트 또는 사진으로 질문 보내기
@@ -1850,25 +1832,6 @@ paths:
                     id: { type: string }
                     rating: { type: number }
                     count: { type: integer }
-  /api/me/place-favorites:
-    get:
-      tags: [지도]
-      summary: 저장(★)한 장소 id
-      description: DB 장소는 번호, 카카오 장소는 "kakao:카카오장소id"
-      responses:
-        '200': { description: 장소 id, content: { application/json: { schema: { type: array, items: { type: string } } } } }
-  /api/me/place-favorites/kakao:
-    get:
-      tags: [지도]
-      summary: 저장한 카카오 장소의 이름 · 종류 (저장 목록용, 주소 · 좌표 없음)
-      responses:
-        '200':
-          description: 저장한 카카오 장소
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { type: object, properties: { id: { type: string }, name: { type: string }, category: { type: string } } }
   /api/me/place-favorites/{placeId}:
     parameters:
       - { name: placeId, in: path, required: true, schema: { type: string } }
@@ -1917,11 +1880,6 @@ paths:
       responses:
         '200': { description: 저장 정보, content: { application/json: { schema: { $ref: '#/components/schemas/SavedPlaces' } } } }
   /api/me/place-lists:
-    get:
-      tags: [지도]
-      summary: 내 저장 리스트 (리스트마다 담긴 장소 id)
-      responses:
-        '200': { description: 리스트, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PlaceList' } } } } }
     post:
       tags: [지도]
       summary: 리스트 만들기 (한 사람당 20개)
@@ -2632,16 +2590,6 @@ components:
       required: [ids]
       properties:
         ids: { type: array, items: { type: string }, example: ['1', '2'] }
-    NameInput:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, maxLength: 24 }
-    BodyInput:
-      type: object
-      required: [body]
-      properties:
-        body: { type: string, maxLength: 100 }
     RegionResponse:
       type: object
       required: [id, name, parentId, level]
@@ -3382,7 +3330,7 @@ components:
     PostSummary:
       type: object
       description: 일반 목록·내 글·인기 글·월간 순위의 응답. 본문은 사진·서식 줄을 뺀 앞 120자 미리보기(preview)만 보내고, 전체 본문과 댓글·첨부는 상세 응답에서만 보냅니다.
-      required: [id, region, category, title, preview, author, mine, createdAt, updatedAt, likes, liked, commentCount, views, reported, homeTip, thumbnail]
+      required: [id, region, category, title, preview, author, mine, createdAt, updatedAt, likes, liked, commentCount, views, reported, thumbnail]
       properties:
         id: { type: string, example: '10' }
         region: { $ref: '#/components/schemas/RegionRef' }
@@ -3398,7 +3346,6 @@ components:
         commentCount: { type: integer }
         views: { type: integer, format: int64, minimum: 0 }
         reported: { type: boolean, description: 내가 이 글을 신고했는지 }
-        homeTip: { type: boolean, description: 기존 홈 꿀팁 데이터 호환용 필드 }
         thumbnail: { type: string, nullable: true, description: 붙인 순서로 첫 사진 첨부의 주소. 사진이 없으면 명시적 null. }
     Post:
       description: 일반 게시글 상세·등록·수정 응답. 댓글·첨부는 항상 배열이며 항목이 없으면 빈 배열입니다.

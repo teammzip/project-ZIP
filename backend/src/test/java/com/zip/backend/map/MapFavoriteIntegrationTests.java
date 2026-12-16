@@ -63,15 +63,15 @@ class MapFavoriteIntegrationTests {
         // 두 번 저장해도 한 줄, 이름은 최신으로
         save(token, "kakao:12345", "{\"name\":\"다이소 강남역2호점(새 이름)\",\"category\":\"다이소\"}").andExpect(status().isNoContent());
 
-        mvc.perform(get("/api/me/place-favorites").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0]").value("10")).andExpect(jsonPath("$[1]").value("kakao:12345"));
-        mvc.perform(get("/api/me/place-favorites/kakao").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value("kakao:12345"))
-            .andExpect(jsonPath("$[0].name").value("다이소 강남역2호점(새 이름)")).andExpect(jsonPath("$[0].category").value("다이소"));
+        mvc.perform(get("/api/me/saved-places").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.favorites.length()").value(2)).andExpect(jsonPath("$.favorites[0]").value("10")).andExpect(jsonPath("$.favorites[1]").value("kakao:12345"));
+        mvc.perform(get("/api/me/saved-places").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.kakaoFavorites.length()").value(1)).andExpect(jsonPath("$.kakaoFavorites[0].id").value("kakao:12345"))
+            .andExpect(jsonPath("$.kakaoFavorites[0].name").value("다이소 강남역2호점(새 이름)")).andExpect(jsonPath("$.kakaoFavorites[0].category").value("다이소"));
 
         // 다른 회원에게는 안 보임
-        mvc.perform(get("/api/me/place-favorites").header("Authorization", "Bearer " + login("tester02")))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/me/saved-places").header("Authorization", "Bearer " + login("tester02")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.favorites.length()").value(0));
 
         mvc.perform(delete("/api/me/place-favorites/{id}", "kakao:12345").header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM kakao_place_favorites", Integer.class));
@@ -111,8 +111,8 @@ class MapFavoriteIntegrationTests {
         review(token, key, "{\"rating\":5,\"name\":\"동네 편의점\"}").andExpect(status().isNoContent());
         review(token, "10", "{\"rating\":2}").andExpect(status().isNoContent());
 
-        mvc.perform(get("/api/me/place-favorites/kakao").header("Authorization", "Bearer " + token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(key));
+        mvc.perform(get("/api/me/saved-places").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.kakaoFavorites[0].id").value(key));
         mvc.perform(get("/api/places/{id}/reviews", key).header("Authorization", "Bearer " + token))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].rating").value(5));
         mvc.perform(get("/api/places/review-summary").param("ids", "10,kakao:10,kakao:010").header("Authorization", "Bearer " + token))
