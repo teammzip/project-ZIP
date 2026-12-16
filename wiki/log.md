@@ -2912,3 +2912,8 @@
 
 - 사용자 요청으로 `db/schema.sql`과 [DB 설계 문서](../db/README.md)의 차이를 실패 처리하는 [정적 검사](../db/tests/schema-assets.test.cjs)를 추가했습니다. 기존 `Tests` 워크플로의 `db` 작업이 실행합니다. 대조 범위는 [DB 검사 안내](../db/tests/README.md)에 있습니다.
 - 기존 [PR 문서 동기화 검사](CLAUDE.md#pr-문서-동기화)는 파일 단위 비교라서 설명 내용의 누락은 잡지 못했습니다. 로컬에서 정적 검사 9건이 통과했고, 복사본을 9가지로 어긋나게 해 모두 실패하는 것을 확인했습니다. GitHub Actions 실행은 확인하지 않았습니다.
+
+## [2026-12-17] query | 내 집 정보 문서의 API 계약 대조
+
+- 미사용 API 삭제가 [내 집 정보와 대출](topics/home-info.md)의 계약에 영향이 있는지 대조했고, 바뀐 경로·요청·응답은 없었습니다.
+- 같은 날 로컬에서 실제 Spring·MySQL 브라우저 검사(`npm run test:e2e:real`) 1개 시나리오가 통과했습니다.
