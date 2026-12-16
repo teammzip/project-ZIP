@@ -56,7 +56,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 - Nginx는 backend 주소를 Docker DNS로 10초마다 다시 찾아요. backend만 다시 만들어도 `web`을 재시작할 필요가 없어요. 이 설정이 담긴 `web` 이미지를 배포한 서버부터 적용돼요. [502 원인과 확인 결과](../wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502)
 - 앱 계정은 `SELECT·INSERT·UPDATE·DELETE`만 가져요. 예약 작업이나 특정 기능에서 권한 오류가 나는지 스테이징에서 확인해요.
 - 상태 확인(healthcheck)은 `db`에만 있고(`backend`·`web`에는 없어요), `migrate`·`backend`는 DB가 준비된 뒤에 시작해요. 지표 수집기·경보는 [모니터링 초안](monitoring/README.md)으로 켤 수 있어요(관리 포트는 내부 네트워크에서만 열려요).
-- CSP 헤더는 카카오·OpenStreetMap·Open-Meteo 호출을 확인한 뒤 추가해요.
+- CSP는 목록에 없는 외부 주소를 막아요(`Content-Security-Policy`). 배포 직후 확인할 것, 화면이 막혔을 때 되돌리는 방법, 검색·공유 설정은 [보안 정책과 검색·공유 정보](../wiki/topics/application.md#보안-정책csp과-검색공유-정보)에 있어요.
 - 서버 재시작·재배포 뒤 업로드 사진이 남는지(SHA-256 대조), 같은 도메인에서의 로그인 유지, 실제 SMTP·OAuth는 배포 후 확인해야 해요.
 
 ## Nori 재구축 시험 환경
