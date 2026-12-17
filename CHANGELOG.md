@@ -60,7 +60,7 @@
 ### 2026-12-13
 - jgkim7848-lab — 팀 스테이징 첫 배포: GCP 서울 VM(e2-medium · Ubuntu 24.04 · 고정 IP)에 dev `f7918f8`을 `deploy/` Compose로 올리고 Let's Encrypt 인증서를 발급했습니다. `.env`의 DB·JWT 값은 서버에서 새로 만들었고, 빈 DB에 Flyway V1~V23을 적용했습니다. [배포 초안](deploy/README.md) · [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: HTTP→HTTPS 301, 화면·`/api/terms`·`/api/regions` 200, `/api/notices` 401, `/actuator`와 내부 포트(8080·8081·3306·9090·9093) 외부 차단, HSTS 등 보안 헤더, 소셜 로그인 3종 시작 302, 실제 SMTP 인증 메일로 이메일 가입 성공)
 - jgkim7848-lab — 스테이징에 감시 덧붙임(Prometheus·Blackbox·Alertmanager)을 켜고 경보를 Discord로 연결했습니다. Discord가 Slack 호환(`/slack`) 전송을 400으로 거절해서 VM의 `alertmanager.yml`만 `discord_configs`로 바꿨고, 저장소 파일은 그대로입니다. [모니터링 초안](deploy/monitoring/README.md) · [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 컨테이너 6개, Prometheus 대상 4개 up, 시험 경보 Discord 수신)
-- jgkim7848-lab — 스테이징 `/api/**` 502 원인 확인과 복구: backend 컨테이너만 다시 만들어지면 Nginx가 시작할 때 찾은 옛 내부 IP로 계속 보냅니다(`proxy_pass http://backend:8080`, `resolver` 없음). backend가 running일 때 `web`을 재시작해 복구했습니다. 근본 해결(Docker DNS `resolver` + 변수 `proxy_pass`)은 저장소 수정이라 팀 결정이 필요합니다. [Nginx 템플릿](deploy/nginx/zip.conf.template) · [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 복구 뒤 `/api/terms`·`/api/regions` 200, `/api/notices`·`/api/auth/me` 401)
+- jgkim7848-lab — 스테이징 `/api/**` 502 원인 확인과 복구: backend 컨테이너만 다시 만들어지면 Nginx가 시작할 때 찾은 옛 내부 IP로 계속 보냅니다(`proxy_pass http://backend:8080`, `resolver` 없음). backend가 running일 때 `web`을 재시작해 복구했습니다. 근본 해결(Docker DNS `resolver` + 변수 `proxy_pass`)은 저장소 수정이라 팀 결정이 필요합니다. [Nginx 템플릿](deploy/nginx/zip.conf.template) · [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) (검증: 복구 뒤 `/api/terms`·`/api/regions` 200, `/api/notices`·`/api/auth/me` 401) **→ 2026-12-16 Nginx가 Docker DNS로 backend 주소를 다시 찾게 수정되어 `web` 재시작이 필요 없음**([근본 수정](wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502) · [스테이징 반영](wiki/topics/staging-rehearsal.md#2026-12-16-zip-staging-backendweb-재배포-2b2b441))
 - moon — 가계부 고지서 판독에서 납부 기한·발행처·청구 연월이 객체나 배열로 오면 `500`이 나던 문제를 고쳐, 그 칸만 비운 미리보기를 돌려줍니다. [고지서 등록](wiki/topics/fixed-expenses.md#가계부에서-고지서-등록)
 - moon — 수기 신고서 Azure 판독 결과를 하나로 이어진 `content` 대신 인쇄된 줄(`pages[].lines`) 단위로 읽어 줄바꿈을 유지합니다. 요금 항목이 금액과 같은 줄로 묶입니다. [Azure 전환](wiki/topics/service-integrations.md#수기-신고서-azure-전환)
 - moon — 수기 신고서 OCR을 OCR.space에서 Azure Document Intelligence로 바꿨습니다. 설정은 `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`·`_KEY`이고 처리방침은 `V28__azure_ocr_privacy.sql`로 갱신합니다(검증: H2 574건·1건 건너뜀, MySQL 통합 48건, 합성 이미지 실제 판독). → [Azure 전환](wiki/topics/service-integrations.md#수기-신고서-azure-전환)
@@ -334,12 +334,15 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-17
+- jgkim7848-lab — 응답 `homeTip` 삭제(12-17) 뒤에도 "홈에 보임"·"호환용으로 남김"이라고 적혀 있던 `schema.sql`의 `posts.is_home_tip` 설명, [API 문서](frontend/API.md#7-커뮤니티--첨부--신고-), [커뮤니티 위키](wiki/topics/community-operations.md)를 "쓰지 않는 칸"으로 맞췄습니다. 표 구조·데이터 변화 없음, 기존 DB의 칸 설명은 그대로(검증: DB 정적 9개)
+- jgkim7848-lab — 개인정보 처리방침·운영 정책 본문을 처음 작성한 뒤 달라진 서비스 동작에 맞게 업데이트했습니다. 약관 버전과 동의 기록은 그대로입니다(DB: `V30__privacy_current_behavior.sql` · 검증: DB 정적 9개, 실제 DB 적용 전) [변경 내용](wiki/topics/service-integrations.md)
 - moon — `schema.sql`과 `db/README.md`가 어긋나면 PR 검사가 실패하는 [정적 검사](db/tests/README.md)를 추가했습니다. 이 검사가 찾은 `trash_schedules` 시각 컬럼 3개의 NULL 표기도 바로잡았습니다. 검증: DB 정적 검사 9건 통과, 복사본을 9가지로 어긋나게 해 모두 실패 확인.
 - moon — `db/README.md`를 현재 스키마에 맞췄습니다. 빠졌던 컬럼과 제약, 표 7개의 설명, 관계도 외래키 9개를 채우고 표 수(54→65)와 기본 데이터 설명을 바로잡았습니다. 스키마와 마이그레이션 변화 없음.
 - moon — 2026-11-15 적용 확인용 일회성 SQL `db/verify_20261115.sql`을 삭제했습니다. 스키마와 마이그레이션 변화 없음.
 
 ### 2026-12-15
 - moon — Nori 검색 시험에 서버 3 CPU용 Compose 5개·실행기·시험 전용 SQL 2개(`deploy/nori-trial/`)와 원격 시험 결과 4개, 스캐너 전송 재시도(`db/tests/community-search/`)를 추가했습니다. 운영 코드·스키마에는 적용하지 않았고, 4 vCPU VM의 첫 실행이 반복해서 실패해 운영 도입은 보류합니다. [실행 방법](deploy/README.md#별도-linux-시험-호스트의-3-cpu-목록-개선-후보) · [결과](wiki/topics/community-operations.md#2026-12-15-cpu-압력-측정과-콜드-스타트-재발-시험) (검증: 재시도 테스트 3건 통과, 재시도를 켠 원격 시험 9회 중 8회 통과)
+- jgkim7848-lab — 발표용 더미 데이터를 스테이징 DB에 넣었습니다(회원 800 · 커뮤니티 글 5,215(신고 시연 글 1 포함) · 댓글 3,590 · 대댓글 1,403 · 카카오 장소 리뷰 4,667 · 공감 15,231). 더미 회원은 로그인할 수 없고, 지우면 글·리뷰도 함께 지워집니다. 표 구조 변화 없음, SQL은 저장소 밖(로컬 `demo/`). [적용 기록](wiki/topics/staging-rehearsal.md#2026-12-15-발표용-더미-데이터-적용) (검증: 넣기 전 백업 `20261215-140509`, 점검 충돌 0, 결과 개수가 로컬 리허설과 같음)
 - moon — 백업 복원 뒤, 백업 이후에 탈퇴한 회원을 다시 삭제하는 `deploy/export-withdrawals.sql`·`reapply-withdrawals.sql`을 추가했습니다. 표 구조 변화 없음. 로컬 MySQL 8.0(합성 데이터)과 격리한 복원 VM(실제 스테이징 백업)에서 확인했습니다. [재적용 절차](wiki/topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)
 
 ### 2026-12-14
@@ -484,6 +487,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-17
+- jgkim7848-lab — 약관·개인정보 처리방침 화면(`/terms`·`/privacy`) 맨 위의 "출시 전 문구입니다. 법률 검토를 마친 뒤 확정해요." 안내와 그 스타일을 지웠고, 처리방침 본문 수정은 [DB 2026-12-17](#2026-12-17-1) 항목에 적었습니다. 법률 검토(KAN-533)는 그대로이고, 스테이징 배포 전입니다. [약관 화면 문구](wiki/topics/service-integrations.md) (검증: 타입 검사·린트)
 - moon — `vite`를 8.3.4에서 8.3.7로 올려 개발 서버의 critical 보안 취약점(GHSA-p4f5-76q4-ffq7)을 해결했습니다(`package.json`·`package-lock.json`). 화면 동작 변화 없음. [영향 범위](wiki/topics/project-status.md#구현해야-될-부분) (검증: `npm audit` 0건, 린트·빌드·Node 테스트 380건·화면 테스트 55건)
 - moon — 호출처가 없는 코드(`locateRegion()`·지도 `CAT_ICON`·`toggleFav`·`.prefix` 스타일·`TabNav`의 `pill`·`chip` 모양)와 `homeTip` 변환을 삭제했습니다. 화면 동작 변화 없음. [정리 내용](wiki/topics/application.md#2026-12-17-미사용-코드-정리) (검증: 빌드·린트·Node 테스트 380건·브라우저 테스트 55건)
 

@@ -532,7 +532,7 @@ CREATE TABLE IF NOT EXISTS `expenses` (
 -- 4. 커뮤니티 · 신고 · 이용 제한
 -- ----------------------------------------------------------------------------
 
--- 커뮤니티 글: 커뮤니티의 글 한 개. 동네와 분류(자유·꿀팁·질문·동네)로 걸러 보고, 홈의 "자취 꿀팁"은 is_home_tip 이 켜진 꿀팁 글입니다. 좋아요·댓글 수는 목록을 빨리 보여주려고 글에 같이 적어 둡니다.
+-- 커뮤니티 글: 커뮤니티의 글 한 개. 동네와 분류(자유·꿀팁·질문·동네)로 걸러 보고, is_home_tip 은 예전 홈 "자취 꿀팁" 지정 칸으로 지금은 쓰지 않습니다. 좋아요·댓글 수는 목록을 빨리 보여주려고 글에 같이 적어 둡니다.
 CREATE TABLE IF NOT EXISTS `posts` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '글 아이디 — 자동 증가',
   `user_id` BIGINT UNSIGNED NOT NULL COMMENT '글 작성자 아이디',
@@ -543,7 +543,7 @@ CREATE TABLE IF NOT EXISTS `posts` (
   `like_count` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '좋아요 수',
   `view_count` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '조회 수',
   `comment_count` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '댓글 수',
-  `is_home_tip` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '홈 꿀팁 노출 — 켜면 홈에 보임',
+  `is_home_tip` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '사용하지 않음 — 예전 홈 꿀팁 지정 칸(지정 API 2026-11-28 · 응답 homeTip 2026-12-17 삭제)',
   `status` ENUM('VISIBLE','HIDDEN','DELETED') NOT NULL DEFAULT 'VISIBLE' COMMENT '글 상태 — 신고로 숨김 / 삭제',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '작성 일시',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
@@ -1139,8 +1139,11 @@ INSERT IGNORE INTO `terms_documents` (`doc_type`, `version`, `title`, `content`,
 
 3. 보유 및 이용 기간
 · 회원 정보와 이용 기록: 회원 탈퇴 시까지. 탈퇴하면 지체 없이 파기합니다.
+· 백업: 장애 복구용 백업본은 30일 동안 보관한 뒤 삭제합니다. 탈퇴한 회원의 정보도 백업본에는 최대 30일 남았다가 삭제됩니다.
+· 백업으로 복원할 때는 탈퇴 기록(이전 회원 번호와 탈퇴 시각)을 기준으로 탈퇴한 회원의 정보를 다시 삭제합니다.
+· 신고 기록: 다른 이용자가 신고한 글·댓글·리뷰의 내용 사본과 작성자 닉네임·별점은 신고 처리와 분쟁 대응, 부정 이용 방지를 위해 탈퇴 후에도 신고 처리일로부터 6개월 동안 보관한 뒤 삭제합니다.
 · AI 대화에 첨부한 사진 파일: ZIP은 대화 기록에 저장하지 않습니다. 답변 생성에 필요한 외부 전송은 5번에서 안내합니다.
-· 관련 법령에 따라 보관이 필요한 경우 해당 기간 동안 분리 보관합니다. (예: 「통신비밀보호법」에 따른 접속 기록 3개월)
+· 관련 법령에 따라 보관이 필요한 경우 해당 기간 동안 분리 보관합니다.
 · 1년 이상 로그인하지 않은 계정은 미리 알린 뒤 분리 보관하거나 파기할 수 있습니다.
 
 4. 제3자 제공
@@ -1162,15 +1165,19 @@ INSERT IGNORE INTO `terms_documents` (`doc_type`, `version`, `title`, `content`,
 - 전달 항목: 지도에서 찾는 검색어와 지도 중심 위치 좌표, 동네 인증 때 현재 위치 좌표 (회원 정보는 보내지 않음)
 - 전달 시점·방법: 해당 기능을 쓸 때마다 서버가 암호화된 통신(HTTPS)으로 전송
 - 보유 기간: 카카오의 개인정보 처리방침과 API 이용 정책에 따른 기간
-· 지도 표시·주소 찾기(국외 이전): OpenStreetMap Foundation (영국) · 지도 그림(타일), Nominatim 주소 검색
-- 이전 항목: 화면에 보이는 지도 위치, 주소·동네 검색어와 등록한 집 주소, 동네 인증 때 현재 위치 좌표, 접속 IP 주소
-- 이전 시점·방법: 지도·주소 검색·동네 인증·날씨를 쓸 때마다 이용자의 브라우저가 암호화된 통신(HTTPS)으로 직접 전송
+· 지도 표시(국외 이전): OpenStreetMap Foundation (영국) · 지도 그림(타일)
+- 이전 항목: 화면에 보이는 지도 위치, 접속 IP 주소
+- 이전 시점·방법: 지도를 볼 때마다 이용자의 브라우저가 암호화된 통신(HTTPS)으로 직접 전송
+- 보유 기간: OpenStreetMap Foundation의 개인정보 처리방침에 따른 기간
+· 주소 찾기(국외 이전): OpenStreetMap Foundation (영국) · Nominatim 주소 검색
+- 이전 항목: 주소·동네 검색어, 날씨를 확인할 동네 이름, 등록한 집 주소 (위치 좌표와 이용자의 접속 IP 주소는 보내지 않음)
+- 이전 시점·방법: 동네 검색, 홈 날씨, 납부 시간대 확인 때마다 서버가 암호화된 통신(HTTPS)으로 전송
 - 보유 기간: OpenStreetMap Foundation의 개인정보 처리방침에 따른 기간
 · 날씨·시간대 확인(국외 이전): OpenMeteo GmbH (스위스) · Open-Meteo API
 - 이전 항목: 내 동네 또는 등록한 주소의 위치 좌표, 접속 IP 주소
 - 이전 시점·방법: 홈 날씨와 납부 시간대를 확인할 때마다 이용자의 브라우저가 암호화된 통신(HTTPS)으로 직접 전송
 - 보유 기간: Open-Meteo의 개인정보 처리방침에 따른 기간
-· 이메일 발송(국외 이전): Google LLC (미국) · Gmail 메일 발송. 출시 전에 메일 발송 업체가 바뀌면 이 방침을 고치고 알립니다.
+· 이메일 발송(국외 이전): Google LLC (미국) · Gmail 메일 발송. 메일 발송 업체가 바뀌면 이 방침을 고치고 알립니다.
 - 이전 항목: 받는 사람 이메일 주소, 인증번호 등 메일 내용
 - 이전 시점·방법: 이메일 인증, 아이디·비밀번호 찾기 메일을 보낼 때마다 암호화된 통신으로 전송
 - 보유 기간: Google의 개인정보 처리방침에 따른 기간
@@ -1194,8 +1201,8 @@ INSERT IGNORE INTO `terms_documents` (`doc_type`, `version`, `title`, `content`,
 · 개인정보 접근 권한 최소화 및 접근 기록 관리
 
 9. 브라우저 저장소(쿠키 등) 사용
-서비스는 로그인 유지와 화면 설정을 위해 브라우저 저장소(localStorage·sessionStorage)를 사용합니다.
-브라우저 설정에서 저장된 정보를 지울 수 있으며, 지우면 다시 로그인해야 합니다.
+서비스는 로그인 유지를 위해 쿠키(웹 페이지의 스크립트가 읽을 수 없는 HttpOnly 쿠키)를, 로그인 상태와 화면 설정을 위해 브라우저 저장소(localStorage·sessionStorage)를 사용합니다.
+브라우저 설정에서 저장된 쿠키와 정보를 지울 수 있으며, 지우면 다시 로그인해야 합니다.
 
 10. 개인정보 보호책임자
 · 책임자: 김정기
@@ -1217,7 +1224,7 @@ INSERT IGNORE INTO `terms_documents` (`doc_type`, `version`, `title`, `content`,
 
 제3조 (신고와 게시글 관리)
 부적절한 글은 신고할 수 있고, 운영자는 내용을 확인해 숨김·삭제 등을 결정해요.
-내 글은 언제든 수정하거나 삭제할 수 있어요. 탈퇴하면 내 글과 기록이 함께 삭제돼요.
+내 글은 언제든 수정하거나 삭제할 수 있어요. 탈퇴하면 내 글과 기록이 함께 삭제돼요. 다만 신고된 글·댓글·리뷰의 내용은 신고 처리를 위해 개인정보 처리방침에 적힌 기간(6개월) 동안 보관돼요.
 
 제4조 (AI 도우미 이용 안내)
 AI 도우미는 분리배출, 요리, 청소, 계약, 생활비 등 자취 생활의 궁금증을 돕는 보조 도구예요.
@@ -1237,7 +1244,7 @@ AI를 이용해 타인을 괴롭히거나 불법적인 목적의 내용을 만�
 내 정보에서 ‘데이터 초기화’를 완료하거나 회원 탈퇴를 하면 ZIP에 저장된 내 AI 대화가 모두 삭제돼요.
 
 제7조 (위반 시 조치)
-운영 정책을 위반하면 경고, 게시 제한, 일정 기간 이용 제한, 반복·중대한 경우 이용 정지 순으로 조치할 수 있어요.
+운영 정책을 위반하면 경고, 기간 정지(1·3·5·10일), 반복·중대한 경우 영구 정지 순으로 조치할 수 있어요. 정지 기간에는 로그인과 서비스 이용이 제한돼요.
 조치에 이의가 있으면 문의를 통해 소명할 수 있어요.
 
 제8조 (정책의 변경)
