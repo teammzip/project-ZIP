@@ -1,7 +1,9 @@
 name: Second Brain review
 
+# pull_request_target is blocked by default on public repositories (since 2026-12-03 every run ended in startup_failure).
+# pull_request gives fork PRs a read-only token, so only PRs from branches of this repository are checked.
 on:
-  pull_request_target:
+  pull_request:
     branches: [dev]
     types: [opened, edited, reopened, synchronize, ready_for_review]
 
@@ -16,7 +18,7 @@ permissions:
 
 jobs:
   review:
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -31,6 +31,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-18
+- moon — PR 문서 동기화 검사(Second Brain)를 `pull_request_target`에서 `pull_request` 실행으로 바꿨습니다. 공개 저장소의 기본 제한으로 12-03부터 시작하지 못했습니다. 포크 PR은 건너뜁니다. [원인과 확인](wiki/topics/project-status.md#2026-12-18-최종-점검) (검증: 가짜 GitHub API로 성공·실패 상태 기록 확인)
 - moon — 스테이징 backend·web·모니터링을 `dev` `f93b9f7`(PR #230)로 배포했습니다. IP별 로그인 실패 제한, 지표 수집 수정, 백업 경보가 대상입니다. (DB: `V30__privacy_current_behavior.sql`) [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-18-zip-staging-backendweb모니터링-재배포-f93b9f7) (검증: 외부에서 약관 본문·화면 파일의 새 문구와 주요 주소 응답 확인, 서버 안의 컨테이너·오류 로그·백업 상태·경보 확인 통과, 로그인 뒤 화면은 미확인)
 
 ### 2026-12-17
