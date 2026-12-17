@@ -204,9 +204,10 @@ export function RecordCard({ picked, onChoose, pickNote, pickTime, onPickTime, o
 
           {managing && (
             <CategoryManager
+              current={current?.name ?? UNCATEGORIZED}
+              onSelect={setCatName}
               onRenamed={(from, to) => {
                 if (picked?.category === from) onChoose({ ...picked, category: to })
-                if (catName === from) setCatName(to)
               }}
               onClose={() => setManaging(false)}
             />
@@ -395,16 +396,21 @@ export function CategorySelect({ value, onChange, label }: { value: string; onCh
   )
 }
 
-/** ⚙ 편집: 카테고리 추가 · 이름 변경 · 삭제 (삭제한 카테고리의 항목과 일정은 미분류로, 미분류는 바꿀 수 없음) */
-function CategoryManager({ onRenamed, onClose }: { onRenamed: (from: string, to: string) => void; onClose: () => void }) {
+/** ⚙ 편집: 카테고리 추가 · 이름 변경 · 삭제 (삭제한 카테고리의 항목과 일정은 미분류로, 미분류는 바꿀 수 없음)
+ * 편집 대상은 위 카테고리 줄에서 고른 것과 같은 값을 씀 (한쪽에서 바꾸면 다른 쪽도 따라감) */
+function CategoryManager({ current, onSelect, onRenamed, onClose }: { current: string; onSelect: (name: string) => void; onRenamed: (from: string, to: string) => void; onClose: () => void }) {
   const { categories, addCategory, renameCategory, deleteCategory, setCategoryColor } = useLifeStore(
     useShallow((s) => ({ categories: s.categories, addCategory: s.addCategory, renameCategory: s.renameCategory, deleteCategory: s.deleteCategory, setCategoryColor: s.setCategoryColor })),
   )
-  const [target, setTarget] = useState(categories[0]?.name ?? UNCATEGORIZED)
   const [name, setName] = useState('')
   const [msg, setMsg] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
-  const current = categories.some((c) => c.name === target) ? target : (categories[0]?.name ?? UNCATEGORIZED)
+  // 편집 대상이 바뀌면 삭제 확인을 취소함 (다른 카테고리가 바로 삭제되지 않게)
+  const [lastCurrent, setLastCurrent] = useState(current)
+  if (lastCurrent !== current) {
+    setLastCurrent(current)
+    setConfirmDel(false)
+  }
   const currentColor = categories.find((c) => c.name === current)?.color
   const paint = (color: string | null) => {
     setCategoryColor(current, color)
@@ -415,7 +421,7 @@ function CategoryManager({ onRenamed, onClose }: { onRenamed: (from: string, to:
     if (err) return setMsg(err)
     setMsg(ok)
     setName('')
-    if (next) setTarget(next)
+    if (next) onSelect(next)
   }
 
   return (
@@ -429,10 +435,7 @@ function CategoryManager({ onRenamed, onClose }: { onRenamed: (from: string, to:
       <div className={cal.managerRow}>
         <CategorySelect
           value={current}
-          onChange={(v) => {
-            setTarget(v)
-            setConfirmDel(false)
-          }}
+          onChange={onSelect}
           label="편집할 카테고리"
         />
         <input className={common.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="새 이름" aria-label="새 이름" />

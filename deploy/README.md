@@ -1,6 +1,6 @@
-# 컨테이너 배포 초안
+# 컨테이너 배포
 
-MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)를 Docker Compose 한 벌로 올리는 **초안**이에요. 서울 리전 VM 한 대(예: Ubuntu 4GB)를 기준으로 하며, 실제 스테이징에서의 배포·복원·경보 확인은 아직 하지 않았어요. [스테이징 리허설 계획](../wiki/topics/staging-rehearsal.md) · [운영 환경변수](../backend/README.md#운영-배포-설정)
+MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)를 Docker Compose 한 벌로 올리는 구성이에요. 서울 리전 VM 한 대(예: Ubuntu 4GB)를 기준으로 하며, 팀 스테이징에서 배포·복원·경보를 2026-12-15까지 확인했어요. [스테이징 결과 기록](../wiki/topics/staging-rehearsal.md#7-결과-기록과-완료-판정) · [운영 환경변수](../backend/README.md#운영-배포-설정)
 
 | 파일 | 역할 |
 |---|---|
