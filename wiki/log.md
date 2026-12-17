@@ -2950,3 +2950,11 @@
 ## [2026-12-18] lint | 아키텍처·요구사항 최종 점검
 
 - 자동 검사 통과 범위, 배포되지 않은 변경, 문서 불일치, 구조 규칙과 다른 코드를 [구현·검증 현황](topics/project-status.md#2026-12-18-최종-점검)에 기록했습니다. 이어 사용자 확인으로 [README](../README.md)·[앱 구조](topics/application.md#시스템-구성)·[배포 안내](../deploy/README.md)의 낡은 설명을 고쳤습니다. 코드는 바꾸지 않았습니다.
+
+## [2026-12-18] record | 스테이징을 f93b9f7로 재배포
+
+- 사용자가 배포 완료를 알려 줬고, 외부 조회로 V30 약관 본문과 새 web 파일, 주요 주소의 응답을 확인했습니다. 사용자가 전달한 서버의 배포 확인 출력도 전 항목 통과입니다. 로그인 뒤 화면은 확인하지 못했습니다. [배포 기록](topics/staging-rehearsal.md#2026-12-18-zip-staging-backendweb모니터링-재배포-f93b9f7)에 남기고 [외부 서비스와 AI](topics/service-integrations.md)·[앱 구조](topics/application.md)·[구현·검증 현황](topics/project-status.md)의 "배포 전" 설명을 고쳤습니다.
+
+## [2026-12-18] record | 카테고리 편집 창의 대상 맞춤
+
+- 편집 창이 위에서 고른 카테고리를 따라가게 고친 내용을 [일정·알림](topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)에 반영했습니다. 스테이징에는 아직 배포하지 않았습니다.
