@@ -2946,3 +2946,7 @@
 ## [2026-12-18] record | 로컬 zip_test에 V30 적용
 
 - 사용자가 터미널에서 로컬 `zip_test`(MySQL 9.6)를 덤프한 뒤 `flywayMigrate`를 실행했고, 출력에서 29 → 30 적용과 V30 `SUCCESS`를 확인했습니다. 덤프는 적용 **전** 상태입니다(`Dump completed`, 테이블 66개, `db/backups/`의 Git 제외 파일). 덤프 복원과 약관 화면 표시는 확인하지 않았고, 스테이징은 미적용입니다. [외부 서비스와 AI](topics/service-integrations.md)
+
+## [2026-12-18] lint | 아키텍처·요구사항 최종 점검
+
+- 자동 검사 통과 범위, 배포되지 않은 변경, 문서 불일치, 구조 규칙과 다른 코드를 [구현·검증 현황](topics/project-status.md#2026-12-18-최종-점검)에 기록했습니다. 이어 사용자 확인으로 [README](../README.md)·[앱 구조](topics/application.md#시스템-구성)·[배포 안내](../deploy/README.md)의 낡은 설명을 고쳤습니다. 코드는 바꾸지 않았습니다.

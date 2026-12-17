@@ -18,7 +18,7 @@ ZIP의 프론트엔드는 React·TypeScript·Vite로 구성됩니다. 실제 서
 
 2026-12-08 로컬 `backend`의 `05da2e7`과 로컬 `origin/dev`의 `8846a6e`를 기준으로 확인했습니다. React 화면과 API 서버가 분리된 구조이며, 서버는 도메인별 패키지를 한 Spring Boot JAR로 배포하는 모놀리스입니다. 인증·가계부·커뮤니티 등의 도메인은 같은 JVM과 MySQL을 사용합니다. 내 집 정보를 저장할 때 백엔드의 관리비 변경 코드가 고정 지출 서비스를 직접 호출하는 흐름이 한 예입니다. [서버 시작점](../../backend/src/main/java/com/zip/backend/BackendApplication.java) · [서버 빌드](../../backend/build.gradle) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [고정 지출 동기화](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java)
 
-배포 문서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공하고 백엔드는 한 인스턴스로 시작하도록 안내합니다. 예약 작업은 이 인스턴스에서 실행되며 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. Actuator 상태·Micrometer 지표는 인증된 별도 관리 포트에서 노출하며, 관리 포트는 기본값에서 꺼져 있습니다. 스테이징 문서의 Nginx와 호스팅 구성은 배포 후보이며 실제 배포와 복원 결과는 미확인입니다. [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시) · [일정 RENT 등록 요청 집계](calendar-notifications.md#일정-rent-등록-요청-집계) · [스테이징 리허설](staging-rehearsal.md)
+배포 문서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공하고 백엔드는 한 인스턴스로 시작하도록 안내합니다. 예약 작업은 이 인스턴스에서 실행되며 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. Actuator 상태·Micrometer 지표는 인증된 별도 관리 포트에서 노출하며, 관리 포트는 기본값에서 꺼져 있습니다. 팀 스테이징은 Google Cloud 서울 VM에서 Docker Compose(MySQL·Spring Boot·Nginx)로 운영하며, 별도 VM 복원과 장애 경보까지 2026-12-15에 확인했습니다([결과 기록](staging-rehearsal.md#7-결과-기록과-완료-판정)). [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시) · [일정 RENT 등록 요청 집계](calendar-notifications.md#일정-rent-등록-요청-집계) · [스테이징 리허설](staging-rehearsal.md)
 
 ```mermaid
 flowchart TB

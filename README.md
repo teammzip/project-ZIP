@@ -3,7 +3,7 @@
 혼자 사는 사람을 위한 생활 관리 웹 서비스예요.
 일정 · 할 일 · 월세 · 공과금 · 쓰레기 배출 · 가계부를 한곳에서 관리하고, 동네 지도 · 커뮤니티 · AI 도우미를 제공해요.
 
-> **지금 단계:** 화면과 백엔드 API가 다 만들어져 서로 연결돼 있고, 배포 전 마무리(문서 · 운영 설정 · 통합 테스트) 중이에요. 개발 서버(`npm run dev`)는 기본이 가짜 API(브라우저 저장)이고 `VITE_USE_MOCK=false`일 때 실제 서버를 써요. 배포용 빌드(`npm run build`)는 항상 실제 서버를 써요. 무엇이 되고 무엇이 남았는지는 아래 [지금 상태](#지금-상태)를 보세요.
+> **지금 단계:** 화면과 백엔드 API가 다 만들어져 서로 연결돼 있고, 팀 스테이징 배포와 복원 시험을 거쳐 출시 전 마무리(최신 변경 재배포 · 법률 검토 · 실기기 확인) 중이에요. 개발 서버(`npm run dev`)는 기본이 가짜 API(브라우저 저장)이고 `VITE_USE_MOCK=false`일 때 실제 서버를 써요. 배포용 빌드(`npm run build`)는 항상 실제 서버를 써요. 무엇이 되고 무엇이 남았는지는 아래 [지금 상태](#지금-상태)를 보세요.
 
 ---
 
@@ -31,7 +31,7 @@ npm run dev      # → 브라우저에서 http://localhost:3000
 준비물: Java 17, MySQL 8, [Flyway로 준비한 DB](db/migrations/README.md#flyway로-적용하기).
 
 1. `backend/application-local.properties.example`을 참고해 `backend/application-local.properties`를 만들고 `DB_URL` · `DB_USERNAME` · `DB_PASSWORD` · `JWT_SECRET`(Base64, 32바이트 이상)을 채워요. MySQL 포트와 DB 이름은 각자 환경에 맞게 `DB_URL`에 적어요. 메일 인증은 `MAIL_*`, 지도 · 동네 인증은 `KAKAO_REST_KEY` 값이 필요해요(example 참고). 이 파일은 깃에 올라가지 않아요.
-   - 새 DB에는 Flyway가 구조와 전국 지역·배출표·이웃 관계를 설치해요. Flyway를 처음 도입하는 기존 DB는 [등록 절차](db/migrations/README.md#flyway로-적용하기)를 따라 기준 버전을 기록해요. 이 버전의 서버를 시작하기 전에 대상 DB에 [V25](db/migrations/README.md#일정-목록-버전-v25)까지 적용해요.
+   - 새 DB에는 Flyway가 구조와 전국 지역·배출표·이웃 관계를 설치해요. Flyway를 처음 도입하는 기존 DB는 [등록 절차](db/migrations/README.md#flyway로-적용하기)를 따라 기준 버전을 기록해요. 이 버전의 서버를 시작하기 전에 대상 DB에 [V30](db/migrations/README.md#처리방침-현재-동작-반영-v30)까지 적용해요. [V27](db/migrations/README.md#글-조회-기록-v27)의 표가 없으면 글 조회 기록에서 오류가 나요.
 2. (선택) 소셜 로그인: 키가 있는 공급자만 켜져요. 값은 `backend/application-local.properties`나 아래 파일에 넣어요(깃에 올라가지 않아요).
 
    | 공급자 | 파일 | 키 이름 | 콘솔에 등록할 리디렉션 URI |
@@ -71,9 +71,9 @@ secrets/       (선택) 로컬 비밀값(구글 키 등). 깃에 올리지 않�
 PR은 실제 Spring과 격리 MySQL로 가계부의 회원별 격리와 월별 계약 비용을 검증해요. 로컬 HTTPS에서는 테스트 메일 수신, 소셜 로그인 콜백 주소·취소 처리, 쿠키 갱신과 업로드 보존을 확인했어요. [검증 결과](wiki/topics/project-status.md#검증된-부분) · [실제 서버 브라우저 검사 실행](frontend/README.md#실제-springmysql-브라우저-검사) · [로컬 HTTPS 검사 실행](frontend/README.md#로컬-https-배포-구성-검증)
 
 **남은 것**
-- 팀 배포 환경의 공개 HTTPS, 실제 메일·소셜 로그인, 백업 복원과 장애 경보는 별도로 확인해요. [팀 배포 검증 항목](wiki/topics/project-status.md#검증해야-될-부분)
-- 배포 방식(서버 · 클라우드) 결정 후: 서버 · HTTPS · 같은 도메인 구성 · 소셜 로그인 운영 주소 등록 — 필요한 설정은 [운영 배포 설정](backend/README.md#운영-배포-설정)
-- 약관: 클라우드 업체 · 보관 국가와 운영 메일 업체 확정 후 처리방침 5번 마무리, 처리방침 1번 수집 항목에 동네 인증 위치(GPS) 넣을지 결정, 출시 전 법률 검토. 외부 전송(카카오 · OpenStreetMap · Open-Meteo · Gmail)은 2026-11-27에 반영
+- 팀 스테이징(Google Cloud 서울 VM · Docker Compose)에서 공개 HTTPS, 메일·소셜 로그인, 백업 복원과 장애 경보를 2026-12-15까지 확인했어요. 최신 변경의 재배포와 VM 밖 백업 보관 등이 남았어요. [확인 결과](wiki/topics/staging-rehearsal.md#7-결과-기록과-완료-판정) · [최종 점검의 남은 일](wiki/topics/project-status.md#2026-12-18-최종-점검)
+- 배포 절차는 [배포 안내](deploy/README.md), 필요한 환경변수는 [운영 배포 설정](backend/README.md#운영-배포-설정)을 봐요.
+- 약관: 출시 전 법률 검토, 기존 회원 재동의 여부와 운영 메일 업체 확정이 남았어요. 클라우드 업체 · 보관 국가, 현재 위치 수집, 외부 전송은 처리방침에 반영했어요. [검토 범위](wiki/topics/service-integrations.md#법률-검토-요청-범위와-운영-메일-업체-kan-533)
 - 화면에서 쓰지 않는 백엔드 API: 예전 일반 고정 지출 5개 · 일정 완료 전용 1개는 2026-11-28에 지움. 생활 설정 · 지역 목록 · 인접 지역 · 대화 한 건 삭제 · 저장 리스트 편집은 같은 날 화면에 연결. 남은 미호출 API 7개(관리자 일괄 제재 · 신고 ID 처리 · 일정 검색 · 지역 번호 배출표 · 홈 꿀팁 3개)도 같은 날 지움
 
 **문서 안내**

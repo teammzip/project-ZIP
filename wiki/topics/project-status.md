@@ -343,6 +343,16 @@ PR #186은 관리비 행의 설정을 열어야 편집 버튼이 보이는지, �
 - **최신 배포의 외부 연동**에서 변경된 OAuth 콜백과 카카오 검색→즐겨찾기→리뷰 흐름을 확인합니다. 이메일·Gemini·GPS 등은 환경이나 경로가 변경된 경우 [기존 외부 서비스 검증 범위](service-integrations.md#검증-범위)를 다시 확인합니다.
 - **운영 가계부 API 응답 시간**은 측정 대기 중입니다. `dev` `2ceb731`에서 수입·기타 지출 목록이 메모를 조인해 읽는 구현을 확인했습니다. 운영 URL, 인증된 테스트 세션, 배포 버전이 확인되면 같은 회원·월을 기준으로 성공 응답 시간과 거래 건수를 기록합니다. [가계부 목록 조회](ledger-memos.md#가계부-기록과-회원별-분류)
 
+### 2026-12-18 최종 점검
+
+로컬 `backend` `ab46461`(코드는 `origin/dev` `f93b9f7`과 같고 위키 2개 파일만 다름)에서 아키텍처와 요구사항을 대조했습니다. 코드는 바꾸지 않았습니다.
+
+- **통과**: 백엔드 H2 592건(2건 건너뜀, 실패 0), 프론트 Node 380건, 모의 응답 Chromium 55건, 린트, 빌드, DB 정적 검사 9건, `npm audit --omit=dev` 0건. 컨트롤러 경로와 [OpenAPI](../../backend/openapi.yaml)는 일치합니다(`{kind}` 표기와 OAuth2 경로 차이만 있음). 관리자 API는 모두 `/api/admin/**`에서 권한을 확인합니다.
+- **확인하지 않은 범위**: MySQL 통합 검사, 실제 서버 브라우저 검사, 이번 커밋의 GitHub Actions 결과, 현재 스테이징 상태.
+- **출시 전 할 일**: 스테이징 배포 기록은 backend `2b2b441`·web `ce22cbd`가 마지막이라 IP별 로그인 실패 제한, 백업 경보, 지표 수집 수정, V30이 배포되지 않았습니다. Jira의 미완료 출시 작업은 KAN-512·514·521·528·533·534입니다.
+- **문서 불일치(같은 날 해결)**: 사용자 확인 뒤 [README](../../README.md)의 DB 적용 버전을 V25에서 V30으로 고치고(코드는 V27의 `post_views`를 사용), README·[앱 구조](application.md#시스템-구성)·[배포 안내](../../deploy/README.md)의 "배포 방식 미정·배포와 복원 미확인" 설명을 [스테이징 기록](staging-rehearsal.md#7-결과-기록과-완료-판정)에 맞췄습니다.
+- **구조 규칙과 다른 코드(출시 후 정리 후보)**: [프론트 규칙](../../frontend/README.md#지켜-주세요)과 달리 다른 기능의 내부 파일을 직접 가져오는 곳이 146곳, 컴포넌트 파일 7개의 API 직접 호출이 10곳입니다. 백엔드는 컨트롤러 5개가 `JdbcTemplate`을 직접 쓰고, 그중 [고지서 사진](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)과 [가계부 메모](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java)에는 업무 규칙도 있습니다.
+
 ## 요구사항 충족도와 출시 기준
 
 2026-12-01 확인. 저장소에서 별도 요구사항 명세나 합의된 운영 수치 목표를 찾지 못해 [README](../../README.md#지금-상태)와 [화면 API 계약](../../frontend/API.md)을 점검 범위로 삼았습니다. 로컬 `backend`의 커밋 `10076d9`와 원격 `dev`의 `5e3a046`은 파일 변경이 없으며, [해당 코드의 PR 테스트](https://github.com/teammzip/project-ZIP/actions/runs/46308772728)는 프론트·백엔드·MySQL·DB 정적 검사 네 작업이 통과했습니다.
