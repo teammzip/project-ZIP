@@ -522,7 +522,7 @@ POST `/api/bills/monthly/auto-register?timeZone=IANA&month=YYYY-MM`은 선택한
 
 ## 7. 커뮤니티 · 첨부 · 신고 ✅
 
-> 서버 모드의 글·댓글·공감·신고는 아래 API를 사용해요. 글쓰기·댓글·공감에는 동네 설정과 30일 이내 인증이 필요해요. 서버는 조건에 따라 `403 REGION_REQUIRED` 또는 `403 REGION_VERIFY_REQUIRED`를 반환해요. 회원 관리·경고·정지, 게시글 관리, 신고 처리는 [관리자 API](#11-관리자--이용-정지-)를 사용해요. 게시글 응답의 `homeTip`은 기존 데이터 호환용이며 홈 꿀팁 조회·지정·해제 API는 종료됐어요. [커뮤니티 구현](../backend/IMPLEMENTATION.md#커뮤니티)
+> 서버 모드의 글·댓글·공감·신고는 아래 API를 사용해요. 글쓰기·댓글·공감에는 동네 설정과 30일 이내 인증이 필요해요. 서버는 조건에 따라 `403 REGION_REQUIRED` 또는 `403 REGION_VERIFY_REQUIRED`를 반환해요. 회원 관리·경고·정지, 게시글 관리, 신고 처리는 [관리자 API](#11-관리자--이용-정지-)를 사용해요. 홈 꿀팁 조회·지정·해제 API는 2026-11-28에, 게시글 응답의 `homeTip`은 2026-12-17에 지웠어요. DB 칸 `posts.is_home_tip`은 남아 있지만 쓰지 않아요. [커뮤니티 구현](../backend/IMPLEMENTATION.md#커뮤니티)
 
 | 메서드 | 주소 | 보내는 값 | 받는 값 |
 |---|---|---|---|
