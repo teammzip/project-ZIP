@@ -153,7 +153,8 @@ export function buildMockRentNoti(settings: LifeSettings, rentPaid: Record<strin
 /** 내 정보 "생활 정보" 줄 아래 작은 글씨: 동네 · 월세 · 납부일 */
 export function useLifeSummary() {
   const { isJeonse, survey } = useHousingContract()
-  const { region, rent, rentDay } = useLifeStore(useShallow((s) => ({ region: s.settings.region, rent: s.settings.rent, rentDay: s.settings.rentDay })))
+  const { region } = useRegionVerify()
+  const { rent, rentDay } = useLifeStore(useShallow((s) => ({ rent: s.settings.rent, rentDay: s.settings.rentDay })))
   return isJeonse ? `${region || '동네 미설정'} · 전세${survey ? ` · 계약금 ${Number(survey.contractFee).toLocaleString('ko-KR')}원` : ''}` : `${region || '동네 미설정'} · 월세 ${rent}만원 · 매월 ${rentDay}일`
 }
 

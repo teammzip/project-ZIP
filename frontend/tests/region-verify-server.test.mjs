@@ -31,6 +31,20 @@ test('이 브라우저에 동네 이름이 있으면 그 자세한 이름을 그
   assert.equal(result.region, '서울 중구 명동')
 })
 
+test('이 브라우저의 동네가 서버가 인증한 시 · 군 · 구와 다르면 서버 동네를 인증한 동네로 보여 준다', () => {
+  const result = serverRegionVerification('경기도 수원시 팔달구 인계동', '경기 고양시', at, 'member-a', now)
+  assert.equal(result.verified, true)
+  assert.equal(result.region, '경기 고양시')
+  // 이름만 같은 다른 시 · 도의 구도 다른 동네
+  assert.equal(serverRegionVerification('부산 중구 중앙동', '서울 중구', at, 'member-a', now).region, '서울 중구')
+  // 시 · 도 표기만 다르면 같은 동네라 자세한 이름을 유지
+  assert.equal(serverRegionVerification('경기도 고양시 일산동구 장항동', '경기 고양시', at, 'member-a', now).region, '경기도 고양시 일산동구 장항동')
+  // 서버 인증이 없으면 고른 동네 이름을 그대로 두고 인증으로 보지 않음
+  const expired = serverRegionVerification('경기도 수원시 팔달구 인계동', '경기 고양시', null, 'member-a', now)
+  assert.equal(expired.region, '경기도 수원시 팔달구 인계동')
+  assert.equal(expired.verified, false)
+})
+
 test('서버 인증 시각이 없거나 동네가 없거나 로그인 전이면 인증으로 보지 않는다', () => {
   assert.equal(serverRegionVerification('', '중구', null, 'member-a', now).verified, false)
   assert.equal(serverRegionVerification('', null, at, 'member-a', now).verified, false)

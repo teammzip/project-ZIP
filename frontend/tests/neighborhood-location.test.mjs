@@ -20,7 +20,7 @@ const paymentApi = evaluate('../src/features/life/payments.ts')
 const regionNames = evaluate('../src/features/life/locateRegion.ts')
 const addressApi = evaluate('../src/features/onboarding/addressResult.ts', { '@/features/map/location': pointApi })
 const regionApi = evaluate('../src/features/life/regionVerification.ts', { './locateRegion': regionNames })
-const policy = evaluate('../src/features/life/neighborhood.ts', { '@/features/map/location': pointApi, './regionVerification': regionApi })
+const policy = evaluate('../src/features/life/neighborhood.ts', { '@/features/map/location': pointApi, './locateRegion': regionNames, './regionVerification': regionApi })
 const member = { id: 'member-a', address: '서울특별시 마포구' }
 const surveyPoint = { lat: 37.55, lon: 126.91 }
 const verifiedPoint = { lat: 35.16, lon: 129.06 }
@@ -241,6 +241,24 @@ test('다른 기기에서 인증한 동네는 이 브라우저에 고른 동네�
   // 이 브라우저에서 직접 인증 · 변경한 동네는 그대로 우선
   const manual = { region: '대전 유성구', regionLocation: { userId: member.id, region: '대전 유성구', source: 'manual' } }
   assert.equal(policy.selectNeighborhood(remote, manual, survey, null).region, '대전 유성구')
+})
+
+test('로그인 때 복사한 회원 주소는 서버가 인증한 동네와 다르면 서버 동네보다 뒤에 둔다', () => {
+  const ctx = setup()
+  const remote = { id: 'member-c', address: '경기도 수원시 팔달구 인계동', region: { id: '901', name: '고양시', fullName: '경기도 고양시' }, regionVerifiedAt: '2026-12-10T00:00:00Z' }
+  ctx.login(remote)
+  const { settings, saveSettings } = ctx.store.getState()
+  // app/setupApi.ts 의 syncAddress 와 같은 저장
+  saveSettings({ ...settings, region: remote.address })
+  const pick = (user) => policy.selectNeighborhood(user, ctx.store.getState().settings, null, ctx.store.getState().regionVerify)
+  assert.equal(pick(remote).region, '경기 고양시')
+  assert.equal(pick(remote).source, 'verified')
+  // 같은 시 · 군 · 구를 인증했거나 인증이 없으면 자세한 회원 주소를 유지
+  assert.equal(pick({ ...remote, region: { id: '902', name: '수원시', fullName: '경기도 수원시' } }).region, remote.address)
+  assert.equal(pick({ ...remote, regionVerifiedAt: null }).region, remote.address)
+  // 날씨 카드에서 직접 바꾼 동네는 날씨 · 지도에 그대로 우선
+  ctx.store.getState().saveSettings({ ...ctx.store.getState().settings, region: '대전 유성구' })
+  assert.equal(pick(remote).region, '대전 유성구')
 })
 
 test('서버 인증이 없으면 지금처럼 설문 · 가입 주소를 쓰고, 둘 다 없으면 서버의 회원 동네를 쓴다', () => {

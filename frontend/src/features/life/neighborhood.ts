@@ -1,5 +1,6 @@
 import { readMapPoint } from '@/features/map/location'
 import type { HousingSurvey } from '@/features/onboarding/store'
+import { sameRegion } from './locateRegion'
 import { serverRegionName } from './regionVerification'
 import type { LifeSettings, RegionVerify } from './types'
 
@@ -20,8 +21,11 @@ export function selectNeighborhood(user: UserLocation | null, settings: LifeSett
   if (!user) return { region: '', point: null, source: 'none' }
   const verifiedOnServer = user.regionVerifiedAt ? serverRegionName(user.region) : ''
   const selected = settings.regionLocation
+  // 로그인 때 회원 주소를 복사한 동네(app/setupApi.ts)도 'manual' 로 저장됨. 직접 고른 동네가 아니라서 서버가 인증한 동네와 다르면 인증이 먼저
+  const copiedAddress = selected?.source === 'manual' && selected.region.trim() === user.address.trim()
+  const behindServer = !!verifiedOnServer && (selected?.source === 'survey' || (copiedAddress && !sameRegion(verifiedOnServer, selected.region)))
   // 이 브라우저에서 고른 동네. 단 설문에서 온 선택은 서버의 동네 인증보다 뒤 (인증이 설문보다 우선)
-  if (selected?.userId === user.id && selected.region === settings.region && selected.region.trim() && !(selected.source === 'survey' && verifiedOnServer)) {
+  if (selected?.userId === user.id && selected.region === settings.region && selected.region.trim() && !behindServer) {
     return { region: selected.region.trim(), point: readMapPoint(selected.point), source: selected.source }
   }
   // 좌표를 저장하지 않던 기존 인증 기록도 인증한 동네 이름을 우선 사용.

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Modal } from '@/components/ui'
 import { useAuthStore, useLogout } from '@/features/auth'
-import { useLifeStore } from '@/features/life'
+import { useLifeStore, useRegionVerify } from '@/features/life'
 import { Avatar } from '@/features/profile'
 import styles from './ProfileMenu.module.css'
 
@@ -16,6 +16,7 @@ type Props = {
 export function ProfileMenu({ open, onClose }: Props) {
   const user = useAuthStore((s) => s.user)
   const settings = useLifeStore((s) => s.settings)
+  const { region } = useRegionVerify()
   const logout = useLogout()
   const navigate = useNavigate()
   const [viewOpen, setViewOpen] = useState(false)
@@ -47,7 +48,7 @@ export function ProfileMenu({ open, onClose }: Props) {
             <Avatar name={name} size={40} />
             <div>
               <b>{name}</b>
-              <small>📍 {settings.region || '지역 미설정'}</small>
+              <small>📍 {region || '지역 미설정'}</small>
             </div>
           </div>
           <button
@@ -94,7 +95,7 @@ export function ProfileMenu({ open, onClose }: Props) {
           <dt>아이디</dt>
           <dd>{user?.username ?? user?.email ?? '-'}</dd>
           <dt>우리 동네</dt>
-          <dd>{settings.region || '지역 미설정'}</dd>
+          <dd>{region || '지역 미설정'}</dd>
           <dt>월세</dt>
           <dd>
             {settings.rent}만원 (매월 {settings.rentDay}일)
