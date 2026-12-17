@@ -2966,3 +2966,11 @@
 ## [2026-12-18] record | 화면과 서버의 동네 불일치 수정
 
 - 인증한 동네와 다른 브라우저 동네 이름을 인증된 것으로 표시하던 문제를 고치고 [구현·검증 현황](topics/project-status.md#화면과-서버의-동네가-다를-수-있음)·[커뮤니티](topics/community-operations.md#동네-글과-조회-집계)·[외부 서비스](topics/service-integrations.md#홈-날씨-위치)의 규칙을 갱신했습니다. 스테이징에는 아직 배포하지 않았습니다.
+
+## [2026-12-18] record | PR 문서 동기화 검사 시작 실패
+
+- PR #232의 Tests 5개는 통과했고 병합됐습니다. Second Brain 검사는 12-03부터 GitHub의 `pull_request_target` 기본 제한으로 시작하지 못하고 있어 [구현·검증 현황](topics/project-status.md#2026-12-18-최종-점검)에 기록했습니다.
+
+## [2026-12-18] record | 문서 동기화 검사를 pull_request로 변경
+
+- 사용자 결정으로 워크플로 실행 방식을 바꾸고 [운영 규칙](CLAUDE.md#pr-문서-동기화)과 [AGENTS](AGENTS.md#pr-문서-동기화), [구현·검증 현황](topics/project-status.md#2026-12-18-최종-점검)을 갱신했습니다.
