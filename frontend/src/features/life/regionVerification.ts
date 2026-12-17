@@ -1,4 +1,4 @@
-import { normRegion } from './locateRegion'
+import { normRegion, sameRegion } from './locateRegion'
 import type { RegionVerify } from './types'
 
 export const VERIFY_DAYS = 30
@@ -29,10 +29,11 @@ export function regionVerification(region: string, verify: RegionVerify | null, 
 /**
  * 서버 모드의 인증 판정. 인증 시각과 인증한 동네는 서버(DB)가 기준이라 어느 기기에서 들어와도 같아야 한다.
  * 동네 이름은 이 브라우저의 생활 설정을 먼저 쓰고(인증한 기기는 "서울 중구 명동"처럼 자세함),
- * 비어 있으면(다른 기기에서 인증했거나 브라우저 데이터를 지움) 로그인 응답의 회원 동네 이름을 쓴다.
+ * 비어 있거나(다른 기기에서 인증했거나 브라우저 데이터를 지움) 서버가 인증한 시 · 군 · 구와 다르면 로그인 응답의 회원 동네 이름을 쓴다.
  */
 export function serverRegionVerification(localRegion: string, serverRegion: string | null | undefined, serverAt: string | null, userId: string | undefined, now = Date.now()) {
-  const region = localRegion || serverRegion || ''
+  const other = !!serverAt && !!serverRegion && !sameRegion(serverRegion, localRegion)
+  const region = (other ? serverRegion : localRegion || serverRegion) || ''
   return regionVerification(region, serverAt && userId ? { region, at: Date.parse(serverAt), userId } : null, userId, now)
 }
 

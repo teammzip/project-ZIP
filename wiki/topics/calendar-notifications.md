@@ -43,7 +43,7 @@ DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 �
 
 ### 홈에서 이번 주 일정 열기
 
-2026-12-09부터 홈의 **이번 주 일정** 카드를 누르면 `/my/calendar?mode=week`에서 **주간** 달력과 **이번 주 할 일** 목록을 함께 엽니다. 주간 달력은 홈 요약과 같은 월요일~일요일 기준을 쓰며, 연도가 바뀌는 주에는 양쪽 연도를 표시합니다. 일정 메뉴에서 직접 열거나 알림·기념일에서 날짜를 지정하면 월간으로 시작합니다. [홈 카드](../../frontend/src/features/life/components/HomeWidgets.tsx) · [주간 달력](../../frontend/src/features/life/components/CalendarBoard.tsx) · [주 범위 계산](../../frontend/src/features/life/derive.ts)
+2026-12-09부터 홈의 **이번 주 일정** 카드를 누르면 `/my/calendar?mode=week`에서 **주간** 달력과 **이번 주 할 일** 목록을 함께 엽니다. 주간 달력은 홈 요약과 같은 월요일~일요일 기준을 쓰며, 연도가 바뀌는 주에는 양쪽 연도를 표시합니다. 일정 메뉴에서 직접 열거나 알림·기념일에서 날짜를 지정하면 월간으로 시작합니다. [홈 카드](../../frontend/src/features/life/components/HomeWidgets.tsx) · [주간 달력](../../frontend/src/features/life/components/CalendarBoard.tsx) · [주 범위 계산](../../frontend/src/features/life/derive.ts) 2026-12-18 확인: `derive.ts`의 [동네 표시 수정](project-status.md#화면과-서버의-동네가-다를-수-있음)은 날짜·알림 계산을 바꾸지 않습니다.
 
 격리 WebKit에서 모의 일정 응답으로 390px·1366px 화면의 연도 경계 주, 이전·다음 주 이동, 날짜 지정 링크의 월간 진입을 확인했습니다. [화면 회귀 테스트](../../frontend/e2e/home-weekly-calendar.spec.ts)
 
