@@ -2974,3 +2974,7 @@
 ## [2026-12-18] record | 문서 동기화 검사를 pull_request로 변경
 
 - 사용자 결정으로 워크플로 실행 방식을 바꾸고 [운영 규칙](CLAUDE.md#pr-문서-동기화)과 [AGENTS](AGENTS.md#pr-문서-동기화), [구현·검증 현황](topics/project-status.md#2026-12-18-최종-점검)을 갱신했습니다.
+
+## [2026-12-19] record | 스테이징 web을 2db4293으로 재배포
+
+- 첫 시도(대상 `5c3936b`)가 이미지 보관 단계에서 멈춘 원인을 격리 환경에서 재현하고 스크립트를 보완한 뒤, 사용자가 `2db4293`으로 배포했습니다. 외부에서 새 화면 파일을 확인해 [배포 기록](topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-2db4293)에 남기고 [구현·검증 현황](topics/project-status.md#화면과-서버의-동네가-다를-수-있음)·[일정·알림](topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기)·CHANGELOG의 "배포 전" 표시를 고쳤습니다. 로그인 뒤 카테고리 편집과 동네 표시는 사용자가 정상으로 확인했습니다.

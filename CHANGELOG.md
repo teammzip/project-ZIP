@@ -30,6 +30,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-19
+- moon — 스테이징 web을 `dev` `2db4293`(PR #231·#232)으로 배포했습니다. backend·DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-2db4293) (검증: 사용자 실행 자동 확인 통과, 외부에서 새 화면 파일과 주요 주소 응답 확인, 로그인 뒤 카테고리 편집·동네 표시 정상)
+
 ### 2026-12-18
 - moon — PR 문서 동기화 검사(Second Brain)를 `pull_request_target`에서 `pull_request` 실행으로 바꿨습니다. 공개 저장소의 기본 제한으로 12-03부터 시작하지 못했습니다. 포크 PR은 건너뜁니다. [원인과 확인](wiki/topics/project-status.md#2026-12-18-최종-점검) (검증: 가짜 GitHub API로 성공·실패 상태 기록 확인)
 - moon — 스테이징 backend·web·모니터링을 `dev` `f93b9f7`(PR #230)로 배포했습니다. IP별 로그인 실패 제한, 지표 수집 수정, 백업 경보가 대상입니다. (DB: `V30__privacy_current_behavior.sql`) [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-18-zip-staging-backendweb모니터링-재배포-f93b9f7) (검증: 외부에서 약관 본문·화면 파일의 새 문구와 주요 주소 응답 확인, 서버 안의 컨테이너·오류 로그·백업 상태·경보 확인 통과, 로그인 뒤 화면은 미확인)
@@ -491,8 +494,8 @@
 `frontend/` — React 앱
 
 ### 2026-12-18
-- moon — 이 브라우저의 동네가 서버가 인증한 시·군·구와 다를 때도 "인증"으로 표시하던 문제를 고쳤습니다. 인증 표시·커뮤니티·프로필 메뉴는 서버 동네를 씁니다. DB 변화 없음, 스테이징 배포 전입니다. [원인과 동작](wiki/topics/project-status.md#화면과-서버의-동네가-다를-수-있음) (검증: 프론트 Node 382건, 린트·빌드, 모의 응답 Chromium으로 화면 3곳 확인)
-- moon — 일정 기록하기의 카테고리 편집 창이 위에서 고른 카테고리와 다르게 첫 카테고리로 열리던 문제를 고쳤습니다. DB 변화 없음, 스테이징 배포 전입니다. [동작](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기) (검증: 모의 응답 Chromium 390·1366px, 프론트 테스트·린트·빌드)
+- moon — 이 브라우저의 동네가 서버가 인증한 시·군·구와 다를 때도 "인증"으로 표시하던 문제를 고쳤습니다. 인증 표시·커뮤니티·프로필 메뉴는 서버 동네를 씁니다. DB 변화 없음, [2026-12-19 스테이징 배포](wiki/topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-2db4293). [원인과 동작](wiki/topics/project-status.md#화면과-서버의-동네가-다를-수-있음) (검증: 프론트 Node 382건, 린트·빌드, 모의 응답 Chromium으로 화면 3곳 확인)
+- moon — 일정 기록하기의 카테고리 편집 창이 위에서 고른 카테고리와 다르게 첫 카테고리로 열리던 문제를 고쳤습니다. DB 변화 없음, [2026-12-19 스테이징 배포](wiki/topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-2db4293). [동작](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기) (검증: 모의 응답 Chromium 390·1366px, 프론트 테스트·린트·빌드)
 
 ### 2026-12-17
 - jgkim7848-lab — 약관·개인정보 처리방침 화면(`/terms`·`/privacy`) 맨 위의 "출시 전 문구입니다. 법률 검토를 마친 뒤 확정해요." 안내와 그 스타일을 지웠고, 처리방침 본문 수정은 [DB 2026-12-17](#2026-12-17-1) 항목에 적었습니다. 법률 검토(KAN-533)는 그대로이고, 스테이징 배포 전입니다. [약관 화면 문구](wiki/topics/service-integrations.md) (검증: 타입 검사·린트)
