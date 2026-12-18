@@ -18,6 +18,7 @@ import {
   StepsSection,
   StoriesSection,
 } from '@/features/brand'
+import { SITE_TITLE, useDocumentTitle } from '@/lib/useDocumentTitle'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import styles from './StartPage.module.css'
 
@@ -31,6 +32,7 @@ export function StartPage() {
   const { hash, pathname, search, state } = useLocation()
   const redirectTo = useRedirectAfterAuth()
   const isMobile = useMediaQuery('(max-width: 900px)')
+  useDocumentTitle(SITE_TITLE)
   const fromLogin = hash === '#login'
   const [loginOpen, setLoginOpen] = useState(fromLogin && !isMobile)
   // #login 은 한 번만 쓰고 지움 (새로고침해도 또 자동으로 열리지 않게)
