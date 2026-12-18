@@ -1,12 +1,14 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useRedirectAfterAuth } from '@/app/useRedirectAfterAuth'
 import { SignupForm } from '@/features/auth'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import styles from './AccountPage.module.css'
 
 /* 회원가입 전용 페이지 (시작 화면·로그인 창의 "회원가입"이 이리로 옴) */
 export function SignupPage() {
   const navigate = useNavigate()
   const redirectTo = useRedirectAfterAuth()
+  useDocumentTitle('회원가입 | ZIP')
 
   return (
     <>

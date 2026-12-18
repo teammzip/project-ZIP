@@ -494,6 +494,9 @@
 
 `frontend/` — React 앱
 
+### 2026-12-19
+- moon — 공개 화면 4개(소개·회원가입·이용약관·개인정보 처리방침)에 화면마다 다른 브라우저 탭 제목을 넣었습니다. 화면을 떠나면 기본 제목으로 돌아갑니다. 검증: 모의 응답 Chromium 58건(새 시험 1건 포함), 프론트 Node 382건, 린트, 빌드. [탭 제목](wiki/topics/application.md#보안-정책csp과-검색공유-정보)
+
 ### 2026-12-18
 - moon — 이 브라우저의 동네가 서버가 인증한 시·군·구와 다를 때도 "인증"으로 표시하던 문제를 고쳤습니다. 인증 표시·커뮤니티·프로필 메뉴는 서버 동네를 씁니다. DB 변화 없음, [2026-12-19 스테이징 배포](wiki/topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-2db4293). [원인과 동작](wiki/topics/project-status.md#화면과-서버의-동네가-다를-수-있음) (검증: 프론트 Node 382건, 린트·빌드, 모의 응답 Chromium으로 화면 3곳 확인)
 - moon — 일정 기록하기의 카테고리 편집 창이 위에서 고른 카테고리와 다르게 첫 카테고리로 열리던 문제를 고쳤습니다. DB 변화 없음, [2026-12-19 스테이징 배포](wiki/topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-2db4293). [동작](wiki/topics/calendar-notifications.md#카테고리-색과-목록에서-달력-보기) (검증: 모의 응답 Chromium 390·1366px, 프론트 테스트·린트·빌드)
