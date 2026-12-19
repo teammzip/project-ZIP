@@ -110,6 +110,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 2026-11-29 확인(인기 검색어 PR): [OpenAPI](../../backend/openapi.yaml) · [공용 API 문서](../../frontend/API.md) · [스키마](../../db/schema.sql)의 이번 변경(커뮤니티 `GET /api/posts/mine` · `GET · POST /api/posts/search-terms`, 인기 검색어 표 `post_search_terms`)을 대조했습니다. 가계부 · 메모 · 월급 API와 표에는 영향이 없습니다. 같은 날 수입 정보 창에 내 집 정보 링크 · 주소 안내를 더했지만 월급 저장 요청과 동기화 규칙은 그대로입니다([수입 정보 연결](fixed-expenses.md#월급-자동-등록)).
 
+2026-12-19 확인: [처리방침 변경(V31)을 적용일까지 `dev`에서 뺀 작업](release-remaining-tasks.md#kan-528-처리방침-문구-확정)은 `schema.sql`의 약관 본문만 바꾸며 가계부·메모 표는 그대로입니다.
+
 ## 폴더와 메모 동기화
 
 서버 모드에서 폴더 목록은 회원·세션별로 조회합니다. 폴더를 삭제하면 메모는 유지되고 미분류로 이동합니다. 가계부 초안은 수입·기타 지출·고정 지출에 맞는 폴더에 연결합니다. 포커스 복귀 때는 [메모 목록의 변경 여부](#메모-목록의-조건부-조회)를 확인하고, 확정 저장은 진행 중인 자동 저장이 끝나기를 기다립니다. [폴더 조회](../../frontend/src/features/memo/folders.ts) · [폴더 마이그레이션](../../db/migrations/20261122_07_memo_folders.sql) · [메모 동기화](../../frontend/src/features/memo/sync.ts)

@@ -35,6 +35,8 @@
 
 DB 배포에는 [V19](../../db/flyway/V19__birth_anniversary_calendars.sql)가 필요합니다. 기존 V1을 바꾸지 않으며 스냅샷 [schema.sql](../../db/schema.sql)도 같은 필드·제약으로 갱신합니다. 기존 로컬·운영 DB에 자동 적용했다고 간주하지 않습니다. 검증 결과는 아래 작업 로그 및 [구현·검증 현황](project-status.md)을 따릅니다.
 
+2026-12-19 확인: [처리방침 변경(V31)을 적용일까지 `dev`에서 뺀 작업](release-remaining-tasks.md#kan-528-처리방침-문구-확정)은 `schema.sql`의 약관 본문만 바꾸며 일정·알림 표는 그대로입니다.
+
 후속 적용(2026-12-10): 사용자 요청으로 로컬 `zip_test`는 전체 백업 후 V19 적용과 데이터 보존·전체 구조 검증을 완료했습니다. [대상과 적용 결과](database.md#생년월일기념일-역법-마이그레이션). 아래 구현 검증 당시의 미적용 범위와 구분하며 운영 DB 적용·서버 재시작·실제 브라우저 연결 검증은 수행하지 않았습니다.
 
 검증(2026-12-10): 서버 H2 71건(개인 정보·설문·인증 응답·기념일·알림), 프론트 Node 353건, DB 스키마/마이그레이션 대조 8건, 격리 MySQL V19 저장·조회·제약 1건이 통과했습니다. 독립 WebKit은 최종 생일 등록·재조회·미래 반복 건 수정·모바일 넘침 2건과 앞선 주간 달력 회귀 2건을 통과했습니다. [서버 변환 검사](../../backend/src/test/java/com/zip/backend/calendar/BirthCalendarTests.java) · [API 검사](../../backend/src/test/java/com/zip/backend/calendar/CalendarIntegrationTests.java) · [MySQL 검사](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java) · [프론트 변환 대조](../../frontend/tests/birth-calendar.test.mjs) · [브라우저 검사](../../frontend/e2e/birth-calendar.spec.ts)

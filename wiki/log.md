@@ -3054,3 +3054,7 @@
 ## [2026-12-19] record | AI 화면 휴대폰 사진 첨부 실패 수정
 
 - 스테이징 web `214b1ff` 배포 뒤 휴대폰 카메라는 열렸지만 찍은 사진이 대부분 첨부되지 않았습니다. 2MB를 넘는 사진을 줄이지 않고 거절한 것이 원인이라 AI 화면에도 사진 줄이기와 "사진 준비 중…" 표시를 넣고 [AI 사진 대화](topics/service-integrations.md#ai-사진-대화), [가계부·메모](topics/ledger-memos.md), [고정 지출](topics/fixed-expenses.md)에 반영했습니다.
+
+## [2026-12-19] record | 처리방침 변경(V31)을 적용일까지 dev에서 제외 (KAN-528)
+
+- PR #239로 `dev`에 들어간 V31과 새 문구가 12-28 전에 배포되지 않도록 뺐습니다. [다시 넣는 순서](topics/release-remaining-tasks.md#kan-528-처리방침-문구-확정)

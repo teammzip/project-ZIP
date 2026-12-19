@@ -348,7 +348,8 @@
 `db/` — 표 설계(schema.sql) · 마이그레이션 · 검사. 마이그레이션 파일 설명은 [db/migrations/README.md](db/migrations/README.md)
 
 ### 2026-12-19
-- moon — 개인정보 처리방침에 커뮤니티 글 조회 기록(30일 보관)과 화면 글꼴 제공 업체 jsDelivr를 추가하고, 화면 위쪽에 변경일(2026-12-28)을 표시합니다. 약관 버전과 동의 기록은 그대로입니다. [변경 내용](wiki/topics/service-integrations.md#외부-서비스와-ai) (DB: `V31__privacy_font_post_views.sql` · 검증: 프론트 테스트 383개, DB 정적 9개, 임시 MySQL 통합 49개 통과. 스테이징 적용 전)
+- moon — 12월 28일에 적용할 개인정보 처리방침 변경(V31과 새 문구)을 적용일까지 `dev`에서 뺐습니다. 그 전에 `dev`를 배포해도 처리방침이 바뀌지 않습니다. [다시 넣는 순서](wiki/topics/release-remaining-tasks.md#kan-528-처리방침-문구-확정) (DB: V31 제외, V30까지)
+- moon — 개인정보 처리방침에 커뮤니티 글 조회 기록(30일 보관)과 화면 글꼴 제공 업체 jsDelivr를 추가하고, 화면 위쪽에 변경일(2026-12-28)을 표시합니다. 약관 버전과 동의 기록은 그대로입니다. [변경 내용](wiki/topics/service-integrations.md#외부-서비스와-ai) (DB: `V31__privacy_font_post_views.sql` · 검증: 프론트 테스트 383개, DB 정적 9개, 임시 MySQL 통합 49개 통과. 스테이징 적용 전) → 같은 날 적용일까지 뺐습니다(위 항목).
 
 ### 2026-12-17
 - jgkim7848-lab — 응답 `homeTip` 삭제(12-17) 뒤에도 "홈에 보임"·"호환용으로 남김"이라고 적혀 있던 `schema.sql`의 `posts.is_home_tip` 설명, [API 문서](frontend/API.md#7-커뮤니티--첨부--신고-), [커뮤니티 위키](wiki/topics/community-operations.md)를 "쓰지 않는 칸"으로 맞췄습니다. 표 구조·데이터 변화 없음, 기존 DB의 칸 설명은 그대로(검증: DB 정적 9개)
