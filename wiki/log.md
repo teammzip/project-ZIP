@@ -3054,3 +3054,7 @@
 ## [2026-12-19] record | AI 화면 휴대폰 사진 첨부 실패 수정
 
 - 스테이징 web `214b1ff` 배포 뒤 휴대폰 카메라는 열렸지만 찍은 사진이 대부분 첨부되지 않았습니다. 2MB를 넘는 사진을 줄이지 않고 거절한 것이 원인이라 AI 화면에도 사진 줄이기와 "사진 준비 중…" 표시를 넣고 [AI 사진 대화](topics/service-integrations.md#ai-사진-대화), [가계부·메모](topics/ledger-memos.md), [고정 지출](topics/fixed-expenses.md)에 반영했습니다.
+
+## [2026-12-19] record | 공용 창 스크롤바 모양
+
+- 공용 창(`Modal`)의 스크롤바를 얇은 회색 막대로 바꾸고 [공통 모달 스크롤바](topics/application.md#공통-모달-스크롤바)와 [CHANGELOG](../CHANGELOG.md#프론트엔드)에 반영했습니다. 다른 화면의 스크롤바는 바꾸지 않았습니다.

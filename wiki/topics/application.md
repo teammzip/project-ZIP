@@ -505,6 +505,10 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 
 라우터는 홈·지도·관리자 화면 등을 주소에 처음 접근할 때 불러옵니다. 공개 약관과 동네 목록(`GET /api/regions`, `GET /api/regions/{id}/neighbors`, 2026-11-24)은 로그인 전에도 열 수 있고, 서버는 관리자 API에서 관리자 역할을 검사합니다. [동네 목록 API](../../backend/src/main/java/com/zip/backend/region/RegionController.java) 공통 모달은 열릴 때 내부로 포커스를 옮기고, `Tab`과 `Shift+Tab`을 내부에서 순환시킵니다. 닫으면 기존 조작 요소로 포커스를 돌립니다. [라우터](../../frontend/src/app/router.tsx) · [공통 모달](../../frontend/src/components/ui/Modal.tsx) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java)
 
+#### 공통 모달 스크롤바
+
+2026-12-19부터 공용 창 안의 스크롤바는 화살표 없는 얇은 회색 막대입니다(폭 14px 중 양쪽 5px를 비워 보이는 막대는 약 4px). 오른쪽 끝에서 살짝 띄우고, 위아래 18px을 비워 둥근 모서리에 닿지 않게 했습니다. 마우스를 올리면 조금 진해집니다. Chrome 121 이상은 `scrollbar-width`·`scrollbar-color`가 `auto`가 아니면 `::-webkit-scrollbar` 모양을 무시하므로(모바일 `global.css`의 `scrollbar-width: thin` 포함) 창에서만 `auto`로 되돌립니다. `::-webkit-scrollbar`를 지원하지 않는 Firefox는 얇은 반투명 막대로 보입니다. [창 스타일](../../frontend/src/components/ui/Modal.module.css)
+
 화면 코드에서 오류가 나면 최상위 경로의 `errorElement`가 앱 전체의 빈 화면 대신 [오류 화면](../../frontend/src/pages/RouteErrorPage.tsx)을 보여 줍니다(2026-11-25). 화면 파일은 주소에 처음 갈 때 받으므로, 새 버전 배포 뒤 옛 화면을 열어 둔 사용자는 사라진 파일을 받지 못할 수 있습니다. 이 오류는 [옛 파일 판별](../../frontend/src/lib/staleChunk.ts)이 브라우저별 문구로 알아보고, 이 탭에서 10초 안에 다시 하지 않았을 때만 한 번 자동 새로고침합니다. 그 밖의 오류는 새로고침 · 홈으로 가기를 안내하고 개발자 도구에 원인을 남깁니다. [라우터](../../frontend/src/app/router.tsx) · [검증](../../frontend/tests/route-error.test.mjs)
 
 콘솔의 `RouteErrorPage.tsx:17`은 `useRouteError()`가 넘긴 예외를 `console.error(error)`로 출력하는 위치입니다. `Cannot read properties of null (reading 'useContext')`가 보이면 펼친 스택에서 `useContext`를 호출한 화면 또는 라이브러리를 확인합니다. React가 훅을 처리할 내부 객체가 없는 경우로, 렌더링 밖의 훅 호출과 React 모듈 중복을 우선 확인합니다. `npm ls react react-dom --all`에서 설치 버전을 확인할 수 있고, 로컬 개발에서는 `npm run dev -- --force`로 Vite의 의존성 캐시를 다시 생성할 수 있습니다. [오류 출력 코드](../../frontend/src/pages/RouteErrorPage.tsx#L17) · [React 훅 규칙](https://react.dev/warnings/invalid-hook-call-warning) · [Vite 의존성 캐시](https://vite.dev/guide/dep-pre-bundling#caching)
