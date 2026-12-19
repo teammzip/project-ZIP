@@ -23,7 +23,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 3. **방화벽(VPC):** `tcp:80,443`만 인터넷에 열어요(VM에 네트워크 태그를 붙여 규칙 적용). SSH(22)는 가능하면 IAP나 내 IP로 제한하고, 3306·8080·8081·9090·9093은 열지 않아요. Prometheus·Alertmanager는 `127.0.0.1`에만 열려 있으니 `gcloud compute ssh VM이름 -- -L 9090:127.0.0.1:9090`처럼 터널로 접속해요.
 4. **메일:** GCP는 25번 포트 외부 송신을 막지만 587은 열려 있어요. 기존 설정(Gmail 587 STARTTLS)을 그대로 쓰고, VM에서 실제 인증 메일이 도착하는지 확인해요.
 5. **재부팅 대비:** `sudo systemctl enable docker`로 부팅 때 Docker가 켜지게 해요. 컨테이너는 `restart: unless-stopped`라 따라서 올라와요.
-6. **백업:** `backup.sh` 결과를 VM 밖(Cloud Storage 버킷이나 다른 PC)에도 보관해요. 디스크 **스냅샷 일정**도 켜 두면 VM 전체 복구에 도움이 돼요. **무료 체험(90일·300달러)이 끝나기 전**에 백업과 이전 계획을 마쳐요.
+6. **백업:** `backup.sh` 결과를 VM 밖(Cloud Storage 버킷이나 다른 PC)에도 보관해요. 버킷에 올리려면 올리기 전용 서비스 계정으로 VM을 만들고 `BACKUP_GCS_BUCKET`을 지정해요([방법과 시험 결과](../wiki/topics/staging-rehearsal.md#2026-12-19-적용-결과와-남은-일), [경보](monitoring/README.md#백업-경보)). 디스크 **스냅샷 일정**도 켜 두면 VM 전체 복구에 도움이 돼요. **무료 체험(90일·300달러)이 끝나기 전**에 백업과 이전 계획을 마쳐요.
 7. **디스크 용량:** 컨테이너 로그는 서비스당 10MB×3개로 제한했어요(Compose `logging`). 업로드(`uploads` 볼륨)와 MySQL 데이터가 커지는 속도는 리허설에서 측정해요.
 
 ## 처음 배포

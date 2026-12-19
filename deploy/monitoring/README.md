@@ -6,8 +6,8 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 |---|---|
 | [prometheus.yml](prometheus.yml) | 백엔드 지표(`/actuator/prometheus`)와 생존·준비 상태 프로브, 백업 결과를 15초마다 수집 |
 | [blackbox.yml](blackbox.yml) | 관리 포트의 `liveness`·`readiness`를 수집기 계정으로 호출(200만 성공) |
-| [alerts.yml](alerts.yml) | 경보 규칙 15개 (2026-12-17 [백업 경보](#백업-경보) 3개 추가) |
-| [alerts.test.yml](alerts.test.yml) | 용량 경보 3개(5xx·DB 연결 대기·힙)와 백업 경보 3개의 [규칙 시험](#규칙-시험) |
+| [alerts.yml](alerts.yml) | 경보 규칙 17개 (2026-12-17 [백업 경보](#백업-경보) 3개, 2026-12-19 VM 밖 업로드 경보 2개 추가) |
+| [alerts.test.yml](alerts.test.yml) | 용량 경보 3개(5xx·DB 연결 대기·힙)와 백업 경보 5개의 [규칙 시험](#규칙-시험) |
 | [alertmanager.yml](alertmanager.yml) | Slack 호환 웹훅으로 발생·해제 알림(Discord는 주소 끝에 `/slack`) |
 | [backup-status.conf](backup-status.conf) | 백업 상태 파일 하나만 Prometheus에 보여 주는 내부 Nginx 설정 |
 | [../docker-compose.monitoring.yml](../docker-compose.monitoring.yml) | 위 서비스를 켜고 백엔드의 관리 포트를 Compose 내부 네트워크에서만 열어요 |
@@ -55,7 +55,9 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 - 손으로 실행한 백업도 같은 파일에 기록돼요. 26시간 기준은 하루 한 번 예약에 맞춘 값이에요.
 - 처음 적용하는 순서: 코드 갱신 → `backup.sh` 한 번 실행(상태 파일 생성) → 두 Compose 파일로 `up -d` → `prometheus` 재시작(설정 파일 반영). 상태 파일이 없으면 15분 뒤 `ZipBackupStatusMissing`이 와요.
 - 예약은 저장소 루트에서 실행해야 상태 파일이 맞는 위치에 남아요. 다른 위치를 쓰면 `BACKUP_STATUS_FILE`로 지정해요.
-- 백업이 만들어졌는지만 봐요. 복원이 되는지와 VM 밖 보관은 확인하지 않아요.
+- 기본 경보 3개는 백업이 만들어졌는지만 봐요. 복원이 되는지는 확인하지 않아요.
+- **VM 밖 업로드(KAN-521):** `/etc/cron.d/zip-backup` 맨 위에 `BACKUP_GCS_BUCKET=버킷이름`(gs:// 없이)을 두면 [backup.sh](../backup.sh)가 새 백업을 버킷의 `daily/`에 올리고, 상태 파일에 `zip_backup_upload_*` 값을 남겨요. 올리기가 실패하면 `ZipBackupUploadFailed`, 26시간 넘게 성공이 없으면 `ZipBackupUploadStale`이 와요. 환경 변수가 없으면 이 값과 경보는 없어요. 올리는 방법과 권한 이유는 [적용 결과](../../wiki/topics/staging-rehearsal.md#2026-12-19-적용-결과와-남은-일)에 있어요.
+- 업로드 경보를 스테이징에서 실제로 울려 본 적은 없어요. 규칙 시험(`promtool`)과 가짜 `curl` 시험으로만 확인했어요.
 
 ### 규칙 시험
 

@@ -124,6 +124,41 @@ tests:
         alertname: ZipBackupStatusMissing
         exp_alerts: []
 
+  # VM 밖 업로드: 0시에 성공, 24시 예약은 올리기 실패, 30시에 다시 성공
+  - interval: 5m
+    input_series:
+      - series: 'zip_backup_upload_last_run_success{job="zip-backup", instance="backup-status:80"}'
+        values: '1x287 0x71 1x60'
+      - series: 'zip_backup_upload_last_success_timestamp_seconds{job="zip-backup", instance="backup-status:80"}'
+        values: '0x359 108000x60'
+    alert_rule_test:
+      - eval_time: 23h
+        alertname: ZipBackupUploadFailed
+        exp_alerts: []
+      - eval_time: 24h10m
+        alertname: ZipBackupUploadFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, job: zip-backup, instance: "backup-status:80" }
+            exp_annotations:
+              summary: "VM 밖 백업 업로드 실패"
+              description: "마지막 백업을 버킷에 올리지 못했어요. 서버의 /var/log/zip-backup.log 와 VM의 서비스 계정·접근 범위, 버킷 이름을 확인하고 다시 실행해요."
+      - eval_time: 25h55m
+        alertname: ZipBackupUploadStale
+        exp_alerts: []
+      - eval_time: 26h15m
+        alertname: ZipBackupUploadStale
+        exp_alerts:
+          - exp_labels: { severity: critical, job: zip-backup, instance: "backup-status:80" }
+            exp_annotations:
+              summary: "26시간 넘게 VM 밖으로 올린 백업이 없어요"
+              description: "/var/log/zip-backup.log 를 확인해요. 백업이 VM 안에만 있는 상태예요."
+      - eval_time: 30h10m
+        alertname: ZipBackupUploadFailed
+        exp_alerts: []
+      - eval_time: 30h10m
+        alertname: ZipBackupUploadStale
+        exp_alerts: []
+
   # 상태 파일이 없음
   - interval: 1m
     input_series:

@@ -98,6 +98,22 @@ groups:
           summary: "백업 상태를 읽을 수 없어요"
           description: "deploy/monitoring/status/zip-backup.prom 파일과 backup-status 컨테이너를 확인해요. 이 상태에서는 백업 경보가 동작하지 않아요."
 
+      # 아래 두 경보는 BACKUP_GCS_BUCKET 으로 VM 밖 업로드를 켠 서버에서만 값이 있어요. VM 안의 백업은 그대로 남아 있어요.
+      - alert: ZipBackupUploadFailed
+        expr: zip_backup_upload_last_run_success == 0
+        labels: { severity: critical }
+        annotations:
+          summary: "VM 밖 백업 업로드 실패"
+          description: "마지막 백업을 버킷에 올리지 못했어요. 서버의 /var/log/zip-backup.log 와 VM의 서비스 계정·접근 범위, 버킷 이름을 확인하고 다시 실행해요."
+
+      - alert: ZipBackupUploadStale
+        expr: time() - zip_backup_upload_last_success_timestamp_seconds > 93600
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "26시간 넘게 VM 밖으로 올린 백업이 없어요"
+          description: "/var/log/zip-backup.log 를 확인해요. 백업이 VM 안에만 있는 상태예요."
+
   - name: zip-capacity
     rules:
       - alert: ZipHttp5xxRateHigh
