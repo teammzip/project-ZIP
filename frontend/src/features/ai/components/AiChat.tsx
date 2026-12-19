@@ -451,7 +451,8 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
               </svg>
             </button>
           </form>
-          <input ref={cameraRef} type="file" accept={PHOTO_ACCEPT} capture="environment" hidden onChange={onPhoto} />
+          {/* 카메라는 accept 를 image/* 로 둬야 안드로이드 브라우저가 고르기 창 대신 카메라를 바로 열어요. 형식(JPEG · PNG)은 onPhoto 에서 걸러요 */}
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onPhoto} />
           <input ref={fileRef} type="file" accept={PHOTO_ACCEPT} hidden onChange={onPhoto} />
         </div>
       </div>

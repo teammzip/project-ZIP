@@ -210,5 +210,5 @@ test('모바일 후면 카메라 촬영 입력과 저장된 사진 선택을 함
   const inputs = ui.nodes().filter((n) => n.props?.type === 'file')
   assert.equal(inputs.length, 2)
   assert.equal(inputs[1].props.capture, 'environment')
-  assert.equal(inputs[1].props.accept, 'image/jpeg,image/png')
+  assert.equal(inputs[1].props.accept, 'image/*')
 })

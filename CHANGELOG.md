@@ -352,7 +352,7 @@
 
 ### 2026-12-17
 - jgkim7848-lab — 응답 `homeTip` 삭제(12-17) 뒤에도 "홈에 보임"·"호환용으로 남김"이라고 적혀 있던 `schema.sql`의 `posts.is_home_tip` 설명, [API 문서](frontend/API.md#7-커뮤니티--첨부--신고-), [커뮤니티 위키](wiki/topics/community-operations.md)를 "쓰지 않는 칸"으로 맞췄습니다. 표 구조·데이터 변화 없음, 기존 DB의 칸 설명은 그대로(검증: DB 정적 9개)
-- jgkim7848-lab — 개인정보 처리방침·운영 정책 본문을 처음 작성한 뒤 달라진 서비스 동작에 맞게 업데이트했습니다. 약관 버전과 동의 기록은 그대로입니다(DB: `V30__privacy_current_behavior.sql` · 검증: DB 정적 9개, 실제 DB 적용 전) [변경 내용](wiki/topics/service-integrations.md)
+- jgkim7848-lab — 개인정보 처리방침·운영 정책 본문을 처음 작성한 뒤 달라진 서비스 동작에 맞게 업데이트했습니다. 약관 버전과 동의 기록은 그대로입니다(DB: `V30__privacy_current_behavior.sql` · 검증: DB 정적 9개, 백업 후 로컬 MySQL에 적용, 스테이징은 12-18 배포 때 적용) [변경 내용](wiki/topics/service-integrations.md)
 - moon — `schema.sql`과 `db/README.md`가 어긋나면 PR 검사가 실패하는 [정적 검사](db/tests/README.md)를 추가했습니다. 이 검사가 찾은 `trash_schedules` 시각 컬럼 3개의 NULL 표기도 바로잡았습니다. 검증: DB 정적 검사 9건 통과, 복사본을 9가지로 어긋나게 해 모두 실패 확인.
 - moon — `db/README.md`를 현재 스키마에 맞췄습니다. 빠졌던 컬럼과 제약, 표 7개의 설명, 관계도 외래키 9개를 채우고 표 수(54→65)와 기본 데이터 설명을 바로잡았습니다. 스키마와 마이그레이션 변화 없음.
 - moon — 2026-11-15 적용 확인용 일회성 SQL `db/verify_20261115.sql`을 삭제했습니다. 스키마와 마이그레이션 변화 없음.
@@ -504,6 +504,7 @@
 `frontend/` — React 앱
 
 ### 2026-12-19
+- jgkim7848-lab — 휴대폰에서 "카메라로 찍기"를 누르면 갤러리가 열리던 문제로 AI 화면·고지서 질문의 카메라 입력을 `accept="image/*"`로 바꿨습니다. JPG·PNG 검사는 그대로입니다. 스테이징 배포 전 [AI 사진 대화](wiki/topics/service-integrations.md#ai-사진-대화) (검증: 프론트 382건·타입 검사)
 - moon — 공개 화면 4개(소개·회원가입·이용약관·개인정보 처리방침)에 화면마다 다른 브라우저 탭 제목을 넣었습니다. 화면을 떠나면 기본 제목으로 돌아갑니다. 검증: 모의 응답 Chromium 58건(새 시험 1건 포함), 프론트 Node 382건, 린트, 빌드. [탭 제목](wiki/topics/application.md#보안-정책csp과-검색공유-정보)
 
 ### 2026-12-18

@@ -107,7 +107,7 @@ export function BillPhotoQuestion({ entryPoint, getConversationId, onExchange }:
     <Button variant="line" onClick={() => setOpen(!open)} disabled={busy || !!draft}>고지서 사진·QR로 물어보기</Button>
     {open && <form onSubmit={(e) => { e.preventDefault(); void send() }} className={common.form}>
       <label>저장된 사진 선택<input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={(e) => { if (e.target.files?.[0]) { setPhoto(e.target.files[0]); setError('') } e.target.value = '' }} /></label>
-      <label>카메라로 촬영<input type="file" accept="image/jpeg,image/png" capture="environment" disabled={busy} onChange={(e) => { if (e.target.files?.[0]) { setPhoto(e.target.files[0]); setError('') } e.target.value = '' }} /></label>
+      <label>카메라로 촬영<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => { if (e.target.files?.[0]) { setPhoto(e.target.files[0]); setError('') } e.target.value = '' }} /></label>
       {photo && <p role="status">선택한 사진: {photo.name}</p>}
       <label>질문<input value={question} maxLength={2000} disabled={busy} onChange={(e) => setQuestion(e.target.value)} /></label>
       <label>가계부 등록 월<input type="month" required min="0001-01" max={currentMonth} value={month}
