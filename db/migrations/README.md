@@ -237,7 +237,3 @@ V19 이하 대상은 DB 백업과 접속 대상 확인 후 Flyway로 V20을 적�
 ## 처리방침 현재 동작 반영 V30
 
 [V30](../flyway/V30__privacy_current_behavior.sql)은 약관 3종(`2026-10-18`)의 본문을 [화면 문구](../../frontend/src/features/legal/content.ts) · `schema.sql`과 같게 맞춥니다. 실제로 바뀌는 것은 개인정보 처리방침이에요: 5번 지도 그림(브라우저 직접)과 주소 찾기(서버 경유) 분리, 이메일 발송의 "출시 전에" 삭제, 3번 백업 30일 보관과 복원 시 재삭제 추가, 접속 기록 3개월 예시 삭제, 9번 로그인 유지 쿠키 추가. 커뮤니티·AI 운영 정책 제7조는 없는 "게시 제한"을 빼고 실제 조치(경고 · 1·3·5·10일 정지 · 영구 정지)로 맞추고, 처리방침 3번·운영 정책 제3조에 신고 기록 사본 6개월 보관을 적습니다. 표 구조는 바뀌지 않고 약관 버전과 동의 기록도 그대로이며, 이미 같으면 아무것도 바꾸지 않습니다. [db/tools/terms-sync.cjs](../tools/terms-sync.cjs)로 만들었습니다. 백업 후 `flywayMigrate`와 `flywayInfo`로 적용합니다. [변경 내용](../../wiki/topics/service-integrations.md#외부-서비스와-ai)
-
-## 처리방침 글 조회 기록·글꼴 제공 업체 V31
-
-[V31](../flyway/V31__privacy_font_post_views.sql)은 개인정보 처리방침에 커뮤니티 글 조회 기록(1·2·3번)과 화면 글꼴 제공 업체 jsDelivr(5번), 최근 변경일(11번)을 더합니다. 공지 뒤 적용일인 2026-12-28에 적용합니다. 표 구조와 약관 버전, 동의 기록은 그대로이며 이미 같으면 바뀌지 않습니다. 백업 후 `flywayMigrate`와 `flywayInfo`로 적용합니다. [변경 내용](../../wiki/topics/service-integrations.md#외부-서비스와-ai)
