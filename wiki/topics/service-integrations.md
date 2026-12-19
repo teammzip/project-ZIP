@@ -87,6 +87,8 @@ ZIP 대화 기록에는 질문 문구와 답변만 남깁니다. 질문이 없�
 
 공개 전 [운영 정책의 AI 도우미 이용 안내](../../frontend/src/features/legal/content.ts)와 [서버 약관 원문](../../db/schema.sql)에 남아 있는 일반 사진의 기존 설명을 새 동작과 맞춰야 합니다. 개인정보 처리방침에는 사용자 요청 시 첨부 사진을 Gemini에 전송하는 내용이 있습니다.
 
+
+2026-12-19 휴대폰에서 "카메라로 찍기"를 눌러도 갤러리가 열린다는 사용자 제보로, AI 화면과 고지서 질문의 카메라 입력만 `accept="image/*"`로 바꿨습니다(기존 `image/jpeg,image/png`). 일부 안드로이드 브라우저는 형식을 나열하면 `capture="environment"`를 무시하고 고르기 창을 엽니다. JPG·PNG 2MB 검사는 보내기 전 화면 코드([AI 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [고지서 질문](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx))와 서버가 그대로 합니다. 사진·파일 고르기 입력은 바꾸지 않았습니다. 확인: 프론트 382건·타입 검사. 실기기에서 카메라가 바로 열리는지는 스테이징 배포 뒤 확인합니다. 카카오톡 같은 앱 내장 브라우저나 카메라 권한이 꺼진 브라우저는 계속 고르기 창을 열 수 있습니다.
 ## Gemini 요청과 고지서 데이터
 
 2026-11-28 로컬 `b20bc2c` 기준으로 확인했습니다. 일반 상담과 고지서 사진 인식은 모두 Spring 서버에서 Google Gemini REST API의 `v1beta generateContent`를 호출합니다. 기본 모델은 `gemini-3.1-flash-lite`이며 `GEMINI_MODEL`로 바꿀 수 있습니다. `GEMINI_API_KEY`는 서버가 요청 헤더에 넣습니다. 일반 상담은 DB에서 읽은 최근 메시지 최대 12개와 새 질문을 보냅니다. 두 기능은 서울 시간 기준 회원별 하루 기본 30회의 한도를 공유합니다. 인식 성공 후 등록을 취소해도 분석에 사용한 횟수는 유지됩니다. [서버 설정](../../backend/src/main/resources/application.properties) · [Gemini 클라이언트](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [일일 한도](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [AI 고지서 OpenAPI](../../backend/openapi.yaml#L1485) · [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
