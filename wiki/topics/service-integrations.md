@@ -4,6 +4,8 @@
 
 소셜 로그인으로 처음 들어온 회원은 현재 약관 버전과 필수 동의 항목으로 [첫 동의 요청](application.md#회원-정보-수정-요청-dto)을 보냅니다. 주소는 선택입니다.
 
+2026-12-19 확인: [공용 API 문서](../../frontend/API.md#로그인)와 [OpenAPI](../../backend/openapi.yaml)에 추가된 로그인 대기와 `429 LOGIN_BUSY`는 비밀번호 로그인에만 적용되고 소셜 로그인은 거치지 않습니다. [서버 설정](../../backend/src/main/resources/application.properties)의 새 값 `zip.auth.login-ip-wait-seconds`(10)와 `zip.auth.login-ip-max-waiting`(50)에는 기본값이 있어 배포 때 새로 넣을 환경 변수는 없습니다. 외부 서비스 설정은 그대로입니다. [로그인 제한](application.md#인증과-토큰-재발급)
+
 | 영역 | 확인한 구현과 범위 |
 | --- | --- |
 | 이메일·소셜 로그인 | Google·Naver·Kakao는 설정된 제공자만 활성화됩니다. 아이디나 이메일이 없는 소셜 계정의 개인 정보 응답은 해당 필드를 `null`로 보냅니다. [가입·계정 찾기·소셜 로그인](application.md#인증과-토큰-재발급) · [내 개인 정보 응답](application.md#내-개인-정보-응답-dto) · [이메일 인증 서비스](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java)(메일 계정 발송 한도를 넘지 않게 서버 전체·IP별 상한, [발송 제한](application.md#인증과-토큰-재발급)) · [소셜 설정 코드](../../backend/src/main/java/com/zip/backend/auth/SocialOAuthConfiguration.java) |

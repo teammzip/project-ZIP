@@ -104,7 +104,7 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 첫 주거 설문의 월급 값은 [검증된 설문 월급 입력](fixed-expenses.md#월급-설정-저장-요청-dto)을 거쳐 회원 ID로 월급 설정 또는 초안에 저장하고, 설문의 계약 값은 내 집 정보와 같은 회원별 저장 경로를 사용합니다. 설문의 계약 값과 가계부의 계약 관리비 편집은 [내 집 정보 저장 DTO의 검증](home-info.md#내-집-정보대출-저장-요청-dto)을 공유합니다. 마이페이지와 설문은 같은 월급 금액 검증 규칙을 따르며, 자동 등록을 선택한 월급은 월별 동기화 규칙에 따라 고정 수입으로 들어갑니다. [설문 저장](../../backend/src/main/java/com/zip/backend/settings/HousingOnboardingService.java#L63) · [수입 행과 월급 연결 제약](../../db/schema.sql#L440)
 
-회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L83) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L509)
+회원 잠금과 트랜잭션을 유지하고, 생성 키가 누락되거나 잘못됐으면 저장을 실패시켜 롤백합니다. [회원 잠금](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java#L105) · [가계부 롤백·동시 저장 테스트](../../backend/src/test/java/com/zip/backend/LedgerIntegrationTests.java#L177) · [월급 누락 월 채우기 테스트](../../backend/src/test/java/com/zip/backend/SalaryIntegrationTests.java#L509)
 
 2026-11-29에는 월급 동기화의 달별 조회를 기간 단위 조회로 묶었습니다. 2026-12-06부터는 [고정 수입 목록·합계의 월급 동기화](#고정-수입-목록합계의-월급-동기화)에서 월급을 채울 때만 회원 행을 잠급니다. [월급 조회 비용](database.md)
 
@@ -137,6 +137,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 메모 페이지에서 삭제를 확인하면 서버에 휴지통으로 이동한 시각을 저장합니다. 휴지통의 메모는 일반 목록·홈 메모·가계부의 메모 링크에서 빠지며, 휴지통에서 복원하거나 영구 삭제할 수 있습니다. 보관 기간은 이동 시각부터 30일입니다. 기간이 끝나면 서버의 목록과 복원 대상에서 제외되고, 기존 데이터 정리 작업(서버 시작 2분 뒤부터 6시간마다)이 행을 삭제합니다. 일반 메모와 휴지통을 합해 회원당 최대 1,000개를 보관합니다. [API](../../frontend/API.md#12-메모-) · [이동과 복원](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [예약 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java) · [V17](database.md#메모-휴지통-v17)
 
 2026-12-19 확인: 데이터 정리에 [만료된 고지서 인식 결과 삭제](service-integrations.md#gemini-요청과-고지서-데이터)가 추가됐지만 휴지통의 30일 보관 기준은 그대로입니다.
+
+2026-12-19 확인: [공용 API 문서](../../frontend/API.md#로그인)와 [OpenAPI](../../backend/openapi.yaml)에 로그인이 몰릴 때의 `429 LOGIN_BUSY`가 추가됐지만 가계부·메모 API 계약은 그대로입니다. [인증 저장소](../../backend/src/main/java/com/zip/backend/auth/AuthRepository.java)에는 로그인용 잠금 `lockForLogin`이 따로 생겼고, 가계부 저장이 쓰는 회원 잠금 `lockUser`는 바뀌지 않았습니다. [로그인 제한](application.md#인증과-토큰-재발급)
 
 같은 가계부 거래에 새 메모를 연결하면 기존 휴지통 메모의 본문을 보존하고 거래 연결을 해제합니다. 이 경우 복원한 메모는 일반 메모가 됩니다. 가계부 화면에서 아직 유효한 같은 키의 초안을 직접 다시 열면 해당 초안을 복원합니다. 거래에서 연결 메모를 함께 정리하거나 작성 중인 가계부 기록 전체를 폐기하는 경로는 기존 계약을 따릅니다. [가계부 메모 저장](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [가계부 초안 열기](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java)
 
