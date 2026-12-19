@@ -3011,6 +3011,42 @@
 
 - 화면만 `d510937`로 올리고 탭 제목과 주요 경로를 확인했습니다. 연결 수 4096이 서버의 열린 파일 한도 1024 때문에 적용되지 않은 것을 찾아 이미지 설정을 보완했고, 배포는 남아 있습니다. [배포 기록](topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-d510937) · [보완 내용](topics/project-status.md#2026-12-19-앱-전체-부하-시험-로컬-e2-medium-크기)
 
+## [2026-12-19] record | 링크만 든 고지서 QR 전송 제외
+
+- [Gemini 요청과 고지서 데이터](topics/service-integrations.md#gemini-요청과-고지서-데이터)에 링크만 든 QR을 참고 데이터에서 빼는 기준과 이유를 반영했습니다. 절반 크기로 QR을 읽는 방법은 적용하지 않았습니다. 로컬 PC의 1800×2400 합성 고지서에서 판독 시간이 0.16~0.29초에서 0.08~0.14초로 줄었지만 120px QR을 읽지 못했습니다. 실제 고지서 사진과 스테이징에서는 재지 않았습니다.
+
+## [2026-12-19] record | 만료된 고지서 인식 결과 자동 삭제
+
+- [Gemini 요청과 고지서 데이터](topics/service-integrations.md#gemini-요청과-고지서-데이터)에 삭제 대상과 만료 뒤 응답을 반영하고, [앱 구조](topics/application.md)·[고정 지출](topics/fixed-expenses.md)·[구현·검증 현황](topics/project-status.md)·[백엔드 구현 문서](../backend/IMPLEMENTATION.md#오래된-데이터-정리)·[화면 API](../frontend/API.md)를 맞췄습니다.
+
+## [2026-12-19] record | 휴대폰 푸시 알림(KAN-502) 계속 보류
+
+- 코드가 아직 없고 HTTPS 선행 조건은 스테이징에서 충족된 것을 확인했습니다. 사용자 결정으로 출시 뒤까지 보류합니다. [구현·검증 현황](topics/project-status.md)
+
+## [2026-12-19] record | 출시 전 남은 6건(KAN-508) 실행 안내
+
+- 남은 하위 이슈 6건의 실행 순서와 기록 양식을 [한 문서](topics/release-remaining-tasks.md)에 정리했습니다. 실제 백업 크기를 [KAN-521 회의 자료](topics/staging-rehearsal.md#회의-전에-확인할-것)에 반영했고, 무료 체험 종료일은 권한이 없어 확인하지 못했습니다.
+
+## [2026-12-19] record | 처리방침 문구를 코드와 대조하고 보완 (KAN-528, V31)
+
+- 빠져 있던 글 조회 기록과 글꼴 제공 업체(jsDelivr)를 처리방침에 더했습니다. 배포와 담당자의 문구 확정은 남았습니다. [변경 내용](topics/service-integrations.md#외부-서비스와-ai) · [남은 순서](topics/release-remaining-tasks.md#kan-528-처리방침-문구-확정)
+
+## [2026-12-19] record | dev 필수 검사 지정 확인과 완료 처리 (KAN-512)
+
+- `dev` 브랜치 보호 규칙에 필수 검사 6개가 지정된 것을 공개 API로 확인했습니다. Dependabot 열린 알림은 0개입니다(사용자 확인). 알림 기능이 켜져 있는지와 다음 PR의 Required 표시는 확인이 남았습니다. [남은 일](topics/release-remaining-tasks.md#kan-512-저장소-필수-검사와-dependabot)
+
+## [2026-12-19] record | 스테이징 web 재배포(7fb5315)와 연결 수 한도 확인
+
+- 화면 이미지만 교체했고 실행 중인 Nginx의 열린 파일 한도가 8192로 적용된 것을 확인했습니다. [배포 기록](topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-7fb5315)
+
+## [2026-12-19] record | KAN-521 VM 밖 백업 보관(버킷) 적용과 시험
+
+- 사용자가 버킷으로 정해 서울 버킷·올리기 전용 서비스 계정을 만들고 `zip-staging`을 서비스 계정 전환으로 한 번 중지했다가 시작했습니다(중단 약 116초). 올리기 전용 권한은 읽기 없이 `ifGenerationMatch=0` API로만 올릴 수 있음을 확인해 `backup.sh`와 경보 2개를 고쳤습니다. 코드는 미커밋·스테이징 미배포이고 실제 백업 업로드·탈퇴 기록 업로드·복원 시험은 남았습니다. [적용 결과와 남은 일](topics/staging-rehearsal.md#2026-12-19-적용-결과와-남은-일)
+
+## [2026-12-19] record | 탈퇴 기록 10분 업로드 초안 (KAN-521)
+
+- 사용자 요청으로 `upload-withdrawals.sh`와 공통 올리기 파일 `gcs-upload.sh`, 경보 2개를 만들었습니다. 로컬 가짜 환경 시험과 `promtool` 검사만 했고 커밋·스테이징 적용은 하지 않았습니다. [초안](topics/staging-rehearsal.md#탈퇴-기록-올리기-초안-2026-12-19)
+
 ## [2026-12-19] record | 휴대폰 카메라 입력이 갤러리로 열리는 문제
 
 - AI 화면·고지서 질문의 카메라 입력 `accept`를 `image/*`로 바꾸고 [AI 사진 대화](topics/service-integrations.md#ai-사진-대화)에 이유와 남은 확인(실기기, 앱 내장 브라우저)을 적었습니다. 문서 동기화 검사가 같은 파일을 근거로 쓰는 [고정 지출](topics/fixed-expenses.md)·[가계부·메모](topics/ledger-memos.md)에도 한 줄씩 반영했습니다.

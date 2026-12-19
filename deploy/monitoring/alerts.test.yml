@@ -1,4 +1,4 @@
-# 용량 경보 3개(5xx 비율 · DB 연결 대기 · 힙)와 백업 경보 3개의 발생 · 해제 · 미발생 시험
+# 용량 경보 3개(5xx 비율 · DB 연결 대기 · 힙), 백업 경보 5개, 탈퇴 기록 올리기 경보 2개의 발생 · 해제 · 미발생 시험
 # 실행 방법은 README.md 의 "규칙 시험" 을 따라요.
 rule_files:
   - alerts.yml
@@ -122,6 +122,76 @@ tests:
         exp_alerts: []
       - eval_time: 30h10m
         alertname: ZipBackupStatusMissing
+        exp_alerts: []
+
+  # VM 밖 업로드: 0시에 성공, 24시 예약은 올리기 실패, 30시에 다시 성공
+  - interval: 5m
+    input_series:
+      - series: 'zip_backup_upload_last_run_success{job="zip-backup", instance="backup-status:80"}'
+        values: '1x287 0x71 1x60'
+      - series: 'zip_backup_upload_last_success_timestamp_seconds{job="zip-backup", instance="backup-status:80"}'
+        values: '0x359 108000x60'
+    alert_rule_test:
+      - eval_time: 23h
+        alertname: ZipBackupUploadFailed
+        exp_alerts: []
+      - eval_time: 24h10m
+        alertname: ZipBackupUploadFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, job: zip-backup, instance: "backup-status:80" }
+            exp_annotations:
+              summary: "VM 밖 백업 업로드 실패"
+              description: "마지막 백업을 버킷에 올리지 못했어요. 서버의 /var/log/zip-backup.log 와 VM의 서비스 계정·접근 범위, 버킷 이름을 확인하고 다시 실행해요."
+      - eval_time: 25h55m
+        alertname: ZipBackupUploadStale
+        exp_alerts: []
+      - eval_time: 26h15m
+        alertname: ZipBackupUploadStale
+        exp_alerts:
+          - exp_labels: { severity: critical, job: zip-backup, instance: "backup-status:80" }
+            exp_annotations:
+              summary: "26시간 넘게 VM 밖으로 올린 백업이 없어요"
+              description: "/var/log/zip-backup.log 를 확인해요. 백업이 VM 안에만 있는 상태예요."
+      - eval_time: 30h10m
+        alertname: ZipBackupUploadFailed
+        exp_alerts: []
+      - eval_time: 30h10m
+        alertname: ZipBackupUploadStale
+        exp_alerts: []
+
+  # 탈퇴 기록 올리기: 2시간까지 성공, 2~4시간 실패, 4시간부터 다시 성공 (값 하나가 5분 간격)
+  - interval: 5m
+    input_series:
+      - series: 'zip_withdrawal_export_last_run_success{job="zip-withdrawal-export", instance="backup-status:80"}'
+        values: '1x23 0x23 1x30'
+      - series: 'zip_withdrawal_export_last_success_timestamp_seconds{job="zip-withdrawal-export", instance="backup-status:80"}'
+        values: '7200x47 14400x30'
+    alert_rule_test:
+      - eval_time: 2h15m
+        alertname: ZipWithdrawalExportFailed
+        exp_alerts: []
+      - eval_time: 2h45m
+        alertname: ZipWithdrawalExportFailed
+        exp_alerts:
+          - exp_labels: { severity: warning, job: zip-withdrawal-export, instance: "backup-status:80" }
+            exp_annotations:
+              summary: "탈퇴 기록 올리기 실패"
+              description: "20분 넘게 탈퇴 기록을 버킷에 올리지 못했어요. 서버의 /var/log/zip-withdrawals.log 와 DB 상태, 버킷 권한을 확인해요."
+      - eval_time: 2h55m
+        alertname: ZipWithdrawalExportStale
+        exp_alerts: []
+      - eval_time: 3h10m
+        alertname: ZipWithdrawalExportStale
+        exp_alerts:
+          - exp_labels: { severity: critical, job: zip-withdrawal-export, instance: "backup-status:80" }
+            exp_annotations:
+              summary: "1시간 넘게 탈퇴 기록 올리기가 성공하지 않았어요"
+              description: "/etc/cron.d/zip-backup 예약과 /var/log/zip-withdrawals.log 를 확인해요. 이 동안 탈퇴한 회원은 DB 밖에 기록이 없어요."
+      - eval_time: 4h10m
+        alertname: ZipWithdrawalExportFailed
+        exp_alerts: []
+      - eval_time: 4h10m
+        alertname: ZipWithdrawalExportStale
         exp_alerts: []
 
   # 상태 파일이 없음

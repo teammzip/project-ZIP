@@ -54,3 +54,9 @@ test('빈 줄 여러 개 · 줄 끝 공백 · CRLF 도 조항으로 나눈다', 
   assert.equal(doc.updated, '2026. 12. 01. 시행')
   assert.deepEqual(doc.sections, [{ title: '제1조 (목적)', body: ['목적 문장'] }, { title: '제2조 (정의)', body: ['가. 하나', '나. 둘'] }])
 })
+
+test('본문에 최근 변경 줄이 있으면 시행일 옆에 변경일을 보여 준다', () => {
+  const updated = (content) => api.toLegalDoc({ title: '방침', version: '2026-10-18', content }).updated
+  assert.equal(updated('11. 변경\r\n공지로 알립니다.\r\n최근 변경: 2026. 12. 28.\r\n'), '2026. 10. 18. 시행 · 2026. 12. 28. 변경')
+  assert.equal(updated('11. 변경\n공지로 알립니다.'), '2026. 10. 18. 시행')
+})

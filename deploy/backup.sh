@@ -3,22 +3,43 @@
 # 쓰기를 잠시 멈추려면 먼저: docker compose -f deploy/docker-compose.yml stop backend
 # 새 백업이 성공하면 같은 폴더에서 BACKUP_KEEP_DAYS(기본 30, KAN-509 D1)일이 지난 백업을 지워요. 0이면 지우지 않아요.
 # 끝날 때마다 결과를 BACKUP_STATUS_FILE(기본 deploy/monitoring/status/zip-backup.prom)에 남겨요. 경보는 deploy/monitoring/README.md 를 봐요.
+# BACKUP_GCS_BUCKET(버킷 이름만, gs:// 없이)을 지정하면 새 백업 3개를 그 버킷의 daily/ 에 올려요(KAN-521). VM 메타데이터 서버의 서비스 계정 토큰을 써요.
+#   올리기 전용 권한(roles/storage.objectCreator)만으로 되도록 읽지 않고 "같은 이름이 없을 때만 만들기"로 올려요(gcs-upload.sh).
+#   올리기가 실패해도 VM 안의 백업은 그대로 두고, 상태 파일의 zip_backup_upload_* 값과 종료 코드 1 로 알려요.
 set -eu
+. "$(dirname "$0")/gcs-upload.sh"
 OUT="${1:?백업 폴더를 지정해요}"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-30}"
 case "$KEEP_DAYS" in ''|*[!0-9]*) echo "BACKUP_KEEP_DAYS는 0 이상의 정수여야 해요." >&2; exit 1 ;; esac
 STAMP="$(date +%Y%m%d-%H%M%S)"
 C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
 STATUS="${BACKUP_STATUS_FILE:-deploy/monitoring/status/zip-backup.prom}"
+GCS_BUCKET="${BACKUP_GCS_BUCKET:-}"
+case "$GCS_BUCKET" in gs://*|*/*) echo "BACKUP_GCS_BUCKET에는 버킷 이름만 적어요(gs:// 없이)." >&2; exit 1 ;; esac
 SQL="$OUT/zip-$STAMP.sql"
 UPLOADS="$OUT/uploads-$STAMP.tar.gz"
 # 중간에 실패하거나 중단하면 이번 백업 파일을 모두 지워서, 덜 만들어진 백업이 남지 않게 해요.
 DONE=
+UPLOADED=
 # 실패하면 마지막 성공 시각은 이전 값을 지켜요(없으면 0). 수집 중에 반쪽 파일이 읽히지 않게 다 쓴 뒤 이름을 바꿔요.
 write_status() {
   last=0
   if [ -n "$DONE" ]; then last="$(date +%s)"; elif [ -f "$STATUS" ]; then
     last="$(awk '$1 == "zip_backup_last_success_timestamp_seconds" { print $2 }' "$STATUS")"
+  fi
+  # 업로드 값은 BACKUP_GCS_BUCKET 을 쓸 때만 남겨요. 올리지 못한 실행은 마지막 업로드 성공 시각을 지켜요.
+  upload_status=
+  if [ -n "$GCS_BUCKET" ]; then
+    up_last=0
+    if [ -n "$UPLOADED" ]; then up_last="$(date +%s)"; elif [ -f "$STATUS" ]; then
+      up_last="$(awk '$1 == "zip_backup_upload_last_success_timestamp_seconds" { print $2 }' "$STATUS")"
+    fi
+    upload_status="# HELP zip_backup_upload_last_run_success Whether the last run uploaded the backup outside the VM (1) or not (0).
+# TYPE zip_backup_upload_last_run_success gauge
+zip_backup_upload_last_run_success $([ -n "$UPLOADED" ] && echo 1 || echo 0)
+# HELP zip_backup_upload_last_success_timestamp_seconds Unix timestamp of the last backup uploaded outside the VM, or zero.
+# TYPE zip_backup_upload_last_success_timestamp_seconds gauge
+zip_backup_upload_last_success_timestamp_seconds ${up_last:-0}"
   fi
   mkdir -p "$(dirname "$STATUS")" && cat > "$STATUS.tmp" <<EOF && chmod 644 "$STATUS.tmp" && mv -f "$STATUS.tmp" "$STATUS"
 # HELP zip_backup_last_run_success Whether the last backup run finished (1) or failed (0).
@@ -27,7 +48,15 @@ zip_backup_last_run_success $([ -n "$DONE" ] && echo 1 || echo 0)
 # HELP zip_backup_last_success_timestamp_seconds Unix timestamp of the last finished backup, or zero.
 # TYPE zip_backup_last_success_timestamp_seconds gauge
 zip_backup_last_success_timestamp_seconds ${last:-0}
+${upload_status}
 EOF
+}
+# 새 백업 3개를 버킷의 daily/ 에 올려요. 올리는 방법은 gcs-upload.sh 의 gcs_put 을 봐요.
+upload_all() {
+  for f in "$OUT/zip-$STAMP.sql.gz" "$OUT/uploads-$STAMP.tar.gz" "$OUT/checksums-$STAMP.txt"; do
+    gcs_put "$f" "daily/$(basename "$f")" || return 1
+  done
+  echo "VM 밖 업로드 완료: gs://$GCS_BUCKET/daily/ ($STAMP)"
 }
 finish() {
   [ -n "$DONE" ] || rm -f "$SQL" "$SQL.gz" "$UPLOADS" "$OUT/checksums-$STAMP.txt"
@@ -43,8 +72,14 @@ gzip "$SQL"
 $C run --rm --no-deps -v "$OUT":/backup --entrypoint tar backend czf "/backup/uploads-$STAMP.tar.gz" -C /data/uploads .
 (cd "$OUT" && sha256sum "zip-$STAMP.sql.gz" "uploads-$STAMP.tar.gz" > "checksums-$STAMP.txt" && cat "checksums-$STAMP.txt")
 DONE=1
+# VM 안의 백업이 끝난 뒤에 올려요. 올리기가 실패해도 정리는 계속하고, 마지막에 실패로 끝내요.
+UPLOAD_FAILED=
+if [ -n "$GCS_BUCKET" ]; then
+  if upload_all; then UPLOADED=1; else UPLOAD_FAILED=1; fi
+fi
 # 이번 백업이 끝난 뒤에만 정리하므로, 백업이 실패하면 이전 백업은 그대로 남아요. 이 스크립트가 만든 이름만 지워요.
 if [ "$KEEP_DAYS" -gt 0 ]; then
   find "$OUT" -maxdepth 1 -type f \( -name 'zip-*.sql.gz' -o -name 'uploads-*.tar.gz' -o -name 'checksums-*.txt' \) \
     -mtime +"$((KEEP_DAYS - 1))" -print -exec rm -f {} + | sed 's/^/보존 기간이 지나 삭제: /'
 fi
+[ -z "$UPLOAD_FAILED" ] || { echo "VM 밖 업로드가 실패했어요. VM 안의 백업은 남아 있어요: $OUT" >&2; exit 1; }

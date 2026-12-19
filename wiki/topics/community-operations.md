@@ -25,6 +25,8 @@
 
 2026-12-13부터 `POST /api/posts/{id}/views`는 같은 회원이 같은 글을 한국 시간 하루에 한 번만 세고 내 글은 세지 않습니다(KAN-524). 응답 `{ counted }`가 `true`일 때만 화면이 조회순 목록을 다시 받습니다. 서버는 글 행을 잠근 뒤 [post_views](database.md#글-조회-기록-v27)에 기록해 동시 요청의 중복과 교착을 막습니다. 30일 지난 기록은 정리 작업이 지우며 누적 조회 수는 그대로입니다. 적용 전에 쌓인 조회 수는 바꾸지 않습니다. 모의 API 모드는 기존처럼 화면에서 셉니다. [커뮤니티 서비스](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [정리 작업](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupService.java)
 
+2026-12-19 확인: 데이터 정리에 [만료된 고지서 인식 결과 삭제](service-integrations.md#gemini-요청과-고지서-데이터)가 추가됐지만 글 조회 기록의 30일 기준은 그대로입니다.
+
 ### 이번 달 지금 뜨는 동네 이야기
 
 2026-12-10부터 한국 시간 기준으로 이번 달 1일 0시부터 다음 달 1일 0시 전까지 작성한 공개 글을 집계합니다. `GET /api/posts/trending`은 피드와 같은 동네·주제·검색어를 적용해 이 범위의 전체 글에서 공감 수 + 2 × 댓글 수 상위 5개를 반환합니다. 동점은 작성 시각·ID 내림차순입니다. 피드 페이지나 정렬을 바꿔도 순위 기준은 같습니다. 기존 게시글 작성 시각과 점수를 사용합니다. [서버 월·범위 계산](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [게시글 기간·순위 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [API 계약](../../backend/openapi.yaml)

@@ -122,6 +122,7 @@ class MySqlIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired com.zip.backend.bills.BillRepository bills;
+    @Autowired com.zip.backend.maintenance.DataCleanupService cleanup;
     @Autowired CalendarService calendar;
     @Autowired CommunityService community;
     @Autowired MapService map;
@@ -1606,6 +1607,12 @@ class MySqlIntegrationTests {
             .andExpect(jsonPath("$.registered").value(false));
         // 만료 뒤: 410
         call(owner, post(path + "old-draft/decision"), "{\"register\":false}").andExpect(status().isGone());
+        // 정리 작업은 고르지 않고 만료된 결과만 지움. 지운 뒤에는 404
+        jdbc.update(sql, "waiting-draft", userId, conversation, period, "d".repeat(64), input, validUntil);
+        cleanup.cleanup(now);
+        assertThat(jdbc.queryForList("SELECT id FROM bill_photo_drafts WHERE user_id = ? ORDER BY id", String.class, userId))
+            .containsExactly("cancel-draft", "live-draft", "waiting-draft");
+        call(owner, post(path + "old-draft/decision"), "{\"register\":false}").andExpect(status().isNotFound());
     }
 
     /** 운영자가 숨기거나 지운 내 글 · 댓글 · 리뷰 (GET /api/me/moderated-content) 조회가 MySQL 문법으로도 실행됨 */

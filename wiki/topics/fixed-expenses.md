@@ -130,7 +130,7 @@ AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다.
 
 2026-12-07 적용. 가계부의 편집값과 AI의 초안 인식값을 `BillInput.PhotoRegistration`으로 변환해 이름·분류·금액·납부 기한을 저장 서비스에 전달합니다. 가계부 HTTP 금액은 JSON 정수만 받아 원래 숫자의 정밀도를 보존한 채 범위를 검사합니다. AI 인식값은 미리보기 전에 검증합니다. 두 경로 모두 확정할 때 회원·세션과 사진·문서 중복을 먼저 확인하고, 등록 월을 검증한 뒤 공통 입력을 검증합니다. 금액은 0~9,007,199,254,740,991원이며 납부 기한은 실제 날짜입니다. 사진으로 가져온 과거 납부 기한과 선택 월에만 저장하는 규칙을 유지합니다. [공통 입력](../../backend/src/main/java/com/zip/backend/bills/BillInput.java#L39) · [가계부 확인](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java#L205) · [AI 확인](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java#L107) · [확정 순서](../../backend/src/main/java/com/zip/backend/bills/BillService.java#L296)
 
-청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않습니다. 저장이 실패한 경우와 응답을 다시 받는 조건은 [사진 등록 재시도](service-integrations.md#사진-등록-재시도)를 참고하세요. [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
+청구서 식별번호는 다른 사진인지 판별하는 문서 해시의 입력이며 화면에 표시하지 않습니다. 확정 전에는 고정 지출을 만들지 않으며, 확정하지 않고 만료된 AI 인식 결과는 [정기 정리](service-integrations.md#gemini-요청과-고지서-데이터)에서 지웁니다. 저장이 실패한 경우와 응답을 다시 받는 조건은 [사진 등록 재시도](service-integrations.md#사진-등록-재시도)를 참고하세요. [문서 등록](../../backend/src/main/java/com/zip/backend/documents/DocumentImportService.java) · [외부 인식과 처리 데이터](service-integrations.md#가계부-고지서와-수기-신고서-ocr)
 
 가계부에서 고지서를 등록한 직후나 해당 고지서 행에서 [수기 신고서 편집 창](ledger-memos.md#수기-신고서-초안)을 엽니다. 저장한 고지서 행은 월별 목록의 `memoId`와 `memoTitle`을 사용해 **메모 열기**를 표시합니다. [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx)
 
