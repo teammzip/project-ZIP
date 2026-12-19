@@ -5,6 +5,7 @@ import { loadMonthlyBudget } from '@/features/life'
 import { fixedExpensePath } from '@/features/life/billNavigation'
 import { getErrorMessage } from '@/lib/apiClient'
 import { cx } from '@/lib/cx'
+import { PHOTO_LIMIT_BYTES, shrinkPhoto } from '@/lib/shrinkPhoto'
 import { SelectedTopicChip, SuggestedTopicChip, TopicPicker } from './TopicPicker'
 import { askAi, createConversation, loadConversation, recordExchange, type ConversationPage } from '../api'
 import type { ChatMsg, SavedSpendCard } from '../store'
@@ -78,6 +79,9 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
   const [params, setParams] = useSearchParams()
   const [photo, setPhoto] = useState<PhotoAttachment | null>(null)
   const [photoError, setPhotoError] = useState('')
+  // 사진을 줄이는 동안만 '사진 준비 중' 표시 (마지막으로 고른 사진만 반영)
+  const [photoPreparing, setPhotoPreparing] = useState(false)
+  const photoPick = useRef(0)
   const photoUrls = useRef(new Set<string>())
   const ctx = { region, name, hasPhoto: false }
 
@@ -217,12 +221,25 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
     setPhotoError('')
   }
 
-  const onPhoto = (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]
+  // 휴대폰 카메라 사진은 보통 2MB 를 넘어서, 서버 한도(2MB)에 맞게 브라우저에서 먼저 줄인 뒤 첨부해요
+  const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0]
     e.target.value = ''
     setPlus(false)
-    if (!f) return
-    if (!PHOTO_ACCEPT.split(',').includes(f.type) || !f.size || f.size > 2 * 1024 * 1024) {
+    if (!picked) return
+    const pick = ++photoPick.current
+    let f = picked
+    if (PHOTO_ACCEPT.split(',').includes(picked.type)) {
+      setPhotoError('')
+      setPhotoPreparing(true)
+      try {
+        f = await shrinkPhoto(picked)
+      } finally {
+        if (alive.current && pick === photoPick.current) setPhotoPreparing(false)
+      }
+    }
+    if (!alive.current || pick !== photoPick.current) return
+    if (!PHOTO_ACCEPT.split(',').includes(f.type) || !f.size || f.size > PHOTO_LIMIT_BYTES) {
       setPhotoError('2MB 이하의 JPG 또는 PNG 사진을 선택해 주세요.')
       return
     }
@@ -267,7 +284,7 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
   const text = chatMessageText(topic, keyword)
   const isSummary = summarySelected || ((!topic || topic.id === 'qna') && SUMMARY_ASK.test(text))
   const sentPhoto = isSummary || nearbySelected ? null : photo
-  const canSend = (!!text || !!sentPhoto) && !pending
+  const canSend = (!!text || !!sentPhoto) && !pending && !photoPreparing
   const send = () => {
     if (!canSend) return
     const t = topic
@@ -414,6 +431,7 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
             </button>
           </div>
         )}
+        {photoPreparing && <p role="status" className={styles.photoNotice}>사진 준비 중…</p>}
         {photoError && <p role="alert" className={styles.photoNotice}>{photoError}</p>}
         {sentPhoto && <p className={styles.photoNotice}>보내면 Gemini가 사진과 최근 대화를 참고해 답해요.</p>}
 
@@ -452,8 +470,8 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
             </button>
           </form>
           {/* 카메라는 accept 를 image/* 로 둬야 안드로이드 브라우저가 고르기 창 대신 카메라를 바로 열어요. 형식(JPEG · PNG)은 onPhoto 에서 걸러요 */}
-          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onPhoto} />
-          <input ref={fileRef} type="file" accept={PHOTO_ACCEPT} hidden onChange={onPhoto} />
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onPhoto(e)} />
+          <input ref={fileRef} type="file" accept={PHOTO_ACCEPT} hidden onChange={(e) => void onPhoto(e)} />
         </div>
       </div>
     </div>
