@@ -415,7 +415,7 @@ Windows의 Docker 29.9.3, 커밋 `bdae23c`의 `deploy/` 구성과 합성 데이�
 | 서버가 뚫렸을 때 | VM에 올리기 권한만 주면 기존 백업을 읽기·덮어쓰기·삭제할 수 없음 | VM에 스냅샷 권한을 주지 않으면 VM에서 지울 수 없음 |
 | 프로젝트 삭제·결제 중단 | 같은 프로젝트면 막지 못함 | 막지 못함 |
 
-- 월 단가는 공식 시간당 단가에 730시간을 곱한 값입니다. 요청·내려받기 요금과 세금은 뺐습니다. 실제 백업 크기는 기록이 없어 회의 전에 확인해야 합니다. 항상 무료 5GB는 미국 일부 리전에만 적용됩니다. [저장 요금](https://cloud.google.com/storage/pricing) · [스냅샷 요금](https://cloud.google.com/compute/disks-image-pricing)
+- 월 단가는 공식 시간당 단가에 730시간을 곱한 값입니다. 요청·내려받기 요금과 세금은 뺐습니다. 실제 백업 크기는 [회의 전에 확인할 것](#회의-전에-확인할-것)에 있습니다. 항상 무료 5GB는 미국 일부 리전에만 적용됩니다. [저장 요금](https://cloud.google.com/storage/pricing) · [스냅샷 요금](https://cloud.google.com/compute/disks-image-pricing)
 - 최대 기간은 계산값입니다. 스냅샷에는 만든 시점의 30일치 백업이 들어 있어 스냅샷 보관 일수가 그 위에 더해집니다. 자동 삭제는 비동기라 조금 늦을 수 있습니다. [수명 주기](https://docs.cloud.google.com/storage/docs/lifecycle) · [소프트 삭제](https://docs.cloud.google.com/storage/docs/soft-delete) · [스냅샷 일정](https://docs.cloud.google.com/compute/docs/disks/about-snapshot-schedules)
 - VM의 저장소 접근 범위는 읽기 전용이며(2026-12-15 콘솔 확인) 바꾸려면 VM을 중지해야 합니다. 외부 IP는 고정이라 중지해도 유지됩니다. [접근 범위 변경](https://docs.cloud.google.com/compute/docs/instances/change-service-account)
 - Nearline은 단가가 더 낮지만(월 약 0.016달러/GiB) 최소 저장 기간과 읽기 요금이 있고, 지금 크기에서는 차이가 작아 Standard를 제안합니다.
@@ -450,8 +450,8 @@ DB를 잃으면 마지막 백업 뒤의 탈퇴를 알 수 없어, 복원할 때 
 
 #### 회의 전에 확인할 것
 
-- 실제 백업 크기: 서버에서 `sudo du -sh /var/backups/zip`과 `sudo ls -lh /var/backups/zip`.
-- 무료 체험 종료일과 남은 크레딧: 결제 계정을 볼 수 있는 담당자가 콘솔에서 확인.
+- 실제 백업 크기(2026-12-19 확인): 전체 9.4MB, 최신 한 벌 약 2.4MB(DB 875KB, 업로드 1.5MB). 이 크기로 30일을 두면 약 72MB라 버킷 저장비는 월 0.01달러 미만입니다(계산값). 디스크는 29GB 중 16GB를 씁니다. 회원과 사진이 늘면 다시 잽니다.
+- 무료 체험 종료일과 남은 크레딧(미확인): 배포 담당 계정은 결제 계정을 볼 권한이 없어, 볼 수 있는 담당자가 콘솔에서 확인합니다.
 
 #### 추천안으로 정하면 할 일
 

@@ -3006,3 +3006,15 @@
 ## [2026-12-19] record | 스테이징 web 재배포(d510937)와 Nginx 연결 수 보완
 
 - 화면만 `d510937`로 올리고 탭 제목과 주요 경로를 확인했습니다. 연결 수 4096이 서버의 열린 파일 한도 1024 때문에 적용되지 않은 것을 찾아 이미지 설정을 보완했고, 배포는 남아 있습니다. [배포 기록](topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-d510937) · [보완 내용](topics/project-status.md#2026-12-19-앱-전체-부하-시험-로컬-e2-medium-크기)
+
+## [2026-12-19] record | 휴대폰 푸시 알림(KAN-502) 계속 보류
+
+- 코드가 아직 없고 HTTPS 선행 조건은 스테이징에서 충족된 것을 확인했습니다. 사용자 결정으로 출시 뒤까지 보류합니다. [구현·검증 현황](topics/project-status.md)
+
+## [2026-12-19] record | 출시 전 남은 6건(KAN-508) 실행 안내
+
+- 남은 하위 이슈 6건의 실행 순서와 기록 양식을 [한 문서](topics/release-remaining-tasks.md)에 정리했습니다. 실제 백업 크기를 [KAN-521 회의 자료](topics/staging-rehearsal.md#회의-전에-확인할-것)에 반영했고, 무료 체험 종료일은 권한이 없어 확인하지 못했습니다.
+
+## [2026-12-19] record | 처리방침 문구를 코드와 대조하고 보완 (KAN-528, V31)
+
+- 빠져 있던 글 조회 기록과 글꼴 제공 업체(jsDelivr)를 처리방침에 더했습니다. 배포와 담당자의 문구 확정은 남았습니다. [변경 내용](topics/service-integrations.md#외부-서비스와-ai) · [남은 순서](topics/release-remaining-tasks.md#kan-528-처리방침-문구-확정)
