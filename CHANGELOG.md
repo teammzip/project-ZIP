@@ -31,6 +31,8 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-19
+- moon — 고지서 사진의 QR에 링크만 있으면 해독한 글을 Gemini 요청에 넣지 않습니다. 금액·기한 같은 글이 있는 QR은 그대로 보냅니다. DB 변화 없음. [고지서 데이터](wiki/topics/service-integrations.md#gemini-요청과-고지서-데이터) (검증: 백엔드 테스트 596개 중 594개 통과·2개 건너뜀, 실제 Gemini 호출은 확인하지 않음)
+- moon — 등록·취소를 고르지 않고 만료된 고지서 인식 결과를 6시간마다 도는 데이터 정리에서 지웁니다(`maintenance/DataCleanupService`). DB 구조 변화 없음. [고지서 데이터](wiki/topics/service-integrations.md#gemini-요청과-고지서-데이터) (검증: 위 백엔드 테스트와 격리 MySQL 49개 통과)
 - moon — 화면 이미지(`deploy/web.Dockerfile`)의 Nginx `worker_connections`를 1024에서 4096으로 올렸습니다. 로컬 부하 시험에서 동시 사용자 200명부터 연결이 모자랐습니다. DB 변화 없음. [부하 시험](wiki/topics/project-status.md#2026-12-19-앱-전체-부하-시험-로컬-e2-medium-크기)
 - moon — 화면 이미지(`deploy/web.Dockerfile`)에 `worker_rlimit_nofile 8192`를 더했습니다. 스테이징은 프로세스마다 열 수 있는 파일이 1024개라 앞서 올린 동시 연결 수 4096이 적용되지 않았습니다. DB 변화 없음. [보완 기록](wiki/topics/project-status.md#2026-12-19-앱-전체-부하-시험-로컬-e2-medium-크기)
 - moon — 스테이징 web을 `dev` `7fb5315`(PR #235)로 배포해 Nginx 열린 파일 한도 8192를 적용했습니다. backend·DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-7fb5315)

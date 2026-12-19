@@ -282,6 +282,22 @@ class BillMonthlyWriteTests {
         return new MockPart(name, value.getBytes(StandardCharsets.UTF_8));
     }
 
+    @Test void billPhotoSendsQrTextButNotUrlOnlyQr() throws Exception {
+        String reply = """
+            {"readable":true,"name":"사진전기","tag":"공과금","amount":42000,"dueDate":"2026-12-05"}
+            """;
+        when(gemini.billImage(any(), anyString(), anyString(), anyString())).thenReturn(reply);
+        when(gemini.billImage(any(), anyString(), anyString(), anyString(), anyString())).thenReturn(reply);
+        for (String text : List.of("https://example.invalid/bill?id=1", "amount=42000;dueDate=2026-12-05")) {
+            mvc.perform(multipart("/api/ai/conversations/{id}/bill-photo", conversationId)
+                    .file(new MockMultipartFile("photo", "bill.png", "image/png", BillQrReaderTests.qr(text)))
+                    .header("Authorization", "Bearer " + token).queryParam("month", month).queryParam("timeZone", "UTC"))
+                .andExpect(status().isOk());
+        }
+        verify(gemini).billImage(any(), eq("image/png"), eq(month), eq("UTC"));
+        verify(gemini).billImage(any(), eq("image/png"), eq(month), eq("UTC"), eq("amount=42000;dueDate=2026-12-05"));
+    }
+
     @Test void billPhotoAcceptsQueryAndMultipartTextFields() throws Exception {
         String olderMonth = YearMonth.parse(month).minusMonths(1).toString();
         when(gemini.billImage(any(), anyString(), anyString(), anyString())).thenReturn("""

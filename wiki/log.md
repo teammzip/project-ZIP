@@ -3007,6 +3007,14 @@
 
 - 화면만 `d510937`로 올리고 탭 제목과 주요 경로를 확인했습니다. 연결 수 4096이 서버의 열린 파일 한도 1024 때문에 적용되지 않은 것을 찾아 이미지 설정을 보완했고, 배포는 남아 있습니다. [배포 기록](topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-d510937) · [보완 내용](topics/project-status.md#2026-12-19-앱-전체-부하-시험-로컬-e2-medium-크기)
 
+## [2026-12-19] record | 링크만 든 고지서 QR 전송 제외
+
+- [Gemini 요청과 고지서 데이터](topics/service-integrations.md#gemini-요청과-고지서-데이터)에 링크만 든 QR을 참고 데이터에서 빼는 기준과 이유를 반영했습니다. 절반 크기로 QR을 읽는 방법은 적용하지 않았습니다. 로컬 PC의 1800×2400 합성 고지서에서 판독 시간이 0.16~0.29초에서 0.08~0.14초로 줄었지만 120px QR을 읽지 못했습니다. 실제 고지서 사진과 스테이징에서는 재지 않았습니다.
+
+## [2026-12-19] record | 만료된 고지서 인식 결과 자동 삭제
+
+- [Gemini 요청과 고지서 데이터](topics/service-integrations.md#gemini-요청과-고지서-데이터)에 삭제 대상과 만료 뒤 응답을 반영하고, [앱 구조](topics/application.md)·[고정 지출](topics/fixed-expenses.md)·[구현·검증 현황](topics/project-status.md)·[백엔드 구현 문서](../backend/IMPLEMENTATION.md#오래된-데이터-정리)·[화면 API](../frontend/API.md)를 맞췄습니다.
+
 ## [2026-12-19] record | 휴대폰 푸시 알림(KAN-502) 계속 보류
 
 - 코드가 아직 없고 HTTPS 선행 조건은 스테이징에서 충족된 것을 확인했습니다. 사용자 결정으로 출시 뒤까지 보류합니다. [구현·검증 현황](topics/project-status.md)

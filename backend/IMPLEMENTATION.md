@@ -260,10 +260,11 @@ H2 테스트는 실제 MySQL 전체 스키마/동시성 검증을 대신하지 �
 | `notifications` | 알릴 시각이 90일 지난 알림(읽음 여부 무관) | 일정 · 월세 알림의 중복 방지는 최근 날짜만 봄. 예전 쓰레기 알림 · "배출 정보가 없어요" 안내도 다시 보낼 일이 없어서 같이 지움(2026-11-28 부터) |
 | `memos` | 휴지통으로 이동한 지 30일 이상 | 보관 기간이 끝나면 조회와 복원이 종료돼요. [메모 메뉴와 휴지통](../wiki/topics/ledger-memos.md#메모-메뉴와-휴지통) |
 | `post_views` | 조회한 날짜가 30일 지난 기록(조회 수는 그대로) | 중복 확인은 오늘 기록만 봄 |
+| `bill_photo_drafts` | 등록 · 취소를 고르지 않고 만료된 고지서 인식 결과(인식 후 30분) | 만료되면 등록할 수 없음. 이미 고른 결과는 같은 요청에 다시 답할 때 쓰므로 남김 |
 
 - 설정: `zip.cleanup.enabled`(`DATA_CLEANUP_ENABLED`, 기본 true, 테스트는 false) · `zip.cleanup.notification-days`(`NOTIFICATION_KEEP_DAYS`, 기본 90).
 - 같은 설정으로 [탈퇴 파일 삭제 재시도](../wiki/topics/application.md#회원-탈퇴-파일-삭제와-재시도) 예약 작업도 켜고 끕니다.
-- **검증**: `DataCleanupTests`(지울 것 · 남길 것 · 두 번 실행해도 같음). 실제 MySQL 에서 같은 조건을 개수 세기로 확인.
+- **검증**: `DataCleanupTests`(지울 것 · 남길 것 · 두 번 실행해도 같음). 실제 MySQL 에서 같은 조건을 개수 세기로 확인. 고지서 인식 결과는 `MySqlIntegrationTests`의 격리 MySQL 에서도 확인.
 
 ## 동네 목록
 

@@ -136,6 +136,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 메모 페이지에서 삭제를 확인하면 서버에 휴지통으로 이동한 시각을 저장합니다. 휴지통의 메모는 일반 목록·홈 메모·가계부의 메모 링크에서 빠지며, 휴지통에서 복원하거나 영구 삭제할 수 있습니다. 보관 기간은 이동 시각부터 30일입니다. 기간이 끝나면 서버의 목록과 복원 대상에서 제외되고, 기존 데이터 정리 작업(서버 시작 2분 뒤부터 6시간마다)이 행을 삭제합니다. 일반 메모와 휴지통을 합해 회원당 최대 1,000개를 보관합니다. [API](../../frontend/API.md#12-메모-) · [이동과 복원](../../backend/src/main/java/com/zip/backend/memo/MemoService.java) · [예약 정리](../../backend/src/main/java/com/zip/backend/maintenance/DataCleanupScheduler.java) · [V17](database.md#메모-휴지통-v17)
 
+2026-12-19 확인: 데이터 정리에 [만료된 고지서 인식 결과 삭제](service-integrations.md#gemini-요청과-고지서-데이터)가 추가됐지만 휴지통의 30일 보관 기준은 그대로입니다.
+
 같은 가계부 거래에 새 메모를 연결하면 기존 휴지통 메모의 본문을 보존하고 거래 연결을 해제합니다. 이 경우 복원한 메모는 일반 메모가 됩니다. 가계부 화면에서 아직 유효한 같은 키의 초안을 직접 다시 열면 해당 초안을 복원합니다. 거래에서 연결 메모를 함께 정리하거나 작성 중인 가계부 기록 전체를 폐기하는 경로는 기존 계약을 따릅니다. [가계부 메모 저장](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoWriter.java) · [가계부 초안 열기](../../backend/src/main/java/com/zip/backend/memo/LedgerMemoController.java)
 
 격리 WebKit과 모의 응답으로 360px·1024px·1280px 화면의 메뉴, 폴더 생성, 임시 메모 필터, 새로고침 후 휴지통 표시, 복원과 영구 삭제를 확인했습니다. H2와 격리 MySQL 8.0에서 휴지통 이동·복원과 만료 처리를 확인했고, 격리 MySQL 9.6에서 V17을 포함한 새 스키마·업그레이드 정합성 검사를 통과했습니다. [화면 테스트](../../frontend/e2e/memo-create-folder.spec.ts) · [메모 API 테스트](../../backend/src/test/java/com/zip/backend/memo/MemoIntegrationTests.java) · [자동 정리 테스트](../../backend/src/test/java/com/zip/backend/maintenance/DataCleanupTests.java) · [MySQL API 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)

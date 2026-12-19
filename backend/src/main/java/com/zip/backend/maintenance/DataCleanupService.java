@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
  *       지금은 만들지 않는 쓰레기 배출 알림 · "배출 정보가 없어요" 안내도 다른 알림과 똑같이 기간이 지나면 지움</li>
  *   <li>메모 휴지통(memos): 이동 후 30일 지난 항목을 영구 삭제</li>
  *   <li>글 조회 기록(post_views): 30일 지난 날짜. 중복 확인은 오늘 기록만 봄. 조회 수는 그대로</li>
+ *   <li>고지서 인식 결과(bill_photo_drafts): 등록 · 취소를 고르지 않고 만료된 것. 이미 고른 결과는 같은 요청에 다시 답할 때 쓰므로 남김</li>
  * </ul>
  */
 @Service
@@ -39,8 +40,9 @@ public class DataCleanupService {
     }
 
     /** 지운 행 수 (표마다) */
-    public record Result(int sessions, int emailVerifications, int notifications, int trashedMemos, int postViews) {
-        public int total() { return sessions + emailVerifications + notifications + trashedMemos + postViews; }
+    public record Result(int sessions, int emailVerifications, int notifications, int trashedMemos, int postViews,
+        int billPhotoDrafts) {
+        public int total() { return sessions + emailVerifications + notifications + trashedMemos + postViews + billPhotoDrafts; }
     }
 
     /** now 기준으로 정리. 여러 번 불러도 같음 (테스트는 시각을 직접 넘김) */
@@ -52,6 +54,7 @@ public class DataCleanupService {
             Timestamp.from(now.minus(Duration.ofDays(notificationDays))));
         int postViews = jdbc.update("DELETE FROM post_views WHERE view_date < ?",
             LocalDate.ofInstant(now, KOREA).minusDays(POST_VIEW_DAYS));
-        return new Result(sessions, verifications, notifications, memos.purgeExpiredTrash(now), postViews);
+        int billPhotoDrafts = jdbc.update("DELETE FROM bill_photo_drafts WHERE state = 'PENDING' AND expires_at <= ?", Timestamp.from(now));
+        return new Result(sessions, verifications, notifications, memos.purgeExpiredTrash(now), postViews, billPhotoDrafts);
     }
 }

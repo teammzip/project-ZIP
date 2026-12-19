@@ -65,7 +65,7 @@ public class BillPhotoController {
             BillInput.PhotoRegistration input;
             String documentHash;
             try {
-                var qr=BillQrReader.read(bytes);
+                var qr=BillQrReader.reference(bytes);
                 var root=json.readTree(qr.isBlank()
                     ? gemini.billImage(bytes,mime,request.month(),request.timeZone())
                     : gemini.billImage(bytes,mime,request.month(),request.timeZone(),qr));

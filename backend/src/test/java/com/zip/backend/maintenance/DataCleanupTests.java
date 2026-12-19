@@ -17,7 +17,7 @@ import org.springframework.test.context.jdbc.Sql;
 /** 오래된 데이터 정리: 지울 것(하루 지난 만료 · 로그아웃 세션, 하루 지난 이메일 인증, 90일 지난 알림)만 지우고 나머지는 남김 */
 @SpringBootTest
 @ActiveProfiles("test")
-@Sql("/auth-fixture.sql")
+@Sql({"/auth-fixture.sql", "/home-info-fixture.sql"})
 class DataCleanupTests {
     @Autowired DataCleanupService service;
     @Autowired JdbcTemplate jdbc;
@@ -62,6 +62,24 @@ class DataCleanupTests {
         assertEquals(1, service.cleanup(NOW).postViews());
         assertEquals(List.of("2026-10-25", "2026-11-24"),
             jdbc.queryForList("SELECT view_date FROM post_views ORDER BY view_date", String.class));
+    }
+
+    @Test void deletesOnlyUndecidedBillPhotoDraftsAtOrPastExpiry() {
+        jdbc.update("INSERT INTO ai_conversations (id, user_id, entry_point) VALUES (1, 1, 'AI_PAGE')");
+        draft("expired", "PENDING", ago(Duration.ofSeconds(1)));
+        draft("boundary", "PENDING", Timestamp.from(NOW));
+        draft("waiting", "PENDING", later(Duration.ofSeconds(1)));
+        draft("registered", "REGISTERED", ago(Duration.ofDays(1)));
+        draft("cancelled", "CANCELLED", ago(Duration.ofDays(1)));
+        assertEquals(2, service.cleanup(NOW).billPhotoDrafts());
+        assertEquals(List.of("cancelled", "registered", "waiting"),
+            jdbc.queryForList("SELECT id FROM bill_photo_drafts ORDER BY id", String.class));
+        assertEquals(0, service.cleanup(NOW).billPhotoDrafts());
+    }
+
+    private void draft(String id, String state, Timestamp expiresAt) {
+        jdbc.update("INSERT INTO bill_photo_drafts (id, user_id, conversation_id, period_ym, time_zone, photo_hash, input_json, expires_at, state) VALUES (?, 1, 1, '2026-11', 'Asia/Seoul', ?, '{}', ?, ?)",
+            id, id, expiresAt, state);
     }
 
     @Test void permanentlyDeletesOnlyTrashAtOrPastThirtyDays() {
