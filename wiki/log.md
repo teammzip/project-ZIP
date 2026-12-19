@@ -3018,3 +3018,11 @@
 ## [2026-12-19] record | 처리방침 문구를 코드와 대조하고 보완 (KAN-528, V31)
 
 - 빠져 있던 글 조회 기록과 글꼴 제공 업체(jsDelivr)를 처리방침에 더했습니다. 배포와 담당자의 문구 확정은 남았습니다. [변경 내용](topics/service-integrations.md#외부-서비스와-ai) · [남은 순서](topics/release-remaining-tasks.md#kan-528-처리방침-문구-확정)
+
+## [2026-12-19] record | dev 필수 검사 지정 확인과 완료 처리 (KAN-512)
+
+- `dev` 브랜치 보호 규칙에 필수 검사 6개가 지정된 것을 공개 API로 확인했습니다. Dependabot 열린 알림은 0개입니다(사용자 확인). 알림 기능이 켜져 있는지와 다음 PR의 Required 표시는 확인이 남았습니다. [남은 일](topics/release-remaining-tasks.md#kan-512-저장소-필수-검사와-dependabot)
+
+## [2026-12-19] record | 스테이징 web 재배포(7fb5315)와 연결 수 한도 확인
+
+- 화면 이미지만 교체했고 실행 중인 Nginx의 열린 파일 한도가 8192로 적용된 것을 확인했습니다. [배포 기록](topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-7fb5315)

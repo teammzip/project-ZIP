@@ -33,6 +33,7 @@
 ### 2026-12-19
 - moon — 화면 이미지(`deploy/web.Dockerfile`)의 Nginx `worker_connections`를 1024에서 4096으로 올렸습니다. 로컬 부하 시험에서 동시 사용자 200명부터 연결이 모자랐습니다. DB 변화 없음. [부하 시험](wiki/topics/project-status.md#2026-12-19-앱-전체-부하-시험-로컬-e2-medium-크기)
 - moon — 화면 이미지(`deploy/web.Dockerfile`)에 `worker_rlimit_nofile 8192`를 더했습니다. 스테이징은 프로세스마다 열 수 있는 파일이 1024개라 앞서 올린 동시 연결 수 4096이 적용되지 않았습니다. DB 변화 없음. [보완 기록](wiki/topics/project-status.md#2026-12-19-앱-전체-부하-시험-로컬-e2-medium-크기)
+- moon — 스테이징 web을 `dev` `7fb5315`(PR #235)로 배포해 Nginx 열린 파일 한도 8192를 적용했습니다. backend·DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-7fb5315)
 - moon — 스테이징 web을 `dev` `2db4293`(PR #231·#232)으로 배포했습니다. backend·DB 변화 없음. [배포 기록](wiki/topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-2db4293) (검증: 사용자 실행 자동 확인 통과, 외부에서 새 화면 파일과 주요 주소 응답 확인, 로그인 뒤 카테고리 편집·동네 표시 정상)
 
 ### 2026-12-18
