@@ -31,6 +31,7 @@
 `backend/` — Spring Boot 서버 API
 
 ### 2026-12-19
+- moon — 스테이징의 매일 백업이 버킷에도 올라가게 적용했습니다(`backup.sh`·`gcs-upload.sh`·`alerts.yml`, 예약 설정). 앱·DB 변화 없음. [적용 결과](wiki/topics/staging-rehearsal.md#2026-12-19-적용-결과와-남은-일) (검증: 백업 1회 실행, 버킷 파일의 체크섬 일치, 새 경보 2개 읽힘)
 - moon — 같은 IP에서 정상 로그인이 몰릴 때 실패 한도(`429 LOGIN_IP_LIMIT`)로 막히던 것을 최대 10초 기다리게 바꿨습니다(`auth/LoginIpLimit`). 그래도 차례가 오지 않으면 `429 LOGIN_BUSY`입니다. 화면도 로그인 응답을 10초에서 30초까지 기다립니다(`realAuthApi.ts`). 실제 실패 30번·300번 한도는 그대로입니다. DB 변화 없음. [규칙과 시험 결과](wiki/topics/project-status.md#같은-ip의-로그인-대기-2026-12-19) (검증: H2 600개 중 598개 통과·2개 건너뜀, 격리 MySQL 50개 통과, 로컬 부하 시험)
 - moon — 로그인이 비밀번호를 확인하는 동안 DB 연결을 잡지 않게 했습니다(`auth/AuthService`·`AuthRepository`). 로그인이 몰리면 DB 연결 10개가 모두 차서 다른 화면까지 최대 30초 기다렸습니다. API·DB 구조 변화 없음. [수정과 남은 일](wiki/topics/project-status.md#로그인의-db-연결-점유-수정-2026-12-19) (검증: H2 598개 중 596개 통과·2개 건너뜀, 격리 MySQL 50개 통과, 로컬 부하 시험에서 조회 p95 30.3초 → 2.2초)
 - moon — 탈퇴 기록(회원 번호·탈퇴 시각)을 10분마다 버킷의 `withdrawals/`에 올리는 `deploy/upload-withdrawals.sh` 초안을 만들었습니다. 내용이 바뀌었거나 24시간이 지났을 때만 올리고, 올리는 함수는 `deploy/gcs-upload.sh`로 빼 `backup.sh`와 함께 씁니다. 경보 `ZipWithdrawalExportFailed`·`ZipWithdrawalExportStale`과 수집 설정을 추가했습니다. DB 변화 없음, 스테이징에는 적용 전입니다. (검증: `promtool test rules`·`check config` 통과, 가짜 `docker`·`curl`로 8가지 경우 시험) [초안](wiki/topics/staging-rehearsal.md#탈퇴-기록-올리기-초안-2026-12-19)
