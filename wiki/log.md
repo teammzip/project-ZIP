@@ -2943,6 +2943,10 @@
 
 - 탈퇴한 회원의 글·리뷰 내용이 신고 사본에 남는 것을 확인하고, 사용자 결정으로 코드는 바꾸지 않고 약관에 6개월 보관을 적었습니다(V30에 포함). 정리는 운영자가 DB에서 직접 하며 방법은 [신고 기록 사본 보관과 수동 정리](topics/community-operations.md#신고-기록-사본-보관과-수동-정리)에 적었습니다.
 
+## [2026-12-17] record | 로컬 DB에 V30 적용
+
+- 백업 뒤 로컬 MySQL에 `flywayMigrate`로 V30을 적용했습니다(성공, V30 `SUCCESS`). 처리방침·운영 정책 본문에 새 문구가 들어가고 "출시 전에"·"게시 제한"이 없어진 것을 확인했습니다. `BINARY expr` 사용 중단 경고는 V24~V29 적용 때와 같습니다. 스테이징은 적용하지 않았습니다. [약관·소개 화면](topics/service-integrations.md)
+
 ## [2026-12-18] record | 로컬 zip_test에 V30 적용
 
 - 사용자가 터미널에서 로컬 `zip_test`(MySQL 9.6)를 덤프한 뒤 `flywayMigrate`를 실행했고, 출력에서 29 → 30 적용과 V30 `SUCCESS`를 확인했습니다. 덤프는 적용 **전** 상태입니다(`Dump completed`, 테이블 66개, `db/backups/`의 Git 제외 파일). 덤프 복원과 약관 화면 표시는 확인하지 않았고, 스테이징은 미적용입니다. [외부 서비스와 AI](topics/service-integrations.md)
@@ -3006,3 +3010,7 @@
 ## [2026-12-19] record | 스테이징 web 재배포(d510937)와 Nginx 연결 수 보완
 
 - 화면만 `d510937`로 올리고 탭 제목과 주요 경로를 확인했습니다. 연결 수 4096이 서버의 열린 파일 한도 1024 때문에 적용되지 않은 것을 찾아 이미지 설정을 보완했고, 배포는 남아 있습니다. [배포 기록](topics/staging-rehearsal.md#2026-12-19-zip-staging-web-재배포-d510937) · [보완 내용](topics/project-status.md#2026-12-19-앱-전체-부하-시험-로컬-e2-medium-크기)
+
+## [2026-12-19] record | 휴대폰 카메라 입력이 갤러리로 열리는 문제
+
+- AI 화면·고지서 질문의 카메라 입력 `accept`를 `image/*`로 바꾸고 [AI 사진 대화](topics/service-integrations.md#ai-사진-대화)에 이유와 남은 확인(실기기, 앱 내장 브라우저)을 적었습니다. 문서 동기화 검사가 같은 파일을 근거로 쓰는 [고정 지출](topics/fixed-expenses.md)·[가계부·메모](topics/ledger-memos.md)에도 한 줄씩 반영했습니다.
