@@ -4,9 +4,10 @@
 # 새 백업이 성공하면 같은 폴더에서 BACKUP_KEEP_DAYS(기본 30, KAN-509 D1)일이 지난 백업을 지워요. 0이면 지우지 않아요.
 # 끝날 때마다 결과를 BACKUP_STATUS_FILE(기본 deploy/monitoring/status/zip-backup.prom)에 남겨요. 경보는 deploy/monitoring/README.md 를 봐요.
 # BACKUP_GCS_BUCKET(버킷 이름만, gs:// 없이)을 지정하면 새 백업 3개를 그 버킷의 daily/ 에 올려요(KAN-521). VM 메타데이터 서버의 서비스 계정 토큰을 써요.
-#   올리기 전용 권한(roles/storage.objectCreator)만으로 되도록 읽지 않고 "같은 이름이 없을 때만 만들기"(ifGenerationMatch=0)로 올려요. gcloud storage·gsutil 은 읽기 권한이 필요해서 쓰지 않아요.
+#   올리기 전용 권한(roles/storage.objectCreator)만으로 되도록 읽지 않고 "같은 이름이 없을 때만 만들기"로 올려요(gcs-upload.sh).
 #   올리기가 실패해도 VM 안의 백업은 그대로 두고, 상태 파일의 zip_backup_upload_* 값과 종료 코드 1 로 알려요.
 set -eu
+. "$(dirname "$0")/gcs-upload.sh"
 OUT="${1:?백업 폴더를 지정해요}"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-30}"
 case "$KEEP_DAYS" in ''|*[!0-9]*) echo "BACKUP_KEEP_DAYS는 0 이상의 정수여야 해요." >&2; exit 1 ;; esac
@@ -50,27 +51,10 @@ zip_backup_last_success_timestamp_seconds ${last:-0}
 ${upload_status}
 EOF
 }
-# 파일 하나를 버킷의 daily/ 에 새로 만들어요. 같은 이름이 있으면(412) 덮어쓰지 않아요. 3번까지 다시 시도하고, 다시 시도에서 나온 412 는 앞 시도가 이미 만든 것으로 봐요.
-upload_one() {
-  file="$1"; name="daily/$(basename "$file")"; attempt=1
-  while [ "$attempt" -le 3 ]; do
-    token="$(curl -sf -m 10 -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p')" || token=
-    if [ -n "$token" ]; then
-      code="$(curl -s -o /dev/null -m 600 -w '%{http_code}' -X POST -T "$file" -H "Authorization: Bearer $token" -H 'Content-Type: application/octet-stream' \
-        "https://storage.googleapis.com/upload/storage/v1/b/$GCS_BUCKET/o?uploadType=media&ifGenerationMatch=0&name=$name")" || code=000
-      [ "$code" = 200 ] && return 0
-      [ "$code" = 412 ] && [ "$attempt" -gt 1 ] && return 0
-    else
-      code=토큰없음
-    fi
-    echo "업로드 실패($attempt/3): $name HTTP $code" >&2
-    attempt=$((attempt + 1)); [ "$attempt" -le 3 ] && sleep 10
-  done
-  return 1
-}
+# 새 백업 3개를 버킷의 daily/ 에 올려요. 올리는 방법은 gcs-upload.sh 의 gcs_put 을 봐요.
 upload_all() {
   for f in "$OUT/zip-$STAMP.sql.gz" "$OUT/uploads-$STAMP.tar.gz" "$OUT/checksums-$STAMP.txt"; do
-    upload_one "$f" || return 1
+    gcs_put "$f" "daily/$(basename "$f")" || return 1
   done
   echo "VM 밖 업로드 완료: gs://$GCS_BUCKET/daily/ ($STAMP)"
 }

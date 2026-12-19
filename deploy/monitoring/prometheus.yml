@@ -44,6 +44,12 @@ scrape_configs:
     static_configs:
       - targets: ["backup-status:80"]
 
+  # 탈퇴 기록을 10분마다 버킷에 올린 결과. upload-withdrawals.sh 가 끝날 때마다 상태 파일을 새로 써요(KAN-521).
+  - job_name: zip-withdrawal-export
+    metrics_path: /zip-withdrawal-export.prom
+    static_configs:
+      - targets: ["backup-status:80"]
+
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]

@@ -114,6 +114,23 @@ groups:
           summary: "26시간 넘게 VM 밖으로 올린 백업이 없어요"
           description: "/var/log/zip-backup.log 를 확인해요. 백업이 VM 안에만 있는 상태예요."
 
+      # 탈퇴 기록 올리기(upload-withdrawals.sh)를 한 번이라도 실행한 서버에서만 값이 있어요. 10분마다 도는 예약 기준이에요.
+      - alert: ZipWithdrawalExportFailed
+        expr: zip_withdrawal_export_last_run_success == 0
+        for: 20m
+        labels: { severity: warning }
+        annotations:
+          summary: "탈퇴 기록 올리기 실패"
+          description: "20분 넘게 탈퇴 기록을 버킷에 올리지 못했어요. 서버의 /var/log/zip-withdrawals.log 와 DB 상태, 버킷 권한을 확인해요."
+
+      - alert: ZipWithdrawalExportStale
+        expr: time() - zip_withdrawal_export_last_success_timestamp_seconds > 3600
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "1시간 넘게 탈퇴 기록 올리기가 성공하지 않았어요"
+          description: "/etc/cron.d/zip-backup 예약과 /var/log/zip-withdrawals.log 를 확인해요. 이 동안 탈퇴한 회원은 DB 밖에 기록이 없어요."
+
   - name: zip-capacity
     rules:
       - alert: ZipHttp5xxRateHigh

@@ -10,7 +10,8 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 | [docker-compose.yml](docker-compose.yml) | `db` · `migrate`(필요할 때만) · `backend` · `web` |
 | [mysql/01-accounts.sh](mysql/01-accounts.sh) | 앱 계정(읽기·쓰기)과 마이그레이션 계정(구조 변경 포함) 분리 |
 | [.env.example](.env.example) | 필요한 비밀값 목록 |
-| [backup.sh](backup.sh) | MySQL 덤프와 업로드를 같은 시점의 한 쌍으로 백업 |
+| [backup.sh](backup.sh) | MySQL 덤프와 업로드를 같은 시점의 한 쌍으로 백업. `BACKUP_GCS_BUCKET`을 지정하면 버킷에도 올림 |
+| [upload-withdrawals.sh](upload-withdrawals.sh) · [gcs-upload.sh](gcs-upload.sh) | 탈퇴 기록을 10분마다 버킷에 올림(DB·디스크를 함께 잃을 때 대비) · 두 스크립트가 쓰는 올리기 함수 |
 | [docker-compose.monitoring.yml](docker-compose.monitoring.yml) · [monitoring/](monitoring/README.md) | Prometheus·Blackbox·Alertmanager 지표 수집과 경보 규칙(선택) |
 | [Nori 시험용 Compose](nori-trial/compose.yml) | 합성 데이터 전용 Spring API·MySQL·Elasticsearch와 재구축 시험 |
 
@@ -54,6 +55,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 
 - **백엔드는 한 대만** 둬요. 요청 제한과 일부 예약 작업이 서버 메모리를 써요. Nginx는 `X-Forwarded-For`를 접속 IP로 덮어써서 IP별 제한이 우회되지 않게 해요.
 - Nginx는 backend 주소를 Docker DNS로 10초마다 다시 찾아요. backend만 다시 만들어도 `web`을 재시작할 필요가 없어요. 이 설정이 담긴 `web` 이미지를 배포한 서버부터 적용돼요. [502 원인과 확인 결과](../wiki/topics/staging-rehearsal.md#2026-12-13-zip-staging-첫-배포와-api-502)
+- **탈퇴 기록 올리기:** [upload-withdrawals.sh](upload-withdrawals.sh)가 탈퇴 기록(회원 번호·탈퇴 시각)을 버킷의 `withdrawals/`에 올려요. 내용이 바뀌었거나 마지막 업로드가 24시간 넘게 지났을 때만 올려요(버킷이 30일 뒤 파일을 지우므로 하루 한 번은 새로 올려야 가장 최근 파일이 남아요). VM이 올리기 전용 서비스 계정으로 떠 있고 `/etc/cron.d/zip-backup` 맨 위에 `BACKUP_GCS_BUCKET=버킷이름`이 있다고 보고, 같은 파일에 `*/10 * * * * root cd 저장소경로 && flock -n /var/lock/zip-withdrawals.lock sh deploy/upload-withdrawals.sh >> /var/log/zip-withdrawals.log 2>&1` 줄을 더해요. 현재 DB를 읽을 수 없을 때는 이 폴더의 가장 최근 파일이 [복원 뒤 탈퇴 다시 적용](../wiki/topics/staging-rehearsal.md#복원-뒤-탈퇴-다시-적용)의 `ids.sql`이에요. 경보는 [모니터링](monitoring/README.md#백업-경보)에 있어요.
 - 앱 계정은 `SELECT·INSERT·UPDATE·DELETE`만 가져요. 예약 작업이나 특정 기능에서 권한 오류가 나는지 스테이징에서 확인해요.
 - 상태 확인(healthcheck)은 `db`에만 있고(`backend`·`web`에는 없어요), `migrate`·`backend`는 DB가 준비된 뒤에 시작해요. 지표 수집기·경보는 [모니터링 초안](monitoring/README.md)으로 켤 수 있어요(관리 포트는 내부 네트워크에서만 열려요).
 - CSP는 목록에 없는 외부 주소를 막아요(`Content-Security-Policy`). 배포 직후 확인할 것, 화면이 막혔을 때 되돌리는 방법, 검색·공유 설정은 [보안 정책과 검색·공유 정보](../wiki/topics/application.md#보안-정책csp과-검색공유-정보)에 있어요.
