@@ -3013,4 +3013,4 @@
 
 ## [2026-12-19] record | 휴대폰 카메라 입력이 갤러리로 열리는 문제
 
-- AI 화면·고지서 질문의 카메라 입력 `accept`를 `image/*`로 바꾸고 [AI 사진 대화](topics/service-integrations.md#ai-사진-대화)에 이유와 남은 확인(실기기, 앱 내장 브라우저)을 적었습니다.
+- AI 화면·고지서 질문의 카메라 입력 `accept`를 `image/*`로 바꾸고 [AI 사진 대화](topics/service-integrations.md#ai-사진-대화)에 이유와 남은 확인(실기기, 앱 내장 브라우저)을 적었습니다. 문서 동기화 검사가 같은 파일을 근거로 쓰는 [고정 지출](topics/fixed-expenses.md)·[가계부·메모](topics/ledger-memos.md)에도 한 줄씩 반영했습니다.
