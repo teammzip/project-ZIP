@@ -12,6 +12,7 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 | [.env.example](.env.example) | 필요한 비밀값 목록 |
 | [backup.sh](backup.sh) | MySQL 덤프와 업로드를 같은 시점의 한 쌍으로 백업. `BACKUP_GCS_BUCKET`을 지정하면 버킷에도 올림 |
 | [upload-withdrawals.sh](upload-withdrawals.sh) · [gcs-upload.sh](gcs-upload.sh) | 탈퇴 기록을 10분마다 버킷에 올림(DB·디스크를 함께 잃을 때 대비) · 두 스크립트가 쓰는 올리기 함수 |
+| [restore-check.sh](restore-check.sh) | 백업 한 벌이 복원되는지 임시 컨테이너에서 시험(인터넷 차단, 끝나면 정리). [순서](../wiki/topics/staging-rehearsal.md#버킷-백업만으로-복원-시험-준비-2026-12-21) |
 | [docker-compose.monitoring.yml](docker-compose.monitoring.yml) · [monitoring/](monitoring/README.md) | Prometheus·Blackbox·Alertmanager 지표 수집과 경보 규칙(선택) |
 | [Nori 시험용 Compose](nori-trial/compose.yml) | 합성 데이터 전용 Spring API·MySQL·Elasticsearch와 재구축 시험 |
 

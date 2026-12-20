@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.NullNode;
 import tools.jackson.databind.node.StringNode;
@@ -24,6 +25,7 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final AuthSessions sessions;
     private final Clock clock;
+    private final TransactionTemplate tx;
     private final String dummyHash;
     private final WithdrawalFileDeletion withdrawalFiles;
     private static final DateTimeFormatter LIFTS_AT = DateTimeFormatter.ofPattern("M월 d일 HH:mm").withZone(ZoneId.of("Asia/Seoul"));
@@ -46,40 +48,60 @@ public class AuthService {
     }
 
     public AuthService(AuthRepository repository, PasswordEncoder passwords, AuthSessions sessions, Clock clock,
-        WithdrawalFileDeletion withdrawalFiles) {
+        WithdrawalFileDeletion withdrawalFiles, TransactionTemplate tx) {
         this.repository = repository;
         this.passwords = passwords;
         this.sessions = sessions;
         this.clock = clock;
         this.withdrawalFiles = withdrawalFiles;
+        this.tx = tx;
         this.dummyHash = passwords.encode("unused-account-timing-pad");
     }
 
-    @Transactional(noRollbackFor = {InvalidLogin.class, LockedLogin.class})
+    /** 로그인 결과. 거절도 실패 횟수를 저장(커밋)한 뒤에 던지려고 값으로 돌려줘요. */
+    private record LoginOutcome(AuthSessions.Login login, ApiException rejected) {}
+
+    /**
+     * 비밀번호 확인(BCrypt, 약 0.5초)은 트랜잭션 밖에서 해요. 안에서 하면 그동안 DB 연결을 잡고 있어,
+     * 로그인이 몰릴 때 연결이 모두 차서 다른 화면까지 멈춰요. 그래서 이 메서드에 @Transactional 을 붙이면 안 돼요.
+     */
     public AuthSessions.Login login(AuthRequests.Login request) {
-        var user = repository.findForLogin(request.loginId().trim().toLowerCase(Locale.ROOT)).orElse(null);
-        String hash = user == null || user.passwordHash() == null ? dummyHash : user.passwordHash();
-        boolean matches = passwords.matches(request.password(), hash);
-        if (user == null || user.passwordHash() == null) throw new InvalidLogin(0);
+        String loginId = request.loginId().trim().toLowerCase(Locale.ROOT);
+        while (true) {
+            var user = repository.findForLogin(loginId).orElse(null);
+            String hash = user == null || user.passwordHash() == null ? dummyHash : user.passwordHash();
+            boolean matches = passwords.matches(request.password(), hash);
+            if (user == null || user.passwordHash() == null) throw new InvalidLogin(0);
+            var outcome = tx.execute(status -> finishLogin(user.id(), hash, matches, request));
+            if (outcome == null) continue; // 확인하는 사이 비밀번호가 바뀌었으니 새 비밀번호로 다시 확인
+            if (outcome.rejected() != null) throw outcome.rejected();
+            return outcome.login();
+        }
+    }
+
+    /** 회원 행을 잠그고 실패 횟수를 다시 읽어 판단해요. 확인한 해시가 더는 현재 값이 아니면 null 이에요. */
+    private LoginOutcome finishLogin(long userId, String checkedHash, boolean matches, AuthRequests.Login request) {
+        var user = repository.lockForLogin(userId).orElse(null);
+        if (user == null) return new LoginOutcome(null, new InvalidLogin(0));
+        if (!checkedHash.equals(user.passwordHash())) return null;
         var now = clock.instant();
         var since = user.loginFailureSince();
         boolean withinWindow = since != null && now.isBefore(since.plus(LOGIN_FAILURE_WINDOW));
         boolean locked = withinWindow && user.loginFailures() >= LOGIN_FAILURE_LIMIT;
         if (!matches) {
-            if (locked) throw new LockedLogin(since);
+            if (locked) return new LoginOutcome(null, new LockedLogin(since));
             int failures = withinWindow ? user.loginFailures() + 1 : 1;
             boolean reachedLimit = failures == LOGIN_FAILURE_LIMIT;
             repository.recordLoginFailure(user.id(), failures, !withinWindow || reachedLimit ? now : since);
-            if (reachedLimit) throw new LockedLogin(now);
-            throw new InvalidLogin(failures);
+            return new LoginOutcome(null, reachedLimit ? new LockedLogin(now) : new InvalidLogin(failures));
         }
         if (repository.suspended(user, now)) throw suspendedError(user.id(), now);
-        if (locked) throw new LockedLogin(since);
+        if (locked) return new LoginOutcome(null, new LockedLogin(since));
         if (user.loginFailures() > 0) repository.clearLoginFailures(user.id());
         var session = sessions.create(user.id(), Boolean.TRUE.equals(request.remember()), now);
         var response = new AuthSessions.Login(session, userResponse(user.id()));
         repository.recordLogin(user.id(), now);
-        return response;
+        return new LoginOutcome(response, null);
     }
 
     /**

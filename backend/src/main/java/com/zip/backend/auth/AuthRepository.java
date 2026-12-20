@@ -34,8 +34,12 @@ public class AuthRepository {
     }
 
     public Optional<Account> findForLogin(String loginId) {
-        return jdbc.query(ACCOUNT_SQL + " WHERE u.login_id = ? OR u.email = ? FOR UPDATE",
+        return jdbc.query(ACCOUNT_SQL + " WHERE u.login_id = ? OR u.email = ?",
             this::account, loginId, loginId).stream().findFirst();
+    }
+
+    Optional<Account> lockForLogin(long userId) {
+        return jdbc.query(ACCOUNT_SQL + " WHERE u.id = ? FOR UPDATE", this::account, userId).stream().findFirst();
     }
 
     void recordLoginFailure(long userId, int failures, Instant since) {
