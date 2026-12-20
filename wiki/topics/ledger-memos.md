@@ -179,6 +179,8 @@ AI 대화에서 등록을 확정한 고지서는 수입·기타 지출의 거래
 
 2026-12-19 AI 화면의 **카메라로 찍기** 입력만 `accept="image/*"`로 바꿔 휴대폰에서 카메라가 바로 열리게 했습니다. 같은 날 AI 화면에서 고른·찍은 사진을 2MB 검사 전에 브라우저에서 줄이게 해 휴대폰 사진도 첨부됩니다. JPG·PNG만 받는 것은 그대로입니다. [이유와 남은 확인](service-integrations.md#ai-사진-대화) · [AI 화면](../../frontend/src/features/ai/components/AiChat.tsx)
 
+같은 날 AI 화면에 `/ai?debug=1`에서만 보이는 임시 [사진 진단 기록](service-integrations.md#ai-사진-대화)을 넣었습니다. 일반 사진 첨부 동작은 그대로입니다.
+
 사진을 좌우로 회전하거나 크게 열어 사용량, 요금, 검침값 등을 확인할 수 있습니다. **글자 읽기**를 누르면 사진을 Azure Document Intelligence에 보냅니다. Markdown 표, 같은 줄 또는 바로 다음 줄에서 확인한 요금 항목명과 원화 금액을 한 행으로 묶습니다. 항목명과 금액은 각각 수정할 수 있고, 한 번 체크하면 두 값이 한 줄로 저장됩니다. 주소, 안내문, 사용량, 손글씨 등은 처음에 접힌 **기타 인식 내용**에서 필요한 줄만 선택하거나 직접 추가할 수 있습니다. 모든 줄은 처음에 체크가 해제되어 있습니다. 인식 결과를 취소하면 사진을 다시 맞추고 읽을 수 있습니다. 하나 이상 체크하면 선택한 줄만 기존 본문 뒤에 추가해 일반 텍스트 메모로 저장합니다. [신고서 편집 화면](../../frontend/src/features/documents/ReportDocumentImport.tsx) · [검토 항목 변환](../../frontend/src/features/documents/reportItems.ts) · [변환 테스트](../../frontend/tests/report-items.test.mjs) · [브라우저 시나리오](../../frontend/e2e/document-import.spec.ts)
 
 처음 메모를 연결할 때는 인식 초안 ID를 보내고, 저장된 텍스트 메모는 같은 신고서 창에서 바로 편집할 수 있습니다. 고정 지출 행의 **메모 열기**는 동일한 메모 ID로 이동합니다. 제목은 최대 60자, 본문은 최대 5,000자이며 기존 체크리스트 형식의 메모는 메모 화면에서 편집합니다. [고정 지출 화면](../../frontend/src/features/life/components/MonthlyFixedExpense.tsx) · [메모 화면](../../frontend/src/pages/my/MemoPage.tsx)

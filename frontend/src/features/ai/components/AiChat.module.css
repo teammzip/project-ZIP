@@ -319,3 +319,9 @@
 .billQuestion { padding: 10px 14px; border-top: 1px solid var(--color-line); max-height: 45vh; overflow: auto; }
 .billQuestion form { margin-top: 10px; }
 .billQuestion input { max-width: 100%; min-width: 0; }
+
+/* 사진 진단 기록 (임시, /ai?debug=1) */
+.photoDebug { margin: 6px 0; padding: 8px 10px; border: 1px dashed var(--color-line); border-radius: 10px; font-size: 0.75rem; }
+.photoDebug pre { margin: 6px 0; max-height: 30vh; overflow: auto; white-space: pre-wrap; word-break: break-all; user-select: text; }
+.photoDebug div { display: flex; gap: 8px; align-items: center; }
+.photoDebug button { padding: 4px 10px; border: 1px solid var(--color-line); border-radius: 8px; background: none; }

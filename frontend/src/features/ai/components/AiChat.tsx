@@ -14,6 +14,8 @@ import { budgetSummaryText } from '../budgetSummary'
 import { BudgetSummaryCard } from './BudgetSummaryCard'
 import styles from './AiChat.module.css'
 import { BillPhotoQuestion } from './BillPhotoQuestion'
+import { PhotoDebugCard } from './PhotoDebugCard'
+import { describeFile, imageSize, photoArrived, photoDebug, photoDebugEnabled, photoPickStarted, sizeText } from '../photoDebug'
 import { UsageGuide } from './UsageGuide'
 import { NearbySearch } from './NearbySearch'
 import { NEARBY_PROMPT } from '../nearbySearch'
@@ -226,20 +228,33 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
     const picked = e.target.files?.[0]
     e.target.value = ''
     setPlus(false)
-    if (!picked) return
+    photoArrived()
+    if (!picked) { photoDebug('사진 없이 돌아옴 (선택 취소 또는 파일 전달 안 됨)'); return }
     const pick = ++photoPick.current
+    if (photoDebugEnabled()) {
+      photoDebug(`사진 도착: ${describeFile(picked)}`)
+      photoDebug(`사진 크기: ${await imageSize(picked)}`)
+    }
     let f = picked
     if (PHOTO_ACCEPT.split(',').includes(picked.type)) {
       setPhotoError('')
       setPhotoPreparing(true)
+      const started = performance.now()
+      photoDebug('줄이기 시작')
       try {
         f = await shrinkPhoto(picked)
+        photoDebug(`줄이기 끝: ${sizeText(f.size)}${f === picked ? ' (원본 그대로)' : ''}, ${((performance.now() - started) / 1000).toFixed(1)}초`)
+      } catch (err) {
+        photoDebug(`줄이기 오류: ${err instanceof Error ? err.message : String(err)}`)
+        throw err
       } finally {
         if (alive.current && pick === photoPick.current) setPhotoPreparing(false)
       }
-    }
-    if (!alive.current || pick !== photoPick.current) return
+    } else photoDebug('JPG·PNG가 아니라 줄이지 않음')
+    if (!alive.current) { photoDebug('첨부 중단: AI 화면이 닫히거나 다시 그려짐'); return }
+    if (pick !== photoPick.current) { photoDebug('첨부 건너뜀: 그사이 다른 사진을 고름'); return }
     if (!PHOTO_ACCEPT.split(',').includes(f.type) || !f.size || f.size > PHOTO_LIMIT_BYTES) {
+      photoDebug(`거절: ${f.type || '(형식 없음)'}, ${sizeText(f.size)} (JPG·PNG 2MB 이하만)`)
       setPhotoError('2MB 이하의 JPG 또는 PNG 사진을 선택해 주세요.')
       return
     }
@@ -247,6 +262,7 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
     const url = URL.createObjectURL(f)
     photoUrls.current.add(url)
     setPhoto({ file: f, url })
+    photoDebug('첨부 완료')
   }
 
   const requestAi = async (request: AiRequest) => {
@@ -433,6 +449,7 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
         )}
         {photoPreparing && <p role="status" className={styles.photoNotice}>사진 준비 중…</p>}
         {photoError && <p role="alert" className={styles.photoNotice}>{photoError}</p>}
+        {photoDebugEnabled() && <PhotoDebugCard />}
         {sentPhoto && <p className={styles.photoNotice}>보내면 Gemini가 사진과 최근 대화를 참고해 답해요.</p>}
 
         <div className={styles.barWrap}>
@@ -441,10 +458,10 @@ export function AiChat({ region, name, className, initial, incomeOpen, startInco
             <>
               <div className={styles.backdrop} onClick={() => setPlus(false)} />
               <div className={styles.plusMenu} role="menu">
-                <button type="button" role="menuitem" onClick={() => cameraRef.current?.click()}>
+                <button type="button" role="menuitem" onClick={() => { photoPickStarted('카메라'); cameraRef.current?.click() }}>
                   <span aria-hidden="true">📷</span> 카메라로 찍기
                 </button>
-                <button type="button" role="menuitem" onClick={() => fileRef.current?.click()}>
+                <button type="button" role="menuitem" onClick={() => { photoPickStarted('파일'); fileRef.current?.click() }}>
                   <span aria-hidden="true">🖼️</span> 사진·파일 고르기
                 </button>
               </div>

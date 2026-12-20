@@ -116,6 +116,8 @@ AI 대화에서 사진을 읽기 전에 가계부 등록 월을 선택합니다.
 
 2026-12-19 AI 고지서 질문과 AI 화면의 **카메라로 촬영** 입력은 휴대폰 브라우저가 고르기 창 대신 카메라를 바로 열도록 `accept="image/*"`(`capture="environment"`)로 바꿨습니다. 보내기 전 JPG·PNG 2MB 검사는 그대로입니다. 저장된 사진 선택 입력은 바꾸지 않았습니다. 고지서 질문은 원래 보내기 전에 사진을 줄였고, 같은 날 AI 화면의 일반 사진도 줄인 뒤 검사하게 맞췄습니다. [이유와 남은 확인](service-integrations.md#ai-사진-대화) · [고지서 질문](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx) · [AI 화면](../../frontend/src/features/ai/components/AiChat.tsx)
 
+같은 날 AI 화면에는 `/ai?debug=1`에서만 보이는 임시 [사진 진단 기록](service-integrations.md#ai-사진-대화)을 넣었습니다. 고지서 질문 흐름은 바뀌지 않았습니다.
+
 2026-12-19 확인: [공용 API 문서](../../frontend/API.md#로그인)와 [OpenAPI](../../backend/openapi.yaml)에 로그인이 몰릴 때의 `429 LOGIN_BUSY`가 추가됐지만 고정 지출·고지서 API 계약은 그대로입니다. [로그인 제한](application.md#인증과-토큰-재발급)
 
 사진 폼에서 새 대화가 필요하면 [대화 생성 응답](service-integrations.md#ai-대화-응답-dto)의 문자열 ID를 먼저 받고, 고지서 등록 결과는 사진 등록 결정 응답에서 읽습니다.
