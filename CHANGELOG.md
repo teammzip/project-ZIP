@@ -30,6 +30,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-21
+- moon — 백업 한 벌을 임시 컨테이너에 복원해 체크섬·표·업로드 파일·탈퇴 다시 적용·앱 기동을 확인하는 `deploy/restore-check.sh`를 추가했습니다. 앱·DB 변화 없음. [순서와 확인 결과](wiki/topics/staging-rehearsal.md#버킷-백업만으로-복원-시험-준비-2026-12-21) (검증: 로컬 MySQL 8.0 합성 데이터로 정상 1건 통과, 망가진 백업 4건 실패, 임시 VM에서 버킷의 실제 백업으로 통과)
+
 ### 2026-12-19
 - moon — 스테이징의 매일 백업이 버킷에도 올라가게 적용했습니다(`backup.sh`·`gcs-upload.sh`·`alerts.yml`, 예약 설정). 앱·DB 변화 없음. [적용 결과](wiki/topics/staging-rehearsal.md#2026-12-19-적용-결과와-남은-일) (검증: 백업 1회 실행, 버킷 파일의 체크섬 일치, 새 경보 2개 읽힘)
 - moon — 같은 IP에서 정상 로그인이 몰릴 때 실패 한도(`429 LOGIN_IP_LIMIT`)로 막히던 것을 최대 10초 기다리게 바꿨습니다(`auth/LoginIpLimit`). 그래도 차례가 오지 않으면 `429 LOGIN_BUSY`입니다. 화면도 로그인 응답을 10초에서 30초까지 기다립니다(`realAuthApi.ts`). 실제 실패 30번·300번 한도는 그대로입니다. DB 변화 없음. [규칙과 시험 결과](wiki/topics/project-status.md#같은-ip의-로그인-대기-2026-12-19) (검증: H2 600개 중 598개 통과·2개 건너뜀, 격리 MySQL 50개 통과, 로컬 부하 시험)
