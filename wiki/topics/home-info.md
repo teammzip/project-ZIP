@@ -135,3 +135,5 @@
 2026-12-06 확인: 백엔드 최적화 2·3단계로 이 주제의 서버 코드에서 반복되던 토큰 번호 읽기 · DATETIME 변환 · 한국 시간대 · 제어 문자 · 숫자 ID 검사를 공용 도우미(`common/Jwts` · `Sql.instant` · `Zones` · `Text` · `Ids`)로 모았고, 요청마다 하던 로그인 확인을 조회 1번으로 줄였습니다. API · SQL 결과 · 동작은 그대로입니다. [변경 기록](../log.md)
 
 2026-12-19 확인: [공용 API 문서](../../frontend/API.md)는 [만료된 고지서 인식 결과 삭제](service-integrations.md#gemini-요청과-고지서-데이터) 뒤의 응답만 보완했으며 내 집 정보·대출 API 계약은 그대로입니다.
+
+2026-12-19 확인: [공용 API 문서](../../frontend/API.md#로그인)와 [OpenAPI](../../backend/openapi.yaml)에 로그인이 몰릴 때의 `429 LOGIN_BUSY`가 추가됐지만 내 집 정보·대출 API 계약은 그대로입니다. [로그인 제한](application.md#인증과-토큰-재발급)

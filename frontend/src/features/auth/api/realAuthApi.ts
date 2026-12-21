@@ -7,7 +7,8 @@ import type {
 /* 실제 백엔드 API. 주소(엔드포인트)는 백엔드와 정한 뒤 여기만 고치면 됩니다. */
 export const realAuthApi: AuthApi = {
   async login(req) {
-    const { data } = await publicAuthClient.post<AuthResponse>('/auth/login', req)
+    // 로그인이 몰리면 서버가 차례를 최대 10초 기다렸다가 처리해서 기본 10초보다 길게 기다려요.
+    const { data } = await publicAuthClient.post<AuthResponse>('/auth/login', req, { timeout: 30_000 })
     return data
   },
 

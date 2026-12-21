@@ -30,7 +30,13 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-21
+- moon — 백업 한 벌을 임시 컨테이너에 복원해 체크섬·표·업로드 파일·탈퇴 다시 적용·앱 기동을 확인하는 `deploy/restore-check.sh`를 추가했습니다. 앱·DB 변화 없음. [순서와 확인 결과](wiki/topics/staging-rehearsal.md#버킷-백업만으로-복원-시험-준비-2026-12-21) (검증: 로컬 MySQL 8.0 합성 데이터로 정상 1건 통과, 망가진 백업 4건 실패, 임시 VM에서 버킷의 실제 백업으로 통과)
+
 ### 2026-12-19
+- moon — 스테이징의 매일 백업이 버킷에도 올라가게 적용했습니다(`backup.sh`·`gcs-upload.sh`·`alerts.yml`, 예약 설정). 앱·DB 변화 없음. [적용 결과](wiki/topics/staging-rehearsal.md#2026-12-19-적용-결과와-남은-일) (검증: 백업 1회 실행, 버킷 파일의 체크섬 일치, 새 경보 2개 읽힘)
+- moon — 같은 IP에서 정상 로그인이 몰릴 때 실패 한도(`429 LOGIN_IP_LIMIT`)로 막히던 것을 최대 10초 기다리게 바꿨습니다(`auth/LoginIpLimit`). 그래도 차례가 오지 않으면 `429 LOGIN_BUSY`입니다. 화면도 로그인 응답을 10초에서 30초까지 기다립니다(`realAuthApi.ts`). 실제 실패 30번·300번 한도는 그대로입니다. DB 변화 없음. [규칙과 시험 결과](wiki/topics/project-status.md#같은-ip의-로그인-대기-2026-12-19) (검증: H2 600개 중 598개 통과·2개 건너뜀, 격리 MySQL 50개 통과, 로컬 부하 시험)
+- moon — 로그인이 비밀번호를 확인하는 동안 DB 연결을 잡지 않게 했습니다(`auth/AuthService`·`AuthRepository`). 로그인이 몰리면 DB 연결 10개가 모두 차서 다른 화면까지 최대 30초 기다렸습니다. API·DB 구조 변화 없음. [수정과 남은 일](wiki/topics/project-status.md#로그인의-db-연결-점유-수정-2026-12-19) (검증: H2 598개 중 596개 통과·2개 건너뜀, 격리 MySQL 50개 통과, 로컬 부하 시험에서 조회 p95 30.3초 → 2.2초)
 - moon — 탈퇴 기록(회원 번호·탈퇴 시각)을 10분마다 버킷의 `withdrawals/`에 올리는 `deploy/upload-withdrawals.sh` 초안을 만들었습니다. 내용이 바뀌었거나 24시간이 지났을 때만 올리고, 올리는 함수는 `deploy/gcs-upload.sh`로 빼 `backup.sh`와 함께 씁니다. 경보 `ZipWithdrawalExportFailed`·`ZipWithdrawalExportStale`과 수집 설정을 추가했습니다. DB 변화 없음, 스테이징에는 적용 전입니다. (검증: `promtool test rules`·`check config` 통과, 가짜 `docker`·`curl`로 8가지 경우 시험) [초안](wiki/topics/staging-rehearsal.md#탈퇴-기록-올리기-초안-2026-12-19)
 - moon — `deploy/backup.sh`에 `BACKUP_GCS_BUCKET`을 지정하면 새 백업 3개를 Cloud Storage 버킷의 `daily/`에 올리는 단계를 더했습니다(올리기 전용 권한으로 되도록 `ifGenerationMatch=0` API 호출, 실패해도 VM 안의 백업은 보존하고 종료 코드 1). 경보 `ZipBackupUploadFailed`·`ZipBackupUploadStale`을 추가했습니다. 같은 날 버킷·서비스 계정을 만들고 `zip-staging`의 서비스 계정을 바꿨습니다(중단 약 116초). DB 변화 없음, 스테이징에는 올리는 코드가 아직 배포 전입니다. (검증: `promtool test rules` 통과, 가짜 `docker`·`curl`로 성공·실패·끔 시험) [적용 결과](wiki/topics/staging-rehearsal.md#2026-12-19-적용-결과와-남은-일)
 - moon — 고지서 사진의 QR에 링크만 있으면 해독한 글을 Gemini 요청에 넣지 않습니다. 금액·기한 같은 글이 있는 QR은 그대로 보냅니다. DB 변화 없음. [고지서 데이터](wiki/topics/service-integrations.md#gemini-요청과-고지서-데이터) (검증: 백엔드 테스트 596개 중 594개 통과·2개 건너뜀, 실제 Gemini 호출은 확인하지 않음)

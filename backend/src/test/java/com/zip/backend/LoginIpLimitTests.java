@@ -72,7 +72,7 @@ class LoginIpLimitTests {
     }
 
     @Test void attemptsOnALockedAccountCountAndSuspendedOrServerErrorsDoNot() {
-        var limit = new LoginIpLimit(new MovableClock(), 10, 2, 10);
+        var limit = new LoginIpLimit(new MovableClock(), 10, 2, 10, 10, 50);
         for (int status : new int[] {403, 403, 403, 500, 500}) assertEquals(status, statusOf(limit, fail(status)));
         assertThrows(IllegalStateException.class, () -> limit.run("ip", () -> { throw new IllegalStateException(); }));
         assertEquals(423, statusOf(limit, fail(423)));
@@ -82,7 +82,7 @@ class LoginIpLimitTests {
 
     @Test void windowOpensAgainAndTheDayLimitLastsADay() {
         var clock = new MovableClock();
-        var limit = new LoginIpLimit(clock, 10, 2, 3);
+        var limit = new LoginIpLimit(clock, 10, 2, 3, 10, 50);
         statusOf(limit, fail(400));
         statusOf(limit, fail(400));
         assertEquals(429, statusOf(limit, fail(400)));
@@ -95,7 +95,7 @@ class LoginIpLimitTests {
     }
 
     @Test void simultaneousFailuresCannotExceedTheLimit() throws Exception {
-        var limit = new LoginIpLimit(new MovableClock(), 10, 5, 100);
+        var limit = new LoginIpLimit(new MovableClock(), 10, 5, 100, 10, 50);
         var checked = new AtomicInteger();
         var start = new CountDownLatch(1);
         try (var pool = Closer.of(Executors.newFixedThreadPool(20))) {
@@ -106,6 +106,66 @@ class LoginIpLimitTests {
             start.countDown();
         }
         assertEquals(5, checked.get());
+    }
+
+    @Test void simultaneousSuccessfulLoginsWaitInsteadOfBeingBlocked() throws Exception {
+        var limit = new LoginIpLimit(new MovableClock(), 10, 2, 100, 10, 50);
+        var results = new java.util.concurrent.ConcurrentLinkedQueue<Integer>();
+        var running = new AtomicInteger();
+        var most = new AtomicInteger();
+        var start = new CountDownLatch(1);
+        try (var pool = Closer.of(Executors.newFixedThreadPool(12))) {
+            for (int i = 0; i < 12; i++) pool.service().submit(() -> {
+                start.await();
+                return results.add(statusOf(limit, () -> {
+                    most.accumulateAndGet(running.incrementAndGet(), Math::max);
+                    pause(30);
+                    running.decrementAndGet();
+                    return "ok";
+                }));
+            });
+            start.countDown();
+        }
+        assertEquals(java.util.Collections.nCopies(12, 200), java.util.List.copyOf(results));
+        assertEquals(2, most.get());
+        // 성공만 했으니 실패 횟수는 그대로 비어 있음
+        assertEquals(400, statusOf(limit, fail(400)));
+        assertEquals(400, statusOf(limit, fail(400)));
+        assertEquals("LOGIN_IP_LIMIT", codeOf(limit));
+    }
+
+    @Test void waitingIsBoundedByTimeAndCountAndOtherIpsDoNotWait() throws Exception {
+        var noWait = new LoginIpLimit(new MovableClock(), 10, 1, 100, 0, 50);
+        var noQueue = new LoginIpLimit(new MovableClock(), 10, 1, 100, 10, 0);
+        for (var limit : new LoginIpLimit[] {noWait, noQueue}) {
+            var entered = new CountDownLatch(1);
+            var finish = new CountDownLatch(1);
+            try (var pool = Closer.of(Executors.newSingleThreadExecutor())) {
+                pool.service().submit(() -> limit.run("ip", () -> { entered.countDown(); await(finish); return "ok"; }));
+                await(entered);
+                try {
+                    assertEquals("LOGIN_BUSY", codeOf(limit));
+                    assertEquals("ok", limit.run("other", () -> "ok"));
+                } finally {
+                    finish.countDown();
+                }
+            }
+            assertEquals(200, statusOf(limit, () -> "ok"));
+        }
+    }
+
+    private static String codeOf(LoginIpLimit limit) {
+        return assertThrows(ApiException.class, () -> limit.run("ip", () -> "ok")).code();
+    }
+
+    private static void pause(long millis) {
+        try { Thread.sleep(millis); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("시간 초과");
+        } catch (InterruptedException e) { throw new IllegalStateException(e); }
     }
 
     private static Supplier<String> fail(int status) {

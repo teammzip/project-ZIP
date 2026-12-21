@@ -4,6 +4,8 @@
 
 소셜 로그인으로 처음 들어온 회원은 현재 약관 버전과 필수 동의 항목으로 [첫 동의 요청](application.md#회원-정보-수정-요청-dto)을 보냅니다. 주소는 선택입니다.
 
+2026-12-19 확인: [공용 API 문서](../../frontend/API.md#로그인)와 [OpenAPI](../../backend/openapi.yaml)에 추가된 로그인 대기와 `429 LOGIN_BUSY`는 비밀번호 로그인에만 적용되고 소셜 로그인은 거치지 않습니다. [서버 설정](../../backend/src/main/resources/application.properties)의 새 값 `zip.auth.login-ip-wait-seconds`(10)와 `zip.auth.login-ip-max-waiting`(50)에는 기본값이 있어 배포 때 새로 넣을 환경 변수는 없습니다. 외부 서비스 설정은 그대로입니다. [로그인 제한](application.md#인증과-토큰-재발급)
+
 | 영역 | 확인한 구현과 범위 |
 | --- | --- |
 | 이메일·소셜 로그인 | Google·Naver·Kakao는 설정된 제공자만 활성화됩니다. 아이디나 이메일이 없는 소셜 계정의 개인 정보 응답은 해당 필드를 `null`로 보냅니다. [가입·계정 찾기·소셜 로그인](application.md#인증과-토큰-재발급) · [내 개인 정보 응답](application.md#내-개인-정보-응답-dto) · [이메일 인증 서비스](../../backend/src/main/java/com/zip/backend/auth/emailcheck/EmailAuthService.java)(메일 계정 발송 한도를 넘지 않게 서버 전체·IP별 상한, [발송 제한](application.md#인증과-토큰-재발급)) · [소셜 설정 코드](../../backend/src/main/java/com/zip/backend/auth/SocialOAuthConfiguration.java) |
@@ -91,6 +93,9 @@ ZIP 대화 기록에는 질문 문구와 답변만 남깁니다. 질문이 없�
 2026-12-19 휴대폰에서 "카메라로 찍기"를 눌러도 갤러리가 열린다는 사용자 제보로, AI 화면과 고지서 질문의 카메라 입력만 `accept="image/*"`로 바꿨습니다(기존 `image/jpeg,image/png`). 일부 안드로이드 브라우저는 형식을 나열하면 `capture="environment"`를 무시하고 고르기 창을 엽니다. JPG·PNG 2MB 검사는 보내기 전 화면 코드([AI 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [고지서 질문](../../frontend/src/features/ai/components/BillPhotoQuestion.tsx))와 서버가 그대로 합니다. 사진·파일 고르기 입력은 바꾸지 않았습니다. 확인: 프론트 382건·타입 검사. 실기기에서 카메라가 바로 열리는지는 스테이징 배포 뒤 확인합니다. 카카오톡 같은 앱 내장 브라우저나 카메라 권한이 꺼진 브라우저는 계속 고르기 창을 열 수 있습니다. 2026-12-19 스테이징(`214b1ff`)에서 사용자가 휴대폰으로 카메라가 열리는 것을 확인했지만, 찍은 사진이 대부분 첨부되지 않았습니다. 휴대폰 카메라 사진은 보통 2MB를 넘는데 AI 화면은 줄이지 않고 2MB 검사에서 거절했기 때문입니다(고지서 질문은 이미 줄이고 보냄). 2MB는 서버의 모든 사진 업로드 한도(`spring.servlet.multipart.max-file-size`)라 그대로 두고, 같은 날 AI 화면도 [사진 줄이기](../../frontend/src/lib/shrinkPhoto.ts)(긴 변 1600px, JPEG)를 거친 뒤 검사하게 고쳤습니다. 줄이는 동안에는 입력칸 위에 **사진 준비 중…**을 보여 주고 보내기를 막습니다. 로컬 가짜 API 모드에서 11.6MB 사진이 0.74MB로 줄어 첨부되고 질문과 함께 전송되는 것을 확인했습니다. 실제 Gemini 답변과 휴대폰 확인은 스테이징 배포 뒤 합니다. 카메라로 찍은 사진은 브라우저가 갤러리에 저장하지 않습니다.
 
 **임시 사진 진단 기록(2026-12-19):** 줄이기를 넣은 뒤에도 휴대폰에서 찍은 사진이 문구 없이 사라져 원인을 찾으려고 넣었습니다. `/ai?debug=1`로 들어온 탭에서만 AI 화면 입력칸 위에 **📋 사진 진단 기록** 카드가 보입니다. 카메라·파일 고르기 누름, 화면 숨김·복귀, 사진 도착(형식·용량·가로×세로), 줄이기 시간, 거절 이유, 페이지 오류를 그 탭의 `sessionStorage`에 적고, 카메라를 연 뒤 사진 없이 페이지가 새로 열리면 탭이 정리된 것으로 표시합니다. 사진 내용은 담지 않고 서버로 보내지 않습니다. **복사**로 기록을 넘겨받아 원인을 확인한 뒤 지울 예정입니다. [기록](../../frontend/src/features/ai/photoDebug.ts) · [카드](../../frontend/src/features/ai/components/PhotoDebugCard.tsx)
+
+2026-12-21 재확인 (`backend` `ff1b7f6`): 카메라로 찍기와 사진·파일 고르기는 모두 같은 `onPhoto`에서 JPEG·PNG를 먼저 줄이고 최종 크기를 검사합니다. 압축 목표는 2 MiB보다 64 KiB 작은 2,031,616바이트이며, 압축 실패 후에도 원본이 2 MiB를 넘으면 첨부하지 않습니다. 일반 AI 대화는 한 번에 사진 한 장만 지원하며 메뉴 이름에 '파일'이 있어도 PDF·HEIC·WebP 등은 지원하지 않습니다. 고지서 질문도 별도로 긴 변 2400px로 줄인 뒤 전송합니다. [압축 코드](../../frontend/src/lib/shrinkPhoto.ts) · [AI 화면](../../frontend/src/features/ai/components/AiChat.tsx) · [서버 사진 형식 검사](../../backend/src/main/java/com/zip/backend/documents/DocumentPhoto.java) · [서버 multipart 한도](../../backend/src/main/resources/application.properties) · [Nginx 한도](../../deploy/nginx/zip.conf.template). 사진 압축 수정(`3166035`)은 12-19 23:28 KST 배포가 기록된 `c81b9e7`에 포함됩니다([배포 기록](release-remaining-tasks.md#kan-528-처리방침-문구-확정)). Chrome에서 압축 함수 단독 실행으로 6,846,420바이트 PNG → 760,501바이트 JPEG, 11,073,218바이트 JPEG → 760,899바이트 JPEG(모두 1600×1200)를 확인했고 관련 프론트 테스트 26건이 통과했습니다. 로컬 앱 접속은 실행 환경의 네트워크 제한으로 실패해 이번에는 전체 UI 전송과 스테이징 실기기·실제 Gemini 답변을 재검증하지 못했습니다.
+
 ## Gemini 요청과 고지서 데이터
 
 2026-11-28 로컬 `b20bc2c` 기준으로 확인했습니다. 일반 상담과 고지서 사진 인식은 모두 Spring 서버에서 Google Gemini REST API의 `v1beta generateContent`를 호출합니다. 기본 모델은 `gemini-3.1-flash-lite`이며 `GEMINI_MODEL`로 바꿀 수 있습니다. `GEMINI_API_KEY`는 서버가 요청 헤더에 넣습니다. 일반 상담은 DB에서 읽은 최근 메시지 최대 12개와 새 질문을 보냅니다. 두 기능은 서울 시간 기준 회원별 하루 기본 30회의 한도를 공유합니다. 인식 성공 후 등록을 취소해도 분석에 사용한 횟수는 유지됩니다. [서버 설정](../../backend/src/main/resources/application.properties) · [Gemini 클라이언트](../../backend/src/main/java/com/zip/backend/ai/GeminiClient.java) · [일일 한도](../../backend/src/main/java/com/zip/backend/ai/AiService.java) · [AI 고지서 OpenAPI](../../backend/openapi.yaml#L1485) · [고지서 요청·확정](../../backend/src/main/java/com/zip/backend/bills/BillPhotoController.java)
@@ -341,4 +346,4 @@ PaddleOCR-VL은 한국어와 표를 지원하고, 공식 호스팅 API는 Baidu 
 | Google Workspace | 계정만 교체, 상한 재조정 | 도메인 주소로 보낼 수 있고 한도가 더 큽니다. 월 비용이 듭니다. |
 | 전용 메일 발송 서비스(SES 등) | 보내는 주소 처리 코드 수정, 도메인 인증(SPF·DKIM) | 대량 발송과 반송 관리에 유리합니다. 설정이 늘고 처리방침의 업체·국가 항목을 바꿔야 합니다. |
 
-제안은 출시 초기에는 Gmail 전용 계정을 유지하고 상한 400을 그대로 두며, 발송량이 상한의 절반을 넘기면 전용 서비스로 옮기는 것입니다. 이 결정과 요청서 발송은 아직 정해지지 않았습니다.
+제안은 출시 초기에는 Gmail 전용 계정을 유지하고 상한 400을 그대로 두며, 발송량이 상한의 절반을 넘기면 전용 서비스로 옮기는 것입니다. **2026-12-19 사용자 결정: 서비스 전용 Gmail 계정을 유지합니다**(상한 `ZIP_MAIL_GLOBAL_PER_DAY` 400·`PER_HOUR` 100 그대로, 코드와 처리방침 변경 없음). 발송량이 상한의 절반(하루 200통)을 넘기면 전용 서비스로 옮기는 것을 다시 검토합니다. 요청서는 받는 곳과 경로가 정해지지 않아 아직 보내지 않았습니다.

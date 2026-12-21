@@ -25,6 +25,8 @@
 
 2026-12-19 확인: [공용 API 문서](../../frontend/API.md)와 데이터 정리 변경은 [만료된 고지서 인식 결과 삭제](service-integrations.md#gemini-요청과-고지서-데이터)에 관한 것으로, 배출표 조회와 예전 배출 알림의 정리 기준은 그대로입니다.
 
+2026-12-19 확인: [공용 API 문서](../../frontend/API.md#로그인)와 [OpenAPI](../../backend/openapi.yaml)에 로그인이 몰릴 때의 `429 LOGIN_BUSY`가 추가됐지만 배출표 API 계약은 그대로입니다. [로그인 제한](application.md#인증과-토큰-재발급)
+
 2026-12-12 공용 API 문서를 대조했습니다. AI 화면의 시작 위치로 조회 범위를 고르는 계약은 [AI 대화 목록](service-integrations.md#ai-대화-응답-dto)에 있고, 일정의 배출표는 로그인한 회원의 주소로 위 배출표 경로를 조회합니다.
 
 ## 배출일 알림

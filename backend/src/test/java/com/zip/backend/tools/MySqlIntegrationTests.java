@@ -821,6 +821,37 @@ class MySqlIntegrationTests {
     }
 
     @Test
+    void concurrentWrongPasswordsCountEveryFailureAndLockTheAccount() throws Exception {
+        String password = UUID.randomUUID().toString().substring(0, 16);
+        jdbc.update("INSERT INTO users (login_id, email, password_hash, nickname) VALUES ('lockrace', 'lockrace@example.test', ?, '잠금검증')",
+            passwords.encode(password));
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(8);
+        var statuses = new java.util.ArrayList<Integer>();
+        try {
+            var requests = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 0; i < 8; i++) {
+                String loginId = i % 2 == 0 ? "lockrace" : "lockrace@example.test";
+                Callable<Integer> attempt = () -> {
+                    if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Logins did not start");
+                    return call(null, post("/api/auth/login"), "{\"loginId\":\"" + loginId + "\",\"password\":\"wrong\"}")
+                        .andReturn().getResponse().getStatus();
+                };
+                requests.add(pool.submit(attempt));
+            }
+            start.countDown();
+            for (var request : requests) statuses.add(request.get(30, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+        // 네 번까지는 실패 안내, 다섯 번째부터는 잠금이에요.
+        assertThat(statuses).containsOnly(400, 423);
+        assertThat(java.util.Collections.frequency(statuses, 400)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT login_failures FROM users WHERE login_id = 'lockrace'", Integer.class)).isEqualTo(5);
+        call(null, post("/api/auth/login"), "{\"loginId\":\"lockrace\",\"password\":\"" + password + "\"}").andExpect(status().is(423));
+    }
+
+    @Test
     void concurrentPostViewsCountEachMemberOncePerDay() throws Exception {
         String writer = login("viewwriter"), one = login("viewone"), two = login("viewtwo");
         long author = jdbc.queryForObject("SELECT id FROM users WHERE login_id = 'viewwriter'", Long.class);

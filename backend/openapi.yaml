@@ -72,7 +72,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { description: 이용 정지된 계정, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '423': { description: 비밀번호 5회 실패로 15분 잠긴 계정 (LOGIN_LOCKED), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '429': { description: 같은 IP의 로그인 실패 한도 초과 (LOGIN_IP_LIMIT), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: 같은 IP의 로그인 실패 한도 초과 (LOGIN_IP_LIMIT) 또는 로그인이 몰려 차례를 기다리다 끝남 (LOGIN_BUSY), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/auth/logout:
     post:
       tags: [인증 · 내 정보]
