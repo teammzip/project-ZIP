@@ -16,14 +16,16 @@ ZIP의 프론트엔드는 React·TypeScript·Vite로 구성됩니다. 실제 서
 
 ## 시스템 구성
 
-2026-12-08 로컬 `backend`의 `05da2e7`과 로컬 `origin/dev`의 `8846a6e`를 기준으로 확인했습니다. React 화면과 API 서버가 분리된 구조이며, 서버는 도메인별 패키지를 한 Spring Boot JAR로 배포하는 모놀리스입니다. 인증·가계부·커뮤니티 등의 도메인은 같은 JVM과 MySQL을 사용합니다. 내 집 정보를 저장할 때 백엔드의 관리비 변경 코드가 고정 지출 서비스를 직접 호출하는 흐름이 한 예입니다. [서버 시작점](../../backend/src/main/java/com/zip/backend/BackendApplication.java) · [서버 빌드](../../backend/build.gradle) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [고정 지출 동기화](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java)
+2026-12-21 로컬 `backend`의 `825bbea`와 로컬 `origin/dev`의 `eb04942`를 기준으로 확인했습니다. React 화면과 API 서버가 분리된 구조이며, 서버는 도메인별 패키지를 한 Spring Boot JAR로 배포하는 모놀리스입니다. 인증·가계부·커뮤니티 등의 도메인은 같은 JVM과 MySQL을 사용합니다. 내 집 정보를 저장할 때 백엔드의 관리비 변경 코드가 같은 트랜잭션에서 고정 지출 서비스를 직접 호출하는 흐름이 한 예입니다. [서버 시작점](../../backend/src/main/java/com/zip/backend/BackendApplication.java) · [서버 빌드](../../backend/build.gradle) · [내 집 정보 저장](../../backend/src/main/java/com/zip/backend/settings/HomeInfoService.java) · [고정 지출 동기화](../../backend/src/main/java/com/zip/backend/settings/ContractPaymentChanges.java)
 
-배포 문서는 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공하고 백엔드는 한 인스턴스로 시작하도록 안내합니다. 예약 작업은 이 인스턴스에서 실행되며 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. Actuator 상태·Micrometer 지표는 인증된 별도 관리 포트에서 노출하며, 관리 포트는 기본값에서 꺼져 있습니다. 팀 스테이징은 Google Cloud 서울 VM에서 Docker Compose(MySQL·Spring Boot·Nginx)로 운영하며, 별도 VM 복원과 장애 경보까지 2026-12-15에 확인했습니다([결과 기록](staging-rehearsal.md#7-결과-기록과-완료-판정)). [운영 배포 설정](../../backend/README.md#운영-배포-설정) · [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시) · [일정 RENT 등록 요청 집계](calendar-notifications.md#일정-rent-등록-요청-집계) · [스테이징 리허설](staging-rehearsal.md)
+배포 문서는 Nginx가 정적 화면, `/api/**`, 소셜 로그인 콜백을 하나의 HTTPS 출처에서 제공하고 백엔드는 한 인스턴스로 시작하도록 안내합니다. 예약 작업은 이 인스턴스에서 실행되며 일부 요청 제한과 소셜 로그인 진행 상태는 프로세스 메모리에 둡니다. Actuator 상태·Micrometer 지표는 인증된 별도 관리 포트에서 노출하며, 관리 포트는 기본값에서 꺼져 있습니다. [기본 Compose](../../deploy/docker-compose.yml) · [Nginx 설정](../../deploy/nginx/zip.conf.template) · [관리 포트 사용법](../../backend/README.md#백엔드-운영-감시) · [일정 RENT 등록 요청 집계](calendar-notifications.md#일정-rent-등록-요청-집계)
+
+스테이징은 Google Cloud 서울 VM 한 대에서 Docker Compose로 앱을 운영합니다. 별도 Compose 설정으로 Prometheus·Blackbox Exporter·Alertmanager를 붙이고, MySQL과 업로드 파일 백업을 VM 밖 Cloud Storage 버킷에 보관합니다. 스테이징 재배포 및 별도 VM의 버킷 백업 복원은 실행 기록에서 확인했습니다. 커뮤니티의 기본 게시글 검색은 MySQL 쿼리를 사용하며, Elasticsearch·Nori는 격리 시험 범위입니다. [모니터링 Compose](../../deploy/docker-compose.monitoring.yml) · [스테이징 배포](staging-rehearsal.md#2026-12-21-zip-staging-backendweb-재배포-eb04942) · [버킷 복원 시험](staging-rehearsal.md#2026-12-21-버킷-백업만으로-복원-시험-결과) · [게시글 저장소](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [Nori 시험 현황](project-status.md)
 
 ```mermaid
 flowchart TB
     Browser["브라우저 · React 19 · TypeScript · Vite<br/>React Router · TanStack Query"]
-    HTTPS["동일 출처 HTTPS · 정적 화면 · API · OAuth 콜백"]
+    HTTPS["Nginx · 동일 출처 HTTPS<br/>정적 화면 · API · OAuth 콜백"]
     Browser --> HTTPS
     HTTPS --> Backend
 
@@ -47,6 +49,9 @@ flowchart TB
 
     Backend --> DB[("MySQL 8 · 공유 DB<br/>JdbcTemplate · 일부 JPA · Flyway")]
     Backend --> Files[("업로드 디스크 · Java ImageIO<br/>프로필 · 글 · 리뷰 사진")]
+    DB --> Backup["Cloud Storage · VM 밖 백업"]
+    Files --> Backup
+    Backend -. "상태·지표" .-> Monitor["Prometheus · Blackbox Exporter · Alertmanager"]
     Backend --> ServerAPIs["서버 외부 연동<br/>Gemini · Azure OCR · 카카오 로컬<br/>SMTP · Google/Naver/Kakao OAuth"]
     Browser --> BrowserAPIs["브라우저 직접 연동<br/>OpenStreetMap 타일 · Open-Meteo"]
 ```
@@ -371,6 +376,8 @@ BCrypt(비용 계수 12)는 사용자가 입력한 비밀번호를 검증하고,
 소셜 로그인은 `social_accounts`에서 제공자와 제공자 사용자 번호로 ZIP 회원을 찾습니다. 첫 로그인에는 `users.signup_provider`에 가입 제공자를 기록합니다. 회원 탈퇴로 `users` 행을 삭제하면 소셜 연결과 인증 세션도 외래 키로 삭제되며, 같은 소셜 계정으로 다시 로그인하면 새 ZIP 회원이 생성됩니다. 탈퇴 처리는 탈퇴 시각을 기록하고 영향을 받은 게시글의 공감·댓글 수를 갱신합니다. [소셜 로그인과 탈퇴 처리](../../backend/src/main/java/com/zip/backend/auth/AuthService.java) · [회원과 소셜 연결·세션 스키마](../../db/schema.sql) · [탈퇴 API 계약](../../frontend/API.md#회원-탈퇴)
 
 ### 같은 이메일 계정의 소셜 로그인 연결
+
+처음 쓰는 Google 계정의 콜백에 확인된 이메일이 없으면 별도 ZIP 계정을 만들지 않고 아이디(이메일) 로그인을 안내합니다. 이미 등록된 Google 식별자는 기존 회원 연결을 사용합니다. 이전에 이메일 없이 생성된 계정은 별개로 남을 수 있습니다. 이번 스테이징의 두 로그인에서 서로 다른 메모가 보였지만 실제 회원 정보나 Google 콜백을 조회하지 않아 이 경로가 원인이었는지는 확인하지 못했습니다.
 
 2026-12-14 적용. 처음 쓰는 소셜 계정의 이메일이 이미 가입된 이메일이면, 아래 조건을 모두 만족할 때 그 계정에 `social_accounts` 연결을 추가하고 바로 로그인합니다. 하나라도 아니면 `409 EMAIL_EXISTS`입니다. 안내는 기존 계정의 로그인 수단을 따릅니다. 비밀번호가 있으면 "아이디(이메일)로 로그인", 없으면 가입할 때 쓴 구글·카카오·네이버 로그인을 안내합니다(2026-12-14).
 

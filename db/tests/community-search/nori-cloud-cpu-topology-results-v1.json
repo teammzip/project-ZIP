@@ -1,0 +1,1022 @@
+{
+  "version": "nori-cloud-cpu-topology-results-v1",
+  "trialDateKst": "2026-12-15",
+  "verifiedDateKst": "2026-12-21",
+  "comparison": "nori-cloud-three-stability-results-v1.json",
+  "bundleSha256": "b50c35405da342f2adef8a9a9df1bd786dfb3083ab5ccaf7f6632baaaed36a86",
+  "operationalWorkloadSha256": "dbe066d5c53bcfe347ccf925e973c8033404a910c3e3e6074add7c298086fa26",
+  "settings": {
+    "zone": "asia-northeast3-a",
+    "scannerPauseMs": 800,
+    "workerPollMs": 250,
+    "scannerLogicalBatchRows": 256,
+    "scannerBulkChunkRows": 64,
+    "scannerBulkMaxRetries": 2,
+    "readP95LimitMs": 500,
+    "writeP95LimitMs": 1000,
+    "dispatchP95LimitMs": 50,
+    "allowedDrops": 0,
+    "allowedErrors": 0
+  },
+  "hosts": {
+    "topology": {
+      "machineType": "e2-standard-8",
+      "cpuModel": "AMD EPYC 7B12",
+      "guestCoreMap": [
+        0,
+        1,
+        2,
+        3,
+        0,
+        1,
+        2,
+        3
+      ],
+      "ramMiB": 32088,
+      "bootDiskGb": 30,
+      "autoDeleteLimitMinutes": 90,
+      "archive": {
+        "cloudShellHomeRelativePath": "zip-nori-topology-1215-results.tar.gz",
+        "sha256": "bec29fbadd12cbe28117cf1900af894b6b0777236fd7a1db405fdf5bbfbd8533"
+      }
+    },
+    "small": {
+      "machineType": "e2-standard-4",
+      "guestCoreMap": [
+        0,
+        1,
+        0,
+        1
+      ],
+      "ramMiB": 15985,
+      "bootDiskGb": 30,
+      "autoDeleteLimitMinutes": 35,
+      "archive": {
+        "cloudShellHomeRelativePath": "zip-nori-resilient-small-1215-results.tar.gz",
+        "sha256": "44665bbac1c0fb2e5ddb06394054749ce4408e99756f08cda517efa83cef3649"
+      }
+    }
+  },
+  "fieldOrder": {
+    "requestTotals": [
+      "scheduled",
+      "successful",
+      "dropped",
+      "errors",
+      "mysqlFallback"
+    ],
+    "operationP95Ms": [
+      "search",
+      "list",
+      "detail",
+      "create",
+      "edit",
+      "delete"
+    ],
+    "fixedOperationP95Ms": [
+      "search",
+      "create",
+      "edit",
+      "delete"
+    ],
+    "rebuild": [
+      "total",
+      "visible",
+      "tombstones",
+      "mismatches",
+      "pending",
+      "privacyOrStaleViolations",
+      "partialRows",
+      "stoppedMs",
+      "searchesWhileStopped",
+      "replayScanMs",
+      "scanCompletedMs",
+      "aliasConfirmationMs",
+      "exactNoriPagesRestored",
+      "olderWritesRejected",
+      "partialBulkRetries",
+      "replayBulkRetries"
+    ],
+    "equivalence": [
+      "fallbackPages",
+      "fallbackMismatches",
+      "listPages",
+      "listMismatches",
+      "indexedGrams",
+      "gramMismatches"
+    ],
+    "peakPressure": [
+      "rebuildStageCpuPsiSomeAvg10MaxPercent",
+      "rebuildStageStealMaxPercent",
+      "rebuildStageAllServerCpusNearSaturatedSamples",
+      "peakCombinedDockerWorkingSetMiB"
+    ]
+  },
+  "runs": [
+    {
+      "name": "resilientfixed",
+      "host": "topology",
+      "rawSha256": "0e77c3ed9cef183bc533650c2287425b9b14d3d2a547b7112005f1825f434725",
+      "serverCpus": [
+        0,
+        1,
+        2
+      ],
+      "loadClientCpu": 3,
+      "passed": true,
+      "integrityPassed": true,
+      "requestTotals": [
+        8280,
+        8280,
+        0,
+        0,
+        3600
+      ],
+      "stages": [
+        {
+          "name": "search-20",
+          "maxInFlight": 3,
+          "operationP95Ms": [
+            28.17,
+            31.41,
+            32.05,
+            22.5
+          ],
+          "dispatchP95Ms": 1.31
+        },
+        {
+          "name": "search-40",
+          "maxInFlight": 3,
+          "operationP95Ms": [
+            16.6,
+            27.05,
+            24.48,
+            14.83
+          ],
+          "dispatchP95Ms": 1.25
+        },
+        {
+          "name": "search-60",
+          "maxInFlight": 6,
+          "operationP95Ms": [
+            17.31,
+            25.01,
+            23.74,
+            15.55
+          ],
+          "dispatchP95Ms": 1.4
+        }
+      ],
+      "rebuild": [
+        10532,
+        10167,
+        365,
+        0,
+        0,
+        0,
+        2560,
+        3768.32,
+        226,
+        39262.43,
+        51963.95,
+        62843.6,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        476676,
+        0
+      ],
+      "peakPressure": [
+        null,
+        null,
+        null,
+        1958.8
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "separate3a",
+      "host": "topology",
+      "rawSha256": "d6880896d2ad9aac518e784b6b017a35143bc3e3ab2eb4c3d8be5d8e2a846978",
+      "serverCpus": [
+        0,
+        1,
+        2
+      ],
+      "loadClientCpu": 3,
+      "passed": true,
+      "integrityPassed": true,
+      "requestTotals": [
+        41670,
+        41670,
+        0,
+        0,
+        10800
+      ],
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "maxInFlight": 5,
+          "operationP95Ms": [
+            31.86,
+            15.12,
+            12.92,
+            36.01,
+            31.32,
+            17.27
+          ],
+          "dispatchP95Ms": 1.67
+        },
+        {
+          "name": "busy-mixed",
+          "maxInFlight": 4,
+          "operationP95Ms": [
+            18.05,
+            9.62,
+            7.89,
+            26.15,
+            22.91,
+            13.81
+          ],
+          "dispatchP95Ms": 1.84
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "maxInFlight": 10,
+          "operationP95Ms": [
+            18.02,
+            9.99,
+            8.17,
+            22.85,
+            29.3,
+            18.09
+          ],
+          "dispatchP95Ms": 1.62
+        }
+      ],
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        3124.85,
+        187,
+        76548.81,
+        88904.06,
+        184707.36,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        940663,
+        0
+      ],
+      "peakPressure": [
+        13.42,
+        0.61,
+        0,
+        2119.9
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "separate3b",
+      "host": "topology",
+      "rawSha256": "c7cbbe31a0f30d378e8db5a6b5be2c0d7471ad694a0677d1d4de659487fd2435",
+      "serverCpus": [
+        0,
+        1,
+        2
+      ],
+      "loadClientCpu": 3,
+      "passed": true,
+      "integrityPassed": true,
+      "requestTotals": [
+        41670,
+        41670,
+        0,
+        0,
+        10800
+      ],
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "maxInFlight": 4,
+          "operationP95Ms": [
+            31.43,
+            14.61,
+            11.71,
+            48.1,
+            29.21,
+            18.14
+          ],
+          "dispatchP95Ms": 1.38
+        },
+        {
+          "name": "busy-mixed",
+          "maxInFlight": 4,
+          "operationP95Ms": [
+            17.27,
+            9.16,
+            7.42,
+            30.39,
+            23.3,
+            13.91
+          ],
+          "dispatchP95Ms": 1.45
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "maxInFlight": 13,
+          "operationP95Ms": [
+            18,
+            9.95,
+            8.1,
+            23.54,
+            27.86,
+            17.51
+          ],
+          "dispatchP95Ms": 1.73
+        }
+      ],
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        2012.09,
+        120,
+        76431.55,
+        87659.83,
+        184857.28,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        940663,
+        0
+      ],
+      "peakPressure": [
+        13.4,
+        1.1,
+        0,
+        2105.1
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "server4a",
+      "host": "topology",
+      "rawSha256": "9782661b526c922732cf93f1b3341a03531a810e19e3b3fe66d3014cf79261fe",
+      "serverCpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loadClientCpu": 4,
+      "passed": true,
+      "integrityPassed": true,
+      "requestTotals": [
+        41670,
+        41670,
+        0,
+        0,
+        10800
+      ],
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "maxInFlight": 4,
+          "operationP95Ms": [
+            26.26,
+            13.67,
+            11.47,
+            28.13,
+            28.74,
+            17.4
+          ],
+          "dispatchP95Ms": 1.41
+        },
+        {
+          "name": "busy-mixed",
+          "maxInFlight": 4,
+          "operationP95Ms": [
+            16.26,
+            8.61,
+            7.63,
+            23.6,
+            22.11,
+            13.82
+          ],
+          "dispatchP95Ms": 2.25
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "maxInFlight": 12,
+          "operationP95Ms": [
+            16.85,
+            8.78,
+            7.78,
+            22.1,
+            23.9,
+            14.68
+          ],
+          "dispatchP95Ms": 1.74
+        }
+      ],
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        2010.13,
+        121,
+        74056.64,
+        85005.21,
+        184974.97,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        940663,
+        0
+      ],
+      "peakPressure": [
+        5.4,
+        0.61,
+        0,
+        2457.04
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "server4b",
+      "host": "topology",
+      "rawSha256": "0f58745fd4189b5fd83c981ffb2f54ed8b3626bde48534fea7b40826cd3b1504",
+      "serverCpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loadClientCpu": 4,
+      "passed": true,
+      "integrityPassed": true,
+      "requestTotals": [
+        41670,
+        41670,
+        0,
+        0,
+        10800
+      ],
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "maxInFlight": 4,
+          "operationP95Ms": [
+            26.17,
+            13.23,
+            10.83,
+            24.97,
+            35.37,
+            16.32
+          ],
+          "dispatchP95Ms": 1.78
+        },
+        {
+          "name": "busy-mixed",
+          "maxInFlight": 4,
+          "operationP95Ms": [
+            15.9,
+            8.66,
+            7.27,
+            22.46,
+            21.79,
+            13.85
+          ],
+          "dispatchP95Ms": 1.52
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "maxInFlight": 10,
+          "operationP95Ms": [
+            18.19,
+            9.69,
+            8.41,
+            25.81,
+            26.83,
+            15.62
+          ],
+          "dispatchP95Ms": 1.68
+        }
+      ],
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        2014.83,
+        121,
+        73944.06,
+        85043.78,
+        184894.11,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        940663,
+        0
+      ],
+      "peakPressure": [
+        7.02,
+        3.14,
+        0,
+        2425.82
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "shared3cold",
+      "host": "topology",
+      "rawSha256": "ddfe4fe94657d8455a3b2018dd6ea8b1d4228cbcd9dae4b4d80087051de90828",
+      "serverCpus": [
+        0,
+        1,
+        4
+      ],
+      "loadClientCpu": 5,
+      "passed": true,
+      "integrityPassed": true,
+      "requestTotals": [
+        41670,
+        41670,
+        0,
+        0,
+        10800
+      ],
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "maxInFlight": 6,
+          "operationP95Ms": [
+            38,
+            16.73,
+            13.69,
+            34.74,
+            32.41,
+            16.92
+          ],
+          "dispatchP95Ms": 2
+        },
+        {
+          "name": "busy-mixed",
+          "maxInFlight": 3,
+          "operationP95Ms": [
+            18.08,
+            9.37,
+            7,
+            27.28,
+            25.04,
+            12.8
+          ],
+          "dispatchP95Ms": 1.4
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "maxInFlight": 15,
+          "operationP95Ms": [
+            22.58,
+            11.47,
+            9.08,
+            24.94,
+            37.22,
+            19.26
+          ],
+          "dispatchP95Ms": 1.62
+        }
+      ],
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        2016,
+        120,
+        76897.45,
+        88730.54,
+        184904.95,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        940663,
+        0
+      ],
+      "peakPressure": [
+        18.94,
+        0.74,
+        0,
+        2180.1
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "shared3repeat",
+      "host": "topology",
+      "rawSha256": "fbdbbe843cbc035175b23cc602d32a2cab5f2697bad610e7b26b5fd10a45623e",
+      "serverCpus": [
+        0,
+        1,
+        4
+      ],
+      "loadClientCpu": 5,
+      "passed": true,
+      "integrityPassed": true,
+      "requestTotals": [
+        41670,
+        41670,
+        0,
+        0,
+        10800
+      ],
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "maxInFlight": 5,
+          "operationP95Ms": [
+            38.43,
+            17.62,
+            13.89,
+            38.93,
+            33.77,
+            20.17
+          ],
+          "dispatchP95Ms": 1.27
+        },
+        {
+          "name": "busy-mixed",
+          "maxInFlight": 4,
+          "operationP95Ms": [
+            20.04,
+            10.14,
+            7.74,
+            29.49,
+            28.28,
+            15.66
+          ],
+          "dispatchP95Ms": 1.53
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "maxInFlight": 16,
+          "operationP95Ms": [
+            26.45,
+            13.11,
+            11.19,
+            32.99,
+            42.73,
+            24.2
+          ],
+          "dispatchP95Ms": 1.98
+        }
+      ],
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        2009.34,
+        119,
+        80196.46,
+        93164.52,
+        185569.99,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        940663,
+        0
+      ],
+      "peakPressure": [
+        22.95,
+        2.33,
+        0,
+        2163.4
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "smallcold1",
+      "host": "small",
+      "rawSha256": "9998959771c8e0fa24cf6c64022683856048bacf2500be965d889a80489c67e0",
+      "serverCpus": [
+        0,
+        1,
+        2
+      ],
+      "loadClientCpu": 3,
+      "passed": false,
+      "integrityPassed": true,
+      "requestTotals": [
+        41670,
+        41555,
+        115,
+        0,
+        11662
+      ],
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "maxInFlight": 10,
+          "operationP95Ms": [
+            61.15,
+            25.41,
+            21.47,
+            48.13,
+            55.01,
+            30.81
+          ],
+          "dispatchP95Ms": 1.34
+        },
+        {
+          "name": "busy-mixed",
+          "maxInFlight": 256,
+          "operationP95Ms": [
+            4023.9,
+            3412.91,
+            3396.39,
+            3321.75,
+            3643.22,
+            3273.79
+          ],
+          "dispatchP95Ms": 8.42
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "maxInFlight": 43,
+          "operationP95Ms": [
+            66.85,
+            30.67,
+            26.89,
+            60.22,
+            98.12,
+            52.24
+          ],
+          "dispatchP95Ms": 2.48
+        }
+      ],
+      "rebuild": [
+        20918,
+        20165,
+        753,
+        0,
+        0,
+        0,
+        2560,
+        2018.4,
+        121,
+        90357.65,
+        105816.57,
+        186406.52,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        940726,
+        0
+      ],
+      "peakPressure": [
+        44.52,
+        0.48,
+        0,
+        2228.5
+      ],
+      "exitCode": 1
+    },
+    {
+      "name": "smallcold2",
+      "host": "small",
+      "rawSha256": "341fa90b8a733e9ebb1bb692584f2c7466c365aa5dd4c1326900890c37391bd1",
+      "serverCpus": [
+        0,
+        1,
+        2
+      ],
+      "loadClientCpu": 3,
+      "passed": true,
+      "integrityPassed": true,
+      "requestTotals": [
+        41670,
+        41670,
+        0,
+        0,
+        10803
+      ],
+      "stages": [
+        {
+          "name": "normal-mixed",
+          "maxInFlight": 9,
+          "operationP95Ms": [
+            67.84,
+            25.79,
+            22.6,
+            56.42,
+            54.81,
+            26.26
+          ],
+          "dispatchP95Ms": 1.69
+        },
+        {
+          "name": "busy-mixed",
+          "maxInFlight": 6,
+          "operationP95Ms": [
+            28.29,
+            13.34,
+            9.79,
+            51.55,
+            37.68,
+            20.4
+          ],
+          "dispatchP95Ms": 1.39
+        },
+        {
+          "name": "rebuild-2x-busy",
+          "maxInFlight": 30,
+          "operationP95Ms": [
+            57.33,
+            25.22,
+            21.72,
+            58.34,
+            83.38,
+            44.06
+          ],
+          "dispatchP95Ms": 2.54
+        }
+      ],
+      "rebuild": [
+        20922,
+        20167,
+        755,
+        0,
+        0,
+        0,
+        2560,
+        8289.5,
+        496,
+        87332.19,
+        108829.98,
+        186384.39,
+        31,
+        5,
+        0,
+        0
+      ],
+      "equivalence": [
+        278,
+        0,
+        450,
+        0,
+        940663,
+        0
+      ],
+      "peakPressure": [
+        41.44,
+        0.48,
+        0,
+        2200.7
+      ],
+      "exitCode": 0
+    }
+  ],
+  "smallHostBusyStage": {
+    "smallcold1": {
+      "cpuPsiSomeAvg10MaxPercent": 79.66,
+      "stealMaxPercent": 0.96,
+      "ioWaitMaxPercent": 2.68,
+      "maxRunnableProcesses": 47,
+      "allServerCpusNearSaturatedSamples": 27,
+      "loadClientMeanIdlePercent": 68.1,
+      "dropsByOperation": [
+        31,
+        58,
+        18,
+        4,
+        2,
+        2
+      ]
+    },
+    "smallcold2": {
+      "cpuPsiSomeAvg10MaxPercent": 14,
+      "stealMaxPercent": 0.48,
+      "ioWaitMaxPercent": 2.39,
+      "maxRunnableProcesses": 14,
+      "allServerCpusNearSaturatedSamples": 0,
+      "loadClientMeanIdlePercent": 76.81,
+      "dropsByOperation": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "decision": {
+    "completedRuns": 9,
+    "passedRuns": 8,
+    "integrityPassedRuns": 9,
+    "privacyOrStaleViolations": 0,
+    "scannerRetriesObserved": 0,
+    "minimumObservedPassingServerVcpu": 3,
+    "stableThreeVcpuOnSmallHostEstablished": false,
+    "recommendedStartingServerVcpu": 4,
+    "productionAdoption": "hold",
+    "limits": "The four-vCPU server runs used an eight-vCPU host and ran after initial host warm-up. Host RAM and disk downsizing and a production SLA remain unverified."
+  },
+  "cleanup": {
+    "remainingTrialResources": 0,
+    "temporarySshKeysAndUploadedBundlesRemoved": true,
+    "stagingMetadataIdenticalAcrossEachTrial": true,
+    "stagingHttpAfterEachTrial": {
+      "/": 200,
+      "/api/terms": 200,
+      "/api/notices": 401
+    }
+  },
+  "billing": {
+    "projectReportFrom": "2026-12-01",
+    "projectReportThrough": "2026-12-21",
+    "reportedNetKrw": 0,
+    "reportedProjectSavingsKrw": 14934,
+    "trialSpecificCreditUsageIndependentlyVerified": false
+  }
+}
