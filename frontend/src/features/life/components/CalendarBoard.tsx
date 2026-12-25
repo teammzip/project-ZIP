@@ -447,6 +447,9 @@ type ListProps = {
 
 const LIST_TITLE: Record<CalMode, string> = { today: '오늘 할 일', week: '이번 주 할 일', day: '', pending: '남은 일정', all: '전체 일정' }
 
+/** 목록 제목의 달 이름: 올해면 "12월", 다른 해면 "2027년 1월" */
+const monthTitle = (v: { y: number; m: number }, thisYear: number) => (v.y === thisYear ? `${v.m + 1}월` : `${v.y}년 ${v.m + 1}월`)
+
 function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, onShow, focusId, viewMonth }: ListProps) {
   const { removeEvent, toggleEvent } = useLifeStore(useShallow((s) => ({ removeEvent: s.removeEvent, toggleEvent: s.toggleEvent })))
   const now = useToday()
@@ -462,11 +465,14 @@ function EventList({ events, selected, mode, setMode, query, setQuery, onMoved, 
   const [from, to] =
     effective === 'today' ? [today, today] : effective === 'week' ? [week.start, week.end] : effective === 'day' ? [selected, selected] : [monthStart, monthEnd]
   // 남은 일정: 날짜와 상관없이 끝내지 않은 일정 (기념일 · 쓰레기 배출 제외). 지난 것부터 위에, "지남" 표시 — 내 정보 카드와 같은 기준(pendingEvents). 홈 첫 카드는 2026-12-05부터 '이번 주 일정'(이번 주 할 일 기준)
-  const mine = effective === 'pending' ? pendingEvents(events) : effective === 'all' ? events : events.filter((ev) => ev.date >= from && ev.date <= to)
+  // 전체: 달력에서 보고 있는 달의 일정 (쓰레기 배출과 같은 기준). 검색할 때만 모든 날짜에서 찾음
+  const mine = effective === 'pending' ? pendingEvents(events) : query ? events : events.filter((ev) => ev.date >= from && ev.date <= to)
   let items: Array<CalEvent | TrashEvent> = effective === 'pending' ? mine : [...mine, ...trashEventsBetween(from, to)]
   if (query) items = items.filter((ev) => ev.title.toLowerCase().includes(query.toLowerCase()))
   items = sortEvents(items)
-  const title = (effective === 'day' ? `${monthDay(selected)} 일정` : LIST_TITLE[effective]) + (query ? ` · 검색: ${query}` : '')
+  const title =
+    (effective === 'day' ? `${monthDay(selected)} 일정` : effective === 'all' && !query ? `${monthTitle(viewMonth, now.getFullYear())} 일정` : LIST_TITLE[effective]) +
+    (query ? ` · 검색: ${query}` : '')
   const showDate = effective === 'all' || effective === 'week' || effective === 'pending'
 
   return (
