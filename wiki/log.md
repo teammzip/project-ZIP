@@ -3161,3 +3161,7 @@ Google·카카오·네이버 로그인과 동의·프로필 테스트 58건이 �
 ## [2026-12-25] lint | PR #243의 관련 문서 4개 대조
 
 - Second Brain 검사가 알린 [쓰레기 배출](topics/trash-schedules.md), [DB](topics/database.md), [외부 서비스](topics/service-integrations.md), [출시 전 할 일](topics/release-remaining-tasks.md)에 일정 목록 범위, Google 첫 로그인 거절 시점, 처리방침 연락처 상수를 반영했습니다. 코드 변경은 없습니다.
+
+## [2026-12-25] record | 같은 이메일의 구글 로그인 계정 연결 확인
+
+- 기존 ZIP 테스트 계정에 저장한 메모가 같은 이메일의 구글 로그인 세션에도 표시되는 것을 확인했습니다. [검증 결과](topics/staging-rehearsal.md#2026-12-25-같은-이메일의-구글-로그인-계정-연결-확인)

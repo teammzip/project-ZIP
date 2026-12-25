@@ -648,3 +648,7 @@ cat ids.sql deploy/reapply-withdrawals.sql | $C exec -T db sh -c 'mysql -uroot -
 - **Jira 반영(2026-12-15, 사용자 승인):** 이 결과를 [KAN-171 댓글](https://teamzip1234.atlassian.net/browse/KAN-171?focusedCommentId=10107)로 남기고 [KAN-523](https://teamzip1234.atlassian.net/browse/KAN-523)을 완료로 바꿨습니다.
 
 프로젝트 위키의 초기 제안은 허용 데이터 손실 시간(RPO) 24시간 이내와 목표 복구 시간(RTO) 4시간 이내입니다. 리허설에서 측정한 값과 함께 기록합니다. [출시 기준 제안](project-status.md#요구사항-충족도와-출시-기준)
+
+### 2026-12-25 같은 이메일의 구글 로그인 계정 연결 확인
+
+스테이징에서 기존 ZIP 테스트 계정의 아이디로 로그인해 ‘계정연결 QA’ 메모를 저장하고, 메모 목록을 새로고침해 다시 표시되는 것을 확인했습니다. 이후 사용자가 같은 이메일로 구글 로그인했고, 해당 세션의 메모 목록에서도 방금 저장한 메모가 표시됐습니다. 이 테스트 계정에서 기존 ZIP 계정 연결을 확인했습니다. [KAN-519 검증 댓글](https://teamzip1234.atlassian.net/browse/KAN-519?focusedCommentId=10120)
