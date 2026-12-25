@@ -38,6 +38,7 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 | `ZipFrequentJobStale` | 1분 주기 작업(`rent_reminder`·`contract_expense`·`withdrawal_file_deletion`)의 마지막 성공이 10분 초과 | warning |
 | `ZipWithdrawalFileDeletionOverdue` | 탈퇴 후 7일이 지나도 남은 탈퇴 파일 삭제 대기 건(`zip_withdrawal_file_deletions_overdue`)이 10분 넘게 1건 이상 | warning |
 | `ZipCleanupJobStale` | `data_cleanup`의 마지막 성공이 13시간 초과 | warning |
+| `ZipHttp5xxDetected` | 백엔드 5xx 카운터 증가 또는 처음 관측한 양수 카운터. 지속 조건 없이 발송 | critical |
 | `ZipHttp5xxRateHigh` · `ZipDbPoolWaiting` · `ZipHeapHigh` | 5xx 5% 초과 · DB 연결 대기 · 힙 90% 초과(각 5~10분) | warning |
 | `ZipBackupFailed` | 마지막 백업이 실패 | critical |
 | `ZipBackupStale` | 마지막 백업 성공이 26시간 초과(예약이 실행되지 않은 경우 포함) | critical |
@@ -57,8 +58,14 @@ Prometheus · Blackbox exporter · Alertmanager를 [배포 구성](../README.md)
 - 예약은 저장소 루트에서 실행해야 상태 파일이 맞는 위치에 남아요. 다른 위치를 쓰면 `BACKUP_STATUS_FILE`로 지정해요.
 - 기본 경보 3개는 백업이 만들어졌는지만 봐요. 복원이 되는지는 확인하지 않아요.
 - **VM 밖 업로드(KAN-521):** `/etc/cron.d/zip-backup` 맨 위에 `BACKUP_GCS_BUCKET=버킷이름`(gs:// 없이)을 두면 [backup.sh](../backup.sh)가 새 백업을 버킷의 `daily/`에 올리고, 상태 파일에 `zip_backup_upload_*` 값을 남겨요. 올리기가 실패하면 `ZipBackupUploadFailed`, 26시간 넘게 성공이 없으면 `ZipBackupUploadStale`이 와요. 환경 변수가 없으면 이 값과 경보는 없어요. 올리는 방법과 권한 이유는 [적용 결과](../../wiki/topics/staging-rehearsal.md#2026-12-19-적용-결과와-남은-일)에 있어요.
-- 업로드 경보를 스테이징에서 실제로 울려 본 적은 없어요. 규칙 시험(`promtool`)과 가짜 `curl` 시험으로만 확인했어요.
+- 업로드 경보는 [로컬](#로컬에서-확인한-업로드-실패-경보-2026-12-21)과 [스테이징](#스테이징에서-확인한-업로드-실패-경보-2026-12-21)에서 실제로 울려 봤어요.
 - **탈퇴 기록 올리기:** [upload-withdrawals.sh](../upload-withdrawals.sh)는 10분마다 돌면서 결과를 `deploy/monitoring/status/zip-withdrawal-export.prom`에 남겨요. 20분 넘게 실패하면 `ZipWithdrawalExportFailed`(warning), 마지막 성공이 1시간을 넘으면 `ZipWithdrawalExportStale`(critical)이 와요. 이 파일은 `backup-status`가 [backup-status.conf](backup-status.conf)의 둘째 주소로 보여 주고 `prometheus.yml`의 `zip-withdrawal-export` 수집 설정이 읽어요(적용하려면 `backup-status`와 `prometheus`를 다시 시작해요). 스크립트를 한 번도 실행하지 않았거나 예약이 없으면 값이 없어서 경보도 없어요.
+
+### 5xx 즉시 알림 적용과 확인
+
+`ZipHttp5xxDetected`는 백엔드 계측에 잡힌 5xx를 감지해요. 수집과 평가가 각각 15초 간격이고, 새 알림 그룹에는 별도 대기 시간이 없어요. 같은 인스턴스에서 이어지는 오류는 그룹으로 묶입니다. Nginx 자체에서 생성한 502·504나 5xx 응답으로 기록되지 않은 내부 예외는 이 규칙에 포함되지 않아요.
+
+배포 시 규칙 시험을 통과한 뒤 기존 Compose 구성으로 `restart prometheus alertmanager`를 실행해요. VM에서 별도로 유지하는 Discord 설정에는 `team-chat`의 `discord_configs`를 유지하고, [저장소 설정](alertmanager.yml)의 `ZipHttp5xxDetected` 전용 라우트만 같은 순서로 추가해요. 시험 환경에서 백엔드 5xx 한 건을 발생시켜 팀 채널이 1분 안에 알림을 받는지와 이후 해제 알림을 확인해요. 운영 서버에서 장애를 일으켜 시험하지 않아요.
 
 ### 규칙 시험
 
@@ -112,3 +119,29 @@ docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/rules:ro" -w /
 - 가짜 `docker`로 덤프 실패·잘린 덤프·업로드 압축 실패·중단·백업 폴더 오류를 시험했어요. 모두 실패로 기록되고 마지막 성공 시각은 유지됐어요. 상태 파일을 쓰지 못해도 백업은 성공으로 끝나요.
 - `ZipBackupStale`의 26시간과 `ZipBackupStatusMissing`의 15분 조건은 규칙 시험으로만 확인했어요.
 - 확인하지 않은 것: 스테이징의 예약 실행과 팀 채널 알림.
+
+## 로컬에서 확인한 업로드 실패 경보 (2026-12-21)
+
+저장소의 `backup.sh`·`backup-status.conf`·`alerts.yml`·`alertmanager.yml`을 그대로 쓰고, 덤프와 버킷 응답은 가짜로, 웹훅은 PC의 임시 수신기로 두고 확인했어요. Prometheus 설정은 백업 수집만 남겼어요. 외부로는 보내지 않았어요.
+
+| 단계 | 결과 |
+| --- | --- |
+| 업로드 성공 | 경보 없음 |
+| 버킷이 HTTP 500으로 거절(17:26:40) | `backup.sh` 종료 코드 1, VM 안의 백업 성공 값은 1 그대로, 23초 뒤 `[FIRING] ZipBackupUploadFailed` 도착. `ZipBackupFailed`는 오지 않음 |
+| 다시 백업해 업로드 성공(17:27:06) | 57초 뒤 `[RESOLVED]` 도착 |
+
+## 스테이징에서 확인한 업로드 실패 경보 (2026-12-21)
+
+없는 버킷 이름과 임시 폴더로 `backup.sh`를 실행했어요. 앱은 멈추지 않았어요. 시각은 한국 시간이에요.
+
+| 시각 | 한 일 | 결과 |
+| --- | --- | --- |
+| 17:43 | 첫 시도. 임시 폴더 권한이 맞지 않아 업로드 전에 백업이 실패 | `ZipBackupFailed`와 `ZipBackupUploadFailed`가 함께 울림. Discord 전송 2건 |
+| 17:45 | 폴더 권한을 맞춰 다시 실행. Cloud Storage가 HTTP 404로 3번 거절 | VM 안의 백업은 성공(1), 업로드만 실패(0). `ZipBackupUploadFailed`만 계속 울림 |
+| 17:46 | 원래 버킷과 폴더로 정상 백업 `20261221-084655` | 업로드 성공, 25초 안에 두 경보 해제. 17:48까지 Discord 전송 누적 4건, 전송 실패 0건 |
+
+- 전송 건수는 Alertmanager 지표로 봤어요. 업로드 실패와 해제 알림이 팀 채널에 보이는 것은 사용자가 확인했어요.
+- 업로드 실패가 백업 실패와 함께 시작돼서, 업로드 실패 하나만 새로 발생해 전송되는 경우는 로컬에서만 확인했어요.
+- 실제 버킷의 권한이 빠지는 경우(HTTP 403)는 시험하지 않았어요.
+
+**다시 시험할 때:** 임시 폴더의 소유자와 권한을 실제 백업 폴더와 같게 맞춰요(`chown --reference`, `chmod --reference`). 업로드 폴더를 묶는 컨테이너가 root가 아닌 사용자로 써요. 끝나면 정상 백업을 한 번 실행하고, 회원 데이터가 든 임시 폴더를 지워요. 예약 백업(04:00) 시간은 피하고 팀에 먼저 알려요.

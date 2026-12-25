@@ -8,6 +8,9 @@ route:
   group_interval: 1m
   repeat_interval: 4h
   routes:
+    - matchers: [alertname="ZipHttp5xxDetected"]
+      receiver: team-chat
+      group_wait: 0s
     # 항상 발생하는 Watchdog 은 팀 채널로 보내지 않아요. 하트비트 서비스를 연결할 때 이 줄을 바꿔요.
     - matchers: [alertname="Watchdog"]
       receiver: heartbeat-none

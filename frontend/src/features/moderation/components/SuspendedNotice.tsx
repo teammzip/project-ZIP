@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui'
+import { ZIP_PUBLIC_CONTACT_EMAIL } from '@/features/legal/content'
 import { fmtAt } from '../rules'
 import type { BanRecord } from '../store'
 import styles from './Moderation.module.css'
@@ -52,7 +53,7 @@ export function SuspendedNotice({ record, onLogout, logoutPending }: Props) {
         {perm ? '영구 정지는 자동으로 풀리지 않아요. 이의가 있으면 문의하기로 알려 주세요.' : '정지 기간이 끝나면 자동으로 다시 이용할 수 있어요. 이의가 있으면 문의하기로 알려 주세요.'}
       </p>
       <div className={styles.actions}>
-        <a className={styles.line} href="mailto:help@zip.example?subject=이용 정지 문의">
+        <a className={styles.line} href={`mailto:${ZIP_PUBLIC_CONTACT_EMAIL}?subject=${encodeURIComponent('이용 정지 문의')}`}>
           문의하기
         </a>
         <Button className={styles.dark} onClick={onLogout} loading={logoutPending}>
