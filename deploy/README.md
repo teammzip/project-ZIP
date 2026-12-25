@@ -52,6 +52,52 @@ MySQL 8 · Spring Boot(한 대) · Nginx(화면 + `/api` 프록시, TLS 종료)�
 
 릴리스마다 `git pull` → 4번(마이그레이션) → 5번 순서예요. 기존 데이터가 있으면 4번 전에 `backup.sh`로 백업해요. `backup.sh`는 덤프나 업로드 압축이 실패하거나 중단되면 0이 아닌 코드로 끝나고 이번 백업 파일을 지워요. 성공하면 마지막에 체크섬 두 줄이 보여요. 결과는 상태 파일에도 남아 [백업 경보](monitoring/README.md#백업-경보)에 쓰여요.
 
+## 이전 이미지로 5분 내 롤백
+
+릴리스 직전, 정상 동작 중인 web·backend 컨테이너의 이미지 ID를 구해 같은 릴리스 태그로 보존해요. VM의 저장소 루트에서 Bash로 실행하고, 감시를 쓰는 배포는 `compose` 배열에 기존 감시 파일도 추가해요. 배포 SHA·백업 ID·태그를 배포 기록에 남기고 롤백 이미지가 삭제되지 않도록 보관해요.
+
+```bash
+set -e
+compose=(docker compose --env-file deploy/.env -f deploy/docker-compose.yml)
+# 감시를 쓰는 배포: compose+=(-f deploy/docker-compose.monitoring.yml)
+release=이전_배포_SHA
+for service in backend web; do
+  container=$("${compose[@]}" ps -q "$service")
+  test -n "$container"
+  image=$(docker inspect --format '{{.Image}}' "$container")
+  docker image tag "$image" "zip-rollback-$service:$release"
+done
+```
+
+후보 릴리스의 마이그레이션을 적용한 복제 DB에서 아래 절차를 미리 실행하고, 이전 버전으로 로그인·읽기·저장이 되는지 확인해요. DB 하위 호환성이 깨지는 변경은 호환 가능한 여러 릴리스로 나눠요. 이 경로는 앱 컨테이너만 교체하므로 DB·업로드 볼륨과 Flyway 이력을 유지합니다.
+
+배포 실패 시 위의 `compose` 배열과 기록한 `release`를 복원하고 실행해요. 이미지 빌드·레지스트리 연결 없이 전환합니다. `base`에는 실제 HTTPS 주소를 넣어요.
+
+```bash
+set -e
+base=https://운영_도메인
+export ZIP_ROLLBACK_BACKEND_IMAGE="zip-rollback-backend:$release"
+export ZIP_ROLLBACK_WEB_IMAGE="zip-rollback-web:$release"
+docker image inspect "$ZIP_ROLLBACK_BACKEND_IMAGE" "$ZIP_ROLLBACK_WEB_IMAGE" >/dev/null
+rollback=("${compose[@]}" -f deploy/docker-compose.rollback.yml)
+started=$SECONDS
+timeout 180s "${rollback[@]}" up -d --no-build --pull never --no-deps backend web
+for service in backend web; do
+  container=$("${rollback[@]}" ps -q "$service")
+  test -n "$container"
+  test "$(docker inspect --format '{{.Image}}' "$container")" = \
+    "$(docker image inspect --format '{{.Id}}' "zip-rollback-$service:$release")"
+done
+until curl -fsS --max-time 5 "$base/" >/dev/null && \
+      curl -fsS --max-time 5 "$base/api/terms" | jq -e 'type == "array" and length > 0' >/dev/null; do
+  if (( SECONDS - started >= 285 )); then exit 1; fi
+  sleep 2
+done
+printf '앱 전환 및 공개 응답 확인: %s초\n' "$((SECONDS - started))"
+```
+
+VM에 `timeout`, `curl`, `jq`를 미리 준비해요. 전환 후 같은 오버라이드를 유지하고, 테스트 계정의 로그인·저장을 확인한 시각까지 포함해 5분 기준을 판정해요. 다음 정상 배포부터 기본 Compose 명령으로 돌아갑니다. 호환성 오류나 시간 초과가 발생하면 [백업 복원 리허설](../wiki/topics/staging-rehearsal.md#5-별도-환경-복원과-데이터-대조) 절차로 넘어가요.
+
 ## 알아둘 점
 
 - **백엔드는 한 대만** 둬요. 요청 제한과 일부 예약 작업이 서버 메모리를 써요. Nginx는 `X-Forwarded-For`를 접속 IP로 덮어써서 IP별 제한이 우회되지 않게 해요.

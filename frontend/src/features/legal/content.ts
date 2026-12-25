@@ -8,6 +8,7 @@ export type LegalSection = { title: string; body: string[] }
 export type LegalDoc = { title: string; updated: string; sections: LegalSection[] }
 
 export const LEGAL_VERSION = '2026-10-18'
+export const ZIP_PUBLIC_CONTACT_EMAIL = 'zhakupyong18@gmail.com'
 
 export const TERMS: LegalDoc = {
   title: 'ZIP 이용약관',
@@ -178,7 +179,7 @@ export const PRIVACY: LegalDoc = {
     },
     {
       title: '10. 개인정보 보호책임자',
-      body: ['· 책임자: 김정기', '· 연락처: zhakupyong18@gmail.com', '개인정보 침해에 대한 신고·상담은 개인정보침해신고센터(국번 없이 118, privacy.kisa.or.kr)에도 할 수 있습니다.'],
+      body: ['· 책임자: 김정기', `· 연락처: ${ZIP_PUBLIC_CONTACT_EMAIL}`, '개인정보 침해에 대한 신고·상담은 개인정보침해신고센터(국번 없이 118, privacy.kisa.or.kr)에도 할 수 있습니다.'],
     },
     { title: '11. 처리방침의 변경', body: ['이 처리방침을 변경하면 시행 7일 전(중요한 변경은 30일 전)에 서비스 내 공지로 알립니다.', '최근 변경: 2026. 12. 28.'] },
   ],

@@ -1,0 +1,8 @@
+# Use with the same base and monitoring files as the running deployment.
+services:
+  backend:
+    image: ${ZIP_ROLLBACK_BACKEND_IMAGE:?Set the saved backend image tag}
+    pull_policy: never
+  web:
+    image: ${ZIP_ROLLBACK_WEB_IMAGE:?Set the saved web image tag}
+    pull_policy: never

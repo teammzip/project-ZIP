@@ -605,7 +605,7 @@ Cloud Shell은 Google 관리 임시 VM으로서 서비스 자체는 무료이나
 
 **후속 시험(2026-12-15 실행, 2026-12-17 Cloud Shell 로그로 확인):** 전송 분할·재시도 후보(`resilient`, 스캐너 800ms·작업자 250ms)를 새 VM 두 대에서 9회 실행해 8회 통과했습니다. 이전에 실패하던 4 vCPU VM의 첫 실행은 이번에도 합격 기준을 넘지 못했습니다.
 
-| VM · 서버 CPU 배치 | 실행 | 처리 성공/예정 | 최고 검색/목록/상세 p95(ms) | 최고 CPU PSI 일부(%) | 결과 |
+| VM · 서버 CPU 배치 | 실행 | 처리 성공/예정 | 최고 부하 구간 검색/목록/상세 p95(ms) | 같은 구간 CPU PSI 일부 최댓값(%) | 결과 |
 | --- | --- | ---: | ---: | ---: | --- |
 | 8 vCPU · 논리 3개, 코어 공유 | 첫 실행 | 41,670/41,670 | 22.58 / 11.47 / 9.08 | 18.94 | 통과 |
 | 8 vCPU · 논리 3개, 코어 공유 | 반복 | 41,670/41,670 | 26.45 / 13.11 / 11.19 | 22.95 | 통과 |
@@ -619,7 +619,9 @@ Cloud Shell은 Google 관리 임시 VM으로서 서비스 자체는 무료이나
 
 **판단:** 실패는 4 vCPU VM의 첫 실행에서만 나타났고 원인은 확정하지 못했습니다. 서버를 막 켠 뒤의 준비 상태(JVM 컴파일, DB 캐시 등)는 확인할 가설입니다. 9회 모두 재시도는 0회라 재시도 동작은 실제 부하에서 관측되지 않았습니다. **3 논리 vCPU는 안정 사양으로 확정하지 않고, 서버 4 vCPU 이상 권장과 운영 도입 보류를 유지합니다.** 다시 시험한다면 첫 실행 전에 예열 구간을 두고 혼잡 구간을 비교합니다. 수치는 2026-12-17 사용자 승인으로 실행별 `result.json`을 읽어 확인했습니다.
 
-두 VM과 전용 디스크·네트워크·서브넷·방화벽·주소는 2026-12-17 조회에서 0개였고, 실행 중인 VM은 `zip-staging`뿐입니다. 시험 직후 `/`·`/api/terms` 200, `/api/notices` 401도 확인했습니다. 원본은 Cloud Shell 홈의 `zip-nori-topology-1215`·`zip-nori-resilient-small-1215`에 있고 저장소에는 없습니다.
+운영형 여덟 회는 스캐너 중단 2.01~8.29초, 재시작 스캔 73.94~90.36초, 별칭 확인 184.71~186.41초였습니다. 고정 부하 한 회의 별칭 확인은 62.84초였습니다. 9회 모두 대기·불일치·공개 범위 위반 0건이며, 기존 MySQL 검색 278페이지·목록 450페이지·복구 Nori 31페이지가 일치했습니다. 8 vCPU 호스트에서 서버 CPU를 4개로 고정한 두 회는 최고 부하 구간 CPU PSI가 5.40~7.02%였습니다. 두 회 모두 호스트의 선행 시험 뒤 실행됐으므로 4 vCPU 단독 VM의 첫 실행 성능과 RAM·디스크 하한은 추가 검증이 필요합니다.
+
+2026-12-21에 두 VM의 정리 종료 코드와 클라우드 자원 목록을 재확인했습니다. 시험 VM·디스크·전용 네트워크·서브넷·방화벽·주소 0개였고 임시 접속 키와 업로드 묶음도 삭제됐습니다. 시험 전후 `zip-staging` 인스턴스 정보가 일치했고 `/`·`/api/terms` 200, `/api/notices` 401을 확인했습니다. 12월 1~21일 프로젝트 결제 보고서 순청구액은 0원이며, 표시 절감액 14,934원은 프로젝트 전체 금액입니다. 개별 시험의 크레딧 사용액은 분리 집계하지 못했습니다. [회차별 결과와 Cloud Shell 원본 압축 파일 해시](../../db/tests/community-search/nori-cloud-cpu-topology-results-v1.json)
 
 ### 최신순과 제목 일치 우선 정렬 비교
 
@@ -780,7 +782,7 @@ Windows에서 JDK 17의 `JAVA_HOME`을 설정하고 `backend`에서 `./gradlew.b
 | --- | --- |
 | 고객센터 | 회원은 본인 문의와 답변을 봅니다. 관리자는 문의당 한 번 답변할 수 있고, 먼저 등록된 답변을 동시 요청이 덮어쓰지 않습니다. 답변 시 회원에게 알림을 보냅니다. [문의 서비스](../../backend/src/main/java/com/zip/backend/support/SupportService.java) · [문의 저장](../../backend/src/main/java/com/zip/backend/support/SupportRepository.java) |
 | 공지사항 | 회원은 고정·일반 공지와 팝업을 조회하고, 관리자만 등록·수정·삭제합니다. 등록 시 알림을 요청하면 알림을 켠 일반 회원에게 보냅니다. 팝업의 일주일 숨김은 회원별로 현재 브라우저에 저장합니다. 팝업은 홈(`/`)에서만 띄우고 다른 화면에서는 새로고침해도 띄우지 않습니다. 공지 화면의 "팝업 공지 다시 보기"만 누른 화면에서 바로 띄웁니다(2026-11-28). [팝업 표시](../../frontend/src/features/notice/NoticePopup.tsx) · [검증](../../frontend/tests/notice-popup-home.test.mjs) [공지 서비스](../../backend/src/main/java/com/zip/backend/notice/NoticeService.java) · [팝업 저장](../../frontend/src/features/notice/popupStorage.ts) |
-| 회원 제재 | 관리자는 경고·기간 정지·영구 정지와 해제를 관리합니다. 정지 중에는 기존 토큰을 쓰는 서버 요청도 차단합니다. 회원은 조치 이력을 볼 수 있고, 확인한 경고는 확인 시각을 남깁니다. 경고 알림과 경고 안내 창의 확인은 2026-12-02부터 서로 연결됩니다([운영 조치 알림](#운영-조치-알림의-이동-화면)). [회원 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) |
+| 회원 제재 | 관리자는 경고·기간 정지·영구 정지와 해제를 관리합니다. 정지 중에는 기존 토큰을 쓰는 서버 요청도 차단합니다. 정지 화면의 이의 문의는 개인정보 처리방침에 공개한 연락처로 메일을 작성합니다. 회원은 조치 이력을 볼 수 있고, 확인한 경고는 확인 시각을 남깁니다. 경고 알림과 경고 안내 창의 확인은 2026-12-02부터 서로 연결됩니다([운영 조치 알림](#운영-조치-알림의-이동-화면)). [정지 화면](../../frontend/src/features/moderation/components/SuspendedNotice.tsx) · [회원 제재 서비스](../../backend/src/main/java/com/zip/backend/moderation/ModerationService.java) · [서버 권한](../../backend/src/main/java/com/zip/backend/auth/SecurityConfiguration.java) |
 | 장소 리뷰 신고 | 관리자 화면에서 장소 리뷰 신고를 기각하거나 리뷰를 삭제할 수 있습니다. 리뷰 삭제에 따른 사진 정리 규칙도 적용됩니다. 리뷰를 삭제해도 신고 목록에는 신고 당시의 작성자·내용·별점이 남고 `review.deleted`가 `true`가 됩니다. 목록 응답은 2026-11-27부터 `PlaceReviewResponse.AdminReport`이며, 칸은 이전과 같습니다. [리뷰 서비스](../../backend/src/main/java/com/zip/backend/map/PlaceReviewService.java) · [지도 장소 식별자](map-place-ids.md#지도-응답-dto) · [회원의 리뷰 조회](map-place-ids.md#내가-쓴-장소-리뷰-응답-dto) |
 
 권한 분리, 관리자 처리와 사용자 알림은 커뮤니티·회원 제재·문의·공지 통합 테스트에 다뤄져 있습니다. 실제 환경별 검증은 [구현·검증 현황](project-status.md#검증된-부분)을 참고하세요. [커뮤니티 관리 테스트](../../backend/src/test/java/com/zip/backend/community/AdminCommunityIntegrationTests.java) · [회원 제재 테스트](../../backend/src/test/java/com/zip/backend/moderation/ModerationIntegrationTests.java) · [문의 테스트](../../backend/src/test/java/com/zip/backend/support/SupportIntegrationTests.java) · [공지 테스트](../../backend/src/test/java/com/zip/backend/notice/NoticeIntegrationTests.java)

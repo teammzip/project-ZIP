@@ -6,6 +6,28 @@ rule_files:
 evaluation_interval: 15s
 
 tests:
+  # 첫 5xx에서 계열이 생겨도 다음 평가에서 경보를 내고, 4xx는 무시해요.
+  - interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="zip-backend", instance="backend:8081", status="500", uri="/api/terms"}'
+        values: '_ _ 1+0x16'
+      - series: 'http_server_requests_seconds_count{job="zip-backend", instance="backend:8081", status="404", uri="/api/terms"}'
+        values: '0+1x18'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: ZipHttp5xxDetected
+        exp_alerts: []
+      - eval_time: 30s
+        alertname: ZipHttp5xxDetected
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: "backend:8081" }
+            exp_annotations:
+              summary: "백엔드 5xx 감지"
+              description: "백엔드가 5xx를 반환했어요. 요청 시각과 서버 로그를 확인해요."
+      - eval_time: 3m
+        alertname: ZipHttp5xxDetected
+        exp_alerts: []
+
   # 5xx 10%: 10분 유지되면 발생하고, 5xx 가 멈추면 해제
   - interval: 15s
     input_series:

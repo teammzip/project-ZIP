@@ -133,6 +133,19 @@ groups:
 
   - name: zip-capacity
     rules:
+      - alert: ZipHttp5xxDetected
+        expr: |
+          sum by (instance) (
+            (increase(http_server_requests_seconds_count{job="zip-backend", status=~"5.."}[2m]) > 0)
+            or
+            ((http_server_requests_seconds_count{job="zip-backend", status=~"5.."} > 0)
+              unless http_server_requests_seconds_count{job="zip-backend", status=~"5.."} offset 2m)
+          ) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "백엔드 5xx 감지"
+          description: "백엔드가 5xx를 반환했어요. 요청 시각과 서버 로그를 확인해요."
+
       - alert: ZipHttp5xxRateHigh
         expr: |
           sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
