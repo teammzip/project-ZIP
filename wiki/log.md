@@ -3157,3 +3157,7 @@ Google·카카오·네이버 로그인과 동의·프로필 테스트 58건이 �
 ## [2026-12-25] record | 일정 목록의 전체를 보고 있는 달로 제한
 
 - 사용자 결정으로 일정 목록의 "전체"를 달력에서 보고 있는 달 기준으로 바꾸고 [일정·알림](topics/calendar-notifications.md#일정-목록-보기)에 목록 보기 규칙을 새로 정리했습니다. 스테이징에는 아직 배포하지 않았습니다.
+
+## [2026-12-25] lint | PR #243의 관련 문서 4개 대조
+
+- Second Brain 검사가 알린 [쓰레기 배출](topics/trash-schedules.md), [DB](topics/database.md), [외부 서비스](topics/service-integrations.md), [출시 전 할 일](topics/release-remaining-tasks.md)에 일정 목록 범위, Google 첫 로그인 거절 시점, 처리방침 연락처 상수를 반영했습니다. 코드 변경은 없습니다.
