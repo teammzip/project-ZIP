@@ -126,8 +126,8 @@ class GoogleLoginIntegrationTests {
     }
 
     @Test void nicknameIsAlwaysValid() {
-        auth.socialLogin("GOOGLE", "s1", null, "가나다라마바사아자차카타파하");
-        auth.socialLogin("GOOGLE", "s2", null, "A");
+        auth.socialLogin("GOOGLE", "s1", "first@example.test", "가나다라마바사아자차카타파하");
+        auth.socialLogin("GOOGLE", "s2", "second@example.test", "A");
         assertEquals(List.of("ZIP 사용자", "가나다라마바사아자차카타"),
             jdbc.queryForList("SELECT nickname FROM users ORDER BY nickname", String.class));
     }
@@ -158,9 +158,21 @@ class GoogleLoginIntegrationTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").isString());
     }
 
-    @Test void unverifiedGoogleEmailIsNotStored() throws Exception {
-        finish(Map.of("sub", "sub-1", "email", "a@gmail.com", "email_verified", false, "name", "김지기"));
-        assertNull(jdbc.queryForObject("SELECT email FROM users", String.class));
+    @Test void unverifiedOrMissingGoogleEmailDoesNotCreateASeparateAccount() throws Exception {
+        jdbc.update("INSERT INTO users (login_id, email, nickname, email_verified_at) VALUES ('tester01', 'a@gmail.com', '테스터', CURRENT_TIMESTAMP)");
+        var unverified = finish(Map.of("sub", "sub-1", "email", "a@gmail.com", "email_verified", false));
+        var missing = finish(Map.of("sub", "sub-2"));
+        assertTrue(unverified.getRedirectedUrl().startsWith("http://localhost:3000/oauth/callback?error="));
+        assertTrue(missing.getRedirectedUrl().startsWith("http://localhost:3000/oauth/callback?error="));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM users", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM social_accounts", Integer.class));
+    }
+
+    @Test void linkedGoogleAccountCanStillSignInWithoutEmailInCallback() throws Exception {
+        finish(Map.of("sub", "sub-1", "email", "a@gmail.com", "email_verified", true));
+        var returning = finish(Map.of("sub", "sub-1"));
+        assertTrue(returning.getRedirectedUrl().startsWith("http://localhost:3000/oauth/callback#token="));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM users", Integer.class));
     }
 
     @Test void handlerReportsFailureReasonToFrontend() throws Exception {

@@ -33,11 +33,11 @@ class ConsentAndProfileTests {
     }
 
     @Test void socialMemberWithoutLoginIdKeepsOptionalFieldsAndDefaults() throws Exception {
-        String token = auth.socialLogin("GOOGLE", "no-email", null, "김지기").accessToken();
+        String token = auth.socialLogin("KAKAO", "no-email", null, "김지기").accessToken();
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
             .andExpect(jsonPath("$.username").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.email").value("")).andExpect(jsonPath("$.address").value(""))
-            .andExpect(jsonPath("$.provider").value("google"))
+            .andExpect(jsonPath("$.provider").value("kakao"))
             .andExpect(jsonPath("$.agreedAt").value(org.hamcrest.Matchers.nullValue()))
             .andExpect(jsonPath("$.region").value(org.hamcrest.Matchers.nullValue()));
     }
@@ -97,7 +97,7 @@ class ConsentAndProfileTests {
     @Test void everyLoginProviderCanChangeNicknameWithEmojiCountedAsOneCharacter() throws Exception {
         String[][] providers = {{"KAKAO", "kakao-1"}, {"NAVER", "naver-1"}, {"GOOGLE", "google-1"}};
         for (String[] p : providers) {
-            String token = auth.socialLogin(p[0], p[1], null, "소셜사용자").accessToken();
+            String token = auth.socialLogin(p[0], p[1], p[1] + "@example.test", "소셜사용자").accessToken();
             updateMe(token, "{\"nickname\":\"" + p[0].toLowerCase() + "닉\"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.nickname").value(p[0].toLowerCase() + "닉"));
         }

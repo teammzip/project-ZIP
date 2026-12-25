@@ -61,7 +61,7 @@ class ProfileInfoTests {
     }
 
     @Test void lunarBirthKeepsOriginalButDatabaseDateAndAgeBasisAreSolar() throws Exception {
-        String token = auth.socialLogin("GOOGLE", "lunar-birth", null, "음력회원").accessToken();
+        String token = auth.socialLogin("GOOGLE", "lunar-birth", "lunar-birth@example.test", "음력회원").accessToken();
         save(token, """
             {"nickname":"음력회원","birth":"2000-02-30","birthCalendar":"lunar","birthLeapMonth":false}
             """).andExpect(status().isOk()).andExpect(jsonPath("$.birth").value("2000-02-30"))
@@ -106,7 +106,7 @@ class ProfileInfoTests {
     }
 
     @Test void socialProfileKeepsNullAccountFieldsInReadAndUpdateResponses() throws Exception {
-        String token = auth.socialLogin("GOOGLE", "profile-no-email", null, "기존이름").accessToken();
+        String token = auth.socialLogin("KAKAO", "profile-no-email", null, "기존이름").accessToken();
         mvc.perform(get("/api/me/profile-info").header("Authorization", "Bearer " + token))
             .andExpect(status().isOk()).andExpect(content().json("""
                 {"username":null,"email":null,"nickname":"기존이름","birth":null}
@@ -165,7 +165,7 @@ class ProfileInfoTests {
     }
 
     @Test void requestDistinguishesMissingNullAndEmptyFieldsWithoutPartialUpdates() throws Exception {
-        String token = auth.socialLogin("GOOGLE", "profile-contract", null, "기존이름").accessToken();
+        String token = auth.socialLogin("GOOGLE", "profile-contract", "profile-contract@example.test", "기존이름").accessToken();
         save(token, "{\"nickname\":\"  😀😀  \",\"birth\":\"2000-02-29\"}")
             .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("😀😀"));
         for (String body : new String[] {"{\"nickname\":\"새이름\"}", "{\"birth\":\"\"}", "{}"}) {

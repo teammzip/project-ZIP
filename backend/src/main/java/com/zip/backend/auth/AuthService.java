@@ -122,6 +122,10 @@ public class AuthService {
         var user = repository.findBySocial(provider, subject).orElse(null);
         if (user == null) {
             String mail = email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
+            if ("GOOGLE".equals(provider) && mail == null) {
+                throw new ApiException(400, "구글에서 확인된 이메일을 받지 못했어요. 기존 ZIP 계정이 있다면 아이디(이메일)로 로그인해 주세요.",
+                    "GOOGLE_VERIFIED_EMAIL_REQUIRED");
+            }
             if (mail != null && repository.emailTaken(mail)) {
                 user = link(provider, subject, mail, emailOwned);
             } else {
