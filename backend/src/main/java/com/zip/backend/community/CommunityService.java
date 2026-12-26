@@ -181,11 +181,12 @@ public class CommunityService {
 
     @Transactional
     public PostResponse createPost(long userId, CommunityRequests.PostInput input) {
+        var writer = repository.lockWriter(userId);
         var region = requireRegion(userId);
         var valid = validPost(input);
         var attachments = validAttachments(userId, input == null ? null : input.attachmentIds(), null);
         var now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
-        writeLimit.checkPost(userId, now);
+        writeLimit.checkPost(userId, writer, now);
         long postId = repository.insertPost(userId, region, valid.category(), valid.title(), valid.body(), now);
         repository.replaceAttachments(postId, attachments);
         return post(userId, Long.toString(postId));
@@ -226,11 +227,12 @@ public class CommunityService {
     @Transactional
     public PostResponse.Comment addComment(long userId, String postId, CommunityRequests.CommentCreate input) {
         long id = Ids.parse(postId, "글");
+        // 회원 줄을 먼저 잠그고 글 줄을 잠가요 (제재 처리와 같은 순서).
+        var writer = repository.lockWriter(userId);
         requireRegion(userId);
         var body = validComment(input == null ? null : input.body());
-        // 회원 줄을 먼저 잠그고 글 줄을 잠가요 (제재 처리와 같은 순서 — 서로 기다리다 멈추지 않게)
         var now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
-        writeLimit.checkComment(userId, now);
+        writeLimit.checkComment(userId, writer, now);
         long owner = repository.lockVisiblePostOwner(id).orElseThrow(() -> Ids.notFound("글"));
         var reply = replyTo(id, input.parentId());
         long commentId = repository.insertComment(id, userId, body, reply.parentId(), now);

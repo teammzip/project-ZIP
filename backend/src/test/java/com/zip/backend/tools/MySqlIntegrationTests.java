@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -18,6 +20,7 @@ import com.zip.backend.calendar.CalendarEventRequest;
 import com.zip.backend.calendar.CalendarService;
 import com.zip.backend.common.ApiExceptionHandler;
 import com.zip.backend.common.Sql;
+import com.zip.backend.community.CommunityRepository;
 import com.zip.backend.community.CommunityService;
 import com.zip.backend.documents.AzureOcrClient;
 import com.zip.backend.files.ProfileFileService;
@@ -82,6 +85,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -116,6 +121,8 @@ class MySqlIntegrationTests {
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
         registry.add("spring.datasource.driver-class-name", MYSQL::getDriverClassName);
+        registry.add("zip.community.post-gap-seconds", () -> 30);
+        registry.add("zip.community.comment-gap-seconds", () -> 5);
     }
 
     @Autowired MockMvc mvc;
@@ -135,6 +142,7 @@ class MySqlIntegrationTests {
     @MockitoBean GeminiClient gemini;
     @MockitoBean AzureOcrClient ocr;
     @MockitoSpyBean Clock clock;
+    @MockitoSpyBean CommunityRepository communityRepository;
 
     @Test
     void mapSettingsKeepUnsavedEmptyAndOrderedListsFromJsonColumns() {
@@ -849,6 +857,100 @@ class MySqlIntegrationTests {
         assertThat(java.util.Collections.frequency(statuses, 400)).isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT login_failures FROM users WHERE login_id = 'lockrace'", Integer.class)).isEqualTo(5);
         call(null, post("/api/auth/login"), "{\"loginId\":\"lockrace\",\"password\":\"" + password + "\"}").andExpect(status().is(423));
+    }
+
+    @Test
+    void concurrentPostsFromTheSameMemberCreateOnlyOnePost() throws Exception {
+        String token = login("postlimit");
+        long user = verifyCommunityRegion("postlimit");
+
+        assertConcurrentWriteLimit(user, () -> call(token, post("/api/posts"),
+            """
+            {"category":"FREE","title":"동시 글쓰기","body":"본문"}
+            """), "POST_TOO_FAST");
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM posts WHERE user_id = ?", Integer.class, user)).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentCommentsFromTheSameMemberCreateOnlyOneComment() throws Exception {
+        String token = login("cmtlimit");
+        long user = verifyCommunityRegion("cmtlimit");
+        jdbc.update("""
+            INSERT INTO posts (user_id, region_id, category, title, body)
+            SELECT id, region_id, 'FREE', '댓글 대상', '본문' FROM users WHERE id = ?
+            """, user);
+        long postId = jdbc.queryForObject("SELECT id FROM posts WHERE user_id = ?", Long.class, user);
+
+        assertConcurrentWriteLimit(user, () -> call(token, post("/api/posts/{id}/comments", postId),
+            """
+            {"body":"동시 댓글 쓰기"}
+            """), "COMMENT_TOO_FAST");
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM comments WHERE post_id = ? AND user_id = ?",
+            Integer.class, postId, user)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT comment_count FROM posts WHERE id = ?", Integer.class, postId)).isEqualTo(1);
+    }
+
+    private long verifyCommunityRegion(String loginId) {
+        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        doReturn(now).when(clock).instant();
+        long user = jdbc.queryForObject("SELECT id FROM users WHERE login_id = ?", Long.class, loginId);
+        jdbc.update("UPDATE users SET region_id = (SELECT MIN(id) FROM regions), region_verified_at = ? WHERE id = ?",
+            Timestamp.from(now), user);
+        return user;
+    }
+
+    private void assertConcurrentWriteLimit(long user, Callable<ResultActions> request, String limitCode) throws Exception {
+        assertThat(jdbc.queryForObject("SELECT @@session.transaction_isolation", String.class)).isEqualTo("REPEATABLE-READ");
+        var firstBeforeCommit = new CountDownLatch(1);
+        var commitFirst = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            var writer = invocation.callRealMethod();
+            if (firstBeforeCommit.getCount() != 0) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) {
+                        firstBeforeCommit.countDown();
+                        awaitLatch(commitFirst);
+                    }
+                });
+            }
+            return writer;
+        }).when(communityRepository).lockWriter(user);
+
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(request);
+            awaitLatch(firstBeforeCommit);
+            var second = pool.submit(request);
+            awaitCommunityWriterLockWait(user);
+            commitFirst.countDown();
+
+            first.get(10, TimeUnit.SECONDS).andExpect(status().isCreated());
+            second.get(10, TimeUnit.SECONDS).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(limitCode));
+        } finally {
+            commitFirst.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    private void awaitCommunityWriterLockWait(long user) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        do {
+            boolean waiting = Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM performance_schema.data_lock_waits w
+                    JOIN performance_schema.data_locks l ON l.ENGINE = w.ENGINE AND l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
+                    WHERE l.OBJECT_SCHEMA = DATABASE() AND l.OBJECT_NAME = 'users'
+                      AND l.INDEX_NAME = 'PRIMARY' AND l.LOCK_DATA = ?
+                )
+                """, Boolean.class, Long.toString(user)));
+            if (waiting) return;
+            Thread.sleep(20);
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("Second request did not wait on the MySQL users row for " + user);
     }
 
     @Test
