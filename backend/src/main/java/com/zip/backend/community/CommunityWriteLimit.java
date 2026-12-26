@@ -6,6 +6,7 @@ import com.zip.backend.common.ApiException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +17,7 @@ import org.springframework.stereotype.Component;
  *   <li>댓글: 5초에 1개 · 1분에 10개 · 하루 200개</li>
  * </ul>
  * 하루는 한국 시간 0시 기준. 지운 글 · 숨겨진 글도 세서 지우고 다시 써도 제한을 피할 수 없어요. 관리자는 제한 없음.
- * 같은 회원의 동시 요청은 회원 줄을 잠가 한 줄로 세우므로 반드시 쓰기 트랜잭션 안에서 불러요.
+ * 쓰기 트랜잭션에서 일반 조회 전에 회원 줄을 잠그고, 잠금 조회의 결과를 넘겨요.
  */
 @Component
 public class CommunityWriteLimit {
@@ -54,12 +55,16 @@ public class CommunityWriteLimit {
         this.newAccountPostsPerDay = newAccountPostsPerDay;
     }
 
-    public void checkPost(long userId, Instant now) { check(true, userId, now); }
+    public void checkPost(long userId, Optional<CommunityRepository.Writer> lockedWriter, Instant now) {
+        check(true, userId, lockedWriter, now);
+    }
 
-    public void checkComment(long userId, Instant now) { check(false, userId, now); }
+    public void checkComment(long userId, Optional<CommunityRepository.Writer> lockedWriter, Instant now) {
+        check(false, userId, lockedWriter, now);
+    }
 
-    private void check(boolean posts, long userId, Instant now) {
-        var writer = repository.lockWriter(userId).orElseThrow(() -> new ApiException(401, "로그인이 만료됐어요."));
+    private void check(boolean posts, long userId, Optional<CommunityRepository.Writer> lockedWriter, Instant now) {
+        var writer = lockedWriter.orElseThrow(() -> new ApiException(401, "로그인이 만료됐어요."));
         if ("ADMIN".equals(writer.role())) return;
 
         var rule = posts ? post : comment;

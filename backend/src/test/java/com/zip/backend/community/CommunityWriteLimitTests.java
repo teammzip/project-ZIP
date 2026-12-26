@@ -22,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 커뮤니티 도배 방지(CommunityWriteLimit). 다른 테스트는 제한을 크게 두고(application-test.properties),
@@ -40,6 +41,8 @@ class CommunityWriteLimitTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
+    @Autowired CommunityRepository repository;
+    @Autowired TransactionTemplate transactions;
     CommunityWriteLimit limit;
     long nextId = 1000;
 
@@ -54,7 +57,15 @@ class CommunityWriteLimitTests {
             hash, Timestamp.from(NOW.minus(Duration.ofDays(30))));
         jdbc.update("INSERT INTO posts (id, user_id, region_id, category, title, body, created_at) VALUES (1, 9, 2, 'FREE', '댓글 달 글', '본문', ?)",
             Timestamp.from(NOW.minus(Duration.ofDays(2))));
-        limit = new CommunityWriteLimit(new CommunityRepository(jdbc), 30, 10, 5, 30, 24, 10, 5, 1, 10, 200);
+        limit = new CommunityWriteLimit(repository, 30, 10, 5, 30, 24, 10, 5, 1, 10, 200);
+    }
+
+    private void checkPost(long userId, Instant now) {
+        transactions.executeWithoutResult(tx -> limit.checkPost(userId, repository.lockWriter(userId), now));
+    }
+
+    private void checkComment(long userId, Instant now) {
+        transactions.executeWithoutResult(tx -> limit.checkComment(userId, repository.lockWriter(userId), now));
     }
 
     private void posts(long user, int count, Instant at, String status) {
@@ -76,67 +87,67 @@ class CommunityWriteLimitTests {
 
     @Test void postsNeedThirtySecondsBetweenThem() {
         posts(1, 1, NOW.minusSeconds(10), "VISIBLE");
-        var error = assertThrows(ApiException.class, () -> limit.checkPost(1, NOW));
+        var error = assertThrows(ApiException.class, () -> checkPost(1, NOW));
         assertEquals(429, error.status());
         assertEquals("POST_TOO_FAST", error.code());
         assertEquals("글은 30초에 한 번 쓸 수 있어요. 20초 뒤에 다시 써 주세요.", error.getMessage());
-        assertDoesNotThrow(() -> limit.checkPost(1, NOW.plusSeconds(20)));
+        assertDoesNotThrow(() -> checkPost(1, NOW.plusSeconds(20)));
     }
 
     @Test void postsAllowFivePerTenMinutesCountingDeletedAndHiddenOnes() {
         posts(1, 3, NOW.minus(Duration.ofMinutes(9)), "DELETED");
         posts(1, 1, NOW.minus(Duration.ofMinutes(8)), "HIDDEN");
         posts(1, 1, NOW.minus(Duration.ofMinutes(7)), "VISIBLE");
-        assertEquals("POST_TOO_FAST", code(() -> limit.checkPost(1, NOW)));
+        assertEquals("POST_TOO_FAST", code(() -> checkPost(1, NOW)));
         // 9분 전 글 3개가 창을 벗어나면 다시 쓸 수 있음
-        assertDoesNotThrow(() -> limit.checkPost(1, NOW.plus(Duration.ofMinutes(1)).plusSeconds(1)));
+        assertDoesNotThrow(() -> checkPost(1, NOW.plus(Duration.ofMinutes(1)).plusSeconds(1)));
     }
 
     @Test void postsAllowThirtyPerKoreanDay() {
         posts(1, 29, TODAY, "DELETED");
-        assertDoesNotThrow(() -> limit.checkPost(1, NOW));
+        assertDoesNotThrow(() -> checkPost(1, NOW));
         posts(1, 1, TODAY.plusSeconds(1), "VISIBLE");
-        var error = assertThrows(ApiException.class, () -> limit.checkPost(1, NOW));
+        var error = assertThrows(ApiException.class, () -> checkPost(1, NOW));
         assertEquals("POST_DAILY_LIMIT", error.code());
         assertEquals("오늘은 글을 30개 모두 썼어요. 내일 다시 써 주세요.", error.getMessage());
         // 어제(한국 시간) 쓴 글은 세지 않음
         jdbc.update("UPDATE posts SET created_at = ? WHERE user_id = 1", Timestamp.from(TODAY.minusSeconds(1)));
-        assertDoesNotThrow(() -> limit.checkPost(1, NOW));
+        assertDoesNotThrow(() -> checkPost(1, NOW));
     }
 
     @Test void newAccountsWriteTenPostsADayForTheFirstDay() {
         posts(2, 10, TODAY.plusSeconds(1), "VISIBLE");
-        var error = assertThrows(ApiException.class, () -> limit.checkPost(2, NOW));
+        var error = assertThrows(ApiException.class, () -> checkPost(2, NOW));
         assertEquals("POST_DAILY_LIMIT", error.code());
         assertEquals("가입 후 24시간 동안은 글을 하루 10개까지 쓸 수 있어요. 내일 다시 써 주세요.", error.getMessage());
         // 가입 24시간이 지나면 하루 30개 기준 (다음 날이라 오늘 개수도 0부터)
-        assertDoesNotThrow(() -> limit.checkPost(2, NOW.plus(Duration.ofHours(21))));
+        assertDoesNotThrow(() -> checkPost(2, NOW.plus(Duration.ofHours(21))));
         // 다른 회원 · 댓글은 영향 없음
-        assertDoesNotThrow(() -> limit.checkPost(1, NOW));
-        assertDoesNotThrow(() -> limit.checkComment(2, NOW));
+        assertDoesNotThrow(() -> checkPost(1, NOW));
+        assertDoesNotThrow(() -> checkComment(2, NOW));
     }
 
     @Test void commentsNeedFiveSecondsAndTenPerMinuteAndTwoHundredADay() {
         comments(1, 1, NOW.minusSeconds(3));
-        assertEquals("COMMENT_TOO_FAST", code(() -> limit.checkComment(1, NOW)));
+        assertEquals("COMMENT_TOO_FAST", code(() -> checkComment(1, NOW)));
         jdbc.update("DELETE FROM comments");
 
         comments(1, 10, NOW.minusSeconds(50));
-        var error = assertThrows(ApiException.class, () -> limit.checkComment(1, NOW));
+        var error = assertThrows(ApiException.class, () -> checkComment(1, NOW));
         assertEquals("댓글은 1분에 10개까지 쓸 수 있어요. 잠시 뒤에 다시 써 주세요.", error.getMessage());
         jdbc.update("DELETE FROM comments");
 
         comments(1, 200, TODAY);
-        assertEquals("COMMENT_DAILY_LIMIT", code(() -> limit.checkComment(1, NOW)));
+        assertEquals("COMMENT_DAILY_LIMIT", code(() -> checkComment(1, NOW)));
         // 글은 따로 셈
-        assertDoesNotThrow(() -> limit.checkPost(1, NOW));
+        assertDoesNotThrow(() -> checkPost(1, NOW));
     }
 
     @Test void adminsAreNotLimited() {
         posts(9, 40, NOW.minusSeconds(1), "VISIBLE");
         comments(9, 300, NOW.minusSeconds(1));
-        assertDoesNotThrow(() -> limit.checkPost(9, NOW));
-        assertDoesNotThrow(() -> limit.checkComment(9, NOW));
+        assertDoesNotThrow(() -> checkPost(9, NOW));
+        assertDoesNotThrow(() -> checkComment(9, NOW));
     }
 
     @Test void theApiAnswersTooManyRequestsWithTheDailyCode() throws Exception {
