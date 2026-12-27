@@ -414,9 +414,10 @@ public class CommunityRepository {
 
     // ---------- 쓰기 횟수 제한 (CommunityWriteLimit) ----------
 
-    /** 글 · 댓글을 쓰는 회원의 역할 · 가입 시각. 회원 줄을 잠가서 같은 회원의 동시 쓰기를 한 줄로 세워요 */
+    /** 글 · 댓글을 쓰는 회원의 역할 · 가입 시각 */
     public record Writer(String role, Instant joinedAt) {}
 
+    /** 쓰기 트랜잭션에서 일반 조회 전에 잠가야 개수 조회에서 앞 요청의 커밋을 볼 수 있어요. */
     public Optional<Writer> lockWriter(long userId) {
         return jdbc.query("SELECT role, created_at FROM users WHERE id = ? FOR UPDATE",
             (rs, row) -> new Writer(rs.getString("role"), instant(rs, "created_at")), userId).stream().findFirst();

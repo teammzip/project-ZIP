@@ -32,6 +32,8 @@
 
 도입 여부를 정할 때는 같은 입력과 데이터로 API 결과, SQL 실행 횟수·실행 계획·응답 시간을 비교합니다. 쓰기 경로까지 전환한다면 대상 MySQL에서 회원별 접근 범위, 동시 요청, 롤백 및 중복 처리를 확인합니다. 정적 검토에서 실제 MySQL의 전환 전후 성능이나 회귀 테스트는 실행하지 않았습니다. [프로젝트 검증 현황](project-status.md#검증해야-될-부분) · [백엔드 검증 방법](../../backend/README.md)
 
+같은 회원의 요청을 `users` 행 잠금으로 한 줄로 세울 때는 그 잠금이 트랜잭션의 첫 조회여야 합니다. MySQL `REPEATABLE READ`는 첫 일반 조회의 스냅샷을 계속 쓰므로, 일반 조회 뒤에 잠그면 기다리는 동안 커밋된 행이 이후 일반 조회에 보이지 않습니다. 글·댓글 등록은 2026-12-26에 이 순서로 고쳤습니다. MySQL의 잠금과 스냅샷 동작에 달린 문제라 동시 요청은 `mysqlTest`에서 확인합니다. [공통 잠금 규칙](../../backend/src/main/java/com/zip/backend/common/Sql.java) · [회원 행 잠금과 개수 조회](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [원인과 검증 결과](community-operations.md#글댓글-쓰기-횟수-제한)
+
 게시글 공감·취소는 공개 게시글 행을 잠근 뒤 같은 트랜잭션에서 공감 기록과 합계를 갱신하고 `posts.like_count`를 읽습니다. `post_likes`의 `(post_id, user_id)` 기본 키로 회원당 한 건을 보장합니다. 2026-12-08 응답 DTO는 이 합계를 정수로 전달합니다. [공감 저장 SQL](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java#L478) · [공감 응답 계약](community-operations.md#게시글-공감-응답-dto)
 
 ### 데이터 접근 방식 병행

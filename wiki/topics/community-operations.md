@@ -78,10 +78,12 @@ H2 커뮤니티 테스트 32건, 격리 MySQL 8.0.46 회귀 1건, 프론트 커�
 | 글 | 30초 | 10분에 5개 | 30개, 가입 후 24시간까지는 10개 |
 | 댓글 | 5초 | 1분에 10개 | 200개 |
 
-- 지운 글과 운영자가 숨긴 글·댓글도 개수에 포함합니다. 행이 `status = 'DELETED'`로 남기 때문에, 쓰고 지우기를 반복해 제한을 피할 수 없습니다.
+- 삭제(`DELETED`)하거나 숨긴(`HIDDEN`) 글·댓글도 행이 남아 있는 동안 집계합니다. 개수 조회는 상태로 거르지 않습니다.
 - 관리자(`role = ADMIN`)는 제한하지 않습니다. 신고는 같은 대상 중복 신고만 막고 횟수 제한은 두지 않았습니다.
 - 넘으면 HTTP 429를 반환합니다. 간격·짧은 창을 넘으면 `POST_TOO_FAST`·`COMMENT_TOO_FAST`, 하루 상한을 넘으면 `POST_DAILY_LIMIT`·`COMMENT_DAILY_LIMIT`이고, 간격을 넘으면 남은 초를 안내합니다. 화면은 서버 문구를 그대로 보여 주고 쓰던 글·댓글을 지우지 않습니다.
-- 같은 회원의 동시 요청은 `users` 행을 잠가 한 줄로 세웁니다. 댓글은 회원 행을 먼저, 글 행을 나중에 잠가 제재 처리와 잠금 순서를 맞췄습니다.
+- 글과 댓글은 같은 `users` 행을 `FOR UPDATE`로 잠급니다. 댓글은 회원 행을 잠근 뒤 글 행을 잠가 제재 처리와 순서를 맞춥니다.
+- **동시 요청이 횟수 제한을 넘기던 문제(2026-12-26 수정).** 글과 댓글 등록 모두 `requireRegion`이 회원 행 잠금보다 먼저 일반 조회를 실행했습니다. MySQL `REPEATABLE READ`에서는 이때 만든 스냅샷을 이후 개수 조회도 사용해, 잠금을 기다린 뒤에도 앞 요청이 커밋한 기록을 세지 못했습니다. 이제 [공통 잠금 규칙](../../backend/src/main/java/com/zip/backend/common/Sql.java)대로 쓰기 트랜잭션의 첫 조회에서 회원 행을 잠그고 그 결과를 제한 검사에 넘깁니다. 동네·입력 검증 뒤에 제한을 검사하는 순서는 그대로이고, 작성 시각은 잠금 대기 뒤에 구해 집계와 저장에 같이 씁니다. [동네 인증 조회](../../backend/src/main/java/com/zip/backend/region/RegionVerifyService.java#L55) · [MySQL 일관된 읽기](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)
+- **동시 요청 검증(2026-12-26):** 격리 MySQL 8.0.46에서 저장 트랜잭션이 겹치게 두 요청을 보냈습니다. 수정 전 코드는 글과 댓글 모두 뒤 요청이 `201`이었고, 수정 뒤에는 `201` 1건, `429` 1건, DB 행 1건입니다. MySQL 통합 테스트 52건이 통과했고, H2 테스트는 601건 중 599건 통과·2건 건너뜀입니다. `test` 프로필은 두 최소 간격을 0초로 두므로 MySQL 테스트에서 운영 기본값(30초·5초)을 지정합니다. 스테이징에는 배포하지 않았고 배포 DB의 격리 수준은 확인하지 않았습니다. [동시 등록 테스트](../../backend/src/test/java/com/zip/backend/tools/MySqlIntegrationTests.java)
 - 작성 시각은 서버 시계로 저장해 제한 계산과 같은 시계로 셉니다.
 
 [제한 규칙](../../backend/src/main/java/com/zip/backend/community/CommunityWriteLimit.java) · [개수 조회와 저장 시각](../../backend/src/main/java/com/zip/backend/community/CommunityRepository.java) · [글·댓글 저장](../../backend/src/main/java/com/zip/backend/community/CommunityService.java) · [설정값](../../backend/src/main/resources/application.properties) · [검증](../../backend/src/test/java/com/zip/backend/community/CommunityWriteLimitTests.java)

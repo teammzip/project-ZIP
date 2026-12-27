@@ -30,6 +30,9 @@
 
 `backend/` — Spring Boot 서버 API
 
+### 2026-12-26
+- moon — 같은 회원이 글이나 댓글을 동시에 등록하면 쓰기 횟수 제한을 넘기던 문제를 고쳤습니다. 회원 행을 먼저 잠근 뒤 개수를 셉니다(`community/CommunityService`·`CommunityWriteLimit`). API·DB 구조 변화 없음, 스테이징 배포 전입니다. [원인과 확인](wiki/topics/community-operations.md#글댓글-쓰기-횟수-제한) (검증: 격리 MySQL 52건 통과, H2 601건 중 599건 통과·2건 건너뜀, 수정 전 코드에서는 동시 등록 테스트 2건 실패)
+
 ### 2026-12-21
 - moon — 확인된 이메일을 받지 못한 Google 첫 로그인에서 별도 회원이 생성되는 것을 막고 기존 계정 로그인 방법을 안내합니다. [연결 조건](wiki/topics/application.md#같은-이메일-계정의-소셜-로그인-연결)
 - moon — 배포 실패 때 보관한 이전 web·backend 이미지로 되돌리는 [롤백 절차](deploy/README.md#이전-이미지로-5분-내-롤백)와 백엔드 5xx를 지속 조건 없이 알리는 [즉시 경보](deploy/monitoring/README.md#5xx-즉시-알림-적용과-확인)를 추가했습니다. DB 변화 없음. 롤백 시간과 경보 도착은 실제 서버에서 확인하지 않았습니다. (검증: `promtool` 규칙 시험 통과)
